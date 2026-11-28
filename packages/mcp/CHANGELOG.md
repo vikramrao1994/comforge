@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- comforge_pr checks report an explicit aggregate (state, ok = passing, counts); a read refused for the server's credential is credential-rejected/credential-forbidden, not unauthorized; RemoteGovernanceHost.commands limits a repository's publications.
+
 ## 0.5.0
 
 - Depends on @comforge/cli 0.7.0, whose checkout-free governance takes the writer's identity (RemoteGovernanceHost.identity).
