@@ -17,7 +17,7 @@ export declare const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export declare const SERVER_VERSION = "0.5.0";
+export declare const SERVER_VERSION = "0.6.0";
 export interface CallContext {
     principal: Principal;
     binding: RepositoryBinding | null;
@@ -54,6 +54,41 @@ export declare const REMOTE_READ_TOOLS: readonly ToolName[];
  * read back exactly as with a checkout.
  */
 export declare const REMOTE_GOVERNANCE_TOOLS: readonly ToolName[];
+/**
+ * The check runs of one head commit as an explicit aggregate (0.6.0). Until 0.5.0 `ok` was the
+ * required-check result with no required list, so it was false for every pull request.
+ *
+ * - `state`: `failing` when any completed run concluded outside success/skipped/neutral (failure,
+ *   cancelled, timed_out, action_required, stale, startup_failure or an unknown conclusion);
+ *   else `pending` when any run is not completed; else `passing` when at least one run succeeded;
+ *   else `neutral` (every run skipped or neutral); `none` when the commit has no check run.
+ * - `ok` is `state === "passing"`.
+ * - Only check runs are read. Commit statuses and the repository's required checks are not, so
+ *   `required` says so instead of implying they passed.
+ */
+export declare function summarizeChecks(runs: readonly {
+    name: string;
+    status: string;
+    conclusion: string | null;
+}[]): {
+    ok: boolean;
+    state: string;
+    total: number;
+    counts: {
+        passed: number;
+        skipped: number;
+        neutral: number;
+        failing: number;
+        pending: number;
+    };
+    failing: string[];
+    pending: string[];
+    sources: string[];
+    required: {
+        evaluated: boolean;
+        reason: string;
+    };
+};
 export declare const HANDLERS: {
     [N in ToolName]: (c: CallContext, input: Input<N>) => Promise<HandlerOutcome>;
 };

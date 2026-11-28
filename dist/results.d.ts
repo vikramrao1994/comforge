@@ -37,6 +37,9 @@ export declare const MCP_CODES: {
     readonly "config-missing": "the host supplied no trusted configuration for this repository";
     readonly "config-stale": "the host's trusted configuration snapshot is older than allowed";
     readonly "config-mismatch": "the configuration is not the pinned one, or not what GitHub holds at its revision";
+    readonly "credential-rejected": "GitHub did not accept the server's read credential (401)";
+    readonly "credential-forbidden": "GitHub refused this read for the server's credential (403): it lacks the permission or repository access";
+    readonly "operation-not-served": "the host does not serve this governed publication for this repository";
 };
 /** Replaces every value a caller must never see: the call's credentials and secret-like text. */
 export declare function redact(value: unknown, secrets: readonly string[]): unknown;

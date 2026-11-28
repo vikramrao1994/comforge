@@ -19,7 +19,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.5.0";
+export const SERVER_VERSION = "0.6.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -179,6 +179,8 @@ async function remoteGovernance(c, tool) {
     const governance = host.governance?.(binding, c.principal);
     if (!governance)
         throw new ToolRefusal("checkout-required", `${tool} needs a repository checkout or host governance; ${binding.id} is served for reads only`, 1, { repository: binding.id });
+    if (governance.commands !== undefined && !governance.commands.includes(command))
+        throw new ToolRefusal("operation-not-served", `${command} is not a governed publication this server serves for ${binding.id}`, 1, { repository: binding.id, command });
     const { config } = await evidence(c);
     const token = governance.credentials(command);
     if (!token)
@@ -202,16 +204,72 @@ function noRemoteGrant(c, grant) {
     if (c.remote && grant !== undefined)
         throw new ToolRefusal("usage", "a grant is accepted only by a checkout-backed server; this repository is served without one");
 }
-/** GitHub adapter refusals as the CLI's codes; anything else is rethrown as internal. */
+/** Check-run conclusions that never block: GitHub treats them as passing for required checks. */
+const NON_BLOCKING = new Set(["success", "skipped", "neutral"]);
+/**
+ * The check runs of one head commit as an explicit aggregate (0.6.0). Until 0.5.0 `ok` was the
+ * required-check result with no required list, so it was false for every pull request.
+ *
+ * - `state`: `failing` when any completed run concluded outside success/skipped/neutral (failure,
+ *   cancelled, timed_out, action_required, stale, startup_failure or an unknown conclusion);
+ *   else `pending` when any run is not completed; else `passing` when at least one run succeeded;
+ *   else `neutral` (every run skipped or neutral); `none` when the commit has no check run.
+ * - `ok` is `state === "passing"`.
+ * - Only check runs are read. Commit statuses and the repository's required checks are not, so
+ *   `required` says so instead of implying they passed.
+ */
+export function summarizeChecks(runs) {
+    const completed = runs.filter((r) => r.status === "completed");
+    const failing = completed.filter((r) => !NON_BLOCKING.has(r.conclusion ?? "")).map((r) => r.name);
+    const pending = runs.filter((r) => r.status !== "completed").map((r) => r.name);
+    const count = (conclusion) => completed.filter((r) => r.conclusion === conclusion).length;
+    const passed = count("success");
+    const state = runs.length === 0
+        ? "none"
+        : failing.length > 0
+            ? "failing"
+            : pending.length > 0
+                ? "pending"
+                : passed > 0
+                    ? "passing"
+                    : "neutral";
+    return {
+        ok: state === "passing",
+        state,
+        total: runs.length,
+        counts: {
+            passed,
+            skipped: count("skipped"),
+            neutral: count("neutral"),
+            failing: failing.length,
+            pending: pending.length,
+        },
+        failing,
+        pending,
+        sources: ["check-runs"],
+        required: {
+            evaluated: false,
+            reason: "required checks and commit statuses are not read; state covers check runs only and is not merge readiness",
+        },
+    };
+}
+/**
+ * GitHub adapter refusals of a read as the server's codes; anything else is rethrown as internal.
+ * Every caller is a read, so a 401 or 403 is the server's own read credential being refused
+ * (0.6.0): `credential-rejected` / `credential-forbidden`, never `unauthorized`, which names an
+ * authorization (grant or host policy) refusal of a write and would point the caller at a grant.
+ */
 function githubRefusal(error) {
     if (error instanceof GitHubAdapterError) {
         const code = error.code === "not-found"
             ? "not-found"
-            : error.code === "unauthorized" || error.code === "forbidden"
-                ? "unauthorized"
-                : error.code === "stale"
-                    ? "stale"
-                    : "github-failed";
+            : error.code === "unauthorized"
+                ? "credential-rejected"
+                : error.code === "forbidden"
+                    ? "credential-forbidden"
+                    : error.code === "stale"
+                        ? "stale"
+                        : "github-failed";
         throw new ToolRefusal(code, error.message.slice(0, 300), code === "github-failed" ? 3 : 1, {
             github: error.code,
             ...(typeof error.detail.status === "number" ? { status: error.detail.status } : {}),
@@ -256,9 +314,11 @@ export const HANDLERS = {
                             .filter((b) => allowed.includes(b.id))
                             .map((b) => ({
                             repository: b.id,
-                            tools: c.remoteHost?.governance?.(b, c.principal)
-                                ? REMOTE_GOVERNANCE_TOOLS.filter((t) => c.server.tools.includes(t))
-                                : [],
+                            tools: ((g) => g
+                                ? REMOTE_GOVERNANCE_TOOLS.filter((t) => c.server.tools.includes(t) &&
+                                    (g.commands === undefined ||
+                                        g.commands.includes(GOVERNANCE_COMMAND[t])))
+                                : [])(c.remoteHost?.governance?.(b, c.principal)),
                         })),
                     },
                 }
@@ -416,17 +476,8 @@ export const HANDLERS = {
                 },
             };
             let page;
-            if (include.has("checks")) {
-                const checks = await reads.getChecks(pr.head.sha);
-                data.checks = {
-                    ok: checks.ok,
-                    total: checks.checks.length,
-                    failing: checks.checks
-                        .filter((x) => x.conclusion && !["success", "skipped", "neutral"].includes(x.conclusion))
-                        .map((x) => x.name),
-                    pending: checks.checks.filter((x) => x.status !== "completed").map((x) => x.name),
-                };
-            }
+            if (include.has("checks"))
+                data.checks = summarizeChecks((await reads.getChecks(pr.head.sha)).checks);
             if (include.has("files")) {
                 const files = await reads.listPullRequestFiles(pr.number, pr.head.sha, detail ? { patches: true } : {});
                 const p = paginate(files.files, input.cursor, input.pageSize);
