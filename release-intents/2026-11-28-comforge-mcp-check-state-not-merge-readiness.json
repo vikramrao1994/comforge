@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "comforge_pr checks: required.reason and the README state that a passing state is observed check runs, never merge readiness.",
+  "breaking": null,
+  "covers": [
+    "b5d3b387a62f5a78fa59b91828be341c203cbf36"
+  ]
+}
