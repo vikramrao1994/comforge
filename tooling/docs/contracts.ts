@@ -1,5 +1,5 @@
 /**
- * The authoritative public contracts of the five packages, read from their own sources: the
+ * The authoritative public contracts of the packages, read from their own sources: the
  * CLI's command table, global flags, error and exit codes; the MCP server's tools, profiles,
  * error codes and launch flags; the configuration JSON Schema; and every runtime export of
  * every published subpath. The reference generator, the drift checks and the audit all read
@@ -7,10 +7,11 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { PACKAGE_IDS, type PackageId } from "../release/packages.ts";
 
 export const REPO = path.resolve(import.meta.dir, "../..");
-export const PACKAGES = ["core", "github", "ledger", "cli", "mcp"] as const;
-export type PackageId = (typeof PACKAGES)[number];
+export const PACKAGES = PACKAGE_IDS;
+export type { PackageId };
 
 const read = (rel: string) => readFileSync(path.join(REPO, rel), "utf8");
 

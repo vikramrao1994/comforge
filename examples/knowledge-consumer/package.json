@@ -1,0 +1,19 @@
+{
+  "name": "acme-knowledge-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Independent example consumer of @comforge/knowledge: two synthetic repositories (a TypeScript project and a non-TypeScript project) indexed, searched, changed, redacted, bundled, tampered with, embedded through a fake embedder and refused when stale, with synthetic documents only.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:bun": "bun src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/knowledge": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "typescript": "*"
+  }
+}

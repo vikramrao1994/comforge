@@ -48,10 +48,11 @@ Real output of executable scenarios against a local synthetic GitHub:
 
 | Page | |
 |---|---|
-| [Architecture](concepts/architecture.md) | The five packages and the two consumer interfaces |
+| [Architecture](concepts/architecture.md) | The packages and the two consumer interfaces |
 | [Host services](concepts/host-services.md) | Embedding the MCP host services in your own server |
 | [Protocols and runtime authority](concepts/protocols-and-authority.md) | Specification, grant, receipt, review and completion contracts |
 | [Persistence, concurrency and reconciliation](concepts/persistence-and-reconciliation.md) | The write ledger and `recover` |
+| [Engineering knowledge](concepts/engineering-knowledge.md) | The optional index of committed documents: policy, freshness, evidence, bundles |
 
 ## Reference
 

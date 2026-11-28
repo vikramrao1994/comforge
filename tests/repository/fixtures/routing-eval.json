@@ -104,6 +104,18 @@
     {
       "task": "codex setup for a new repository",
       "expect": "use-comforge"
+    },
+    {
+      "task": "add a doc type rule to the knowledge corpus policy",
+      "expect": "knowledge"
+    },
+    {
+      "task": "a knowledge bundle is refused with policy-mismatch",
+      "expect": "knowledge"
+    },
+    {
+      "task": "hybrid search falls back when the embedder times out",
+      "expect": "knowledge"
     }
   ]
 }

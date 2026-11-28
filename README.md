@@ -143,6 +143,7 @@ All three call the same lifecycle services under the same governance.
 | [`@comforge/core`](packages/core/README.md) | lifecycle contracts and authorization, with no I/O |
 | [`@comforge/github`](packages/github/README.md) | typed, governed GitHub operations |
 | [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable operation storage |
+| [`@comforge/knowledge`](packages/knowledge/README.md) | optional: a searchable index of the repository's committed engineering documents |
 
 Applications depend on `@comforge/cli` and `@comforge/mcp`; the libraries come with them.
 
@@ -166,6 +167,7 @@ Bun in CI.
 | [`core-consumer`](examples/core-consumer/) | specification identity and lifecycle decisions with `@comforge/core` |
 | [`github-consumer`](examples/github-consumer/) | evidence reads with `@comforge/github` |
 | [`ledger-consumer`](examples/ledger-consumer/) | compare-and-swap records with `@comforge/ledger` |
+| [`knowledge-consumer`](examples/knowledge-consumer/) | index, search, cite and bundle a repository's documents with `@comforge/knowledge` |
 
 **Recipes** are complete tasks, each executed in CI exactly as written:
 [first initiative](docs/recipes/01-first-governed-initiative.md) ·

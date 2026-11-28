@@ -23,7 +23,17 @@ import {
   ReleaseRefusal,
   scanForDisclosure,
 } from "../../tooling/release/mirror";
-import { allTests, assertRegistry, CORE, dependentsOf, PACKAGES, type PackageProfile, profileOf, sourceInputs } from "../../tooling/release/packages";
+import {
+  allTests,
+  assertRegistry,
+  CORE,
+  dependentsOf,
+  PACKAGE_IDS,
+  PACKAGES,
+  type PackageProfile,
+  profileOf,
+  sourceInputs,
+} from "../../tooling/release/packages";
 import { INTENT_SCHEMA, parseIntent, ReleaseIntentSchema } from "../../tooling/release/releaseIntent";
 import { applyBump, evaluatePlan, type PlanInput, satisfiesRange, UNRELEASED } from "../../tooling/release/releasePlan";
 import { RELEASE_REPOSITORY_SLUG as ENGINEERING_REPOSITORY_SLUG } from "../../tooling/release/repository";
@@ -120,11 +130,9 @@ describe("the @comforge/ledger profile", () => {
 
   test("the release workflow can build its candidate and runs its tests", () => {
     const text = readFileSync(path.join(REPO, ".github/workflows/release.yml"), "utf8");
-    expect(text).toContain("options: [core, github, ledger, cli, mcp]");
-    expect(text).toContain("packages/mcp/test");
-    expect(text).toContain("tests/mcp");
-    expect(text).toContain("packages/ledger/test");
-    expect(text).toContain("tests/ledger");
+    // The dispatch choices and the suites run are exactly the registry's, in its order.
+    expect(text).toContain(`options: [${PACKAGE_IDS.join(", ")}]`);
+    for (const suite of allTests()) expect(text).toContain(suite);
   });
 });
 
