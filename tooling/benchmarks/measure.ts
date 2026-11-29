@@ -1,7 +1,9 @@
 /**
- * `bun tooling/benchmarks/measure.ts [--out FILE]` — component-level context measurements of
- * the PUBLISHED harness (`harness/`: the exact `@comforge/cli` and `@comforge/mcp` releases),
- * credential-free and model-free, in the recipes' synthetic world.
+ * `bun tooling/benchmarks/measure.ts [--install DIR] [--out FILE]` — component-level context
+ * measurements of exact PUBLISHED releases, credential-free and model-free, in the recipes'
+ * synthetic world. The default is the harness (`harness/`); `--install` names another
+ * directory with its own package.json and frozen install of published releases (for example
+ * `benchmarks/experiments/e2e-001`), and every resolved @comforge version is recorded.
  *
  * What it measures is the size of exact texts an agent would read: characters, and an
  * APPROXIMATE token count (`ceil(chars / 4)`; no tokenizer runs here, so ratios are reliable and
@@ -12,7 +14,7 @@
  * initiative's status as CLI JSON (indented, compact, summary) and as MCP results (every page,
  * text content), and one initiative's full record against its MCP summary.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createWorld } from "../docs/recipes";
 
@@ -70,8 +72,8 @@ if (rest.includes("read-only") && rest.length === 1) {
 console.log(JSON.stringify(out));
 await c.close();`;
 
-export async function measure() {
-  const w = await createWorld("github", "node");
+export async function measure(install = path.join(REPO, "harness")) {
+  const w = await createWorld("github", "node", { modules: path.join(install, "node_modules") });
   const sh = async (code: string) => {
     const r = await w.run(code);
     if (r.status !== 0) throw new Error(`${code.slice(0, 80)}…: ${r.stderr.slice(0, 400)}`);
@@ -121,13 +123,26 @@ export async function measure() {
       }),
     );
     const harness = JSON.parse(
-      readFileSync(path.join(REPO, "harness/package.json"), "utf8"),
+      readFileSync(path.join(install, "package.json"), "utf8"),
     ).dependencies;
+    const resolved = Object.fromEntries(
+      readdirSync(path.join(install, "node_modules", "@comforge")).map((name) => [
+        `@comforge/${name}`,
+        JSON.parse(
+          readFileSync(
+            path.join(install, "node_modules", "@comforge", name, "package.json"),
+            "utf8",
+          ),
+        ).version as string,
+      ]),
+    );
     const pct = (from: number, to: number) => Math.round((1 - to / from) * 1000) / 10;
     const d = discovery as Record<string, { chars: number }>;
     return {
       schema: MEASUREMENTS_SCHEMA,
       versions: harness,
+      resolved,
+      install: path.relative(REPO, install) || ".",
       runtime: `node ${node}`,
       method: {
         texts:
@@ -198,7 +213,10 @@ export async function measure() {
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const out = argv.includes("--out") ? (argv[argv.indexOf("--out") + 1] as string) : DEFAULT_OUT;
-  const result = await measure();
+  const install = argv.includes("--install")
+    ? path.resolve(argv[argv.indexOf("--install") + 1] as string)
+    : path.join(REPO, "harness");
+  const result = await measure(install);
   mkdirSync(path.dirname(path.join(REPO, out)), { recursive: true });
   writeFileSync(path.join(REPO, out), `${JSON.stringify(result, null, 2)}\n`);
   console.log(JSON.stringify(result.derived, null, 2));

@@ -61,16 +61,33 @@ secondary measure.
 
 - **Paired fixtures.** Byte-identical fixtures for every arm in a (repository, task, repetition) unit.
 - **Randomized order.** A seeded shuffle within each repetition, recorded with its digest.
-- **Cache strata.** Cold and warm runs are labelled.
+- **Cache strata.** Classified from the cache reads the provider reports, not from repetition
+  order: every run is a fresh session.
 - **Isolation.** A fresh home, remote and synthetic GitHub per run.
 - **Allowlisted environment.** The child process gets an allowlisted environment.
 - **Separate seeds.** Pilot and confirmatory seeds are disjoint.
 - **Frozen protocol.** Nothing is tuned after confirmatory runs start.
 
+## Execution
+
+- **Login and billing.** Runs use the owner's Claude Code subscription login. No credential is
+  copied or forwarded, any variable that would switch to API billing is removed, and a session
+  that does not report the subscription login is killed.
+- **Limits.** Wall clock and inactivity are hard limits. Turns and context are soft thresholds,
+  because the client exposes no cap. No hard token cap is claimed.
+- **Isolation.** On macOS a Seatbelt profile wraps the client. Its residuals are stated and
+  accepted by name: the subscription keychain stays reachable to the agent's own tools, and
+  HTTPS reaches any host.
+- **Stages.** Smoke (1 run), pilot (20), exploratory (100) and confirmatory (up to 500). Each
+  has its own seed and its own signed authorization. The schedule stops at the subscription's
+  limits and never falls back to the API.
+
 ## Metrics
 
-The primary metric is cost per successful task, with failed, timed-out and refused runs
-included in the cost.
+The primary metric is API-equivalent cost per successful task, with failed, timed-out, refused
+and limit-stopped runs included. Tokens and wall time per successful task are co-primary,
+because they need no price assumption. Under a subscription there is no per-run charge, so
+dollar figures are labelled API-equivalent estimates.
 
 Secondary metrics:
 - completion rate;
@@ -102,8 +119,9 @@ reported together.
 |---|---|
 | Offline pilot (harness, arms, host, collectors, budget refusals; no model) | passed: [`dry-run.json`](../../evidence/benchmarks/e2e-001/dry-run.json) |
 | Cost plan per model (cap at token ceilings; planning figure from a stated assumption) | written: [`evidence/benchmarks/e2e-001/`](../../evidence/benchmarks/e2e-001/) |
-| Paid pilot (20 runs: 5 arms × T1, T6, T7, T9 on one repository) | needs an owner-signed approval and budget |
-| Confirmatory matrix (500 runs) | needs a frozen protocol and a separate approval |
+| Smoke run (1 run: login, telemetry and collector shape on a real transcript) | needs an owner-signed authorization |
+| Pilot (20 runs: 5 arms × T1, T6, T7, T9 on one repository) | needs its own authorization, and an embedding cap for E |
+| Exploratory (100 runs) and confirmatory (up to 500 runs) | each needs its own authorization; confirmatory also needs a frozen protocol |
 
 Component measurements of single calls are a different thing. They are listed in
 [README.md](README.md) and are not end-to-end evidence.

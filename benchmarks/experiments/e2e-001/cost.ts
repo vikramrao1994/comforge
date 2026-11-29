@@ -1,10 +1,13 @@
 /**
  * Cost: none — arithmetic over stated prices and stated assumptions
  *
- * The itemized cost plan. Two numbers per item, never mixed:
- * - the hard cap: every run at its token ceilings (what a budget must cover, fail closed);
- * - a planning figure from an explicitly stated per-run token profile, which is an assumption
- *   until the paid pilot measures it. Neither is a measurement.
+ * The itemized API-equivalent cost plan. Runs use the owner's subscription, so these are not
+ * charges: they size the work in list-price terms. Two numbers per item, never mixed:
+ * - a ceiling estimate: every run at the protocol's planning token ceilings (not enforced:
+ *   the client has no token cap; see protocol.json environment.limits);
+ * - a planning figure from an explicitly stated per-run token profile, an assumption until
+ *   the pilot measures it. Neither is a measurement. Embedding costs are real provider
+ *   charges and are listed separately.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -24,10 +27,10 @@ export interface TokenProfile {
 
 const PROTOCOL = JSON.parse(readFileSync(path.join(import.meta.dir, "protocol.json"), "utf8")) as {
   cost: { prices: Record<string, ModelPrices>; embedding: { usdPerMTok: number } };
-  environment: { tokenCeilings: { inputPerRun: number; outputPerRun: number } };
+  environment: { planningCeilings: { inputTokensPerRun: number; outputTokensPerRun: number } };
 };
 export const PRICES = PROTOCOL.cost.prices;
-export const CEILINGS = PROTOCOL.environment.tokenCeilings;
+export const CEILINGS = PROTOCOL.environment.planningCeilings;
 
 /**
  * ASSUMPTION, not a measurement: a mid-sized agent session on these small fixtures. Replaced by
@@ -43,7 +46,10 @@ export const ASSUMED_PROFILE: TokenProfile = {
 const usd = (n: number) => Math.round(n * 1e6) / 1e6;
 /** Worst case for one run: all input billed at the dearer of uncached input and cache write. */
 export function perRunCeilingUsd(p: ModelPrices, c = CEILINGS) {
-  return usd((c.inputPerRun * Math.max(p.input, p.cacheWrite5m) + c.outputPerRun * p.output) / 1e6);
+  return usd(
+    (c.inputTokensPerRun * Math.max(p.input, p.cacheWrite5m) + c.outputTokensPerRun * p.output) /
+      1e6,
+  );
 }
 export function profileUsd(p: ModelPrices, t: TokenProfile = ASSUMED_PROFILE) {
   return usd(
@@ -112,6 +118,8 @@ export function costPlan(o: {
       planningUsd: sum("planningUsd"),
       embeddingUsd: sum("embeddingUsd"),
     },
+    basis:
+      "API-equivalent estimates from list prices; under a subscription no per-run charge exists, and quota impact is not modelled",
     retries: "none planned: a failed or timed-out run is a result, not retried; its cost is booked",
   };
 }

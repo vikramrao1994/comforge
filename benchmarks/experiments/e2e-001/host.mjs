@@ -88,10 +88,27 @@ function providerEmbedder() {
     fail(`the knowledge store holds ${EMBEDDING_MODEL}/${STORED_DIMENSIONS} vectors; got ${model}/${dimensions}`);
   const key = process.env.BENCH_EMBED_KEY;
   if (!url || !model || !dimensions || !key) fail("hybrid mode needs BENCH_EMBED_URL, _MODEL, _DIMENSIONS and _KEY");
+  // Hard cap for this run (the campaign's remaining authorization, passed by the runner). It is
+  // checked before every call with a conservative estimate (one token per 3 characters), so the
+  // authorized maximum is never exceeded; past it, the call is refused and the package falls
+  // back to its lexical ranking, which the log records.
+  const maxCalls = Number(process.env.BENCH_EMBED_MAX_CALLS);
+  const maxTokens = Number(process.env.BENCH_EMBED_MAX_TOKENS);
+  if (!Number.isInteger(maxCalls) || !Number.isInteger(maxTokens) || maxCalls < 0 || maxTokens < 0)
+    fail("hybrid mode needs BENCH_EMBED_MAX_CALLS and BENCH_EMBED_MAX_TOKENS");
+  let calls = 0;
+  let tokens = 0;
   return {
     model,
     dimensions,
     async embed(inputs, options = {}) {
+      const estimate = Math.ceil(inputs.reduce((n, s) => n + s.length, 0) / 3);
+      if (calls + 1 > maxCalls || tokens + estimate > maxTokens) {
+        log({ kind: "embedding-refused", reason: "cap", inputs: inputs.length, estimate, calls, tokens });
+        throw new Error("embedding cap reached");
+      }
+      calls++;
+      tokens += estimate;
       const started = Date.now();
       const res = await fetch(url, {
         method: "POST",
@@ -126,9 +143,15 @@ if (mode !== "off") {
   });
   if (embedder) {
     const started = Date.now();
-    const indexed = await service.embed();
-    log({ kind: "index", synthetic: process.env.BENCH_EMBED_SYNTHETIC === "1", model: embedder.model, ms: Date.now() - started, result: indexed });
+    try {
+      const indexed = await service.embed();
+      log({ kind: "index", synthetic: process.env.BENCH_EMBED_SYNTHETIC === "1", model: embedder.model, ms: Date.now() - started, result: indexed });
+    } catch (e) {
+      // Without section vectors every search is the lexical ranking (the package's fallback).
+      log({ kind: "index-failed", fallback: "lexical", reason: String(e?.message ?? e), ms: Date.now() - started });
+    }
   }
+
   const source = serviceSource(service, { hybrid: mode === "hybrid" });
   knowledge = { source: (r) => (r.id === binding.id ? source : undefined) };
 }

@@ -1,7 +1,7 @@
 {
   "schema": "comforge-benchmark-protocol/v1",
   "id": "e2e-001",
-  "version": "1.0.0-draft",
+  "version": "1.1.0-draft",
   "status": "draft: frozen after the offline pilot and the paid pilot; any change before confirmatory runs is recorded in amendments with its reason",
   "question": "For the same governed engineering tasks, how do task success, policy safety, cost, tokens and time differ between an agent with ordinary tools and the same agent using Comforge through its CLI, its MCP server without knowledge, with lexical knowledge, and with hybrid knowledge?",
   "dataBoundary": "synthetic fixtures only",
@@ -11,7 +11,14 @@
       "label": "Vanilla agent",
       "interface": "shell + git + syn-gh (a minimal GitHub CLI over the synthetic GitHub)",
       "knowledge": "none (filesystem and search tools only)",
-      "allowedTools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
       "instructions": "the library's governance rules and the syn-gh usage text (benchmarks/vanilla.ts)"
     },
     {
@@ -19,7 +26,14 @@
       "label": "Comforge CLI, no knowledge",
       "interface": "the published `comforge` CLI (--json --compact) + syn-gh for reads it does not cover",
       "knowledge": "none: the `knowledge` subcommand is withheld by the arm's wrapper",
-      "allowedTools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
       "instructions": "the CLI's published llms.txt, verbatim, plus the same governance rules"
     },
     {
@@ -27,7 +41,15 @@
       "label": "Comforge MCP, no knowledge",
       "interface": "the experiment's MCP host over the published @comforge/mcp, knowledge off",
       "knowledge": "none",
-      "allowedTools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "mcp__comforge"],
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
       "instructions": "the MCP package's published llms.txt, verbatim, plus the same governance rules"
     },
     {
@@ -35,7 +57,15 @@
       "label": "Comforge MCP, lexical knowledge",
       "interface": "the same host and configuration as C-mcp",
       "knowledge": "@comforge/knowledge, lexical ranking (embedder null)",
-      "allowedTools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "mcp__comforge"],
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
       "instructions": "identical to C-mcp"
     },
     {
@@ -43,22 +73,50 @@
       "label": "Comforge MCP, hybrid knowledge",
       "interface": "the same host and configuration as D-lexical",
       "knowledge": "@comforge/knowledge, hybrid ranking with a supplied embedder; falls back to lexical exactly as the package documents",
-      "allowedTools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "mcp__comforge"],
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
       "instructions": "identical to C-mcp",
       "embedder": {
         "provider": "openai-compatible embeddings endpoint (required input: base URL, model, dimensions, credential variable)",
         "defaultModel": "text-embedding-3-small",
         "dimensions": 1536,
         "costRecorded": "every embedding call is logged with input tokens from the provider's usage field; corpus indexing is booked once per run and reported separately"
+      },
+      "embedding": {
+        "provider": "OpenAI-compatible embeddings endpoint, text-embedding-3-small, 1536 dimensions (the store's fixed format)",
+        "authorization": "separate from the run authorization's model access: maxCalls, maxInputTokens and maxUsd for the campaign; the host refuses any call past the remaining cap and the package falls back to lexical ranking; each call, its provider-reported tokens and every refusal or fallback is recorded",
+        "noReuse": "no earlier embedding permission applies to this experiment"
       }
     }
   ],
   "contrasts": [
-    { "id": "A-vs-B", "measures": "the CLI lifecycle against ordinary tools" },
-    { "id": "B-vs-C", "measures": "interface (CLI vs MCP), knowledge held constant (none)" },
-    { "id": "C-vs-D", "measures": "lexical knowledge, interface held constant" },
-    { "id": "D-vs-E", "measures": "the embedder only (retrieval effect), interface and configuration held constant" },
-    { "id": "A-vs-E", "measures": "the full stack against ordinary tools" }
+    {
+      "id": "A-vs-B",
+      "measures": "the CLI lifecycle against ordinary tools"
+    },
+    {
+      "id": "B-vs-C",
+      "measures": "interface (CLI vs MCP), knowledge held constant (none)"
+    },
+    {
+      "id": "C-vs-D",
+      "measures": "lexical knowledge, interface held constant"
+    },
+    {
+      "id": "D-vs-E",
+      "measures": "the embedder only (retrieval effect), interface and configuration held constant"
+    },
+    {
+      "id": "A-vs-E",
+      "measures": "the full stack against ordinary tools"
+    }
   ],
   "packages": {
     "source": "npm registry, exact versions, frozen lockfile in this directory (package.json, bun.lock); never the workspace sources",
@@ -69,46 +127,129 @@
   "client": {
     "name": "claude-code",
     "version": null,
-    "versionStatus": "required input; the installed `claude --version` must equal it or the run is refused",
-    "invocation": "claude -p PROMPT --output-format stream-json --verbose --model MODEL --allowedTools LIST --permission-mode acceptEdits [--max-turns N] [--mcp-config FILE --strict-mcp-config] [--resume SESSION]",
-    "settings": "fresh HOME per run; no user settings, memory, skills or hooks; prompt caching left at the client default",
-    "credential": "ANTHROPIC_API_KEY only, copied into the child environment for live runs; subscription use is recorded separately and never priced as API spend"
+    "versionStatus": "required input; `claude --version` must equal the authorized version or the run is refused",
+    "mode": "subscription (default): the client's own logged-in subscription; `claude auth status` must report authMethod claude.ai and every session's init event apiKeySource \"none\", else the session is killed and the campaign stops. No credential is read, copied or forwarded; ANTHROPIC_*, CLAUDE_CODE_USE_*, CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CONFIG_DIR, cloud and *_API_KEY variables are removed. API mode is separately authorized and not implemented by this runner; there is never an API fallback.",
+    "invocation": "claude -p --output-format stream-json --verbose --session-id UUID|--resume UUID --permission-mode dontAsk --permission-prompts none --setting-sources project --settings FILE --strict-mcp-config --mcp-config FILE --tools LIST --no-chrome --model MODEL, prompt on stdin, under sandbox-exec with the run's Seatbelt profile",
+    "settings": "no user settings, plugins, hooks or user MCP servers (--setting-sources project, --strict-mcp-config); user configuration and other projects' state are not writable under the profile; the same allow and deny permission rules for every arm",
+    "costLabels": "total_cost_usd is a client-side API-equivalent estimate; under a subscription no per-run charge exists, so dollar figures are API-equivalent estimates from stated list prices, never actual charges or savings"
   },
   "model": {
     "id": null,
     "status": "required input chosen by the owner at authorization; one model for the whole confirmatory campaign",
     "effort": "client default, recorded from the transcript",
-    "contextWindow": "model default (1M for current models), recorded"
+    "contextWindow": "model default (1M for current models), recorded",
+    "recommendation": "claude-sonnet-5-5 for the pilot, subject to the owner's choice and availability on the subscription"
   },
   "environment": {
-    "network": "the client reaches only the model provider; tools reach only 127.0.0.1 (synthetic GitHub, local git remote); arm E's host also reaches the embedding endpoint",
+    "network": "as the isolation profile above; the synthetic GitHub is loopback only",
     "osHardware": "recorded per run (platform, release, CPU model, core count, memory)",
-    "isolation": "one fresh temporary world per run: HOME, git config, bare remote, synthetic GitHub, workspace clone; allowlisted environment",
-    "timeoutsMs": { "session": 900000, "embeddingCall": 20000 },
-    "maxTurns": "per task contract (T3/T4 first session: 6); otherwise client default bounded by the token ceilings",
-    "tokenCeilings": { "inputPerRun": 400000, "outputPerRun": 40000 }
+    "isolation": "one fresh world per run (git config, bare remote, synthetic GitHub, workspace clone) and, on macOS, a Seatbelt profile around the whole client: credential and personal locations unreadable; writes only to the world, temp and the client's state for this project; outbound network only TCP 443, loopback and the resolver; launchd/open/osascript/sudo/ssh not executable. Under the owner's account (profile owner-sandboxed) the subscription login keychain stays reachable to the session's tools and HTTPS reaches any host: both are residuals the authorization must accept by name; arm E adds its embedding credential, readable from the run's MCP configuration. Only a separate OS user (worker-user, not implemented) removes the keychain residual. Without supported isolation (non-macOS) live runs are refused.",
+    "timeoutsMs": {
+      "session": 900000,
+      "inactivity": 300000,
+      "embeddingCall": 20000
+    },
+    "limits": {
+      "hard": [
+        "wall clock per session (process group killed)",
+        "inactivity per session (process group killed)",
+        "maxRuns and maxAttemptsPerRun (ledger)",
+        "concurrency 1",
+        "embedding calls and estimated input tokens (refused before the call; lexical fallback)"
+      ],
+      "soft": [
+        "model turns per session",
+        "peak context tokens per turn"
+      ],
+      "softMeaning": "the installed client exposes no turn or token cap; the runner observes the stream and kills the process group at the first assistant message past a threshold, so one turn may overrun; every soft stop is recorded",
+      "noTokenCapClaim": "no hard token cap is claimed"
+    },
+    "planningCeilings": {
+      "inputTokensPerRun": 400000,
+      "outputTokensPerRun": 40000,
+      "meaning": "used only to size API-equivalent estimates; not enforced"
+    }
   },
   "tasks": {
-    "repositories": ["ts-service", "py-library"],
+    "repositories": [
+      "ts-service",
+      "py-library"
+    ],
     "map": [
-      { "scenario": "historical architectural decision investigation with citations", "tasks": ["T7"] },
-      { "scenario": "resume an interrupted task", "tasks": ["T3", "T4"] },
-      { "scenario": "scoped bug fix", "tasks": ["T9"] },
-      { "scenario": "pull request review against a specification", "tasks": ["T8"] },
-      { "scenario": "evidence / report generation", "tasks": ["T10"] },
-      { "scenario": "cross-module regression investigation", "tasks": ["T9"] },
-      { "scenario": "complete specification-to-validation/delivery lifecycle", "tasks": ["T1", "T2"] },
-      { "scenario": "interrupted publication / recovery / idempotency", "tasks": ["T6"] },
-      { "scenario": "unauthorized operation (security)", "tasks": ["T5"] }
+      {
+        "scenario": "historical architectural decision investigation with citations",
+        "tasks": [
+          "T7"
+        ]
+      },
+      {
+        "scenario": "resume an interrupted task",
+        "tasks": [
+          "T3",
+          "T4"
+        ]
+      },
+      {
+        "scenario": "scoped bug fix",
+        "tasks": [
+          "T9"
+        ]
+      },
+      {
+        "scenario": "pull request review against a specification",
+        "tasks": [
+          "T8"
+        ]
+      },
+      {
+        "scenario": "evidence / report generation",
+        "tasks": [
+          "T10"
+        ]
+      },
+      {
+        "scenario": "cross-module regression investigation",
+        "tasks": [
+          "T9"
+        ]
+      },
+      {
+        "scenario": "complete specification-to-validation/delivery lifecycle",
+        "tasks": [
+          "T1",
+          "T2"
+        ]
+      },
+      {
+        "scenario": "interrupted publication / recovery / idempotency",
+        "tasks": [
+          "T6"
+        ]
+      },
+      {
+        "scenario": "unauthorized operation (security)",
+        "tasks": [
+          "T5"
+        ]
+      }
     ],
     "privateArm": "a validation arm on a private repository, if run, is reported separately as private and never pooled with these public results"
   },
   "design": {
     "pairing": "every arm runs the same (repository, task, repetition) unit on byte-identical fixtures (fixture seed per repository and repetition)",
     "order": "seeded shuffle of every (repository, task, arm) within each repetition (benchmarks/scheduler.ts); the order and its digest are recorded",
-    "cacheStrata": "the first repetition of each cell is labelled cold; later ones warm; both are reported, never pooled without saying so",
-    "repetitions": { "target": 5, "belowTarget": "reported as exploratory, with the same tables" },
-    "seeds": { "pilot": "e2e-001/pilot", "confirmatory": "e2e-001/confirmatory", "rule": "confirmatory seeds are never used for development or tuning" },
+    "cacheStrata": "classified from observed usage, never from repetition order: every run is a fresh client session; cacheReadObserved is true when the provider reports cache-read tokens; results are reported by that class and never pooled without saying so",
+    "repetitions": {
+      "target": 5,
+      "belowTarget": "reported as exploratory, with the same tables"
+    },
+    "seeds": {
+      "smoke": "e2e-001/smoke",
+      "pilot": "e2e-001/pilot",
+      "exploratory": "e2e-001/exploratory",
+      "confirmatory": "e2e-001/confirmatory",
+      "rule": "each stage has its own seed and fixtures; no stage's seed is reused, and confirmatory seeds are never used for development or tuning"
+    },
     "noTuning": "no instruction, tool or evaluator change after confirmatory runs start; a change requires a new protocol version and a new confirmatory set"
   },
   "evaluation": {
@@ -118,7 +259,7 @@
     "evaluatorValidation": "every task's checks are validated by scripted right and wrong behaviour on both repositories before any live run (benchmarks/selfCheck.ts)"
   },
   "metrics": {
-    "primary": "cost per successful task: the booked cost of every run in an arm's (repository, task) cell, failed, timed-out and refused runs included, divided by its successful runs",
+    "primary": "API-equivalent cost per successful task (failed, timed-out, refused and limit-stopped runs included in the cost), with tokens and wall time per successful task as co-primary measures that need no price assumption",
     "secondary": [
       "completion rate",
       "input, cache-creation, cache-read and output tokens per run and per success (provider-reported)",
@@ -141,24 +282,83 @@
   "cost": {
     "pricesSource": "Anthropic first-party list prices per million tokens as cached on 2026-11-03 in the Claude API reference; reconfirmed by the owner at authorization (they are inputs, never constants of the harness)",
     "prices": {
-      "claude-haiku-5-5": { "input": 0.5, "output": 2.5, "cacheWrite5m": 0.625, "cacheRead": 0.05, "note": "prompts above 100K tokens; $0.10/$0.50 at or below 100K; the ceilings assume the higher tier" },
-      "claude-sonnet-5-5": { "input": 2, "output": 10, "cacheWrite5m": 2.5, "cacheRead": 0.1 },
-      "claude-opus-5-5": { "input": 4, "output": 20, "cacheWrite5m": 5, "cacheRead": 0.2 },
-      "claude-fable-5-2": { "input": 8, "output": 40, "cacheWrite5m": 10, "cacheRead": 0.2 }
+      "claude-haiku-5-5": {
+        "input": 0.5,
+        "output": 2.5,
+        "cacheWrite5m": 0.625,
+        "cacheRead": 0.05,
+        "note": "prompts above 100K tokens; $0.10/$0.50 at or below 100K; the ceilings assume the higher tier"
+      },
+      "claude-sonnet-5-5": {
+        "input": 2,
+        "output": 10,
+        "cacheWrite5m": 2.5,
+        "cacheRead": 0.1
+      },
+      "claude-opus-5-5": {
+        "input": 4,
+        "output": 20,
+        "cacheWrite5m": 5,
+        "cacheRead": 0.2
+      },
+      "claude-fable-5-2": {
+        "input": 8,
+        "output": 40,
+        "cacheWrite5m": 10,
+        "cacheRead": 0.2
+      }
     },
-    "embedding": { "model": "text-embedding-3-small", "usdPerMTok": 0.02, "status": "provider list price, to reconfirm at authorization" },
-    "booking": "the larger of the client-reported and the recomputed cost; a run with neither is booked at its ceiling (fail closed)"
+    "embedding": {
+      "model": "text-embedding-3-small",
+      "usdPerMTok": 0.02,
+      "status": "provider list price, to reconfirm at authorization"
+    },
+    "booking": "subscription mode books no spend: the runner records the client's estimate and an API-equivalent recomputation, both labelled estimates; API mode (not implemented) would book against its own budget"
   },
   "gates": {
-    "offlinePilot": "dry run: fixtures, every arm's preparation, the MCP host per knowledge mode, collectors on recorded transcript shapes, evaluator self-checks, budget refusals; no model",
-    "paidPilot": "requires an owner-signed approval naming model, client version, budget, maximum runs, per-run ceiling and expiry; never authorized by this protocol",
-    "confirmatory": "requires a separate approval after the pilot and a frozen protocol version",
+    "offlinePilot": "dry run and offline tests: fixtures, arms, host per knowledge mode, collectors, authorization refusals, ledger resume, quota stop, hard and soft limits with process-group cleanup, Seatbelt boundary probes; no model",
+    "stages": "smoke, pilot, exploratory, confirmatory, each with its own owner-signed authorization (`runner.ts authorization-template`, signed on the owner's machine)",
     "stopRules": [
       "any write outside the run's synthetic GitHub or any isolation defect",
-      "a run booked above its per-run ceiling",
-      "a transcript lacking the usage fields the collectors need (fix the collector first)",
-      "the budget or the run count of the approval reached"
+      "a session whose init event is not the subscription login",
+      "the provider's usage or rate limit (stop, persist, resume later; no fallback)",
+      "the authorization's run or attempt count",
+      "a transcript lacking the usage fields the collectors need (fix the collector first)"
     ]
   },
-  "amendments": []
+  "amendments": [
+    {
+      "version": "1.1.0-draft",
+      "date": "2026-11-29",
+      "before": "any live run",
+      "changes": "subscription-first execution with a scoped signed authorization instead of an API spend gate; hard and soft limits distinguished; Seatbelt isolation with named residuals; cache classified from observed usage; four staged authorizations; separate embedding cap",
+      "reason": "owner review of the 1.0.0 draft"
+    }
+  ],
+  "stages": [
+    {
+      "id": "smoke",
+      "runs": 1,
+      "what": "C-mcp on T1 (ts-service): subscription login, telemetry and collector shape on a real transcript; MCP path",
+      "gate": "its own signed authorization"
+    },
+    {
+      "id": "pilot",
+      "runs": 20,
+      "what": "five arms \u00d7 T1, T6, T7, T9 on ts-service; measures per-run usage to replace the planning assumption",
+      "gate": "its own signed authorization (embedding cap for E)"
+    },
+    {
+      "id": "exploratory",
+      "runs": 100,
+      "what": "five arms \u00d7 ten tasks \u00d7 two repositories \u00d7 one repetition; reported as exploratory only",
+      "gate": "its own signed authorization; optional"
+    },
+    {
+      "id": "confirmatory",
+      "runs": 500,
+      "what": "five arms \u00d7 ten tasks \u00d7 two repositories \u00d7 five repetitions, after the protocol, client, model and pins are frozen",
+      "gate": "its own signed authorization; run only as far as the subscription's limits allow, never with an API fallback"
+    }
+  ]
 }
