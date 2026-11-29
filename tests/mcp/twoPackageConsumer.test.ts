@@ -21,12 +21,17 @@ beforeAll(() => {
   work = mkdtempSync(path.join(tmpdir(), "comforge-two-package-"));
   const cli = packDistribution(path.join(work, "pack"), path.join(REPO, "packages", "cli"));
   const mcp = packDistribution(path.join(work, "pack"), path.join(REPO, "packages", "mcp"));
+  const core = packDistribution(path.join(work, "pack"), path.join(REPO, "packages", "core"));
   consumer = path.join(work, "consumer");
   cpSync(path.join(import.meta.dir, "fixtures", "two-package-consumer"), consumer, { recursive: true });
   const manifest = JSON.parse(readFileSync(path.join(consumer, "package.json"), "utf8"));
   manifest.dependencies = { "@comforge/cli": `file:${cli.tarball}`, "@comforge/mcp": `file:${mcp.tarball}` };
   // The MCP candidate names the CLI's next version, which exists only as this tarball.
-  manifest.overrides = { "@comforge/cli": `file:${cli.tarball}` };
+  // So does the CLI candidate with the kernel: it may use exports the published one lacks.
+  manifest.overrides = {
+    "@comforge/cli": `file:${cli.tarball}`,
+    "@comforge/core": `file:${core.tarball}`,
+  };
   writeFileSync(path.join(consumer, "package.json"), JSON.stringify(manifest));
   const install = spawnSync("bun", ["install", "--linker", "isolated", "--ignore-scripts"], {
     cwd: consumer,

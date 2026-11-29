@@ -22,7 +22,7 @@ Lifecycle contracts and authorization for AI-assisted engineering: specification
 npm install --save-exact @comforge/core      # or: bun add --exact @comforge/core
 ```
 
-The only runtime dependency is `zod` 4. The package is ESM only and ships declarations. Import by package name, or through a subpath: `@comforge/core/specification`, `/grant`, `/receipt`, `/review`, `/completion` or `/lifecycle`.
+The only runtime dependency is `zod` 4. The package is ESM only and ships declarations. Import by package name, or through a subpath: `@comforge/core/specification`, `/grant`, `/receipt`, `/review`, `/completion`, `/lifecycle` or `/evidence`.
 
 ## Quick example
 
@@ -96,6 +96,8 @@ which CI runs under Node.js and Bun. Signing, grants, receipts, reviews and comp
 | `createCompletionProtocol` | Completion records: content rules, markers, integrity and decoding |
 | `evaluateLifecycleAction` | A consistency decision (`allow`, `deny` or `insufficient_evidence`) for `publish`, `publication-target`, `pull-request-handoff`, `complete` or `deliver` |
 | `isReviewStale`, `reviewProvenance` | Whether a review applies to the current head, and whether its author is on your list |
+| `ObservationsSchema`, `gatesFromValidation`, `renderReportSkeleton`, `checkReport`, `refreshReportRegions` | Observed facts of a candidate, the report skeleton rendered from them, and the check that a report's machine-filled regions still say what was observed |
+| `ManifestSchema`, `buildManifest`, `readManifest`, `verifyManifest` | An evidence manifest bound to the observed candidate, and its comparison with sizes and SHA-256 digests the caller supplies; no file is read here |
 | `canonicalJson`, `keyIdFor`, `envelopeDigest`, `idempotencyKeyDigest` | The canonical encodings and digests the formats are built on |
 | `FactoryCoreError`, `LIFECYCLE_REASONS`, `GRANT_MODES`, `COMMANDS` | The error type and the vocabularies |
 

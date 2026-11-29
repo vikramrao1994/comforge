@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/core",
+  "bump": "minor",
+  "summary": "Evidence contracts (./evidence): observed facts of a candidate, a report skeleton rendered from them with machine-filled regions, the check that a report still matches them, and an evidence manifest (v2) verified against digests the caller supplies. Pure; the first manifest shape is still read.",
+  "breaking": null,
+  "covers": []
+}

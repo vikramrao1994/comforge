@@ -17,6 +17,7 @@ import {
   verify,
 } from "./commands/lifecycle.ts";
 import { migrate } from "./commands/migrate.ts";
+import { report } from "./commands/report.ts";
 import { type ContextOptions, openContext } from "./context.ts";
 import { CliError, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
 import type { Repository } from "./repository.ts";
@@ -134,6 +135,11 @@ export interface LifecycleServices {
     options: Parameters<typeof advisoryReviews>[1],
   ): Promise<ServiceResult<EvidenceResult>>;
   artifact(options: Parameters<typeof artifact>[1]): Promise<ServiceResult<EvidenceResult>>;
+  /**
+   * Observes, generates, manifests or verifies an initiative's report. Local files in the
+   * checkout only; never a publication and never an approval.
+   */
+  report(options: Parameters<typeof report>[1]): Promise<ServiceResult<EvidenceResult>>;
 }
 
 export type { DeliveryAttempt };
@@ -187,5 +193,6 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     pullRequests: call(pullRequests),
     advisoryReviews: call(advisoryReviews),
     artifact: call(artifact),
+    report: call(report),
   };
 }

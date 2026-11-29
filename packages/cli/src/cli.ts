@@ -6,6 +6,7 @@ import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./comm
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
 import { init } from "./commands/init.ts";
+import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
 import {
   type CommandResult,
   cleanup,
@@ -15,6 +16,7 @@ import {
   verify,
 } from "./commands/lifecycle.ts";
 import { migrate } from "./commands/migrate.ts";
+import { REPORT_ACTIONS } from "./commands/report.ts";
 import { configJsonSchema } from "./config.ts";
 import { openContext } from "./context.ts";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.ts";
@@ -55,6 +57,22 @@ const VALUE_FLAGS = new Set([
   "--review-file",
   "--key",
   "--state",
+  "--type",
+  "--report",
+  "--dir",
+  "--manifest",
+  "--query",
+  "--ticket",
+  "--doc-type",
+  "--domain",
+  "--path-prefix",
+  "--limit",
+  "--sections-per-document",
+  "--path",
+  "--section",
+  "--max-bytes",
+  "--revision",
+  "--out",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -98,6 +116,26 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   comments: [],
   prs: ["--state"],
   artifact: [],
+  report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
+  knowledge: [
+    "--rebuild",
+    "--allow-stale",
+    "--query",
+    "--ticket",
+    "--doc-type",
+    "--domain",
+    "--path-prefix",
+    "--archive",
+    "--limit",
+    "--sections-per-document",
+    "--path",
+    "--section",
+    "--outline",
+    "--full",
+    "--max-bytes",
+    "--revision",
+    "--out",
+  ],
 };
 const GLOBAL_FLAGS = ["--json", "--help", "--version", "--cwd", "--compact", "--summary"];
 
@@ -166,6 +204,33 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (p.positional[0] === "check") return context(rt, { check: true });
       if (p.positional.length > 0) fail("usage", "context takes --task TEXT or the word check");
       return context(rt, { task: str(p, "--task") });
+    case "knowledge": {
+      const action = p.positional[0];
+      if (
+        !(KNOWLEDGE_ACTIONS as readonly string[]).includes(action ?? "") ||
+        p.positional.length > 2
+      )
+        fail("usage", "knowledge <index|search|get|status|bundle> [QUERY]");
+      return knowledge(rt, {
+        action: action as (typeof KNOWLEDGE_ACTIONS)[number],
+        rebuild: p.flags.has("--rebuild"),
+        allowStale: p.flags.has("--allow-stale"),
+        query: str(p, "--query") ?? p.positional[1],
+        ticket: str(p, "--ticket"),
+        docType: str(p, "--doc-type"),
+        domain: str(p, "--domain"),
+        pathPrefix: str(p, "--path-prefix"),
+        archive: p.flags.has("--archive"),
+        limit: str(p, "--limit"),
+        sectionsPerDocument: str(p, "--sections-per-document"),
+        path: str(p, "--path"),
+        section: str(p, "--section"),
+        mode: p.flags.has("--full") ? "full" : "outline",
+        maxBytes: str(p, "--max-bytes"),
+        revision: str(p, "--revision"),
+        out: str(p, "--out"),
+      });
+    }
   }
   // The lifecycle commands go through the same services an embedder calls (R10).
   const services = createLifecycleServices({ runtime: rt, repository: locateRepository(rt) });
@@ -287,6 +352,23 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       return unwrap(
         services.artifact({ commit: p.positional[0] as string, path: p.positional[1] as string }),
       );
+    case "report": {
+      const action = p.positional[0];
+      if (!(REPORT_ACTIONS as readonly string[]).includes(action ?? "") || p.positional.length > 2)
+        fail("usage", "report <observe|generate|manifest|verify> [INITIATIVE]");
+      return unwrap(
+        services.report({
+          action: action as (typeof REPORT_ACTIONS)[number],
+          id: p.positional[1],
+          type: str(p, "--type"),
+          title: str(p, "--title"),
+          report: str(p, "--report"),
+          dir: str(p, "--dir"),
+          manifest: str(p, "--manifest"),
+          commit: str(p, "--commit"),
+        }),
+      );
+    }
     case "recover":
       return unwrap(
         services.recover({

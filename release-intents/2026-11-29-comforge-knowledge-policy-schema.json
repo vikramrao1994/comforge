@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "minor",
+  "summary": "KnowledgePolicySchema and parsePolicy: a corpus policy read from a configuration file is parsed strictly and bounded before use.",
+  "breaking": null,
+  "covers": []
+}

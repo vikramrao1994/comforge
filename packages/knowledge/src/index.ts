@@ -35,6 +35,8 @@ export {
   DEFAULT_TICKET_PATTERN,
   type DocTypeRule,
   type KnowledgePolicy,
+  KnowledgePolicySchema,
+  parsePolicy,
   policyDigest,
 } from "./policy.ts";
 export { type RedactionResult, redactSecrets } from "./redactSecrets.ts";
