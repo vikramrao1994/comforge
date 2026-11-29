@@ -87,6 +87,12 @@ export declare const COMMANDS: readonly [{
     readonly writes: "the derived index file; a bundle file for bundle";
     readonly dryRunByDefault: false;
 }, {
+    readonly name: "consumer";
+    readonly usage: "consumer verify | consumer readback <PACKAGE> <VERSION> [--write] | consumer update <PACKAGE@VERSION>... [--rollback] [--execute]";
+    readonly summary: "For a repository that installs Comforge from npm: verify the installed packages against its lock record, read a published version back against its public Git release and provenance, or update pins atomically.";
+    readonly writes: "none for verify; the lock record with readback --write; package.json, the lockfile and the record with update --execute (restored on failure; never commits)";
+    readonly dryRunByDefault: true;
+}, {
     readonly name: "report";
     readonly usage: "report <observe|generate|manifest|verify> [ID] [--type TYPE] [--title T] [--report PATH] [--dir PATH] [--manifest PATH] [--commit SHA]";
     readonly summary: "Observed facts of a candidate, a report skeleton from them, its evidence manifest and their verification. Never an approval.";

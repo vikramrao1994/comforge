@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.ts";
+import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
 import { init } from "./commands/init.ts";
@@ -117,6 +118,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   prs: ["--state"],
   artifact: [],
   report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
+  consumer: ["--rollback", "--execute", "--write"],
   knowledge: [
     "--rebuild",
     "--allow-stale",
@@ -204,6 +206,18 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (p.positional[0] === "check") return context(rt, { check: true });
       if (p.positional.length > 0) fail("usage", "context takes --task TEXT or the word check");
       return context(rt, { task: str(p, "--task") });
+    case "consumer": {
+      const action = p.positional[0];
+      if (!(CONSUMER_ACTIONS as readonly string[]).includes(action ?? ""))
+        fail("usage", "consumer <verify|readback|update> ...");
+      return consumer(rt, locateRepository(rt).root, {
+        action: action as (typeof CONSUMER_ACTIONS)[number],
+        positional: p.positional.slice(1),
+        rollback: p.flags.has("--rollback"),
+        execute: p.flags.has("--execute"),
+        write: p.flags.has("--write"),
+      });
+    }
     case "knowledge": {
       const action = p.positional[0];
       if (

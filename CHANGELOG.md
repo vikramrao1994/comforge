@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- comforge consumer verify|readback|update: a consumer proves its installed Comforge packages are the released ones (lock record, integrity, files, single copy, SLSA provenance), reads a version back before adoption, and updates pins atomically with restore. Never commits.
+
 ## 0.8.0
 
 - Depends on @comforge/core 0.3.0, the release whose evidence contracts the report commands use, and on @comforge/github 0.7.0, which accepts that core.

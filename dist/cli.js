@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.js";
+import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.js";
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.js";
 import { grantCommand } from "./commands/grant.js";
 import { init } from "./commands/init.js";
@@ -100,6 +101,7 @@ const KNOWN_FLAGS = {
     prs: ["--state"],
     artifact: [],
     report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
+    consumer: ["--rollback", "--execute", "--write"],
     knowledge: [
         "--rebuild",
         "--allow-stale",
@@ -185,6 +187,18 @@ export async function runCommand(p, rt) {
             if (p.positional.length > 0)
                 fail("usage", "context takes --task TEXT or the word check");
             return context(rt, { task: str(p, "--task") });
+        case "consumer": {
+            const action = p.positional[0];
+            if (!CONSUMER_ACTIONS.includes(action ?? ""))
+                fail("usage", "consumer <verify|readback|update> ...");
+            return consumer(rt, locateRepository(rt).root, {
+                action: action,
+                positional: p.positional.slice(1),
+                rollback: p.flags.has("--rollback"),
+                execute: p.flags.has("--execute"),
+                write: p.flags.has("--write"),
+            });
+        }
         case "knowledge": {
             const action = p.positional[0];
             if (!KNOWLEDGE_ACTIONS.includes(action ?? "") ||
