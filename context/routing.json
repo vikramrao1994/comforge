@@ -326,7 +326,8 @@
         "tests",
         "tooling/validate.ts",
         ".github/workflows/ci.yml",
-        ".githooks"
+        ".husky",
+        "commitlint.config.ts"
       ],
       "skills": [
         "contributor-testing"

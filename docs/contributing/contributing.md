@@ -1,10 +1,9 @@
 # Contributing
 
 ```sh
-bun install                 # workspace (candidates)
+bun install                 # workspace (candidates); also installs the Husky hooks (.husky)
 bun run harness:install     # the published harness, isolated in harness/
 bun run release:candidates ensure   # sibling candidates, when a package pins a release that is versioned but not yet published
-bun run hooks:install       # local pre-commit / pre-push checks
 bun run validate            # everything CI runs, except the OS/runtime matrix
 ```
 
@@ -15,6 +14,17 @@ bun run validate            # everything CI runs, except the OS/runtime matrix
 | `bun run test` | every package and repository test (`--isolate`) |
 | `bun run disclosure` | the public-disclosure scan of the whole tree |
 | `bun run validate` | routing, skills, docs links, boundaries, disclosure |
+
+Git hooks (Husky, installed by `bun install` through the `prepare` script):
+
+| Hook | Runs |
+|---|---|
+| `pre-commit` | Biome on the staged files; the disclosure, routing and skills validators |
+| `commit-msg` | commitlint (`commitlint.config.ts`): Conventional Commits, a package id or a repository area as scope, footers up to 200 characters |
+| `pre-push` | `lint`, `typecheck` and `validate` |
+
+They are fast local feedback; CI is the gate. `HUSKY=0` skips them, for example in a scratch
+clone. Commit types never choose a version: release intents do.
 
 Rules:
 
