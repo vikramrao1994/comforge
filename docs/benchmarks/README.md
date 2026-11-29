@@ -25,10 +25,10 @@ The numbers: [summary](summary.md) (generated from the evidence; CI fails if the
 
 | Result | Versions | Method | Reproduced with current releases? | Reproduce |
 |---|---|---|---|---|
-| Compact MCP discovery (`--compact-discovery`) | 0.3.0 | characters of `tools/list` | **yes** — 38.9–45.5% fewer characters; historical tokenizer counts gave 39–45% | `bun run benchmarks:measure` |
-| CLI `--compact` | 0.5.0 | characters of stdout | **yes** — 24–30% fewer characters (historical tokenizer: 15.7–20.3%; whitespace is a larger share of characters than of tokens) | same |
+| Compact MCP discovery (`--compact-discovery`) | 0.3.0 | characters of `tools/list` | **yes** — 38.9–45.5% fewer characters; historical tokenizer counts gave 39–45%. At cli 0.8.0 / mcp 0.7.0 / knowledge 0.1.0 (knowledge tools included): 40.7% (read-only, 13 tools) and 36.2% (executor+publisher, 21 tools) | `bun run benchmarks:measure`; current pins: `bun tooling/benchmarks/measure.ts --install benchmarks/experiments/e2e-001 --out evidence/benchmarks/e2e-001/component-measurements.current.json` |
+| CLI `--compact` | 0.5.0 | characters of stdout | **yes** — 24–30% fewer characters (historical tokenizer: 15.7–20.3%; whitespace is a larger share of characters than of tokens). At cli 0.8.0: 30.1% (every initiative) and 23.9% (one) | same |
 | Summary-first reads | 0.5.0 / 0.3.0 | characters | **yes** — 33–80% smaller, **not equivalent** (historical: 69–80%) | same |
-| MCP vs CLI for equivalent content | 0.5.0 / 0.3.0 | characters | **yes, and it differs:** MCP is 10.8% smaller than indented CLI JSON but **27.5% larger than compact CLI JSON** (historical: MCP 14–19% larger than indented CLI) | same |
+| MCP vs CLI for equivalent content | 0.5.0 / 0.3.0 | characters | **yes, and it differs:** MCP is 10.8% smaller than indented CLI JSON but **27.5% larger than compact CLI JSON** (historical: MCP 14–19% larger than indented CLI); unchanged at cli 0.8.0 / mcp 0.7.0 | same |
 | MCP vs raw GitHub, pull requests (~54%) and comments (~32.3%) | earlier candidates | tokenizer | **no** — needs live GitHub; the synthetic server returns fewer fields than github.com | pending (needs an authorized live run) |
 | Onboarding machine time (install + example checks, seconds) | cli 0.4.0, mcp 0.2.0 | wall clock | **no** — needs the npm registry with an empty cache | pending |
 | Context routing | — | exact-match cases | regression check in CI (this repository's own evaluation set) | `bun run validate routing` |
