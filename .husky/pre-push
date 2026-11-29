@@ -2,6 +2,10 @@
 # validator. The test matrix stays in CI (.github/workflows/ci.yml), the authoritative gate.
 set -e
 
+# Git exports its repository variables to hooks; validators and demos that create their own
+# scratch repositories would otherwise act on this one.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_QUARANTINE_PATH
+
 bun run lint
 bun run typecheck
 bun run validate
