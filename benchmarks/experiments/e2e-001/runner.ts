@@ -10,7 +10,7 @@
  *   bun benchmarks/experiments/e2e-001/runner.ts authorization-template --phase P --model ID --client-version X.Y.Z
  *   bun benchmarks/experiments/e2e-001/runner.ts sign-authorization --template FILE --key FILE   (owner's machine)
  *   bun benchmarks/experiments/e2e-001/runner.ts live --phase P --model ID --authorization FILE \
- *       --public-key FILE --run-dir DIR [--embedding-key-var NAME]
+ *       --public-key FILE --run-dir DIR [--embedding-key-var NAME] [--claude-bin PATH]
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, randomUUID } from "node:crypto";
@@ -658,6 +658,16 @@ export interface LiveOptions {
   };
 }
 
+/** An absolute path for the client command, or the name unchanged when it cannot be found. */
+export function resolveClient(command: string): string {
+  if (path.isAbsolute(command)) return command;
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+    const candidate = path.join(dir, command);
+    if (existsSync(candidate)) return candidate;
+  }
+  return command;
+}
+
 /** Residuals a run of these arms under the isolation profile must accept by name. */
 export function residualsFor(
   runs: { arm: string }[],
@@ -679,7 +689,9 @@ export function residualsFor(
 export async function live(o: LiveOptions) {
   const now = o.now ?? (() => new Date());
   const { runs, digest } = schedule(o.phase);
-  const bin = o.claudeBin ?? "claude";
+  // The sessions get a sanitized PATH, so the client is resolved to an absolute path here,
+  // from the operator's own PATH (it often lives in ~/.local/bin, outside the base PATH).
+  const bin = resolveClient(o.claudeBin ?? "claude");
   const version = (
     o.clientVersion ??
     ((b) => semver(spawnSync(b, ["--version"], { encoding: "utf8" }).stdout ?? null))
@@ -743,7 +755,13 @@ export async function live(o: LiveOptions) {
   const allowlisted = a.isolation === "owner-sandboxed-egress-allowlist";
   const auth = (o.authCheck ?? authPreflight)(
     bin,
-    clientEnv({ home, user, tmpdir: tmpdir(), path: basePath, arm: {} }),
+    clientEnv({
+      home,
+      user,
+      tmpdir: tmpdir(),
+      path: [path.dirname(bin), basePath].join(path.delimiter),
+      arm: {},
+    }),
   );
   if (!auth.ok) refuse("auth", `subscription login check failed: ${auth.problem}`);
   // Started only after every refusal above, and closed however the campaign ends.
@@ -1100,6 +1118,7 @@ async function main(argv: string[]) {
           publicKeyPem: read("public-key"),
           runDir: flag("run-dir") ?? "",
           embeddingKeyVar: flag("embedding-key-var") ?? null,
+          ...(flag("claude-bin") ? { claudeBin: flag("claude-bin") as string } : {}),
         }),
       );
     } catch (e) {
