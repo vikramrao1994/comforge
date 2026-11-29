@@ -4,8 +4,10 @@
 one Comforge interface, and regression suites for routing, concurrency and recovery. **What
 does not exist yet:** any measurement of an agent's end-to-end cost, of a whole session's
 saving, of task success, or against another tool. Those are **pending** and nothing here
-should be read as one of them. Their protocol is pre-registered and its offline pilot has
-passed ([methodology](methodology.md)); no model has been run. Comforge is governance infrastructure, not a token-compression
+should be read as one of them. Their protocol is pre-registered, with a compact 41-run schedule
+on the current releases whose offline checks pass ([methodology](methodology.md),
+[e2e-001](../../benchmarks/experiments/e2e-001/README.md)); no model has been run, and no live
+stage has been authorized. Comforge is governance infrastructure, not a token-compression
 product; the numbers below describe overheads and options, not a promise.
 
 The numbers: [summary](summary.md) (generated from the evidence; CI fails if they differ).
@@ -25,19 +27,33 @@ The numbers: [summary](summary.md) (generated from the evidence; CI fails if the
 
 | Result | Versions | Method | Reproduced with current releases? | Reproduce |
 |---|---|---|---|---|
-| Compact MCP discovery (`--compact-discovery`) | 0.3.0 | characters of `tools/list` | **yes** — 38.9–45.5% fewer characters; historical tokenizer counts gave 39–45%. At cli 0.8.0 / mcp 0.7.0 / knowledge 0.1.0 (knowledge tools included): 40.7% (read-only, 13 tools) and 36.2% (executor+publisher, 21 tools) | `bun run benchmarks:measure`; current pins: `bun tooling/benchmarks/measure.ts --install benchmarks/experiments/e2e-001 --out evidence/benchmarks/e2e-001/component-measurements.current.json` |
-| CLI `--compact` | 0.5.0 | characters of stdout | **yes** — 24–30% fewer characters (historical tokenizer: 15.7–20.3%; whitespace is a larger share of characters than of tokens). At cli 0.8.0: 30.1% (every initiative) and 23.9% (one) | same |
-| Summary-first reads | 0.5.0 / 0.3.0 | characters | **yes** — 33–80% smaller, **not equivalent** (historical: 69–80%) | same |
-| MCP vs CLI for equivalent content | 0.5.0 / 0.3.0 | characters | **yes, and it differs:** MCP is 10.8% smaller than indented CLI JSON but **27.5% larger than compact CLI JSON** (historical: MCP 14–19% larger than indented CLI); unchanged at cli 0.8.0 / mcp 0.7.0 | same |
+| Compact MCP discovery (`--compact-discovery`) | cli 0.9.0, mcp 0.7.1, knowledge 0.1.0 | characters of `tools/list` | **yes** — 40.7% fewer characters (read-only, 13 tools) and 36.2% (executor+publisher, 21 tools), knowledge tools included; the same at cli 0.8.0 / mcp 0.7.0. Without knowledge tools (mcp 0.3.0): 38.9–45.5%; historical tokenizer counts gave 39–45% | `bun run benchmarks:measure` (the harness, `evidence/benchmarks/component-measurements.json`); the benchmark pins: `bun tooling/benchmarks/measure.ts --install benchmarks/experiments/e2e-001 --out evidence/benchmarks/e2e-001/component-measurements.current.json` |
+| CLI `--compact` | cli 0.9.0 | characters of stdout | **yes** — 30.1% fewer characters (every initiative's status) and 23.9% (one); the same at 0.8.0, 24–30% at 0.5.0 (historical tokenizer: 15.7–20.3%; whitespace is a larger share of characters than of tokens) | same |
+| Summary-first reads | cli 0.9.0 / mcp 0.7.1 | characters | **yes** — 33.3–80% smaller, **not equivalent** (historical: 69–80%) | same |
+| MCP vs CLI for equivalent content | cli 0.9.0 / mcp 0.7.1 | characters | **yes, and it differs:** MCP is 10.8% smaller than indented CLI JSON but **27.5% larger than compact CLI JSON** (historical: MCP 14–19% larger than indented CLI); unchanged since cli 0.5.0 / mcp 0.3.0 | same |
 | MCP vs raw GitHub, pull requests (~54%) and comments (~32.3%) | earlier candidates | tokenizer | **no** — needs live GitHub; the synthetic server returns fewer fields than github.com | pending (needs an authorized live run) |
 | Onboarding machine time (install + example checks, seconds) | cli 0.4.0, mcp 0.2.0 | wall clock | **no** — needs the npm registry with an empty cache | pending |
 | Context routing | — | exact-match cases | regression check in CI (this repository's own evaluation set) | `bun run validate routing` |
 | Concurrency, interruption and recovery | current sources | test suites | in CI on every pull request | `bun run test` |
 
+## Measurements from a private consumer
+
+Reported by the reference consumer when it moved its engineering-knowledge retrieval onto
+`@comforge/knowledge` 0.1.0 (2026-11-29). Its corpus is private, so these cannot be reproduced
+from this repository and no corpus, query or trace is published. They are aggregates, not
+benchmarks of an agent.
+
+| Result | Unit | Value |
+|---|---|---|
+| Hybrid answers, previous implementation vs the package | identical ranked answers over a frozen query set, recorded query vectors (no provider call) | 30 of 30 identical |
+| Selected sections vs whole documents | bytes returned for the same answers | 8,442 vs 26,365 bytes (68% fewer) |
+| MCP server startup with the knowledge tools | milliseconds, median of 5 runs | 228 vs 216 ms (+12 ms) |
+
 ## Where MCP uses more than the CLI
 
-- **Discovery.** An MCP client pays for `tools/list` once per session (about 2,000–6,400
-  approximate tokens for 10–17 tools; less with `--compact-discovery`). A CLI agent pays for the
+- **Discovery.** An MCP client pays for `tools/list` once per session (about 4,900 approximate
+  tokens for the 13 read-only tools and 8,300 for the 21 executor and publisher tools at mcp
+  0.7.1; 2,900 and 5,300 with `--compact-discovery`). A CLI agent pays for the
   help it chooses to read.
 - **Equivalent content.** Reading every record through MCP is larger than the CLI's compact JSON
   (the result envelope and one call per record).

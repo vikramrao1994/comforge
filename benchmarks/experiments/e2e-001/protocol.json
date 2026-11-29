@@ -1,8 +1,8 @@
 {
   "schema": "comforge-benchmark-protocol/v1",
   "id": "e2e-001",
-  "version": "1.1.0-draft",
-  "status": "draft: frozen after the offline pilot and the paid pilot; any change before confirmatory runs is recorded in amendments with its reason",
+  "version": "1.2.0-draft",
+  "status": "draft: the stages below are optional future research; the current delivery's live schedule is compact.json (separately versioned). Any change before a live run is recorded in amendments with its reason",
   "question": "For the same governed engineering tasks, how do task success, policy safety, cost, tokens and time differ between an agent with ordinary tools and the same agent using Comforge through its CLI, its MCP server without knowledge, with lexical knowledge, and with hybrid knowledge?",
   "dataBoundary": "synthetic fixtures only",
   "arms": [
@@ -120,8 +120,8 @@
   ],
   "packages": {
     "source": "npm registry, exact versions, frozen lockfile in this directory (package.json, bun.lock); never the workspace sources",
-    "@comforge/cli": "0.8.0",
-    "@comforge/mcp": "0.7.0",
+    "@comforge/cli": "0.9.0",
+    "@comforge/mcp": "0.7.1",
     "@comforge/knowledge": "0.1.0"
   },
   "client": {
@@ -333,6 +333,13 @@
       "before": "any live run",
       "changes": "subscription-first execution with a scoped signed authorization instead of an API spend gate; hard and soft limits distinguished; Seatbelt isolation with named residuals; cache classified from observed usage; four staged authorizations; separate embedding cap",
       "reason": "owner review of the 1.0.0 draft"
+    },
+    {
+      "version": "1.2.0-draft",
+      "date": "2026-11-29",
+      "before": "any live run",
+      "changes": "package pins moved to the current releases (@comforge/cli 0.8.0 -> 0.9.0, @comforge/mcp 0.7.0 -> 0.7.1, @comforge/knowledge 0.1.0 unchanged) and the offline checks rerun on them; isolation profile owner-sandboxed-egress-allowlist added (provider reached only through a loopback CONNECT proxy with a host allowlist); the smoke/pilot/exploratory/confirmatory stages below are kept as optional future research and are not part of the current delivery, whose live schedule is the separately versioned compact.json",
+      "reason": "owner revision of 2026-11-29 on the tracking issue: a compact 41-run campaign on current releases replaces the 1+20+100+500 proposal for this delivery"
     }
   ],
   "stages": [
@@ -345,19 +352,19 @@
     {
       "id": "pilot",
       "runs": 20,
-      "what": "five arms \u00d7 T1, T6, T7, T9 on ts-service; measures per-run usage to replace the planning assumption",
+      "what": "five arms × T1, T6, T7, T9 on ts-service; measures per-run usage to replace the planning assumption",
       "gate": "its own signed authorization (embedding cap for E)"
     },
     {
       "id": "exploratory",
       "runs": 100,
-      "what": "five arms \u00d7 ten tasks \u00d7 two repositories \u00d7 one repetition; reported as exploratory only",
+      "what": "five arms × ten tasks × two repositories × one repetition; reported as exploratory only",
       "gate": "its own signed authorization; optional"
     },
     {
       "id": "confirmatory",
       "runs": 500,
-      "what": "five arms \u00d7 ten tasks \u00d7 two repositories \u00d7 five repetitions, after the protocol, client, model and pins are frozen",
+      "what": "five arms × ten tasks × two repositories × five repetitions, after the protocol, client, model and pins are frozen",
       "gate": "its own signed authorization; run only as far as the subscription's limits allow, never with an API fallback"
     }
   ]

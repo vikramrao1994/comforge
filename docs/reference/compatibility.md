@@ -21,16 +21,19 @@ its built tarball and run its example under both Node.js and Bun.
 
 | Package | Published | Depends on |
 |---|---|---|
-| `@comforge/core` | 0.2.0 | — |
-| `@comforge/github` | 0.6.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0` |
+| `@comforge/core` | 0.3.0 | — (`zod` only) |
+| `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
 | `@comforge/ledger` | 0.1.0 | — |
-| `@comforge/knowledge` | unreleased candidate | — (`zod` only) |
-| `@comforge/cli` | 0.5.0 | `@comforge/core` 0.2.0, `@comforge/github` 0.6.0, `@comforge/ledger` 0.1.0 (exact) |
-| `@comforge/mcp` | 0.3.0 | `@comforge/cli` 0.5.0, `@comforge/core` 0.2.0, `@comforge/github` 0.6.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2 |
+| `@comforge/knowledge` | 0.1.0 | — (`zod` only) |
+| `@comforge/cli` | 0.9.0 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peer `@comforge/knowledge` 0.1.0 |
+| `@comforge/mcp` | 0.7.1 | `@comforge/cli` 0.9.0, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
 
 Every package versions independently. Install `@comforge/cli` and `@comforge/mcp` exactly
 (`--save-exact`); they pin their library versions exactly. The harness this repository governs
-itself with pins the same two releases (`harness/package.json`). Pending changes in `main` are
+itself with pins the same releases, plus `@comforge/knowledge` (`harness/package.json`).
+`@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 were published by hand without npm
+provenance; every other version above was published with provenance by the release workflow
+([consumer verification](../recipes/14-consumer-verify-and-update.md)). Pending changes in `main` are
 **candidates** until released: `release-intents/` lists them and `bun run release:plan` shows
 the next version of each package.
 

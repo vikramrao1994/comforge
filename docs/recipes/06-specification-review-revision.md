@@ -4,7 +4,7 @@
 
 The full loop: a published specification, an implementation delivered as a pull request, an
 **advisory review** bound to the reviewed head, and a revision of the same pull request.
-`@comforge/cli` 0.5.0 (published).
+`@comforge/cli` 0.9.0 (published).
 
 **What an advisory review is.** A marked pull request comment with a digest, bound to one head
 commit. It is never a GitHub review or approval, it is never published on the reviewer's own

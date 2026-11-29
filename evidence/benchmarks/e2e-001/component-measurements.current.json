@@ -1,15 +1,15 @@
 {
   "schema": "comforge-component-measurements/v1",
   "versions": {
-    "@comforge/cli": "0.8.0",
+    "@comforge/cli": "0.9.0",
     "@comforge/knowledge": "0.1.0",
-    "@comforge/mcp": "0.7.0"
+    "@comforge/mcp": "0.7.1"
   },
   "resolved": {
     "@comforge/ledger": "0.1.0",
     "@comforge/core": "0.3.0",
-    "@comforge/mcp": "0.7.0",
-    "@comforge/cli": "0.8.0",
+    "@comforge/mcp": "0.7.1",
+    "@comforge/cli": "0.9.0",
     "@comforge/github": "0.7.0",
     "@comforge/knowledge": "0.1.0"
   },
@@ -45,16 +45,16 @@
   },
   "cliDiscovery": {
     "helpPlusCapabilities": {
-      "chars": 13658,
-      "approxTokens": 3415
+      "chars": 14630,
+      "approxTokens": 3658
     },
     "help": {
-      "chars": 4817,
-      "approxTokens": 1205
+      "chars": 5167,
+      "approxTokens": 1292
     },
     "capabilities": {
-      "chars": 8841,
-      "approxTokens": 2211
+      "chars": 9463,
+      "approxTokens": 2366
     }
   },
   "tasks": [
@@ -62,17 +62,17 @@
       "task": "every initiative's status (12)",
       "kind": "equivalent",
       "cliJson": {
-        "chars": 12321,
-        "approxTokens": 3081
+        "chars": 12325,
+        "approxTokens": 3082
       },
       "cliCompact": {
-        "chars": 8617,
-        "approxTokens": 2155
+        "chars": 8621,
+        "approxTokens": 2156
       },
       "mcpText": {
         "calls": 12,
-        "chars": 10987,
-        "approxTokens": 2747
+        "chars": 10991,
+        "approxTokens": 2748
       }
     },
     {

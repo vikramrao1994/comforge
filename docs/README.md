@@ -1,8 +1,8 @@
 # Comforge documentation
 
-Deterministic engineering infrastructure for coding agents: verified specifications, isolated
-checkouts, validation of an exact commit, governed publication, advisory reviews, evidence and
-recovery, with a person keeping every approval.
+The engineering control plane for AI coding agents: persistent engineering knowledge, governed
+execution and verifiable outcomes, with a person keeping every approval. Start with the
+[overview](getting-started/overview.md) (Govern, Coordinate, Verify, Remember).
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on
 `main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),
@@ -29,7 +29,10 @@ Status labels used throughout: **published** (in a released npm version), **impl
 [8 persistence](recipes/08-file-and-sqlite-persistence.md) ·
 [9 Python project](recipes/09-non-typescript-project.md) ·
 [10 npm release](recipes/10-governed-npm-release.md) ·
-[11 context routing](recipes/11-context-routing.md)
+[11 context routing](recipes/11-context-routing.md) ·
+[12 knowledge retrieval](recipes/12-knowledge-retrieval.md) ·
+[13 evidence report](recipes/13-evidence-report.md) ·
+[14 consumer verify and update](recipes/14-consumer-verify-and-update.md)
 
 ## Demos (recorded in CI)
 
@@ -69,7 +72,7 @@ Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md
 
 ## Benchmarks
 
-[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology (pre-registered, not yet run)](benchmarks/methodology.md)
+[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology (pre-registered compact schedule, not yet run)](benchmarks/methodology.md)
 
 ## Security
 
@@ -90,6 +93,7 @@ and what an agent can never do.
 [decisions](decisions/) · [reports](reports/documentation-001.md) ·
 [visual identity and assets](contributing/visual-identity.md)
 
-Per-package references are the package READMEs: [core](../packages/core/README.md),
-[github](../packages/github/README.md), [ledger](../packages/ledger/README.md),
-[cli](../packages/cli/README.md), [mcp](../packages/mcp/README.md).
+Per-package references are the package READMEs: [cli](../packages/cli/README.md),
+[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md),
+[core](../packages/core/README.md), [github](../packages/github/README.md),
+[ledger](../packages/ledger/README.md).

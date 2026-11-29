@@ -2,9 +2,10 @@
 
 Task-sized, executable walk-throughs. Every `sh recipe` block on these pages is run in CI by
 `tests/docs/recipes.test.ts` (`bun tooling/docs/recipes.ts` locally) against the **published**
-packages pinned in `harness/` — `@comforge/cli` 0.7.0 and `@comforge/mcp` 0.5.0 — never the
-unreleased workspace sources. GitHub is a local synthetic server; no recipe needs a credential
-or reaches github.com.
+packages pinned in `harness/` — `@comforge/cli` 0.9.0, `@comforge/mcp` 0.7.1 and
+`@comforge/knowledge` 0.1.0 — never the
+unreleased workspace sources. GitHub is a local synthetic server; no recipe needs a credential,
+and only recipe 14's captured section 4 (not executed in CI) reaches the network.
 
 | Recipe | You learn | World | Project |
 |---|---|---|---|
@@ -19,6 +20,9 @@ or reaches github.com.
 | [9 · Non-TypeScript project](09-non-typescript-project.md) | governing a Python package; failing validation blocks publication | synthetic GitHub | Python |
 | [10 · Governed npm release](10-governed-npm-release.md) | intents, plan, rehearsal, owner authorization (repository tooling) | this repository | — |
 | [11 · Context routing](11-context-routing.md) | routing a task to its files, skill and validation | this repository | — |
+| [12 · Knowledge retrieval](12-knowledge-retrieval.md) | lexical search and citation, hybrid retrieval with an injected embedder, fallback | none | Markdown |
+| [13 · Evidence report](13-evidence-report.md) | observe, generate, manifest and verify a report; a hand-edited fact is caught | synthetic GitHub | Makefile |
+| [14 · Consumer verify and update](14-consumer-verify-and-update.md) | verify installed packages, tamper detection, provenance exceptions, readback, update and rollback | none (section 4: npm and github.com, captured) | npm project |
 
 Writing a recipe: a page `NN-name.md` here. Declare its world on the line after the title
 (`<!-- recipe: {"world": "github"} -->` or `"repository"`), fence executable blocks as
@@ -40,4 +44,5 @@ exercised from the packed tarball in CI:
 | [`examples/ledger-consumer`](../../examples/ledger-consumer/) | the file and SQLite ledgers |
 | [`examples/cli-consumer`](../../examples/cli-consumer/) | a non-TypeScript (Makefile) project governed by the CLI |
 | [`examples/mcp-consumer`](../../examples/mcp-consumer/) | stdio and HTTP MCP servers for a Makefile and a TypeScript repository |
+| [`examples/knowledge-consumer`](../../examples/knowledge-consumer/) | index, search, cite, bundle and tamper with `@comforge/knowledge`, lexical and hybrid |
 | [`tests/mcp/fixtures/two-package-consumer`](../../tests/mcp/fixtures/two-package-consumer/) | a host that depends on exactly `@comforge/cli` and `@comforge/mcp` |

@@ -1,0 +1,65 @@
+{
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "schedule": {
+    "id": "e2e-001-compact",
+    "version": "1.0.0",
+    "digest": "177c2e2a557e379b2fd65ea714fa493a99da55b4de0788150dfc3111345449ec"
+  },
+  "phase": "compact-smoke",
+  "scheduleDigest": "4184e1b5d5230627172ed6bf7914484830013dc96bdbbe62353feac3a5748190",
+  "runs": 1,
+  "cost": {
+    "label": "compact-smoke",
+    "model": "claude-sonnet-5-5",
+    "prices": {
+      "input": 2,
+      "output": 10,
+      "cacheWrite5m": 2.5,
+      "cacheRead": 0.1
+    },
+    "pricesSource": "protocol.json cost.pricesSource (to reconfirm at authorization)",
+    "ceilings": {
+      "inputTokensPerRun": 400000,
+      "outputTokensPerRun": 40000,
+      "meaning": "used only to size API-equivalent estimates; not enforced"
+    },
+    "perRunCeilingUsd": 1.4,
+    "assumedProfile": {
+      "uncachedInput": 20000,
+      "cacheWrite": 40000,
+      "cacheRead": 250000,
+      "output": 8000
+    },
+    "assumedProfileStatus": "assumption, not a measurement; the paid pilot replaces it",
+    "perRunPlanningUsd": 0.245,
+    "embeddingPerHybridRun": {
+      "approximateTokens": 1916,
+      "usd": 0.000038
+    },
+    "rows": [
+      {
+        "arm": "C-mcp",
+        "task": "T7",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 1.4,
+        "planningUsd": 0.245,
+        "embeddingUsd": 0
+      }
+    ],
+    "totals": {
+      "runs": 1,
+      "capUsd": 1.4,
+      "planningUsd": 0.245,
+      "embeddingUsd": 0
+    },
+    "basis": "API-equivalent estimates from list prices; under a subscription no per-run charge exists, and quota impact is not modelled",
+    "retries": "none planned: a failed or timed-out run is a result, not retried; its cost is booked"
+  },
+  "executed": false
+}

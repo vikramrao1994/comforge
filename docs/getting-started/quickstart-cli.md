@@ -1,6 +1,6 @@
 # CLI quickstart
 
-Status: published (`@comforge/cli` 0.5.0). Requirements: Node.js ≥ 22.18 or Bun ≥ 1.4, Git ≥ 2.30,
+Status: published (`@comforge/cli` 0.9.0). Requirements: Node.js ≥ 22.18 or Bun ≥ 1.4, Git ≥ 2.30,
 macOS or Linux ([runtimes](../reference/compatibility.md)).
 
 ```sh
@@ -32,6 +32,11 @@ and error codes are listed by `comforge capabilities` and in the
 
 The same workflow with every command, configuration and expected output, tested in CI:
 [recipe 1](../recipes/01-first-governed-initiative.md).
+
+Before work starts, an agent can find prior decisions with `npx comforge knowledge search
+"<topic>"` (with `@comforge/knowledge` installed; [recipe 12](../recipes/12-knowledge-retrieval.md)).
+To prove what you installed, add a consumer policy and run `npx comforge consumer verify`
+([recipe 14](../recipes/14-consumer-verify-and-update.md)).
 
 Next: [configuration](../reference/configuration.md), [CLI reference](../reference/cli.md),
 [commands](../reference/tool-selection.md),

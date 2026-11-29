@@ -58,6 +58,10 @@ export const BASE_ENV_NAMES = [
   "NO_COLOR",
   "DISABLE_AUTOUPDATER",
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+  // Set only under the egress-allowlist profile: the loopback proxy (egress.ts), never a credential.
+  "HTTPS_PROXY",
+  "HTTP_PROXY",
+  "NO_PROXY",
 ] as const;
 /**
  * Arm variables the client may receive. The two tokens authenticate only against the run's
@@ -77,6 +81,8 @@ export function clientEnv(o: {
   tmpdir: string;
   path: string;
   arm: Record<string, string>;
+  /** The egress proxy's loopback URL (egress-allowlist profile only). */
+  proxyUrl?: string | null;
 }): Record<string, string> {
   const unknown = Object.keys(o.arm).filter(
     (n) => !(ARM_ENV_NAMES as readonly string[]).includes(n) && n !== "PATH",
@@ -94,6 +100,9 @@ export function clientEnv(o: {
     NO_COLOR: "1",
     DISABLE_AUTOUPDATER: "1",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    ...(o.proxyUrl
+      ? { HTTPS_PROXY: o.proxyUrl, HTTP_PROXY: o.proxyUrl, NO_PROXY: "127.0.0.1,localhost" }
+      : {}),
     ...Object.fromEntries(Object.entries(o.arm).filter(([n]) => n !== "PATH")),
   };
   const bad = forbiddenNames(env);
@@ -230,13 +239,15 @@ const q = (p: string) => JSON.stringify(path.resolve(p));
  * this way. The world root is the only writable tree besides temp and the client's own
  * state for this run's project; user configuration that would run code in a later session
  * (settings, CLAUDE.md, agents, commands, skills, plugins, hooks, user MCP servers) is never
- * writable. Network: TCP 443 (provider and package registry), loopback, resolver.
+ * writable. Network: loopback and the resolver, plus TCP 443 to any address unless `egress` is
+ * "loopback-only", where the provider is reached only through the allowlisting proxy (egress.ts).
  */
 export function seatbeltProfile(o: {
   home: string;
   worldRoot: string;
   cwd: string;
   denyRead?: string[];
+  egress?: "tcp-443" | "loopback-only";
 }): string {
   const c = (p: string) => path.join(o.home, ".claude", p);
   const denyRead = [...sensitiveReadPaths(o.home), ...(o.denyRead ?? [])];
@@ -263,7 +274,9 @@ export function seatbeltProfile(o: {
     `(deny file-read* ${denyRead.map((p) => `(subpath ${q(p)})`).join(" ")})`,
     `(deny process-exec ${["/bin/launchctl", "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/login", "/usr/bin/ssh", "/usr/bin/scp"].map((p) => `(literal ${JSON.stringify(p)})`).join(" ")})`,
     "(deny network-outbound)",
-    '(allow network-outbound (remote tcp "*:443"))',
+    ...((o.egress ?? "tcp-443") === "tcp-443"
+      ? ['(allow network-outbound (remote tcp "*:443"))']
+      : []),
     '(allow network-outbound (remote ip "localhost:*"))',
     '(allow network-outbound (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))',
     `(deny file-write* (subpath ${q(o.home)}))`,

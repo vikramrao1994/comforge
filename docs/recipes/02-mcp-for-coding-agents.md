@@ -2,13 +2,14 @@
 
 <!-- recipe: {"world": "github"} -->
 
-Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.4.0, published) for one
+Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.7.1, published) for one
 repository and one profile, register it with an agent client, and check what the agent can see
 and call. The server calls the CLI's lifecycle services in process; it adds no authority.
 
 **Prerequisites:** a configured repository (the configuration must be on the base branch,
 [recipe 1](01-first-governed-initiative.md) step 1) and
-`npm install --save-dev --save-exact @comforge/cli @comforge/mcp`.
+`npm install --save-dev --save-exact @comforge/cli @comforge/mcp`, plus `@comforge/knowledge`
+for the knowledge tools.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone of `acme/widgets`
 whose GitHub is a local synthetic server. The client in step 3 is the official MCP TypeScript
@@ -77,16 +78,19 @@ await client.close();
 EOF
 node "$WORK/probe.mjs" read-only
 ```
-<!-- recipe-expect: {"json": {"tools.length": 10, "status.ok": true}} -->
+<!-- recipe-expect: {"json": {"tools.length": 13, "status.ok": true}} -->
 
-`read-only` lists ten tools: capabilities, context, status, evidence, issue, pr, prs, comments,
-reviews and artifact. Every result is a versioned envelope
+`read-only` lists thirteen tools: capabilities, context, status, evidence, issue, pr, prs,
+comments, reviews and artifact, and, because `@comforge/knowledge` is installed,
+`comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status`
+(lexical retrieval over the repository's committed documents; [recipe 12](12-knowledge-retrieval.md)).
+`--no-knowledge` leaves them out. Every result is a versioned envelope
 (`{"schema": "comforge-mcp/v1", "ok": true, "summary", "data"}`), bounded and redacted.
 
 ```sh recipe
 node "$WORK/probe.mjs" read-only executor publisher
 ```
-<!-- recipe-expect: {"json": {"tools.length": 18}} -->
+<!-- recipe-expect: {"json": {"tools.length": 21}} -->
 
 With `executor` and `publisher` the agent also sees `comforge_start`, `comforge_revise`,
 `comforge_verify`, `comforge_deliver`, `comforge_recover`, `comforge_cleanup`,

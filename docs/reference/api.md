@@ -7,7 +7,7 @@ source documentation. Types ship in each package's `dist/*.d.ts`. Consumers norm
 `@comforge/cli` and `@comforge/mcp` only; the three libraries are their dependencies and are
 usable directly.
 
-## `@comforge/cli` 0.5.0
+## `@comforge/cli` 0.9.0
 
 | Entry point | Subpath | Use |
 |---|---|---|
@@ -21,7 +21,7 @@ usable directly.
 `HostPolicy` (passed as `host`) is trusted supervisor code: `checkoutParent`,
 `prepareCheckout`, `remove`, `validation`. See [host services](../concepts/host-services.md).
 
-## `@comforge/mcp` 0.3.0
+## `@comforge/mcp` 0.7.1
 
 | Entry point | Subpath | Use |
 |---|---|---|
@@ -31,7 +31,7 @@ usable directly.
 | `createEngineeringHost({ repository, transport, writes? })` | `@comforge/mcp/host` | engineering services in your own server: `evidence`, `advisoryReviews`, `trustedConfig`, `confirmTrustedConfig`, optional `writes` |
 | `fetchTransport(options)`, `sqliteOperationStore(options)` | `@comforge/mcp/host` | the read transport, and a SQLite store for host writes' operation records |
 
-## `@comforge/core` 0.2.0
+## `@comforge/core` 0.3.0
 
 Pure contracts, no I/O. `createSpecificationProtocol`, `createGrantProtocol`,
 `createReceiptProtocol`, `createReviewProtocol`, `createCompletionProtocol` and
@@ -40,7 +40,7 @@ Pure contracts, no I/O. `createSpecificationProtocol`, `createGrantProtocol`,
 identical across hosts. See [protocols and authority](../concepts/protocols-and-authority.md)
 and [`examples/core-consumer`](../../examples/core-consumer/).
 
-## `@comforge/github` 0.6.0
+## `@comforge/github` 0.7.0
 
 `createFetchTransport` (credential, timeout, body limit), `createGitHubEvidence` (complete or
 refuse reads at exact commits), `createGitHubWriter` (caller-authorized writes: each operation

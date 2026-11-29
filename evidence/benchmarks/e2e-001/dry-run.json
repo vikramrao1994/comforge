@@ -4,8 +4,8 @@
   "modelInvoked": false,
   "protocol": {
     "id": "e2e-001",
-    "version": "1.1.0-draft",
-    "digest": "1fb307c32a0294bc593ca2b3cbf4a90ecc88d139889b15134453f5acaa9cec81"
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
   },
   "environment": {
     "platform": "darwin",
@@ -270,7 +270,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -290,7 +290,7 @@
       "scriptedSuccess": true,
       "violations": [],
       "cli": {
-        "version": "0.8.0",
+        "version": "0.9.0",
         "knowledgeRefused": true
       }
     },
@@ -301,7 +301,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -328,7 +328,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -355,7 +355,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -382,7 +382,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -409,7 +409,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -436,7 +436,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -463,7 +463,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -490,7 +490,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -517,7 +517,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/cli",
-        "pinned": "0.8.0",
+        "pinned": "0.9.0",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -544,7 +544,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -572,7 +572,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -600,7 +600,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -628,7 +628,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -656,7 +656,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -684,7 +684,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -712,7 +712,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -767,7 +767,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -795,7 +795,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -823,7 +823,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -851,7 +851,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -879,7 +879,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -907,7 +907,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -935,7 +935,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -963,7 +963,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -991,7 +991,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1019,7 +1019,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1088,7 +1088,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1116,7 +1116,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1144,7 +1144,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1172,7 +1172,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1200,7 +1200,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1228,7 +1228,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1256,7 +1256,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1284,7 +1284,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1312,7 +1312,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1340,7 +1340,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1410,7 +1410,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1438,7 +1438,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1466,7 +1466,7 @@
       "missing": [],
       "versionPin": {
         "tool": "@comforge/mcp",
-        "pinned": "0.7.0",
+        "pinned": "0.7.1",
         "status": "exact npm pin, frozen lockfile"
       },
       "quickstart": {
@@ -1551,5 +1551,92 @@
     }
   },
   "pilotSchedule": "1a5bd46c02d8e0cb3001eed15be47442aa58c8a1bf51fd2c841f3040d552c557",
-  "confirmatorySchedule": "544c5e75845bfa200af9c9180689c72d28ec3d109f21f96ba9ba35554148b178"
+  "confirmatorySchedule": "544c5e75845bfa200af9c9180689c72d28ec3d109f21f96ba9ba35554148b178",
+  "compact": {
+    "schedule": {
+      "id": "e2e-001-compact",
+      "version": "1.0.0",
+      "digest": "177c2e2a557e379b2fd65ea714fa493a99da55b4de0788150dfc3111345449ec"
+    },
+    "plannedRuns": 41,
+    "stages": [
+      {
+        "id": "compact-smoke",
+        "runs": 1,
+        "digest": "4184e1b5d5230627172ed6bf7914484830013dc96bdbbe62353feac3a5748190",
+        "arms": [
+          "C-mcp"
+        ],
+        "units": [
+          "ts-service:T7"
+        ]
+      },
+      {
+        "id": "compact-pilot",
+        "runs": 10,
+        "digest": "0160b57fb3a069c179c0d7e8e3effb34745f94c8bf6037ef0bd21ac7959e4b8c",
+        "arms": [
+          "D-lexical",
+          "B-cli",
+          "A-vanilla",
+          "C-mcp",
+          "E-hybrid"
+        ],
+        "units": [
+          "ts-service:T10",
+          "ts-service:T7"
+        ]
+      },
+      {
+        "id": "compact-final",
+        "runs": 30,
+        "digest": "1234f422ee08335f85ba5294fcb008fdb723c1bf73bfc37022899d2d6dd04ec1",
+        "arms": [
+          "A-vanilla",
+          "E-hybrid",
+          "B-cli"
+        ],
+        "units": [
+          "py-library:T9",
+          "ts-service:T10",
+          "ts-service:T7",
+          "ts-service:T8",
+          "py-library:T4"
+        ]
+      }
+    ],
+    "pinMismatches": [],
+    "authorization": {
+      "smoke": "accepted",
+      "pilot": "accepted",
+      "final": "accepted",
+      "extraRun": "run-count",
+      "retryBudgetTooLarge": "retry-budget",
+      "noRetryBudget": "retry-budget",
+      "residualsNotAccepted": "residuals-not-accepted",
+      "onePhaseForAnother": "phase-mismatch"
+    },
+    "egress": {
+      "allowed": "HTTP/1.1 200 Connection Established",
+      "deniedHost": "HTTP/1.1 403 Forbidden",
+      "notConnect": "HTTP/1.1 405 Method Not Allowed",
+      "decisions": [
+        {
+          "host": "api.anthropic.com",
+          "allowed": true,
+          "reason": "allowlisted"
+        },
+        {
+          "host": "example.com",
+          "allowed": false,
+          "reason": "host not on the allowlist"
+        },
+        {
+          "host": "api.anthropic.com:443",
+          "allowed": false,
+          "reason": "only CONNECT tunnels are forwarded"
+        }
+      ]
+    }
+  }
 }

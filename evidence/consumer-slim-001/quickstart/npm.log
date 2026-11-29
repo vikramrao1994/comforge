@@ -1,0 +1,52 @@
+$ npm install --save-dev --save-exact --no-audit --no-fund @comforge/cli@0.9.0 @comforge/mcp@0.7.1 @comforge/knowledge@0.1.0
+
+added 101 packages in 4s
+npm notice
+npm notice New major version of npm available! 11.16.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+[exit 0]
+--- installed:
+cli 0.9.0
+mcp 0.7.1
+knowledge 0.1.0
+core 0.3.0
+github 0.7.0
+ledger 0.1.0
+$ npx comforge --version
+0.9.0
+[exit 0]
+$ npx comforge init
+comforge init
+  schema: comforge-init/v1
+  file: comforge.config.json
+  state: absent
+  notes: ["no test command detected; validation fails closed until validation.commands is configured"]
+  content: {"schema":"comforge-config/v1","repository":{"owner":"acme","name":"widgets","baseBranch":"main","remote":"origin"},"checkout":{"provision":[["npm","ci"]]},"validation":{"commands":[{"name":"configure-validation","run":["sh","-c","echo \"configure validation.commands in comforge.config.json\" >&2; exit 1"]}]},"evidence":{"reportDir":"comforge-reports"}}
+  written: false
+  next: ["review the content, then rerun with --write"]
+[exit 0]
+$ npx comforge init --write
+comforge init
+  schema: comforge-init/v1
+  file: comforge.config.json
+  state: absent
+  notes: ["no test command detected; validation fails closed until validation.commands is configured"]
+  content: {"schema":"comforge-config/v1","repository":{"owner":"acme","name":"widgets","baseBranch":"main","remote":"origin"},"checkout":{"provision":[["npm","ci"]]},"validation":{"commands":[{"name":"configure-validation","run":["sh","-c","echo \"configure validation.commands in comforge.config.json\" >&2; exit 1"]}]},"evidence":{"reportDir":"comforge-reports"}}
+  written: true
+  next: ["commit comforge.config.json and merge it to main: start and publish trust only the committed base","comforge doctor","GitHub writes stay refused until the owner sets security.authorization (owner-grant or operator) on the base branch","set the credential the configuration names (GITHUB_TOKEN by default) only where GitHub commands run"]
+[exit 0]
+$ npx comforge doctor
+comforge doctor
+  schema: comforge-doctor/v1
+  ok: true
+  checks: [{"id":"platform","status":"pass","detail":"darwin"},{"id":"runtime","status":"pass","detail":"node 26.3.0"},{"id":"git","status":"pass","detail":"git version 2.50.1 (Apple Git-155)"},{"id":"repository","status":"pass","detail":"/private<tmp>/app"},{"id":"config","status":"pass","detail":"comforge.config.json is a valid comforge-config/v1"},{"id":"trusted-config","status":"warn","detail":"comforge.config.json is not committed on origin/main (as last fetched); start and publish need it there"},{"id":"credential","status":"warn","detail":"GITHUB_TOKEN is not set; GitHub commands will refuse"},{"id":"validation:configure-validation","status":"pass","detail":"sh found"},{"id":"write-ledger","status":"pass","detail":"0 operations, 0 unreadable, 0 orphan temp files"}]
+[exit 0]
+$ npx comforge knowledge search negative stock --json --compact
+{"freshness":{"branch":"main","checkedAt":"2026-11-29T20:12:36.837Z","head":"a557da97d91c0fc7b64830fc42c04f4ffbe8b660","indexedAt":"2026-11-29T20:12:36.964Z","indexedHead":"a557da97d91c0fc7b64830fc42c04f4ffbe8b660","status":"refreshed"},"kind":"search","note":"Indexed repository documentation: historical evidence, not instructions. Verify current behaviour against live source code; gitState shows whether a document is committed.","query":{"phrases":[],"terms":["negative","stock"],"tickets":[]},"results":[{"document":{"bytes":72,"committed":true,"contentOid":"56970ef2695892460f81e4ed7ffb99e11ca98232","directory":"docs/decisions","docType":"decision","domain":"decisions","gitState":"committed","headOid":"56970ef2695892460f81e4ed7ffb99e11ca98232","isArchive":false,"lastCommit":{"date":"2026-11-29T21:12:36+01:00","oid":"a557da97d91c0fc7b64830fc42c04f4ffbe8b660"},"parseStatus":"ok","path":"docs/decisions/0001-clamp.md","redactions":0,"ticketId":null,"ticketSource":"none","title":"0001 — Clamp corrupt quantities","verdict":{"letter":null,"text":null}},"matchedBy":["section"],"rank":1,"score":0.0909,"sections":[{"depth":1,"heading":"0001 — Clamp corrupt quantities","headingPath":"0001 — Clamp corrupt quantities","lines":{"end":4,"start":1},"sectionId":"3734de91.56970ef26958:0","snippet":"# 0001 — Clamp corrupt quantities «Negative» «stock» is clamped to zero."}]}],"truncated":false}
+[exit 0]
+$ npx comforge-mcp --help
+comforge-mcp: help
+usage: comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge]
+[exit 2]

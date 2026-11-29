@@ -1,10 +1,11 @@
 # Persistence, concurrency and reconciliation
 
-Status: published (`@comforge/ledger` 0.1.0, `@comforge/cli` ≥ 0.2.0).
+Status: published (`@comforge/ledger` 0.1.0, `@comforge/cli` 0.9.0).
 
 - **State** lives in `.git/comforge/` of the primary checkout, outside every commit.
-- **The write ledger** records each external write before it is sent (prepared → sent →
-  confirmed | indeterminate). File and SQLite adapters pass the same conformance suite
+- **The write ledger** records each external write before it is sent (reserved → sending →
+  succeeded | failed | indeterminate; an indeterminate write is settled by `recover` or, after a
+  complete search, `abandoned`). File and SQLite adapters pass the same conformance suite
   (`@comforge/ledger/conformance`); the file adapter needs hard links.
 - **Concurrency**: one writer per initiative; competing processes are serialized by
   compare-and-set on the record version (tested with real processes in `tests/ledger`).

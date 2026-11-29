@@ -58,7 +58,7 @@ Tools are grouped into four profiles. A principal can hold several, discovers on
 | `executor` | `comforge_start`, `comforge_revise`, `comforge_verify` |
 | `publisher` | `comforge_deliver`, `comforge_recover`, `comforge_cleanup`, `comforge_publish_specification`, `comforge_publish_comment` |
 
-Knowledge (unreleased): where the host passes `knowledge`, every profile also gets `comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status` over one repository's committed Markdown, through the optional `@comforge/knowledge` package. `comforge-mcp` serves them automatically when that package is installed (`--no-knowledge` leaves them out). One repository per call; an unserved repository is refused as `repository-not-served` whatever the reason.
+Knowledge (0.7.0 and later): where the host passes `knowledge`, every profile also gets `comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status` over one repository's committed Markdown, through the optional `@comforge/knowledge` package. `comforge-mcp` serves them automatically when that package is installed (`--no-knowledge` leaves them out). One repository per call; an unserved repository is refused as `repository-not-served` whatever the reason.
 
 Results are versioned and bounded (about 48,000 characters), paginated with `cursor` and `pageSize`, and redacted. Untrusted issue, comment and pull request text is excerpted. `--compact-discovery` leaves output schemas out of `tools/list`, and `--summary-text` reduces each result's text content to one line.
 
@@ -67,8 +67,8 @@ Results are versioned and bounded (about 48,000 characters), paginated with `cur
 | `createComforgeMcpServer` | `@comforge/mcp` | An `McpServer` over your repository bindings, for any transport |
 | `serveStdio` | `@comforge/mcp` | The stdio transport the executable uses |
 | `createHttpHandler` | `@comforge/mcp` | Streamable HTTP with authentication, `Host` and `Origin` allowlists, limits and per-principal sessions |
-| `registerComforgeTools` | `@comforge/mcp` | The native tools on an application's existing `McpServer`, next to its own tools (unreleased) |
-| `createCheckoutKnowledge` | `@comforge/mcp` | A knowledge host over checkouts, or `null` when `@comforge/knowledge` is not installed (unreleased) |
+| `registerComforgeTools` | `@comforge/mcp` | The native tools on an application's existing `McpServer`, next to its own tools |
+| `createCheckoutKnowledge` | `@comforge/mcp` | A knowledge host over checkouts, or `null` when `@comforge/knowledge` is not installed |
 | `createEngineeringHost`, `sqliteOperationStore`, `fetchTransport` | `@comforge/mcp/host` | The same engineering services for an application's own server |
 
 Composition: `registerComforgeTools(server, options)` registers exactly the tools `createComforgeMcpServer` would, with the same schemas and handlers, onto a server you already have. A name the server already holds is refused before anything is registered; comforge never renames a tool. Checkout-free repositories (`remoteRepositories`) serve evidence reads, and with `remote.governance` also `comforge_publish_specification`, `comforge_publish_review` and `comforge_publish_comment`, under the host's per-command write credential, durable operation store and authorization (operator-mode repositories only; owner-grant repositories need a checkout). A host can limit a repository's publications with `governance(...).commands`; a command outside it is refused as `operation-not-served`, and `comforge_capabilities` lists only those per repository.

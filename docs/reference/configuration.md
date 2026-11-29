@@ -1,7 +1,7 @@
 # Configuration
 
 `comforge.config.json` at the repository root, committed to the base branch. Status: published
-(`comforge-config/v1`, `@comforge/cli` 0.5.0). `comforge schema config` prints the JSON Schema;
+(`comforge-config/v1`, `@comforge/cli` 0.9.0). `comforge schema config` prints the JSON Schema;
 the generated [section and key inventory](inventory/configuration.md) is reconciled with it in
 CI; the [example](#example) below is complete. Unknown keys
 and unknown schema versions are refused. Commands are argument vectors, never shell strings.

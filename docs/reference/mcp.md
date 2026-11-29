@@ -1,8 +1,8 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.3.0). The generated [tool inventory](inventory/mcp-tools.md)
-is authoritative for tools, profiles, launch flags and the remote read set; the package
-The [security model](#security-model) is below.
+Status: published (`@comforge/mcp` 0.7.1). The generated [tool inventory](inventory/mcp-tools.md)
+is authoritative for tools, profiles, launch flags and the remote read set. The
+[security model](#security-model) is below.
 
 ## Transports
 
@@ -131,14 +131,14 @@ Every runtime export: [API inventory](inventory/api.md#comforgemcp-071).
   `discussion` section and `issues:comment`; one key publishes one comment (same key and text:
   replayed; same key, other text: `conflict`). Evidence only. Owner-grant repositories refuse it:
   no grant can be scoped to a comment.
-- **Checkout-free publication (unreleased).** For a `remoteRepositories` binding, the three
+- **Checkout-free publication.** For a `remoteRepositories` binding, the three
   publication tools exist only when `remote.governance(binding, principal)` returns governance:
   a per-command write credential, a durable operation store and the host's `authorize`. The
   repository must be in `operator` mode; the result records `{mode: "host", authority,
   principal}`. Without governance the binding stays read-only (`checkout-required`). A host
   writing with a GitHub App installation token names its `<slug>[bot]` login in
   `governance.identity(command)`: such a token cannot read `GET /user`.
-- **Composition (unreleased).** `registerComforgeTools(server, options)` registers the same tools
+- **Composition.** `registerComforgeTools(server, options)` registers the same tools
   onto an existing `McpServer`; a name the server already holds is refused before anything is
   registered.
 - **Host policy.** `HostServices.hostPolicy(binding)` hands the CLI's `HostPolicy` (checkout

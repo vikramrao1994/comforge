@@ -1,7 +1,8 @@
 # MCP quickstart
 
-Status: published (`@comforge/mcp` 0.3.0). The server exposes the lifecycle as 18 tools in four
-profiles; a principal sees only the tools its profiles permit.
+Status: published (`@comforge/mcp` 0.7.1). The server exposes 19 lifecycle and evidence tools in four
+profiles, plus 3 knowledge tools in every profile when `@comforge/knowledge` is installed; a
+principal sees only the tools its profiles permit.
 
 Local stdio server for one repository (the agent client launches it):
 
@@ -10,7 +11,7 @@ Local stdio server for one repository (the agent client launches it):
   "mcpServers": {
     "comforge": {
       "command": "npx",
-      "args": ["-y", "@comforge/mcp@0.3.0", "--repository", "/path/to/repository", "--profile", "read-only"]
+      "args": ["-y", "@comforge/mcp@0.7.1", "--repository", "/path/to/repository", "--profile", "read-only"]
     }
   }
 }

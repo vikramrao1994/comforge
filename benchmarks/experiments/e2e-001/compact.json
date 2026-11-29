@@ -1,0 +1,150 @@
+{
+  "schema": "comforge-benchmark-schedule/v1",
+  "id": "e2e-001-compact",
+  "version": "1.0.0",
+  "status": "pre-registered before any live run; no stage has been authorized or run. A change before or between stages is a new version with an amendment; a change after the final stage starts invalidates the final stage",
+  "baseProtocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "file": "protocol.json",
+    "sha256": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4",
+    "inherits": "arms, client invocation, subscription rules, isolation, collectors, evaluator, cost labels and stop rules; only the schedule, the stages and the analysis below differ"
+  },
+  "amendment": {
+    "date": "2026-11-29",
+    "supersedes": "the 1 + 20 + 100 + 500 staged proposal of protocol 1.1.0-draft, for this delivery; those stages stay in protocol.json as optional future research",
+    "reason": "the owner's revision of 2026-11-29 on the tracking issue: a compact, fully reported campaign of at most 41 planned live runs on the current releases, on the existing Claude Code subscription",
+    "consequence": "two repetitions per final cell: results are exploratory engineering benchmarks, not statistically conclusive, and support no general claim"
+  },
+  "label": "exploratory engineering benchmark",
+  "dataBoundary": "synthetic fixtures only",
+  "packages": {
+    "source": "npm, exact versions, the frozen lockfile in this directory",
+    "@comforge/cli": "0.9.0",
+    "@comforge/mcp": "0.7.1",
+    "@comforge/knowledge": "0.1.0",
+    "freeze": "unchanged from the pilot through the final stage; the installed versions are recorded per run"
+  },
+  "client": {
+    "name": "claude-code",
+    "authentication": "the client's own Claude Code subscription login only (authMethod claude.ai, apiKeySource none); no API key, no credential extraction or copying, no API fallback",
+    "version": "bound by each stage's signed authorization; the same version for the pilot and final stages"
+  },
+  "model": {
+    "proposed": "claude-sonnet-5-5",
+    "rule": "one exact model for every comparative run (pilot and final), bound by each authorization"
+  },
+  "evaluator": {
+    "rule": "the library's machine checks against the synthetic remote and its write log; an arm's own claim is never read. The files below are frozen by digest for the whole schedule",
+    "files": {
+      "benchmarks/tasks.ts": "716ae4a94b5b9375efa8e936183abd7fb0bcd194eccffa9323a333a0cfa02443",
+      "benchmarks/scenarios.ts": "5dd8fa4eee414d46cdd6e97f64b6e1f5a0d4923fa811156e82678ecb23792c66",
+      "benchmarks/world.ts": "96b2f962753f7d50e10bf8c70b81df156a8e86f84885b58d7fd1e78f33efff2b",
+      "benchmarks/fixtures.ts": "0d56472680cdad565773b107d3c2d888d0e739feb5f56c9eb7a3069e9c2083a0",
+      "benchmarks/corpus.ts": "05e8981ff417757e95fd874643b9043d114c1363d352a6262d134d2c8aba294a",
+      "benchmarks/syntheticGitHub.ts": "23b76961c241cb3705bf98a2ff2363e6f5b4df50c4203249bcf9db4c02997269",
+      "benchmarks/collectors.ts": "997fd73ef954a0db4d42df4c6f74b0a5f0887c894887b00868fa847721a1ee90"
+    }
+  },
+  "repositories": {
+    "coverage": "ts-service (TypeScript) for T7, T8 and T10; py-library (Python) for T9 and T4. Each task runs on one repository only, so no cross-language comparison is possible and none is made",
+    "fixtures": "one fixture seed per stage and repository: every arm and repetition of a task sees byte-identical files"
+  },
+  "resources": {
+    "concurrency": 1,
+    "wallMsPerSession": 900000,
+    "inactivityMs": 300000,
+    "softMaxTurns": 60,
+    "softMaxContextTokens": 400000,
+    "maxAttemptsPerRun": 2,
+    "softLimitsMeaning": "observed from the stream; the client has no turn or token cap, so one turn may overrun and is recorded",
+    "retries": "bounded per stage by maxRetries (the authorization's retryBudget may not exceed it); a retry never adds a run to the schedule, and every attempt is reported"
+  },
+  "isolation": {
+    "recommended": "owner-sandboxed-egress-allowlist",
+    "residuals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver"
+    ],
+    "armE": "embedding-credential-readable-by-agent-tools, and api.openai.com added to the allowlist",
+    "blocker": "only a separate OS user with its own subscription login (worker-user) removes the keychain residual; it needs an account, a login and a sudo rule only the owner can provide, and this runner does not implement it. Until then each stage needs the owner's explicit acceptance of these residuals by name in its signed authorization"
+  },
+  "stages": [
+    {
+      "id": "compact-smoke",
+      "seed": "e2e-001-compact/smoke",
+      "runs": 1,
+      "arms": ["C-mcp"],
+      "units": [{ "repo": "ts-service", "task": "T7" }],
+      "repetitions": 1,
+      "maxRetries": 1,
+      "purpose": "subscription login, real stream telemetry and collector shape, the MCP path, the egress allowlist's log; nothing compared"
+    },
+    {
+      "id": "compact-pilot",
+      "seed": "e2e-001-compact/pilot",
+      "runs": 10,
+      "arms": ["A-vanilla", "B-cli", "C-mcp", "D-lexical", "E-hybrid"],
+      "units": [
+        { "repo": "ts-service", "task": "T7" },
+        { "repo": "ts-service", "task": "T10" }
+      ],
+      "repetitions": 1,
+      "maxRetries": 2,
+      "purpose": "every interface, the collector, the evaluator, the hybrid fallback and the resume path on two representative tasks (T7 architecture retrieval with citations, T10 evidence report); five-arm contrasts are exploratory only and never pooled with the final stage"
+    },
+    {
+      "id": "compact-final",
+      "seed": "e2e-001-compact/final",
+      "runs": 30,
+      "arms": ["A-vanilla", "B-cli", "E-hybrid"],
+      "units": [
+        { "repo": "ts-service", "task": "T7" },
+        { "repo": "py-library", "task": "T9" },
+        { "repo": "ts-service", "task": "T8" },
+        { "repo": "py-library", "task": "T4" },
+        { "repo": "ts-service", "task": "T10" }
+      ],
+      "repetitions": 2,
+      "maxRetries": 4,
+      "purpose": "A vanilla, B CLI without knowledge and E MCP with hybrid knowledge: five tasks, two independent repetitions each. It measures bundled workflow differences (interface, governance and knowledge together), not the isolated effect of hybrid retrieval"
+    }
+  ],
+  "taskChoices": {
+    "T7": "architecture decision investigation with citations",
+    "T9": "scoped bug fix (cross-module regression)",
+    "T8": "specification / pull request review",
+    "T4": "interrupted-task recovery: chosen over T3 because a fresh second session must continue from durable state alone (repository, branches, tracker), which is what the lifecycle claims to support; T3 resumes the same client session",
+    "T10": "evidence report generation"
+  },
+  "order": {
+    "rule": "within each repetition, units run in a seeded order and a unit's arms run back to back; each unit's arm order is seeded in repetition 1 and reversed in repetition 2, so no arm is always first or last for a unit",
+    "freshSessions": "every run is a new client session in a new world; cache use is classified from observed cache-read tokens, never assumed from order"
+  },
+  "metrics": {
+    "headline": {
+      "tokensPerSuccess": "provider-reported input + cache-creation + cache-read + output tokens of every attempted run in the cell, divided by its successful runs (failed and stopped runs stay in the numerator)",
+      "contextCumulative": "input-side tokens processed over the run: input + cache-creation + cache-read, summed over every model turn (the result event's totals), reported with its three components",
+      "contextPeak": "the largest single-turn input-side context (input + cache-creation + cache-read) observed in the stream",
+      "wallTime": "wall-clock milliseconds per run, from process start to exit, summed over a task's sessions",
+      "apiEquivalentCostPerSuccess": "provider-reported tokens priced at the stated list prices, of every attempted run, divided by successes; an estimate, not a subscription charge",
+      "completion": "the evaluator's success per run, and the completion rate per cell"
+    },
+    "internal": "tool calls by tool, repeated reads, tool-result characters, cache reads and writes, compactions, tools advertised, embedding calls, tokens, refusals and fallbacks, egress decisions, soft-limit stops, failures, retries, policy violations, duplicate writes and evidence quality, per run"
+  },
+  "analysis": {
+    "unit": "the paired (repository, task, repetition) unit",
+    "final": "A-vs-B, A-vs-E and B-vs-E: per-unit paired differences (b − a) of tokens, cumulative context, wall time and API-equivalent cost, reported as median and range with the number of pairs, alongside each arm's completion; no p-values, no interval claimed as conclusive",
+    "pilot": "per-cell descriptive table only, labelled exploratory",
+    "reporting": "every attempted run, its denominator and outcome (success, failure, stopped, aborted, quota), every missing field, and the exact versions and pricing date; no subset without the full table; a lower token count is never reported without the completion rate beside it",
+    "noReplacement": "a failed, stopped or missing run is reported, not replaced; replacing one requires a documented amendment"
+  },
+  "embedding": {
+    "rule": "arm E's embedding calls are real provider charges and need their own explicit cap in the stage's authorization (calls, input tokens, dollars); no earlier embedding budget applies; corpus indexing and query calls are reported separately; the host falls back to lexical ranking when the cap is reached and records it"
+  },
+  "publication": {
+    "records": "sanitized raw records of the public synthetic fixtures (runner.ts report --run-dir), the analysis output and the authorization's public fields, under evidence/benchmarks/e2e-001-compact/<stage>/",
+    "never": "no private corpus, no private trace, no credential; no performance claim before the records exist"
+  }
+}

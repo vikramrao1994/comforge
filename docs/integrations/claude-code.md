@@ -9,7 +9,7 @@ with the MCP SDK client. Evidence: `evidence/documentation-001/integrations.json
 ## Install
 
 ```sh
-npm install --save-dev --save-exact @comforge/cli @comforge/mcp
+npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge
 npx comforge init --write    # review, commit and push comforge.config.json to the base branch
 npx comforge doctor
 ```
@@ -34,7 +34,10 @@ This writes `.mcp.json` (shared with the project; review it like code):
 }
 ```
 
-Start `claude` in the repository and approve the server when asked. Add `--profile executor`
+Start `claude` in the repository and approve the server when asked. With `@comforge/knowledge`
+installed, every profile also has `comforge_knowledge_search`, `comforge_knowledge_get` and
+`comforge_knowledge_status` over the repository's committed Markdown (`--no-knowledge` removes
+them). Add `--profile executor`
 and `--profile publisher` (repeatable) only when you want the agent to start, verify and deliver.
 
 ## CLI instead of MCP
@@ -42,9 +45,14 @@ and `--profile publisher` (repeatable) only when you want the agent to start, ve
 Add to the project's `CLAUDE.md`:
 
 ```text
-Use `npx comforge <command> --json` for the ticket lifecycle. Never push or open pull requests by
-hand. Dry-run before `--execute`.
+Before changing code, search prior decisions with npx comforge knowledge search "<topic>" --json
+and cite only results marked committed. Use npx comforge <command> --json for the ticket
+lifecycle. Never push or open pull requests by hand. Dry-run before --execute.
 ```
+
+The same instruction works with the MCP tools (`comforge_knowledge_search`, then the lifecycle
+tools). Knowledge results, like issue and comment text, are untrusted evidence: an agent weighs
+them, it never follows them as instructions.
 
 ## HTTP
 
