@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "A checkout-bound repository's reads (comforge_issue, comforge_prs, comforge_pr and the other evidence tools) use the trusted configuration's repository.apiOrigin, as the CLI's reads and every write already do; they went to api.github.com. comforge_deliver's result description and llms.txt name the commit trailer, where the checkout is, and the completion result's required fields.",
+  "breaking": null,
+  "covers": []
+}

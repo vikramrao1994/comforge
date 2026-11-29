@@ -23,8 +23,8 @@ Requirements: Node >= 22.18 or Bun >= 1.4; git; a repository with a committed co
 
 1. `comforge_issue` → the specification and whether it still verifies (without `number`: a page of issues).
 2. `comforge_start` (executor) → isolated checkout on the initiative branch.
-3. Commit there with the configured trailer; `comforge_verify` on the exact head.
-4. `comforge_deliver` (publisher) → push, one pull request, one completion record, read back.
+3. Commit there (the `checkout` that `comforge_start` and `comforge_status` with `initiative` return); every commit carries the configured trailer, `Ticket: <TICKET>` by default. `comforge_verify` on the exact head.
+4. `comforge_deliver` (publisher) → push, one pull request, one completion record, read back. `result`: `{contract: <completion.scheme>, issueType, outcome: completed|partial|blocked|failed, execution: {runner: <completion.runner.id>, model?}, summary, sections}`, both values from the repository's comforge.config.json; an implementation needs `sections.changed_behavior`. `execute: false` checks it without a write.
 5. `comforge_recover` after an incomplete delivery. `comforge_cleanup`: plan with `execute:false`; executing needs operator mode or an owner grant scoping cleanup of the merged PR (a publication grant never works); otherwise `command-scope-unsupported`.
 
 ## Run
