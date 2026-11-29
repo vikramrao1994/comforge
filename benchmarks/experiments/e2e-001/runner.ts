@@ -970,6 +970,15 @@ export async function live(o: LiveOptions) {
           calls: calls.length,
           tokens: calls.reduce((n, u) => n + (u.tokens ?? 0), 0),
           refused: hostUsage.filter((u) => u.kind === "embedding-refused").length,
+          // Whether hybrid retrieval was really in effect: the provider's answer to each call,
+          // and whether the corpus index was built or the host fell back to lexical ranking.
+          statuses: calls.map((u) => (u as { status?: number }).status ?? null),
+          index: (() => {
+            const i = hostUsage.find((u) => u.kind === "index" || u.kind === "index-failed") as
+              | { kind: string; reason?: string }
+              | undefined;
+            return i ? { built: i.kind === "index", reason: i.reason ?? null } : null;
+          })(),
         };
         used.calls += embedding.calls;
         used.tokens += embedding.tokens;

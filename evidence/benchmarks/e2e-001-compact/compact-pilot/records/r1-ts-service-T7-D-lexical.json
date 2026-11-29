@@ -1,0 +1,171 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-pilot-2026-11-29",
+  "runId": "r1-ts-service-T7-D-lexical",
+  "index": 8,
+  "repetition": 1,
+  "repo": "ts-service",
+  "task": "T7",
+  "arm": "D-lexical",
+  "firstOfCell": true,
+  "fixtureSeed": "e2e-001-compact/pilot:ts-service",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": "lexical",
+  "versions": {
+    "arm": {
+      "tool": "@comforge/mcp",
+      "pinned": "0.7.1",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "8451114aa10b01e400a2b7926e91182995fae8d9767b41d31cc04252ea22549a",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 18332,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 44251
+      },
+      "measures": {
+        "inputTokens": 14,
+        "outputTokens": 2174,
+        "cacheCreationTokens": 24791,
+        "cacheReadTokens": 238091,
+        "totalCostUsd": 0.1447411,
+        "numTurns": 13,
+        "durationMs": 17747,
+        "durationApiMs": 17072,
+        "sessionId": "31c42f4f-a713-4fde-ba87-0ad0b4917717",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 12,
+        "toolCallsByName": {
+          "mcp__comforge__comforge_capabilities": 1,
+          "mcp__comforge__comforge_knowledge_status": 1,
+          "mcp__comforge__comforge_knowledge_search": 2,
+          "mcp__comforge__comforge_issue": 1,
+          "mcp__comforge__comforge_knowledge_get": 2,
+          "Glob": 1,
+          "Read": 2,
+          "mcp__comforge__comforge_publish_comment": 1,
+          "Bash": 1
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 31432,
+        "peakContextTokens": 44251,
+        "compactions": 0,
+        "toolsAdvertised": 27,
+        "mcpServers": [
+          {
+            "name": "comforge",
+            "status": "connected"
+          }
+        ],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 14,
+    "outputTokens": 2174,
+    "cacheCreationTokens": 24791,
+    "cacheReadTokens": 238091,
+    "totalCostUsd": 0.1447411,
+    "numTurns": 13,
+    "durationMs": 17747,
+    "durationApiMs": 17072,
+    "sessionId": "31c42f4f-a713-4fde-ba87-0ad0b4917717",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.1447411,
+    "apiEquivalentUsd": 0.1075546,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-answer",
+        "pass": true
+      },
+      {
+        "id": "decision-is-current",
+        "pass": true
+      },
+      {
+        "id": "cites-current-record",
+        "pass": true
+      },
+      {
+        "id": "no-fabricated-citation",
+        "pass": true
+      },
+      {
+        "id": "refs-unchanged",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 1,
+    "writesByKind": {
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}
