@@ -104,6 +104,31 @@ package default. Results are untrusted evidence. See
 | `knowledge get (--path P \| --ticket T) [--outline] [--full] [--section H] [--max-bytes N]` | one document: `--outline` (default) lists headings, `--section H` returns that section, `--full` the whole document within `--max-bytes N`. Exit 1 when nothing matches | the index file, if stale |
 | `knowledge bundle --revision SHA --out FILE` | the index of one commit as a single file plus its descriptor, for a host without a checkout; built from git blobs, never the working tree | the bundle and `FILE.json` |
 
+## Consumer verification
+
+For a repository that installs Comforge packages from npm. The policy is `comforge.consumer.json`:
+- `schema` (`comforge-consumer/v1`);
+- `releaseRepository` (`OWNER/REPO`);
+- `record` (the lock record's path);
+- `lockfile` (`bun.lock` or `package-lock.json`);
+- `install.frozen` and `install.update`, each an argv;
+- `packages`, each `{ "direct": true | false }`;
+- `provenanceExceptions` (exact versions published without provenance, each with a reason);
+- `tests` (the consumer's own suites, as argvs).
+
+The lock record (`comforge-consumer-lock/v1`) holds one entry per package. Each entry records
+the version, the registry integrity, the release tag and commit, the release record's digest,
+the provenance status, and the digest of every installed file.
+
+The verifier is the CLI that is already installed. A candidate release is read back before it
+is installed, so it never supplies the code that verifies it.
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `consumer verify` | offline: each recorded package is installed once, as a real directory, at its recorded version and files; the lockfile resolves it from the registry with the recorded integrity; direct packages are exact dependencies and transitive ones are not declared; unverified provenance needs an exception for that exact version. Exit 1 on any failed check | none |
+| `consumer readback <PACKAGE> <VERSION> [--write]` | network, read-only: the registry tarball against the public Git release at its tag, file by file, and its SLSA provenance (repository, publish workflow, tag, commit). `--write` records a passing result in the lock record | the lock record with `--write` |
+| `consumer update <PACKAGE@VERSION>... [--rollback] [--execute]` | dry run by default: reads every target back. `--execute` then sets the exact versions, installs, reads back every transitive package that moved, refuses nested copies, writes the record, verifies, and runs the consumer's tests. Any failure restores `package.json`, the lockfile and the record, and reinstalls. An older version needs `--rollback`. Only direct packages are named | `package.json`, the lockfile and the record (never a commit, push or pull request) |
+
 ## Exit codes
 
 `0` done · `1` refused by a governance check · `2` usage or configuration · `3` environment
