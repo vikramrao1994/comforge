@@ -6,8 +6,10 @@ import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./comm
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.js";
 import { grantCommand } from "./commands/grant.js";
 import { init } from "./commands/init.js";
+import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.js";
 import { cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 import { migrate } from "./commands/migrate.js";
+import { REPORT_ACTIONS } from "./commands/report.js";
 import { configJsonSchema } from "./config.js";
 import { openContext } from "./context.js";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.js";
@@ -35,6 +37,22 @@ const VALUE_FLAGS = new Set([
     "--review-file",
     "--key",
     "--state",
+    "--type",
+    "--report",
+    "--dir",
+    "--manifest",
+    "--query",
+    "--ticket",
+    "--doc-type",
+    "--domain",
+    "--path-prefix",
+    "--limit",
+    "--sections-per-document",
+    "--path",
+    "--section",
+    "--max-bytes",
+    "--revision",
+    "--out",
 ]);
 export function parseArgs(argv) {
     const positional = [];
@@ -81,6 +99,26 @@ const KNOWN_FLAGS = {
     comments: [],
     prs: ["--state"],
     artifact: [],
+    report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
+    knowledge: [
+        "--rebuild",
+        "--allow-stale",
+        "--query",
+        "--ticket",
+        "--doc-type",
+        "--domain",
+        "--path-prefix",
+        "--archive",
+        "--limit",
+        "--sections-per-document",
+        "--path",
+        "--section",
+        "--outline",
+        "--full",
+        "--max-bytes",
+        "--revision",
+        "--out",
+    ],
 };
 const GLOBAL_FLAGS = ["--json", "--help", "--version", "--cwd", "--compact", "--summary"];
 function help(command) {
@@ -147,6 +185,31 @@ export async function runCommand(p, rt) {
             if (p.positional.length > 0)
                 fail("usage", "context takes --task TEXT or the word check");
             return context(rt, { task: str(p, "--task") });
+        case "knowledge": {
+            const action = p.positional[0];
+            if (!KNOWLEDGE_ACTIONS.includes(action ?? "") ||
+                p.positional.length > 2)
+                fail("usage", "knowledge <index|search|get|status|bundle> [QUERY]");
+            return knowledge(rt, {
+                action: action,
+                rebuild: p.flags.has("--rebuild"),
+                allowStale: p.flags.has("--allow-stale"),
+                query: str(p, "--query") ?? p.positional[1],
+                ticket: str(p, "--ticket"),
+                docType: str(p, "--doc-type"),
+                domain: str(p, "--domain"),
+                pathPrefix: str(p, "--path-prefix"),
+                archive: p.flags.has("--archive"),
+                limit: str(p, "--limit"),
+                sectionsPerDocument: str(p, "--sections-per-document"),
+                path: str(p, "--path"),
+                section: str(p, "--section"),
+                mode: p.flags.has("--full") ? "full" : "outline",
+                maxBytes: str(p, "--max-bytes"),
+                revision: str(p, "--revision"),
+                out: str(p, "--out"),
+            });
+        }
     }
     // The lifecycle commands go through the same services an embedder calls (R10).
     const services = createLifecycleServices({ runtime: rt, repository: locateRepository(rt) });
@@ -255,6 +318,21 @@ export async function runCommand(p, rt) {
             if (p.positional.length !== 2)
                 fail("usage", "artifact <COMMIT> <PATH>");
             return unwrap(services.artifact({ commit: p.positional[0], path: p.positional[1] }));
+        case "report": {
+            const action = p.positional[0];
+            if (!REPORT_ACTIONS.includes(action ?? "") || p.positional.length > 2)
+                fail("usage", "report <observe|generate|manifest|verify> [INITIATIVE]");
+            return unwrap(services.report({
+                action: action,
+                id: p.positional[1],
+                type: str(p, "--type"),
+                title: str(p, "--title"),
+                report: str(p, "--report"),
+                dir: str(p, "--dir"),
+                manifest: str(p, "--manifest"),
+                commit: str(p, "--commit"),
+            }));
+        }
         case "recover":
             return unwrap(services.recover({
                 id: needOne(p, "initiative id"),

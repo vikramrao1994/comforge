@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Depends on @comforge/core 0.3.0, the release whose evidence contracts the report commands use, and on @comforge/github 0.7.0, which accepts that core.
+- report observe, generate, manifest and verify: a report built from the lifecycle's recorded facts and verified at HEAD, never an approval. knowledge index, search, get, status and bundle through the optional @comforge/knowledge peer, loaded on first use only.
+
 ## 0.7.0
 
 - createRemoteGovernance and createGitHubAccess take the login the write credential acts as (identity, login), so a GitHub App installation token, which cannot read GET /user, can publish; a malformed login is refused.

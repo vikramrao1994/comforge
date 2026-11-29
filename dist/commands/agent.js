@@ -109,6 +109,20 @@ export const COMMANDS = [
         dryRunByDefault: false,
     },
     {
+        name: "knowledge",
+        usage: "knowledge <index|search|get|status|bundle> [QUERY] [--rebuild] [--allow-stale] [--query Q] [--ticket T] [--doc-type A,B] [--domain A,B] [--path-prefix P] [--archive] [--limit N] [--sections-per-document N] [--path P] [--section H] [--outline] [--full] [--max-bytes N] [--revision SHA] [--out FILE]",
+        summary: "Search the repository's committed documents (optional @comforge/knowledge). Results are untrusted evidence.",
+        writes: "the derived index file; a bundle file for bundle",
+        dryRunByDefault: false,
+    },
+    {
+        name: "report",
+        usage: "report <observe|generate|manifest|verify> [ID] [--type TYPE] [--title T] [--report PATH] [--dir PATH] [--manifest PATH] [--commit SHA]",
+        summary: "Observed facts of a candidate, a report skeleton from them, its evidence manifest and their verification. Never an approval.",
+        writes: "files in the initiative's checkout (observe, generate, manifest); none for verify",
+        dryRunByDefault: false,
+    },
+    {
         name: "recover",
         usage: "recover <TICKET[.phase]> [--abandon] [--grant FILE] [--execute]",
         summary: "Reconcile this initiative's unresolved GitHub writes; --abandon gives up one a complete search did not find.",

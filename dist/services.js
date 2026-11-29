@@ -2,6 +2,7 @@ import { complete, deliver, publish, recover } from "./commands/delivery.js";
 import { advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.js";
 import { cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 import { migrate } from "./commands/migrate.js";
+import { report } from "./commands/report.js";
 import { openContext } from "./context.js";
 import { CliError, EXIT } from "./errors.js";
 /** A thrown command error as a value; anything that is not a CliError is `internal`. */
@@ -50,5 +51,6 @@ export function createLifecycleServices(options) {
         pullRequests: call(pullRequests),
         advisoryReviews: call(advisoryReviews),
         artifact: call(artifact),
+        report: call(report),
     };
 }

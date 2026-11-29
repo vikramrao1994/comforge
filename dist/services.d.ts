@@ -2,6 +2,7 @@ import { complete, deliver, publish, recover } from "./commands/delivery.ts";
 import { advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests } from "./commands/governance.ts";
 import { cleanup, revise, start, status, verify } from "./commands/lifecycle.ts";
 import { migrate } from "./commands/migrate.ts";
+import { report } from "./commands/report.ts";
 import { type ContextOptions } from "./context.ts";
 import { type ErrorCode, type ExitStatus } from "./errors.ts";
 import type { Repository } from "./repository.ts";
@@ -126,6 +127,11 @@ export interface LifecycleServices {
     pullRequests(options: Parameters<typeof pullRequests>[1]): Promise<ServiceResult<EvidenceResult>>;
     advisoryReviews(options: Parameters<typeof advisoryReviews>[1]): Promise<ServiceResult<EvidenceResult>>;
     artifact(options: Parameters<typeof artifact>[1]): Promise<ServiceResult<EvidenceResult>>;
+    /**
+     * Observes, generates, manifests or verifies an initiative's report. Local files in the
+     * checkout only; never a publication and never an approval.
+     */
+    report(options: Parameters<typeof report>[1]): Promise<ServiceResult<EvidenceResult>>;
 }
 export type { DeliveryAttempt };
 /** A thrown command error as a value; anything that is not a CliError is `internal`. */
