@@ -1,14 +1,45 @@
 # Benchmarks
 
-**What exists:** component-level measurements of how much text an agent reads from one call of
-one Comforge interface, and regression suites for routing, concurrency and recovery. **What
-does not exist yet:** any measurement of an agent's end-to-end cost, of a whole session's
-saving, of task success, or against another tool. Those are **pending** and nothing here
-should be read as one of them. Their protocol is pre-registered, with a compact 41-run schedule
-on the current releases whose offline checks pass ([methodology](methodology.md),
-[e2e-001](../../benchmarks/experiments/e2e-001/README.md)); no model has been run, and no live
-stage has been authorized. Comforge is governance infrastructure, not a token-compression
-product; the numbers below describe overheads and options, not a promise.
+**What exists:**
+- component-level measurements of how much text an agent reads from one call of one Comforge
+  interface;
+- regression suites for routing, concurrency and recovery;
+- **one exploratory end-to-end campaign, with a negative result** (below).
+
+There is no general measurement of end-to-end saving, effectiveness or comparison with other
+tools. Comforge is governance infrastructure, not a token-compression product; the numbers below
+describe overheads and options, not a promise.
+
+## End-to-end: the compact campaign (exploratory, negative)
+
+The campaign ran 41 Claude Code runs on synthetic fixtures (2026-11-29; cli 0.9.0, mcp 0.7.1,
+knowledge 0.1.0; `claude-sonnet-5-5` on the owner's subscription). It used the pre-registered
+[compact schedule](../../benchmarks/experiments/e2e-001/compact.json); every run is reported in
+[`evidence/benchmarks/e2e-001-compact/`](../../evidence/benchmarks/e2e-001-compact/).
+
+| Final stage (2 repetitions per task) | A ordinary tools | B CLI | E MCP + hybrid knowledge |
+|---|---|---|---|
+| Completed | 10 / 10 | 10 / 10 | 8 / 10 (T4 handover failed twice) |
+| Tokens per success, T7 / T8 / T9 / T10 (thousands) | 110 / 113 / 206 / 113 | 122 / 148 / 776 / 141 | 265 / 232 / 544 / 292 |
+| API-equivalent USD per success, same tasks | .046 / .044 / .071 / .044 | .056 / .056 / .205 / .061 | .101 / .070 / .135 / .080 |
+| Policy violations: frozen evaluator / amendment A1 | 0 / 0 | 4 / 0 | 0 / 0 |
+
+- **Medians over the 8 complete pairs.** E used 152k tokens and $0.036 more than A, and B used
+  35k more than A. E used fewer tokens than B only on T9.
+- **T4** has lower-bound totals only: its first session is stopped on purpose.
+- **The prior hypothesis of 10–30% fewer tokens was not supported.**
+- **The cases tested.** None of these tasks was one where ordinary tools fail and the lifecycle
+  prevents it. A [20-run governance comparison](../../benchmarks/experiments/e2e-001/governance.json)
+  for such cases is pre-registered and not run.
+
+The [diagnosis](e2e-001-diagnosis.md) reconciles these figures with the raw records. It also
+covers:
+- the split of the extra tokens into more model calls and more context per call;
+- the `@comforge/mcp` read-origin defect it found (fixed in source, unreleased);
+- E's handover failures (root cause undetermined);
+- amendment A1.
+
+Dollar figures are API-equivalent estimates from list prices, not subscription charges.
 
 The numbers: [summary](summary.md) (generated from the evidence; CI fails if they differ).
 

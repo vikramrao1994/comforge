@@ -213,10 +213,19 @@ not agent sessions:
 | CLI `--compact`, one initiative's status | characters of stdout | 23.9% fewer |
 | MCP vs compact CLI JSON, equivalent content | characters | MCP **27.5% larger** |
 
-**No end-to-end agent result exists yet.** A compact end-to-end experiment is pre-registered
-(41 planned runs on Claude Code, comparing ordinary tools, the CLI and MCP with hybrid knowledge),
-and its offline checks pass. It runs only under owner-signed authorizations, and its results will
-be labelled exploratory.
+**The one end-to-end result so far is negative.** In a compact, exploratory campaign of 41
+Claude Code runs on synthetic tasks (2026-11-29), ordinary tools completed every task with the
+fewest tokens, the least time and the lowest API-equivalent cost.
+
+| Final stage, 2 repetitions per task | Completed | Tokens per success vs ordinary tools (T7, T8, T9, T10) |
+|---|---|---|
+| A ordinary tools | 10 / 10 | baseline (110k–206k) |
+| B CLI | 10 / 10 | +10% to +278% |
+| E MCP with hybrid knowledge | 8 / 10 (failed the handover task twice) | +105% to +164% |
+
+No token-saving or effectiveness claim is made. The [diagnosis](docs/benchmarks/e2e-001-diagnosis.md)
+covers where the extra tokens went, a read defect found and fixed in `@comforge/mcp` (unreleased)
+and the evaluator amendment. A 20-run governance comparison is pre-registered and not run.
 
 ![Bar chart: characters before and after compact output with the current releases, including where MCP is larger than the CLI](docs/assets/charts/current.svg)
 

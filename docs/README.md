@@ -72,7 +72,7 @@ Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md
 
 ## Benchmarks
 
-[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology (pre-registered compact schedule, not yet run)](benchmarks/methodology.md)
+[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology](benchmarks/methodology.md) · [the compact campaign's diagnosis (exploratory, negative)](benchmarks/e2e-001-diagnosis.md)
 
 ## Security
 

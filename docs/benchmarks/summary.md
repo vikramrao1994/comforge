@@ -2,8 +2,9 @@
 
 # Benchmark summary
 
-Component-level measurements only. **No end-to-end agent saving, agent cost or competitive
-comparison has been measured** (status: pending). Method and limits: [README](README.md).
+Component-level measurements only. The one end-to-end campaign so far is exploratory and
+negative (no saving found; [README](README.md#end-to-end-the-compact-campaign-exploratory-negative));
+**no end-to-end saving or competitive comparison is claimed**. Method and limits: [README](README.md).
 
 ## Reproduced now (`@comforge/cli` 0.9.0, `@comforge/knowledge` 0.1.0, `@comforge/mcp` 0.7.1, node v26.3.0)
 

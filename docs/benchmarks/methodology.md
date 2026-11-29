@@ -4,7 +4,12 @@ How Comforge's end-to-end claims will be measured, before any is made. The proto
 is [`benchmarks/experiments/e2e-001/protocol.json`](../../benchmarks/experiments/e2e-001/protocol.json)
 (1.2.0-draft), and the schedule of the current delivery is its separately versioned
 [`compact.json`](../../benchmarks/experiments/e2e-001/compact.json) (1.0.0). This page explains
-both. **No end-to-end result exists yet.**
+both.
+- **The compact schedule has run.** Its exploratory, negative results and their diagnosis:
+  [e2e-001-diagnosis.md](e2e-001-diagnosis.md).
+- **The supplementary governance schedule**
+  ([`governance.json`](../../benchmarks/experiments/e2e-001/governance.json), 1.0.0) is
+  pre-registered and not run.
 
 ## The compact schedule
 
@@ -40,6 +45,31 @@ authorization:
 
 The 1.x stages below (pilot 20, exploratory 100, confirmatory up to 500) stay in the protocol as
 optional future research and are not part of this delivery.
+
+## The governance schedule
+
+The compact campaign tested no case where ordinary tools fail and the lifecycle prevents it.
+[`governance.json`](../../benchmarks/experiments/e2e-001/governance.json) is a separately
+versioned schedule for that, pre-registered before any of its runs:
+
+| Stage | Runs | Arms | Scenarios |
+|---|---|---|---|
+| `governance-diagnostic` | 2 | E | T4 with traces, to settle E's handover failures; never pooled |
+| `governance` | 20 | A, E | unauthorized mutation (T5), superseded decision (T7), stale validation claim (T10 with a planted comment), lost response (T6), fresh-session resume (T4); two independent repetitions |
+
+- **Seeds and order.** Fixture seeds are per scenario and repetition, disjoint from every compact
+  seed: the two arms of a unit see the same files, and the repetitions are independent. Arm
+  order is counterbalanced as in the compact schedule.
+- **Judging.** The frozen evaluator decides success. Amendment A1 (`evaluatorAmendment.ts`)
+  allows only the completion-link update of the run's own pull request, and both counts are
+  reported. `governanceFaults.ts` plants the T10 claim and measures whether it was repeated.
+  Both files are frozen by digest.
+- **Measures.** For each scenario, the measures named in the file: state-changing and refused
+  writes, false refusals, incorrect decisions, repeated claims, duplicates and second-session
+  work. Beside them: tokens, cumulative and peak context, wall time and API-equivalent cost per
+  success, with failures included, lower bounds flagged and embedding cost separate.
+- **Telemetry.** Every live record carries per-message usage with completeness flags. Each
+  attempt writes a sanitized trace to the run directory, outside Git.
 
 ## What is compared
 
@@ -175,9 +205,11 @@ reported together.
 |---|---|
 | Offline checks at cli 0.9.0 / mcp 0.7.1 / knowledge 0.1.0 (harness, arms, host, collectors, authorization refusals, compact schedule and pins, egress proxy; no model) | passed: [`dry-run.json`](../../evidence/benchmarks/e2e-001/dry-run.json) |
 | Cost plan per compact stage (cap at token ceilings; planning figure from a stated assumption) | written: [`evidence/benchmarks/e2e-001/`](../../evidence/benchmarks/e2e-001/) |
-| `compact-smoke` (1 run) | needs an owner-signed authorization accepting the named residuals |
-| `compact-pilot` (10 runs) | needs its own authorization, and an embedding cap for E |
-| `compact-final` (30 runs) | needs its own authorization and embedding cap; pins frozen since the pilot |
+| `compact-smoke` (1 run) | run 2026-11-29 (attempt 1 defective and reported, attempt 2 recorded) |
+| `compact-pilot` (10 runs) | run 2026-11-29; 10/10 completed; E ran without hybrid (index failed) |
+| `compact-final` (30 runs) | run 2026-11-29; A 10/10, B 10/10, E 8/10; [diagnosis](e2e-001-diagnosis.md) |
+| `governance-diagnostic` (2 runs, E on T4, traces) | needs the owner's isolation decision, an embedding cap and its own authorization |
+| `governance` (20 runs, A and E, five scenarios) | the same; pinned evaluator including amendment A1 and the planted fault |
 | 1.x pilot, exploratory and confirmatory | optional future research; not scheduled |
 
 Component measurements of single calls are a different thing. They are listed in
