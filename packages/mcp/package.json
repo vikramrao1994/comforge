@@ -24,9 +24,9 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.7.0",
-    "@comforge/core": "0.2.0",
-    "@comforge/github": "0.6.0",
+    "@comforge/cli": "0.8.0",
+    "@comforge/core": "0.3.0",
+    "@comforge/github": "0.7.0",
     "@comforge/ledger": "0.1.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "zod": "^4.6.6"

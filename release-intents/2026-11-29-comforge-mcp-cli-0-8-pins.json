@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Depends on @comforge/cli 0.8.0, @comforge/core 0.3.0 and @comforge/github 0.7.0, so a host installs one copy of each.",
+  "breaking": null,
+  "covers": []
+}
