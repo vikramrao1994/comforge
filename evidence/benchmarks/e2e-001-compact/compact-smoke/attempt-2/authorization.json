@@ -1,0 +1,33 @@
+{
+  "schema": "e2e-001-run-authorization/v1",
+  "authorizationId": "e2e-001-compact-smoke-2026-11-29-attempt-2",
+  "mode": "subscription",
+  "protocolDigest": "177c2e2a557e379b2fd65ea714fa493a99da55b4de0788150dfc3111345449ec",
+  "scheduleDigest": "4184e1b5d5230627172ed6bf7914484830013dc96bdbbe62353feac3a5748190",
+  "phase": "compact-smoke",
+  "maxRuns": 1,
+  "maxAttemptsPerRun": 2,
+  "retryBudget": 1,
+  "client": {
+    "name": "claude-code",
+    "version": "2.1.276"
+  },
+  "model": "claude-sonnet-5-5",
+  "isolation": "owner-sandboxed-egress-allowlist",
+  "acceptedResiduals": [
+    "subscription-keychain-reachable-by-agent-tools",
+    "allowlisted-hosts-reachable-by-agent-tools",
+    "dns-queries-to-system-resolver"
+  ],
+  "limits": {
+    "wallMsPerSession": 900000,
+    "inactivityMs": 300000,
+    "softMaxTurns": 60,
+    "softMaxContextTokens": 400000
+  },
+  "concurrency": 1,
+  "embedding": null,
+  "api": null,
+  "dataBoundary": "synthetic fixtures only",
+  "expiresAt": "2026-11-30T20:43:42Z"
+}

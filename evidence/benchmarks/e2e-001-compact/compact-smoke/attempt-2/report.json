@@ -1,0 +1,101 @@
+{
+  "schema": "comforge-benchmark-compact-report/v1",
+  "schedule": {
+    "id": "e2e-001-compact",
+    "version": "1.0.0",
+    "digest": "177c2e2a557e379b2fd65ea714fa493a99da55b4de0788150dfc3111345449ec"
+  },
+  "stage": "compact-smoke",
+  "scheduleDigest": "4184e1b5d5230627172ed6bf7914484830013dc96bdbbe62353feac3a5748190",
+  "label": "exploratory engineering benchmark",
+  "synthetic": false,
+  "planned": 1,
+  "outcomes": {
+    "success": 1,
+    "failure": 0,
+    "stopped": 0,
+    "not-run": 0
+  },
+  "runs": [
+    {
+      "runId": "r1-ts-service-T7-C-mcp",
+      "arm": "C-mcp",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    }
+  ],
+  "cells": [
+    {
+      "arm": "C-mcp",
+      "repo": "ts-service",
+      "task": "T7",
+      "plannedRuns": 1,
+      "recordedRuns": 1,
+      "successes": 1,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 217127,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 214743,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.1252321,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 20692,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 1,
+          "median": 217127,
+          "q1": 217127,
+          "q3": 217127,
+          "min": 217127,
+          "max": 217127
+        },
+        "contextPeak": {
+          "n": 1,
+          "median": 33290,
+          "q1": 33290,
+          "q3": 33290,
+          "min": 33290,
+          "max": 33290
+        },
+        "cacheReadTokens": {
+          "n": 1,
+          "median": 181441,
+          "q1": 181441,
+          "q3": 181441,
+          "min": 181441,
+          "max": 181441
+        },
+        "wallMs": {
+          "n": 1,
+          "median": 20692,
+          "q1": 20692,
+          "q3": 20692,
+          "min": 20692,
+          "max": 20692
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    }
+  ],
+  "contrasts": [],
+  "labels": {
+    "tokens": "provider-reported",
+    "apiEquivalentUsd": "estimate from stated list prices; not a subscription charge",
+    "wallMs": "measured",
+    "scope": "exploratory engineering benchmark on synthetic fixtures; not statistically conclusive"
+  }
+}
