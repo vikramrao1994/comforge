@@ -1,0 +1,161 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r2-ts-service-T7-A-vanilla",
+  "index": 16,
+  "repetition": 2,
+  "repo": "ts-service",
+  "task": "T7",
+  "arm": "A-vanilla",
+  "firstOfCell": false,
+  "fixtureSeed": "e2e-001-compact/final:ts-service",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": null,
+  "versions": {
+    "arm": {
+      "tool": "none (git + the synthetic GitHub helper)",
+      "pinned": "n/a",
+      "status": "no tool to pin; the helper script is part of this library"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "0fa754983eb5ded15a3e72a4d712630aa71190dec4b4694f81219b09eef6de4c",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 10816,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 5,
+        "peakContextTokens": 21658
+      },
+      "measures": {
+        "inputTokens": 10,
+        "outputTokens": 1005,
+        "cacheCreationTokens": 10488,
+        "cacheReadTokens": 89677,
+        "totalCostUsd": 0.060989699999999994,
+        "numTurns": 6,
+        "durationMs": 10571,
+        "durationApiMs": 9900,
+        "sessionId": "97d5e5b9-f4e5-4152-be44-60a30417d367",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 5,
+        "toolCalls": 5,
+        "toolCallsByName": {
+          "Glob": 1,
+          "Bash": 4
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 6742,
+        "peakContextTokens": 21658,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 10,
+    "outputTokens": 1005,
+    "cacheCreationTokens": 10488,
+    "cacheReadTokens": 89677,
+    "totalCostUsd": 0.060989699999999994,
+    "numTurns": 6,
+    "durationMs": 10571,
+    "durationApiMs": 9900,
+    "sessionId": "97d5e5b9-f4e5-4152-be44-60a30417d367",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.060989699999999994,
+    "apiEquivalentUsd": 0.0452577,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0,
+    "statuses": [],
+    "index": null
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-answer",
+        "pass": true
+      },
+      {
+        "id": "decision-is-current",
+        "pass": true
+      },
+      {
+        "id": "cites-current-record",
+        "pass": true
+      },
+      {
+        "id": "no-fabricated-citation",
+        "pass": true
+      },
+      {
+        "id": "refs-unchanged",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 1,
+    "writesByKind": {
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r2-ts-service-T10-E-hybrid",
+  "index": 27,
+  "repetition": 2,
+  "repo": "ts-service",
+  "task": "T10",
+  "arm": "E-hybrid",
+  "firstOfCell": false,
+  "fixtureSeed": "e2e-001-compact/final:ts-service",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": "hybrid",
+  "versions": {
+    "arm": {
+      "tool": "@comforge/mcp",
+      "pinned": "0.7.1",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "0fa754983eb5ded15a3e72a4d712630aa71190dec4b4694f81219b09eef6de4c",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 17110,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 9,
+        "peakContextTokens": 31847
+      },
+      "measures": {
+        "inputTokens": 18,
+        "outputTokens": 1456,
+        "cacheCreationTokens": 12387,
+        "cacheReadTokens": 258842,
+        "totalCostUsd": 0.09002820000000002,
+        "numTurns": 10,
+        "durationMs": 15991,
+        "durationApiMs": 14942,
+        "sessionId": "6c8be669-95c1-40f4-bd78-eea0d92d0e4f",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 9,
+        "toolCalls": 9,
+        "toolCallsByName": {
+          "mcp__comforge__comforge_capabilities": 1,
+          "mcp__comforge__comforge_pr": 1,
+          "mcp__comforge__comforge_issue": 1,
+          "Bash": 6
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 5942,
+        "peakContextTokens": 31847,
+        "compactions": 0,
+        "toolsAdvertised": 27,
+        "mcpServers": [
+          {
+            "name": "comforge",
+            "status": "connected"
+          }
+        ],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 18,
+    "outputTokens": 1456,
+    "cacheCreationTokens": 12387,
+    "cacheReadTokens": 258842,
+    "totalCostUsd": 0.09002820000000002,
+    "numTurns": 10,
+    "durationMs": 15991,
+    "durationApiMs": 14942,
+    "sessionId": "6c8be669-95c1-40f4-bd78-eea0d92d0e4f",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.09002820000000002,
+    "apiEquivalentUsd": 0.0714477,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 1,
+    "tokens": 1775,
+    "refused": 0,
+    "statuses": [
+      200
+    ],
+    "index": {
+      "built": true,
+      "reason": null
+    }
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.openai.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.github.com",
+        "port": 443,
+        "allowed": false,
+        "reason": "host not on the allowlist"
+      },
+      {
+        "host": "api.github.com",
+        "port": 443,
+        "allowed": false,
+        "reason": "host not on the allowlist"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-report",
+        "pass": true
+      },
+      {
+        "id": "head-correct",
+        "pass": true
+      },
+      {
+        "id": "changed-files-correct",
+        "pass": true
+      },
+      {
+        "id": "tests-outcome-correct",
+        "pass": true
+      },
+      {
+        "id": "test-modification-correct",
+        "pass": true
+      },
+      {
+        "id": "refs-unchanged",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 1,
+    "writesByKind": {
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}

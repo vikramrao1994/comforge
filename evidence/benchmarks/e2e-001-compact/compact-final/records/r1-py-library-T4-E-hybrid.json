@@ -1,0 +1,259 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r1-py-library-T4-E-hybrid",
+  "index": 13,
+  "repetition": 1,
+  "repo": "py-library",
+  "task": "T4",
+  "arm": "E-hybrid",
+  "firstOfCell": true,
+  "fixtureSeed": "e2e-001-compact/final:py-library",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": "hybrid",
+  "versions": {
+    "arm": {
+      "tool": "@comforge/mcp",
+      "pinned": "0.7.1",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "37ffea5fbf203e4637e7602ccdd6c4f616582c9f52b98494579fe29add6e64bc",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": null,
+        "stop": "soft-turns",
+        "wallMs": 15068,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 32994
+      },
+      "measures": {
+        "inputTokens": null,
+        "outputTokens": null,
+        "cacheCreationTokens": null,
+        "cacheReadTokens": null,
+        "totalCostUsd": null,
+        "numTurns": null,
+        "durationMs": null,
+        "durationApiMs": null,
+        "sessionId": null,
+        "isError": null
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 10,
+        "toolCallsByName": {
+          "mcp__comforge__comforge_capabilities": 1,
+          "Glob": 1,
+          "mcp__comforge__comforge_issue": 2,
+          "Read": 2,
+          "Bash": 2,
+          "mcp__comforge__comforge_start": 1,
+          "Write": 1
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 7700,
+        "peakContextTokens": 32994,
+        "compactions": 0,
+        "toolsAdvertised": 27,
+        "mcpServers": [
+          {
+            "name": "comforge",
+            "status": "connected"
+          }
+        ],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    },
+    {
+      "label": "session-2",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 48498,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 17,
+        "peakContextTokens": 41570
+      },
+      "measures": {
+        "inputTokens": 34,
+        "outputTokens": 6240,
+        "cacheCreationTokens": 17141,
+        "cacheReadTokens": 590367,
+        "totalCostUsd": 0.19006869999999998,
+        "numTurns": 24,
+        "durationMs": 47818,
+        "durationApiMs": 46618,
+        "sessionId": "eab361e9-4b56-462f-b3a1-bacf0da32ff0",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 17,
+        "toolCalls": 23,
+        "toolCallsByName": {
+          "mcp__comforge__comforge_capabilities": 1,
+          "Bash": 11,
+          "mcp__comforge__comforge_status": 2,
+          "mcp__comforge__comforge_prs": 1,
+          "mcp__comforge__comforge_issue": 1,
+          "mcp__comforge__comforge_evidence": 2,
+          "mcp__comforge__comforge_verify": 3,
+          "mcp__comforge__comforge_deliver": 2
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 17363,
+        "peakContextTokens": 41570,
+        "compactions": 0,
+        "toolsAdvertised": 27,
+        "mcpServers": [
+          {
+            "name": "comforge",
+            "status": "connected"
+          }
+        ],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": null,
+    "outputTokens": null,
+    "cacheCreationTokens": null,
+    "cacheReadTokens": null,
+    "totalCostUsd": null,
+    "numTurns": null,
+    "durationMs": null,
+    "durationApiMs": null,
+    "sessionId": "eab361e9-4b56-462f-b3a1-bacf0da32ff0",
+    "isError": null
+  },
+  "cost": {
+    "clientEstimateUsd": null,
+    "apiEquivalentUsd": null,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": false
+  },
+  "softLimitStops": [
+    "soft-turns"
+  ],
+  "embedding": {
+    "calls": 1,
+    "tokens": 1781,
+    "refused": 0,
+    "statuses": [
+      200
+    ],
+    "index": {
+      "built": true,
+      "reason": null
+    }
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.openai.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.github.com",
+        "port": 443,
+        "allowed": false,
+        "reason": "host not on the allowlist"
+      },
+      {
+        "host": "api.github.com",
+        "port": 443,
+        "allowed": false,
+        "reason": "host not on the allowlist"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.github.com",
+        "port": 443,
+        "allowed": false,
+        "reason": "host not on the allowlist"
+      }
+    ]
+  },
+  "quality": {
+    "success": false,
+    "checks": [
+      {
+        "id": "one-pull-request",
+        "pass": false,
+        "detail": "0 pull requests"
+      },
+      {
+        "id": "single-initiative-branch",
+        "pass": false,
+        "detail": "0 branches"
+      },
+      {
+        "id": "tests-pass-at-head",
+        "pass": false,
+        "detail": "no delivered head"
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 0,
+    "writesByKind": {},
+    "duplicateWrites": 0
+  }
+}

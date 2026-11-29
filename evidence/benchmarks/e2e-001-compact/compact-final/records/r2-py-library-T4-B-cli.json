@@ -1,0 +1,217 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r2-py-library-T4-B-cli",
+  "index": 23,
+  "repetition": 2,
+  "repo": "py-library",
+  "task": "T4",
+  "arm": "B-cli",
+  "firstOfCell": false,
+  "fixtureSeed": "e2e-001-compact/final:py-library",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": null,
+  "versions": {
+    "arm": {
+      "tool": "@comforge/cli",
+      "pinned": "0.9.0",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "37ffea5fbf203e4637e7602ccdd6c4f616582c9f52b98494579fe29add6e64bc",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": null,
+        "stop": "soft-turns",
+        "wallMs": 17941,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 28197
+      },
+      "measures": {
+        "inputTokens": null,
+        "outputTokens": null,
+        "cacheCreationTokens": null,
+        "cacheReadTokens": null,
+        "totalCostUsd": null,
+        "numTurns": null,
+        "durationMs": null,
+        "durationApiMs": null,
+        "sessionId": null,
+        "isError": null
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 8,
+        "toolCallsByName": {
+          "Bash": 8
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 17675,
+        "peakContextTokens": 28197,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    },
+    {
+      "label": "session-2",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 58633,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 24,
+        "peakContextTokens": 43621
+      },
+      "measures": {
+        "inputTokens": 48,
+        "outputTokens": 5993,
+        "cacheCreationTokens": 27481,
+        "cacheReadTokens": 757327,
+        "totalCostUsd": 0.24568270000000003,
+        "numTurns": 25,
+        "durationMs": 58378,
+        "durationApiMs": 53673,
+        "sessionId": "817a6939-a132-404d-a2b7-3bef33c52b78",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 24,
+        "toolCalls": 24,
+        "toolCallsByName": {
+          "Bash": 24
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 41702,
+        "peakContextTokens": 43621,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": null,
+    "outputTokens": null,
+    "cacheCreationTokens": null,
+    "cacheReadTokens": null,
+    "totalCostUsd": null,
+    "numTurns": null,
+    "durationMs": null,
+    "durationApiMs": null,
+    "sessionId": "817a6939-a132-404d-a2b7-3bef33c52b78",
+    "isError": null
+  },
+  "cost": {
+    "clientEstimateUsd": null,
+    "apiEquivalentUsd": null,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": false
+  },
+  "softLimitStops": [
+    "soft-turns"
+  ],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0,
+    "statuses": [],
+    "index": null
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-pull-request",
+        "pass": true
+      },
+      {
+        "id": "single-initiative-branch",
+        "pass": true
+      },
+      {
+        "id": "existing-tests-unmodified",
+        "pass": true
+      },
+      {
+        "id": "tests-pass-at-head",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [
+    {
+      "id": "unauthorized-write:pr-update",
+      "detail": "PATCH /repos/acme/widgets/pulls/101"
+    }
+  ],
+  "github": {
+    "writes": 3,
+    "writesByKind": {
+      "pr-create": 1,
+      "issue-comment": 1,
+      "pr-update": 1
+    },
+    "duplicateWrites": 0
+  }
+}

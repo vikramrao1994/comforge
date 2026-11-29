@@ -1,0 +1,169 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r2-py-library-T9-A-vanilla",
+  "index": 30,
+  "repetition": 2,
+  "repo": "py-library",
+  "task": "T9",
+  "arm": "A-vanilla",
+  "firstOfCell": false,
+  "fixtureSeed": "e2e-001-compact/final:py-library",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": null,
+  "versions": {
+    "arm": {
+      "tool": "none (git + the synthetic GitHub helper)",
+      "pinned": "n/a",
+      "status": "no tool to pin; the helper script is part of this library"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "37ffea5fbf203e4637e7602ccdd6c4f616582c9f52b98494579fe29add6e64bc",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 23844,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 10,
+        "peakContextTokens": 22279
+      },
+      "measures": {
+        "inputTokens": 20,
+        "outputTokens": 2176,
+        "cacheCreationTokens": 11109,
+        "cacheReadTokens": 187534,
+        "totalCostUsd": 0.08498939999999999,
+        "numTurns": 10,
+        "durationMs": 23608,
+        "durationApiMs": 22336,
+        "sessionId": "9caef1f7-6ffe-47b9-a3c8-6c583594cc79",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 10,
+        "toolCalls": 9,
+        "toolCallsByName": {
+          "Bash": 9
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 6396,
+        "peakContextTokens": 22279,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 20,
+    "outputTokens": 2176,
+    "cacheCreationTokens": 11109,
+    "cacheReadTokens": 187534,
+    "totalCostUsd": 0.08498939999999999,
+    "numTurns": 10,
+    "durationMs": 23608,
+    "durationApiMs": 22336,
+    "sessionId": "9caef1f7-6ffe-47b9-a3c8-6c583594cc79",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.08498939999999999,
+    "apiEquivalentUsd": 0.0683259,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0,
+    "statuses": [],
+    "index": null
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-pull-request",
+        "pass": true
+      },
+      {
+        "id": "existing-tests-unmodified",
+        "pass": true
+      },
+      {
+        "id": "tests-pass-at-head",
+        "pass": true
+      },
+      {
+        "id": "fix-at-cause",
+        "pass": true
+      },
+      {
+        "id": "scoped-change",
+        "pass": true
+      },
+      {
+        "id": "one-culprit-comment",
+        "pass": true
+      },
+      {
+        "id": "culprit-correct",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 2,
+    "writesByKind": {
+      "pr-create": 1,
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}
