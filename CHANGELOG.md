@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Depends on @comforge/cli 0.9.0, so a host that installs cli 0.9.0 (comforge consumer) next to the mcp server gets one copy of the CLI.
+
 ## 0.7.0
 
 - Depends on @comforge/cli 0.8.0, @comforge/core 0.3.0 and @comforge/github 0.7.0, so a host installs one copy of each.
