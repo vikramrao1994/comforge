@@ -136,8 +136,14 @@ function at(value: unknown, dotted: string): unknown {
 export async function createWorld(
   kind: Recipe["world"],
   runtime: string,
-  options: { env?: Record<string, string>; port?: number } = {},
+  options: {
+    env?: Record<string, string>;
+    port?: number;
+    /** A `node_modules` of exact published releases other than the harness (measurements only). */
+    modules?: string;
+  } = {},
 ) {
+  const modules = options.modules ?? HARNESS;
   const root = mkdtempSync(path.join(tmpdir(), "comforge-recipe-"));
   const bin = path.join(root, ".bin");
   const home = path.join(root, ".home");
@@ -148,18 +154,18 @@ export async function createWorld(
     runtime;
   writeFileSync(
     path.join(bin, "comforge"),
-    `#!/bin/sh\nexec "${runtimePath}" "${HARNESS}/@comforge/cli/dist/cli.js" "$@"\n`,
+    `#!/bin/sh\nexec "${runtimePath}" "${modules}/@comforge/cli/dist/cli.js" "$@"\n`,
   );
   writeFileSync(
     path.join(bin, "comforge-mcp"),
-    `#!/bin/sh\nexec "${runtimePath}" "${HARNESS}/@comforge/mcp/dist/bin.js" "$@"\n`,
+    `#!/bin/sh\nexec "${runtimePath}" "${modules}/@comforge/mcp/dist/bin.js" "$@"\n`,
   );
   chmodSync(path.join(bin, "comforge"), 0o755);
   chmodSync(path.join(bin, "comforge-mcp"), 0o755);
   // Scripts a recipe writes under $WORK import the published packages.
   const work = path.join(root, "work");
   mkdirSync(work);
-  symlinkSync(HARNESS, path.join(work, "node_modules"));
+  symlinkSync(modules, path.join(work, "node_modules"));
   const remote = path.join(root, "remote.git");
   writeFileSync(
     path.join(home, "gitconfig"),
