@@ -23,6 +23,7 @@
     "./review": "./src/review.ts",
     "./completion": "./src/completion.ts",
     "./lifecycle": "./src/lifecycle.ts",
+    "./evidence": "./src/evidence.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

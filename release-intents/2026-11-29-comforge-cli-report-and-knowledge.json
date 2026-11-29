@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "report observe, generate, manifest and verify: a report built from the lifecycle's recorded facts and verified at HEAD, never an approval. knowledge index, search, get, status and bundle through the optional @comforge/knowledge peer, loaded on first use only.",
+  "breaking": null,
+  "covers": []
+}

@@ -296,6 +296,7 @@ The kernel reports refusals in three shapes, each matching what it checks:
 - **Protocols:** `createSpecificationProtocol`, `createGrantProtocol`, `createReceiptProtocol`, `createReviewProtocol`, `createCompletionProtocol`.
 - **Decisions and helpers:** `evaluateLifecycleAction`, `isReviewStale`, `reviewProvenance`, `requireCapability`, `deriveDisposition`, `idempotencyKeyDigest`, `canonicalJson`, `canonicalTitle`, `canonicalBody`, `keyIdFor`, `envelopeDigest`.
 - **Errors and schemas:** `FactoryCoreError`, `EnvelopeSchema`.
+- **Evidence (`@comforge/core/evidence`):** `ObservationsSchema`, `observationsDigest`, `gatesFromValidation`, `renderReportSkeleton`, `refreshReportRegions`, `checkReport`, `narrativeSections`, `ManifestSchema`, `buildManifest`, `serializeManifest`, `readManifest`, `verifyManifest`; with `OBSERVATIONS_SCHEMA`, `MANIFEST_SCHEMA`, `OBSERVED_GATE_STATUSES`, `CHANGE_KINDS`, `OBSERVATION_LIMITS`, `NARRATIVE_PLACEHOLDER`. Pure: the caller reads files or git blobs and passes sizes and digests in.
 - **Vocabularies and limits:**
   - authorization: `GRANT_MODES`, `PROHIBITED_MODES`, `ACTIONS`, `ACTION_MODES`, `CAPABILITIES`, `CLOCK_SKEW_MS`, `MAX_GRANT_LIFETIME_MS`, `RECEIPT_MAX_AGE_MS`;
   - command scopes: `COMMANDS`, `COMMAND_SCOPE_VERSION`, `PUBLICATION_COMMANDS`, `SCOPED_ONLY_COMMANDS`, `DESTRUCTIVE_COMMANDS`;

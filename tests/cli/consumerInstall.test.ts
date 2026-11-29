@@ -106,6 +106,25 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     expect(r.status).toBe(0);
   }, 120_000);
 
+  test.each(RUNTIMES)("without the optional knowledge package, only the knowledge command refuses, under %s", (runtime) => {
+    const manifest = JSON.parse(readFileSync(path.join(consumer, "node_modules", "@comforge", "cli", "package.json"), "utf8"));
+    expect(manifest.peerDependenciesMeta).toEqual({ "@comforge/knowledge": { optional: true } });
+    expect(Object.keys(manifest.dependencies)).not.toContain("@comforge/knowledge");
+    expect(existsSync(path.join(consumer, "node_modules", "@comforge", "knowledge"))).toBe(false);
+    const repo = mkdtempSync(path.join(work, "no-knowledge-"));
+    const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" } as unknown as NodeJS.ProcessEnv;
+    expect(spawnSync("git", ["init", "-q"], { cwd: repo, env }).status).toBe(0);
+    const bin = path.join(consumer, "node_modules", ".bin", "comforge");
+    const refused = spawnSync(runtime, [bin, "knowledge", "status", "--json"], { cwd: repo, env, encoding: "utf8" });
+    expect(refused.status).toBe(2);
+    const error = JSON.parse(refused.stderr.slice(refused.stderr.indexOf("{"))) as { error: string; detail: { reason: string } };
+    expect([error.error, error.detail.reason]).toEqual(["usage", "knowledge-not-installed"]);
+    // Every other command still starts: nothing knowledge-related is loaded for it.
+    const other = spawnSync(runtime, [bin, "capabilities", "--json"], { cwd: repo, env, encoding: "utf8" });
+    expect(other.status).toBe(0);
+    expect(other.stderr).toBe("");
+  }, 60_000);
+
   test.each(RUNTIMES)("the installed package exports the service API (R10) under %s", (runtime) => {
     // Services built from an injected runtime and repository: no process cwd, environment or gh.
     const script = [
@@ -137,6 +156,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
         "publishSpecification",
         "pullRequests",
         "recover",
+        "report",
         "revise",
         "start",
         "status",

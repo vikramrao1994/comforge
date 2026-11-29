@@ -4,7 +4,8 @@
  * built under one policy is never served under another.
  */
 import { createHash } from "node:crypto";
-import type { DocType } from "./contracts.ts";
+import { z } from "zod";
+import { DOC_TYPES, type DocType } from "./contracts.ts";
 
 export interface DocTypeRule {
   /** Lower-cased path prefix. */
@@ -164,4 +165,66 @@ export function assertPolicy(policy: KnowledgePolicy): KnowledgePolicy {
   ticketGrammar(policy);
   for (const rule of policy.docTypeRules) if (rule.stem) new RegExp(rule.stem);
   return policy;
+}
+
+const PathList = z.array(z.string().min(1).max(400)).max(200);
+
+/** The policy as untrusted JSON (a configuration file): strict, bounded, then `assertPolicy`. */
+export const KnowledgePolicySchema = z
+  .object({
+    version: z.number().int().min(1).max(1_000_000),
+    pathspecs: PathList.min(1),
+    prefixes: PathList,
+    shallowPrefixes: z
+      .array(
+        z
+          .object({ prefix: z.string().min(1).max(400), depth: z.number().int().min(1).max(20) })
+          .strict(),
+      )
+      .max(50),
+    rootFiles: PathList,
+    excludedSegments: z.array(z.string().min(1).max(100)).max(100),
+    excludedFiles: PathList,
+    archiveSegment: z.string().min(1).max(100),
+    maxDocumentBytes: z.number().int().min(1),
+    ticketPattern: z.string().min(1).max(300),
+    docTypeRules: z
+      .array(
+        z
+          .object({
+            prefix: z.string().min(1).max(400).optional(),
+            paths: PathList.optional(),
+            stem: z.string().min(1).max(200).optional(),
+            type: z.enum(DOC_TYPES),
+          })
+          .strict(),
+      )
+      .max(100),
+    domain: z
+      .object({
+        nestedRoots: z.array(z.string().min(1).max(100)).max(50),
+        byTop: z.record(z.string().max(100), z.string().regex(/^[a-z0-9-]{2,40}$/)),
+        root: z.string().regex(/^[a-z0-9-]{2,40}$/),
+      })
+      .strict(),
+    bundle: z
+      .object({
+        prefixes: PathList,
+        rootFiles: PathList,
+        keepEmailDomains: z.array(z.string().min(3).max(200)).max(50),
+      })
+      .strict(),
+  })
+  .strict();
+
+/** Parses and checks a policy read from a file. Throws a `TypeError` naming the first problem. */
+export function parsePolicy(value: unknown): KnowledgePolicy {
+  const parsed = KnowledgePolicySchema.safeParse(value);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new TypeError(
+      `knowledge policy: ${issue ? `${issue.path.join(".") || "(root)"}: ${issue.message}` : "invalid"}`,
+    );
+  }
+  return assertPolicy(parsed.data);
 }

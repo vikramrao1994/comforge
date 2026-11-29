@@ -14,6 +14,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ACTION_MODES` | constant | Which grant modes authorize which action. |
 | `ADVISORY_REVIEW_NOTICE` | constant | Advisory PR reviews: input contract, canonical payload, digest, rendering and marker decoding. |
 | `CAPABILITIES` | constant | Capabilities a grant may add. |
+| `CHANGE_KINDS` | constant | — |
 | `CLOCK_SKEW_MS` | constant | Tolerated clock skew between the owner's signing machine and the verifier. |
 | `COMMANDS` | constant | — |
 | `COMMAND_SCOPE_VERSION` | constant | Commands a grant can scope (`scope.version` 1). |
@@ -33,17 +34,26 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `LIFECYCLE_ACTIONS` | constant | Lifecycle decisions: whether a lifecycle step may proceed, given observations the caller has already made through its own trusted adapters (Git, the forge AP… |
 | `LIFECYCLE_DECISIONS` | constant | — |
 | `LIFECYCLE_REASONS` | constant | Each reason code and the decision it always produces. |
+| `MANIFEST_SCHEMA` | constant | — |
 | `MAX_GRANT_LIFETIME_MS` | constant | A grant longer than this is refused: authorization is for one bounded piece of work. |
+| `ManifestSchema` | schema | Binds a report and its artifacts to the candidate they are about. |
+| `NARRATIVE_PLACEHOLDER` | constant | The line a narrative section holds until its author replaces it. |
+| `OBSERVATIONS_SCHEMA` | constant | Evidence contracts: what was observed about a candidate, the report skeleton rendered from it, and the manifest that binds a report and its artifacts to one … |
+| `OBSERVATION_LIMITS` | constant | — |
+| `OBSERVED_GATE_STATUSES` | constant | Every state a gate can be in; a gate with no record is `NOT_RUN`, never assumed passed. |
 | `OUTCOMES` | constant | — |
+| `ObservationsSchema` | schema | — |
 | `PROHIBITED_MODES` | constant | — |
 | `PUBLICATION_COMMANDS` | constant | — |
 | `RECEIPT_MAX_AGE_MS` | constant | A PASS older than this no longer counts. |
 | `REVIEW_VERDICTS` | constant | — |
 | `SCOPED_ONLY_COMMANDS` | constant | — |
 | `SECTION_KEYS` | constant | — |
+| `buildManifest` | function | Entries in path order, so a manifest of the same files is the same bytes. |
 | `canonicalBody` | function | — |
 | `canonicalJson` | function | Deterministic JSON: object keys sorted by code unit, `undefined` members dropped, arrays in order, no whitespace. |
 | `canonicalTitle` | function | — |
+| `checkReport` | function | Compares a report with the observations it claims to be generated from. |
 | `createCompletionProtocol` | function | — |
 | `createGrantProtocol` | function | — |
 | `createReceiptProtocol` | function | — |
@@ -52,11 +62,19 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `deriveDisposition` | function | — |
 | `envelopeDigest` | function | Stable identifier for evidence: the hash of the canonical envelope. |
 | `evaluateLifecycleAction` | function | Evaluates one lifecycle decision. |
+| `gatesFromValidation` | function | One gate per validation command, from the recorded exit status; nothing is inferred. |
 | `idempotencyKeyDigest` | function | Stored instead of the key itself, so a published issue never republishes a client value. |
 | `isReviewStale` | function | A review applies only to the exact head it names. |
 | `keyIdFor` | function | First 16 hex characters of the SHA-256 of a public key's SPKI DER encoding. |
+| `narrativeSections` | function | The narrative headings a report of this type must fill, in order. |
+| `observationsDigest` | function | SHA-256 of the scheme line and the canonical JSON: the identity of one set of facts. |
+| `readManifest` | function | Reads either manifest shape. |
+| `refreshReportRegions` | function | Re-renders the machine-filled regions of an existing report from new observations and leaves every other byte alone, so regenerating after another verificati… |
+| `renderReportSkeleton` | function | The report skeleton: machine-filled regions rendered from the observations, and one placeholder per narrative section the issue type requires. |
 | `requireCapability` | function | — |
 | `reviewProvenance` | function | — |
+| `serializeManifest` | function | The manifest file's bytes: sorted keys, two-space indent, one trailing newline. |
+| `verifyManifest` | function | Compares manifest entries with what the caller found at the same paths: `null` for a path that does not exist there, else its size and SHA-256. |
 
 ### `@comforge/core/specification`
 
@@ -121,6 +139,29 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `LIFECYCLE_DECISIONS` | constant | — |
 | `LIFECYCLE_REASONS` | constant | Each reason code and the decision it always produces. |
 | `evaluateLifecycleAction` | function | Evaluates one lifecycle decision. |
+
+### `@comforge/core/evidence`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `CHANGE_KINDS` | constant | — |
+| `MANIFEST_SCHEMA` | constant | — |
+| `ManifestSchema` | schema | Binds a report and its artifacts to the candidate they are about. |
+| `NARRATIVE_PLACEHOLDER` | constant | The line a narrative section holds until its author replaces it. |
+| `OBSERVATIONS_SCHEMA` | constant | Evidence contracts: what was observed about a candidate, the report skeleton rendered from it, and the manifest that binds a report and its artifacts to one … |
+| `OBSERVATION_LIMITS` | constant | — |
+| `OBSERVED_GATE_STATUSES` | constant | Every state a gate can be in; a gate with no record is `NOT_RUN`, never assumed passed. |
+| `ObservationsSchema` | schema | — |
+| `buildManifest` | function | Entries in path order, so a manifest of the same files is the same bytes. |
+| `checkReport` | function | Compares a report with the observations it claims to be generated from. |
+| `gatesFromValidation` | function | One gate per validation command, from the recorded exit status; nothing is inferred. |
+| `narrativeSections` | function | The narrative headings a report of this type must fill, in order. |
+| `observationsDigest` | function | SHA-256 of the scheme line and the canonical JSON: the identity of one set of facts. |
+| `readManifest` | function | Reads either manifest shape. |
+| `refreshReportRegions` | function | Re-renders the machine-filled regions of an existing report from new observations and leaves every other byte alone, so regenerating after another verificati… |
+| `renderReportSkeleton` | function | The report skeleton: machine-filled regions rendered from the observations, and one placeholder per narrative section the issue type requires. |
+| `serializeManifest` | function | The manifest file's bytes: sorted keys, two-space indent, one trailing newline. |
+| `verifyManifest` | function | Compares manifest entries with what the caller found at the same paths: `null` for a path that does not exist there, else its size and SHA-256. |
 
 ## `@comforge/github` 0.6.0
 
@@ -200,6 +241,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `INDEX_FILE` | constant | Default location, relative to the worktree root; a host may choose another file. |
 | `KNOWLEDGE_VERSION` | constant | @comforge/knowledge: a derived, rebuildable index over a repository's committed Markdown. |
 | `KnowledgeError` | class | A refusal with a stable code; the message never carries document text. |
+| `KnowledgePolicySchema` | schema | The policy as untrusted JSON (a configuration file): strict, bounded, then `assertPolicy`. |
 | `LIMITS` | constant | Absolute server-side caps; request values are clamped to these. |
 | `NotCommittedEvidenceError` | class | — |
 | `OutlineEntrySchema` | schema | — |
@@ -224,6 +266,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `isCommittedEvidence` | function | True only for committed content answered from an index that vouches for its revision. |
 | `isSafeRelativePath` | function | Rejects absolute paths, traversal, control characters and backslashes. |
 | `parseDocument` | function | Parse one (already redacted) document. |
+| `parsePolicy` | function | Parses and checks a policy read from a file. |
 | `policyDigest` | function | SHA-256 of the policy's canonical JSON: equal digests mean the same corpus rules. |
 | `rebuildIndex` | function | Reparse every document in one transaction. |
 | `redactSecrets` | function | — |

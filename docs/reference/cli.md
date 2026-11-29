@@ -70,6 +70,40 @@ Sign on the owner's machine. Grants write nothing.
 | `prs [--state open\|closed\|all]` | the repository's pull requests | nothing |
 | `artifact <COMMIT> <PATH>` | a file at an exact commit, only under `artifacts.readable` | nothing |
 
+## Reports and evidence
+
+Local files in the initiative's checkout. None of these publishes anything, and a report that
+verifies is not an approval. Paths default to `<evidence.reportDir>/<TICKET>-report.md` and
+`<evidence.reportDir>/evidence/<TICKET>/` (with `phase-<phase>/` for a phase).
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `report observe <ID> [--dir PATH]` | records what the lifecycle and git know about the candidate at `HEAD`: base, commit, tree, changed files, and each validation command's exit status. A gate with no record is `NOT_RUN`. Refuses a dirty checkout | `observations.json` |
+| `report generate <ID> --type TYPE [--title T] [--report PATH] [--dir PATH]` | writes a Markdown skeleton from the observations: machine-filled regions, and a placeholder for each narrative section `TYPE` requires. On an existing generated report it replaces only the regions; `--title T` is required for a new one. A hand-written report without regions is refused and left untouched | the report |
+| `report manifest <ID> [--type TYPE] [--report PATH] [--dir PATH]` | hashes the report and every file in the evidence directory, bound to the observed candidate | `manifest.json` |
+| `report verify <ID> [--type TYPE] [--report PATH] [--dir PATH]` | at `HEAD`: committed bytes equal the manifest, regions equal the observations, every required section is written, the candidate was validated, and only the report and evidence changed after it. Exit 1 with the problems otherwise | nothing |
+| `report verify --manifest PATH [--commit SHA]` | verifies any manifest, including the first `schemaVersion: 1` shape, against the blobs of one commit (default: the last commit that changed the manifest), and says whether the report is still `current` or `superseded` at `HEAD` | nothing |
+
+`TYPE` is a completion issue type (`implementation`, `architecture_audit`, …); it selects the
+narrative sections. The loop: commit → `verify` → `report observe` → `report generate` → write
+the narrative → `report manifest` → commit → `verify` → `report verify` → `deliver`.
+
+## Knowledge
+
+Needs the optional `@comforge/knowledge` package; without it these commands exit 2 and name the
+install line, and every other command is unaffected. The corpus policy is `comforge.knowledge.json`
+(`{ "schema": "comforge-knowledge-config/v1", "policy": { … } }`) or, without that file, the
+package default. Results are untrusted evidence. See
+[engineering knowledge](../concepts/engineering-knowledge.md).
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `knowledge index [--rebuild]` | brings the index up to date with the working tree; `--rebuild` reparses every document | the index file |
+| `knowledge status` | freshness, counts and the last indexing run | the index file, if stale |
+| `knowledge search [QUERY] [--query Q] [--ticket T] [--doc-type A,B] [--domain A,B] [--path-prefix P] [--archive] [--limit N] [--sections-per-document N] [--allow-stale]` | ranked documents with their best sections. `--query Q` is the same as the positional query; `--ticket T` restricts to one ticket's documents; `--doc-type` and `--domain` take comma-separated values; `--path-prefix P` restricts by path; `--archive` includes archived documents; `--limit N` (default 8, at most 20) and `--sections-per-document N` (at most 3) bound the answer; `--allow-stale` answers from an older index when refreshing fails, labelled `stale` | the index file, if stale |
+| `knowledge get (--path P \| --ticket T) [--outline] [--full] [--section H] [--max-bytes N]` | one document: `--outline` (default) lists headings, `--section H` returns that section, `--full` the whole document within `--max-bytes N`. Exit 1 when nothing matches | the index file, if stale |
+| `knowledge bundle --revision SHA --out FILE` | the index of one commit as a single file plus its descriptor, for a host without a checkout; built from git blobs, never the working tree | the bundle and `FILE.json` |
+
 ## Exit codes
 
 `0` done · `1` refused by a governance check · `2` usage or configuration · `3` environment
