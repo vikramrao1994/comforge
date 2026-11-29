@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * Cost: none with --knowledge off|lexical or a synthetic embedder; with a provider embedder,
+ * one embedding call per indexed batch and one per hybrid query, each logged.
+ *
+ * The MCP server arms C, D and E run: the published `@comforge/mcp` stdio server (exact pin in
+ * this directory's lockfile) over one repository, with the same binding rules as the published
+ * `comforge-mcp` executable. The only thing that differs between the arms is `--knowledge`:
+ *
+ *   off      no knowledge tools (as `comforge-mcp --no-knowledge`)
+ *   lexical  @comforge/knowledge with no embedder
+ *   hybrid   the same service with an embedder; the package falls back to lexical by itself
+ *
+ *   node host.mjs --repository DIR --knowledge off|lexical|hybrid [--profile P]... --usage-log FILE
+ *
+ * Embedder (hybrid only), from the environment the harness sets:
+ *   BENCH_EMBED_SYNTHETIC=1                    deterministic hash vectors (dry run; meaningless ranking)
+ *   BENCH_EMBED_URL, BENCH_EMBED_MODEL,
+ *   BENCH_EMBED_DIMENSIONS, BENCH_EMBED_KEY    an OpenAI-compatible /embeddings endpoint
+ * The credential is read here and never logged or returned.
+ */
+import { createHash } from "node:crypto";
+import { appendFileSync } from "node:fs";
+import path from "node:path";
+import { defaultRuntime, parseConfig } from "@comforge/cli";
+import { createKnowledgeService, DEFAULT_POLICY, serviceSource } from "@comforge/knowledge";
+import { runtimeSqlite } from "@comforge/knowledge/runtime";
+import { EMBEDDING_MODEL, STORED_DIMENSIONS } from "@comforge/knowledge/semantic";
+import { serveStdio } from "@comforge/mcp";
+
+const argv = process.argv.slice(2);
+const values = (flag) => argv.flatMap((a, i) => (a === flag && argv[i + 1] ? [argv[i + 1]] : []));
+const fail = (message) => {
+  process.stderr.write(`bench-host: ${message}\n`);
+  process.exit(2);
+};
+const mode = values("--knowledge")[0] ?? "off";
+if (!["off", "lexical", "hybrid"].includes(mode)) fail(`unknown knowledge mode ${mode}`);
+const repository = path.resolve(values("--repository")[0] ?? process.cwd());
+const profiles = values("--profile");
+const usageLog = values("--usage-log")[0] ?? null;
+const log = (record) => {
+  if (usageLog) appendFileSync(usageLog, `${JSON.stringify({ at: new Date().toISOString(), ...record })}\n`);
+};
+
+const base = defaultRuntime();
+const git = (cwd, ...a) => {
+  const r = base.run("git", a, { cwd });
+  if (r.status !== 0) fail(`${cwd} is not a Git repository`);
+  return r.stdout.trim();
+};
+const root = git(repository, "rev-parse", "--show-toplevel");
+const commonDir = path.resolve(root, git(root, "rev-parse", "--git-common-dir"));
+const shown = base.run("git", ["show", "refs/remotes/origin/main:comforge.config.json"], { cwd: root });
+if (shown.status !== 0) fail(`${root} has no comforge.config.json on origin/main`);
+const config = parseConfig(shown.stdout, "comforge.config.json");
+const binding = {
+  id: config.repository.name.toLowerCase().replace(/[^a-z0-9._-]/g, "-").slice(0, 64),
+  root,
+  commonDir,
+  owner: config.repository.owner,
+  name: config.repository.name,
+};
+
+/** Word-hash vectors in the store's own format; exercises the plumbing, ranks nothing meaningfully. */
+function syntheticEmbedder(dimensions = STORED_DIMENSIONS) {
+  return {
+    model: EMBEDDING_MODEL,
+    dimensions,
+    async embed(inputs) {
+      return inputs.map((text) => {
+        const v = new Float32Array(dimensions);
+        for (const word of text.toLowerCase().split(/\W+/).filter(Boolean)) {
+          const h = createHash("sha256").update(word).digest();
+          v[h[0] % dimensions] += 1;
+        }
+        return v;
+      });
+    },
+  };
+}
+
+function providerEmbedder() {
+  const url = process.env.BENCH_EMBED_URL;
+  const model = process.env.BENCH_EMBED_MODEL;
+  const dimensions = Number(process.env.BENCH_EMBED_DIMENSIONS);
+  if (model !== EMBEDDING_MODEL || dimensions !== STORED_DIMENSIONS)
+    fail(`the knowledge store holds ${EMBEDDING_MODEL}/${STORED_DIMENSIONS} vectors; got ${model}/${dimensions}`);
+  const key = process.env.BENCH_EMBED_KEY;
+  if (!url || !model || !dimensions || !key) fail("hybrid mode needs BENCH_EMBED_URL, _MODEL, _DIMENSIONS and _KEY");
+  return {
+    model,
+    dimensions,
+    async embed(inputs, options = {}) {
+      const started = Date.now();
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ model, input: inputs, dimensions }),
+        signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
+      });
+      const body = res.ok ? await res.json() : null;
+      log({
+        kind: "embedding",
+        inputs: inputs.length,
+        chars: inputs.reduce((n, s) => n + s.length, 0),
+        tokens: body?.usage?.prompt_tokens ?? null,
+        status: res.status,
+        ms: Date.now() - started,
+      });
+      if (!res.ok || !Array.isArray(body?.data)) throw new Error(`embedding provider http ${res.status}`);
+      return body.data.map((d) => Float32Array.from(d.embedding));
+    },
+  };
+}
+
+let knowledge;
+if (mode !== "off") {
+  const embedder =
+    mode === "hybrid" ? (process.env.BENCH_EMBED_SYNTHETIC === "1" ? syntheticEmbedder() : providerEmbedder()) : null;
+  const service = createKnowledgeService({
+    startDir: root,
+    sqlite: await runtimeSqlite(),
+    policy: DEFAULT_POLICY,
+    embedder,
+  });
+  if (embedder) {
+    const started = Date.now();
+    const indexed = await service.embed();
+    log({ kind: "index", synthetic: process.env.BENCH_EMBED_SYNTHETIC === "1", model: embedder.model, ms: Date.now() - started, result: indexed });
+  }
+  const source = serviceSource(service, { hybrid: mode === "hybrid" });
+  knowledge = { source: (r) => (r.id === binding.id ? source : undefined) };
+}
+log({ kind: "start", knowledge: mode, profiles });
+
+const runtime = () => ({ ...base, cwd: binding.root });
+await serveStdio({
+  repositories: [binding],
+  ...(knowledge ? { knowledge } : {}),
+  principal: { id: "local", profiles: profiles.length > 0 ? profiles : ["read-only"], repositories: "*" },
+  host: { runtime },
+  compactDiscovery: true,
+  textContent: "summary",
+});

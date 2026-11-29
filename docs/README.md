@@ -69,7 +69,7 @@ Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md
 
 ## Benchmarks
 
-[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md)
+[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology (pre-registered, not yet run)](benchmarks/methodology.md)
 
 ## Security
 

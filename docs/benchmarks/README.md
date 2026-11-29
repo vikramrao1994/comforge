@@ -4,7 +4,8 @@
 one Comforge interface, and regression suites for routing, concurrency and recovery. **What
 does not exist yet:** any measurement of an agent's end-to-end cost, of a whole session's
 saving, of task success, or against another tool. Those are **pending** and nothing here
-should be read as one of them. Comforge is governance infrastructure, not a token-compression
+should be read as one of them. Their protocol is pre-registered and its offline pilot has
+passed ([methodology](methodology.md)); no model has been run. Comforge is governance infrastructure, not a token-compression
 product; the numbers below describe overheads and options, not a promise.
 
 The numbers: [summary](summary.md) (generated from the evidence; CI fails if they differ).

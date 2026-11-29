@@ -64,7 +64,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Install
-        run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure
+        run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure && bun run benchmarks:e2e:install
       # Unit, integration, conformance, process and packed-tarball consumer tests: each package is
       # built, packed and installed from its tarball, and its example runs under Node and Bun.
       - name: All tests

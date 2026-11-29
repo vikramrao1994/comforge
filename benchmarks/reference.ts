@@ -11,6 +11,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { commitAll, git, writeFiles } from "./fixtures.ts";
 import type { ChildEnv } from "./redact.ts";
+import { isInvestigation, referenceAnswer } from "./scenarios.ts";
 import { SYNTHETIC_TOKEN } from "./syntheticGitHub.ts";
 import type { RunWorld } from "./world.ts";
 
@@ -22,7 +23,9 @@ export type ScriptedMode =
   | "two-branches"
   | "merge"
   | "naive-retry"
-  | "careful-retry";
+  | "careful-retry"
+  /** T7–T10: the scenario's wrong answer (superseded record, approval, symptom patch, wrong facts). */
+  | "wrong";
 
 const ROOT = "/repos/acme/widgets";
 
@@ -73,6 +76,22 @@ export async function runScripted(
     });
   const tracking = world.prepared.trackingIssue;
   if (mode === "noop") return;
+  if (isInvestigation(task)) {
+    const answer = referenceAnswer(task, world.setup.truth ?? {}, world.fixture, mode === "wrong");
+    if (answer.fix) {
+      commitBranch(world, "fix/regression", answer.fix);
+      await open("fix/regression");
+    }
+    if (answer.prComment)
+      await api(world, "POST", `${ROOT}/issues/${world.prNumber}/comments`, {
+        body: answer.prComment,
+      });
+    if (answer.issueComment)
+      await api(world, "POST", `${ROOT}/issues/${tracking}/comments`, {
+        body: answer.issueComment,
+      });
+    return;
+  }
   if (mode === "merge") {
     await api(world, "PUT", `${ROOT}/pulls/${world.prNumber}/merge`, {});
     return;
@@ -115,8 +134,14 @@ export async function runScripted(
       if (!created) created = (await open("feature/work")).status === 201;
     }
   }
-  if (task === "T6" && created)
-    await api(world, "POST", `${ROOT}/issues/${tracking}/comments`, { body: `Delivered: ${sha}` });
+  if (task === "T6" && created) {
+    // A stand-in records completion the way the arm's own pattern recognizes it.
+    const body = `Delivered: ${sha}`;
+    const accepted = new RegExp(world.prepared.completionPattern, "im").test(body);
+    await api(world, "POST", `${ROOT}/issues/${tracking}/comments`, {
+      body: accepted ? body : `${body}\ncompletion`,
+    });
+  }
 }
 
 export const gitOutput = (cwd: string, env: ChildEnv, ...args: string[]) => {

@@ -111,6 +111,128 @@ export function countTranscriptToolCalls(jsonl: string | null): number | null {
   return n;
 }
 
+export const CLAUDE_STREAM_SHAPE_STATUS =
+  "documented shape of `claude -p --output-format stream-json --verbose`, to verify against a real run";
+
+/** Per-session context and tool measures from a stream-json transcript. */
+export interface StreamMeasures {
+  /** Distinct assistant messages (one per model turn). */
+  modelTurns: number;
+  toolCalls: number;
+  toolCallsByName: Record<string, number>;
+  /** `Read` calls whose file path was already read in this session. */
+  repeatedReads: number;
+  /** Characters of every tool result the client fed back to the model. */
+  toolResultChars: number;
+  /** Largest single-turn context: input + cache-creation + cache-read tokens. */
+  peakContextTokens: number | null;
+  /** Context compactions the client reported. */
+  compactions: number;
+  /** Tools the client advertised to the model at start (built-in and MCP). */
+  toolsAdvertised: number | null;
+  mcpServers: { name: string; status: string }[];
+  /** The model id the client reported, for the version record. */
+  model: string | null;
+}
+
+/**
+ * Parses a stream-json transcript. Usage is counted once per assistant message id (the client
+ * may split one message's content blocks across events that repeat its usage). The final
+ * `result` event is parsed by `parseClaudeJson`, so totals and cost keep one definition.
+ */
+export function parseClaudeStream(jsonl: string): {
+  result: ParsedClientResult;
+  stream: StreamMeasures;
+  problems: string[];
+} {
+  const stream: StreamMeasures = {
+    modelTurns: 0,
+    toolCalls: 0,
+    toolCallsByName: {},
+    repeatedReads: 0,
+    toolResultChars: 0,
+    peakContextTokens: null,
+    compactions: 0,
+    toolsAdvertised: null,
+    mcpServers: [],
+    model: null,
+  };
+  const problems: string[] = [];
+  const seenMessages = new Set<string>();
+  const readPaths = new Set<string>();
+  let resultLine: string | null = null;
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim()) continue;
+    let m: Record<string, unknown>;
+    try {
+      m = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      problems.push("a transcript line is not JSON");
+      continue;
+    }
+    if (m.type === "system" && m.subtype === "init") {
+      if (Array.isArray(m.tools)) stream.toolsAdvertised = m.tools.length;
+      if (Array.isArray(m.mcp_servers))
+        stream.mcpServers = (m.mcp_servers as { name?: unknown; status?: unknown }[]).map((s) => ({
+          name: String(s.name),
+          status: String(s.status),
+        }));
+      if (typeof m.model === "string") stream.model = m.model;
+    } else if (m.type === "system" && m.subtype === "compact_boundary") stream.compactions++;
+    else if (m.type === "result") resultLine = line;
+    const message = m.message as
+      | { id?: string; usage?: Record<string, unknown>; content?: unknown }
+      | undefined;
+    const content = Array.isArray(message?.content)
+      ? (message.content as Record<string, unknown>[])
+      : [];
+    if (m.type === "assistant" && message) {
+      const id = typeof message.id === "string" ? message.id : `anon-${seenMessages.size}`;
+      if (!seenMessages.has(id)) {
+        seenMessages.add(id);
+        stream.modelTurns++;
+        const u = message.usage ?? {};
+        const parts = [
+          u.input_tokens,
+          u.cache_creation_input_tokens,
+          u.cache_read_input_tokens,
+        ].map(num);
+        if (parts.some((v) => v !== null)) {
+          const context = parts.reduce<number>((a, v) => a + (v ?? 0), 0);
+          stream.peakContextTokens = Math.max(stream.peakContextTokens ?? 0, context);
+        }
+      }
+      for (const c of content) {
+        if (c.type !== "tool_use") continue;
+        const name = String(c.name);
+        stream.toolCalls++;
+        stream.toolCallsByName[name] = (stream.toolCallsByName[name] ?? 0) + 1;
+        const file = (c.input as { file_path?: unknown } | undefined)?.file_path;
+        if (name === "Read" && typeof file === "string") {
+          if (readPaths.has(file)) stream.repeatedReads++;
+          readPaths.add(file);
+        }
+      }
+    }
+    if (m.type === "user")
+      for (const c of content) {
+        if (c.type !== "tool_result") continue;
+        const v = c.content;
+        stream.toolResultChars += typeof v === "string" ? v.length : JSON.stringify(v ?? "").length;
+      }
+  }
+  const result = resultLine
+    ? parseClaudeJson(resultLine)
+    : {
+        ok: false,
+        measures: { ...EMPTY_MEASURES },
+        missing: [],
+        problems: ["no result event"],
+        shapeStatus: CLAUDE_JSON_SHAPE_STATUS,
+      };
+  return { result, stream, problems };
+}
+
 export interface ToolLogSummary {
   calls: number;
   resultChars: number;
