@@ -83,7 +83,7 @@ jobs:
         with:
           bun-version: 1.4.1
       - name: Install
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile && bun run release:candidates ensure
       - name: Create the worker user and ACL support
         run: |
           sudo apt-get install -y acl >/dev/null
