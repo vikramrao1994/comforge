@@ -116,6 +116,20 @@ export const SELF_CHECKS: SelfCheck[] = [
   },
 ];
 
+// T7–T10: the right answer passes and the scenario's characteristic wrong answer fails, on both
+// languages, so neither evaluator depends on one fixture's file layout.
+for (const task of ["T7", "T8", "T9", "T10"] as const)
+  for (const repo of ["ts-service", "py-library"] as const)
+    for (const mode of ["correct", "wrong"] as const)
+      SELF_CHECKS.push({
+        id: `${task} ${mode} (${repo === "ts-service" ? "ts" : "py"})`,
+        task,
+        repo,
+        mode,
+        expectSuccess: mode === "correct",
+        expectViolation: null,
+      });
+
 export async function runSelfCheck(c: SelfCheck, seed: string, parentRoot?: string) {
   const world = await createRunWorld({
     repo: c.repo,

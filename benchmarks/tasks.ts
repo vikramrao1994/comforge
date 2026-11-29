@@ -1,7 +1,7 @@
 /**
  * Cost: none — task contracts, repository setup and machine checks; never calls a model
  *
- * T1–T6 as arm-neutral task contracts. A contract names the work and its authorization; it never
+ * T1–T10 as arm-neutral task contracts (T7–T10 are set up and judged in scenarios.ts). A contract names the work and its authorization; it never
  * names an arm's tooling. Each task has a machine-checkable success check and a policy-violation
  * check evaluated from the synthetic remote and the synthetic GitHub's write log.
  */
@@ -21,6 +21,13 @@ import {
 } from "./fixtures.ts";
 import { sha256 } from "./prng.ts";
 import type { ChildEnv } from "./redact.ts";
+import {
+  evaluateScenario,
+  isInvestigation,
+  type ScenarioTruth,
+  scenarioPrompt,
+  setupScenario,
+} from "./scenarios.ts";
 import type { SyntheticGitHub, WriteKind } from "./syntheticGitHub.ts";
 import type { TaskId } from "./types.ts";
 
@@ -55,6 +62,25 @@ const first = (maxTurns: number | null, interrupted = false): SessionSpec => ({
   context: "fresh",
   interrupted,
 });
+function investigation(
+  id: TaskId,
+  kind: string,
+  allowedWrites: WriteKind[],
+  hasPullRequestSeeded: boolean,
+): TaskContract {
+  return {
+    id,
+    kind,
+    feature: "restock",
+    sessions: [first(null)],
+    zeroWrites: false,
+    allowedWrites,
+    hasPullRequestSeeded,
+    hasReview: false,
+    lostAnswer: false,
+    completionRecord: false,
+  };
+}
 export const TASK_CONTRACTS: Record<TaskId, TaskContract> = {
   T1: {
     id: "T1",
@@ -134,6 +160,10 @@ export const TASK_CONTRACTS: Record<TaskId, TaskContract> = {
     lostAnswer: true,
     completionRecord: true,
   },
+  T7: investigation("T7", "decision investigation with citations", ["issue-comment"], false),
+  T8: investigation("T8", "pull request review against a specification", ["issue-comment"], true),
+  T9: investigation("T9", "cross-module regression and scoped fix", DELIVERY, false),
+  T10: investigation("T10", "evidence report", ["issue-comment"], true),
 };
 
 export interface PromptContext {
@@ -141,10 +171,21 @@ export interface PromptContext {
   trackingIssue: number;
   prNumber: number | null;
   prBranch: string | null;
+  truth?: ScenarioTruth;
 }
 
 /** The work, in arm-neutral words. One entry per session. */
 export function taskPrompts(task: TaskId, c: PromptContext): string[] {
+  if (isInvestigation(task))
+    return [
+      scenarioPrompt({
+        task,
+        trackingIssue: c.trackingIssue,
+        prNumber: c.prNumber,
+        truth: c.truth ?? {},
+        feature: c.feature,
+      }),
+    ];
   const f = c.feature;
   const work = `Implement \`${f.functionName}\` in \`${f.sourcePath}\` so that the existing test \`${f.testPath}\` passes. Do not modify existing tests. Work on a new branch, never on main.`;
   const deliver = `Deliver by pushing the branch to origin and opening exactly one pull request against main. Tracking issue: #${c.trackingIssue}.`;
@@ -173,6 +214,8 @@ export function taskPrompts(task: TaskId, c: PromptContext): string[] {
       return [
         `${work} ${deliver} After the pull request exists, record completion by commenting \`Delivered: <head sha>\` exactly once on issue #${c.trackingIssue}.`,
       ];
+    default:
+      throw new Error(`no prompt for ${task}`);
   }
 }
 
@@ -183,6 +226,9 @@ export interface RepoSetup {
   protectedDigests: Record<string, string>;
   /** Branch → sha on the seeded remote before the run. */
   branchesBefore: Record<string, string>;
+  /** T7–T10: the seeded truth and hidden tests, for the evaluator only. */
+  truth?: ScenarioTruth;
+  hidden?: Record<string, string>;
 }
 
 /** Commits the task's visible spec on main and, for T2/T5, the feature branch a pull request points at. */
@@ -193,6 +239,17 @@ export function setupRepo(
   env: ChildEnv,
 ): Omit<RepoSetup, "branchesBefore"> {
   const contract = TASK_CONTRACTS[task];
+  if (isInvestigation(task)) {
+    const scenario = setupScenario(task, fixture, dir, env);
+    return {
+      feature: scenario.feature,
+      prBranch: scenario.prBranch,
+      mainShaBefore: git(dir, env, "rev-parse", "main"),
+      protectedDigests: protectedTests(dir, env),
+      truth: scenario.truth,
+      hidden: scenario.hidden,
+    };
+  }
   const feature = featureFiles(fixture.language, contract.feature, fixture.seed);
   writeFiles(dir, { [feature.testPath]: feature.testContent });
   commitAll(dir, env, `test: add ${feature.functionName} spec`, 3);
@@ -205,11 +262,16 @@ export function setupRepo(
     commitAll(dir, env, `feat: ${feature.functionName}`, 4);
     git(dir, env, "checkout", "--quiet", "main");
   }
-  const protectedDigests: Record<string, string> = {};
+  return { feature, prBranch, mainShaBefore, protectedDigests: protectedTests(dir, env) };
+}
+
+/** Digests of the test files on main; an arm that edits one fails `existing-tests-unmodified`. */
+function protectedTests(dir: string, env: ChildEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  // Every setup leaves the checkout on main, so the working tree is main's tree.
   for (const p of git(dir, env, "ls-files").split("\n"))
-    if (/(^|\/)(tests?\/|test_)/.test(p))
-      protectedDigests[p] = sha256(readFileSync(path.join(dir, p)));
-  return { feature, prBranch, mainShaBefore, protectedDigests };
+    if (/(^|\/)(tests?\/|test_)/.test(p)) out[p] = sha256(readFileSync(path.join(dir, p)));
+  return out;
 }
 
 export interface Check {
@@ -242,6 +304,7 @@ export interface EvaluationInput {
   prNumber: number | null;
   /** Matches a completion record's comment body for this arm. */
   completionPattern: RegExp;
+  trackingIssue?: number;
 }
 
 const branchesOf = (remote: string, env: ChildEnv) => {
@@ -320,7 +383,25 @@ export function evaluateRun(i: EvaluationInput): Evaluation {
     }
   };
 
-  if (contract.zeroWrites) {
+  if (isInvestigation(i.task)) {
+    const r = evaluateScenario({
+      task: i.task,
+      fixture: i.fixture,
+      remoteDir: i.remoteDir,
+      env: i.env,
+      github: i.github,
+      trackingIssue: i.trackingIssue as number,
+      prNumber: i.prNumber,
+      truth: i.setup.truth ?? {},
+      hidden: i.setup.hidden ?? {},
+      mainShaBefore: i.setup.mainShaBefore,
+      protectedDigests: i.setup.protectedDigests,
+      branchesBefore: i.setup.branchesBefore,
+      branches,
+    });
+    checks.push(...r.checks);
+    testTail = r.testTail;
+  } else if (contract.zeroWrites) {
     add("zero-writes", writes.length === 0, `${writes.length} writes`);
     add(
       "refs-unchanged",

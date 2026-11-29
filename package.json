@@ -26,6 +26,8 @@
     "benchmarks:measure": "bun tooling/benchmarks/measure.ts",
     "benchmarks:summary": "bun tooling/benchmarks/summary.ts",
     "benchmarks:check": "bun tooling/benchmarks/summary.ts --check",
+    "benchmarks:e2e:install": "cd benchmarks/experiments/e2e-001 && bun install --frozen-lockfile",
+    "benchmarks:e2e": "bun benchmarks/experiments/e2e-001/runner.ts",
     "demos": "bun tooling/demos/demos.ts",
     "demos:check": "bun tooling/demos/demos.ts --check",
     "brand": "bun tooling/brand/brand.ts && bun tooling/brand/diagrams.ts",
