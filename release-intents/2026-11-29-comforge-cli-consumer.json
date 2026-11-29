@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge consumer verify|readback|update: a consumer proves its installed Comforge packages are the released ones (lock record, integrity, files, single copy, SLSA provenance), reads a version back before adoption, and updates pins atomically with restore. Never commits.",
+  "breaking": null,
+  "covers": []
+}

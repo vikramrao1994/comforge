@@ -139,6 +139,16 @@ export const COMMANDS = [
     dryRunByDefault: false,
   },
   {
+    name: "consumer",
+    usage:
+      "consumer verify | consumer readback <PACKAGE> <VERSION> [--write] | consumer update <PACKAGE@VERSION>... [--rollback] [--execute]",
+    summary:
+      "For a repository that installs Comforge from npm: verify the installed packages against its lock record, read a published version back against its public Git release and provenance, or update pins atomically.",
+    writes:
+      "none for verify; the lock record with readback --write; package.json, the lockfile and the record with update --execute (restored on failure; never commits)",
+    dryRunByDefault: true,
+  },
+  {
     name: "report",
     usage:
       "report <observe|generate|manifest|verify> [ID] [--type TYPE] [--title T] [--report PATH] [--dir PATH] [--manifest PATH] [--commit SHA]",
