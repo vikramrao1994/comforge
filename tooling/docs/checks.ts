@@ -186,12 +186,14 @@ export function checkVersions(): string[] {
     for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
     return 0;
   };
+  const versionClaim = new RegExp(
+    `@comforge/(${PACKAGES.join("|")})\`?\\s+(?:v)?(\\d+\\.\\d+\\.\\d+)`,
+    "g",
+  );
   const problems: string[] = [];
   for (const file of markdownFiles())
     for (const [i, line] of read(file).split("\n").entries())
-      for (const m of line.matchAll(
-        /@comforge\/(core|github|ledger|cli|mcp)`?\s+(?:v)?(\d+\.\d+\.\d+)/g,
-      )) {
+      for (const m of line.matchAll(versionClaim)) {
         const [pkg, version] = [m[1] as string, m[2] as string];
         if (
           cmp(version, current[pkg] as string) > 0 &&

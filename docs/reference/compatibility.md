@@ -11,6 +11,7 @@
 | Git | ≥ 2.30 on `PATH` | the runner's |
 | GitHub | github.com; GitHub Enterprise through `repository.apiOrigin` | synthetic server only (no live GitHub in CI) |
 | `node:sqlite` (SQLite ledger) | Node.js ≥ 22.13, Bun | through the ledger conformance suite |
+| Built-in SQLite with FTS5 (`@comforge/knowledge`) | `node:sqlite` or `bun:sqlite`, SQLite ≥ 3.27 with FTS5; refused at open otherwise | the knowledge example under every runtime (`tests/knowledge`) |
 
 The packages ship compiled JavaScript with declarations; consumers need no TypeScript loader.
 The packed-package consumer tests (`tests/*/consumerInstall.test.ts`) install each package from
@@ -23,6 +24,7 @@ its built tarball and run its example under both Node.js and Bun.
 | `@comforge/core` | 0.2.0 | — |
 | `@comforge/github` | 0.6.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0` |
 | `@comforge/ledger` | 0.1.0 | — |
+| `@comforge/knowledge` | unreleased candidate | — (`zod` only) |
 | `@comforge/cli` | 0.5.0 | `@comforge/core` 0.2.0, `@comforge/github` 0.6.0, `@comforge/ledger` 0.1.0 (exact) |
 | `@comforge/mcp` | 0.3.0 | `@comforge/cli` 0.5.0, `@comforge/core` 0.2.0, `@comforge/github` 0.6.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2 |
 

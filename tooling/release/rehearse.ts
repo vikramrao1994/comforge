@@ -344,10 +344,12 @@ async function rehearsePackage(
 
   steps.push(...(await rehearseApproval(repository)));
 
-  // The fake registry already holds the last released version, as the real one does.
-  const baseline = JSON.parse(
-    readFileSync(path.join(repo, "releases", "baseline", profile.id, "RELEASE.json"), "utf8"),
-  ) as { version: string };
+  // The fake registry already holds the last released version, as the real one does. A
+  // package with no baseline has never been released: its registry entry does not exist yet.
+  const baselineFile = path.join(repo, "releases", "baseline", profile.id, "RELEASE.json");
+  const previousVersions = existsSync(baselineFile)
+    ? [(JSON.parse(readFileSync(baselineFile, "utf8")) as { version: string }).version]
+    : [];
   steps.push(
     ...(await rehearseNpm({
       releaseDir: path.join(`${outBase}-1`, "a", "tree"),
@@ -355,7 +357,7 @@ async function rehearsePackage(
       repository,
       outDir: path.join(scratch, `npm-${profile.id}`),
       packageName: name,
-      previousVersions: [baseline.version],
+      previousVersions,
     })),
   );
   result.pass = steps.every((s) => s.pass);

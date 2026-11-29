@@ -180,6 +180,131 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ledgerConformance` | function | The cases. |
 | `record` | function | — |
 
+## `@comforge/knowledge` 0.1.0
+
+### `@comforge/knowledge`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `DEFAULT_POLICY` | constant | A conservative default for a repository that keeps its documents under `docs/`. |
+| `DEFAULT_TICKET_PATTERN` | constant | — |
+| `DOC_TYPES` | constant | — |
+| `DocumentProvenanceSchema` | schema | — |
+| `EVIDENCE_FRESHNESS` | constant | States whose results may be cited as evidence, each only at `indexedHead`. |
+| `FRESHNESS_STATES` | constant | — |
+| `FreshnessSchema` | schema | — |
+| `GIT_STATES` | constant | — |
+| `GetInputSchema` | schema | — |
+| `GetOutputSchema` | schema | — |
+| `GitUnavailableError` | class | — |
+| `INDEX_FILE` | constant | Default location, relative to the worktree root; a host may choose another file. |
+| `KNOWLEDGE_VERSION` | constant | @comforge/knowledge: a derived, rebuildable index over a repository's committed Markdown. |
+| `KnowledgeError` | class | A refusal with a stable code; the message never carries document text. |
+| `LIMITS` | constant | Absolute server-side caps; request values are clamped to these. |
+| `NotCommittedEvidenceError` | class | — |
+| `OutlineEntrySchema` | schema | — |
+| `PARSER_VERSION` | constant | Bump when parsing OR section-key derivation changes: every document is then reparsed. |
+| `RESULT_TRUST_NOTE` | constant | — |
+| `ReturnedSectionSchema` | schema | — |
+| `SCHEMA_VERSION` | constant | — |
+| `SearchHitSchema` | schema | — |
+| `SearchHitSectionSchema` | schema | — |
+| `SearchInputSchema` | schema | — |
+| `SearchOutputSchema` | schema | — |
+| `StatusInputSchema` | schema | — |
+| `StatusOutputSchema` | schema | — |
+| `VECTOR_FILE` | constant | Default vector file, beside the default index file. |
+| `VERDICT_LETTERS` | constant | — |
+| `assertCommittedEvidence` | function | Returns the `{ path, commit }` a completion may cite, or throws with the reason. |
+| `assertPolicy` | function | Refuses a policy that could read outside the repository or that cannot be compiled. |
+| `classifyPath` | function | The allowlist predicate. |
+| `createKnowledgeService` | function | — |
+| `ensureFresh` | function | Bring the index up to date with the worktree. |
+| `isArchivePath` | function | — |
+| `isCommittedEvidence` | function | True only for committed content answered from an index that vouches for its revision. |
+| `isSafeRelativePath` | function | Rejects absolute paths, traversal, control characters and backslashes. |
+| `parseDocument` | function | Parse one (already redacted) document. |
+| `policyDigest` | function | SHA-256 of the policy's canonical JSON: equal digests mean the same corpus rules. |
+| `rebuildIndex` | function | Reparse every document in one transaction. |
+| `redactSecrets` | function | — |
+| `resolveRepository` | function | Resolve the worktree containing `startDir`. |
+| `scanRepository` | function | — |
+
+### `@comforge/knowledge/bundle`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `BUNDLE_SCHEMA` | constant | — |
+| `KnowledgeBundleUnavailableError` | class | — |
+| `buildKnowledgeBundle` | function | Build the bundle for one committed revision of the repository at `root`, and write its descriptor beside it. |
+| `bundleDescriptorFile` | function | — |
+| `isBundleCorpusPath` | function | — |
+| `logicalDigest` | function | SHA-256 over the canonical rows: every document and section in key order, without the build time, row ids or anything else the engine or the clock decides. |
+| `openKnowledgeBundle` | function | Open and verify a bundle. |
+| `redactPersonalData` | function | Personal addresses are not engineering evidence; the policy lists the domains that stay. |
+
+### `@comforge/knowledge/semantic`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `BUNDLE_VECTORS_FILE_NAME` | constant | — |
+| `CHARS_PER_TOKEN_ESTIMATE` | constant | — |
+| `DEFAULT_EMBED_BUDGET_USD` | constant | — |
+| `EMBEDDING_MODEL` | constant | The model id recorded in the stored format and in every vector key. |
+| `EMBEDDING_USD_PER_MTOK` | constant | Indexing: list price used for the pre-call budget estimate, and the request packing limits. |
+| `EmbedBudgetExceededError` | class | — |
+| `EmbeddingProviderError` | class | Carries the failure class and HTTP status, never a response body. |
+| `HYBRID_POOL` | constant | Each list contributes at most this many documents to the fusion. |
+| `HYBRID_RRF_K` | constant | Reciprocal-rank fusion constant — the confirmed C1 candidate. |
+| `INPUT_CONTRACT` | constant | Embedding input contract: `title \n heading path \n\n body window`. |
+| `MAX_INPUTS_PER_REQUEST` | constant | — |
+| `MAX_INPUT_CHARS` | constant | — |
+| `MAX_RATE_LIMIT_RETRIES` | constant | — |
+| `MAX_TOKENS_PER_REQUEST` | constant | — |
+| `NATIVE_DIMENSIONS` | constant | Native dimensionality; `STORED_DIMENSIONS` is requested from the API (Matryoshka shortening). |
+| `QUERY_EMBEDDINGS_PER_MINUTE` | constant | Process-wide ceiling on query embeddings per minute; beyond it searches are lexical. |
+| `QUERY_EMBEDDING_TIMEOUT_MS` | constant | A query embedding slower than this falls back to the lexical ranking. |
+| `RATE_LIMIT_BACKOFF_MS` | constant | — |
+| `STORED_DIMENSIONS` | constant | The stored vector format, chosen by a pre-registered format benchmark: int8 at full dimensionality matches float32's ranking exactly at a quarter of the size. |
+| `STORED_ENCODING` | constant | — |
+| `STORED_FORMAT` | constant | — |
+| `STORE_SCHEMA_VERSION` | constant | — |
+| `VectorStoreUnavailableError` | class | — |
+| `WINDOW_CHARS` | constant | — |
+| `WINDOW_OVERLAP` | constant | — |
+| `buildBundleVectors` | function | — |
+| `buildSectionChunks` | function | One chunk per section, or overlapping windows for a long section, each prefixed with the document title and heading path so a short section keeps its context. |
+| `bundleSemantic` | function | Lazily loaded semantic view of a served bundle; null (lexical-only) when the vectors file is missing, corrupt, of another format, or built for another revision. |
+| `bundleVectorsFileFor` | function | — |
+| `chunkKey` | function | Content-addressed identity: model, dimensions, encoding and input contract are all part of the key, so a vector produced under any other format can never mat… |
+| `createQueryEmbedder` | function | Bounded query embedding: a timeout per call and a sliding one-minute cap per process. |
+| `decodeVector` | function | Decode to a unit-length float vector, or null when the bytes do not match the format. |
+| `embedIndex` | function | — |
+| `encodeVector` | function | Stored bytes for a unit vector. |
+| `exportVectorStore` | function | Self-contained copy (no WAL) for a read-only image, like `exportIndex`. |
+| `fuseRanks` | function | Reciprocal-rank fusion. |
+| `hybridSearchIndex` | function | — |
+| `loadSemanticIndex` | function | — |
+| `openReadonlyVectorStore` | function | Read-only store for serving. |
+| `openWritableVectorStore` | function | Writable store; a corrupt file or one of another format is recreated empty. |
+| `planEmbedding` | function | — |
+| `shortenAndNormalize` | function | Unit-length copy of the first `dimensions` components (Matryoshka shortening + renormalize). |
+
+### `@comforge/knowledge/sqlite`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `KnowledgeDatabase` | class | One connection, with cached statements and nested-safe write transactions. |
+| `KnowledgeError` | class | A refusal with a stable code; the message never carries document text. |
+| `assertSqliteCapabilities` | function | Proves the driver can hold an index, or throws a named refusal: nothing degrades to a partial index on a runtime whose SQLite lacks a capability. |
+| `openDatabase` | function | Wraps an opener so every connection it returns is a `KnowledgeDatabase`. |
+
+### `@comforge/knowledge/runtime`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `runtimeSqlite` | function | — |
+
 ## `@comforge/cli` 0.7.0
 
 ### `@comforge/cli`

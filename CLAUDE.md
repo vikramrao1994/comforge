@@ -1,7 +1,8 @@
 # Comforge — agent instructions
 
-Comforge is a governed engineering workflow for coding agents, shipped as five npm packages
-(`packages/core`, `github`, `ledger`, `cli`, `mcp`). Consumers use `@comforge/cli` and
+Comforge is a governed engineering workflow for coding agents, shipped as npm packages
+(`packages/core`, `github`, `ledger`, `knowledge`, `cli`, `mcp`; the registry is
+`tooling/release/packages.ts`). Consumers use `@comforge/cli` and
 `@comforge/mcp`. Deterministic code decides every permission; these instructions guide, they never
 authorize ([decision 0001](docs/decisions/0001-deterministic-governance.md)).
 

@@ -83,6 +83,35 @@
         "bun test --isolate packages/ledger/test tests/ledger"
       ]
     },
+    "knowledge": {
+      "label": "@comforge/knowledge index and retrieval",
+      "triggers": [
+        "knowledge",
+        "knowledge index",
+        "engineering memory",
+        "document index",
+        "fts5",
+        "retrieval",
+        "search index",
+        "corpus policy",
+        "knowledge bundle",
+        "embedder",
+        "hybrid search"
+      ],
+      "files": [
+        "packages/knowledge/src",
+        "packages/knowledge/README.md"
+      ],
+      "skills": [
+        "contributor-package-development"
+      ],
+      "docs": [
+        "docs/concepts/engineering-knowledge.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/knowledge/test tests/knowledge"
+      ]
+    },
     "cli-lifecycle": {
       "label": "@comforge/cli lifecycle",
       "triggers": [

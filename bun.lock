@@ -9,6 +9,7 @@
         "@comforge/cli": "workspace:*",
         "@comforge/core": "workspace:*",
         "@comforge/github": "workspace:*",
+        "@comforge/knowledge": "workspace:*",
         "@comforge/ledger": "workspace:*",
         "@comforge/mcp": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.2",
@@ -47,13 +48,20 @@
         "zod": "^4.6.6",
       },
     },
+    "packages/knowledge": {
+      "name": "@comforge/knowledge",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.6.6",
+      },
+    },
     "packages/ledger": {
       "name": "@comforge/ledger",
       "version": "0.1.0",
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
@@ -91,6 +99,8 @@
     "@comforge/core": ["@comforge/core@workspace:packages/core"],
 
     "@comforge/github": ["@comforge/github@workspace:packages/github"],
+
+    "@comforge/knowledge": ["@comforge/knowledge@workspace:packages/knowledge"],
 
     "@comforge/ledger": ["@comforge/ledger@workspace:packages/ledger"],
 
@@ -333,6 +343,8 @@
     "@comforge/core/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/github/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "@comforge/knowledge/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/mcp/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

@@ -5,10 +5,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkManifest, routeTask } from "../packages/cli/src/routing.ts";
+import { PACKAGE_IDS } from "./release/packages.ts";
 
 export const REPO = path.resolve(import.meta.dir, "..");
 const read = (f: string) => readFileSync(path.join(REPO, f), "utf8");
-const PACKAGES = ["core", "github", "ledger", "cli", "mcp"] as const;
+const PACKAGES = PACKAGE_IDS;
 
 function walk(dir: string, filter: (f: string) => boolean): string[] {
   const abs = path.join(REPO, dir);

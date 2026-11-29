@@ -7,6 +7,7 @@
 | `@comforge/core` | Pure kernel: specification, grant, receipt, lifecycle decision, review and completion contracts. No I/O. | zod | published 0.2.0 |
 | `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.6.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
+| `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | candidate, unreleased |
 | `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger | published 0.5.0 |
 | `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger | published 0.3.0 |
 
@@ -20,6 +21,8 @@
   @comforge/core  @comforge/github  @comforge/ledger
         ▲              │
         └──────────────┘
+
+  @comforge/knowledge   (optional; depends on no sibling, and no sibling depends on it)
 ```
 
 ## Two consumer interfaces
@@ -33,6 +36,9 @@ three library packages directly is supported but couples a consumer to their ver
 ## Boundaries (machine-checked)
 
 - `core` performs no I/O and imports no other package (`packages/core/test/boundary.test.ts`).
+- `knowledge` imports no sibling, no SQLite module and no provider; it reads Git and the
+  runtime's built-in SQLite through a connection the caller opens
+  (`packages/knowledge/test/boundary.test.ts`).
 - Packages import each other only through package names, never relative paths
   (`tests/repository/validators.test.ts`, `bun run validate`).
 - Package sources import nothing from `tooling/`, `tests/`, `benchmarks/` or `harness/`.

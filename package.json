@@ -2,7 +2,7 @@
   "name": "comforge-workspace",
   "private": true,
   "type": "module",
-  "description": "Source workspace for the five @comforge packages. Workspace packages are release candidates. The published harness that governs this repository's own engineering workflow is installed separately in harness/ (its own lockfile, outside the workspace), so a candidate can never resolve as the harness.",
+  "description": "Source workspace for the @comforge packages. Workspace packages are release candidates. The published harness that governs this repository's own engineering workflow is installed separately in harness/ (its own lockfile, outside the workspace), so a candidate can never resolve as the harness.",
   "license": "Apache-2.0",
   "workspaces": [
     "packages/*"
@@ -51,6 +51,7 @@
     "@comforge/cli": "workspace:*",
     "@comforge/core": "workspace:*",
     "@comforge/github": "workspace:*",
+    "@comforge/knowledge": "workspace:*",
     "@comforge/ledger": "workspace:*",
     "@comforge/mcp": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",

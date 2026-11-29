@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "minor",
+  "summary": "First release: a derived, rebuildable index over a repository's committed Markdown. Policy-driven discovery from git, redaction before storage, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles and an injected embedder. No provider, no network call.",
+  "breaking": null,
+  "covers": []
+}

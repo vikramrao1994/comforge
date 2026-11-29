@@ -4,13 +4,11 @@
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { PACKAGE_IDS } from "./release/packages.ts";
 
 const REPO = path.resolve(import.meta.dir, "..");
 const TSC = path.join(REPO, "node_modules", ".bin", "tsc");
-const projects = [
-  ...["core", "github", "ledger", "cli", "mcp"].map((id) => `packages/${id}/tsconfig.json`),
-  "tsconfig.json",
-];
+const projects = [...PACKAGE_IDS.map((id) => `packages/${id}/tsconfig.json`), "tsconfig.json"];
 let failed = 0;
 for (const project of projects) {
   const r = spawnSync(TSC, ["-p", project], { cwd: REPO, stdio: "inherit" });

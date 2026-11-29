@@ -11,15 +11,21 @@
  */
 import path from "node:path";
 
+/**
+ * The packages, in dependency order. This is the one list of "the packages": the profile
+ * table below must have exactly these entries (the compiler checks it), and every tool,
+ * check, generated inventory and test reads `PACKAGE_IDS` or `PACKAGES` instead of
+ * keeping a list of its own. Adding a package is adding its id here, its profile below, its
+ * npm workflow asset and its release-branch setup.
+ */
+export const PACKAGE_IDS = ["core", "github", "ledger", "knowledge", "cli", "mcp"] as const;
+export type PackageId = (typeof PACKAGE_IDS)[number];
+export type PackageName = `@comforge/${PackageId}`;
+
 export interface PackageProfile {
   /** Short id used in branch and file names. */
-  readonly id: "core" | "github" | "ledger" | "cli" | "mcp";
-  readonly name:
-    | "@comforge/core"
-    | "@comforge/github"
-    | "@comforge/ledger"
-    | "@comforge/cli"
-    | "@comforge/mcp";
+  readonly id: PackageId;
+  readonly name: PackageName;
   /** Source directory of the package. */
   readonly dir: string;
   /** Independent example consumer shipped on the release branch. */
@@ -33,7 +39,7 @@ export interface PackageProfile {
   /** The verified release recorded as this package's planning baseline. */
   readonly pinDir: string;
   /** Other registry packages this package's manifest depends on. */
-  readonly dependsOn: readonly PackageProfile["name"][];
+  readonly dependsOn: readonly PackageName[];
   /** Test suites of this package; every release candidate and consumer update runs all packages'. */
   readonly tests: readonly string[];
   /** Whether a downstream consumer installs this package from npm (adoption is tracked). */
@@ -48,7 +54,7 @@ export interface PackageProfile {
 const ASSETS_DIR = "tooling/release/assets";
 const NPM_HELPER = { ".github/comforge/npm-release.mjs": `${ASSETS_DIR}/npm-release.mjs` };
 
-export const PACKAGES: Readonly<Record<PackageProfile["name"], PackageProfile>> = {
+export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
   "@comforge/core": {
     id: "core",
     name: "@comforge/core",
@@ -102,6 +108,25 @@ export const PACKAGES: Readonly<Record<PackageProfile["name"], PackageProfile>> 
     // gateway's SQLite ledger are thin adapters over the installed release, never this source.
     consumedDownstream: true,
   },
+  // Optional for every other package: nothing here depends on it, and it depends on none.
+  "@comforge/knowledge": {
+    id: "knowledge",
+    name: "@comforge/knowledge",
+    dir: "packages/knowledge",
+    example: "examples/knowledge-consumer",
+    tagPrefix: "knowledge/v",
+    releaseBranch: "releases/knowledge",
+    assets: {
+      ".github/workflows/npm-publish-knowledge.yml": `${ASSETS_DIR}/npm-publish-knowledge.yml`,
+      ...NPM_HELPER,
+    },
+    npmWorkflow: ".github/workflows/npm-publish-knowledge.yml",
+    pinDir: "releases/baseline/knowledge",
+    dependsOn: [],
+    tests: ["packages/knowledge/test", "tests/knowledge"],
+    // Not installed by a downstream consumer yet; adoption starts after its first release.
+    consumedDownstream: false,
+  },
   "@comforge/cli": {
     id: "cli",
     name: "@comforge/cli",
@@ -143,8 +168,7 @@ export const PACKAGES: Readonly<Record<PackageProfile["name"], PackageProfile>> 
   },
 };
 
-export type PackageName = PackageProfile["name"];
-export const PACKAGE_NAMES = Object.keys(PACKAGES) as PackageName[];
+export const PACKAGE_NAMES = PACKAGE_IDS.map((id): PackageName => `@comforge/${id}`);
 export const CORE = PACKAGES["@comforge/core"];
 
 export const isPackageName = (name: unknown): name is PackageName =>

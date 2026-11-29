@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { PACKAGE_IDS } from "../../tooling/release/packages";
 import { selectPackages } from "../../tooling/release/releaseSelect";
 
 // The release workflow publishes only what this selects: release-ready packages, in registry
@@ -14,7 +15,7 @@ test("selects only release-ready packages, in dependency order", () => {
   };
   const r = selectPackages({ registry: true }, (name) => status[name] ?? "refused");
   expect(r.selected).toEqual(["cli", "mcp"]);
-  expect(r.verdicts.map((v) => v.id)).toEqual(["core", "github", "ledger", "cli", "mcp"]);
+  expect(r.verdicts.map((v) => v.id)).toEqual([...PACKAGE_IDS]);
 });
 
 test("a dispatch for one package selects it only when it is release-ready", () => {
