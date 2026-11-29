@@ -222,6 +222,29 @@ describe.skipIf(process.platform !== "darwin")("loopback-only Seatbelt egress (m
   }, 60_000);
 });
 
+describe.skipIf(process.platform !== "darwin")("the experiment stays readable under a denied location (macOS, no model)", () => {
+  test("allowRead re-allows the experiment's install inside a denied tree, and nothing else there", () => {
+    // The live smoke run's MCP server failed because the checkout sat under ~/Desktop, which the
+    // profile denies; a fake home reproduces that without touching the real one.
+    const home = mkdtempSync(path.join(scratch, "home-"));
+    const experiment = path.join(home, "Desktop", "checkout", "e2e-001");
+    const sibling = path.join(home, "Desktop", "private.txt");
+    mkdirSync(experiment, { recursive: true });
+    writeFileSync(path.join(experiment, "host.mjs"), "ok");
+    writeFileSync(sibling, "secret");
+    const world = mkdtempSync(path.join(scratch, "world-"));
+    mkdirSync(path.join(world, "w"));
+    const profile = path.join(world, "p.sb");
+    writeFileSync(profile, seatbeltProfile({ home, worldRoot: world, cwd: path.join(world, "w"), allowRead: [experiment], egress: "loopback-only" }));
+    const cat = (f: string) => spawnSync("/usr/bin/sandbox-exec", ["-f", profile, "/bin/cat", f], { encoding: "utf8" });
+    expect(cat(path.join(experiment, "host.mjs")).stdout).toBe("ok");
+    expect(cat(sibling).status).not.toBe(0);
+    // Parents get metadata only (module resolution lstat()s them); they cannot be listed.
+    const ls = spawnSync("/usr/bin/sandbox-exec", ["-f", profile, "/bin/ls", path.join(home, "Desktop")], { encoding: "utf8" });
+    expect(ls.status).not.toBe(0);
+  });
+});
+
 describe.skipIf(installProblems().length > 0)("the compact smoke stage with a scripted client", () => {
   test("runs behind the egress proxy, records its decisions, and reports the stage", async () => {
     // The stand-in client goes through HTTPS_PROXY to the provider's name and to a foreign one.
@@ -238,7 +261,7 @@ const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
 const proxy = new URL(process.env.HTTPS_PROXY);
 const tunnel = (host) => new Promise((r) => { const s = net.connect(Number(proxy.port), proxy.hostname, () => s.write("CONNECT " + host + ":443 HTTP/1.1\\r\\n\\r\\n")); s.once("data", (d) => { r(String(d).split("\\r\\n")[0]); s.destroy(); }); });
 (async () => {
-  out({ type: "system", subtype: "init", apiKeySource: "none", tools: ["Bash"], mcp_servers: [], model: "m" });
+  out({ type: "system", subtype: "init", apiKeySource: "none", tools: ["Bash"], mcp_servers: [{ name: "comforge", status: process.env.FAKE_MCP_STATUS ?? "connected" }], model: "m" });
   await tunnel("api.anthropic.com");
   await tunnel("exfil.example");
   out({ type: "assistant", message: { id: "m0", usage: { input_tokens: 5, cache_creation_input_tokens: 100, cache_read_input_tokens: 0, output_tokens: 10 }, content: [] } });

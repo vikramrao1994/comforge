@@ -183,8 +183,10 @@ export async function probeHost(
   config: { command: string; args: string[]; env: Record<string, string> },
   query: string | null,
   expectedPath: string | null = null,
+  cwd?: string,
 ) {
   const child = spawn(config.command, config.args, {
+    ...(cwd ? { cwd } : {}),
     env: { ...config.env },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -349,6 +351,7 @@ export async function dryRun() {
     // Every arm on every task (TypeScript fixture): preparation, the scripted right answer
     // evaluated through that arm's world, and for C/D/E the host as the client would start it.
     const arms = [];
+    const sandboxedHosts: { arm: string; tools: number; error?: string }[] = [];
     for (const arm of ARM_IDS) {
       for (const task of TASK_IDS) {
         const world = await createRunWorld({
@@ -374,6 +377,37 @@ export async function dryRun() {
                 ) ?? null)
               : null;
             host = await probeHost(server, topic?.question ?? null, current);
+            // The same host inside the live Seatbelt profile (macOS), so a sandbox that hides
+            // the experiment's install fails here instead of in a live session.
+            if (process.platform === "darwin") {
+              const profileFile = path.join(world.runDir, "seatbelt.sb");
+              writeFileSync(
+                profileFile,
+                seatbeltProfile({
+                  home: process.env.HOME as string,
+                  worldRoot: world.root,
+                  cwd: world.workspace,
+                  allowRead: [EXPERIMENT_DIR],
+                  egress: "loopback-only",
+                }),
+              );
+              const sandboxed = await probeHost(
+                { ...server, ...isolatedCommand(profileFile, server.command, server.args) },
+                null,
+                null,
+                world.workspace,
+              ).catch((e: Error) => ({
+                error: e.message
+                  .split(process.env.HOME as string)
+                  .join("<home>")
+                  .slice(0, 300),
+              }));
+              sandboxedHosts.push({
+                arm,
+                tools: "tools" in sandboxed ? sandboxed.tools.length : 0,
+                ...("error" in sandboxed ? { error: sandboxed.error } : {}),
+              });
+            }
           }
           let cli: { version: string; knowledgeRefused: boolean } | null = null;
           if (arm === "B-cli" && task === "T1") {
@@ -527,6 +561,7 @@ export async function dryRun() {
       pilotSchedule: schedule("pilot").digest,
       confirmatorySchedule: schedule("confirmatory").digest,
       compact: await compactDryRun(key),
+      sandboxedHosts,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -842,6 +877,9 @@ export async function live(o: LiveOptions) {
             worldRoot: world.root,
             cwd: world.workspace,
             denyRead: [o.runDir],
+            // host.mjs, the B-cli wrapper's CLI and the pinned packages live here; the checkout
+            // may sit under a denied location such as ~/Desktop.
+            allowRead: [EXPERIMENT_DIR],
             egress: allowlisted ? "loopback-only" : "tcp-443",
           }),
         );
@@ -899,6 +937,13 @@ export async function live(o: LiveOptions) {
           }
           if (out.quotaExhausted) {
             stopReason = "quota";
+            break;
+          }
+          // An MCP arm whose server did not connect ran with ordinary tools only: an interface
+          // defect, never a result for the arm.
+          const comforge = parsed.stream.mcpServers.find((m) => m.name === "comforge");
+          if (world.prepared.mcpConfig !== null && comforge?.status !== "connected") {
+            stopReason = `interface-unavailable: comforge MCP server ${comforge?.status ?? "absent"}`;
             break;
           }
           // A deliberately interrupted first session (T3/T4) ends on its turn threshold.

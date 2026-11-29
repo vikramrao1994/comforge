@@ -23,6 +23,7 @@
  *   event past them; the overrun of that one turn is reported, never hidden.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
@@ -231,7 +232,23 @@ export function sensitiveReadPaths(home: string): string[] {
   ].map(h);
 }
 
-const q = (p: string) => JSON.stringify(path.resolve(p));
+/** Seatbelt matches real paths, so a symlinked prefix (/var → /private/var) is resolved first. */
+const real = (p: string) => {
+  const abs = path.resolve(p);
+  let head = abs;
+  const tail: string[] = [];
+  while (!existsSync(head) && path.dirname(head) !== head) {
+    tail.unshift(path.basename(head));
+    head = path.dirname(head);
+  }
+  try {
+    return path.join(realpathSync(head), ...tail);
+  } catch {
+    // Privacy-protected folders (~/Library/Mail and similar) refuse even lstat; keep the path.
+    return abs;
+  }
+};
+const q = (p: string) => JSON.stringify(real(p));
 
 /**
  * The Seatbelt profile for one run. Default-allow with explicit denials (the client and its
@@ -247,6 +264,8 @@ export function seatbeltProfile(o: {
   worldRoot: string;
   cwd: string;
   denyRead?: string[];
+  /** Read-only trees the session needs even under a denied location (the experiment's own install). */
+  allowRead?: string[];
   egress?: "tcp-443" | "loopback-only";
 }): string {
   const c = (p: string) => path.join(o.home, ".claude", p);
@@ -283,10 +302,20 @@ export function seatbeltProfile(o: {
     `(allow file-write* (subpath ${q(o.worldRoot)}) (subpath ${q(c(""))}) (subpath ${q(path.join(o.home, "Library", "Caches"))}) (subpath "/private/tmp") (subpath "/private/var/folders"))`,
     `(deny file-write* ${neverWritable.map((p) => `(subpath ${q(p)})`).join(" ")})`,
     `(allow file-write* (subpath ${q(c(path.join("projects", claudeProjectDir(o.cwd))))}) (literal ${q(c("projects"))}))`,
-    `(allow file-read* (subpath ${q(o.worldRoot)}))`,
+    `(allow file-read* (subpath ${q(o.worldRoot)})${(o.allowRead ?? []).map((p) => ` (subpath ${q(p)})`).join("")})`,
+    // Module resolution lstat()s every parent of an allowed tree; only those exact directories'
+    // metadata is re-allowed, never a listing or a file inside them.
+    ...ancestors(o.allowRead ?? []).map((d) => `(allow file-read-metadata (literal ${q(d)}))`),
     "",
   ].join("\n");
 }
+
+const ancestors = (trees: string[]) => {
+  const out = new Set<string>();
+  for (const t of trees)
+    for (let d = path.dirname(real(t)); d !== path.dirname(d); d = path.dirname(d)) out.add(d);
+  return [...out].sort();
+};
 
 /** Wraps a command in the profile (macOS only); elsewhere there is no supported isolation here. */
 export function isolatedCommand(profileFile: string, command: string, args: string[]) {

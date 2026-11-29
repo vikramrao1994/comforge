@@ -18,7 +18,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), "e2e001-live-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 /** A stand-in `claude` whose behaviour is baked into the file (the client environment is sanitized). */
-function fakeClient(mode: "ok" | "apikey" | "quota" | "hang" | "turns"): string {
+function fakeClient(mode: "ok" | "apikey" | "quota" | "hang" | "turns" | "mcpfail"): string {
   const dir = mkdtempSync(path.join(scratch, `fake-${mode}-`));
   const file = path.join(dir, "claude");
   writeFileSync(
@@ -31,7 +31,7 @@ if (a[0] === "--version") { console.log("2.1.276 (Claude Code)"); process.exit(0
 if (a[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
 const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
 const mode = ${JSON.stringify(mode)};
-out({ type: "system", subtype: "init", apiKeySource: mode === "apikey" ? "ANTHROPIC_API_KEY" : "none", tools: ["Bash"], mcp_servers: [], model: "m" });
+out({ type: "system", subtype: "init", apiKeySource: mode === "apikey" ? "ANTHROPIC_API_KEY" : "none", tools: ["Bash"], mcp_servers: [{ name: "comforge", status: mode === "mcpfail" ? "failed" : "connected" }], model: "m" });
 if (mode === "hang") {
   const child = spawn("sleep", ["600"], { stdio: "ignore" });
   fs.writeFileSync(${JSON.stringify(path.join(dir, "child.pid"))}, String(child.pid));
@@ -131,6 +131,15 @@ describe.skipIf(installProblems().length > 0)("authorized live path with a scrip
     expect(q.completed).toBe(0);
     const k = await live(opts(fakeClient("apikey"), path.join(scratch, "apikey")));
     expect(k.halted?.reason).toContain("api-key-source");
+  }, 120_000);
+
+  test("an MCP arm whose server did not connect is stopped as an interface defect, not recorded", async () => {
+    // The first live smoke session ran with its MCP server failed (the sandbox hid the install).
+    const dir = path.join(scratch, "mcpfail");
+    const out = await live(opts(fakeClient("mcpfail"), dir));
+    expect(out.completed).toBe(0);
+    expect(out.halted?.reason).toBe("interface-unavailable: comforge MCP server failed");
+    expect(existsSync(path.join(dir, "results")) ? readdirSync(path.join(dir, "results")) : []).toEqual([]);
   }, 120_000);
 });
 
