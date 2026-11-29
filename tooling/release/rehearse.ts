@@ -301,6 +301,18 @@ async function rehearsePackage(
       repo,
     );
     const versioned = versionPr.ok && /version commit\(s\) on /.test(versionPr.out);
+    // Dependency order, not a defect: the package pins a sibling whose next version is not
+    // published and recorded yet, so the planner refuses to version it and there is no
+    // candidate to rehearse. Its own rehearsal runs once that sibling is released.
+    if (!versioned && /\(dependency-(drifted|unreleased)\)/.test(versionPr.out)) {
+      steps.push({
+        step: "version commit (local branch only, nothing pushed)",
+        pass: true,
+        detail: `held for dependency order, nothing to rehearse yet: ${lastLine(versionPr.out)}`,
+      });
+      result.pass = true;
+      return result;
+    }
     steps.push({
       step: "version commit (local branch only, nothing pushed)",
       pass: versioned,

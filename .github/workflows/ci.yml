@@ -31,7 +31,7 @@ jobs:
         with:
           bun-version: 1.4.1
       - name: Install
-        run: bun install --frozen-lockfile && bun run harness:install
+        run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure
       - name: Format and lint
         run: bun run lint
       - name: Typecheck (each package, then tooling and tests)
@@ -64,7 +64,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Install
-        run: bun install --frozen-lockfile && bun run harness:install
+        run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure
       # Unit, integration, conformance, process and packed-tarball consumer tests: each package is
       # built, packed and installed from its tarball, and its example runs under Node and Bun.
       - name: All tests
@@ -83,7 +83,7 @@ jobs:
         with:
           bun-version: 1.4.1
       - name: Install
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile && bun run release:candidates ensure
       - name: Create the worker user and ACL support
         run: |
           sudo apt-get install -y acl >/dev/null

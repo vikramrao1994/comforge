@@ -2,6 +2,11 @@
 
 `@comforge/core`, the governance kernel of Comforge. Every release is tagged `core/vMAJOR.MINOR.PATCH` on the `releases/core` branch of the public Comforge repository and carries a `RELEASE.json` naming its source commit, the TypeScript version that compiled it, the SHA-256 of every file and of the npm tarball. Released versions are never changed; a correction is a new version.
 
+## 0.3.0
+
+- Evidence contracts (./evidence): observed facts of a candidate, a report skeleton rendered from them with machine-filled regions, the check that a report still matches them, and an evidence manifest (v2) verified against digests the caller supplies. Pure; the first manifest shape is still read.
+- package.json names the package's directory in the Comforge repository (repository.directory), its README (homepage) and the issue tracker (bugs).
+
 ## 0.2.0
 
 - Signed command scopes: authorizeCommand for publish, complete, deliver, recover, cleanup, publish-specification and publish-review. Scope-less grants keep their 0.1 meaning, never authorize the scoped-only commands; Grant.issue becomes optional and GRANT_MODES gains command.

@@ -3,6 +3,7 @@
 ```sh
 bun install                 # workspace (candidates)
 bun run harness:install     # the published harness, isolated in harness/
+bun run release:candidates ensure   # sibling candidates, when a package pins a release that is versioned but not yet published
 bun run hooks:install       # local pre-commit / pre-push checks
 bun run validate            # everything CI runs, except the OS/runtime matrix
 ```
