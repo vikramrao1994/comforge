@@ -351,7 +351,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/cli` 0.8.0
+## `@comforge/cli` 0.9.0
 
 ### `@comforge/cli`
 
