@@ -1,8 +1,8 @@
 {
   "protocol": {
     "id": "e2e-001",
-    "version": "1.0.0-draft",
-    "digest": "d7ccb83537dfed0cf06e6fff413507a07dce2dbebeb5a0def25bae24d20c99a8"
+    "version": "1.1.0-draft",
+    "digest": "1fb307c32a0294bc593ca2b3cbf4a90ecc88d139889b15134453f5acaa9cec81"
   },
   "phase": "confirmatory",
   "scheduleDigest": "544c5e75845bfa200af9c9180689c72d28ec3d109f21f96ba9ba35554148b178",
@@ -18,8 +18,9 @@
     },
     "pricesSource": "protocol.json cost.pricesSource (to reconfirm at authorization)",
     "ceilings": {
-      "inputPerRun": 400000,
-      "outputPerRun": 40000
+      "inputTokensPerRun": 400000,
+      "outputTokensPerRun": 40000,
+      "meaning": "used only to size API-equivalent estimates; not enforced"
     },
     "perRunCeilingUsd": 5.6,
     "assumedProfile": {
@@ -542,6 +543,7 @@
       "planningUsd": 465.0038,
       "embeddingUsd": 0.0038
     },
+    "basis": "API-equivalent estimates from list prices; under a subscription no per-run charge exists, and quota impact is not modelled",
     "retries": "none planned: a failed or timed-out run is a result, not retried; its cost is booked"
   },
   "executed": false

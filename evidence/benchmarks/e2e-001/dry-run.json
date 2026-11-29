@@ -4,8 +4,8 @@
   "modelInvoked": false,
   "protocol": {
     "id": "e2e-001",
-    "version": "1.0.0-draft",
-    "digest": "d7ccb83537dfed0cf06e6fff413507a07dce2dbebeb5a0def25bae24d20c99a8"
+    "version": "1.1.0-draft",
+    "digest": "1fb307c32a0294bc593ca2b3cbf4a90ecc88d139889b15134453f5acaa9cec81"
   },
   "environment": {
     "platform": "darwin",
@@ -1523,18 +1523,16 @@
     "missing": [],
     "problems": []
   },
-  "budget": {
-    "noApproval": "missing-approval",
-    "tamperedApproval": "invalid-signature",
-    "plannedOverBudget": "projected-over-budget",
-    "perRunOverCeilingHalts": {
-      "halt": true,
-      "reason": "per-run-ceiling-exceeded"
-    },
-    "firstRunWithinCeiling": {
-      "halt": false,
-      "reason": null
-    }
+  "authorization": {
+    "valid": "accepted",
+    "missing": "missing-authorization",
+    "tampered": "invalid-signature",
+    "otherSchedule": "schedule-mismatch",
+    "otherModel": "model-mismatch",
+    "residualsNotAccepted": "residuals-not-accepted",
+    "apiWithoutBudget": "api-budget",
+    "noEmbeddingCap": "embedding",
+    "expired": "expired"
   },
   "analysisShape": {
     "cells": 5,

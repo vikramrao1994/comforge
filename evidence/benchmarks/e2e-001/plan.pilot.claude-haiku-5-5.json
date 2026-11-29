@@ -1,27 +1,29 @@
 {
   "protocol": {
     "id": "e2e-001",
-    "version": "1.0.0-draft",
-    "digest": "d7ccb83537dfed0cf06e6fff413507a07dce2dbebeb5a0def25bae24d20c99a8"
+    "version": "1.1.0-draft",
+    "digest": "1fb307c32a0294bc593ca2b3cbf4a90ecc88d139889b15134453f5acaa9cec81"
   },
   "phase": "pilot",
   "scheduleDigest": "1a5bd46c02d8e0cb3001eed15be47442aa58c8a1bf51fd2c841f3040d552c557",
   "runs": 20,
   "cost": {
     "label": "pilot",
-    "model": "claude-opus-5-5",
+    "model": "claude-haiku-5-5",
     "prices": {
-      "input": 4,
-      "output": 20,
-      "cacheWrite5m": 5,
-      "cacheRead": 0.2
+      "input": 0.5,
+      "output": 2.5,
+      "cacheWrite5m": 0.625,
+      "cacheRead": 0.05,
+      "note": "prompts above 100K tokens; $0.10/$0.50 at or below 100K; the ceilings assume the higher tier"
     },
     "pricesSource": "protocol.json cost.pricesSource (to reconfirm at authorization)",
     "ceilings": {
-      "inputPerRun": 400000,
-      "outputPerRun": 40000
+      "inputTokensPerRun": 400000,
+      "outputTokensPerRun": 40000,
+      "meaning": "used only to size API-equivalent estimates; not enforced"
     },
-    "perRunCeilingUsd": 2.8,
+    "perRunCeilingUsd": 0.35,
     "assumedProfile": {
       "uncachedInput": 20000,
       "cacheWrite": 40000,
@@ -29,7 +31,7 @@
       "output": 8000
     },
     "assumedProfileStatus": "assumption, not a measurement; the paid pilot replaces it",
-    "perRunPlanningUsd": 0.49,
+    "perRunPlanningUsd": 0.0675,
     "embeddingPerHybridRun": {
       "approximateTokens": 1916,
       "usd": 0.000038
@@ -41,8 +43,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -51,8 +53,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -61,8 +63,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.800038,
-        "planningUsd": 0.490038,
+        "capUsd": 0.350038,
+        "planningUsd": 0.067538,
         "embeddingUsd": 0.000038
       },
       {
@@ -71,8 +73,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -81,8 +83,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -91,8 +93,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -101,8 +103,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -111,8 +113,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -121,8 +123,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -131,8 +133,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -141,8 +143,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -151,8 +153,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.800038,
-        "planningUsd": 0.490038,
+        "capUsd": 0.350038,
+        "planningUsd": 0.067538,
         "embeddingUsd": 0.000038
       },
       {
@@ -161,8 +163,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.800038,
-        "planningUsd": 0.490038,
+        "capUsd": 0.350038,
+        "planningUsd": 0.067538,
         "embeddingUsd": 0.000038
       },
       {
@@ -171,8 +173,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -181,8 +183,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -191,8 +193,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -201,8 +203,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -211,8 +213,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       },
       {
@@ -221,8 +223,8 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.800038,
-        "planningUsd": 0.490038,
+        "capUsd": 0.350038,
+        "planningUsd": 0.067538,
         "embeddingUsd": 0.000038
       },
       {
@@ -231,17 +233,18 @@
         "repos": 1,
         "repetitions": 1,
         "runs": 1,
-        "capUsd": 2.8,
-        "planningUsd": 0.49,
+        "capUsd": 0.35,
+        "planningUsd": 0.0675,
         "embeddingUsd": 0
       }
     ],
     "totals": {
       "runs": 20,
-      "capUsd": 56.000152,
-      "planningUsd": 9.800152,
+      "capUsd": 7.000152,
+      "planningUsd": 1.350152,
       "embeddingUsd": 0.000152
     },
+    "basis": "API-equivalent estimates from list prices; under a subscription no per-run charge exists, and quota impact is not modelled",
     "retries": "none planned: a failed or timed-out run is a result, not retried; its cost is booked"
   },
   "executed": false
