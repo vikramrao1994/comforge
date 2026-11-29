@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "minor",
+  "summary": "Accepts @comforge/core ^0.1.2 || ^0.2.0 || ^0.3.0, so a consumer of core 0.3.0 (the evidence contracts) shares one core copy with github.",
+  "breaking": null,
+  "covers": []
+}
