@@ -142,6 +142,7 @@ export function createHttpHandler(options) {
                 ...(options.remoteRepositories ? { remoteRepositories: options.remoteRepositories } : {}),
                 ...(options.remote ? { remote: options.remote } : {}),
                 ...(options.isolation ? { isolation: options.isolation } : {}),
+                ...(options.knowledge ? { knowledge: options.knowledge } : {}),
                 ...(options.compactDiscovery ? { compactDiscovery: true } : {}),
                 ...(options.textContent ? { textContent: options.textContent } : {}),
             });

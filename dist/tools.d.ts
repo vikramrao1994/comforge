@@ -10,14 +10,14 @@
 import { type Runtime } from "@comforge/cli";
 import type { z } from "zod";
 import { type INPUTS, type Principal, type ToolName } from "./contracts.ts";
-import { type HostServices, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
+import { type HostServices, type KnowledgeSource, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
 import { type McpError, type ToolSuccess } from "./results.ts";
 export declare const SERVER_NAME = "comforge-mcp";
 /**
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export declare const SERVER_VERSION = "0.6.0";
+export declare const SERVER_VERSION = "0.7.0";
 export interface CallContext {
     principal: Principal;
     binding: RepositoryBinding | null;
@@ -26,6 +26,8 @@ export interface CallContext {
     remoteHost?: RemoteHost | null;
     /** The runtime for this call: the host's, or the isolation provider's for execution. */
     rt: Runtime | null;
+    /** 0.7.0: the named repository's knowledge source, for the knowledge tools only. */
+    knowledge?: KnowledgeSource | null;
     host: HostServices;
     signal: AbortSignal;
     transport: "stdio" | "http";
@@ -39,6 +41,8 @@ export interface CallContext {
         executionAvailable: boolean;
         isolation: string | null;
         tools: readonly ToolName[];
+        /** 0.7.0: the repositories whose knowledge this principal may search; absent means none. */
+        knowledgeRepositories?: readonly string[];
     };
 }
 export type HandlerOutcome = ToolSuccess | McpError;

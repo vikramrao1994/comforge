@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Depends on @comforge/cli 0.8.0, @comforge/core 0.3.0 and @comforge/github 0.7.0, so a host installs one copy of each.
+- comforge_knowledge_search, _get and _status over the optional @comforge/knowledge, listed only where the host passes knowledge. One repository per call; an unserved one is repository-not-served. createCheckoutKnowledge; comforge-mcp --no-knowledge.
+
 ## 0.6.0
 
 - comforge_pr checks report an explicit aggregate (state, ok = passing, counts); a read refused for the server's credential is credential-rejected/credential-forbidden, not unauthorized; RemoteGovernanceHost.commands limits a repository's publications.

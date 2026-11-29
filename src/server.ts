@@ -9,6 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   INPUTS,
+  KNOWLEDGE_TOOLS,
   type Principal,
   PrincipalSchema,
   RESULT_SCHEMA,
@@ -21,6 +22,8 @@ import {
   assertRemoteBindings,
   type HostServices,
   type IsolationProvider,
+  type KnowledgeHost,
+  type KnowledgeSource,
   type RemoteHost,
   type RemoteRepositoryBinding,
   type RepositoryBinding,
@@ -56,6 +59,11 @@ export interface ComforgeMcpOptions {
   /** Required with `remoteRepositories`: the host's trusted-configuration source and credentials. */
   remote?: RemoteHost;
   host: HostServices;
+  /**
+   * 0.7.0: the host's knowledge sources, one per repository. Without it the knowledge tools are
+   * neither listed nor callable. Works for checkout-backed and checkout-free repositories alike.
+   */
+  knowledge?: KnowledgeHost;
   principal: Principal;
   transport: "stdio" | "http";
   /** Required for executing tools over HTTP. Ignored on stdio, where the local user runs them. */
@@ -114,17 +122,20 @@ export function discoverableTools(
   principal: Principal,
   transport: "stdio" | "http",
   isolation?: IsolationProvider,
-  options: { checkouts?: boolean; remoteGovernance?: boolean } = {},
+  options: { checkouts?: boolean; remoteGovernance?: boolean; knowledge?: boolean } = {},
 ): ToolName[] {
   const execution = transport === "stdio" || isolation !== undefined;
   return TOOL_NAMES.filter(
     (n) =>
       permitted(principal, n) &&
       (!TOOLS[n].executes || execution) &&
+      // Knowledge is listed only where the host serves a source to this principal.
+      (KNOWLEDGE_TOOLS.includes(n) ? options.knowledge === true : true) &&
       // With no checkout-backed repository, only the checkout-free reads exist, and the governed
       // publications where the host supplies governance (0.4.0).
       (options.checkouts !== false ||
         REMOTE_READ_TOOLS.includes(n) ||
+        KNOWLEDGE_TOOLS.includes(n) ||
         (options.remoteGovernance === true && REMOTE_GOVERNANCE_TOOLS.includes(n))),
   );
 }
@@ -221,9 +232,15 @@ export function registerComforgeTools(
   const remoteGovernance = remoteBindings.some((b) =>
     governanceAvailable(options.remote, b, principal),
   );
+  if (options.knowledge !== undefined && typeof options.knowledge?.source !== "function")
+    throw new Error("knowledge must be a KnowledgeHost: { source(repository, principal) }");
+  const knowledgeRepositories = [...options.repositories, ...remoteBindings]
+    .filter((b) => knowledgeSource(options.knowledge, b, principal) !== null)
+    .map((b) => b.id);
   const tools = discoverableTools(principal, options.transport, isolation, {
     checkouts: options.repositories.length > 0 || remoteBindings.length === 0,
     remoteGovernance,
+    knowledge: knowledgeRepositories.length > 0,
   });
   const taken = tools.filter((name) => registeredToolNames(server).has(name));
   if (taken.length > 0)
@@ -253,6 +270,8 @@ export function registerComforgeTools(
         const secrets: string[] = [];
         let binding: RepositoryBinding | null = null;
         let remote: RemoteRepositoryBinding | null = null;
+        let knowledge: KnowledgeSource | null = null;
+        const forKnowledge = KNOWLEDGE_TOOLS.includes(name);
         let outcome: ToolSuccess | McpError;
         try {
           if (!permitted(principal, name))
@@ -262,7 +281,30 @@ export function registerComforgeTools(
               "execution-unavailable",
               `${name} runs repository commands; this transport has no isolation`,
             );
-          if (typeof input.repository === "string") {
+          if (forKnowledge) {
+            // One refusal for an unknown id, another principal's repository, a repository
+            // without a source and a source the host failed to provide: nothing to probe.
+            const id = String(input.repository);
+            const notServed = () =>
+              new ToolRefusal(
+                "repository-not-served",
+                "no knowledge is served for this repository id",
+                1,
+                { repository: id },
+              );
+            remote = resolveRemoteBinding(remoteBindings, principal, id);
+            try {
+              binding = remote ? null : resolveBinding(options.repositories, principal, id);
+            } catch {
+              throw notServed();
+            }
+            knowledge = knowledgeSource(
+              options.knowledge,
+              (remote ?? binding) as RepositoryBinding,
+              principal,
+            );
+            if (!knowledge) throw notServed();
+          } else if (typeof input.repository === "string") {
             remote = resolveRemoteBinding(remoteBindings, principal, input.repository);
             binding = remote
               ? null
@@ -270,6 +312,7 @@ export function registerComforgeTools(
           }
           if (
             remote &&
+            !forKnowledge &&
             !REMOTE_READ_TOOLS.includes(name) &&
             !(
               REMOTE_GOVERNANCE_TOOLS.includes(name) &&
@@ -282,17 +325,20 @@ export function registerComforgeTools(
               1,
               { repository: remote.id },
             );
-          const rt = binding
-            ? contract.executes && isolation
-              ? isolatedRuntime(isolation, binding, principal)
-              : options.host.runtime(binding)
-            : null;
+          const rt = forKnowledge
+            ? null
+            : binding
+              ? contract.executes && isolation
+                ? isolatedRuntime(isolation, binding, principal)
+                : options.host.runtime(binding)
+              : null;
           const ctx: CallContext = {
             principal,
             binding,
             remote,
             remoteHost: options.remote ?? null,
             rt,
+            knowledge,
             host: options.host,
             signal: extra.signal,
             transport: options.transport,
@@ -303,6 +349,7 @@ export function registerComforgeTools(
               executionAvailable,
               isolation: isolation?.id ?? null,
               tools,
+              knowledgeRepositories,
             },
           };
           // Handler input is the schema-parsed tool input.
@@ -349,6 +396,34 @@ export function registerComforgeTools(
     );
   }
   return { tools, instructions: SERVER_INSTRUCTIONS };
+}
+
+/**
+ * The host's knowledge source for one repository and principal, or null. A principal outside
+ * the repository's allowlist never reaches the host, and a throwing host is "no source":
+ * there is no fallback to another repository's.
+ */
+function knowledgeSource(
+  host: KnowledgeHost | undefined,
+  binding: { id: string; owner: string; name: string },
+  principal: Principal,
+): KnowledgeSource | null {
+  if (!host) return null;
+  if (principal.repositories !== "*" && !principal.repositories.includes(binding.id)) return null;
+  try {
+    const source = host.source(
+      { id: binding.id, owner: binding.owner, name: binding.name },
+      principal,
+    );
+    return source &&
+      typeof source.search === "function" &&
+      typeof source.get === "function" &&
+      typeof source.status === "function"
+      ? source
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whether the host supplies governance for this binding and principal; a throwing hook is "no". */

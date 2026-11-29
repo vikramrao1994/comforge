@@ -6,10 +6,12 @@
  */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Principal } from "./contracts.ts";
-import type { HostServices, RepositoryBinding } from "./host.ts";
+import type { HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
 export interface StdioOptions {
     repositories: readonly RepositoryBinding[];
     host: HostServices;
+    /** See ComforgeMcpOptions.knowledge. */
+    knowledge?: KnowledgeHost;
     principal: Principal;
     compactDiscovery?: boolean;
     textContent?: "full" | "summary";

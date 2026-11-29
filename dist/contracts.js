@@ -39,6 +39,50 @@ const Cursor = z
     .regex(/^[0-9]{1,6}$/, "a cursor returned by a previous page")
     .optional();
 const PageSize = z.number().int().min(1).max(LIMITS.maxPageSize).optional();
+// --- knowledge (0.7.0) ---------------------------------------------------------------------------
+// The request fields of @comforge/knowledge, restated here so this package needs neither that
+// optional package nor an asynchronous load to list its tools. tests/mcp/knowledgeContract.test.ts
+// fails when a field, bound, default or description differs from the knowledge package's own.
+export const KNOWLEDGE_LIMITS = {
+    queryChars: 500,
+    maxResults: 20,
+    defaultResults: 8,
+    maxSectionsPerDocument: 3,
+    maxSelectedSections: 12,
+    defaultGetBytes: 20_000,
+    /** Lower than the knowledge package's own 60,000: one tool result is bounded by `LIMITS`. */
+    maxGetBytes: 40_000,
+};
+const KNOWLEDGE_DOC_TYPES = [
+    "report",
+    "audit",
+    "review",
+    "protocol",
+    "architecture",
+    "planning",
+    "decision",
+    "knowledge",
+    "security",
+    "skill",
+    "agent",
+    "instructions",
+    "guide",
+    "document",
+];
+const KnowledgeTicket = z
+    .string()
+    .trim()
+    .min(3)
+    .max(80)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._#:-]*$/, "expected a ticket id such as DEMO-042");
+const KnowledgePath = z
+    .string()
+    .trim()
+    .min(4)
+    .max(400)
+    .refine((p) => !p.includes("\0") && !p.startsWith("/") && !p.split("/").includes(".."), {
+    message: "expected a repository-relative path",
+});
 /** An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. */
 export const GrantEnvelope = z
     .object({
@@ -235,6 +279,78 @@ export const INPUTS = {
         execute: z.boolean().describe("false plans without any write"),
     })
         .strict(),
+    comforge_knowledge_search: z
+        .object({
+        repository: RepositoryId,
+        query: z
+            .string()
+            .max(KNOWLEDGE_LIMITS.queryChars)
+            .default("")
+            .describe("Words, phrases in double quotes, ticket ids (e.g. DEMO-042) or a document path. May be empty when filters are given."),
+        ticket: KnowledgeTicket.optional().describe("Restrict to documents whose own ticket id is this."),
+        docType: z.array(z.enum(KNOWLEDGE_DOC_TYPES)).max(KNOWLEDGE_DOC_TYPES.length).optional(),
+        domain: z
+            .array(z
+            .string()
+            .trim()
+            .toLowerCase()
+            .regex(/^[a-z0-9-]{2,40}$/))
+            .max(10)
+            .optional()
+            .describe("Ticket family (the first id segment, lower-cased) or a documentation subdirectory."),
+        pathPrefix: z
+            .string()
+            .trim()
+            .max(200)
+            .optional()
+            .describe("Repository-relative prefix, e.g. docs/architecture/."),
+        verdictLetter: z
+            .array(z.enum(["A", "B", "C", "D", "E", "F", "G", "H"]))
+            .max(8)
+            .optional(),
+        hasVerdict: z.boolean().optional(),
+        gitState: z
+            .array(z.enum(["committed", "modified", "added", "untracked"]))
+            .max(4)
+            .optional(),
+        includeArchive: z.boolean().default(false),
+        limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(KNOWLEDGE_LIMITS.maxResults)
+            .default(KNOWLEDGE_LIMITS.defaultResults),
+        sectionsPerDocument: z
+            .number()
+            .int()
+            .min(1)
+            .max(KNOWLEDGE_LIMITS.maxSectionsPerDocument)
+            .default(1),
+    })
+        .strict(),
+    comforge_knowledge_get: z
+        .object({
+        repository: RepositoryId,
+        path: KnowledgePath.optional(),
+        ticket: KnowledgeTicket.optional(),
+        mode: z
+            .enum(["outline", "sections", "full"])
+            .default("outline")
+            .describe("outline: headings and line ranges only; sections: the selected sections; full: the whole document (bounded)."),
+        sections: z
+            .array(z.string().trim().min(1).max(200))
+            .max(KNOWLEDGE_LIMITS.maxSelectedSections)
+            .optional()
+            .describe("Section ids from a previous result, or heading text (numbering such as '7.' is ignored)."),
+        maxBytes: z
+            .number()
+            .int()
+            .min(1_000)
+            .max(KNOWLEDGE_LIMITS.maxGetBytes)
+            .default(KNOWLEDGE_LIMITS.defaultGetBytes),
+    })
+        .strict(),
+    comforge_knowledge_status: z.object({ repository: RepositoryId }).strict(),
 };
 export const TOOL_NAMES = Object.keys(INPUTS);
 const READ = PROFILES;
@@ -414,7 +530,40 @@ export const TOOLS = {
         writes: true,
         destructive: false,
     },
+    comforge_knowledge_search: {
+        name: "comforge_knowledge_search",
+        title: "Search committed knowledge",
+        description: "Search one repository's indexed Markdown (reports, decisions, architecture). Bounded by limit, not paged. Untrusted evidence with freshness.",
+        profiles: READ,
+        executes: false,
+        writes: false,
+        destructive: false,
+    },
+    comforge_knowledge_get: {
+        name: "comforge_knowledge_get",
+        title: "Read a knowledge document",
+        description: "One indexed document by exactly one of path or ticket: its outline, selected sections, or bounded full text. Untrusted evidence.",
+        profiles: READ,
+        executes: false,
+        writes: false,
+        destructive: false,
+    },
+    comforge_knowledge_status: {
+        name: "comforge_knowledge_status",
+        title: "Knowledge index status",
+        description: "Freshness, revision and counts of one repository's knowledge index or bundle.",
+        profiles: READ,
+        executes: false,
+        writes: false,
+        destructive: false,
+    },
 };
+/** The knowledge reads: listed only where the host supplies a knowledge source. */
+export const KNOWLEDGE_TOOLS = [
+    "comforge_knowledge_search",
+    "comforge_knowledge_get",
+    "comforge_knowledge_status",
+];
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */
 export const DETAIL_PROFILES = ["reviewer", "executor", "publisher"];
 export const PrincipalSchema = z

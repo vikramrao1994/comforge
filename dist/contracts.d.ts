@@ -25,6 +25,16 @@ export declare const LIMITS: {
     /** Serialized size of a deliver result document. */
     readonly maxResultDocumentChars: 200000;
 };
+export declare const KNOWLEDGE_LIMITS: {
+    readonly queryChars: 500;
+    readonly maxResults: 20;
+    readonly defaultResults: 8;
+    readonly maxSectionsPerDocument: 3;
+    readonly maxSelectedSections: 12;
+    readonly defaultGetBytes: 20000;
+    /** Lower than the knowledge package's own 60,000: one tool result is bounded by `LIMITS`. */
+    readonly maxGetBytes: 40000;
+};
 /** An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. */
 export declare const GrantEnvelope: z.ZodObject<{
     grant: z.ZodRecord<z.ZodString, z.ZodUnknown>;
@@ -198,6 +208,64 @@ export declare const INPUTS: {
         }, z.core.$strict>>;
         execute: z.ZodBoolean;
     }, z.core.$strict>;
+    readonly comforge_knowledge_search: z.ZodObject<{
+        repository: z.ZodString;
+        query: z.ZodDefault<z.ZodString>;
+        ticket: z.ZodOptional<z.ZodString>;
+        docType: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            agent: "agent";
+            architecture: "architecture";
+            audit: "audit";
+            decision: "decision";
+            document: "document";
+            guide: "guide";
+            instructions: "instructions";
+            knowledge: "knowledge";
+            planning: "planning";
+            protocol: "protocol";
+            report: "report";
+            review: "review";
+            security: "security";
+            skill: "skill";
+        }>>>;
+        domain: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        pathPrefix: z.ZodOptional<z.ZodString>;
+        verdictLetter: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            A: "A";
+            B: "B";
+            C: "C";
+            D: "D";
+            E: "E";
+            F: "F";
+            G: "G";
+            H: "H";
+        }>>>;
+        hasVerdict: z.ZodOptional<z.ZodBoolean>;
+        gitState: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            added: "added";
+            committed: "committed";
+            modified: "modified";
+            untracked: "untracked";
+        }>>>;
+        includeArchive: z.ZodDefault<z.ZodBoolean>;
+        limit: z.ZodDefault<z.ZodNumber>;
+        sectionsPerDocument: z.ZodDefault<z.ZodNumber>;
+    }, z.core.$strict>;
+    readonly comforge_knowledge_get: z.ZodObject<{
+        repository: z.ZodString;
+        path: z.ZodOptional<z.ZodString>;
+        ticket: z.ZodOptional<z.ZodString>;
+        mode: z.ZodDefault<z.ZodEnum<{
+            full: "full";
+            outline: "outline";
+            sections: "sections";
+        }>>;
+        sections: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        maxBytes: z.ZodDefault<z.ZodNumber>;
+    }, z.core.$strict>;
+    readonly comforge_knowledge_status: z.ZodObject<{
+        repository: z.ZodString;
+    }, z.core.$strict>;
 };
 export type ToolName = keyof typeof INPUTS;
 export declare const TOOL_NAMES: ToolName[];
@@ -215,6 +283,8 @@ export interface ToolContract {
 }
 /** Descriptions are deliberately short: they are paid for on every discovery. */
 export declare const TOOLS: Readonly<Record<ToolName, ToolContract>>;
+/** The knowledge reads: listed only where the host supplies a knowledge source. */
+export declare const KNOWLEDGE_TOOLS: readonly ToolName[];
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */
 export declare const DETAIL_PROFILES: readonly Profile[];
 export interface Principal {

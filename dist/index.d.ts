@@ -4,9 +4,10 @@
  * `createHttpHandler`, or compose its tools into an existing server with `registerComforgeTools`;
  * run it locally with the `comforge-mcp` executable.
  */
-export { CAPABILITIES_SCHEMA, ERROR_SCHEMA, GrantEnvelope, INPUTS, LIMITS, PROFILES, type Principal, PrincipalSchema, type Profile, RESULT_SCHEMA, TOOL_NAMES, TOOLS, type ToolContract, type ToolName, } from "./contracts.ts";
-export { type AuditEvent, assertBindings, type HostServices, type IsolationProvider, type RemoteGovernanceCommand, type RemoteGovernanceHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding, type TrustedConfigSnapshot, trustedConfig, } from "./host.ts";
+export { CAPABILITIES_SCHEMA, ERROR_SCHEMA, GrantEnvelope, INPUTS, KNOWLEDGE_LIMITS, KNOWLEDGE_TOOLS, LIMITS, PROFILES, type Principal, PrincipalSchema, type Profile, RESULT_SCHEMA, TOOL_NAMES, TOOLS, type ToolContract, type ToolName, } from "./contracts.ts";
+export { type AuditEvent, assertBindings, type HostServices, type IsolationProvider, type KnowledgeHost, type KnowledgeRepository, type KnowledgeSource, type RemoteGovernanceCommand, type RemoteGovernanceHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding, type TrustedConfigSnapshot, trustedConfig, } from "./host.ts";
 export { createHttpHandler, DEFAULT_HTTP_LIMITS, type HttpHandler, type HttpLimits, type HttpOptions, } from "./http.ts";
+export { type CheckoutKnowledge, type CheckoutKnowledgeOptions, createCheckoutKnowledge, KNOWLEDGE_CONFIG_FILE, KNOWLEDGE_CONFIG_SCHEMA, } from "./knowledge.ts";
 export { MCP_CODES, type McpError, type ToolSuccess } from "./results.ts";
 export { type ComforgeMcpOptions, createComforgeMcpServer, discoverableTools, permitted, type RegisteredComforgeTools, registerComforgeTools, SERVER_INSTRUCTIONS, } from "./server.ts";
 export { type StdioOptions, serveStdio } from "./stdio.ts";

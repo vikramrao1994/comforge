@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type Principal, type ToolName } from "./contracts.ts";
-import { type HostServices, type IsolationProvider, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
+import { type HostServices, type IsolationProvider, type KnowledgeHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
 export interface ComforgeMcpOptions {
     repositories: readonly RepositoryBinding[];
     /**
@@ -12,6 +12,11 @@ export interface ComforgeMcpOptions {
     /** Required with `remoteRepositories`: the host's trusted-configuration source and credentials. */
     remote?: RemoteHost;
     host: HostServices;
+    /**
+     * 0.7.0: the host's knowledge sources, one per repository. Without it the knowledge tools are
+     * neither listed nor callable. Works for checkout-backed and checkout-free repositories alike.
+     */
+    knowledge?: KnowledgeHost;
     principal: Principal;
     transport: "stdio" | "http";
     /** Required for executing tools over HTTP. Ignored on stdio, where the local user runs them. */
@@ -35,6 +40,7 @@ export declare function permitted(principal: Principal, tool: ToolName): boolean
 export declare function discoverableTools(principal: Principal, transport: "stdio" | "http", isolation?: IsolationProvider, options?: {
     checkouts?: boolean;
     remoteGovernance?: boolean;
+    knowledge?: boolean;
 }): ToolName[];
 /** A provider is code the host wires in; anything else is a configuration error. */
 export declare function assertIsolation(isolation: IsolationProvider): void;

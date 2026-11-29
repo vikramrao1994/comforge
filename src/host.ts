@@ -71,6 +71,40 @@ export interface HostServices {
   hostPolicy?(binding: RepositoryBinding): HostPolicy | undefined;
 }
 
+// --- knowledge (0.7.0) ---------------------------------------------------------------------------
+
+/** The repository a knowledge source is asked for: its allowlisted id and GitHub identity. */
+export interface KnowledgeRepository {
+  id: string;
+  owner: string;
+  name: string;
+}
+
+/**
+ * One repository's knowledge: an index that follows a checkout, or a bundle of one commit.
+ * Structurally the `KnowledgeSource` of the optional `@comforge/knowledge` package
+ * (`serviceSource`, `bundleSource`); this package does not import it.
+ */
+export interface KnowledgeSource {
+  search(input: Record<string, unknown>): unknown;
+  get(input: Record<string, unknown>): unknown;
+  status(): unknown;
+}
+
+/**
+ * Host code for the knowledge tools. Without it they are neither listed nor callable.
+ *
+ * Isolation is the host's to keep and the server's to enforce: `source` is asked for exactly
+ * the repository a call names, after the principal was checked against it, and its answer is
+ * never used for another repository. Return undefined for a repository that has no knowledge,
+ * or that this principal may not search; the caller is told only `repository-not-served`,
+ * the same as for an id that does not exist. One index, one vector store, one embedder and
+ * one cache per repository: never share them across the sources this returns.
+ */
+export interface KnowledgeHost {
+  source(repository: KnowledgeRepository, principal: Principal): KnowledgeSource | undefined;
+}
+
 const ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** Refuses an allowlist with duplicate or malformed ids, or relative paths. */

@@ -1,5 +1,5 @@
 import { type Principal } from "./contracts.ts";
-import type { HostServices, IsolationProvider, RemoteHost, RemoteRepositoryBinding, RepositoryBinding } from "./host.ts";
+import type { HostServices, IsolationProvider, KnowledgeHost, RemoteHost, RemoteRepositoryBinding, RepositoryBinding } from "./host.ts";
 export interface HttpLimits {
     maxBodyBytes: number;
     maxSessions: number;
@@ -18,6 +18,8 @@ export interface HttpOptions {
     remoteRepositories?: readonly RemoteRepositoryBinding[];
     /** The host's trusted-configuration source and credentials for `remoteRepositories`. */
     remote?: RemoteHost;
+    /** See ComforgeMcpOptions.knowledge. */
+    knowledge?: KnowledgeHost;
     /** The host's authentication: a principal for this request, or null for 401. */
     authenticate(request: Request): Promise<Principal | null> | Principal | null;
     /** Exact `Host` header values served; required, never empty. */

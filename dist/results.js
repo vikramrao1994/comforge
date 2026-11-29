@@ -36,6 +36,10 @@ export const MCP_CODES = {
     "credential-rejected": "GitHub did not accept the server's read credential (401)",
     "credential-forbidden": "GitHub refused this read for the server's credential (403): it lacks the permission or repository access",
     "operation-not-served": "the host does not serve this governed publication for this repository",
+    "repository-not-served": "no knowledge is served for this repository id: unknown, not this principal's, or without a knowledge source",
+    "index-unavailable": "the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable",
+    "index-busy": "another process is writing the knowledge index",
+    "index-stale": "the knowledge index could not be brought up to date, and the host does not serve stale answers",
 };
 const HINTS = {
     "authorization-required": "the trusted configuration has no security.authorization; that is an owner decision",
@@ -55,9 +59,13 @@ const HINTS = {
     "credential-rejected": "the server's own read credential is invalid or expired; the server owner replaces it. No grant changes this",
     "credential-forbidden": "the server's own read credential lacks this read's GitHub permission (for example Checks: read on a private repository); the server owner widens that credential's read permissions. No grant or write authorization changes this",
     "operation-not-served": "comforge_capabilities lists the governed publications per repository",
+    "repository-not-served": "comforge_capabilities lists the repositories with knowledge",
+    "index-unavailable": "the host rebuilds or redeploys the index; no other repository's is used",
+    "index-busy": "retry shortly",
+    "index-stale": "the host repairs the checkout or rebuilds the index",
 };
 /** Retrying the same call can help only for transient failures, never for a refusal. */
-const RETRYABLE = new Set(["git-failed", "github-failed", "io", "ledger"]);
+const RETRYABLE = new Set(["git-failed", "github-failed", "io", "ledger", "index-busy"]);
 /** Replaces every value a caller must never see: the call's credentials and secret-like text. */
 export function redact(value, secrets) {
     const known = secrets.filter((s) => s.length >= 8);
@@ -99,8 +107,8 @@ export function fromRefusal(r) {
         code: r.code,
         message: r.message,
         exit: r.exit,
-        // A server refusal is final, except a snapshot the host will refresh.
-        retryable: r.code === "config-stale",
+        // A server refusal is final, except a snapshot the host will refresh and a busy index.
+        retryable: r.code === "config-stale" || r.code === "index-busy",
         ...((r.hint ?? HINTS[r.code]) ? { hint: r.hint ?? HINTS[r.code] } : {}),
         ...(Object.keys(r.detail).length > 0 ? { detail: r.detail } : {}),
     };

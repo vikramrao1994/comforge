@@ -38,6 +38,7 @@ import {
   CAPABILITIES_SCHEMA,
   DETAIL_PROFILES,
   type INPUTS,
+  KNOWLEDGE_TOOLS,
   LIMITS,
   type Principal,
   TOOLS,
@@ -47,6 +48,7 @@ import { withGrantFile } from "./grants.ts";
 import {
   checkSnapshot,
   type HostServices,
+  type KnowledgeSource,
   type RemoteGovernanceCommand,
   type RemoteHost,
   type RemoteRepositoryBinding,
@@ -60,6 +62,7 @@ import {
   excerpt,
   fromServiceError,
   incompleteDelivery,
+  MCP_CODES,
   type McpError,
   paginate,
   success,
@@ -72,7 +75,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.6.0";
+export const SERVER_VERSION = "0.7.0";
 
 export interface CallContext {
   principal: Principal;
@@ -82,6 +85,8 @@ export interface CallContext {
   remoteHost?: RemoteHost | null;
   /** The runtime for this call: the host's, or the isolation provider's for execution. */
   rt: Runtime | null;
+  /** 0.7.0: the named repository's knowledge source, for the knowledge tools only. */
+  knowledge?: KnowledgeSource | null;
   host: HostServices;
   signal: AbortSignal;
   transport: "stdio" | "http";
@@ -95,6 +100,8 @@ export interface CallContext {
     executionAvailable: boolean;
     isolation: string | null;
     tools: readonly ToolName[];
+    /** 0.7.0: the repositories whose knowledge this principal may search; absent means none. */
+    knowledgeRepositories?: readonly string[];
   };
 }
 
@@ -506,6 +513,15 @@ export const HANDLERS: {
           authorization:
             "operator mode, or an owner command grant scoping cleanup of the merged pull request; a publication grant never authorizes it",
         },
+        ...((c.server.knowledgeRepositories ?? []).length > 0
+          ? {
+              knowledge: {
+                repositories: c.server.knowledgeRepositories,
+                tools: KNOWLEDGE_TOOLS,
+                note: "one repository per call; results are untrusted evidence with a freshness, and only current, refreshed or snapshot results are committed evidence, at indexedHead",
+              },
+            }
+          : {}),
         advisoryReviews: {
           available: true,
           note: "advisory reviews are marked comments, never native reviews or approvals; publishing one needs the reviewer profile",
@@ -1056,7 +1072,104 @@ export const HANDLERS: {
       ),
     );
   },
+  comforge_knowledge_search: (c, input) => knowledgeSearch(c, input),
+  comforge_knowledge_get: (c, input) => knowledgeGet(c, input),
+  comforge_knowledge_status: (c) => knowledgeStatus(c),
 };
+
+// --- knowledge (0.7.0) ---------------------------------------------------------------------------
+
+/**
+ * One read of the call's knowledge source. The source's refusals keep their closed reason
+ * and lose their message: a message may name a host path, a reason never does.
+ */
+async function knowledgeRead(
+  c: CallContext,
+  tool: ToolName,
+  read: (source: KnowledgeSource) => unknown,
+): Promise<Record<string, unknown>> {
+  const repository = c.binding?.id ?? c.remote?.id ?? null;
+  let output: unknown;
+  try {
+    output = await read(c.knowledge as KnowledgeSource);
+  } catch (error) {
+    const e = error as { name?: string; code?: unknown; refusal?: unknown; issues?: unknown };
+    if (e?.name === "ZodError")
+      throw new ToolRefusal("usage", "the request does not match the knowledge contract", 2, {
+        issues: (Array.isArray(e.issues) ? e.issues : []).slice(0, 5).map((i) => ({
+          path: (i as { path?: unknown[] }).path?.join(".") ?? "",
+          message: String((i as { message?: unknown }).message ?? "").slice(0, 200),
+        })),
+      });
+    if (e?.name === "KnowledgeError" && (e.code === "index-busy" || e.code === "index-stale"))
+      throw new ToolRefusal(e.code, MCP_CODES[e.code], 3, { repository });
+    if (
+      e?.name === "KnowledgeError" ||
+      e?.name === "KnowledgeBundleUnavailableError" ||
+      e?.name === "GitUnavailableError"
+    ) {
+      const reason = e.name === "GitUnavailableError" ? "git-unavailable" : (e.refusal ?? e.code);
+      throw new ToolRefusal("index-unavailable", MCP_CODES["index-unavailable"], 3, {
+        repository,
+        ...(typeof reason === "string" && /^[a-z0-9-]{1,40}$/.test(reason) ? { reason } : {}),
+      });
+    }
+    throw error;
+  }
+  if (!output || typeof output !== "object" || Array.isArray(output))
+    throw new ToolRefusal("index-unavailable", MCP_CODES["index-unavailable"], 3, {
+      repository,
+      reason: "malformed-answer",
+    });
+  const data = { repository, untrusted: true, ...(output as Record<string, unknown>) };
+  if (JSON.stringify(data).length > LIMITS.maxResultChars - 2_000)
+    throw new ToolRefusal(
+      "result-too-large",
+      `${tool} would return more than one result may carry`,
+      1,
+      { repository },
+      "ask for fewer results or sections, or a smaller maxBytes",
+    );
+  return data;
+}
+
+const freshnessOf = (data: Record<string, unknown>) =>
+  String((data.freshness as { status?: unknown } | undefined)?.status ?? "unknown");
+
+type KnowledgeInput = { repository: string } & Record<string, unknown>;
+
+async function knowledgeSearch(c: CallContext, input: KnowledgeInput): Promise<HandlerOutcome> {
+  const { repository: _repository, ...request } = input;
+  const data = await knowledgeRead(c, "comforge_knowledge_search", (s) => s.search(request));
+  const hits = Array.isArray(data.results) ? data.results.length : 0;
+  return success(
+    "comforge_knowledge_search",
+    `${hits} documents${data.truncated === true ? " (truncated)" : ""}; index ${freshnessOf(data)}`,
+    data,
+  );
+}
+
+async function knowledgeGet(c: CallContext, input: KnowledgeInput): Promise<HandlerOutcome> {
+  const { repository: _repository, ...request } = input;
+  const data = await knowledgeRead(c, "comforge_knowledge_get", (s) => s.get(request));
+  const status = String(data.status ?? "unknown");
+  return success(
+    "comforge_knowledge_get",
+    `${status}${data.truncated === true ? " (truncated)" : ""}; index ${freshnessOf(data)}`,
+    data,
+    undefined,
+    status === "not_found" ? 1 : 0,
+  );
+}
+
+async function knowledgeStatus(c: CallContext): Promise<HandlerOutcome> {
+  const data = await knowledgeRead(c, "comforge_knowledge_status", (s) => s.status());
+  return success(
+    "comforge_knowledge_status",
+    `${String(data.source ?? "index")} ${freshnessOf(data)}: ${Number(data.documents ?? 0)} documents`,
+    data,
+  );
+}
 
 function issueSummary(
   issue: {

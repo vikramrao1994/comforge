@@ -40,6 +40,10 @@ export declare const MCP_CODES: {
     readonly "credential-rejected": "GitHub did not accept the server's read credential (401)";
     readonly "credential-forbidden": "GitHub refused this read for the server's credential (403): it lacks the permission or repository access";
     readonly "operation-not-served": "the host does not serve this governed publication for this repository";
+    readonly "repository-not-served": "no knowledge is served for this repository id: unknown, not this principal's, or without a knowledge source";
+    readonly "index-unavailable": "the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable";
+    readonly "index-busy": "another process is writing the knowledge index";
+    readonly "index-stale": "the knowledge index could not be brought up to date, and the host does not serve stale answers";
 };
 /** Replaces every value a caller must never see: the call's credentials and secret-like text. */
 export declare function redact(value: unknown, secrets: readonly string[]): unknown;
