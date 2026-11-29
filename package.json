@@ -1,0 +1,54 @@
+{
+  "name": "@comforge/knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A derived, rebuildable index over a repository's committed Markdown: policy-driven discovery from git, deterministic parsing and redaction, SQLite FTS5 retrieval on a caller-opened connection (node:sqlite or bun:sqlite), explicit freshness, exact-revision bundles for checkout-free hosts, and optional hybrid search through an injected embedder. No provider, no network call.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vikramrao1994/comforge.git",
+    "directory": "packages/knowledge"
+  },
+  "homepage": "https://github.com/vikramrao1994/comforge/tree/main/packages/knowledge#readme",
+  "bugs": {
+    "url": "https://github.com/vikramrao1994/comforge/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./bundle": {
+      "types": "./dist/bundle.d.ts",
+      "default": "./dist/bundle.js"
+    },
+    "./semantic": {
+      "types": "./dist/semantic/index.d.ts",
+      "default": "./dist/semantic/index.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "default": "./dist/sqlite.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "llms.txt"
+  ]
+}
