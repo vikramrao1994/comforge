@@ -2,5 +2,6 @@
 
 ## 0.1.0
 
-- First release: a derived, rebuildable index over a repository's committed Markdown. Policy-driven discovery from git, deterministic parsing and secret redaction before storage, SQLite FTS5 retrieval on a caller-opened connection (`node:sqlite`, `bun:sqlite`), explicit freshness states with a fail-closed default for a stale index, and a `committed` flag with `assertCommittedEvidence` separating working-tree text from committed evidence.
-- Exact-revision bundles bound to repository, commit, policy digest, schema and a logical content digest, refused on any mismatch; optional hybrid retrieval through an injected embedder, with the lexical ranking whenever vectors or the embedder are unavailable. No provider, no network call, one dependency (`zod`).
+- First release: a derived, rebuildable index over a repository's committed Markdown. Policy-driven discovery from git, redaction before storage, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles and an injected embedder. No provider, no network call.
+- KnowledgePolicySchema and parsePolicy: a corpus policy read from a configuration file is parsed strictly and bounded before use.
+- serviceSource and bundleSource: one repository's index or bundle as a KnowledgeSource (search, get, status) for hosts that serve several repositories. A source's status carries counts, freshness and revision, never a host path.
