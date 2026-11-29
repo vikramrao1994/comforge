@@ -27,7 +27,10 @@ import path from "node:path";
 import { canonicalJson } from "../../prng.ts";
 
 export const AUTHORIZATION_SCHEMA = "e2e-001-run-authorization/v1";
-/** The 1.x stages (optional future research) and the compact schedule's stages (compact.json). */
+/**
+ * The 1.x stages (optional future research), the compact schedule's stages (compact.json) and the
+ * governance schedule's stages (governance.json).
+ */
 export const PHASES = [
   "smoke",
   "pilot",
@@ -36,9 +39,12 @@ export const PHASES = [
   "compact-smoke",
   "compact-pilot",
   "compact-final",
+  "governance-diagnostic",
+  "governance",
 ] as const;
 export type Phase = (typeof PHASES)[number];
-export const isCompactPhase = (p: Phase) => p.startsWith("compact-");
+/** A stage of a staged schedule file: exact run count, bounded retries, pinned evaluator. */
+export const isCompactPhase = (p: Phase) => p.startsWith("compact-") || p.startsWith("governance");
 export const ISOLATION_PROFILES = [
   "owner-sandboxed",
   "owner-sandboxed-egress-allowlist",

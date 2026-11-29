@@ -1,11 +1,16 @@
 # e2e-001: end-to-end agent comparison
 
-**Status: pre-registered. Protocol 1.2.0-draft and the compact schedule 1.0.0. The offline checks
-pass on the current releases. No model has been run.** Nothing in this directory or in
-[`evidence/benchmarks/e2e-001/`](../../../evidence/benchmarks/e2e-001/) is an end-to-end result.
+**Status.**
+- **Protocol 1.2.0-draft and the compact schedule 1.0.0: run** (41 runs, 2026-11-29). The
+  exploratory, negative results are in
+  [`evidence/benchmarks/e2e-001-compact/`](../../../evidence/benchmarks/e2e-001-compact/), and
+  the [diagnosis](../../../docs/benchmarks/e2e-001-diagnosis.md) analyses them.
+- **The governance schedule 1.0.0** ([`governance.json`](governance.json): a 2-run diagnostic
+  stage and 20 comparative runs): pre-registered, offline checks passing, **not run**.
 
 Runs use the owner's own Claude Code subscription login, never an API key, and never fall back
-to API billing. Each stage needs its own owner-signed authorization, and none has been given.
+to API billing. Each stage needs its own owner-signed authorization; an earlier one never carries
+over.
 
 The current delivery's schedule is [`compact.json`](compact.json): at most 41 planned runs,
 labelled **exploratory engineering benchmarks**.
@@ -18,6 +23,23 @@ labelled **exploratory engineering benchmarks**.
 
 The protocol's larger stages (pilot 20, exploratory 100, confirmatory up to 500) are optional
 future research and are not scheduled.
+
+The supplementary [`governance.json`](governance.json) compares A with E on five governance
+scenarios (T5, T7, T10 with a planted stale claim, T6, T4), with two independent repetitions.
+Its added pieces are:
+- **[`evaluatorAmendment.ts`](evaluatorAmendment.ts):** amendment A1, which allows only the
+  completion-link update of the run's own pull request;
+- **[`governanceFaults.ts`](governanceFaults.ts):** the planted claim;
+- **[`governance.ts`](governance.ts):** the scenario measures.
+
+Every live record now also carries:
+- per-message usage with completeness flags ([`telemetry.ts`](telemetry.ts));
+- the write log with statuses;
+- A1's decisions.
+
+Each attempt writes a sanitized trace to the run directory, outside Git.
+[`overhead.ts`](overhead.ts) splits an arm's extra tokens into more model calls and more context
+per call, and [`mcpDriver.ts`](mcpDriver.ts) replays MCP lifecycle calls without a model.
 
 The question, arms, tasks, metrics, analysis and stop rules are in [`protocol.json`](protocol.json).
 The reasoning behind them is in [docs/benchmarks/methodology.md](../../../docs/benchmarks/methodology.md).
@@ -60,7 +82,7 @@ The dry run runs these checks:
 Its hybrid arm uses a synthetic hash embedder, so its ranking means nothing. Every record it
 writes is labelled `synthetic`.
 
-## Live runs (not authorized)
+## Live runs
 
 Create an unsigned template, review and edit it, then sign it on the owner's machine:
 

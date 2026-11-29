@@ -92,3 +92,22 @@ case where ordinary tools fail and the lifecycle prevents it.
 
 Dollar figures are API-equivalent estimates from the protocol's stated list prices, not
 subscription charges.
+
+## Addendum: diagnosis (added after the stage; nothing above is changed)
+
+The owner's later revision asked for a diagnosis of these results. It is in
+[docs/benchmarks/e2e-001-diagnosis.md](../../../../docs/benchmarks/e2e-001-diagnosis.md). These
+points correct or extend this page:
+
+- **"No task depended on it" was wrong.** `@comforge/mcp` 0.7.1's checkout-bound reads ignore
+  the configured API origin and call `api.github.com`. So every MCP tracker read in E failed
+  (the denied connections above), and E fell back to the shell. The defect is fixed in source
+  and unreleased.
+- **B's four violations** re-score to zero under the separately versioned evaluator amendment A1
+  ([`amendment-a1.json`](amendment-a1.json)). The checks are path-level only, because these
+  records hold no request bodies. The counts above stay the frozen evaluator's.
+- **E's T4 failures.** Offline reproduction shows the preconditions a fresh session must clear.
+  E's MCP deliver produced no delivery in any of the 3 live runs that called it. The root cause
+  of the two failures is still undetermined; no transcript exists.
+- **T4 lower bounds** and the split of each arm's extra tokens into "more model calls" and "more
+  context per call" are in [`overhead.json`](overhead.json).

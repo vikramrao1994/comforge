@@ -357,6 +357,8 @@ export interface SessionOutcome {
   quotaExhausted: boolean;
   observedTurns: number;
   peakContextTokens: number | null;
+  /** Arrival time (ms from start) of each non-empty stdout line, for the sanitized trace. */
+  lineTimes: number[];
 }
 
 // "You've hit your session limit · resets …" (also weekly and per-model variants), and the
@@ -404,6 +406,7 @@ export async function superviseSession(o: {
   let peak: number | null = null;
   let result: Record<string, unknown> | null = null;
   let retryQuota = false;
+  const lineTimes: number[] = [];
   const seen = new Set<string>();
   const killGroup = (why: StopReason) => {
     if (stop === "exited") stop = why;
@@ -419,6 +422,7 @@ export async function superviseSession(o: {
   const lines = createInterface({ input: child.stdout });
   lines.on("line", (line) => {
     stdout += `${line}\n`;
+    if (line.trim()) lineTimes.push(Math.round(performance.now() - started));
     clearTimeout(idle);
     idle = setTimeout(() => killGroup("inactivity"), o.limits.inactivityMs);
     let m: Record<string, unknown>;
@@ -476,6 +480,7 @@ export async function superviseSession(o: {
     quotaExhausted: (retryQuota && code !== 0) || quotaSignal(result, stderr),
     observedTurns: turns,
     peakContextTokens: peak,
+    lineTimes,
   };
 }
 

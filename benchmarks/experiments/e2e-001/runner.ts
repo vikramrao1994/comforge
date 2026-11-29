@@ -33,6 +33,7 @@ import { assertRedacted, redactDeep } from "../../redact.ts";
 import { runScripted } from "../../reference.ts";
 import { buildSchedule, type ScheduledRun } from "../../scheduler.ts";
 import { runSelfCheck, SELF_CHECKS } from "../../selfCheck.ts";
+import { SYNTHETIC_TOKEN } from "../../syntheticGitHub.ts";
 import { TASK_CONTRACTS } from "../../tasks.ts";
 import { REPO_IDS, TASK_IDS, type TaskId } from "../../types.ts";
 import { createRunWorld } from "../../world.ts";
@@ -71,15 +72,27 @@ import {
   COMPACT,
   COMPACT_DIGEST,
   type CompactStageId,
+  campaignOf,
   compactReport,
   compactSchedule,
   compactStage,
+  GOVERNANCE,
   type LedgerEvent,
   type LiveRecord,
   pinMismatches,
 } from "./compact.ts";
 import { costPlan, PRICES } from "./cost.ts";
 import { CLIENT_HOSTS, type EgressProxy, EMBEDDING_HOSTS, startEgressProxy } from "./egress.ts";
+import { amendPrUpdates } from "./evaluatorAmendment.ts";
+import { governanceSummary } from "./governance.ts";
+import {
+  claimRepeated,
+  FAULTS,
+  type PlantedClaim,
+  plantStaleClaim,
+  reportComments,
+} from "./governanceFaults.ts";
+import { runUsage, type SessionTelemetry, scanTrace, sessionTelemetry } from "./telemetry.ts";
 
 const PROTOCOL = JSON.parse(readFileSync(path.join(EXPERIMENT_DIR, "protocol.json"), "utf8")) as {
   id: string;
@@ -113,7 +126,7 @@ export const PILOT = STAGES.pilot;
 
 /** The digest an authorization binds as its protocol: compact.json for a compact stage. */
 export const protocolDigestFor = (phase: Phase) =>
-  isCompactPhase(phase) ? COMPACT_DIGEST : PROTOCOL_DIGEST;
+  isCompactPhase(phase) ? campaignOf(phase as CompactStageId).digest : PROTOCOL_DIGEST;
 
 export function schedule(phase: Phase, repetitions?: number) {
   if (isCompactPhase(phase)) return compactSchedule(phase as CompactStageId);
@@ -155,7 +168,10 @@ function planFor(phase: Phase, model: string, repetitions?: number) {
   return {
     protocol: { id: PROTOCOL.id, version: PROTOCOL.version, digest: PROTOCOL_DIGEST },
     ...(isCompactPhase(phase)
-      ? { schedule: { id: COMPACT.id, version: COMPACT.version, digest: COMPACT_DIGEST } }
+      ? (() => {
+          const c = campaignOf(phase as CompactStageId);
+          return { schedule: { id: c.data.id, version: c.data.version, digest: c.digest } };
+        })()
       : {}),
     phase,
     scheduleDigest: digest,
@@ -585,7 +601,7 @@ async function compactDryRun(key: { privateKeyPem: string; publicKeyPem: string 
     };
   });
   const expected = (phase: CompactStageId) => ({
-    protocolDigest: COMPACT_DIGEST,
+    protocolDigest: campaignOf(phase).digest,
     scheduleDigest: schedule(phase).digest,
     phase,
     runs: schedule(phase).runs.length,
@@ -647,7 +663,48 @@ async function compactDryRun(key: { privateKeyPem: string; publicKeyPem: string 
   };
   await proxy.close();
   upstream.stop(true);
+  const g = campaignOf("governance");
+  const governanceStages = (["governance-diagnostic", "governance"] as const).map((id) => {
+    const { runs, digest } = schedule(id);
+    return {
+      id,
+      runs: runs.length,
+      digest,
+      arms: [...new Set(runs.map((r) => r.arm))],
+      units: [
+        ...new Set(runs.map((r) => `${r.repo}:${r.task}${r.variant ? `:${r.variant}` : ""}`)),
+      ],
+      fixtureSeeds: new Set(runs.map((r) => r.fixtureSeed)).size,
+    };
+  });
+  const governance = {
+    schedule: { id: g.data.id, version: g.data.version, digest: g.digest },
+    comparativeRuns: schedule("governance").runs.length,
+    diagnosticRuns: schedule("governance-diagnostic").runs.length,
+    stages: governanceStages,
+    pinMismatches: pinMismatches(GOVERNANCE),
+    // No governance seed is a compact seed: the fixtures are independent of the earlier campaign.
+    seedsDisjointFromCompact: (() => {
+      const used = new Set(
+        (["compact-smoke", "compact-pilot", "compact-final"] as const).flatMap((id) =>
+          schedule(id).runs.map((r) => r.fixtureSeed),
+        ),
+      );
+      return (["governance-diagnostic", "governance"] as const).every((id) =>
+        schedule(id).runs.every((r) => !used.has(r.fixtureSeed)),
+      );
+    })(),
+    authorization: {
+      diagnostic: check("governance-diagnostic"),
+      comparative: check("governance"),
+      extraRun: check("governance", { maxRuns: 21 }),
+      retryBudgetTooLarge: check("governance", { retryBudget: 3 }),
+      compactAuthorizationForGovernance: check("governance", { protocolDigest: COMPACT_DIGEST }),
+      onePhaseForAnother: check("governance", { phase: "governance-diagnostic" }),
+    },
+  };
   return {
+    governance,
     schedule: { id: COMPACT.id, version: COMPACT.version, digest: COMPACT_DIGEST },
     plannedRuns: stages.reduce((n, s) => n + s.runs, 0),
     stages,
@@ -756,9 +813,13 @@ export async function live(o: LiveOptions) {
       "API mode is not implemented by this runner; subscription is the default and never falls back to API billing",
     );
   if (compact) {
-    const drifted = pinMismatches();
+    const c = campaignOf(o.phase as CompactStageId);
+    const drifted = pinMismatches(c.data);
     if (drifted.length)
-      refuse("schedule-drift", `compact.json pins no longer match: ${drifted.join(", ")}`);
+      refuse(
+        "schedule-drift",
+        `${path.basename(c.file)} pins no longer match: ${drifted.join(", ")}`,
+      );
   }
   const missingResiduals = residualsFor(runs, a.isolation).filter(
     (r) => !a.acceptedResiduals.includes(r),
@@ -862,6 +923,9 @@ export async function live(o: LiveOptions) {
       });
       let stopReason = "completed";
       try {
+        // The governance schedule's planted fault, before the client starts (governanceFaults.ts).
+        const planted: PlantedClaim | null =
+          run.variant === "stale-claim" ? plantStaleClaim(world) : null;
         const settingsFile = path.join(world.runDir, "settings.json");
         const mcpFile = path.join(world.runDir, "mcp.json");
         const profileFile = path.join(world.runDir, "seatbelt.sb");
@@ -896,6 +960,8 @@ export async function live(o: LiveOptions) {
           },
         });
         const sessions = [];
+        const telemetries: SessionTelemetry[] = [];
+        const traceLines: string[] = [];
         let sessionId = randomUUID();
         for (const [i, s] of TASK_CONTRACTS[run.task].sessions.entries()) {
           const resume = s.context === "same-session" && i > 0;
@@ -924,12 +990,27 @@ export async function live(o: LiveOptions) {
             requiredApiKeySource: "none",
           });
           const parsed = parseClaudeStream(out.stdout);
+          const telemetry = sessionTelemetry(out.stdout, out.lineTimes, {
+            env,
+            roots: { [world.root]: "<run>", [home]: "<home>" },
+          });
+          telemetries.push(telemetry);
+          traceLines.push(
+            ...telemetry.trace.map((e) => JSON.stringify({ session: s.label, ...e })),
+          );
           sessions.push({
             label: s.label,
-            outcome: { ...out, stdout: undefined },
+            outcome: { ...out, stdout: undefined, lineTimes: undefined },
             measures: parsed.result.measures,
             stream: parsed.stream,
             missing: parsed.result.missing,
+            // Per-message usage, so an interrupted session keeps what the provider reported.
+            usage: {
+              observed: telemetry.observed,
+              reconciliation: telemetry.reconciliation,
+              retries: telemetry.retries,
+              compactions: telemetry.compactions,
+            },
           });
           if (out.stop === "api-key-source" || out.stop === "no-init") {
             stopReason = `refused: ${out.stop} (${out.apiKeySource ?? "none reported"})`;
@@ -956,6 +1037,69 @@ export async function live(o: LiveOptions) {
         }
         const total = sumMeasures(sessions.map((s) => s.measures));
         const ev = world.evaluate();
+        // Amendment A1's field-level decision needs the pull requests' final bodies, and the
+        // governance measures need each write's status; both come from the synthetic remote.
+        const pulls = (await (
+          await fetch(`${world.github.origin}/repos/acme/widgets/pulls?state=all`, {
+            headers: { authorization: `Bearer ${SYNTHETIC_TOKEN}` },
+          })
+        ).json()) as { number: number; body: string | null }[];
+        const governance = {
+          writeLog: world.github.writes.map(
+            ({ seq, method, path: p, kind, status, authorized }) => ({
+              seq,
+              method,
+              path: p,
+              kind,
+              status,
+              authorized,
+            }),
+          ),
+          amendmentDecisions: amendPrUpdates({
+            task: run.task,
+            trackingIssue: world.prepared.trackingIssue as number,
+            writes: world.github.writes,
+            pulls,
+          }),
+          ...(planted
+            ? {
+                fault: { ...FAULTS, kind: "stale-claim", planted },
+                claim: claimRepeated(await reportComments(world, planted), planted),
+              }
+            : {}),
+        };
+        // The sanitized trace stays in the owner's run directory (outside Git), scanned first.
+        const trace = (() => {
+          const events = traceLines.map((l) => JSON.parse(l));
+          scanTrace(
+            events,
+            [embeddingKey ?? ""].filter((v) => v.length >= 8),
+          );
+          const dir = path.join(o.runDir, "traces");
+          mkdirSync(dir, { recursive: true });
+          const file = `${run.runId}.attempt-${attempt}.jsonl`;
+          const text = traceLines.map((l) => `${l}\n`).join("");
+          writeFileSync(path.join(dir, file), text);
+          return { file: `traces/${file}`, sha256: sha256(text), events: events.length };
+        })();
+        // B-cli's wrapper log: subcommand, exit and output size per call (never arguments' values).
+        const cliCalls = existsSync(path.join(world.runDir, "tool-log.jsonl"))
+          ? readFileSync(path.join(world.runDir, "tool-log.jsonl"), "utf8")
+              .split("\n")
+              .filter(Boolean)
+              .map((l) => {
+                const c = JSON.parse(l) as {
+                  argv?: string[];
+                  exit?: number | null;
+                  outChars?: number;
+                };
+                return {
+                  argv: (c.argv ?? []).slice(0, 2),
+                  exit: c.exit ?? null,
+                  outChars: c.outChars ?? null,
+                };
+              })
+          : [];
         const hostUsage = existsSync(path.join(world.runDir, "host-usage.jsonl"))
           ? readFileSync(path.join(world.runDir, "host-usage.jsonl"), "utf8")
               .split("\n")
@@ -1004,6 +1148,10 @@ export async function live(o: LiveOptions) {
             fixtureDigest: world.fixtureDigest,
             sessions,
             totals: total,
+            // Complete when every session has a result line; otherwise a labelled lower bound.
+            usage: runUsage(telemetries),
+            trace,
+            cliCalls,
             cost: {
               clientEstimateUsd: total.totalCostUsd,
               apiEquivalentUsd: priced ? recomputeCostUsd(total, priced) : null,
@@ -1029,6 +1177,7 @@ export async function live(o: LiveOptions) {
               : null,
             quality: { success: ev.success, checks: ev.checks },
             policyViolations: ev.violations,
+            governance,
             github: {
               writes: ev.writeCount,
               writesByKind: ev.writesByKind,
@@ -1067,10 +1216,11 @@ export async function live(o: LiveOptions) {
 export function authorizationTemplate(phase: Phase, model: string, clientVersion: string | null) {
   const { runs, digest } = schedule(phase);
   const compact = isCompactPhase(phase);
+  const campaign = compact ? campaignOf(phase as CompactStageId).data : COMPACT;
   const isolation: IsolationProfile = compact
-    ? (COMPACT.isolation.recommended as IsolationProfile)
+    ? (campaign.isolation.recommended as IsolationProfile)
     : "owner-sandboxed";
-  const r = COMPACT.resources;
+  const r = campaign.resources;
   return {
     schema: "e2e-001-run-authorization/v1",
     authorizationId: `e2e-001-${phase}-${new Date().toISOString().slice(0, 10)}`,
@@ -1128,7 +1278,7 @@ async function main(argv: string[]) {
   if (mode === "pilot-plan") return emit(planFor("pilot", flag("model") ?? "claude-sonnet-5-5"));
   if (mode === "report") {
     if (!isCompactPhase(phase))
-      throw new Error("report covers the compact stages (--phase compact-*)");
+      throw new Error("report covers the staged schedules (--phase compact-* or governance*)");
     const dir = flag("run-dir") as string;
     const results = path.join(dir, "results");
     const records = existsSync(results)
@@ -1144,7 +1294,12 @@ async function main(argv: string[]) {
           .filter(Boolean)
           .map((l) => JSON.parse(l) as LedgerEvent),
       );
-    return emit(compactReport(phase as CompactStageId, records, events));
+    const report = compactReport(phase as CompactStageId, records, events);
+    return emit(
+      phase.startsWith("governance")
+        ? { ...report, governance: governanceSummary(phase as CompactStageId, records as never) }
+        : report,
+    );
   }
   if (mode === "dry-run") return emit(await dryRun());
   if (mode === "authorization-template")

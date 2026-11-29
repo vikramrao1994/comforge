@@ -122,6 +122,13 @@ describe.skipIf(installProblems().length > 0)("authorized live path with a scrip
     expect(record.mode).toBe("subscription");
     expect(record.cache.cacheReadObserved).toBe(true);
     expect(record.cost.label).toContain("not a subscription charge");
+    // Per-message usage and a sanitized trace beside the frozen collector's totals.
+    expect(record.usage.basis).toBe("result-lines");
+    expect(record.sessions[0].usage.observed.complete).toBe(true);
+    expect(record.sessions[0].outcome.lineTimes).toBeUndefined();
+    const trace = readFileSync(path.join(dir, record.trace.file), "utf8");
+    expect(trace.split("\n").filter(Boolean).length).toBe(record.trace.events);
+    expect(trace).not.toContain(scratch);
     expect((await live(opts(bin, dir))).completed).toBe(0);
   }, 120_000);
 
