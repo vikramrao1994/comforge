@@ -1,12 +1,17 @@
 {
   "name": "@comforge/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Deterministic governance contracts for an engineering lifecycle: specification digests, grant and receipt verification, review and completion-record integrity, lifecycle decisions. Pure: no I/O, no environment, no clock, no private keys.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vikramrao1994/comforge.git"
+    "url": "git+https://github.com/vikramrao1994/comforge.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/vikramrao1994/comforge/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/vikramrao1994/comforge/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -38,6 +43,10 @@
     "./lifecycle": {
       "types": "./dist/lifecycle.d.ts",
       "default": "./dist/lifecycle.js"
+    },
+    "./evidence": {
+      "types": "./dist/evidence.d.ts",
+      "default": "./dist/evidence.js"
     },
     "./package.json": "./package.json"
   },

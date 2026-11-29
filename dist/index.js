@@ -2,6 +2,7 @@ export { ACTION_MODES, ACTIONS, CAPABILITIES, COMMAND_SCOPE_VERSION, COMMANDS, D
 export { canonicalJson, keyIdFor } from "./canonical.js";
 export { COMPLETION_LIMITS, COMPLETION_NOTICE, CONFIDENCES, createCompletionProtocol, DISPOSITIONS, deriveDisposition, GATE_STATUSES, ISSUE_TYPE_MATRIX, ISSUE_TYPES, OUTCOMES, SECTION_KEYS, } from "./completion.js";
 export { FactoryCoreError } from "./errors.js";
+export { buildManifest, CHANGE_KINDS, checkReport, gatesFromValidation, MANIFEST_SCHEMA, ManifestSchema, NARRATIVE_PLACEHOLDER, narrativeSections, OBSERVATION_LIMITS, OBSERVATIONS_SCHEMA, OBSERVED_GATE_STATUSES, ObservationsSchema, observationsDigest, readManifest, refreshReportRegions, renderReportSkeleton, serializeManifest, verifyManifest, } from "./evidence.js";
 export { CLOCK_SKEW_MS, createGrantProtocol, EnvelopeSchema, envelopeDigest, MAX_GRANT_LIFETIME_MS, requireCapability, } from "./grant.js";
 export { evaluateLifecycleAction, LIFECYCLE_ACTIONS, LIFECYCLE_DECISIONS, LIFECYCLE_REASONS, } from "./lifecycle.js";
 export { createReceiptProtocol, RECEIPT_MAX_AGE_MS, } from "./receipt.js";

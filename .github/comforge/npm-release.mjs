@@ -39,6 +39,7 @@ export const PACKAGES = Object.freeze({
   "@comforge/core": Object.freeze({ tagPrefix: "core/v", workflow: ".github/workflows/npm-publish.yml" }),
   "@comforge/github": Object.freeze({ tagPrefix: "github/v", workflow: ".github/workflows/npm-publish-github.yml" }),
   "@comforge/ledger": Object.freeze({ tagPrefix: "ledger/v", workflow: ".github/workflows/npm-publish-ledger.yml" }),
+  "@comforge/knowledge": Object.freeze({ tagPrefix: "knowledge/v", workflow: ".github/workflows/npm-publish-knowledge.yml" }),
   "@comforge/cli": Object.freeze({ tagPrefix: "cli/v", workflow: ".github/workflows/npm-publish-cli.yml" }),
   "@comforge/mcp": Object.freeze({ tagPrefix: "mcp/v", workflow: ".github/workflows/npm-publish-mcp.yml" }),
 });
