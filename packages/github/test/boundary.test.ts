@@ -14,7 +14,7 @@ const PACKAGE_ROOT = resolve(import.meta.dir, "..");
 const SOURCE_ROOT = join(PACKAGE_ROOT, "src");
 // Both core lines: 0.2.0 adds command scopes, and a consumer pinning it must share one core copy.
 const ALLOWED_PACKAGES: Record<string, string> = {
-  "@comforge/core": "^0.1.2 || ^0.2.0",
+  "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0",
   zod: "^4.6.6",
 };
 const TYPE_ONLY_PACKAGES = new Set(["@comforge/core"]);
