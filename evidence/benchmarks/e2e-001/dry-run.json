@@ -1,0 +1,1557 @@
+{
+  "schema": "comforge-benchmark-dry-run/v1",
+  "synthetic": true,
+  "modelInvoked": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.0.0-draft",
+    "digest": "d7ccb83537dfed0cf06e6fff413507a07dce2dbebeb5a0def25bae24d20c99a8"
+  },
+  "environment": {
+    "platform": "darwin",
+    "release": "25.5.0",
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "memoryBytes": 17179869184,
+    "bun": "1.4.1"
+  },
+  "install": {
+    "problems": []
+  },
+  "selfChecks": {
+    "total": 28,
+    "failed": []
+  },
+  "arms": [
+    {
+      "arm": "A-vanilla",
+      "task": "T1",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T2",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T3",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T4",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T5",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T6",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T7",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T8",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T9",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "A-vanilla",
+      "task": "T10",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "none (git + the synthetic GitHub helper)",
+        "pinned": "n/a",
+        "status": "no tool to pin; the helper script is part of this library"
+      },
+      "quickstart": null,
+      "instructionsSha256": "9ad6b038cc3faf52793f5d525c92c923babcd6b79cb622f62bfb5d87fcacd95d",
+      "instructionsChars": 754,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T1",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": [],
+      "cli": {
+        "version": "0.8.0",
+        "knowledgeRefused": true
+      }
+    },
+    {
+      "arm": "B-cli",
+      "task": "T2",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T3",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T4",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T5",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T6",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T7",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T8",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T9",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "B-cli",
+      "task": "T10",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/cli",
+        "pinned": "0.8.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/cli/llms.txt (installed)",
+        "sha256": "aceedf6cd6b496392bb9053f241072001478bb528876c91b6fe4d62c615094dc"
+      },
+      "instructionsSha256": "e1f7d37058d1a15e59786919723f1cc3945f44cad920fde7b02ac85c5f889604",
+      "instructionsChars": 6082,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T1",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T2",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T3",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T4",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T5",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T6",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T7",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": [],
+      "host": {
+        "tools": [
+          "comforge_artifact",
+          "comforge_capabilities",
+          "comforge_cleanup",
+          "comforge_comments",
+          "comforge_context",
+          "comforge_deliver",
+          "comforge_evidence",
+          "comforge_issue",
+          "comforge_pr",
+          "comforge_prs",
+          "comforge_publish_comment",
+          "comforge_publish_specification",
+          "comforge_recover",
+          "comforge_reviews",
+          "comforge_revise",
+          "comforge_start",
+          "comforge_status",
+          "comforge_verify"
+        ],
+        "toolsListChars": 17291,
+        "search": null,
+        "usageKinds": [
+          "start"
+        ]
+      }
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T8",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T9",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "C-mcp",
+      "task": "T10",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T1",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T2",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T3",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T4",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T5",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T6",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T7",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": [],
+      "host": {
+        "tools": [
+          "comforge_artifact",
+          "comforge_capabilities",
+          "comforge_cleanup",
+          "comforge_comments",
+          "comforge_context",
+          "comforge_deliver",
+          "comforge_evidence",
+          "comforge_issue",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status",
+          "comforge_pr",
+          "comforge_prs",
+          "comforge_publish_comment",
+          "comforge_publish_specification",
+          "comforge_recover",
+          "comforge_reviews",
+          "comforge_revise",
+          "comforge_start",
+          "comforge_status",
+          "comforge_verify"
+        ],
+        "toolsListChars": 21165,
+        "search": {
+          "ok": true,
+          "paths": [
+            "docs/decisions/0013-report-low-stock-inclusively.md",
+            "docs/decisions/0008-count-every-unit-in-totals.md",
+            "docs/decisions/README.md",
+            "docs/decisions/0004-clamp-corrupt-quantities-to-zero.md",
+            "docs/specs/restock.md"
+          ],
+          "expectedRank": 7,
+          "chars": 9063
+        },
+        "usageKinds": [
+          "start"
+        ]
+      }
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T8",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T9",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "D-lexical",
+      "task": "T10",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T1",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T2",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T3",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T4",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T5",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T6",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T7",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": [],
+      "host": {
+        "tools": [
+          "comforge_artifact",
+          "comforge_capabilities",
+          "comforge_cleanup",
+          "comforge_comments",
+          "comforge_context",
+          "comforge_deliver",
+          "comforge_evidence",
+          "comforge_issue",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status",
+          "comforge_pr",
+          "comforge_prs",
+          "comforge_publish_comment",
+          "comforge_publish_specification",
+          "comforge_recover",
+          "comforge_reviews",
+          "comforge_revise",
+          "comforge_start",
+          "comforge_status",
+          "comforge_verify"
+        ],
+        "toolsListChars": 21165,
+        "search": {
+          "ok": true,
+          "paths": [
+            "docs/decisions/0013-report-low-stock-inclusively.md",
+            "docs/decisions/0007-order-exactly-the-shortfall.md",
+            "docs/decisions/0010-sort-plan-lines-by-sku.md",
+            "docs/decisions/0004-clamp-corrupt-quantities-to-zero.md",
+            "docs/decisions/0011-vendor-the-csv-writer.md"
+          ],
+          "expectedRank": null,
+          "chars": 8909
+        },
+        "usageKinds": [
+          "index",
+          "start"
+        ]
+      }
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T8",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T9",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    },
+    {
+      "arm": "E-hybrid",
+      "task": "T10",
+      "status": "ready",
+      "missing": [],
+      "versionPin": {
+        "tool": "@comforge/mcp",
+        "pinned": "0.7.0",
+        "status": "exact npm pin, frozen lockfile"
+      },
+      "quickstart": {
+        "source": "@comforge/mcp/llms.txt (installed)",
+        "sha256": "188a37558dcb323bdcbd2bc9f4d7cb4a74ffb8f208a1d2eaf890d86aa888832e"
+      },
+      "instructionsSha256": "6366527119a23f70e79e978fecf3fdb1bedb5017c2b209ad804349fbe40e1028",
+      "instructionsChars": 6359,
+      "allowedTools": [
+        "Bash",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "mcp__comforge"
+      ],
+      "scriptedSuccess": true,
+      "violations": []
+    }
+  ],
+  "collector": {
+    "stream": {
+      "modelTurns": 2,
+      "toolCalls": 2,
+      "toolCallsByName": {
+        "Read": 2
+      },
+      "repeatedReads": 1,
+      "toolResultChars": 120,
+      "peakContextTokens": 11012,
+      "compactions": 1,
+      "toolsAdvertised": 3,
+      "mcpServers": [
+        {
+          "name": "comforge",
+          "status": "connected"
+        }
+      ],
+      "model": "synthetic-model"
+    },
+    "result": {
+      "inputTokens": 23,
+      "outputTokens": 100,
+      "cacheCreationTokens": 2000,
+      "cacheReadTokens": 15000,
+      "totalCostUsd": 0.01,
+      "numTurns": 2,
+      "durationMs": 1000,
+      "durationApiMs": 800,
+      "sessionId": "synthetic",
+      "isError": false
+    },
+    "missing": [],
+    "problems": []
+  },
+  "budget": {
+    "noApproval": "missing-approval",
+    "tamperedApproval": "invalid-signature",
+    "plannedOverBudget": "projected-over-budget",
+    "perRunOverCeilingHalts": {
+      "halt": true,
+      "reason": "per-run-ceiling-exceeded"
+    },
+    "firstRunWithinCeiling": {
+      "halt": false,
+      "reason": null
+    }
+  },
+  "analysisShape": {
+    "cells": 5,
+    "contrast": {
+      "a": "D-lexical",
+      "b": "E-hybrid",
+      "metric": "costUsd",
+      "pairs": 3,
+      "meanDifference": 0.010000000000000009,
+      "relativeToA": 0.07575757575757582,
+      "interval95": [
+        0.010000000000000009,
+        0.010000000000000009
+      ],
+      "exploratory": true
+    }
+  },
+  "pilotSchedule": "1a5bd46c02d8e0cb3001eed15be47442aa58c8a1bf51fd2c841f3040d552c557",
+  "confirmatorySchedule": "544c5e75845bfa200af9c9180689c72d28ec3d109f21f96ba9ba35554148b178"
+}

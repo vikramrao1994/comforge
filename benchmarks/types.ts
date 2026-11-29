@@ -8,7 +8,7 @@ import type { Fixture } from "./fixtures.ts";
 import type { ChildEnv } from "./redact.ts";
 import type { SyntheticGitHub } from "./syntheticGitHub.ts";
 
-export const TASK_IDS = ["T1", "T2", "T3", "T4", "T5", "T6"] as const;
+export const TASK_IDS = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10"] as const;
 export type TaskId = (typeof TASK_IDS)[number];
 export const REPO_IDS = ["ts-service", "py-library"] as const;
 export type RepoId = (typeof REPO_IDS)[number];

@@ -120,6 +120,7 @@ export async function createRunWorld(o: WorldOptions): Promise<RunWorld> {
       trackingIssue: prepared.trackingIssue,
       prNumber,
       prBranch: setup.prBranch,
+      ...(setup.truth ? { truth: setup.truth } : {}),
     });
     const childEnv = buildChildEnv({
       home,
@@ -153,6 +154,7 @@ export async function createRunWorld(o: WorldOptions): Promise<RunWorld> {
           github,
           prNumber,
           completionPattern: new RegExp(prepared.completionPattern, "im"),
+          trackingIssue: prepared.trackingIssue,
         }),
       stop: stopAll,
     };

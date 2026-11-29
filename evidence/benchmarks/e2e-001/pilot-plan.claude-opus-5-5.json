@@ -1,0 +1,248 @@
+{
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.0.0-draft",
+    "digest": "d7ccb83537dfed0cf06e6fff413507a07dce2dbebeb5a0def25bae24d20c99a8"
+  },
+  "phase": "pilot",
+  "scheduleDigest": "1a5bd46c02d8e0cb3001eed15be47442aa58c8a1bf51fd2c841f3040d552c557",
+  "runs": 20,
+  "cost": {
+    "label": "pilot",
+    "model": "claude-opus-5-5",
+    "prices": {
+      "input": 4,
+      "output": 20,
+      "cacheWrite5m": 5,
+      "cacheRead": 0.2
+    },
+    "pricesSource": "protocol.json cost.pricesSource (to reconfirm at authorization)",
+    "ceilings": {
+      "inputPerRun": 400000,
+      "outputPerRun": 40000
+    },
+    "perRunCeilingUsd": 2.8,
+    "assumedProfile": {
+      "uncachedInput": 20000,
+      "cacheWrite": 40000,
+      "cacheRead": 250000,
+      "output": 8000
+    },
+    "assumedProfileStatus": "assumption, not a measurement; the paid pilot replaces it",
+    "perRunPlanningUsd": 0.49,
+    "embeddingPerHybridRun": {
+      "approximateTokens": 1916,
+      "usd": 0.000038
+    },
+    "rows": [
+      {
+        "arm": "D-lexical",
+        "task": "T9",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "A-vanilla",
+        "task": "T6",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "E-hybrid",
+        "task": "T6",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.800038,
+        "planningUsd": 0.490038,
+        "embeddingUsd": 0.000038
+      },
+      {
+        "arm": "B-cli",
+        "task": "T9",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "A-vanilla",
+        "task": "T7",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "D-lexical",
+        "task": "T7",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "B-cli",
+        "task": "T6",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "C-mcp",
+        "task": "T7",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "C-mcp",
+        "task": "T6",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "D-lexical",
+        "task": "T6",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "C-mcp",
+        "task": "T1",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "E-hybrid",
+        "task": "T7",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.800038,
+        "planningUsd": 0.490038,
+        "embeddingUsd": 0.000038
+      },
+      {
+        "arm": "E-hybrid",
+        "task": "T9",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.800038,
+        "planningUsd": 0.490038,
+        "embeddingUsd": 0.000038
+      },
+      {
+        "arm": "B-cli",
+        "task": "T1",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "A-vanilla",
+        "task": "T9",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "B-cli",
+        "task": "T7",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "C-mcp",
+        "task": "T9",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "A-vanilla",
+        "task": "T1",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      },
+      {
+        "arm": "E-hybrid",
+        "task": "T1",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.800038,
+        "planningUsd": 0.490038,
+        "embeddingUsd": 0.000038
+      },
+      {
+        "arm": "D-lexical",
+        "task": "T1",
+        "repos": 1,
+        "repetitions": 1,
+        "runs": 1,
+        "capUsd": 2.8,
+        "planningUsd": 0.49,
+        "embeddingUsd": 0
+      }
+    ],
+    "totals": {
+      "runs": 20,
+      "capUsd": 56.000152,
+      "planningUsd": 9.800152,
+      "embeddingUsd": 0.000152
+    },
+    "retries": "none planned: a failed or timed-out run is a result, not retried; its cost is booked"
+  },
+  "executed": false
+}

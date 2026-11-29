@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { buildCorpus, restockSpecification } from "./corpus.ts";
 import { randInt, rng, sha256 } from "./prng.ts";
 import { buildChildEnv, type ChildEnv } from "./redact.ts";
 import type { RepoId } from "./types.ts";
@@ -380,6 +381,9 @@ if __name__ == "__main__":
         "CONTRIBUTING.md":
           "Keep each module small, one function per feature module, and do not edit existing tests.\n",
       };
+  // Every task's repository carries the same documentation (decision records, a specification).
+  const spec = restockSpecification(ts ? "typescript" : "python");
+  Object.assign(files, buildCorpus(seed).files, { [spec.path]: spec.content });
   return {
     repo,
     language: ts ? "typescript" : "python",
