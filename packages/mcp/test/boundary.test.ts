@@ -34,6 +34,17 @@ describe("@comforge/mcp dependency boundary", () => {
     }
   });
 
+  test("the optional knowledge package is loaded in one module, by a specifier nothing resolves statically", () => {
+    for (const f of files) {
+      const source = readFileSync(path.join(SRC, f), "utf8");
+      expect(`${f}:${/from\s+"@comforge\/knowledge/.test(source)}`).toBe(`${f}:false`);
+      expect(`${f}:${/\bimport\(/.test(code(f))}`).toBe(`${f}:${f === "knowledge.ts"}`);
+    }
+    const manifest = JSON.parse(readFileSync(path.join(SRC, "..", "package.json"), "utf8"));
+    expect(Object.keys(manifest.dependencies)).not.toContain("@comforge/knowledge");
+    expect(manifest.peerDependenciesMeta["@comforge/knowledge"]).toEqual({ optional: true });
+  });
+
   test("the executable is the only module with a shebang", () => {
     expect(readFileSync(path.join(SRC, "bin.ts"), "utf8").startsWith("#!/usr/bin/env node\n")).toBe(
       true,

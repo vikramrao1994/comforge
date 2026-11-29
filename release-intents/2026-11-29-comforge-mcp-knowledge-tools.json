@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_knowledge_search, _get and _status over the optional @comforge/knowledge, listed only where the host passes knowledge. One repository per call; an unserved one is repository-not-served. createCheckoutKnowledge; comforge-mcp --no-knowledge.",
+  "breaking": null,
+  "covers": []
+}

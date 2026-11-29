@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { packCandidates } from "../../tooling/release/candidates";
@@ -93,4 +93,17 @@ describe("@comforge/mcp installed from its distribution tarball", () => {
     expect(out.checks).toHaveLength(13);
     expect(r.status).toBe(0);
   }, 120_000);
+
+  test.each(RUNTIMES)("without the optional knowledge package there is no knowledge host, and nothing else changes (%s)", (runtime) => {
+    // The consumer never asked for @comforge/knowledge: it is not installed, the server starts
+    // (the demo above), and the host helper reports that no knowledge can be served.
+    expect(existsSync(path.join(consumer, "node_modules", "@comforge", "knowledge"))).toBe(false);
+    const script =
+      'import { createCheckoutKnowledge, KNOWLEDGE_TOOLS } from "@comforge/mcp";' +
+      "const host = await createCheckoutKnowledge({ repositories: [], runtime() { throw new Error('unused'); } });" +
+      "console.log(JSON.stringify({ host: host === null ? null : 'present', tools: KNOWLEDGE_TOOLS.length }));";
+    const r = spawnSync(runtime, ["--input-type=module", "-e", script], { cwd: consumer, encoding: "utf8" });
+    expect(r.stderr.split("\n").filter((l) => l.trim() && !/ExperimentalWarning|--trace-warnings/.test(l))).toEqual([]);
+    expect(JSON.parse(r.stdout)).toEqual({ host: null, tools: 3 });
+  });
 });

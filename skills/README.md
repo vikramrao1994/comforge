@@ -12,6 +12,7 @@ Portable agent skills (`SKILL.md` with `name` and `description` frontmatter). Ag
 | [`comforge-mcp-setup`](comforge-mcp-setup/SKILL.md) | Connect an agent client to the Comforge MCP server with the least-privileged tool profile. |
 | [`comforge-authorization`](comforge-authorization/SKILL.md) | Explain and apply the authorization modes and owner-signed grants. |
 | [`comforge-evidence-and-reviews`](comforge-evidence-and-reviews/SKILL.md) | Read initiative evidence and publish or read advisory reviews bound to an exact head. |
+| [`comforge-knowledge-and-reports`](comforge-knowledge-and-reports/SKILL.md) | Search a repository's committed knowledge before starting work, cite only committed evidence, and write a report from recorded facts. |
 | [`comforge-recovery`](comforge-recovery/SKILL.md) | Recover from interrupted writes, lost checkouts and partial deliveries without repeating a write. |
 | [`comforge-multi-agent`](comforge-multi-agent/SKILL.md) | Coordinate several agents or phases on one repository without collisions. |
 | [`comforge-embedded-host`](comforge-embedded-host/SKILL.md) | Embed Comforge services in your own server: host services, protocol services, runtime authority. |

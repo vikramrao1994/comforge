@@ -47,5 +47,12 @@ export {
   type KnowledgeServiceOptions,
   VECTOR_FILE,
 } from "./service.ts";
+export {
+  bundleSource,
+  type KnowledgeSource,
+  type SourceStatus,
+  SourceStatusSchema,
+  serviceSource,
+} from "./source.ts";
 export { KnowledgeError, type KnowledgeErrorCode } from "./sqlite.ts";
 export { INDEX_FILE, SCHEMA_VERSION } from "./store/database.ts";

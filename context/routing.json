@@ -103,7 +103,8 @@
         "packages/knowledge/README.md"
       ],
       "skills": [
-        "contributor-package-development"
+        "contributor-package-development",
+        "comforge-knowledge-and-reports"
       ],
       "docs": [
         "docs/concepts/engineering-knowledge.md"

@@ -253,12 +253,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `SearchHitSectionSchema` | schema | — |
 | `SearchInputSchema` | schema | — |
 | `SearchOutputSchema` | schema | — |
+| `SourceStatusSchema` | schema | — |
 | `StatusInputSchema` | schema | — |
 | `StatusOutputSchema` | schema | — |
 | `VECTOR_FILE` | constant | Default vector file, beside the default index file. |
 | `VERDICT_LETTERS` | constant | — |
 | `assertCommittedEvidence` | function | Returns the `{ path, commit }` a completion may cite, or throws with the reason. |
 | `assertPolicy` | function | Refuses a policy that could read outside the repository or that cannot be compiled. |
+| `bundleSource` | function | A verified bundle as a source. |
 | `classifyPath` | function | The allowlist predicate. |
 | `createKnowledgeService` | function | — |
 | `ensureFresh` | function | Bring the index up to date with the worktree. |
@@ -272,6 +274,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `redactSecrets` | function | — |
 | `resolveRepository` | function | Resolve the worktree containing `startDir`. |
 | `scanRepository` | function | — |
+| `serviceSource` | function | A local index as a source. |
 
 ### `@comforge/knowledge/bundle`
 
@@ -490,6 +493,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ERROR_SCHEMA` | constant | — |
 | `GrantEnvelope` | schema | An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. |
 | `INPUTS` | constant | — |
+| `KNOWLEDGE_CONFIG_FILE` | constant | — |
+| `KNOWLEDGE_CONFIG_SCHEMA` | constant | — |
+| `KNOWLEDGE_LIMITS` | constant | — |
+| `KNOWLEDGE_TOOLS` | constant | The knowledge reads: listed only where the host supplies a knowledge source. |
 | `LIMITS` | constant | Bounds every response is held to. |
 | `MCP_CODES` | constant | Codes this server adds; every other code is @comforge/cli's. |
 | `PROFILES` | constant | — |
@@ -503,6 +510,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `TOOLS` | constant | Descriptions are deliberately short: they are paid for on every discovery. |
 | `TOOL_NAMES` | constant | — |
 | `assertBindings` | function | Refuses an allowlist with duplicate or malformed ids, or relative paths. |
+| `createCheckoutKnowledge` | function | A knowledge host over the given checkouts, or null when `@comforge/knowledge` is not installed. |
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
 | `createHttpHandler` | function | — |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
