@@ -32,17 +32,23 @@
         "@comforge/ledger": "0.1.0",
         "zod": "^4.6.6",
       },
+      "peerDependencies": {
+        "@comforge/knowledge": "0.1.0",
+      },
+      "optionalPeers": [
+        "@comforge/knowledge",
+      ],
     },
     "packages/core": {
       "name": "@comforge/core",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
     },
     "packages/github": {
       "name": "@comforge/github",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0",
         "zod": "^4.6.6",
@@ -73,6 +79,12 @@
         "@modelcontextprotocol/sdk": "1.32.2",
         "zod": "^4.6.6",
       },
+      "peerDependencies": {
+        "@comforge/knowledge": "0.1.0",
+      },
+      "optionalPeers": [
+        "@comforge/knowledge",
+      ],
     },
   },
   "packages": {
@@ -338,6 +350,10 @@
 
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 
+    "@comforge/cli/@comforge/core": ["@comforge/core@0.2.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-F/L87vBqtQlnVX9VK2Pb/3iLH+sTTGnVnpLcuNhsQWSFLuVEUs4KlQwkua5nMsL2u+qFOUAtaEVeh+dxBaIitQ=="],
+
+    "@comforge/cli/@comforge/github": ["@comforge/github@0.6.0", "", { "dependencies": { "@comforge/core": "^0.1.2 || ^0.2.0", "zod": "^4.6.6" } }, "sha512-/XjYuJPoJu0oiNS/sgol+kTjHrgIqAOUE7CweICbYzOGD1pMa9ZUY2SrU2YHpmHJdq75n7vctOjaPu4XFqMdjA=="],
+
     "@comforge/cli/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/core/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
@@ -345,6 +361,10 @@
     "@comforge/github/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/knowledge/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "@comforge/mcp/@comforge/core": ["@comforge/core@0.2.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-F/L87vBqtQlnVX9VK2Pb/3iLH+sTTGnVnpLcuNhsQWSFLuVEUs4KlQwkua5nMsL2u+qFOUAtaEVeh+dxBaIitQ=="],
+
+    "@comforge/mcp/@comforge/github": ["@comforge/github@0.6.0", "", { "dependencies": { "@comforge/core": "^0.1.2 || ^0.2.0", "zod": "^4.6.6" } }, "sha512-/XjYuJPoJu0oiNS/sgol+kTjHrgIqAOUE7CweICbYzOGD1pMa9ZUY2SrU2YHpmHJdq75n7vctOjaPu4XFqMdjA=="],
 
     "@comforge/mcp/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
