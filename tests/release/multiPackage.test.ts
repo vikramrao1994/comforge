@@ -154,8 +154,15 @@ describe("the @comforge/cli profile", () => {
     // Exact versions, and exactly the ones the consumer pinned after reading each release back.
     // Each is the pinned release, or an unreleased sibling candidate the planner refuses to
     // version until it is published and pinned (dependency order, tooling/release/candidates.ts).
+    // A pin may also name a release that is published and recorded (releases/records) but adopted
+    // later with its adoption group: the planner counts it as released (candidates.ts).
     const candidates = candidateDependencies(CLI.name);
-    for (const dep of CLI.dependsOn) if (!candidates.includes(dep)) expect(manifest.dependencies[dep]).toBe(pinnedVersion(dep));
+    const recorded = (dep: string, version: string) => existsSync(path.join(REPO, "releases", "records", profileOf(dep).id, version, "npm-pin.json"));
+    for (const dep of CLI.dependsOn)
+      if (!candidates.includes(dep)) {
+        const pin = manifest.dependencies[dep] as string;
+        expect(pin === pinnedVersion(dep) || recorded(dep, pin)).toBe(true);
+      }
     const example = JSON.parse(readFileSync(path.join(REPO, CLI.example, "package.json"), "utf8"));
     expect(example.dependencies).toEqual({ "@comforge/cli": manifest.version });
   });

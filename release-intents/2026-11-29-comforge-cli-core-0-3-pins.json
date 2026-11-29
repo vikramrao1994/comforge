@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Depends on @comforge/core 0.3.0, the release whose evidence contracts the report commands use, and on @comforge/github 0.7.0, which accepts that core.",
+  "breaking": null,
+  "covers": []
+}
