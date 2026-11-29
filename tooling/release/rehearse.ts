@@ -50,7 +50,8 @@ function run(cmd: string, args: string[], cwd: string) {
   const r = spawnSync(cmd, args, {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, SKIP_GIT_AI: "1" },
+    // HUSKY=0: the rehearsal's version commit lands in a discarded clone, not a contributor's tree.
+    env: { ...process.env, SKIP_GIT_AI: "1", HUSKY: "0" },
   });
   return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
