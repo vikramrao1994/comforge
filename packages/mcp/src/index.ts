@@ -9,6 +9,8 @@ export {
   ERROR_SCHEMA,
   GrantEnvelope,
   INPUTS,
+  KNOWLEDGE_LIMITS,
+  KNOWLEDGE_TOOLS,
   LIMITS,
   PROFILES,
   type Principal,
@@ -25,6 +27,9 @@ export {
   assertBindings,
   type HostServices,
   type IsolationProvider,
+  type KnowledgeHost,
+  type KnowledgeRepository,
+  type KnowledgeSource,
   type RemoteGovernanceCommand,
   type RemoteGovernanceHost,
   type RemoteHost,
@@ -40,6 +45,13 @@ export {
   type HttpLimits,
   type HttpOptions,
 } from "./http.ts";
+export {
+  type CheckoutKnowledge,
+  type CheckoutKnowledgeOptions,
+  createCheckoutKnowledge,
+  KNOWLEDGE_CONFIG_FILE,
+  KNOWLEDGE_CONFIG_SCHEMA,
+} from "./knowledge.ts";
 export { MCP_CODES, type McpError, type ToolSuccess } from "./results.ts";
 export {
   type ComforgeMcpOptions,

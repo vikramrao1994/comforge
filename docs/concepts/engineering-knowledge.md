@@ -89,6 +89,18 @@ repository opened for another is refused, and the refusal carries no path, title
 count from it. There is no cross-repository search and no fallback from one repository's
 index, embedder or cache to another's.
 
+## Serving several repositories
+
+A `KnowledgeSource` is one repository's index (`serviceSource`) or bundle (`bundleSource`) behind
+three reads: search, get and status. A host holds one source per repository and routes a request
+to exactly one. A source's status carries counts, the freshness and the revision, never where the
+files live.
+
+`@comforge/mcp` serves sources as `comforge_knowledge_search`, `comforge_knowledge_get` and
+`comforge_knowledge_status` ([reference](../reference/mcp.md#knowledge)). A caller names one
+allowlisted repository; a repository that is unknown, not the caller's, or without a source is
+refused identically.
+
 ## Hybrid retrieval
 
 Lexical retrieval is complete on its own and involves no model. A host may add an `Embedder`;

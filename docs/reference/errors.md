@@ -64,5 +64,9 @@ The MCP server returns every CLI code above plus its own:
 | `credential-rejected` | a read: GitHub did not accept the server's own read credential (401) | the server owner replaces the credential; no grant changes this |
 | `credential-forbidden` | a read: GitHub refused it for the server's own credential (403), e.g. no `Checks: read` on a private repository | the server owner widens that credential's read permissions; no grant or write authorization changes this |
 | `operation-not-served` | the host does not serve this governed publication for this repository | use a publication `comforge_capabilities` lists for the repository |
+| `repository-not-served` | no knowledge is served for this repository id: it is unknown, not this principal's, or has no knowledge source. The three cases are deliberately indistinguishable | use a repository `comforge_capabilities` lists under `knowledge` |
+| `index-unavailable` | the repository's knowledge index or bundle cannot answer; `detail.reason` is a closed code (`missing`, `policy-invalid`, `repository-mismatch`, …) | the host rebuilds or redeploys it; no other repository's index is used |
+| `index-busy` | another process is writing the knowledge index (retryable) | retry shortly |
+| `index-stale` | the index could not be brought up to date and the host does not serve stale answers | the host repairs the checkout or rebuilds the index |
 
 More by symptom: [troubleshooting](../troubleshooting/troubleshooting.md).

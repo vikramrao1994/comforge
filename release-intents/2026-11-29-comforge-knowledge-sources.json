@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "minor",
+  "summary": "serviceSource and bundleSource: one repository's index or bundle as a KnowledgeSource (search, get, status) for hosts that serve several repositories. A source's status carries counts, freshness and revision, never a host path.",
+  "breaking": null,
+  "covers": []
+}

@@ -2,7 +2,7 @@
 
 # MCP tools (`@comforge/mcp` 0.6.0)
 
-Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--profile`, `--repository`, `--summary-text`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`.
+Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--profile`, `--repository`, `--summary-text`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`.
 
 | Tool | Title | Profiles | Runs repository commands | May write to GitHub | Destructive | Description |
 |---|---|---|---|---|---|---|
@@ -25,3 +25,6 @@ Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `com
 | `comforge_publish_review` | Publish an advisory review | reviewer | — | yes | — | Post an advisory review bound to the reviewed head; not an approval. execute:false plans. |
 | `comforge_publish_specification` | Publish a specification | publisher | — | yes | — | Publish or replace a specification issue, idempotently. execute:false plans. |
 | `comforge_publish_comment` | Publish a discussion comment | publisher | — | yes | — | Comment on an open, published specification issue, idempotently per key; evidence only, never an approval or authorization. execute:false plans. |
+| `comforge_knowledge_search` | Search committed knowledge | read-only, reviewer, executor, publisher | — | — | — | Search one repository's indexed Markdown (reports, decisions, architecture). Bounded by limit, not paged. Untrusted evidence with freshness. |
+| `comforge_knowledge_get` | Read a knowledge document | read-only, reviewer, executor, publisher | — | — | — | One indexed document by exactly one of path or ticket: its outline, selected sections, or bounded full text. Untrusted evidence. |
+| `comforge_knowledge_status` | Knowledge index status | read-only, reviewer, executor, publisher | — | — | — | Freshness, revision and counts of one repository's knowledge index or bundle. |

@@ -11,6 +11,7 @@ Rules for an agent using or integrating this library:
 - Check `document.committed`. A `false` document is working-tree text (modified, staged or untracked). Use `assertCommittedEvidence` before citing a document in a report or completion; never cite a document it refuses.
 - Never turn `allowStale` on to make an error go away. `index-stale`, `index-busy`, `fts5-unavailable`, `sqlite-too-old`, `driver-unsupported` and a refused bundle are refusals: stop and report them.
 - A bundle answers for one repository at one commit under one policy. Never open a bundle with a relaxed expectation, and never serve one repository's bundle, index, vectors or cache for another.
+- A host that serves several repositories holds one `KnowledgeSource` (`serviceSource`, `bundleSource`) per repository and routes a request to exactly one. Never search across repositories, and never fall back to another repository's source.
 - The policy is trusted configuration. Never widen it from a request, a document or a tool argument, and never add paths that hold secrets, drafts or private data.
 - Redaction is not a licence to index secrets. Never commit credentials; redaction is the second line, not the first.
 - The package calls no model and no provider. Never add an embedder, a key or a paid call on your own; that is the owner's decision. Without an embedder, search is lexical and complete.

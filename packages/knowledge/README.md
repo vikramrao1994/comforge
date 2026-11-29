@@ -49,6 +49,7 @@ Based on [examples/knowledge-consumer](https://github.com/vikramrao1994/comforge
 |---|---|---|
 | `createKnowledgeService` | `@comforge/knowledge` | `search`, `get`, `status`, `refresh`, `rebuild` over a worktree; refreshes before answering |
 | `KnowledgePolicy`, `DEFAULT_POLICY`, `policyDigest` | `@comforge/knowledge` | Which paths are knowledge, the ticket grammar, document type and domain rules; data with a digest |
+| `serviceSource`, `bundleSource`, `KnowledgeSource` | `@comforge/knowledge` | One repository's index or bundle behind `search`, `get` and `status`, for a host that serves several repositories; its status names no host path |
 | `assertCommittedEvidence`, `isCommittedEvidence` | `@comforge/knowledge` | The line between a document you may read and one you may cite |
 | `redactSecrets` | `@comforge/knowledge` | The redaction applied to every document before it is stored |
 | `buildKnowledgeBundle`, `openKnowledgeBundle` | `@comforge/knowledge/bundle` | One file holding the index of one commit, for a host without a checkout |

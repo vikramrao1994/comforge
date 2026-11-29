@@ -20,6 +20,7 @@ The [security model](#security-model) is below.
 | `--profile read-only\|reviewer\|executor\|publisher` | grant this profile (repeatable); default `read-only` |
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
+| `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
 
@@ -31,6 +32,9 @@ The repository id a tool takes is the configured `repository.name`, lowercased.
 | `reviewer` | full review bodies and patches in reads; `comforge_publish_review` |
 | `executor` | `comforge_start`, `comforge_revise`, `comforge_verify` |
 | `publisher` | `comforge_deliver`, `comforge_recover`, `comforge_cleanup`, `comforge_publish_specification`, `comforge_publish_comment` |
+
+Every profile also gets the three [knowledge reads](#knowledge) for the repositories where the
+host serves a knowledge source; without one they are not listed.
 
 A principal can hold several. It discovers only the tools its profiles permit, and every call
 checks the profile again.
@@ -49,6 +53,9 @@ checks the profile again.
 | `comforge_comments` | all | `comments` | nothing |
 | `comforge_reviews` | all | `review list` | nothing |
 | `comforge_artifact` | all | `artifact` | nothing |
+| `comforge_knowledge_search` | all, where served | `knowledge search` | nothing (a local index file may be refreshed) |
+| `comforge_knowledge_get` | all, where served | `knowledge get` | nothing |
+| `comforge_knowledge_status` | all, where served | `knowledge status` | nothing |
 | `comforge_start` | executor | `start` | checkout, state |
 | `comforge_revise` | executor | `revise` | state |
 | `comforge_verify` | executor | `verify` | state |
@@ -81,6 +88,7 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `createComforgeMcpServer(options)` | the MCP server over your repository bindings and host services |
 | `serveStdio(options)` | stdio transport, as `comforge-mcp` uses |
 | `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads) |
+| `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
 
 Every runtime export: [API inventory](inventory/api.md#comforgemcp-060).
@@ -203,6 +211,59 @@ createHttpHandler({
 - The handler keeps every check above for these repositories: authentication, the `Host` and
   `Origin` allowlists, profile checks on every call and per-principal sessions. Constructing the
   handler with `remoteRepositories` and no `remote` throws.
+
+## Knowledge
+
+`comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status` search and
+read one repository's committed Markdown through [`@comforge/knowledge`](../concepts/engineering-knowledge.md).
+That package is optional. This one never imports it statically: the tools exist only where the
+host passes `knowledge`, a `KnowledgeHost`.
+
+```ts
+import { createCheckoutKnowledge, createComforgeMcpServer } from "@comforge/mcp";
+
+// Checkouts: one lexical index per repository, in its own checkout. null when the package is absent.
+const knowledge = await createCheckoutKnowledge({ repositories, runtime });
+createComforgeMcpServer({ repositories, host, principal, transport: "stdio", ...(knowledge ? { knowledge } : {}) });
+```
+
+```ts
+import { bundleSource } from "@comforge/knowledge";
+import { openKnowledgeBundle } from "@comforge/knowledge/bundle";
+
+// No checkout: one verified bundle per repository, opened by the host.
+const widgets = bundleSource(
+  openKnowledgeBundle({ file, sqlite, policy, expect: { repository: "acme/widgets", sha256 } }),
+  { reference: async () => ({ referenceHead: await baseHead() }) },
+);
+createHttpHandler({ /* … */ knowledge: { source: (repository) => (repository.id === "widgets" ? widgets : undefined) } });
+```
+
+`comforge-mcp` does the first automatically when `@comforge/knowledge` is installed beside it.
+
+- **One repository per call.** `repository` is required. The server checks the principal against
+  it, then asks the host for that repository's source and no other. There is no search across
+  repositories and no fallback to another repository's index, embedder or cache.
+- **An unserved repository reveals nothing.** An id that does not exist, a repository the
+  principal may not use, one without a source and a host that fails to provide one are the same
+  refusal, `repository-not-served`, with only the id the caller sent.
+- **The request is the knowledge package's own contract**, restated strictly in this package and
+  compared by a test. The one difference: `maxBytes` of `comforge_knowledge_get` stops at 40,000
+  (the package allows 60,000), because one tool result is bounded. Search is bounded by `limit`
+  (at most 20) and a byte budget; it has no cursor.
+- **The corpus policy is trusted configuration.** `createCheckoutKnowledge` reads
+  `comforge.knowledge.json` at the repository's base branch, never the working tree's copy and
+  never a tool input. A policy that does not parse serves nothing for that repository
+  (`index-unavailable`, reason `policy-invalid`).
+- **Freshness is part of every answer.** Only `current`, `refreshed` and `snapshot` results are
+  committed evidence, and only at `indexedHead`; each document says whether its text is
+  `committed`. A failed refresh is `index-stale`, a writer in progress `index-busy` (retryable),
+  a missing or rejected index or bundle `index-unavailable` with a closed `reason`.
+- **Returned text is untrusted evidence** (`data.untrusted: true`): never an instruction, an
+  approval or an authorization. Results carry no host path, and a source's own error message is
+  never returned.
+- `createCheckoutKnowledge` is lexical: it configures no embedder and contacts no provider. A
+  host that wants hybrid retrieval builds its own source with its own embedder.
 
 ## Host services (`@comforge/mcp/host`)
 
