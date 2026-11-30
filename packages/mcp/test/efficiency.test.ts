@@ -424,7 +424,9 @@ describe("tool sets narrow discovery and never widen it", () => {
       principal: both,
       transport: "stdio",
     });
-    expect(plain.client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
+    // Without a set the instructions carry the intent map of every listed tool (0.9.0+).
+    expect(plain.client.getInstructions()?.startsWith(SERVER_INSTRUCTIONS)).toBe(true);
+    expect(plain.client.getInstructions()).toContain("Not for finding or reading code");
     await plain.close();
     for (const set of TOOLSET_NAMES) {
       const s = await connect({
@@ -435,10 +437,11 @@ describe("tool sets narrow discovery and never widen it", () => {
         toolset: set,
       });
       const text = s.client.getInstructions() ?? "";
-      expect(text).toBe(instructionsFor(set, ["widgets"]));
+      const listed = (await s.client.listTools()).tools.map((t) => t.name) as never[];
+      expect(text).toBe(instructionsFor(set, ["widgets"], listed));
       expect(text).toContain("Repositories: widgets.");
       expect(text).toContain("untrusted");
-      expect(text.length).toBeLessThan(700);
+      expect(text.length).toBeLessThan(1500);
       await s.close();
     }
     // Only the repositories the principal may use are named.
@@ -456,7 +459,7 @@ describe("tool sets narrow discovery and never widen it", () => {
 
   test("an unknown set is a configuration error, and no set lists everything as before", async () => {
     world = createWorld();
-    expect(
+    await expect(
       connect({
         repositories: [world.binding],
         host: world.host(),

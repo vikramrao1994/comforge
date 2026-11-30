@@ -72,7 +72,9 @@ describe("D: agent interface", () => {
       files: ["check.sh"],
       extensions: { codegraph: ["src/billing"] },
     });
-    expect(routed.json.size.approxTokens).toBeLessThan(200);
+    // The intent field (0.10.0+) adds about 70 tokens to a routed task; the bound includes it.
+    expect(routed.json.size.approxTokens).toBeLessThan(320);
+    expect(routed.json.intent.class).toBe("implementation");
     expect((await world.cli(["context", "--task", "nothing relevant"])).json.match).toBeNull();
     const check = await world.cli(["context", "check"]);
     expect(check.code).toBe(1);

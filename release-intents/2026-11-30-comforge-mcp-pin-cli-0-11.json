@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.11.0, whose sessionAvailability() and intent routing comforge_context's task recommendation needs.",
+  "breaking": null,
+  "covers": []
+}

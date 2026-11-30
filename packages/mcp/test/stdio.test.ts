@@ -6,16 +6,21 @@ import { createWorld, type World } from "./harness.ts";
 
 // The `comforge-mcp` executable over real stdio: the operator picks repositories and
 // profiles at launch, the server resolves the repository identity from the trusted config.
+//
+// Runs in its own `bun test` process (`bun run test:stdio`; the main run ignores this file).
+// After these real server processes exit, Bun on CI runners intermittently stops observing
+// child exits for the rest of that process, so every later synchronous git call in other
+// files waited out its timeout. Do not fold it back into the main run.
 
 let world: World;
 afterEach(() => world?.dispose());
 const BIN = path.join(import.meta.dir, "..", "src", "bin.ts");
 
-async function launch(args: string[]) {
+async function launch(args: string[], extraEnv: Record<string, string> = {}) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [BIN, ...args],
-    env: { ...world.env },
+    env: { ...world.env, ...extraEnv },
     stderr: "pipe",
   });
   const client = new Client({ name: "stdio-test", version: "0" });
@@ -47,17 +52,20 @@ describe("comforge-mcp over stdio", () => {
 
   test("--toolset lists one task kind's tools within the launch profiles, with its own instructions", async () => {
     world = createWorld();
-    const client = await launch([
-      "--repository",
-      world.primary,
-      "--profile",
-      "executor",
-      "--profile",
-      "publisher",
-      "--toolset",
-      "execution",
-      "--no-knowledge",
-    ]);
+    const client = await launch(
+      [
+        "--repository",
+        world.primary,
+        "--profile",
+        "executor",
+        "--profile",
+        "publisher",
+        "--toolset",
+        "execution",
+        "--no-knowledge",
+      ],
+      { ACME_TOKEN: "test-credential-present" },
+    );
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
       "comforge_capabilities",
@@ -82,9 +90,17 @@ describe("comforge-mcp over stdio", () => {
     expect((await readOnly.listTools()).tools.map((t) => t.name).sort()).toEqual([
       "comforge_capabilities",
       "comforge_context",
-      "comforge_issue",
     ]);
+    // No credential resolves in this world, so the GitHub read is left out and said so.
+    expect(readOnly.getInstructions()).toContain("GitHub reads are not available here");
     await readOnly.close();
+    // --offline leaves it out even with a credential.
+    const offline = await launch(
+      ["--repository", world.primary, "--toolset", "execution", "--no-knowledge", "--offline"],
+      { ACME_TOKEN: "test-credential-present" },
+    );
+    expect((await offline.listTools()).tools.map((t) => t.name)).not.toContain("comforge_issue");
+    await offline.close();
   });
 
   test("profiles chosen at launch widen discovery; unknown options refuse to start", async () => {

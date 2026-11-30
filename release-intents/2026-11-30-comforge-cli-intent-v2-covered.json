@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Intent v2: patterns for paraphrased rationale, a mixed outcome for history plus code, and capability-aware entry points (state, tracker, knowledge) with fallbacks. agent install --mcp writes the project's own pinned comforge-mcp, verified before any write.",
+  "breaking": null,
+  "covers": [
+    "df6c07c0039dbb54e1c5a24cf9cc9c1cffe4dd77"
+  ]
+}

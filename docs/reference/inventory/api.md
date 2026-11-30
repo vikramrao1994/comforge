@@ -351,7 +351,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/cli` 0.10.0
+## `@comforge/cli` 0.11.0
 
 ### `@comforge/cli`
 
@@ -365,12 +365,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CONFIG_SCHEMA` | constant | — |
 | `CliError` | class | — |
 | `ConfigSchema` | schema | — |
+| `DEFAULT_INTENTS` | constant | Generic classes. |
 | `DISCUSSION_LIMITS` | constant | Bounds of a discussion comment; part of no digest. |
 | `DISCUSSION_NOTICE` | constant | — |
 | `ERROR_CODES` | constant | Every error code and its exit status. |
 | `EXIT` | constant | Exit statuses. |
 | `HOST_CAPABILITIES` | constant | Writes outside the SDK, each through one audited host adapter; never granted by default. |
 | `INITIATIVE_SCHEMA` | constant | Local state, outside every committed artifact: `<git common dir>/comforge/`. |
+| `INTENT_SCHEMA` | constant | Task intent: which kind of engineering task a request is, and where an agent should start. |
 | `LEGACY_FORMAT` | constant | R1: `comforge migrate` imports an earlier lifecycle's local state (`state.legacy` in the trusted configuration) into comforge initiative records. |
 | `PACKAGE_VERSION` | constant | — |
 | `PROVISION_RESULT_SCHEMA` | constant | R4: provisioning commands and what they report. |
@@ -385,12 +387,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `brief` | function | The resume essentials of one initiative in one read: where it is, what its checkout holds, whether the recorded validation, publication and completion are of… |
 | `capabilities` | function | — |
 | `checkManifest` | function | The generic checks: schema, triggers unique across categories, referenced files present. |
+| `classifyIntent` | function | Classifies a task. |
 | `cleanup` | function | R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable. |
 | `complete` | function | — |
 | `completionLinkBlock` | function | The completion-link block of a body, or null. |
 | `completionProtocol` | function | — |
 | `configJsonSchema` | function | The JSON Schema of the configuration, for editors and agents (`comforge schema config`). |
-| `context` | function | — |
+| `context` | function | Synchronous, as it has been since 0.1.0 (embedders call it directly). |
 | `createLifecycleServices` | function | — |
 | `createRemoteGovernance` | function | — |
 | `currentResults` | function | The current completion result per ticket on one issue: the newest verified record by a repository owner, member or collaborator. |
@@ -401,6 +404,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `doctor` | function | — |
 | `governanceCommands` | constant | The same commands over a supplied governance context (a checkout-free host). |
 | `init` | function | — |
+| `intentClasses` | function | The classes in force: the defaults, with a repository's additions and replacements merged. |
 | `issueComments` | function | — |
 | `main` | function | Runs one invocation; returns the exit status. |
 | `migrate` | function | — |
@@ -419,6 +423,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `revise` | function | — |
 | `routeTask` | function | The category for `task`: the one with the most matching triggers (a trigger matches as a whole phrase), ties broken by the longer matched text. |
 | `runCommand` | function | — |
+| `sessionAvailability` | function | What a task's recommendation can rely on in this session, from cheap local checks only: a direct state lookup for the tickets the task names, whether the con… |
 | `spawnRun` | function | — |
 | `specificationProtocol` | function | The @comforge/core specification and completion protocols, bound to the identity in the trusted configuration. |
 | `stableJson` | function | Deterministic JSON: object keys sorted at every level, two-space indentation, a final newline. |
@@ -485,7 +490,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ed25519Signer` | function | A signer over a PEM private key held in this process: for the owner's or controller's side. |
 | `keyIdFor` | function | — |
 
-## `@comforge/mcp` 0.8.0
+## `@comforge/mcp` 0.9.0
 
 ### `@comforge/mcp`
 
@@ -507,7 +512,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REMOTE_GOVERNANCE_TOOLS` | constant | The governed publications a checkout-free repository serves when its host supplies governance (0.4.0): no command runs, no lifecycle state is read; every wri… |
 | `REMOTE_READ_TOOLS` | constant | The tools a checkout-free repository serves: GitHub evidence reads under a host-supplied trusted configuration. |
 | `RESULT_SCHEMA` | constant | — |
-| `SERVER_INSTRUCTIONS` | constant | — |
+| `SERVER_INSTRUCTIONS` | constant | The opening of every server's initialization instructions. |
 | `SERVER_NAME` | constant | — |
 | `SERVER_VERSION` | constant | Reported as `serverInfo.version`. |
 | `TOOLS` | constant | Descriptions are deliberately short: they are paid for on every discovery. |
@@ -519,9 +524,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
 | `createHttpHandler` | function | — |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
-| `instructionsFor` | function | The instructions for a server with a tool set: its guidance and the repository ids the principal may name. |
+| `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `permitted` | function | — |
-| `registerComforgeTools` | function | Composition (0.4.0): registers the native comforge tools onto an existing McpServer, next to an application's own tools, with the same schemas, handlers, pro… |
+| `registerComforgeTools` | function | — |
 | `serveStdio` | function | — |
 | `trustedConfig` | function | The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts. |
 

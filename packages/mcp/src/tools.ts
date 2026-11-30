@@ -8,6 +8,8 @@
  * pass `authorized`, a path, a URL or a credential through.
  */
 import { createHash } from "node:crypto";
+import path from "node:path";
+import * as cli from "@comforge/cli";
 import {
   artifactReadable,
   PACKAGE_VERSION as CLI_VERSION,
@@ -71,12 +73,25 @@ import {
   type ToolSuccess,
 } from "./results.ts";
 
+/**
+ * The CLI's availability helper (0.11.0+), read off the package so this server still builds and
+ * runs against a CLI that predates it; without it, routing treats every need as unknown.
+ */
+const availabilityOf = (cli as { sessionAvailability?: SessionAvailability }).sessionAvailability;
+type SessionAvailability = (
+  rt: Runtime,
+  root: string,
+  commonDir: string,
+  task: string,
+  known?: Record<string, boolean>,
+) => Promise<Record<string, boolean>>;
+
 export const SERVER_NAME = "comforge-mcp";
 /**
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.8.0";
+export const SERVER_VERSION = "0.9.0";
 
 export interface CallContext {
   principal: Principal;
@@ -105,6 +120,8 @@ export interface CallContext {
     knowledgeRepositories?: readonly string[];
     /** 0.8.0: the operator's tool set and the permitted tools it left unlisted; absent: none. */
     toolset?: { name: string; omitted: readonly ToolName[] };
+    /** 0.9.0: GitHub reads left unlisted because the host reports no reachable tracker. */
+    trackerReads?: { omitted: readonly ToolName[]; reason: string };
   };
 }
 
@@ -518,6 +535,16 @@ export const HANDLERS: {
               },
             }
           : {}),
+        ...(c.server.trackerReads
+          ? {
+              trackerReads: {
+                available: false,
+                omitted: c.server.trackerReads.omitted,
+                reason: c.server.trackerReads.reason,
+                instead: "git log, git show and the repository's files hold the history locally",
+              },
+            }
+          : {}),
         execution: c.server.executionAvailable
           ? { available: true, isolation: c.server.isolation ?? "local process (stdio)" }
           : { available: false, reason: "no host-provided isolation on this transport" },
@@ -579,7 +606,26 @@ export const HANDLERS: {
     }
     const rt = { ...(c.rt as Runtime), cwd: (c.binding as RepositoryBinding).root };
     try {
-      const r = cliContext(rt, input.task ? { task: input.task } : {});
+      // The server knows its own listing: knowledge and the GitHub reads it does not serve are
+      // unavailable to this session, whatever the checkout would allow.
+      const listed = c.server.tools;
+      const repo = (c.binding as RepositoryBinding).root;
+      const commonDir = (c.binding as RepositoryBinding).commonDir ?? path.join(repo, ".git");
+      const r = cliContext(
+        rt,
+        input.task
+          ? {
+              task: input.task,
+              availability:
+                typeof availabilityOf === "function"
+                  ? await availabilityOf(rt, repo, commonDir, input.task, {
+                      ...(listed.includes("comforge_knowledge_search") ? {} : { knowledge: false }),
+                      ...(listed.includes("comforge_issue") ? {} : { tracker: false }),
+                    })
+                  : {},
+            }
+          : {},
+      );
       const result = bound(r.result, 12_000) as Record<string, unknown>;
       return success(
         "comforge_context",

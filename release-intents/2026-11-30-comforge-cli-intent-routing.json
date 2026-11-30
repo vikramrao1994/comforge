@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "context --task returns the task's intent: class, where to start, when that entry point is wrong, what to verify; deterministic, no model call, works without a manifest, extendable through the manifest's intents. New: agent install --client claude-code writes task skills and the MCP entry.",
+  "breaking": null,
+  "covers": []
+}

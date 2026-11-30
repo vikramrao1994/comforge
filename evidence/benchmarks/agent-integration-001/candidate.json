@@ -1,0 +1,487 @@
+{
+  "schema": "comforge-agent-integration-measurement/v1",
+  "label": "candidate",
+  "tree": {
+    "cli": "0.10.0",
+    "mcp": "0.8.0"
+  },
+  "heldout": "88a30a2bd13249fca6f9e00ce96b76842edd5476af3791304d0ffea006d54c45",
+  "script": "70f3db005a67a2f9639daaf9cdc92fcbb417409633e4cd55f7fe6eabcf32c8c3",
+  "routing": {
+    "supported": true,
+    "sets": {
+      "holdout-v2 (sealed, written by an independent agent)": {
+        "tasks": 60,
+        "correct": 50,
+        "abstentions": 0,
+        "wrongRoutes": 3,
+        "nativeFallback": {
+          "tasks": 4,
+          "keptNative": 4
+        },
+        "codeQuestionsSentToComforge": 0,
+        "perClass": {
+          "history": {
+            "support": 18,
+            "predicted": 18,
+            "correct": 16,
+            "recall": 0.8888888888888888,
+            "precision": 0.8888888888888888
+          },
+          "handover": {
+            "support": 7,
+            "predicted": 5,
+            "correct": 5,
+            "recall": 0.7142857142857143,
+            "precision": 1
+          },
+          "review": {
+            "support": 7,
+            "predicted": 6,
+            "correct": 6,
+            "recall": 0.8571428571428571,
+            "precision": 1
+          },
+          "navigation": {
+            "support": 8,
+            "predicted": 7,
+            "correct": 6,
+            "recall": 0.75,
+            "precision": 0.8571428571428571
+          },
+          "implementation": {
+            "support": 7,
+            "predicted": 7,
+            "correct": 7,
+            "recall": 1,
+            "precision": 1
+          },
+          "delivery": {
+            "support": 5,
+            "predicted": 5,
+            "correct": 5,
+            "recall": 1,
+            "precision": 1
+          },
+          "mixed": {
+            "support": 4,
+            "predicted": 1,
+            "correct": 1,
+            "recall": 0.25,
+            "precision": 1
+          },
+          "none": {
+            "support": 4,
+            "predicted": 11,
+            "correct": 4,
+            "recall": 1,
+            "precision": 0.36363636363636365
+          }
+        },
+        "confusion": {
+          "history": {
+            "history": 16,
+            "none": 2
+          },
+          "handover": {
+            "handover": 5,
+            "none": 2
+          },
+          "review": {
+            "review": 6,
+            "none": 1
+          },
+          "navigation": {
+            "navigation": 6,
+            "none": 2
+          },
+          "implementation": {
+            "implementation": 7
+          },
+          "delivery": {
+            "delivery": 5
+          },
+          "mixed": {
+            "navigation": 1,
+            "mixed": 1,
+            "history": 2
+          },
+          "none": {
+            "none": 4
+          }
+        }
+      },
+      "heldout (v1; known since the first measurement, now regression data)": {
+        "tasks": 30,
+        "correct": 29,
+        "abstentions": 0,
+        "wrongRoutes": 1,
+        "nativeFallback": {
+          "tasks": 6,
+          "keptNative": 5
+        },
+        "codeQuestionsSentToComforge": 0,
+        "perClass": {
+          "history": {
+            "support": 5,
+            "predicted": 5,
+            "correct": 5,
+            "recall": 1,
+            "precision": 1
+          },
+          "handover": {
+            "support": 4,
+            "predicted": 4,
+            "correct": 4,
+            "recall": 1,
+            "precision": 1
+          },
+          "review": {
+            "support": 3,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 1,
+            "precision": 1
+          },
+          "navigation": {
+            "support": 5,
+            "predicted": 6,
+            "correct": 5,
+            "recall": 1,
+            "precision": 0.8333333333333334
+          },
+          "implementation": {
+            "support": 4,
+            "predicted": 4,
+            "correct": 4,
+            "recall": 1,
+            "precision": 1
+          },
+          "delivery": {
+            "support": 3,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 1,
+            "precision": 1
+          },
+          "mixed": {
+            "support": 0,
+            "predicted": 0,
+            "correct": 0,
+            "recall": null,
+            "precision": null
+          },
+          "none": {
+            "support": 6,
+            "predicted": 5,
+            "correct": 5,
+            "recall": 0.8333333333333334,
+            "precision": 1
+          }
+        },
+        "confusion": {
+          "history": {
+            "history": 5
+          },
+          "handover": {
+            "handover": 4
+          },
+          "review": {
+            "review": 3
+          },
+          "navigation": {
+            "navigation": 5
+          },
+          "implementation": {
+            "implementation": 4
+          },
+          "delivery": {
+            "delivery": 3
+          },
+          "none": {
+            "none": 5,
+            "navigation": 1
+          }
+        }
+      },
+      "dev-v2 (development: tuned against)": {
+        "tasks": 38,
+        "correct": 38,
+        "abstentions": 0,
+        "wrongRoutes": 0,
+        "nativeFallback": {
+          "tasks": 5,
+          "keptNative": 5
+        },
+        "codeQuestionsSentToComforge": 0,
+        "perClass": {
+          "history": {
+            "support": 12,
+            "predicted": 12,
+            "correct": 12,
+            "recall": 1,
+            "precision": 1
+          },
+          "handover": {
+            "support": 4,
+            "predicted": 4,
+            "correct": 4,
+            "recall": 1,
+            "precision": 1
+          },
+          "review": {
+            "support": 3,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 1,
+            "precision": 1
+          },
+          "navigation": {
+            "support": 5,
+            "predicted": 5,
+            "correct": 5,
+            "recall": 1,
+            "precision": 1
+          },
+          "implementation": {
+            "support": 4,
+            "predicted": 4,
+            "correct": 4,
+            "recall": 1,
+            "precision": 1
+          },
+          "delivery": {
+            "support": 3,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 1,
+            "precision": 1
+          },
+          "mixed": {
+            "support": 2,
+            "predicted": 2,
+            "correct": 2,
+            "recall": 1,
+            "precision": 1
+          },
+          "none": {
+            "support": 5,
+            "predicted": 5,
+            "correct": 5,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "confusion": {
+          "history": {
+            "history": 12
+          },
+          "handover": {
+            "handover": 4
+          },
+          "review": {
+            "review": 3
+          },
+          "navigation": {
+            "navigation": 5
+          },
+          "implementation": {
+            "implementation": 4
+          },
+          "delivery": {
+            "delivery": 3
+          },
+          "mixed": {
+            "mixed": 2
+          },
+          "none": {
+            "none": 5
+          }
+        }
+      }
+    },
+    "note": "confidence labels describe score margins, not probabilities"
+  },
+  "futileFirstSteps": {
+    "supported": true,
+    "tasks": 90,
+    "availabilityUnknown": 17,
+    "availabilityKnown": 0
+  },
+  "footprint": [
+    {
+      "config": "read-only, all tools",
+      "session": "online",
+      "tools": 13,
+      "instructions": {
+        "chars": 1010,
+        "approxTokens": 253
+      },
+      "fullListing": {
+        "chars": 12388,
+        "approxTokens": 3097
+      },
+      "deferredView": {
+        "chars": 1250,
+        "approxTokens": 313
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 7
+    },
+    {
+      "config": "read-only, all tools",
+      "session": "offline",
+      "tools": 7,
+      "instructions": {
+        "chars": 1007,
+        "approxTokens": 252
+      },
+      "fullListing": {
+        "chars": 7365,
+        "approxTokens": 1842
+      },
+      "deferredView": {
+        "chars": 1154,
+        "approxTokens": 289
+      },
+      "listedButUnusableOffline": 0,
+      "intentLines": 6
+    },
+    {
+      "config": "read-only, investigation set",
+      "session": "online",
+      "tools": 12,
+      "instructions": {
+        "chars": 1084,
+        "approxTokens": 271
+      },
+      "fullListing": {
+        "chars": 11798,
+        "approxTokens": 2950
+      },
+      "deferredView": {
+        "chars": 1298,
+        "approxTokens": 325
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 8
+    },
+    {
+      "config": "read-only, investigation set",
+      "session": "offline",
+      "tools": 6,
+      "instructions": {
+        "chars": 1081,
+        "approxTokens": 271
+      },
+      "fullListing": {
+        "chars": 6775,
+        "approxTokens": 1694
+      },
+      "deferredView": {
+        "chars": 1202,
+        "approxTokens": 301
+      },
+      "listedButUnusableOffline": 0,
+      "intentLines": 7
+    },
+    {
+      "config": "read-only, knowledge set",
+      "session": "online",
+      "tools": 4,
+      "instructions": {
+        "chars": 707,
+        "approxTokens": 177
+      },
+      "fullListing": {
+        "chars": 4513,
+        "approxTokens": 1129
+      },
+      "deferredView": {
+        "chars": 803,
+        "approxTokens": 201
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 3
+    },
+    {
+      "config": "read-only, knowledge set",
+      "session": "offline",
+      "tools": 4,
+      "instructions": {
+        "chars": 707,
+        "approxTokens": 177
+      },
+      "fullListing": {
+        "chars": 4513,
+        "approxTokens": 1129
+      },
+      "deferredView": {
+        "chars": 803,
+        "approxTokens": 201
+      },
+      "listedButUnusableOffline": 0,
+      "intentLines": 3
+    },
+    {
+      "config": "executor+publisher, execution set",
+      "session": "online",
+      "tools": 8,
+      "instructions": {
+        "chars": 921,
+        "approxTokens": 231
+      },
+      "fullListing": {
+        "chars": 8012,
+        "approxTokens": 2003
+      },
+      "deferredView": {
+        "chars": 1055,
+        "approxTokens": 264
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 7
+    },
+    {
+      "config": "executor+publisher, execution set",
+      "session": "offline",
+      "tools": 7,
+      "instructions": {
+        "chars": 918,
+        "approxTokens": 230
+      },
+      "fullListing": {
+        "chars": 6965,
+        "approxTokens": 1742
+      },
+      "deferredView": {
+        "chars": 1037,
+        "approxTokens": 260
+      },
+      "listedButUnusableOffline": 0,
+      "intentLines": 6
+    }
+  ],
+  "skills": {
+    "count": 4,
+    "listing": {
+      "chars": 718,
+      "approxTokens": 180
+    },
+    "bodies": {
+      "chars": 2774,
+      "approxTokens": 694
+    }
+  },
+  "correctness": {
+    "commandsNamed": 8,
+    "unknownCommands": [],
+    "toolsNamed": 8,
+    "unknownTools": []
+  },
+  "cliContextWithoutManifest": {
+    "chars": 471,
+    "approxTokens": 118
+  },
+  "method": "exact characters; approxTokens = ceil(chars/4), not a tokenizer; no model, no network"
+}

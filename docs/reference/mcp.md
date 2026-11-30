@@ -21,6 +21,7 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
 | `--toolset NAME` (unreleased) | list one task kind's tools only: `knowledge`, `investigation`, `review`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
+| `--offline` (unreleased) | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
@@ -92,7 +93,7 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
 
-Every runtime export: [API inventory](inventory/api.md#comforgemcp-080).
+Every runtime export: [API inventory](inventory/api.md#comforgemcp-090).
 
 ## Security model
 

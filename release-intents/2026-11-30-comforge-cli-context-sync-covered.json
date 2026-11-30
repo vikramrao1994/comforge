@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "context stays synchronous; sessionAvailability(rt, root, commonDir, task, known) computes what a task's recommendation may rely on, and context takes it as an option.",
+  "breaking": null,
+  "covers": [
+    "4708dad6bb783b3c1adbc6bbbc929ffcb441e644"
+  ]
+}

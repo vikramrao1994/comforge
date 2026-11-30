@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Initialization instructions carry the intent map of the listed tools and when not to use them; key descriptions lead with when to use the tool. GitHub reads are unlisted when no credential resolves or with --offline (trackerReads). Audit events add toolset and route.",
+  "breaking": null,
+  "covers": []
+}
