@@ -3,7 +3,7 @@
  * injectable runtime (working directory, environment, clock, fetch, child processes).
  */
 export { main, parseArgs, renderHuman, runCommand } from "./cli.ts";
-export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.ts";
+export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.ts";
 export { assertCompletionLinkUnambiguous, complete, completionLinkBlock, deliver, publish, recover, withCompletionLink, } from "./commands/delivery.ts";
 export { advisoryReviews, artifact, artifactReadable, type GovernanceContext, governanceCommands, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.ts";
 export { init } from "./commands/init.ts";
@@ -13,6 +13,7 @@ export { CLI_CAPABILITIES, CONFIG_FILE, CONFIG_SCHEMA, type ComforgeConfig, Conf
 export { type CommandContext, type ContextOptions, type CredentialProvider, openContext, } from "./context.ts";
 export { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
 export { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
+export { type Availability, classifyIntent, DEFAULT_INTENTS, INTENT_SCHEMA, type IntentClass, type IntentResult, intentClasses, } from "./intent.ts";
 export { stableJson } from "./json.ts";
 export { completionProtocol, currentResults, DISCUSSION_LIMITS, DISCUSSION_NOTICE, type DiscussionProtocol, detectSecrets, discussionProtocol, REVIEW_LIMITS, reviewProtocol, specificationProtocol, TRUSTED_ASSOCIATIONS, } from "./protocols.ts";
 export { PROVISION_RESULT_SCHEMA } from "./provision.ts";

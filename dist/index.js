@@ -3,7 +3,7 @@
  * injectable runtime (working directory, environment, clock, fetch, child processes).
  */
 export { main, parseArgs, renderHuman, runCommand } from "./cli.js";
-export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.js";
+export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
 export { assertCompletionLinkUnambiguous, complete, completionLinkBlock, deliver, publish, recover, withCompletionLink, } from "./commands/delivery.js";
 export { advisoryReviews, artifact, artifactReadable, governanceCommands, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.js";
 export { init } from "./commands/init.js";
@@ -13,6 +13,7 @@ export { CLI_CAPABILITIES, CONFIG_FILE, CONFIG_SCHEMA, ConfigSchema, configJsonS
 export { openContext, } from "./context.js";
 export { CliError, ERROR_CODES, EXIT } from "./errors.js";
 export { resolveHost } from "./host.js";
+export { classifyIntent, DEFAULT_INTENTS, INTENT_SCHEMA, intentClasses, } from "./intent.js";
 export { stableJson } from "./json.js";
 export { completionProtocol, currentResults, DISCUSSION_LIMITS, DISCUSSION_NOTICE, detectSecrets, discussionProtocol, REVIEW_LIMITS, reviewProtocol, specificationProtocol, TRUSTED_ASSOCIATIONS, } from "./protocols.js";
 export { PROVISION_RESULT_SCHEMA } from "./provision.js";

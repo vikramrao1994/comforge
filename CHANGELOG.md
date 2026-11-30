@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- context --task returns the task's intent: class, where to start, when that entry point is wrong, what to verify; deterministic, no model call, works without a manifest, extendable through the manifest's intents. New: agent install --client claude-code writes task skills and the MCP entry.
+- Intent v2: patterns for paraphrased rationale, a mixed outcome for history plus code, and capability-aware entry points (state, tracker, knowledge) with fallbacks. agent install --mcp writes the project's own pinned comforge-mcp, verified before any write.
+- context stays synchronous; sessionAvailability(rt, root, commonDir, task, known) computes what a task's recommendation may rely on, and context takes it as an option.
+
 ## 0.10.0
 
 - --agent: --json --compact with the error on one line of stderr too; same content and exit statuses. knowledge get returns a digest and accepts --known: an identical answer returns a marker with the current freshness. llms.txt names one entry point per task instead of capabilities first.

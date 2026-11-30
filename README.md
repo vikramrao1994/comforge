@@ -47,7 +47,8 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | Command | What it does |
 |---|---|
 | `init`, `doctor`, `capabilities`, `schema` | Set up and inspect: detect conventions and write the configuration, run read-only checks, list commands and error codes, print the configuration's JSON Schema |
-| `context` | Route a task to its category in your routing manifest |
+| `context` | Route a task to its category in your routing manifest, with its intent class and where to start |
+| `agent install` | Plan or write a client's agent integration: task-shaped skills, and optionally the MCP server entry |
 | `start`, `revise`, `status` | Verify the specification and clone an isolated checkout; resume the initiative of an open pull request; show local state |
 | `verify` | Run the trusted validation commands on the clean, committed head |
 | `report` | `observe` the candidate's recorded facts, `generate` a report skeleton from them, write its `manifest`, and `verify` all three at `HEAD`. Local files only; a verified report is not an approval |

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { intentClasses } from "./intent.ts";
 
 /**
  * A generic task-routing manifest: categories with triggers, the files worth reading and the
@@ -34,7 +35,7 @@ export type RoutingManifest = z.infer<typeof RoutingManifestSchema>;
 
 export interface RoutingIssue {
   category: string | null;
-  rule: "schema" | "duplicate-trigger" | "missing-file";
+  rule: "schema" | "duplicate-trigger" | "missing-file" | "intents";
   message: string;
 }
 
@@ -78,6 +79,17 @@ export function checkManifest(
         });
     }
   }
+  const intents = (manifest as { intents?: unknown }).intents;
+  if (intents !== undefined)
+    try {
+      intentClasses(intents);
+    } catch (error) {
+      issues.push({
+        category: null,
+        rule: "intents",
+        message: `intents: ${String((error as Error).message).slice(0, 300)}`,
+      });
+    }
   return { manifest, issues };
 }
 

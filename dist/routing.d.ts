@@ -30,7 +30,7 @@ export declare const RoutingManifestSchema: z.ZodObject<{
 export type RoutingManifest = z.infer<typeof RoutingManifestSchema>;
 export interface RoutingIssue {
     category: string | null;
-    rule: "schema" | "duplicate-trigger" | "missing-file";
+    rule: "schema" | "duplicate-trigger" | "missing-file" | "intents";
     message: string;
 }
 /** The generic checks: schema, triggers unique across categories, referenced files present. */

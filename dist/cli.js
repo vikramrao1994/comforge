@@ -2,7 +2,8 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.js";
+import { AGENT_CLIENTS, agentInstall } from "./agentAssets.js";
+import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.js";
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.js";
 import { grantCommand } from "./commands/grant.js";
@@ -29,6 +30,8 @@ const VALUE_FLAGS = new Set([
     "--title",
     "--result",
     "--task",
+    "--client",
+    "--toolset",
     "--initiative",
     "--expand",
     "--known",
@@ -86,6 +89,7 @@ const KNOWN_FLAGS = {
     doctor: [],
     capabilities: [],
     context: ["--task", "--initiative", "--expand", "--known"],
+    agent: ["--client", "--mcp", "--toolset", "--offline", "--write", "--force"],
     schema: [],
     start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
     revise: ["--reviewed-head", "--no-provision"],
@@ -193,6 +197,27 @@ export async function runCommand(p, rt) {
                 return capabilities();
             return fail("usage", `unknown schema ${which}`);
         }
+        case "agent": {
+            if (p.positional[0] !== "install" || p.positional.length !== 1)
+                fail("usage", "agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write]");
+            const client = str(p, "--client");
+            if (!AGENT_CLIENTS.includes(client ?? ""))
+                fail("usage", `--client takes ${AGENT_CLIENTS.join(", ")}`);
+            const toolset = str(p, "--toolset");
+            if (toolset !== undefined &&
+                !["knowledge", "investigation", "review", "execution", "maintenance"].includes(toolset))
+                fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
+            return {
+                result: agentInstall(locateRepository(rt).root, {
+                    client: client,
+                    write: p.flags.has("--write"),
+                    force: p.flags.has("--force"),
+                    mcp: p.flags.has("--mcp"),
+                    ...(toolset ? { toolset } : {}),
+                    offline: p.flags.has("--offline"),
+                }),
+            };
+        }
         case "context":
             if (p.positional[0] === "check")
                 return context(rt, { check: true });
@@ -202,7 +227,16 @@ export async function runCommand(p, rt) {
                 break;
             if (str(p, "--expand") !== undefined || str(p, "--known") !== undefined)
                 fail("usage", "--expand and --known belong to context --initiative");
-            return context(rt, { task: str(p, "--task") });
+            {
+                const task = str(p, "--task");
+                if (!task)
+                    return context(rt, {});
+                const repo = locateRepository(rt);
+                return context(rt, {
+                    task,
+                    availability: await sessionAvailability(rt, repo.root, repo.commonDir, task),
+                });
+            }
         case "consumer": {
             const action = p.positional[0];
             if (!CONSUMER_ACTIONS.includes(action ?? ""))

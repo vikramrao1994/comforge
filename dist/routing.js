@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { intentClasses } from "./intent.js";
 /**
  * A generic task-routing manifest: categories with triggers, the files worth reading and the
  * validation commands for that area. `comforge context` returns the one category a task
@@ -65,6 +66,18 @@ export function checkManifest(raw, root) {
                 });
         }
     }
+    const intents = manifest.intents;
+    if (intents !== undefined)
+        try {
+            intentClasses(intents);
+        }
+        catch (error) {
+            issues.push({
+                category: null,
+                rule: "intents",
+                message: `intents: ${String(error.message).slice(0, 300)}`,
+            });
+        }
     return { manifest, issues };
 }
 const words = (text) => text.toLowerCase().normalize("NFKC");

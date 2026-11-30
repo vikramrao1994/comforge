@@ -1,3 +1,4 @@
+import { type Availability } from "../intent.ts";
 import { type Runtime } from "../runtime.ts";
 import type { CommandResult } from "./lifecycle.ts";
 export declare const PACKAGE_VERSION: string;
@@ -7,6 +8,12 @@ export declare const COMMANDS: readonly [{
     readonly usage: "init [--write] [--force]";
     readonly summary: "Detect conventions and preview (or write) comforge.config.json.";
     readonly writes: "repository file, only with --write";
+    readonly dryRunByDefault: true;
+}, {
+    readonly name: "agent";
+    readonly usage: "agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write] [--force]";
+    readonly summary: "Plan (or write) the agent integration: task-shaped skills, and with --mcp a comforge entry in .mcp.json.";
+    readonly writes: "repository files, only with --write";
     readonly dryRunByDefault: true;
 }, {
     readonly name: "doctor";
@@ -148,8 +155,20 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: false;
 }];
 export declare function capabilities(): CommandResult;
+/**
+ * What a task's recommendation can rely on in this session, from cheap local checks only: a
+ * direct state lookup for the tickets the task names, whether the configured credential variable
+ * is set, and whether the optional knowledge package resolves. Unknown stays unknown. `known`
+ * (from an embedding server that knows its own listing) overrides each field.
+ */
+export declare function sessionAvailability(rt: Runtime, root: string, commonDir: string, task: string, known?: Availability): Promise<Availability>;
+/**
+ * Synchronous, as it has been since 0.1.0 (embedders call it directly). The availability a
+ * task's recommendation uses is passed in; `sessionAvailability` computes it beforehand.
+ */
 export declare function context(rt: Runtime, options: {
     task?: string;
     check?: boolean;
+    availability?: Availability;
 }): CommandResult;
 export declare function doctor(rt: Runtime): Promise<CommandResult>;
