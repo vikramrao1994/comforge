@@ -459,7 +459,7 @@ describe("tool sets narrow discovery and never widen it", () => {
 
   test("an unknown set is a configuration error, and no set lists everything as before", async () => {
     world = createWorld();
-    expect(
+    await expect(
       connect({
         repositories: [world.binding],
         host: world.host(),

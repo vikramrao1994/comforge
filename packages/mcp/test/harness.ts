@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { main, type Runtime, spawnRun } from "@comforge/cli";
+import { main, type RunOptions, type RunResult, type Runtime, spawnRun } from "@comforge/cli";
 import { createSpecificationProtocol } from "@comforge/core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -15,6 +15,37 @@ import { type ComforgeMcpOptions, createComforgeMcpServer } from "../src/server.
  * @comforge/github test fake for every GitHub request, and the PUBLISHED @comforge/cli (the
  * package under test consumes nothing else). No network, no real credential.
  */
+
+/**
+ * Every child process the harness or the server under test starts: bounded, so a call that
+ * never returns fails in seconds instead of holding the test until its 30 s timeout, and the
+ * failure names what was running. On CI runners a plain `git add` in a fresh fixture has hung
+ * intermittently; the process listing is how the next occurrence is diagnosed.
+ */
+const CHILD_TIMEOUT_MS = 20_000;
+export function boundedRun(
+  command: string,
+  args: readonly string[],
+  options: RunOptions,
+): RunResult {
+  const r = spawnRun(command, args, {
+    ...options,
+    timeoutMs: options.timeoutMs ?? CHILD_TIMEOUT_MS,
+  });
+  if (!r.timedOut) return r;
+  const ps = Bun.spawnSync(["ps", "-A", "-o", "pid,ppid,pgid,stat,etime,command"], {
+    timeout: 5_000,
+  });
+  const listing = ps.stdout
+    .toString()
+    .split("\n")
+    .filter((l, i) => i === 0 || /git|node|bun|gh|comforge/.test(l))
+    .join("\n");
+  console.error(
+    `harness: ${command} ${args.join(" ")} timed out after ${options.timeoutMs ?? CHILD_TIMEOUT_MS} ms in ${options.cwd}; test process ${process.pid}\n${listing}`,
+  );
+  return { ...r, stderr: `${r.stderr}timed out (harness bound); process listing on stderr` };
+}
 
 export const SPEC = {
   digestScheme: "acme-spec/v1",
@@ -62,7 +93,7 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
   mkdirSync(home);
   const env = gitEnv(home);
   const sh = (cwd: string, ...args: string[]) => {
-    const r = spawnRun(args[0] as string, args.slice(1), { cwd, env });
+    const r = boundedRun(args[0] as string, args.slice(1), { cwd, env });
     if (r.status !== 0) throw new Error(`${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
@@ -111,7 +142,7 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
     if (p === "/user") return ok({ login: BOT });
     let m = p.match(/^\/repos\/acme\/widgets\/git\/ref\/heads\/(.+)$/);
     if (m) {
-      const r = spawnRun("git", ["rev-parse", "--verify", `refs/heads/${m[1]}`], {
+      const r = boundedRun("git", ["rev-parse", "--verify", `refs/heads/${m[1]}`], {
         cwd: remote,
         env,
       });
@@ -142,7 +173,7 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
     env: { ...env, ACME_TOKEN: TOKEN, ...extra },
     now: () => clock.now,
     fetchImpl: gh.fetchImpl,
-    run: spawnRun,
+    run: boundedRun,
   });
   const spec = createSpecificationProtocol(SPEC);
   const specIssue = (ticket: string, body = `Build ${ticket}.`) => {
