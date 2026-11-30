@@ -129,6 +129,40 @@ The owner reviewed `d636c9b`. No rewrite and no new benchmark runs were requeste
   are shown as assessor observations on six tasks. Citation accuracy (91/93, 94/96, 93/96) is
   stated beside it, since guided is not better on that measure.
 
+## Revision 8 — hybrid retrieval as a first-class, provider-independent capability
+
+Documentation only. The contracts are read from the `@comforge/knowledge` 0.1.0 source, which is
+identical to the published package. No retrieval code changed, and no embedding or model call was
+made.
+
+- **README.** Remember features lexical and hybrid retrieval, with a Mermaid diagram of the exact
+  tiers, the BM25 and semantic branches, reciprocal-rank fusion (k = 10, top 100 each) and the
+  exact lexical fallback. It states the adoption choice and that the guided campaign was
+  lexical-only with zero embedding calls.
+- **Canonical contract:** [engineering knowledge](../concepts/engineering-knowledge.md#hybrid-retrieval).
+  It covers the `Embedder` interface, the fixed stored format, the local SQLite vector file, the
+  budgeted incremental `embed()`, the query limits, the fallback conditions, where hybrid runs,
+  data egress and the evidence.
+- **[Recipe 12](../recipes/12-knowledge-retrieval.md)** is extended rather than duplicated. All
+  steps are executed in CI with deterministic stand-ins:
+  - a provider-shaped HTTP adapter against a local stub, with the budget refusal and incremental
+    re-embedding;
+  - four fallback cases: kill switch, adapter timeout, short vector, no embedder;
+  - a paraphrase found only by fusion, while an exact ticket stays first, labelled as mechanism,
+    not quality;
+  - a lexical-versus-hybrid decision table and a surface table.
+- **Package and agent docs:** the `@comforge/knowledge` README and `llms.txt` (`bump: none`
+  intent), the CLI reference and the knowledge skill.
+
+**Findings recorded, not changed:**
+- The package does not enforce the 2.5 s query timeout itself: it passes `timeoutMs` to the
+  adapter, which must honour it. An adapter that ignores it makes the search wait.
+- The stored format labels every vector `text-embedding-3-small`, whatever `embedder.model` says.
+  Changing models means deleting the vector file.
+- Vector storage is the package's own SQLite file, with no external vector-database adapter.
+  "Pluggable vector storage" is therefore documented as a local file you place (`vectorFile`) or
+  a bundle's vectors file, not as an interface for other databases.
+
 ## F — Validation
 
 Recorded in [the pull request](https://github.com/vikramrao1994/comforge/pull/44) with the exact

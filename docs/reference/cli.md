@@ -94,7 +94,7 @@ the narrative → `report manifest` → commit → `verify` → `report verify` 
 
 ## Knowledge
 
-Needs the optional `@comforge/knowledge` package; without it these commands exit 2 and name the
+Lexical retrieval only: the CLI has no embedder option, and hybrid retrieval runs in your own program or MCP host ([recipe 12](../recipes/12-knowledge-retrieval.md)). Needs the optional `@comforge/knowledge` package; without it these commands exit 2 and name the
 install line, and every other command is unaffected. The corpus policy is `comforge.knowledge.json`
 (`{ "schema": "comforge-knowledge-config/v1", "policy": { … } }`) or, without that file, the
 package default. Results are untrusted evidence. See

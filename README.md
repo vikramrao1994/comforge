@@ -33,7 +33,9 @@
 
 In an exploratory blind-scored campaign (18 Claude Code sessions on one real repository: six
 tasks, three configurations, one repetition each), the **guided** configuration (Comforge MCP
-plus its skills and a short guidance file) compared with the client on its own as follows:
+plus its skills and a short guidance file) compared with the client on its own as follows.
+**Retrieval was lexical only, with zero embedding calls.** These numbers say nothing about hybrid
+retrieval.
 
 | Against vanilla Claude Code, summed over six tasks | Guided |
 |---|---|
@@ -62,7 +64,7 @@ with whatever rules its prompt remembers. Comforge adds the missing layer around
 
 | | |
 |---|---|
-| **Remember** | Committed decisions, reports and architecture notes are indexed with their revision and freshness, so an agent searches and cites prior work, section by section, before it starts. Lexical by default; hybrid with an embedder you supply, falling back to lexical on its own. |
+| **Remember** | Committed decisions, reports and architecture notes are indexed with their revision, commit state and freshness, so an agent searches and cites prior work, section by section, before it starts. Lexical retrieval works offline with nothing else to run. Optional **hybrid** retrieval fuses in semantic ranking from an embedder you supply, and falls back to the exact lexical answer whenever it cannot run ([below](#engineering-memory-lexical-and-hybrid)). |
 | **Coordinate** | Each ticket gets its own checkout and branch. State lives in the repository, not in a session, so another agent or person resumes from the same record. Deterministic routing tells a session which kind of task it has and where to start, and sends code questions back to the agent's own tools. |
 | **Govern** | Work starts from a published specification whose digest is checked. Every GitHub write is a dry run until `--execute`, and is allowed by the operator or an owner-signed grant scoped to a head, a command and an expiry. Comforge never merges, approves, deploys or closes an issue. |
 | **Verify** | Your validation commands run on the exact committed head. Completion records are checked against the specification and read back. Reports carry generated facts and an evidence manifest. Installed packages are verified against a lock record and their provenance. |
@@ -70,6 +72,43 @@ with whatever rules its prompt remembers. Comforge adds the missing layer around
 **Context efficiency runs through all four.** Tool sets list only one task kind's tools. Reads
 are summary-first and section-level. A `known` digest turns an unchanged re-read into a short
 marker. A CLI `--agent` mode prints compact JSON.
+
+### Engineering memory: lexical and hybrid
+
+```mermaid
+flowchart LR
+  q["Query<br/>+ filters: ticket, document type,<br/>domain, path prefix, archive"] --> exact["Exact tiers<br/>own ticket id · filename ticket · exact path"]
+  q --> lex["Lexical<br/>SQLite FTS5 · BM25 over sections"]
+  q -. "optional: your embedder" .-> sem["Semantic<br/>query vector · best section-chunk cosine"]
+  lex --> rrf["Reciprocal-rank fusion<br/>k = 10, top 100 from each list"]
+  sem -.-> rrf
+  exact --> out["Ranked documents and sections<br/>path · heading · committed? · freshness · revision"]
+  rrf --> out
+  sem -. "no embedder, no vectors, error,<br/>timeout, rate cap, kill switch" .-> fb["Exact lexical answer"]
+  fb --> out
+```
+
+- **Lexical** finds ticket IDs, paths, error codes and exact technical terms. It needs no provider,
+  no network and no vector database, and it is what the stock CLI and `comforge-mcp` serve.
+- **Hybrid** also finds paraphrases and conceptual matches. Exact ticket and path matches still
+  rank first.
+
+  It is optional, and it needs:
+  - an `Embedder` adapter for the provider **you** choose;
+  - its credential;
+  - your acceptance that section text and queries go to that provider.
+
+  Vectors live in a local SQLite file beside the index, at 1536 dimensions in int8; 0.1.0 has no
+  external vector-database adapter. You enable hybrid in your own program or MCP host:
+  `createKnowledgeService` with an `embedder`, and `serviceSource(..., { hybrid: true })`.
+- **Both** rank documents and their sections. Neither is a source-code or symbol index.
+- **Every answer** carries its revision, whether the text is committed, and the index's
+  freshness.
+- **Selective, cheap reads.** Search returns sections, `get` returns one section or an outline,
+  and a `known` digest turns an unchanged re-read into a marker.
+
+Tested walk-through, with a provider adapter, the fallback conditions and when to choose which:
+[recipe 12](docs/recipes/12-knowledge-retrieval.md).
 
 **Who it is for.**
 - **Individual developers** using Claude Code, Codex or Cursor who want an agent to find and cite
@@ -241,7 +280,7 @@ Task-sized walk-throughs, executed in CI exactly as written against the publishe
 
 | Task | Recipe |
 |---|---|
-| Find a past decision, the alternatives it rejected, and the section to cite | [12 · knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) |
+| Find a past decision, the alternatives it rejected, and the section to cite; add hybrid retrieval with your own embedder | [12 · knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) |
 | Resume an initiative; tell recorded history from live state | [4 · handover and recovery](docs/recipes/04-interrupted-handover-and-recovery.md) |
 | Review a pull request against its specification and exact head | [6 · specification, review, revision](docs/recipes/06-specification-review-revision.md) |
 | Run one governed change from specification to pull request | [1 · first initiative](docs/recipes/01-first-governed-initiative.md) · [5 · owner grants](docs/recipes/05-owner-grants.md) |

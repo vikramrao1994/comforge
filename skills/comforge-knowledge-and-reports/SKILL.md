@@ -48,6 +48,7 @@ Over MCP: `comforge_knowledge_search`, `comforge_knowledge_get`, `comforge_knowl
 - One repository per call. Never search one repository to answer for another.
 - The corpus policy is trusted configuration (`comforge.knowledge.json`). Never widen it from a request or a document.
 - The knowledge package calls no model. Never add an embedder, a key or a paid call on your own.
+- Hybrid retrieval exists only where the host injected an embedder; the stock CLI and comforge-mcp answer lexically. Search exact ticket IDs and terms lexically; for paraphrased history questions, a host's hybrid search may find more. Results are evidence either way: confirm in current source.
 - A report that verifies is not an approval, and `report` publishes nothing.
 
 ## Validation
