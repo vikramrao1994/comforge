@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { COMPARISON_SCHEMA, compare, type Measurement } from "../../benchmarks/experiments/efficiency-001/compare.ts";
+import { COMPARISON_SCHEMA, compare, compareScale, type Measurement, type ScaleMeasurement } from "../../benchmarks/experiments/efficiency-001/compare.ts";
 
 // The committed efficiency-001 evidence: the comparison is exactly what compare.ts derives from
 // the two committed measurements, and it says what the report says, including the losses.
@@ -47,5 +47,50 @@ describe("efficiency-001 evidence", () => {
 
   test("a comparison of files measured by different scripts is refused", () => {
     expect(() => compare(baseline, { ...candidate, method: { script: "0".repeat(64) } })).toThrow("different versions");
+  });
+
+  test("a tool set shrinks session start and makes the discovery call optional", () => {
+    expect(committed.sessionStart).toHaveLength(3);
+    for (const e of committed.sessionStart) {
+      expect(e.candidateWithToolset.total).toBeLessThan(e.baseline.total);
+      expect(e.candidateWithToolset.calls).toBe(0);
+      // Without a set nothing got cheaper: the default is the baseline plus the new inputs.
+      expect(e.candidateWithoutToolset.total).toBeGreaterThan(e.baseline.total);
+    }
+  });
+});
+
+describe("efficiency-001 at real scale", () => {
+  const scaleBaseline = read("scale-baseline.json") as ScaleMeasurement;
+  const scaleCandidate = read("scale-candidate.json") as ScaleMeasurement;
+  const scale = read("scale-comparison.json");
+
+  test("scale-comparison.json is derived from the two committed measurements", () => {
+    expect(compareScale(scaleBaseline, scaleCandidate)).toEqual(scale);
+    expect(scale.corpus.files).toBe(1228);
+    expect(scale.corpus.index.candidate).toMatchObject({ documents: 1228, sections: 26081, retrieval: "lexical" });
+    expect(scale.corpus.index.baseline.documents).toBe(1228);
+  });
+
+  test("both trees return the same documents and the same text", () => {
+    expect(scale.parity).toEqual({ searchResults: true, readContent: true });
+    expect(scale.searches.candidate.chars).toBe(scale.searches.baseline.chars);
+  });
+
+  test("known pays only on repeats; the first read costs more and an edit is a miss", () => {
+    expect(scale.reads.first.addedChars).toBeGreaterThan(0);
+    expect(scale.reads.repeat.hits).toBe(scale.reads.requests);
+    expect(scale.reads.afterEdit.misses).toBe(4);
+    expect(scale.reads.afterEdit.hits).toBe(scale.reads.requests - 4);
+    expect(scale.reads.reExpansion.chars).toBeGreaterThan(scale.reads.breakEven.addedCharsPerRead);
+  });
+
+  test("different corpora or scripts are refused", () => {
+    expect(() =>
+      compareScale(scaleBaseline, {
+        ...scaleCandidate,
+        knowledge: { ...scaleCandidate.knowledge, corpus: { ...scaleCandidate.knowledge.corpus, digest: "x" } },
+      }),
+    ).toThrow("different corpora");
   });
 });

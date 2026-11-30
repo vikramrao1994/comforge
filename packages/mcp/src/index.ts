@@ -60,6 +60,7 @@ export {
   type ComforgeMcpOptions,
   createComforgeMcpServer,
   discoverableTools,
+  instructionsFor,
   permitted,
   type RegisteredComforgeTools,
   registerComforgeTools,

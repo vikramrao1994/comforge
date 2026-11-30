@@ -1,0 +1,176 @@
+{
+  "schema": "comforge-efficiency-scale-comparison/v1",
+  "baseline": {
+    "cli": "0.9.0",
+    "mcp": "0.7.1",
+    "knowledge": "0.1.0",
+    "supports": {
+      "brief": false,
+      "knownDigest": false
+    }
+  },
+  "candidate": {
+    "cli": "0.9.0",
+    "mcp": "0.7.2",
+    "knowledge": "0.1.0",
+    "supports": {
+      "brief": true,
+      "knownDigest": true
+    }
+  },
+  "scaleScript": "e98fb1bcd9d41a35dca94c9cd27cc9f0fb3671f5a8aaac0d981ce153df9a6d07",
+  "runtime": "bun 1.4.1 darwin-arm64",
+  "labels": {
+    "scope": "scripted reads of a synthetic corpus through the real lexical index; not an agent, a session or an end-to-end saving",
+    "chars": "exact characters of tool results",
+    "latency": "wall-clock on one machine; indicative only",
+    "tokens": "no tokenizer ran; no token count is reported"
+  },
+  "corpus": {
+    "files": 1228,
+    "bytes": 11201947,
+    "digest": "e172cf00a622af3f326b5f29cc0b6c2ed86f1c2ed89033ab5083675cec71bdfb",
+    "generator": "this file: a fixed vocabulary and one linear congruential generator per document",
+    "index": {
+      "baseline": {
+        "buildMs": 1121.2,
+        "bytes": 27082752,
+        "rssDeltaMb": 110.1,
+        "documents": 1228,
+        "sections": 26081,
+        "retrieval": "lexical"
+      },
+      "candidate": {
+        "buildMs": 1120.3,
+        "bytes": 27082752,
+        "rssDeltaMb": 109.5,
+        "documents": 1228,
+        "sections": 26081,
+        "retrieval": "lexical"
+      }
+    }
+  },
+  "parity": {
+    "searchResults": true,
+    "readContent": true
+  },
+  "searches": {
+    "baseline": {
+      "calls": 12,
+      "chars": 134408,
+      "ms": 2000.9
+    },
+    "candidate": {
+      "calls": 12,
+      "chars": 134408,
+      "ms": 2025
+    }
+  },
+  "reads": {
+    "requests": 24,
+    "first": {
+      "baseline": {
+        "calls": 24,
+        "chars": 364719,
+        "ms": 3200.1
+      },
+      "candidate": {
+        "calls": 24,
+        "chars": 366543,
+        "ms": 3222.3
+      },
+      "addedChars": 1824
+    },
+    "repeat": {
+      "baseline": 364719,
+      "candidateWithoutKnown": 366543,
+      "candidateWithKnown": 11808,
+      "hits": 24,
+      "reductionPercent": 96.8
+    },
+    "afterEdit": {
+      "baseline": 364753,
+      "candidateWithKnown": 71620,
+      "hits": 20,
+      "misses": 4,
+      "reductionPercent": 80.4
+    },
+    "breakEven": {
+      "addedCharsPerRead": 76,
+      "averageAnswerChars": 15273,
+      "note": "known pays for itself when at least one repeated read is of an unchanged answer the caller still holds; a caller that lost the text must read in full again (reExpansion)"
+    },
+    "reExpansion": {
+      "chars": 23244,
+      "ms": 135.1
+    },
+    "latencyMs": {
+      "firstBaseline": 3200.1,
+      "firstCandidate": 3222.3,
+      "repeatWithKnown": 3209.9,
+      "note": "known does not reduce latency: the answer is computed in full before the digests are compared"
+    }
+  },
+  "initiatives": {
+    "baseline": {
+      "initiatives": 30,
+      "validationsOnFirst": 25,
+      "listPageSize10": {
+        "calls": 3,
+        "chars": 4151,
+        "ms": 4.9
+      },
+      "listPageSize50": {
+        "calls": 1,
+        "chars": 3783,
+        "ms": 1.5
+      },
+      "fiveViaStatus": {
+        "calls": 5,
+        "chars": 4526,
+        "ms": 1.2
+      },
+      "fiveViaBrief": "unsupported",
+      "fiveViaBriefKnown": "unsupported",
+      "validationHistory": {
+        "calls": 3,
+        "chars": 6836,
+        "ms": 0.6
+      }
+    },
+    "candidate": {
+      "initiatives": 30,
+      "validationsOnFirst": 25,
+      "listPageSize10": {
+        "calls": 3,
+        "chars": 4151,
+        "ms": 5.6
+      },
+      "listPageSize50": {
+        "calls": 1,
+        "chars": 3783,
+        "ms": 1.5
+      },
+      "fiveViaStatus": {
+        "calls": 5,
+        "chars": 4526,
+        "ms": 1.2
+      },
+      "fiveViaBrief": {
+        "calls": 5,
+        "chars": 6082,
+        "ms": 231.9
+      },
+      "fiveViaBriefKnown": {
+        "calls": 5,
+        "chars": 1300,
+        "ms": 226.8
+      },
+      "validationHistory": {
+        "calls": 3,
+        "chars": 6836,
+        "ms": 1
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@
     "mcp": "0.7.2",
     "source": {
       "packages/cli/src": "f9b7736562ea791da058911b7c777ffa066383e465be07ee3148fda70f884211",
-      "packages/mcp/src": "c5db4a300b0d6db3a32b30c04414c2ba6027349fb74630beca322327e0dee122"
+      "packages/mcp/src": "cc30b0046e9f8f6696d602b0a17a767128f43bdb73e9bc4ff5589b2056808825"
     },
     "supports": {
       "brief": true,
@@ -18,13 +18,17 @@
         "execution",
         "maintenance"
       ]
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 6695,
+      "packages/cli/llms.txt": 6096
     }
   },
   "method": {
     "sizes": "exact characters and UTF-8 bytes of the MCP tools/list result and of each tool result's text content and structured content, from the official SDK client over an in-memory transport",
     "tokens": "approxTokens = ceil(chars / 4); an estimate, no tokenizer, not provider telemetry",
     "world": "packages/mcp/test/harness.ts of the measured tree: a real Git repository and a synthetic GitHub in-process",
-    "script": "286ec9ab725943c3f98daac0287a26b00f922b7c08c6ad635c6d6ea17d0c2ad6"
+    "script": "1f27ce205a47b05335d0f24fcfc4870bf36fe469a5554ba1fae80bdb3d3d3505"
   },
   "discovery": [
     {
@@ -34,7 +38,9 @@
       "tools": 13,
       "chars": 20254,
       "bytes": 20254,
-      "approxTokens": 5064
+      "approxTokens": 5064,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2108
     },
     {
       "profiles": "read-only",
@@ -43,7 +49,9 @@
       "tools": 4,
       "chars": 6442,
       "bytes": 6442,
-      "approxTokens": 1611
+      "approxTokens": 1611,
+      "instructionsChars": 451,
+      "capabilitiesChars": 1897
     },
     {
       "profiles": "read-only",
@@ -52,7 +60,9 @@
       "tools": 12,
       "chars": 19163,
       "bytes": 19163,
-      "approxTokens": 4791
+      "approxTokens": 4791,
+      "instructionsChars": 522,
+      "capabilitiesChars": 2230
     },
     {
       "profiles": "read-only",
@@ -61,7 +71,9 @@
       "tools": 8,
       "chars": 13012,
       "bytes": 13012,
-      "approxTokens": 3253
+      "approxTokens": 3253,
+      "instructionsChars": 342,
+      "capabilitiesChars": 2058
     },
     {
       "profiles": "read-only",
@@ -70,7 +82,9 @@
       "tools": 3,
       "chars": 4269,
       "bytes": 4269,
-      "approxTokens": 1068
+      "approxTokens": 1068,
+      "instructionsChars": 489,
+      "capabilitiesChars": 1856
     },
     {
       "profiles": "read-only",
@@ -79,7 +93,9 @@
       "tools": 6,
       "chars": 8744,
       "bytes": 8744,
-      "approxTokens": 2186
+      "approxTokens": 2186,
+      "instructionsChars": 458,
+      "capabilitiesChars": 1981
     },
     {
       "profiles": "read-only",
@@ -88,7 +104,9 @@
       "tools": 13,
       "chars": 12207,
       "bytes": 12207,
-      "approxTokens": 3052
+      "approxTokens": 3052,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2108
     },
     {
       "profiles": "read-only",
@@ -97,7 +115,9 @@
       "tools": 4,
       "chars": 4445,
       "bytes": 4445,
-      "approxTokens": 1112
+      "approxTokens": 1112,
+      "instructionsChars": 451,
+      "capabilitiesChars": 1897
     },
     {
       "profiles": "read-only",
@@ -106,7 +126,9 @@
       "tools": 12,
       "chars": 11617,
       "bytes": 11617,
-      "approxTokens": 2905
+      "approxTokens": 2905,
+      "instructionsChars": 522,
+      "capabilitiesChars": 2230
     },
     {
       "profiles": "read-only",
@@ -115,7 +137,9 @@
       "tools": 8,
       "chars": 8129,
       "bytes": 8129,
-      "approxTokens": 2033
+      "approxTokens": 2033,
+      "instructionsChars": 342,
+      "capabilitiesChars": 2058
     },
     {
       "profiles": "read-only",
@@ -124,7 +148,9 @@
       "tools": 3,
       "chars": 2557,
       "bytes": 2557,
-      "approxTokens": 640
+      "approxTokens": 640,
+      "instructionsChars": 489,
+      "capabilitiesChars": 1856
     },
     {
       "profiles": "read-only",
@@ -133,7 +159,9 @@
       "tools": 6,
       "chars": 4864,
       "bytes": 4864,
-      "approxTokens": 1216
+      "approxTokens": 1216,
+      "instructionsChars": 458,
+      "capabilitiesChars": 1981
     },
     {
       "profiles": "read-only+reviewer",
@@ -142,7 +170,9 @@
       "tools": 14,
       "chars": 21938,
       "bytes": 21938,
-      "approxTokens": 5485
+      "approxTokens": 5485,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2204
     },
     {
       "profiles": "read-only+reviewer",
@@ -151,7 +181,9 @@
       "tools": 4,
       "chars": 6442,
       "bytes": 6442,
-      "approxTokens": 1611
+      "approxTokens": 1611,
+      "instructionsChars": 451,
+      "capabilitiesChars": 1953
     },
     {
       "profiles": "read-only+reviewer",
@@ -160,7 +192,9 @@
       "tools": 12,
       "chars": 19163,
       "bytes": 19163,
-      "approxTokens": 4791
+      "approxTokens": 4791,
+      "instructionsChars": 522,
+      "capabilitiesChars": 2286
     },
     {
       "profiles": "read-only+reviewer",
@@ -169,7 +203,9 @@
       "tools": 9,
       "chars": 14696,
       "bytes": 14696,
-      "approxTokens": 3674
+      "approxTokens": 3674,
+      "instructionsChars": 342,
+      "capabilitiesChars": 2154
     },
     {
       "profiles": "read-only+reviewer",
@@ -178,7 +214,9 @@
       "tools": 3,
       "chars": 4269,
       "bytes": 4269,
-      "approxTokens": 1068
+      "approxTokens": 1068,
+      "instructionsChars": 489,
+      "capabilitiesChars": 1912
     },
     {
       "profiles": "read-only+reviewer",
@@ -187,7 +225,9 @@
       "tools": 6,
       "chars": 8744,
       "bytes": 8744,
-      "approxTokens": 2186
+      "approxTokens": 2186,
+      "instructionsChars": 458,
+      "capabilitiesChars": 2037
     },
     {
       "profiles": "read-only+reviewer",
@@ -196,7 +236,9 @@
       "tools": 14,
       "chars": 13392,
       "bytes": 13392,
-      "approxTokens": 3348
+      "approxTokens": 3348,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2204
     },
     {
       "profiles": "read-only+reviewer",
@@ -205,7 +247,9 @@
       "tools": 4,
       "chars": 4445,
       "bytes": 4445,
-      "approxTokens": 1112
+      "approxTokens": 1112,
+      "instructionsChars": 451,
+      "capabilitiesChars": 1953
     },
     {
       "profiles": "read-only+reviewer",
@@ -214,7 +258,9 @@
       "tools": 12,
       "chars": 11617,
       "bytes": 11617,
-      "approxTokens": 2905
+      "approxTokens": 2905,
+      "instructionsChars": 522,
+      "capabilitiesChars": 2286
     },
     {
       "profiles": "read-only+reviewer",
@@ -223,7 +269,9 @@
       "tools": 9,
       "chars": 9314,
       "bytes": 9314,
-      "approxTokens": 2329
+      "approxTokens": 2329,
+      "instructionsChars": 342,
+      "capabilitiesChars": 2154
     },
     {
       "profiles": "read-only+reviewer",
@@ -232,7 +280,9 @@
       "tools": 3,
       "chars": 2557,
       "bytes": 2557,
-      "approxTokens": 640
+      "approxTokens": 640,
+      "instructionsChars": 489,
+      "capabilitiesChars": 1912
     },
     {
       "profiles": "read-only+reviewer",
@@ -241,7 +291,9 @@
       "tools": 6,
       "chars": 4864,
       "bytes": 4864,
-      "approxTokens": 1216
+      "approxTokens": 1216,
+      "instructionsChars": 458,
+      "capabilitiesChars": 2037
     },
     {
       "profiles": "executor+publisher",
@@ -250,7 +302,9 @@
       "tools": 21,
       "chars": 33824,
       "bytes": 33824,
-      "approxTokens": 8456
+      "approxTokens": 8456,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2625
     },
     {
       "profiles": "executor+publisher",
@@ -259,7 +313,9 @@
       "tools": 4,
       "chars": 6442,
       "bytes": 6442,
-      "approxTokens": 1611
+      "approxTokens": 1611,
+      "instructionsChars": 451,
+      "capabilitiesChars": 2097
     },
     {
       "profiles": "executor+publisher",
@@ -268,7 +324,9 @@
       "tools": 12,
       "chars": 19163,
       "bytes": 19163,
-      "approxTokens": 4791
+      "approxTokens": 4791,
+      "instructionsChars": 522,
+      "capabilitiesChars": 2430
     },
     {
       "profiles": "executor+publisher",
@@ -277,7 +335,9 @@
       "tools": 8,
       "chars": 13012,
       "bytes": 13012,
-      "approxTokens": 3253
+      "approxTokens": 3253,
+      "instructionsChars": 342,
+      "capabilitiesChars": 2258
     },
     {
       "profiles": "executor+publisher",
@@ -286,7 +346,9 @@
       "tools": 8,
       "chars": 12113,
       "bytes": 12113,
-      "approxTokens": 3029
+      "approxTokens": 3029,
+      "instructionsChars": 489,
+      "capabilitiesChars": 2254
     },
     {
       "profiles": "executor+publisher",
@@ -295,7 +357,9 @@
       "tools": 8,
       "chars": 12084,
       "bytes": 12084,
-      "approxTokens": 3021
+      "approxTokens": 3021,
+      "instructionsChars": 458,
+      "capabilitiesChars": 2259
     },
     {
       "profiles": "executor+publisher",
@@ -304,7 +368,9 @@
       "tools": 21,
       "chars": 21823,
       "bytes": 21823,
-      "approxTokens": 5456
+      "approxTokens": 5456,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2625
     },
     {
       "profiles": "executor+publisher",
@@ -313,7 +379,9 @@
       "tools": 4,
       "chars": 4445,
       "bytes": 4445,
-      "approxTokens": 1112
+      "approxTokens": 1112,
+      "instructionsChars": 451,
+      "capabilitiesChars": 2097
     },
     {
       "profiles": "executor+publisher",
@@ -322,7 +390,9 @@
       "tools": 12,
       "chars": 11617,
       "bytes": 11617,
-      "approxTokens": 2905
+      "approxTokens": 2905,
+      "instructionsChars": 522,
+      "capabilitiesChars": 2430
     },
     {
       "profiles": "executor+publisher",
@@ -331,7 +401,9 @@
       "tools": 8,
       "chars": 8129,
       "bytes": 8129,
-      "approxTokens": 2033
+      "approxTokens": 2033,
+      "instructionsChars": 342,
+      "capabilitiesChars": 2258
     },
     {
       "profiles": "executor+publisher",
@@ -340,7 +412,9 @@
       "tools": 8,
       "chars": 7945,
       "bytes": 7945,
-      "approxTokens": 1987
+      "approxTokens": 1987,
+      "instructionsChars": 489,
+      "capabilitiesChars": 2254
     },
     {
       "profiles": "executor+publisher",
@@ -349,7 +423,9 @@
       "tools": 8,
       "chars": 7220,
       "bytes": 7220,
-      "approxTokens": 1805
+      "approxTokens": 1805,
+      "instructionsChars": 458,
+      "capabilitiesChars": 2259
     }
   ],
   "resume": [

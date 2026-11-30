@@ -45,6 +45,48 @@ describe("comforge-mcp over stdio", () => {
     await client.close();
   });
 
+  test("--toolset lists one task kind's tools within the launch profiles, with its own instructions", async () => {
+    world = createWorld();
+    const client = await launch([
+      "--repository",
+      world.primary,
+      "--profile",
+      "executor",
+      "--profile",
+      "publisher",
+      "--toolset",
+      "execution",
+      "--no-knowledge",
+    ]);
+    const tools = (await client.listTools()).tools.map((t) => t.name).sort();
+    expect(tools).toEqual([
+      "comforge_capabilities",
+      "comforge_context",
+      "comforge_deliver",
+      "comforge_issue",
+      "comforge_recover",
+      "comforge_revise",
+      "comforge_start",
+      "comforge_verify",
+    ]);
+    expect(client.getInstructions()).toContain("Repositories: widgets.");
+    await client.close();
+    // The same set under the default read-only profile: no executing or writing tool appears.
+    const readOnly = await launch([
+      "--repository",
+      world.primary,
+      "--toolset",
+      "execution",
+      "--no-knowledge",
+    ]);
+    expect((await readOnly.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      "comforge_capabilities",
+      "comforge_context",
+      "comforge_issue",
+    ]);
+    await readOnly.close();
+  });
+
   test("profiles chosen at launch widen discovery; unknown options refuse to start", async () => {
     world = createWorld();
     const client = await launch(["--repository", world.primary, "--profile", "executor"]);
@@ -58,5 +100,11 @@ describe("comforge-mcp over stdio", () => {
     });
     expect(bad.exitCode).toBe(2);
     expect(bad.stderr.toString()).toContain("unknown profile");
+    const badSet = Bun.spawnSync([process.execPath, BIN, "--toolset", "everything"], {
+      env: world.env,
+      cwd: world.primary,
+    });
+    expect(badSet.exitCode).toBe(2);
+    expect(badSet.stderr.toString()).toContain("unknown toolset");
   });
 });

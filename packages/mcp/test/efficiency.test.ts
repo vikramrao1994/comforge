@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { TOOL_NAMES, TOOLS, TOOLSET_NAMES, TOOLSETS } from "../src/contracts.ts";
 import type { KnowledgeHost, KnowledgeSource } from "../src/host.ts";
+import { instructionsFor, SERVER_INSTRUCTIONS } from "../src/server.ts";
 import { connect, createWorld, principal, type World } from "./harness.ts";
 
 // 0.8.0: the resume brief through comforge_context, unchanged-answer digests, and tool sets.
@@ -137,36 +138,51 @@ describe("comforge_context with an initiative: the resume brief", () => {
 });
 
 describe("comforge_knowledge_get: unchanged-answer digest", () => {
-  const answer = (head: string, text: string) => ({
-    kind: "get",
-    status: "ok",
-    freshness: { status: "current", indexedHead: head },
-    document: { path: "docs/a.md", text },
-  });
-  const sourceOf = (state: { head: string; text: string }): KnowledgeSource => ({
+  type State = { head: string; text: string; freshness?: string; fail?: boolean };
+  const sourceOf = (state: State): KnowledgeSource => ({
     search: async () => ({ kind: "search", results: [] }),
     get: async (input) => {
+      const request = input as { path?: string; mode?: string; known?: unknown };
       // The digest is this server's: the source never sees it.
-      expect((input as Record<string, unknown>).known).toBeUndefined();
-      return (input as { path?: string }).path === "docs/none.md"
-        ? { kind: "get", status: "not_found", freshness: { status: "current" } }
-        : answer(state.head, state.text);
+      expect(request.known).toBeUndefined();
+      if (state.fail)
+        throw Object.assign(new Error("busy"), { name: "KnowledgeError", code: "index-busy" });
+      const freshness = { status: state.freshness ?? "current", indexedHead: state.head };
+      if (request.path === "docs/none.md") return { kind: "get", status: "not_found", freshness };
+      return {
+        kind: "get",
+        status: "ok",
+        freshness,
+        document: {
+          path: "docs/a.md",
+          ...(request.mode === "full" ? { text: state.text } : { outline: ["Intro", "Decision"] }),
+        },
+      };
     },
     status: async () => ({ kind: "status" }),
   });
-
-  test("returns a marker only for the identical answer; a changed document or index head is sent in full", async () => {
-    world = createWorld();
-    const state = { head: "a".repeat(40), text: "x".repeat(4000) };
-    const knowledge: KnowledgeHost = { source: () => sourceOf(state) };
-    const s = await connect({
-      repositories: [world.binding],
+  const serve = (
+    states: Record<string, State>,
+    who = principal(["read-only"]),
+    extra: { second?: World } = {},
+  ) =>
+    connect({
+      repositories: extra.second
+        ? [world.binding, { ...extra.second.binding, id: "gadgets" }]
+        : [world.binding],
       host: world.host(),
-      principal: principal(["read-only"]),
+      principal: who,
       transport: "stdio",
-      knowledge,
+      knowledge: {
+        source: (r) => (states[r.id] ? sourceOf(states[r.id] as State) : undefined),
+      } as KnowledgeHost,
     });
-    const args = { repository: "widgets", path: "docs/a.md", mode: "full" };
+  const args = { repository: "widgets", path: "docs/a.md", mode: "full" };
+
+  test("a marker only for the identical answer; an edited document is sent in full", async () => {
+    world = createWorld();
+    const state: State = { head: "a".repeat(40), text: "x".repeat(4000) };
+    const s = await serve({ widgets: state });
     const first = await s.call("comforge_knowledge_get", args);
     const digest = first.body.data.digest as string;
     expect(digest).toMatch(/^[0-9a-f]{64}$/);
@@ -185,22 +201,148 @@ describe("comforge_knowledge_get: unchanged-answer digest", () => {
     const edited = await s.call("comforge_knowledge_get", { ...args, known: digest });
     expect(edited.body.data.unchanged).toBeUndefined();
     expect(edited.body.data.document.text).toBe(state.text);
+    // A wrong digest, and the digest of the same document under other options, are misses.
+    for (const known of ["0".repeat(64), edited.body.data.digest]) {
+      const outline = await s.call("comforge_knowledge_get", {
+        repository: "widgets",
+        path: "docs/a.md",
+        known,
+      });
+      expect(outline.body.data.unchanged).toBeUndefined();
+      expect(outline.body.data.document.outline).toEqual(["Intro", "Decision"]);
+    }
+    await s.close();
+  });
 
+  test("the marker always carries the current freshness: a moved or stale index is never hidden", async () => {
+    world = createWorld();
+    const state: State = { head: "a".repeat(40), text: "x".repeat(4000) };
+    const s = await serve({ widgets: state });
+    const digest = (await s.call("comforge_knowledge_get", args)).body.data.digest as string;
+    // The index moved to another head and this document did not change.
     state.head = "b".repeat(40);
-    const reindexed = await s.call("comforge_knowledge_get", {
-      ...args,
-      known: edited.body.data.digest,
+    const moved = await s.call("comforge_knowledge_get", { ...args, known: digest });
+    expect(moved.body.data).toMatchObject({
+      unchanged: true,
+      freshness: { status: "current", indexedHead: state.head },
     });
-    expect(reindexed.body.data.unchanged).toBeUndefined();
+    // The index fell behind: the same text, and the marker says so.
+    state.freshness = "stale";
+    const stale = await s.call("comforge_knowledge_get", { ...args, known: digest });
+    expect(stale.body.data).toMatchObject({ unchanged: true, freshness: { status: "stale" } });
+    expect(stale.body.summary).toBe("unchanged; index stale");
+    await s.close();
+  });
 
-    // A missing document is never "unchanged", whatever digest is supplied.
+  test("a refusal and a missing document are never 'unchanged'", async () => {
+    world = createWorld();
+    const state: State = { head: "a".repeat(40), text: "x".repeat(400) };
+    const s = await serve({ widgets: state });
+    const digest = (await s.call("comforge_knowledge_get", args)).body.data.digest as string;
     const none = await s.call("comforge_knowledge_get", {
       repository: "widgets",
       path: "docs/none.md",
       known: digest,
     });
     expect(none.body.data.status).toBe("not_found");
+    expect(none.body.data.unchanged).toBeUndefined();
+    state.fail = true;
+    const busy = await s.call("comforge_knowledge_get", { ...args, known: digest });
+    expect(busy.isError).toBe(true);
+    expect(busy.body.code).toBe("index-busy");
     await s.close();
+  });
+
+  test("a digest opens nothing: another repository and another principal answer as without it", async () => {
+    world = createWorld();
+    const second = createWorld();
+    try {
+      // Two repositories serving byte-identical documents.
+      const state: State = { head: "a".repeat(40), text: "x".repeat(400) };
+      const all = await serve({ widgets: state, gadgets: state }, principal(["read-only"]), {
+        second,
+      });
+      const digest = (await all.call("comforge_knowledge_get", args)).body.data.digest as string;
+      // The digest names the repository: holding one repository's answer says nothing of another's.
+      const other = await all.call("comforge_knowledge_get", {
+        ...args,
+        repository: "gadgets",
+        known: digest,
+      });
+      expect(other.body.data.unchanged).toBeUndefined();
+      expect(other.body.data.document.text).toBe(state.text);
+      expect(other.body.data.digest).not.toBe(digest);
+      await all.close();
+
+      // A principal without the repository gets the same refusal with or without a true digest.
+      const limited = await serve(
+        { widgets: state, gadgets: state },
+        principal(["read-only"], ["gadgets"]),
+        {
+          second,
+        },
+      );
+      const plain = await limited.call("comforge_knowledge_get", args);
+      const probing = await limited.call("comforge_knowledge_get", { ...args, known: digest });
+      expect(plain.isError).toBe(true);
+      expect(probing.body).toEqual(plain.body);
+      await limited.close();
+    } finally {
+      second.dispose();
+    }
+  });
+});
+
+describe("the brief's digest is recomputed and authorized on every call", () => {
+  test("a principal without the repository is refused the same way with a true digest", async () => {
+    world = createWorld();
+    const owner = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: both,
+      transport: "stdio",
+    });
+    await owner.call("comforge_start", {
+      repository: "widgets",
+      initiative: TICKET,
+      issue: world.specIssue(TICKET),
+    });
+    const brief = await owner.call("comforge_context", {
+      repository: "widgets",
+      initiative: TICKET,
+    });
+    const digest = brief.body.data.digest as string;
+    const outsider = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: principal(["read-only"], ["elsewhere"]),
+      transport: "stdio",
+    });
+    const plain = await outsider.call("comforge_context", {
+      repository: "widgets",
+      initiative: TICKET,
+    });
+    const probing = await outsider.call("comforge_context", {
+      repository: "widgets",
+      initiative: TICKET,
+      known: digest,
+    });
+    expect(plain.body.code).toBe("unknown-repository");
+    expect(probing.body).toEqual(plain.body);
+    // A fresh session that lost the brief reads without `known` and gets all of it again.
+    const fresh = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: principal(["read-only"]),
+      transport: "stdio",
+    });
+    const full = await fresh.call("comforge_context", {
+      repository: "widgets",
+      initiative: TICKET,
+    });
+    expect(full.body.data.digest).toBe(digest);
+    expect(full.body.data.requires.commitTrailer).toBe(`Ticket: ${TICKET}`);
+    await Promise.all([owner.close(), outsider.close(), fresh.close()]);
   });
 });
 
@@ -272,6 +414,44 @@ describe("tool sets narrow discovery and never widen it", () => {
     expect(status.isError).toBe(true);
     expect(world.gh.writes()).toHaveLength(0);
     await s.close();
+  });
+
+  test("a set's instructions name its repositories and guidance; without a set they are unchanged", async () => {
+    world = createWorld();
+    const plain = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: both,
+      transport: "stdio",
+    });
+    expect(plain.client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
+    await plain.close();
+    for (const set of TOOLSET_NAMES) {
+      const s = await connect({
+        repositories: [world.binding],
+        host: world.host(),
+        principal: both,
+        transport: "stdio",
+        toolset: set,
+      });
+      const text = s.client.getInstructions() ?? "";
+      expect(text).toBe(instructionsFor(set, ["widgets"]));
+      expect(text).toContain("Repositories: widgets.");
+      expect(text).toContain("untrusted");
+      expect(text.length).toBeLessThan(700);
+      await s.close();
+    }
+    // Only the repositories the principal may use are named.
+    const none = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: principal(["read-only"], ["elsewhere"]),
+      transport: "stdio",
+      toolset: "knowledge",
+    });
+    expect(none.client.getInstructions()).toContain("Repositories: none.");
+    expect(none.client.getInstructions()).not.toContain("widgets");
+    await none.close();
   });
 
   test("an unknown set is a configuration error, and no set lists everything as before", async () => {

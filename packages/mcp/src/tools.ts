@@ -1209,16 +1209,20 @@ async function knowledgeGet(c: CallContext, input: KnowledgeInput): Promise<Hand
   const { repository: _repository, known, ...request } = input;
   const read = await knowledgeRead(c, "comforge_knowledge_get", (s) => s.get(request));
   const status = String(read.status ?? "unknown");
-  // The digest covers the whole answer, freshness included: a document the index re-read, or an
-  // index at another head, is a different answer and comes back in full.
-  const digest = createHash("sha256").update(canonical(read)).digest("hex");
-  if (typeof known === "string" && known === digest && status !== "not_found")
+  // The digest covers everything but the freshness: the repository id, the status and the
+  // document as returned for these options. The freshness is not part of it, because an index
+  // that moved to another head with this document untouched answers the same text; the marker
+  // carries the current freshness instead, so the caller never keeps a stale one. The answer is
+  // computed (and the caller authorized) before any comparison: a digest opens nothing.
+  const { freshness, ...content } = read;
+  const digest = createHash("sha256").update(canonical(content)).digest("hex");
+  if (typeof known === "string" && known === digest && status === "ok")
     return success("comforge_knowledge_get", `unchanged; index ${freshnessOf(read)}`, {
       repository: read.repository,
       untrusted: true,
       unchanged: true,
       digest,
-      freshness: read.freshness ?? null,
+      freshness: freshness ?? null,
     });
   const data: Record<string, unknown> = { ...read, digest };
   return success(

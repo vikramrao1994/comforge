@@ -12,13 +12,17 @@
       "brief": false,
       "knownDigest": false,
       "toolsets": []
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 5965,
+      "packages/cli/llms.txt": 5820
     }
   },
   "method": {
     "sizes": "exact characters and UTF-8 bytes of the MCP tools/list result and of each tool result's text content and structured content, from the official SDK client over an in-memory transport",
     "tokens": "approxTokens = ceil(chars / 4); an estimate, no tokenizer, not provider telemetry",
     "world": "packages/mcp/test/harness.ts of the measured tree: a real Git repository and a synthetic GitHub in-process",
-    "script": "286ec9ab725943c3f98daac0287a26b00f922b7c08c6ad635c6d6ea17d0c2ad6"
+    "script": "1f27ce205a47b05335d0f24fcfc4870bf36fe469a5554ba1fae80bdb3d3d3505"
   },
   "discovery": [
     {
@@ -28,7 +32,9 @@
       "tools": 13,
       "chars": 19773,
       "bytes": 19773,
-      "approxTokens": 4944
+      "approxTokens": 4944,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2108
     },
     {
       "profiles": "read-only",
@@ -37,7 +43,9 @@
       "tools": 13,
       "chars": 11726,
       "bytes": 11726,
-      "approxTokens": 2932
+      "approxTokens": 2932,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2108
     },
     {
       "profiles": "read-only+reviewer",
@@ -46,7 +54,9 @@
       "tools": 14,
       "chars": 21457,
       "bytes": 21457,
-      "approxTokens": 5365
+      "approxTokens": 5365,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2204
     },
     {
       "profiles": "read-only+reviewer",
@@ -55,7 +65,9 @@
       "tools": 14,
       "chars": 12911,
       "bytes": 12911,
-      "approxTokens": 3228
+      "approxTokens": 3228,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2204
     },
     {
       "profiles": "executor+publisher",
@@ -64,7 +76,9 @@
       "tools": 21,
       "chars": 33343,
       "bytes": 33343,
-      "approxTokens": 8336
+      "approxTokens": 8336,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2625
     },
     {
       "profiles": "executor+publisher",
@@ -73,7 +87,9 @@
       "tools": 21,
       "chars": 21342,
       "bytes": 21342,
-      "approxTokens": 5336
+      "approxTokens": 5336,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2625
     }
   ],
   "resume": [

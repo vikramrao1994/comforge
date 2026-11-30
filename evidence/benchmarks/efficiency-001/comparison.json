@@ -11,6 +11,10 @@
       "brief": false,
       "knownDigest": false,
       "toolsets": []
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 5965,
+      "packages/cli/llms.txt": 5820
     }
   },
   "candidate": {
@@ -18,7 +22,7 @@
     "mcp": "0.7.2",
     "source": {
       "packages/cli/src": "f9b7736562ea791da058911b7c777ffa066383e465be07ee3148fda70f884211",
-      "packages/mcp/src": "c5db4a300b0d6db3a32b30c04414c2ba6027349fb74630beca322327e0dee122"
+      "packages/mcp/src": "cc30b0046e9f8f6696d602b0a17a767128f43bdb73e9bc4ff5589b2056808825"
     },
     "supports": {
       "brief": true,
@@ -30,9 +34,13 @@
         "execution",
         "maintenance"
       ]
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 6695,
+      "packages/cli/llms.txt": 6096
     }
   },
-  "measureScript": "286ec9ab725943c3f98daac0287a26b00f922b7c08c6ad635c6d6ea17d0c2ad6",
+  "measureScript": "1f27ce205a47b05335d0f24fcfc4870bf36fe469a5554ba1fae80bdb3d3d3505",
   "labels": {
     "scope": "single components on scripted offline workloads; not an agent, a session or an end-to-end saving",
     "chars": "exact characters of what the tool returns",
@@ -545,6 +553,102 @@
       "reductionPercent": 66.2
     }
   ],
+  "sessionStart": [
+    {
+      "entryPoint": "read-only knowledge",
+      "profiles": "read-only",
+      "toolset": "knowledge",
+      "baseline": {
+        "catalog": 11726,
+        "instructions": 191,
+        "capabilitiesCall": 2108,
+        "total": 14025,
+        "calls": 1
+      },
+      "candidateWithToolset": {
+        "catalog": 4445,
+        "instructions": 451,
+        "capabilitiesCall": 0,
+        "total": 4896,
+        "calls": 0
+      },
+      "candidateWithoutToolset": {
+        "total": 14506,
+        "calls": 1
+      },
+      "reductionPercent": 65.1,
+      "withMcpQuickstart": {
+        "baseline": 19990,
+        "candidate": 11591
+      }
+    },
+    {
+      "entryPoint": "investigation and review",
+      "profiles": "read-only+reviewer",
+      "toolset": "review",
+      "baseline": {
+        "catalog": 12911,
+        "instructions": 191,
+        "capabilitiesCall": 2204,
+        "total": 15306,
+        "calls": 1
+      },
+      "candidateWithToolset": {
+        "catalog": 9314,
+        "instructions": 342,
+        "capabilitiesCall": 0,
+        "total": 9656,
+        "calls": 0
+      },
+      "candidateWithoutToolset": {
+        "total": 15787,
+        "calls": 1
+      },
+      "reductionPercent": 36.9,
+      "withMcpQuickstart": {
+        "baseline": 21271,
+        "candidate": 16351
+      }
+    },
+    {
+      "entryPoint": "execution and publication",
+      "profiles": "executor+publisher",
+      "toolset": "execution",
+      "baseline": {
+        "catalog": 21342,
+        "instructions": 191,
+        "capabilitiesCall": 2625,
+        "total": 24158,
+        "calls": 1
+      },
+      "candidateWithToolset": {
+        "catalog": 7945,
+        "instructions": 489,
+        "capabilitiesCall": 0,
+        "total": 8434,
+        "calls": 0
+      },
+      "candidateWithoutToolset": {
+        "total": 24639,
+        "calls": 1
+      },
+      "reductionPercent": 65.1,
+      "withMcpQuickstart": {
+        "baseline": 30123,
+        "candidate": 15129
+      }
+    }
+  ],
+  "quickstartChars": {
+    "baseline": {
+      "packages/mcp/llms.txt": 5965,
+      "packages/cli/llms.txt": 5820
+    },
+    "candidate": {
+      "packages/mcp/llms.txt": 6695,
+      "packages/cli/llms.txt": 6096
+    }
+  },
   "resume": [
     {
       "textContent": "full",

@@ -519,6 +519,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
 | `createHttpHandler` | function | — |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
+| `instructionsFor` | function | The instructions for a server with a tool set: its guidance and the repository ids the principal may name. |
 | `permitted` | function | — |
 | `registerComforgeTools` | function | Composition (0.4.0): registers the native comforge tools onto an existing McpServer, next to an application's own tools, with the same schemas, handlers, pro… |
 | `serveStdio` | function | — |

@@ -121,12 +121,16 @@ async function discovery() {
             ...(toolset ? { toolset } : {}),
           });
           const list = await s.client.listTools();
+          const capabilities = await s.call("comforge_capabilities", {});
           rows.push({
             profiles: profiles.join("+"),
             compactDiscovery: compact,
             toolset,
             tools: list.tools.length,
             ...size(JSON.stringify(list)),
+            // What the server tells the client at initialization, and its discovery call.
+            instructionsChars: (s.client.getInstructions() ?? "").length,
+            capabilitiesChars: capabilities.text.length,
           });
           await s.close();
         }
@@ -457,6 +461,13 @@ const result = {
       "packages/mcp/src": sourceDigest(path.join(root, "packages/mcp/src")),
     },
     supports: { brief: supportsBrief, knownDigest: supportsKnown, toolsets: TOOLSET_NAMES },
+    // The quickstarts a client may load as instructions: a fixed cost per call when it does.
+    quickstartChars: {
+      "packages/mcp/llms.txt": readFileSync(path.join(root, "packages/mcp/llms.txt"), "utf8")
+        .length,
+      "packages/cli/llms.txt": readFileSync(path.join(root, "packages/cli/llms.txt"), "utf8")
+        .length,
+    },
   },
   method: {
     sizes:

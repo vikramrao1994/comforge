@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "A server started with a tool set sends that set's guidance and the principal's repository ids as its initialization instructions (instructionsFor), so no discovery call is needed first. The comforge_knowledge_get digest no longer covers the freshness: an unchanged document at a moved index head returns the marker with the current freshness.",
+  "breaking": null,
+  "covers": []
+}

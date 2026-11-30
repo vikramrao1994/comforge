@@ -98,6 +98,22 @@ the same profiles and text mode.
 text on every call. The investigation set barely helps a read-only principal, because it is
 nearly all of that principal's tools.
 
+### Session start per entry point
+
+What a client reads before its first useful call: the compact tool listing, the server's
+initialization instructions, and the `comforge_capabilities` call the general instructions ask
+for. A tool set's instructions name the repositories, so that call is optional there.
+
+| Entry point | Baseline | Candidate with its tool set | Change | Candidate without a set |
+|---|---|---|---|---|
+| Read-only knowledge (`read-only`, `knowledge`) | 14,025 and 1 call | 4,896 and 0 calls | −65.1% | 14,506 |
+| Investigation and review (`read-only` + `reviewer`, `review`) | 15,306 and 1 call | 9,656 and 0 calls | −36.9% | 15,787 |
+| Execution and publication (`executor` + `publisher`, `execution`) | 24,158 and 1 call | 8,434 and 0 calls | −65.1% | 24,639 |
+
+A set's instructions are 342–489 characters against 191 for the general text. A client that also
+loads `packages/mcp/llms.txt` as instructions adds its whole length to either side (5,965
+baseline, 6,695 candidate).
+
 ### Resuming a half-finished initiative
 
 A checkout with one commit lacking the trailer and one uncommitted file; the end state is a
@@ -128,6 +144,60 @@ refusals it replaces. A scripted caller is not an agent, and an agent may take n
 The brief and status are not the same information: the brief adds head freshness, blockers and
 literals, and leaves the history out.
 
+### Real scale: 1,228 documents, 26,081 sections
+
+[`scale.ts`](../../benchmarks/experiments/efficiency-001/scale.ts) generates a public synthetic
+corpus of the size the index was built for (11.2 MB of Markdown; the counts above are the
+index's own), indexes it with each tree's own lexical index and reads it through each tree's
+server. Both trees return the same documents in the same order for all 12 searches and the same
+text for all 24 reads (`parity` in the evidence).
+
+| Workload | Baseline | Candidate | Change |
+|---|---|---|---|
+| Index build on first use | 1.1 s, 27.1 MB index, about 110 MB memory | the same | none |
+| 12 searches | 134,408 chars | 134,408 chars | none |
+| 24 first reads (6 documents; outline, sections, full, full at 40,000 bytes) | 364,719 | **366,543** | **+1,824** (76 per read) |
+| The same 24 reads again, nothing changed | 364,719 | 11,808 with `known` (24 hits) | −96.8% |
+| The same 24 reads after one document was edited and one added | 364,753 | 71,620 with `known` (20 hits, 4 misses) | −80.4% |
+| Reading one document in full again after losing it | 23,244 | 23,244 | none |
+| Latency of 24 reads | 3.2 s | 3.2 s with or without `known` | none |
+
+**Break-even.** The digest costs 76 characters per read. One avoided re-read of an average answer
+(15,273 characters) repays about 200 reads. A caller that never re-reads, or that lost the text
+and must read in full again, only pays.
+
+**`known` does not reduce latency or server work.** The answer is computed and authorized in
+full before the digests are compared.
+
+Initiatives, 30 of them, one with 25 validations:
+
+| Workload | Baseline | Candidate |
+|---|---|---|
+| List all, page size 10 | 3 calls, 4,151 chars | the same |
+| List all, page size 50 | 1 call, 3,783 chars | the same |
+| Where five initiatives stand | 5 status reads, 4,526 chars, about 1 ms | 5 briefs, **6,082 chars, about 230 ms** |
+| The same five again, unchanged | 4,526 | 1,300 with `known` |
+| One initiative's 25 validations | 3 pages, 6,836 chars | the same |
+
+**The brief is slower and larger than a status read:** about 46 ms each against under 1 ms,
+because it runs four local Git commands to check the checkout. Use it when the checkout's state
+matters, and `comforge_status` otherwise.
+
+### Digest reuse: the rules and what was tested
+
+- The server authorizes the caller and computes the current answer first. A principal without
+  the repository gets the same refusal with or without a true digest.
+- A knowledge digest covers the repository id, the status and the document as returned for those
+  options. It does not cover the freshness: when the index moved to another head and the
+  document did not change, the marker comes back with the **current** freshness, including a
+  stale one.
+- A different repository, different options, an edited document, a missing document, a refusal
+  and a wrong digest are all misses or refusals, never "unchanged".
+- **A digest is not the content.** Send `known` only while the full answer is still in context.
+  After a new session or a compacted context, read without it. This is an instruction to the
+  agent in the tool set's own initialization text and the quickstart; nothing can enforce it,
+  and nothing here shows that response de-duplication saves model context in a live session.
+
 ### Representations, measured and not adopted
 
 For a list of 40 initiatives (4,575 characters as minified JSON, the current form):
@@ -144,8 +214,9 @@ For a list of 40 initiatives (4,575 characters as minified JSON, the current for
 - The first brief is 34% larger than a status read.
 - Every `comforge_knowledge_get` answer is 76 characters larger (the `digest` field), a net loss
   for a caller that never passes `known`.
-- The quickstarts grew: `packages/mcp/llms.txt` by 441 characters and `packages/cli/llms.txt`
+- The quickstarts grew: `packages/mcp/llms.txt` by 730 characters and `packages/cli/llms.txt`
   by 276.
+- The brief takes about 46 ms against under 1 ms for a status read.
 - `known` only helps when the model passes the digest back; nothing makes it.
 - The cause of the CLI arm's outlier on the bug-fix task is still unattributed, and the cause of
   arm E's two handover failures is still undetermined. The brief removes the refusal rounds the
@@ -158,6 +229,17 @@ For a list of 40 initiatives (4,575 characters as minified JSON, the current for
   the listed surface.
 - **Batched mutations.** None. Each write keeps its own authorization and head check.
 - **Server-side caching, retrieval changes, new protocols.** None.
+
+## Status per review finding
+
+| Finding | Status | What exists | What does not |
+|---|---|---|---|
+| M1 efficient paths as the normal workflow | **PASS (offline)** | Tool-set table and three minimal entry points in the MCP quickstart; per-set initialization instructions naming the repositories; brief, status and evidence guidance; tests of the executable with `--toolset`, of profile and set intersection, of an unknown set and of the unchanged default; catalog and instructions measured together | No automatic tool selection exists or is claimed. Client-side lazy tool loading is not verified for any client. Consumer guidance follows adoption of a release |
+| M2 safe digest reuse | **PASS (offline)** | The rules above, each with a test; first-read cost, repeated-read saving and re-expansion cost measured | That an agent keeps the rule after compaction is not testable offline |
+| M3 real-scale offline evaluation | **PASS** | 1,228 documents and 26,081 sections, parity checked, sizes, calls, latency, index cost and break-even | Synthetic text, lexical retrieval only; no private corpus and no hybrid retrieval |
+| M4 release transition and full validation | **BLOCKED** | See the pull request for the exact-head results | The `@comforge/mcp` 0.7.2 release and its record are the owner's; the rebase and the release rehearsal wait for them |
+| M5 real-repository protocol | **outside this repository** | Tracked at the consumer boundary | Not run; nothing private is published here |
+| L1 lighter workflows, open diagnostics | **PARTIAL** | A set's instructions make the `comforge_capabilities` call optional. No lifecycle check was removed | The bug-fix outlier's commands and the cause of the two handover failures remain unknown: the compact runs recorded neither, and no new run was authorized |
 
 ## Acceptance
 
