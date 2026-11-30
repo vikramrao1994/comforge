@@ -13,7 +13,7 @@
  * answers, sanitized traces, records and the attempt ledger. Nothing here commits, pushes or
  * publishes anything.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   chmodSync,
@@ -21,6 +21,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -114,12 +115,17 @@ export function promptFor(
     .join("\n\n");
 }
 
-function knowledgeIndex(
+/**
+ * Builds a repository's index (and, for arm D, its vector snapshot) in a child process. It is
+ * asynchronous on purpose: the egress proxy that carries the child's embedding requests runs in
+ * this process, so a blocking spawn would starve the proxy and every request would time out.
+ */
+async function knowledgeIndex(
   repository: string,
   usageLog: string,
   vectors?: { out: string; seed: string | null; env: Record<string, string> },
-) {
-  const r = spawnSync(
+): Promise<{ documents: number | null; sections: number | null }> {
+  const child = spawn(
     "node",
     [
       path.join(EXPERIMENT_DIR, "index.mjs"),
@@ -132,16 +138,23 @@ function knowledgeIndex(
         : []),
     ],
     {
-      encoding: "utf8",
       env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...(vectors?.env ?? {}) },
-      timeout: 15 * 60_000,
+      stdio: ["ignore", "pipe", "pipe"],
     },
   );
-  if (r.status !== 0) throw new Error(`knowledge index failed: ${r.stderr.slice(0, 400)}`);
-  return JSON.parse(r.stdout.trim().split("\n").at(-1) as string) as {
-    documents: number | null;
-    sections: number | null;
-  };
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (d) => {
+    stdout += d;
+  });
+  child.stderr.on("data", (d) => {
+    stderr = `${stderr}${d}`.slice(-4000);
+  });
+  const timer = setTimeout(() => child.kill("SIGKILL"), 30 * 60_000);
+  const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+  clearTimeout(timer);
+  if (code !== 0) throw new Error(`knowledge index failed: ${stderr.slice(0, 400)}`);
+  return JSON.parse(stdout.trim().split("\n").at(-1) as string);
 }
 
 // ───────────────────────────── preflight: no model, no network ─────────────────────────────
@@ -167,7 +180,7 @@ export async function preflight(o: { planFile: string; source: string; out?: str
       const row: Record<string, unknown> = { task: task.id, prepared: summary(repo), boundary };
       if (install.length === 0) {
         const usage = path.join(root, "usage.jsonl");
-        row.index = knowledgeIndex(repo.dir, usage);
+        row.index = await knowledgeIndex(repo.dir, usage);
         const b = prepareArm({
           arm: "B",
           runRoot: root,
@@ -457,18 +470,24 @@ export async function live(o: LiveOptions) {
         if (snapshots.has(key)) continue;
         const file = path.join(out, "vectors", `${key}.sqlite`);
         if (!existsSync(file)) {
+          // Built under another name and renamed only when complete: a stage that stops while
+          // embedding never leaves a partial snapshot that a later launch would take as frozen.
+          const building = `${file}.building`;
+          for (const f of [building, `${building}-wal`, `${building}-shm`])
+            rmSync(f, { force: true });
           const root = mkdtempSync(path.join(tmpdir(), "repo001-vectors-"));
           try {
             const repo = prepareRepository(o.source, path.join(root, "repo"), prep);
             const used = embeddingUsed();
-            knowledgeIndex(repo.dir, path.join(out, "vectors", "usage.jsonl"), {
-              out: file,
+            await knowledgeIndex(repo.dir, path.join(out, "vectors", "usage.jsonl"), {
+              out: building,
               seed: o.vectorSeed ?? null,
               env: embedEnv(
                 a.embedding.maxCalls - used.calls,
                 a.embedding.maxInputTokens - used.tokens,
               ),
             });
+            renameSync(building, file);
           } finally {
             rmSync(root, { recursive: true, force: true });
           }
@@ -531,7 +550,7 @@ export async function live(o: LiveOptions) {
         });
         let index: unknown = null;
         if (run.arm === "C" || run.arm === "D")
-          index = knowledgeIndex(repo.dir, path.join(root, "host-usage.jsonl"));
+          index = await knowledgeIndex(repo.dir, path.join(root, "host-usage.jsonl"));
         if (run.arm === "D") {
           const used = embeddingUsed();
           (arm.mcpConfig.mcpServers.comforge as { env: Record<string, string> }).env = embedEnv(
