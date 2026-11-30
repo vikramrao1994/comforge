@@ -202,11 +202,13 @@ export function clientSettings(
 
 /** Claude Code's per-project state directory name for a working directory. */
 export const claudeProjectDir = (cwd: string) => {
-  // Claude Code names the directory after the resolved path: a run under /var/folders (a
-  // symlink to /private/var/folders on macOS) writes to the /private one, and the profile
-  // must allow exactly that one, or the session cannot compact its context.
+  // Claude Code names the directory after the resolved path (a run under /var/folders, a
+  // symlink to /private/var/folders on macOS, writes to the /private one) with every character
+  // other than a letter or digit replaced by "-" (the macOS temp root has "r_/" segments: the
+  // client's own folders read "r--"). The profile must allow exactly that name, or the session
+  // cannot write its transcript and cannot compact its context.
   const abs = path.resolve(cwd);
-  return (existsSync(abs) ? realpathSync(abs) : abs).replace(/[/.]/g, "-");
+  return (existsSync(abs) ? realpathSync(abs) : abs).replace(/[^a-zA-Z0-9]/g, "-");
 };
 
 /** Locations no session may read, whatever the arm. */
