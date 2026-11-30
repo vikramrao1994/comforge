@@ -300,6 +300,133 @@ export function compareScale(baseline: ScaleMeasurement, candidate: ScaleMeasure
 }
 const sumOf = (r: Sum) => ({ calls: r.calls, chars: r.chars, ms: r.ms });
 
+export const CLI_COMPARISON_SCHEMA = "comforge-efficiency-cli-comparison/v1";
+type CliTotals = {
+  invocations: number;
+  refusals: number;
+  stdoutChars: number;
+  stderrChars: number;
+  chars: number;
+};
+export interface CliMeasurement {
+  tree: { cli: string; supports: Record<string, boolean>; documentedOutputFlags: string };
+  method: { script: string };
+  sessionStart: (CliTotals & {
+    mode: string;
+    asksCapabilities: boolean;
+    quickstartChars: number;
+  })[];
+  resume: (CliTotals & { mode: string; route: string; endState: string; githubWrites: number })[];
+  reads: {
+    mode: string;
+    initiatives: number;
+    threeStatusReads: CliTotals;
+    threeBriefReads: CliTotals | "unsupported";
+    listAll: CliTotals;
+    listAllSummary: CliTotals;
+    twoRefusals: CliTotals & { codes: (string | null)[] };
+  }[];
+  processTime: Record<string, { medianMs: number; minMs: number } | string>;
+}
+
+/**
+ * The CLI comparison. Each tree is read in its own documented mode (what its quickstart tells
+ * an agent to pass) and in `--json --compact`, which both trees have: the first shows what an
+ * agent following the instructions reads, the second isolates the route from the encoding.
+ */
+export function compareCli(baseline: CliMeasurement, candidate: CliMeasurement) {
+  if (baseline.method.script !== candidate.method.script)
+    throw new Error("the two files were measured by different versions of cli.ts");
+  const pair = <T extends { mode: string }>(
+    b: T[],
+    c: T[],
+    mode: string,
+    same: (x: T, y: T) => boolean = () => true,
+  ) => {
+    const x = b.find((r) => r.mode === mode);
+    const y = c.find((r) => r.mode === mode && (x ? same(x, r) : true));
+    if (!x || !y) throw new Error(`no ${mode} run in both files`);
+    return [x, y] as const;
+  };
+  const ms = (m: CliMeasurement, k: string) => (m.processTime[k] as { medianMs: number }).medianMs;
+  const sessionStart = ["documented", "compact"].map((mode) => {
+    const [b, c] = pair(baseline.sessionStart, candidate.sessionStart, mode);
+    // Instructions and the first reads together: the quickstart is paid for when a client loads it.
+    const combined = (x: typeof b) => x.quickstartChars + x.chars;
+    return {
+      mode,
+      quickstartChars: { baseline: b.quickstartChars, candidate: c.quickstartChars },
+      invocations: { baseline: b.invocations, candidate: c.invocations },
+      responseChars: { baseline: b.chars, candidate: c.chars },
+      combinedChars: {
+        baseline: combined(b),
+        candidate: combined(c),
+        reductionPercent: pct(combined(b), combined(c)),
+      },
+    };
+  });
+  const resume = ["documented", "compact"].map((mode) => {
+    const [b, c] = pair(baseline.resume, candidate.resume, mode);
+    return {
+      mode,
+      sameEndState: b.endState === c.endState,
+      endState: c.endState,
+      route: { baseline: b.route, candidate: c.route },
+      invocations: { baseline: b.invocations, candidate: c.invocations },
+      refusals: { baseline: b.refusals, candidate: c.refusals },
+      chars: { baseline: b.chars, candidate: c.chars, reductionPercent: pct(b.chars, c.chars) },
+      githubWrites: { baseline: b.githubWrites, candidate: c.githubWrites },
+      // Process time the route costs at each tree's own measured median per invocation.
+      processMs: {
+        baseline: Math.round(b.invocations * ms(baseline, "status")),
+        candidate: Math.round(c.invocations * ms(candidate, "status")),
+      },
+    };
+  });
+  const reads = candidate.reads.map((c) => {
+    const b = baseline.reads.find((r) => r.mode === c.mode && r.initiatives === c.initiatives);
+    if (!b) throw new Error("no matching baseline reads");
+    const brief = c.threeBriefReads;
+    return {
+      mode: c.mode,
+      initiatives: c.initiatives,
+      threeReads: {
+        baselineStatus: b.threeStatusReads.chars,
+        candidateStatus: c.threeStatusReads.chars,
+        candidateBriefWithKnown: brief === "unsupported" ? null : brief.chars,
+      },
+      listAll: {
+        baseline: b.listAll.chars,
+        candidate: c.listAll.chars,
+        reductionPercent: pct(b.listAll.chars, c.listAll.chars),
+      },
+      listAllSummary: { baseline: b.listAllSummary.chars, candidate: c.listAllSummary.chars },
+      twoRefusals: {
+        baseline: b.twoRefusals.chars,
+        candidate: c.twoRefusals.chars,
+        sameCodes: JSON.stringify(b.twoRefusals.codes) === JSON.stringify(c.twoRefusals.codes),
+      },
+    };
+  });
+  return {
+    schema: CLI_COMPARISON_SCHEMA,
+    baseline: baseline.tree,
+    candidate: candidate.tree,
+    cliScript: candidate.method.script,
+    labels: {
+      scope:
+        "scripted CLI invocations on a synthetic repository; not an agent, model calls or an end-to-end saving",
+      chars: "exact characters of stdout plus stderr",
+      tokens: "no tokenizer ran; no token count is reported",
+      documented: "each tree in the flags its own quickstart tells an agent to pass",
+    },
+    sessionStart,
+    resume,
+    reads,
+    processTime: { baseline: baseline.processTime, candidate: candidate.processTime },
+  };
+}
+
 if (import.meta.main) {
   const arg = (name: string) => {
     const i = process.argv.indexOf(name);
@@ -310,12 +437,14 @@ if (import.meta.main) {
       throw new Error("usage: compare.ts [--scale] --baseline FILE --candidate FILE [--out FILE]");
     return JSON.parse(readFileSync(f, "utf8")) as T;
   };
-  const result = process.argv.includes("--scale")
-    ? compareScale(
-        read<ScaleMeasurement>(arg("--baseline")),
-        read<ScaleMeasurement>(arg("--candidate")),
-      )
-    : compare(read<Measurement>(arg("--baseline")), read<Measurement>(arg("--candidate")));
+  const result = process.argv.includes("--cli")
+    ? compareCli(read<CliMeasurement>(arg("--baseline")), read<CliMeasurement>(arg("--candidate")))
+    : process.argv.includes("--scale")
+      ? compareScale(
+          read<ScaleMeasurement>(arg("--baseline")),
+          read<ScaleMeasurement>(arg("--candidate")),
+        )
+      : compare(read<Measurement>(arg("--baseline")), read<Measurement>(arg("--candidate")));
   const text = `${JSON.stringify(result, null, 2)}\n`;
   const out = arg("--out");
   if (out) writeFileSync(out, text);

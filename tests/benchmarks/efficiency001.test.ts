@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { COMPARISON_SCHEMA, compare, compareScale, type Measurement, type ScaleMeasurement } from "../../benchmarks/experiments/efficiency-001/compare.ts";
+import {
+  type CliMeasurement,
+  COMPARISON_SCHEMA,
+  compare,
+  compareCli,
+  compareScale,
+  type Measurement,
+  type ScaleMeasurement,
+} from "../../benchmarks/experiments/efficiency-001/compare.ts";
 
 // The committed efficiency-001 evidence: the comparison is exactly what compare.ts derives from
 // the two committed measurements, and it says what the report says, including the losses.
@@ -92,5 +100,37 @@ describe("efficiency-001 at real scale", () => {
         knowledge: { ...scaleCandidate.knowledge, corpus: { ...scaleCandidate.knowledge.corpus, digest: "x" } },
       }),
     ).toThrow("different corpora");
+  });
+});
+
+describe("efficiency-001 through the CLI", () => {
+  const cliBaseline = read("cli-baseline.json") as CliMeasurement;
+  const cliCandidate = read("cli-candidate.json") as CliMeasurement;
+  const cli = read("cli-comparison.json");
+
+  test("cli-comparison.json is derived from the two committed measurements", () => {
+    expect(compareCli(cliBaseline, cliCandidate)).toEqual(cli);
+    expect(cliBaseline.tree.supports).toEqual({ brief: false, agentMode: false });
+    expect(cliCandidate.tree.supports).toEqual({ brief: true, agentMode: true });
+  });
+
+  test("the same end state without a write, in half the invocations and no refusal", () => {
+    for (const r of cli.resume) {
+      expect(r.sameEndState).toBe(true);
+      expect(r.githubWrites).toEqual({ baseline: 0, candidate: 0 });
+      expect(r.invocations).toEqual({ baseline: 6, candidate: 3 });
+      expect(r.refusals.candidate).toBe(0);
+    }
+  });
+
+  test("with the encoding held equal the list is unchanged and refusals keep their codes", () => {
+    for (const r of cli.reads) {
+      expect(r.twoRefusals.sameCodes).toBe(true);
+      if (r.mode === "compact") expect(r.listAll.reductionPercent).toBe(0);
+    }
+    // The quickstart itself grew; the session-start gain is the read it no longer asks for.
+    const start = cli.sessionStart[0];
+    expect(start.quickstartChars.candidate).toBeGreaterThan(start.quickstartChars.baseline);
+    expect(start.invocations).toEqual({ baseline: 2, candidate: 1 });
   });
 });

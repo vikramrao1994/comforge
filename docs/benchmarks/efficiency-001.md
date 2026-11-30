@@ -183,6 +183,55 @@ Initiatives, 30 of them, one with 25 validations:
 because it runs four local Git commands to check the checkout. Use it when the checkout's state
 matters, and `comforge_status` otherwise.
 
+### The CLI
+
+[`cli.ts`](../../benchmarks/experiments/efficiency-001/cli.ts) runs the same scripted workflows
+through each tree's CLI and records what a shell tool returns: stdout plus stderr, invocations
+and process time. Each tree is read twice: in the flags its own quickstart tells an agent to
+pass ("documented": `--json` at the baseline, `--agent` in the candidate) and in
+`--json --compact`, which both have. The second isolates the route from the encoding.
+
+**Audit.** What the baseline CLI costs an agent that follows its instructions:
+
+| Source | Measured | Finding |
+|---|---|---|
+| The first step the quickstart asked for | `capabilities` is 9,463 characters indented, 7,857 compact | The largest single read, and needed only for the command table and error codes |
+| Indented JSON as the documented mode | 23–27% larger than one line for the same content | `--compact` existed since 0.3.0 but the quickstart said "always pass `--json`" |
+| Errors | Always indented on stderr, even with `--compact` | 459 against 363 characters for two refusals |
+| Resuming an interrupted initiative | 6 invocations, 3 of them refusals | The same refusal rounds as over MCP; the completion literals were in no output |
+| stdout and stderr | A result goes to stdout only and an error to stderr only | No duplication found |
+| Process start | 50–62 ms per invocation under Bun; about 120 ms under Node for the published package, of which about 21 ms is Node and about 62 ms module loading | No command-specific hotspot. **Not changed:** lazy loading would save part of 60 ms only on `--version` and `--help`, against seconds per model call |
+
+**Changed.** `--agent`: exactly `--json --compact`, with the error on one line of stderr too;
+the same content and exit statuses. `knowledge get --known`, with the rules of the MCP tool.
+The quickstart now names one entry point per task instead of `capabilities` first, and says a
+read-only question needs no lifecycle command.
+
+| Workload | Baseline | Candidate | Change |
+|---|---|---|---|
+| Session start, documented: quickstart plus first reads | 15,935 chars, 2 invocations | 7,109 chars, 1 invocation | −55.4% |
+| Session start, both compact | 14,167 | 7,109 | −49.8% |
+| Quickstart alone | 5,820 | **6,619** | **+799** |
+| Resume to a planned delivery, documented | 6 invocations, 3 refusals, 2,230 chars | 3 invocations, 0 refusals, 1,831 chars | −17.9% |
+| The same, both compact | 1,908 chars | 1,831 chars | −4.0% |
+| Process time of that route (invocations × median) | about 371 ms | about 185 ms | half |
+| Three reads of one initiative | 4,113 (status, documented) | 1,383 (brief with `--known`); 3,126 (status) | |
+| List 30 initiatives, documented | 19,202 | 14,420 | −24.9% |
+| List 30 initiatives, both compact | 14,420 | 14,420 | none |
+| Two refusals | 459 | 363 | same error codes |
+
+**What this does and does not show.**
+- Most of the session-start gain is not running `capabilities`; an agent that needs the command
+  table still pays for it.
+- With the encoding held equal, the resume route saves three invocations and 4% of the
+  characters. As over MCP, the gain is round trips.
+- The list of initiatives is unchanged apart from the encoding the compact flag already gave.
+- The compact campaign's CLI arm already passed `--json --compact`, so the encoding change is
+  not expected to move that arm. Its bug-fix outlier (26.5 model calls against 10) is still
+  unattributed: the runs did not record which commands were called, and nothing here explains it.
+- These are invocations of a script, not model calls. No 5–20% CLI improvement is observed or
+  promised.
+
 ### Digest reuse: the rules and what was tested
 
 - The server authorizes the caller and computes the current answer first. A principal without
@@ -215,7 +264,7 @@ For a list of 40 initiatives (4,575 characters as minified JSON, the current for
 - Every `comforge_knowledge_get` answer is 76 characters larger (the `digest` field), a net loss
   for a caller that never passes `known`.
 - The quickstarts grew: `packages/mcp/llms.txt` by 730 characters and `packages/cli/llms.txt`
-  by 276.
+  by 799.
 - The brief takes about 46 ms against under 1 ms for a status read.
 - `known` only helps when the model passes the digest back; nothing makes it.
 - The cause of the CLI arm's outlier on the bug-fix task is still unattributed, and the cause of
@@ -239,6 +288,10 @@ For a list of 40 initiatives (4,575 characters as minified JSON, the current for
 | M3 real-scale offline evaluation | **PASS** | 1,228 documents and 26,081 sections, parity checked, sizes, calls, latency, index cost and break-even | Synthetic text, lexical retrieval only; no private corpus and no hybrid retrieval |
 | M4 release transition and full validation | **BLOCKED** | See the pull request for the exact-head results | The `@comforge/mcp` 0.7.2 release and its record are the owner's; the rebase and the release rehearsal wait for them |
 | M5 real-repository protocol | **outside this repository** | Tracked at the consumer boundary | Not run; nothing private is published here |
+| CLI P0 audit and read-only orchestration | **PASS (offline)** | The audit table above; the brief serves the CLI too; one entry point per task; a read-only question needs no lifecycle command | No command trace of the bug-fix outlier exists, so nothing is attributed to it |
+| CLI P1 compact output and instructions | **PASS (offline)** | `--agent`; instructions and first reads measured together | The quickstart itself is 799 characters longer |
+| CLI P1 digest reuse | **PASS (offline)** | `--known` on the brief and on `knowledge get`, with tests for an edit, another head, other options, a wrong or malformed digest and a missing document | Saves response size only |
+| CLI P2 process start | **audited, no change** | 50–62 ms under Bun, about 120 ms under Node, no command hotspot | No optimization was justified; no daemon |
 | L1 lighter workflows, open diagnostics | **PARTIAL** | A set's instructions make the `comforge_capabilities` call optional. No lifecycle check was removed | The bug-fix outlier's commands and the cause of the two handover failures remain unknown: the compact runs recorded neither, and no new run was authorized |
 
 ## Acceptance

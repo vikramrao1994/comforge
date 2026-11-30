@@ -5,7 +5,7 @@
     "cli": "0.9.0",
     "mcp": "0.7.2",
     "source": {
-      "packages/cli/src": "f9b7736562ea791da058911b7c777ffa066383e465be07ee3148fda70f884211",
+      "packages/cli/src": "8e7dbef8b0d4b211bb88c6450900cdeaefdaf935107872584737add992611b3e",
       "packages/mcp/src": "cc30b0046e9f8f6696d602b0a17a767128f43bdb73e9bc4ff5589b2056808825"
     },
     "supports": {
@@ -21,7 +21,7 @@
     },
     "quickstartChars": {
       "packages/mcp/llms.txt": 6695,
-      "packages/cli/llms.txt": 6096
+      "packages/cli/llms.txt": 6619
     }
   },
   "method": {

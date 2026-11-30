@@ -136,6 +136,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--limit",
     "--sections-per-document",
     "--path",
+    "--known",
     "--section",
     "--outline",
     "--full",
@@ -144,7 +145,15 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--out",
   ],
 };
-const GLOBAL_FLAGS = ["--json", "--help", "--version", "--cwd", "--compact", "--summary"];
+const GLOBAL_FLAGS = [
+  "--json",
+  "--help",
+  "--version",
+  "--cwd",
+  "--compact",
+  "--summary",
+  "--agent",
+];
 
 function help(command?: string): string {
   const entry = COMMANDS.find((c) => c.name === command);
@@ -155,7 +164,7 @@ function help(command?: string): string {
     "",
     ...COMMANDS.map((c) => `  comforge ${c.usage.padEnd(84)} ${c.summary}`),
     "",
-    "Global: --json (deterministic JSON on stdout), --cwd DIR, --help, --version.",
+    "Global: --json (deterministic JSON on stdout), --agent (the same JSON on one line, errors too), --cwd DIR, --help, --version.",
     "Exit: 0 ok, 1 refused, 2 usage/configuration, 3 environment failure, 4 incomplete (rerun).",
     "Never merges, deploys, approves, requests reviews or closes issues.",
     "",
@@ -250,6 +259,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         section: str(p, "--section"),
         mode: p.flags.has("--full") ? "full" : "outline",
         maxBytes: str(p, "--max-bytes"),
+        known: str(p, "--known"),
         revision: str(p, "--revision"),
         out: str(p, "--out"),
       });
@@ -511,6 +521,9 @@ export async function main(
     io.out(help(parsed.command === "help" ? parsed.positional[0] : parsed.command));
     return parsed.command === "" && !parsed.flags.has("--help") ? EXIT.usage : EXIT.ok;
   }
+  // --agent: what an agent should pass. Exactly --json --compact, and the error on stderr on one
+  // line too. Same content, same exit statuses; it selects a representation, never a behaviour.
+  const agent = parsed.flags.has("--agent");
   const cwd = parsed.flags.get("--cwd");
   const runtime = typeof cwd === "string" ? { ...rt, cwd: path.resolve(rt.cwd, cwd) } : rt;
   try {
@@ -520,15 +533,16 @@ export async function main(
     // Opt-in context modes; the default JSON contract is unchanged.
     const shown = parsed.flags.has("--summary") ? summarize(result) : result;
     io.out(
-      parsed.flags.has("--json")
-        ? parsed.flags.has("--compact")
+      agent || parsed.flags.has("--json")
+        ? agent || parsed.flags.has("--compact")
           ? compactJson(shown)
           : stableJson(shown)
         : renderHuman(parsed.command, shown),
     );
     return exit;
   } catch (error) {
-    io.err(stableJson(errorJson(error)));
+    // --agent: the same error object on one line. Without it the error keeps its indented form.
+    io.err((agent ? compactJson : stableJson)(errorJson(error)));
     return error instanceof CliError ? error.exit : EXIT.failed;
   }
 }

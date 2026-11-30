@@ -1,0 +1,367 @@
+{
+  "schema": "comforge-efficiency-cli/v1",
+  "label": "baseline",
+  "tree": {
+    "cli": "0.9.0",
+    "supports": {
+      "brief": false,
+      "agentMode": false
+    },
+    "documentedOutputFlags": "--json"
+  },
+  "method": {
+    "sizes": "exact characters of stdout and stderr per invocation, as a shell tool returns them",
+    "modes": "documented: the flags the tree's quickstart tells an agent to pass; compact: --json --compact, which exists in both trees",
+    "calls": "the fewest invocations by each tree's own route to the same end state; not model calls",
+    "tokens": "no tokenizer ran",
+    "script": "e36bcf0c528e9d8613ee2c536c1a9815cf177328a045865aa15db4e91a0debf4"
+  },
+  "sessionStart": [
+    {
+      "mode": "documented",
+      "asksCapabilities": true,
+      "quickstartChars": 5820,
+      "invocations": 2,
+      "refusals": 0,
+      "stdoutChars": 10115,
+      "stderrChars": 0,
+      "chars": 10115,
+      "steps": [
+        {
+          "command": "capabilities",
+          "purpose": "the command table",
+          "code": 0,
+          "error": null,
+          "out": 9463,
+          "err": 0
+        },
+        {
+          "command": "status",
+          "purpose": "what exists",
+          "code": 0,
+          "error": null,
+          "out": 652,
+          "err": 0
+        }
+      ]
+    },
+    {
+      "mode": "compact",
+      "asksCapabilities": true,
+      "quickstartChars": 5820,
+      "invocations": 2,
+      "refusals": 0,
+      "stdoutChars": 8347,
+      "stderrChars": 0,
+      "chars": 8347,
+      "steps": [
+        {
+          "command": "capabilities",
+          "purpose": "the command table",
+          "code": 0,
+          "error": null,
+          "out": 7857,
+          "err": 0
+        },
+        {
+          "command": "status",
+          "purpose": "what exists",
+          "code": 0,
+          "error": null,
+          "out": 490,
+          "err": 0
+        }
+      ]
+    }
+  ],
+  "resume": [
+    {
+      "mode": "documented",
+      "route": "status, then one refusal per precondition",
+      "endState": "delivery planned",
+      "githubWrites": 0,
+      "invocations": 6,
+      "refusals": 3,
+      "stdoutChars": 1571,
+      "stderrChars": 659,
+      "chars": 2230,
+      "steps": [
+        {
+          "command": "status DEMO-001",
+          "purpose": "where is it",
+          "code": 0,
+          "error": null,
+          "out": 652,
+          "err": 0
+        },
+        {
+          "command": "verify DEMO-001",
+          "purpose": "verify (refused: dirty)",
+          "code": 1,
+          "error": "dirty-checkout",
+          "out": 0,
+          "err": 173
+        },
+        {
+          "command": "verify DEMO-001",
+          "purpose": "verify (refused: trailer)",
+          "code": 1,
+          "error": "policy-denied",
+          "out": 0,
+          "err": 225
+        },
+        {
+          "command": "verify DEMO-001",
+          "purpose": "verify",
+          "code": 0,
+          "error": null,
+          "out": 344,
+          "err": 0
+        },
+        {
+          "command": "deliver DEMO-001",
+          "purpose": "plan the delivery",
+          "code": 2,
+          "error": "usage",
+          "out": 0,
+          "err": 261
+        },
+        {
+          "command": "deliver DEMO-001",
+          "purpose": "plan the delivery",
+          "code": 0,
+          "error": null,
+          "out": 575,
+          "err": 0
+        }
+      ]
+    },
+    {
+      "mode": "compact",
+      "route": "status, then one refusal per precondition",
+      "endState": "delivery planned",
+      "githubWrites": 0,
+      "invocations": 6,
+      "refusals": 3,
+      "stdoutChars": 1249,
+      "stderrChars": 659,
+      "chars": 1908,
+      "steps": [
+        {
+          "command": "status DEMO-001",
+          "purpose": "where is it",
+          "code": 0,
+          "error": null,
+          "out": 555,
+          "err": 0
+        },
+        {
+          "command": "verify DEMO-001",
+          "purpose": "verify (refused: dirty)",
+          "code": 1,
+          "error": "dirty-checkout",
+          "out": 0,
+          "err": 173
+        },
+        {
+          "command": "verify DEMO-001",
+          "purpose": "verify (refused: trailer)",
+          "code": 1,
+          "error": "policy-denied",
+          "out": 0,
+          "err": 225
+        },
+        {
+          "command": "verify DEMO-001",
+          "purpose": "verify",
+          "code": 0,
+          "error": null,
+          "out": 270,
+          "err": 0
+        },
+        {
+          "command": "deliver DEMO-001",
+          "purpose": "plan the delivery",
+          "code": 2,
+          "error": "usage",
+          "out": 0,
+          "err": 261
+        },
+        {
+          "command": "deliver DEMO-001",
+          "purpose": "plan the delivery",
+          "code": 0,
+          "error": null,
+          "out": 424,
+          "err": 0
+        }
+      ]
+    }
+  ],
+  "reads": [
+    {
+      "mode": "documented",
+      "initiatives": 3,
+      "threeStatusReads": {
+        "invocations": 3,
+        "refusals": 0,
+        "stdoutChars": 4113,
+        "stderrChars": 0,
+        "chars": 4113
+      },
+      "threeBriefReads": "unsupported",
+      "listAll": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 2300,
+        "stderrChars": 0,
+        "chars": 2300
+      },
+      "listAllSummary": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 383,
+        "stderrChars": 0,
+        "chars": 383
+      },
+      "twoRefusals": {
+        "invocations": 2,
+        "refusals": 1,
+        "stdoutChars": 344,
+        "stderrChars": 115,
+        "chars": 459,
+        "codes": [
+          "not-found",
+          null
+        ]
+      }
+    },
+    {
+      "mode": "compact",
+      "initiatives": 3,
+      "threeStatusReads": {
+        "invocations": 3,
+        "refusals": 0,
+        "stdoutChars": 3126,
+        "stderrChars": 0,
+        "chars": 3126
+      },
+      "threeBriefReads": "unsupported",
+      "listAll": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 1676,
+        "stderrChars": 0,
+        "chars": 1676
+      },
+      "listAllSummary": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 298,
+        "stderrChars": 0,
+        "chars": 298
+      },
+      "twoRefusals": {
+        "invocations": 2,
+        "refusals": 1,
+        "stdoutChars": 270,
+        "stderrChars": 115,
+        "chars": 385,
+        "codes": [
+          "not-found",
+          null
+        ]
+      }
+    },
+    {
+      "mode": "documented",
+      "initiatives": 30,
+      "threeStatusReads": {
+        "invocations": 3,
+        "refusals": 0,
+        "stdoutChars": 4113,
+        "stderrChars": 0,
+        "chars": 4113
+      },
+      "threeBriefReads": "unsupported",
+      "listAll": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 19202,
+        "stderrChars": 0,
+        "chars": 19202
+      },
+      "listAllSummary": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 384,
+        "stderrChars": 0,
+        "chars": 384
+      },
+      "twoRefusals": {
+        "invocations": 2,
+        "refusals": 1,
+        "stdoutChars": 344,
+        "stderrChars": 115,
+        "chars": 459,
+        "codes": [
+          "not-found",
+          null
+        ]
+      }
+    },
+    {
+      "mode": "compact",
+      "initiatives": 30,
+      "threeStatusReads": {
+        "invocations": 3,
+        "refusals": 0,
+        "stdoutChars": 3126,
+        "stderrChars": 0,
+        "chars": 3126
+      },
+      "threeBriefReads": "unsupported",
+      "listAll": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 14420,
+        "stderrChars": 0,
+        "chars": 14420
+      },
+      "listAllSummary": {
+        "invocations": 1,
+        "refusals": 0,
+        "stdoutChars": 299,
+        "stderrChars": 0,
+        "chars": 299
+      },
+      "twoRefusals": {
+        "invocations": 2,
+        "refusals": 1,
+        "stdoutChars": 270,
+        "stderrChars": 115,
+        "chars": 385,
+        "codes": [
+          "not-found",
+          null
+        ]
+      }
+    }
+  ],
+  "processTime": {
+    "runtime": "bun 1.4.1 darwin-arm64",
+    "note": "seven runs each from source under Bun; the published package under Node is slower and is reported in the audit text, not here",
+    "version": {
+      "medianMs": 50.1,
+      "minMs": 49.3
+    },
+    "status": {
+      "medianMs": 61.8,
+      "minMs": 61.3
+    },
+    "capabilities": {
+      "medianMs": 50.5,
+      "minMs": 49.9
+    }
+  }
+}

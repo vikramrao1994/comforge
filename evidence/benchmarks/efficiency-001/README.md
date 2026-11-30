@@ -10,6 +10,8 @@ No model, tokenizer, network or credential was used.
 | `comparison.json` | `compare.ts` over the two files |
 | `scale-baseline.json`, `scale-candidate.json` | `scale.ts` on each tree: a generated corpus of 1,228 documents and 26,081 sections through the real lexical index, and 30 initiatives |
 | `scale-comparison.json` | `compare.ts --scale` over those two, with search and read parity |
+| `cli-baseline.json`, `cli-candidate.json` | `cli.ts` on each tree: session start, an interrupted initiative to a planned delivery, repeated reads, lists, refusals and process time through the CLI |
+| `cli-comparison.json` | `compare.ts --cli` over those two |
 
 Reproduce, from a checkout of the candidate with the baseline commit in a second worktree:
 

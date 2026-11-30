@@ -41,9 +41,9 @@
         "retrieval": "lexical"
       },
       "candidate": {
-        "buildMs": 1120.3,
+        "buildMs": 1135.4,
         "bytes": 27082752,
-        "rssDeltaMb": 109.5,
+        "rssDeltaMb": 110.7,
         "documents": 1228,
         "sections": 26081,
         "retrieval": "lexical"
@@ -63,7 +63,7 @@
     "candidate": {
       "calls": 12,
       "chars": 134408,
-      "ms": 2025
+      "ms": 2002.9
     }
   },
   "reads": {
@@ -77,7 +77,7 @@
       "candidate": {
         "calls": 24,
         "chars": 366543,
-        "ms": 3222.3
+        "ms": 3212.1
       },
       "addedChars": 1824
     },
@@ -102,12 +102,12 @@
     },
     "reExpansion": {
       "chars": 23244,
-      "ms": 135.1
+      "ms": 131.6
     },
     "latencyMs": {
       "firstBaseline": 3200.1,
-      "firstCandidate": 3222.3,
-      "repeatWithKnown": 3209.9,
+      "firstCandidate": 3212.1,
+      "repeatWithKnown": 3228.9,
       "note": "known does not reduce latency: the answer is computed in full before the digests are compared"
     }
   },
@@ -144,12 +144,12 @@
       "listPageSize10": {
         "calls": 3,
         "chars": 4151,
-        "ms": 5.6
+        "ms": 5.3
       },
       "listPageSize50": {
         "calls": 1,
         "chars": 3783,
-        "ms": 1.5
+        "ms": 2
       },
       "fiveViaStatus": {
         "calls": 5,
@@ -159,17 +159,17 @@
       "fiveViaBrief": {
         "calls": 5,
         "chars": 6082,
-        "ms": 231.9
+        "ms": 237.4
       },
       "fiveViaBriefKnown": {
         "calls": 5,
         "chars": 1300,
-        "ms": 226.8
+        "ms": 232.1
       },
       "validationHistory": {
         "calls": 3,
         "chars": 6836,
-        "ms": 1
+        "ms": 1.1
       }
     }
   }

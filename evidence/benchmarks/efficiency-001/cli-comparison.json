@@ -1,0 +1,258 @@
+{
+  "schema": "comforge-efficiency-cli-comparison/v1",
+  "baseline": {
+    "cli": "0.9.0",
+    "supports": {
+      "brief": false,
+      "agentMode": false
+    },
+    "documentedOutputFlags": "--json"
+  },
+  "candidate": {
+    "cli": "0.9.0",
+    "supports": {
+      "brief": true,
+      "agentMode": true
+    },
+    "documentedOutputFlags": "--agent"
+  },
+  "cliScript": "e36bcf0c528e9d8613ee2c536c1a9815cf177328a045865aa15db4e91a0debf4",
+  "labels": {
+    "scope": "scripted CLI invocations on a synthetic repository; not an agent, model calls or an end-to-end saving",
+    "chars": "exact characters of stdout plus stderr",
+    "tokens": "no tokenizer ran; no token count is reported",
+    "documented": "each tree in the flags its own quickstart tells an agent to pass"
+  },
+  "sessionStart": [
+    {
+      "mode": "documented",
+      "quickstartChars": {
+        "baseline": 5820,
+        "candidate": 6619
+      },
+      "invocations": {
+        "baseline": 2,
+        "candidate": 1
+      },
+      "responseChars": {
+        "baseline": 10115,
+        "candidate": 490
+      },
+      "combinedChars": {
+        "baseline": 15935,
+        "candidate": 7109,
+        "reductionPercent": 55.4
+      }
+    },
+    {
+      "mode": "compact",
+      "quickstartChars": {
+        "baseline": 5820,
+        "candidate": 6619
+      },
+      "invocations": {
+        "baseline": 2,
+        "candidate": 1
+      },
+      "responseChars": {
+        "baseline": 8347,
+        "candidate": 490
+      },
+      "combinedChars": {
+        "baseline": 14167,
+        "candidate": 7109,
+        "reductionPercent": 49.8
+      }
+    }
+  ],
+  "resume": [
+    {
+      "mode": "documented",
+      "sameEndState": true,
+      "endState": "delivery planned",
+      "route": {
+        "baseline": "status, then one refusal per precondition",
+        "candidate": "brief, verify, plan"
+      },
+      "invocations": {
+        "baseline": 6,
+        "candidate": 3
+      },
+      "refusals": {
+        "baseline": 3,
+        "candidate": 0
+      },
+      "chars": {
+        "baseline": 2230,
+        "candidate": 1831,
+        "reductionPercent": 17.9
+      },
+      "githubWrites": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "processMs": {
+        "baseline": 371,
+        "candidate": 185
+      }
+    },
+    {
+      "mode": "compact",
+      "sameEndState": true,
+      "endState": "delivery planned",
+      "route": {
+        "baseline": "status, then one refusal per precondition",
+        "candidate": "brief, verify, plan"
+      },
+      "invocations": {
+        "baseline": 6,
+        "candidate": 3
+      },
+      "refusals": {
+        "baseline": 3,
+        "candidate": 0
+      },
+      "chars": {
+        "baseline": 1908,
+        "candidate": 1831,
+        "reductionPercent": 4
+      },
+      "githubWrites": {
+        "baseline": 0,
+        "candidate": 0
+      },
+      "processMs": {
+        "baseline": 371,
+        "candidate": 185
+      }
+    }
+  ],
+  "reads": [
+    {
+      "mode": "documented",
+      "initiatives": 3,
+      "threeReads": {
+        "baselineStatus": 4113,
+        "candidateStatus": 3126,
+        "candidateBriefWithKnown": 1383
+      },
+      "listAll": {
+        "baseline": 2300,
+        "candidate": 1676,
+        "reductionPercent": 27.1
+      },
+      "listAllSummary": {
+        "baseline": 383,
+        "candidate": 298
+      },
+      "twoRefusals": {
+        "baseline": 459,
+        "candidate": 363,
+        "sameCodes": true
+      }
+    },
+    {
+      "mode": "compact",
+      "initiatives": 3,
+      "threeReads": {
+        "baselineStatus": 3126,
+        "candidateStatus": 3126,
+        "candidateBriefWithKnown": 1383
+      },
+      "listAll": {
+        "baseline": 1676,
+        "candidate": 1676,
+        "reductionPercent": 0
+      },
+      "listAllSummary": {
+        "baseline": 298,
+        "candidate": 298
+      },
+      "twoRefusals": {
+        "baseline": 385,
+        "candidate": 385,
+        "sameCodes": true
+      }
+    },
+    {
+      "mode": "documented",
+      "initiatives": 30,
+      "threeReads": {
+        "baselineStatus": 4113,
+        "candidateStatus": 3126,
+        "candidateBriefWithKnown": 1383
+      },
+      "listAll": {
+        "baseline": 19202,
+        "candidate": 14420,
+        "reductionPercent": 24.9
+      },
+      "listAllSummary": {
+        "baseline": 384,
+        "candidate": 299
+      },
+      "twoRefusals": {
+        "baseline": 459,
+        "candidate": 363,
+        "sameCodes": true
+      }
+    },
+    {
+      "mode": "compact",
+      "initiatives": 30,
+      "threeReads": {
+        "baselineStatus": 3126,
+        "candidateStatus": 3126,
+        "candidateBriefWithKnown": 1383
+      },
+      "listAll": {
+        "baseline": 14420,
+        "candidate": 14420,
+        "reductionPercent": 0
+      },
+      "listAllSummary": {
+        "baseline": 299,
+        "candidate": 299
+      },
+      "twoRefusals": {
+        "baseline": 385,
+        "candidate": 385,
+        "sameCodes": true
+      }
+    }
+  ],
+  "processTime": {
+    "baseline": {
+      "runtime": "bun 1.4.1 darwin-arm64",
+      "note": "seven runs each from source under Bun; the published package under Node is slower and is reported in the audit text, not here",
+      "version": {
+        "medianMs": 50.1,
+        "minMs": 49.3
+      },
+      "status": {
+        "medianMs": 61.8,
+        "minMs": 61.3
+      },
+      "capabilities": {
+        "medianMs": 50.5,
+        "minMs": 49.9
+      }
+    },
+    "candidate": {
+      "runtime": "bun 1.4.1 darwin-arm64",
+      "note": "seven runs each from source under Bun; the published package under Node is slower and is reported in the audit text, not here",
+      "version": {
+        "medianMs": 50.2,
+        "minMs": 49.5
+      },
+      "status": {
+        "medianMs": 61.8,
+        "minMs": 61.4
+      },
+      "capabilities": {
+        "medianMs": 51.6,
+        "minMs": 49.9
+      }
+    }
+  }
+}
