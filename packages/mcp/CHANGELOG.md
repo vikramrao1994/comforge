@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- comforge_context takes initiative for the resume brief (needs a CLI with brief()); the brief and comforge_knowledge_get accept known and return a digest; a toolset option and --toolset list one task kind's tools, narrowing the profiles' tools only.
+- A server started with a tool set sends that set's guidance and the principal's repository ids as its initialization instructions. The comforge_knowledge_get digest no longer covers the freshness: an unchanged document returns the marker with the current freshness.
+- Depends on @comforge/cli 0.10.0, whose brief() the comforge_context resume brief needs; with 0.9.0 the brief answers unavailable.
+
 ## 0.7.2
 
 - Checkout-bound reads (comforge_issue, comforge_prs, comforge_pr and the other evidence tools) use the trusted configuration's repository.apiOrigin instead of always api.github.com. The deliver tool's result description and llms.txt name the commit trailer, the checkout and the result's fields.
