@@ -6,6 +6,11 @@ import { createWorld, type World } from "./harness.ts";
 
 // The `comforge-mcp` executable over real stdio: the operator picks repositories and
 // profiles at launch, the server resolves the repository identity from the trusted config.
+//
+// Runs in its own `bun test` process (`bun run test:stdio`; the main run ignores this file).
+// After these real server processes exit, Bun on CI runners intermittently stops observing
+// child exits for the rest of that process, so every later synchronous git call in other
+// files waited out its timeout. Do not fold it back into the main run.
 
 let world: World;
 afterEach(() => world?.dispose());
