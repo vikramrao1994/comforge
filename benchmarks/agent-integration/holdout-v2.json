@@ -1,0 +1,253 @@
+{
+  "schema": "comforge-intent-holdout/v2",
+  "author": "independent agent",
+  "written": "2026-11-30",
+  "sealed": "the classifier's developer did not read these before measuring",
+  "tasks": [
+    [
+      "what motivated the switch from polling to webhooks for payment status updates?",
+      "history"
+    ],
+    [
+      "how did we end up with two separate queues for email sending",
+      "history"
+    ],
+    [
+      "the thinking behind capping retries at 3 in the checkout service",
+      "history"
+    ],
+    [
+      "was the search index always sharded by tenant, or did that change at some point?",
+      "history"
+    ],
+    [
+      "why not use Redis streams instead of Kafka for the ingest pipeline? I assume it was considered",
+      "history"
+    ],
+    [
+      "what did we learn from the failed OAuth refresh-token rotation rollout (DEMO-212)?",
+      "history"
+    ],
+    [
+      "earlier approaches to offline sync in the mobile app before the CRDT rewrite",
+      "history"
+    ],
+    [
+      "summarize what the Q3 incident postmortem concluded about the database failover",
+      "history"
+    ],
+    [
+      "who or what prompted dropping Elasticsearch for the vector store",
+      "history"
+    ],
+    [
+      "rationale for choosing HS256 over RS256 for session tokens",
+      "history"
+    ],
+    [
+      "which alternatives were rejected when designing the feature-flag service?",
+      "history"
+    ],
+    [
+      "how did the embedding batch size setting evolve over time",
+      "history"
+    ],
+    [
+      "prior attempts to speed up the CI pipeline and why they were abandoned",
+      "history"
+    ],
+    [
+      "what did the security audit say about our password reset flow",
+      "history"
+    ],
+    [
+      "superseded decisions around the GraphQL gateway: what replaced them and why",
+      "history"
+    ],
+    [
+      "why does the ranker use BM25 first and rerank later? what's the backstory",
+      "history"
+    ],
+    [
+      "design rationale for idempotency keys in the refund API",
+      "history"
+    ],
+    [
+      "what was decided in the last architecture review regarding moving to monorepo",
+      "history"
+    ],
+    [
+      "where did we leave off on DEMO-481? I'm taking it over tomorrow",
+      "handover"
+    ],
+    [
+      "status of the search-relevance initiative: what's done, what's still pending",
+      "handover"
+    ],
+    [
+      "what is blocked on the mobile push notification workstream right now?",
+      "handover"
+    ],
+    [
+      "I'm picking up INFRA-77 from Dana, give me the current state",
+      "handover"
+    ],
+    [
+      "handover for the data-pipeline migration: remaining work and open items",
+      "handover"
+    ],
+    [
+      "how far along is DEMO-309 and what's left to finish?",
+      "handover"
+    ],
+    [
+      "catch me up on the ML feature-store ticket, what has landed and what hasn't",
+      "handover"
+    ],
+    [
+      "review this PR against the acceptance criteria in DEMO-512",
+      "review"
+    ],
+    [
+      "check the diff on branch feature/rate-limit for bugs or missed edge cases",
+      "review"
+    ],
+    [
+      "does pull request 214 satisfy the spec for the new onboarding flow?",
+      "review"
+    ],
+    [
+      "review my changes to the migration script for problems",
+      "review"
+    ],
+    [
+      "evaluate the current branch against the requirements in the ticket",
+      "review"
+    ],
+    [
+      "look over PR #88 and tell me if it meets the stated criteria",
+      "review"
+    ],
+    [
+      "code review the staged diff for the search autocomplete change",
+      "review"
+    ],
+    [
+      "where is reviewQueue defined?",
+      "navigation"
+    ],
+    [
+      "which file implements the token refresh logic",
+      "navigation"
+    ],
+    [
+      "what calls computeInvoiceTotal?",
+      "navigation"
+    ],
+    [
+      "find the call sites of decisionEngine.evaluate",
+      "navigation"
+    ],
+    [
+      "what's the signature of buildReportContext?",
+      "navigation"
+    ],
+    [
+      "which module owns the history sidebar component",
+      "navigation"
+    ],
+    [
+      "on which line is the retry backoff constant set in the uploader?",
+      "navigation"
+    ],
+    [
+      "locate the handler for the /webhooks/stripe route",
+      "navigation"
+    ],
+    [
+      "fix the report generator so it stops dropping the last row of the CSV",
+      "implementation"
+    ],
+    [
+      "rename getUserHistory to fetchUserActivity everywhere",
+      "implementation"
+    ],
+    [
+      "add unit tests for the currency conversion helper",
+      "implementation"
+    ],
+    [
+      "refactor the decision tree evaluator to avoid recursion",
+      "implementation"
+    ],
+    [
+      "migrate the legacy cron jobs to the new scheduler",
+      "implementation"
+    ],
+    [
+      "add a review button to the order details screen",
+      "implementation"
+    ],
+    [
+      "fix the null pointer crash in the image upload handler",
+      "implementation"
+    ],
+    [
+      "open the pull request for DEMO-120 with its completion record",
+      "delivery"
+    ],
+    [
+      "the delivery of DEMO-300 got interrupted halfway, recover it",
+      "delivery"
+    ],
+    [
+      "clean up after the merge of PR 145",
+      "delivery"
+    ],
+    [
+      "publish ticket SEARCH-45 as a PR and record completion",
+      "delivery"
+    ],
+    [
+      "not sure whether the last delivery went through for INFRA-9, check and finish it",
+      "delivery"
+    ],
+    [
+      "why was the cache TTL set to 60s, and where is it configured now?",
+      "mixed"
+    ],
+    [
+      "what led to the current rate limiter design and which file implements it today",
+      "mixed"
+    ],
+    [
+      "explain the reasoning behind the retry policy and show me where the code applies it",
+      "mixed"
+    ],
+    [
+      "why did we pick this auth middleware, and verify it's still what routes use",
+      "mixed"
+    ],
+    [
+      "how does the login flow work end to end?",
+      "none"
+    ],
+    [
+      "run the app locally",
+      "none"
+    ],
+    [
+      "list the environment variables the service needs",
+      "none"
+    ],
+    [
+      "summarize this repo for me",
+      "none"
+    ]
+  ],
+  "sealing": {
+    "originalSha256": "027947972396aac30a4919c7ab2f6875feb0c4376616cdcff2b1e51340c40445",
+    "transform": "ticket-like ids rewritten to the DEMO prefix for the repository's disclosure rule (digits kept); applied mechanically without reading the tasks",
+    "rewritten": 6
+  }
+}
