@@ -19,8 +19,11 @@ export {
   RESULT_SCHEMA,
   TOOL_NAMES,
   TOOLS,
+  TOOLSET_NAMES,
+  TOOLSETS,
   type ToolContract,
   type ToolName,
+  type Toolset,
 } from "./contracts.ts";
 export {
   type AuditEvent,
@@ -57,6 +60,7 @@ export {
   type ComforgeMcpOptions,
   createComforgeMcpServer,
   discoverableTools,
+  instructionsFor,
   permitted,
   type RegisteredComforgeTools,
   registerComforgeTools,

@@ -7,7 +7,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { Principal } from "./contracts.ts";
+import type { Principal, Toolset } from "./contracts.ts";
 import type { HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
 import { createComforgeMcpServer } from "./server.ts";
 
@@ -19,6 +19,8 @@ export interface StdioOptions {
   principal: Principal;
   compactDiscovery?: boolean;
   textContent?: "full" | "summary";
+  /** See ComforgeMcpOptions.toolset. */
+  toolset?: Toolset;
 }
 
 export async function serveStdio(options: StdioOptions): Promise<McpServer> {

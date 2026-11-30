@@ -46,6 +46,13 @@ export declare const INPUTS: {
     readonly comforge_context: z.ZodObject<{
         repository: z.ZodString;
         task: z.ZodOptional<z.ZodString>;
+        initiative: z.ZodOptional<z.ZodString>;
+        expand: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            delivery: "delivery";
+            provisioning: "provisioning";
+            validation: "validation";
+        }>>>;
+        known: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     readonly comforge_status: z.ZodObject<{
         repository: z.ZodString;
@@ -262,6 +269,7 @@ export declare const INPUTS: {
         }>>;
         sections: z.ZodOptional<z.ZodArray<z.ZodString>>;
         maxBytes: z.ZodDefault<z.ZodNumber>;
+        known: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     readonly comforge_knowledge_status: z.ZodObject<{
         repository: z.ZodString;
@@ -283,6 +291,21 @@ export interface ToolContract {
 }
 /** Descriptions are deliberately short: they are paid for on every discovery. */
 export declare const TOOLS: Readonly<Record<ToolName, ToolContract>>;
+/**
+ * Tool sets (0.8.0): an operator's static choice of which tools a server lists, for one kind of
+ * task. A set only narrows: a tool is listed when the principal's profiles permit it AND the set
+ * names it, so a set never grants anything and nothing changes during a session. A tool outside
+ * the set is not registered; `comforge_capabilities` names the set and what it left out.
+ */
+export declare const TOOLSETS: {
+    readonly knowledge: readonly ["comforge_capabilities", "comforge_knowledge_search", "comforge_knowledge_get", "comforge_knowledge_status"];
+    readonly investigation: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_issue", "comforge_pr", "comforge_prs", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_knowledge_search", "comforge_knowledge_get"];
+    readonly review: readonly ["comforge_capabilities", "comforge_issue", "comforge_pr", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_publish_review", "comforge_knowledge_search", "comforge_knowledge_get"];
+    readonly execution: readonly ["comforge_capabilities", "comforge_context", "comforge_issue", "comforge_start", "comforge_revise", "comforge_verify", "comforge_deliver", "comforge_recover"];
+    readonly maintenance: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_pr", "comforge_prs", "comforge_recover", "comforge_cleanup"];
+};
+export type Toolset = keyof typeof TOOLSETS;
+export declare const TOOLSET_NAMES: Toolset[];
 /** The knowledge reads: listed only where the host supplies a knowledge source. */
 export declare const KNOWLEDGE_TOOLS: readonly ToolName[];
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */

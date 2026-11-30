@@ -7,6 +7,7 @@
  * @comforge/cli (trusted configuration, owner grants or operator mode); a handler cannot
  * pass `authorized`, a path, a URL or a credential through.
  */
+import { createHash } from "node:crypto";
 import { artifactReadable, PACKAGE_VERSION as CLI_VERSION, capabilities as cliCapabilities, context as cliContext, createLifecycleServices, createRemoteGovernance, reviewProtocol, specificationProtocol, toServiceError, } from "@comforge/cli";
 import { GitHubAdapterError, readSpecificationIssue, } from "@comforge/github";
 import { CAPABILITIES_SCHEMA, DETAIL_PROFILES, KNOWLEDGE_TOOLS, LIMITS, TOOLS, } from "./contracts.js";
@@ -19,7 +20,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.7.2";
+export const SERVER_VERSION = "0.8.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -331,6 +332,14 @@ export const HANDLERS = {
                 executes: TOOLS[n].executes,
                 writes: TOOLS[n].writes,
             })),
+            ...(c.server.toolset
+                ? {
+                    toolset: {
+                        ...c.server.toolset,
+                        note: "the operator listed one task kind's tools; the omitted ones need a server started with another set or none",
+                    },
+                }
+                : {}),
             execution: c.server.executionAvailable
                 ? { available: true, isolation: c.server.isolation ?? "local process (stdio)" }
                 : { available: false, reason: "no host-provided isolation on this transport" },
@@ -360,6 +369,23 @@ export const HANDLERS = {
         });
     },
     async comforge_context(c, input) {
+        if (input.initiative !== undefined) {
+            const brief = services(c).brief;
+            // The installed @comforge/cli decides the lifecycle; one without the brief cannot answer.
+            if (typeof brief !== "function")
+                throw new ToolRefusal("unavailable", "the installed @comforge/cli has no resume brief", 1, {}, "use comforge_status and comforge_evidence");
+            const r = await brief({
+                id: input.initiative,
+                ...(input.expand ? { expand: input.expand } : {}),
+                ...(input.known ? { known: input.known } : {}),
+            });
+            return settle(r, (value) => {
+                const v = value;
+                return success("comforge_context", v.unchanged === true
+                    ? `${input.initiative}: unchanged`
+                    : `${input.initiative}: ${String(v.stage)}; next ${String(v.next?.action)}; ${(v.blockers ?? []).length} blockers`, bound(v, 16_000));
+            });
+        }
         const rt = { ...c.rt, cwd: c.binding.root };
         try {
             const r = cliContext(rt, input.task ? { task: input.task } : {});
@@ -803,6 +829,17 @@ async function knowledgeRead(c, tool, read) {
         throw new ToolRefusal("result-too-large", `${tool} would return more than one result may carry`, 1, { repository }, "ask for fewer results or sections, or a smaller maxBytes");
     return data;
 }
+/** Key-sorted JSON, so equal answers have equal digests whatever order their fields arrive in. */
+function canonical(value) {
+    const sort = (v) => Array.isArray(v)
+        ? v.map(sort)
+        : v !== null && typeof v === "object"
+            ? Object.fromEntries(Object.keys(v)
+                .sort()
+                .map((k) => [k, sort(v[k])]))
+            : v;
+    return JSON.stringify(sort(value));
+}
 const freshnessOf = (data) => String(data.freshness?.status ?? "unknown");
 async function knowledgeSearch(c, input) {
     const { repository: _repository, ...request } = input;
@@ -811,9 +848,25 @@ async function knowledgeSearch(c, input) {
     return success("comforge_knowledge_search", `${hits} documents${data.truncated === true ? " (truncated)" : ""}; index ${freshnessOf(data)}`, data);
 }
 async function knowledgeGet(c, input) {
-    const { repository: _repository, ...request } = input;
-    const data = await knowledgeRead(c, "comforge_knowledge_get", (s) => s.get(request));
-    const status = String(data.status ?? "unknown");
+    const { repository: _repository, known, ...request } = input;
+    const read = await knowledgeRead(c, "comforge_knowledge_get", (s) => s.get(request));
+    const status = String(read.status ?? "unknown");
+    // The digest covers everything but the freshness: the repository id, the status and the
+    // document as returned for these options. The freshness is not part of it, because an index
+    // that moved to another head with this document untouched answers the same text; the marker
+    // carries the current freshness instead, so the caller never keeps a stale one. The answer is
+    // computed (and the caller authorized) before any comparison: a digest opens nothing.
+    const { freshness, ...content } = read;
+    const digest = createHash("sha256").update(canonical(content)).digest("hex");
+    if (typeof known === "string" && known === digest && status === "ok")
+        return success("comforge_knowledge_get", `unchanged; index ${freshnessOf(read)}`, {
+            repository: read.repository,
+            untrusted: true,
+            unchanged: true,
+            digest,
+            freshness: freshness ?? null,
+        });
+    const data = { ...read, digest };
     return success("comforge_knowledge_get", `${status}${data.truncated === true ? " (truncated)" : ""}; index ${freshnessOf(data)}`, data, undefined, status === "not_found" ? 1 : 0);
 }
 async function knowledgeStatus(c) {
