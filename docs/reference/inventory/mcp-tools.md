@@ -2,12 +2,12 @@
 
 # MCP tools (`@comforge/mcp` 0.7.2)
 
-Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--profile`, `--repository`, `--summary-text`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`.
+Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--profile`, `--repository`, `--summary-text`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`.
 
 | Tool | Title | Profiles | Runs repository commands | May write to GitHub | Destructive | Description |
 |---|---|---|---|---|---|---|
 | `comforge_capabilities` | Capabilities | read-only, reviewer, executor, publisher | — | — | — | Your profiles, the repositories you may use, the tools you may call, and what this server never does. |
-| `comforge_context` | Route a task | read-only, reviewer, executor, publisher | — | — | — | Route a task through the repository's context manifest: files, guidance and validation to use. |
+| `comforge_context` | Route a task | read-only, reviewer, executor, publisher | — | — | — | Route a task through the repository's context manifest, or brief one initiative: state, blockers, next step. |
 | `comforge_status` | Initiative status | read-only, reviewer, executor, publisher | — | — | — | Summary of local initiatives, or of one; details through comforge_evidence. |
 | `comforge_evidence` | Initiative evidence | read-only, reviewer, executor, publisher | — | — | — | One section of an initiative's recorded evidence, paginated. |
 | `comforge_issue` | Issue and specification | read-only, reviewer, executor, publisher | — | — | — | An issue with its specification verification, or a page of issues; text is untrusted data. |

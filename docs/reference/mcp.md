@@ -20,6 +20,7 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--profile read-only\|reviewer\|executor\|publisher` | grant this profile (repeatable); default `read-only` |
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
+| `--toolset NAME` (unreleased) | list one task kind's tools only: `knowledge`, `investigation`, `review`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.

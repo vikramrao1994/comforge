@@ -35,7 +35,7 @@ describe("contracts", () => {
     const mcp = await mcpContracts();
     expect(mcp.tools.length).toBe(22);
     expect(mcp.profiles).toEqual(["read-only", "reviewer", "executor", "publisher"]);
-    expect(mcp.binFlags).toEqual(["--compact-discovery", "--no-knowledge", "--profile", "--repository", "--summary-text"]);
+    expect(mcp.binFlags).toEqual(["--compact-discovery", "--no-knowledge", "--profile", "--repository", "--summary-text", "--toolset"]);
   });
   test("flagsOf reads flag names, not values", () => {
     expect(flagsOf("start <ID> [--issue N] [--expect-digest HEX]")).toEqual(["--expect-digest", "--issue"]);

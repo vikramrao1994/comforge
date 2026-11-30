@@ -38,6 +38,7 @@ const InitiativeId = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/, "a ticket id, optionally TICKET.phase")
   .describe("TICKET or TICKET.phase");
 const Sha = z.string().regex(/^[0-9a-f]{40}$/, "a full commit SHA");
+const Digest = z.string().regex(/^[0-9a-f]{64}$/);
 const Positive = z.number().int().positive().max(1_000_000_000);
 const Cursor = z
   .string()
@@ -112,8 +113,23 @@ export const INPUTS = {
         .max(500)
         .optional()
         .describe("Task text to route; omit to list categories"),
+      initiative: InitiativeId.optional().describe("Instead of task: its resume brief"),
+      expand: z
+        .array(z.enum(["validation", "delivery", "provisioning"]))
+        .max(3)
+        .optional(),
+      known: Digest.optional().describe("Digest you hold; unchanged returns a marker"),
     })
-    .strict(),
+    .strict()
+    .refine((i) => !(i.task !== undefined && i.initiative !== undefined), {
+      message: "task or initiative, not both",
+    })
+    .refine(
+      (i) => i.initiative !== undefined || (i.expand === undefined && i.known === undefined),
+      {
+        message: "expand and known belong to initiative",
+      },
+    ),
   comforge_status: z
     .object({
       repository: RepositoryId,
@@ -373,6 +389,7 @@ export const INPUTS = {
         .min(1_000)
         .max(KNOWLEDGE_LIMITS.maxGetBytes)
         .default(KNOWLEDGE_LIMITS.defaultGetBytes),
+      known: Digest.optional().describe("Digest you hold; unchanged returns a marker"),
     })
     .strict(),
   comforge_knowledge_status: z.object({ repository: RepositoryId }).strict(),
@@ -415,7 +432,7 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     name: "comforge_context",
     title: "Route a task",
     description:
-      "Route a task through the repository's context manifest: files, guidance and validation to use.",
+      "Route a task through the repository's context manifest, or brief one initiative: state, blockers, next step.",
     profiles: READ,
     executes: false,
     writes: false,
@@ -612,6 +629,68 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     destructive: false,
   },
 };
+
+/**
+ * Tool sets (0.8.0): an operator's static choice of which tools a server lists, for one kind of
+ * task. A set only narrows: a tool is listed when the principal's profiles permit it AND the set
+ * names it, so a set never grants anything and nothing changes during a session. A tool outside
+ * the set is not registered; `comforge_capabilities` names the set and what it left out.
+ */
+export const TOOLSETS = {
+  knowledge: [
+    "comforge_capabilities",
+    "comforge_knowledge_search",
+    "comforge_knowledge_get",
+    "comforge_knowledge_status",
+  ],
+  investigation: [
+    "comforge_capabilities",
+    "comforge_context",
+    "comforge_status",
+    "comforge_evidence",
+    "comforge_issue",
+    "comforge_pr",
+    "comforge_prs",
+    "comforge_comments",
+    "comforge_reviews",
+    "comforge_artifact",
+    "comforge_knowledge_search",
+    "comforge_knowledge_get",
+  ],
+  review: [
+    "comforge_capabilities",
+    "comforge_issue",
+    "comforge_pr",
+    "comforge_comments",
+    "comforge_reviews",
+    "comforge_artifact",
+    "comforge_publish_review",
+    "comforge_knowledge_search",
+    "comforge_knowledge_get",
+  ],
+  execution: [
+    "comforge_capabilities",
+    "comforge_context",
+    "comforge_issue",
+    "comforge_start",
+    "comforge_revise",
+    "comforge_verify",
+    "comforge_deliver",
+    "comforge_recover",
+  ],
+  maintenance: [
+    "comforge_capabilities",
+    "comforge_context",
+    "comforge_status",
+    "comforge_evidence",
+    "comforge_pr",
+    "comforge_prs",
+    "comforge_recover",
+    "comforge_cleanup",
+  ],
+} as const satisfies Record<string, readonly ToolName[]>;
+export type Toolset = keyof typeof TOOLSETS;
+export const TOOLSET_NAMES = Object.keys(TOOLSETS) as Toolset[];
 
 /** The knowledge reads: listed only where the host supplies a knowledge source. */
 export const KNOWLEDGE_TOOLS: readonly ToolName[] = [

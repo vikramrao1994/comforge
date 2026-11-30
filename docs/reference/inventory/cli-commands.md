@@ -11,7 +11,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `init` | `comforge init [--write] [--force]` | `--force` `--write` | repository file, only with --write | yes |
 | `doctor` | `comforge doctor` | — | none | — |
 | `capabilities` | `comforge capabilities` | — | none | — |
-| `context` | `comforge context [--task TEXT] \| context check` | `--task` | none | — |
+| `context` | `comforge context [--task TEXT] \| context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] \| context check` | `--expand` `--initiative` `--known` `--task` | none | — |
 | `schema` | `comforge schema <config\|capabilities>` | — | none | — |
 | `start` | `comforge start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision]` | `--expect-digest` `--issue` `--no-provision` `--reopen`* | local checkout and state | — |
 | `revise` | `comforge revise <PR> [--reviewed-head SHA] [--no-provision]` | `--no-provision` `--reviewed-head` | local state | — |

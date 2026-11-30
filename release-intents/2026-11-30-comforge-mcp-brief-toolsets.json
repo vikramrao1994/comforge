@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_context takes initiative for the resume brief (needs a CLI with brief()); the brief and comforge_knowledge_get accept known and return a digest; a toolset option and --toolset list one task kind's tools, narrowing the profiles' tools only.",
+  "breaking": null,
+  "covers": []
+}

@@ -9,6 +9,8 @@ import { grantCommand } from "./commands/grant.ts";
 import { init } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
 import {
+  BRIEF_EXPANSIONS,
+  type BriefExpansion,
   type CommandResult,
   cleanup,
   revise,
@@ -49,6 +51,9 @@ const VALUE_FLAGS = new Set([
   "--title",
   "--result",
   "--task",
+  "--initiative",
+  "--expand",
+  "--known",
   "--cwd",
   "--with",
   "--closes",
@@ -99,7 +104,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   init: ["--write", "--force"],
   doctor: [],
   capabilities: [],
-  context: ["--task"],
+  context: ["--task", "--initiative", "--expand", "--known"],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
   revise: ["--reviewed-head", "--no-provision"],
@@ -204,7 +209,11 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
     }
     case "context":
       if (p.positional[0] === "check") return context(rt, { check: true });
-      if (p.positional.length > 0) fail("usage", "context takes --task TEXT or the word check");
+      if (p.positional.length > 0)
+        fail("usage", "context takes --task TEXT, --initiative ID or the word check");
+      if (str(p, "--initiative") !== undefined) break;
+      if (str(p, "--expand") !== undefined || str(p, "--known") !== undefined)
+        fail("usage", "--expand and --known belong to context --initiative");
       return context(rt, { task: str(p, "--task") });
     case "consumer": {
       const action = p.positional[0];
@@ -255,6 +264,24 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
     throw new CliError(r.error.code, r.error.message, r.error.detail);
   };
   switch (p.command) {
+    case "context": {
+      if (str(p, "--task") !== undefined)
+        fail("usage", "context takes --task or --initiative, not both");
+      const expand = (str(p, "--expand") ?? "").split(",").filter(Boolean);
+      const unknown = expand.filter((e) => !(BRIEF_EXPANSIONS as readonly string[]).includes(e));
+      if (unknown.length > 0)
+        fail("usage", `--expand takes ${BRIEF_EXPANSIONS.join(", ")}`, { unknown });
+      const known = str(p, "--known");
+      if (known !== undefined && !/^[0-9a-f]{64}$/.test(known))
+        fail("usage", "--known takes the digest of an earlier brief");
+      return unwrap(
+        services.brief({
+          id: str(p, "--initiative") as string,
+          expand: expand as BriefExpansion[],
+          known,
+        }),
+      );
+    }
     case "start":
       return unwrap(
         services.start({

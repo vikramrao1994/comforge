@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "context --initiative returns one initiative's resume brief in one read (stage, checkout head, validation freshness, blockers, required literals, next step); --known answers only whether it changed. The services gain brief(). Reads only; no check of verify or deliver changes.",
+  "breaking": null,
+  "covers": []
+}

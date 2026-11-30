@@ -7,6 +7,7 @@
  * @comforge/cli (trusted configuration, owner grants or operator mode); a handler cannot
  * pass `authorized`, a path, a URL or a credential through.
  */
+import { createHash } from "node:crypto";
 import {
   artifactReadable,
   PACKAGE_VERSION as CLI_VERSION,
@@ -102,6 +103,8 @@ export interface CallContext {
     tools: readonly ToolName[];
     /** 0.7.0: the repositories whose knowledge this principal may search; absent means none. */
     knowledgeRepositories?: readonly string[];
+    /** 0.8.0: the operator's tool set and the permitted tools it left unlisted; absent: none. */
+    toolset?: { name: string; omitted: readonly ToolName[] };
   };
 }
 
@@ -507,6 +510,14 @@ export const HANDLERS: {
           executes: TOOLS[n].executes,
           writes: TOOLS[n].writes,
         })),
+        ...(c.server.toolset
+          ? {
+              toolset: {
+                ...c.server.toolset,
+                note: "the operator listed one task kind's tools; the omitted ones need a server started with another set or none",
+              },
+            }
+          : {}),
         execution: c.server.executionAvailable
           ? { available: true, isolation: c.server.isolation ?? "local process (stdio)" }
           : { available: false, reason: "no host-provided isolation on this transport" },
@@ -539,6 +550,33 @@ export const HANDLERS: {
   },
 
   async comforge_context(c, input) {
+    if (input.initiative !== undefined) {
+      const brief = (services(c) as Partial<LifecycleServices>).brief;
+      // The installed @comforge/cli decides the lifecycle; one without the brief cannot answer.
+      if (typeof brief !== "function")
+        throw new ToolRefusal(
+          "unavailable",
+          "the installed @comforge/cli has no resume brief",
+          1,
+          {},
+          "use comforge_status and comforge_evidence",
+        );
+      const r = await brief({
+        id: input.initiative,
+        ...(input.expand ? { expand: input.expand } : {}),
+        ...(input.known ? { known: input.known } : {}),
+      });
+      return settle(r, (value) => {
+        const v = value as Record<string, unknown>;
+        return success(
+          "comforge_context",
+          v.unchanged === true
+            ? `${input.initiative}: unchanged`
+            : `${input.initiative}: ${String(v.stage)}; next ${String((v.next as { action?: unknown } | undefined)?.action)}; ${((v.blockers as unknown[] | undefined) ?? []).length} blockers`,
+          bound(v, 16_000) as Record<string, unknown>,
+        );
+      });
+    }
     const rt = { ...(c.rt as Runtime), cwd: (c.binding as RepositoryBinding).root };
     try {
       const r = cliContext(rt, input.task ? { task: input.task } : {});
@@ -1136,6 +1174,21 @@ async function knowledgeRead(
   return data;
 }
 
+/** Key-sorted JSON, so equal answers have equal digests whatever order their fields arrive in. */
+function canonical(value: unknown): string {
+  const sort = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(sort)
+      : v !== null && typeof v === "object"
+        ? Object.fromEntries(
+            Object.keys(v as object)
+              .sort()
+              .map((k) => [k, sort((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  return JSON.stringify(sort(value));
+}
+
 const freshnessOf = (data: Record<string, unknown>) =>
   String((data.freshness as { status?: unknown } | undefined)?.status ?? "unknown");
 
@@ -1153,9 +1206,21 @@ async function knowledgeSearch(c: CallContext, input: KnowledgeInput): Promise<H
 }
 
 async function knowledgeGet(c: CallContext, input: KnowledgeInput): Promise<HandlerOutcome> {
-  const { repository: _repository, ...request } = input;
-  const data = await knowledgeRead(c, "comforge_knowledge_get", (s) => s.get(request));
-  const status = String(data.status ?? "unknown");
+  const { repository: _repository, known, ...request } = input;
+  const read = await knowledgeRead(c, "comforge_knowledge_get", (s) => s.get(request));
+  const status = String(read.status ?? "unknown");
+  // The digest covers the whole answer, freshness included: a document the index re-read, or an
+  // index at another head, is a different answer and comes back in full.
+  const digest = createHash("sha256").update(canonical(read)).digest("hex");
+  if (typeof known === "string" && known === digest && status !== "not_found")
+    return success("comforge_knowledge_get", `unchanged; index ${freshnessOf(read)}`, {
+      repository: read.repository,
+      untrusted: true,
+      unchanged: true,
+      digest,
+      freshness: read.freshness ?? null,
+    });
+  const data: Record<string, unknown> = { ...read, digest };
   return success(
     "comforge_knowledge_get",
     `${status}${data.truncated === true ? " (truncated)" : ""}; index ${freshnessOf(data)}`,

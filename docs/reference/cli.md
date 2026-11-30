@@ -29,6 +29,7 @@ work happens in the initiative's checkout.
 | `doctor` | environment, configuration, credential and ledger checks | nothing |
 | `capabilities` | commands, exit and error codes, what the CLI never does | nothing |
 | `context [--task TEXT]` · `context check` | the one routing category a task matches (files, guidance, validation); `check` validates the manifest | nothing |
+| `context --initiative ID [--expand LIST] [--known DIGEST]` (unreleased) | one initiative's resume brief in one read: stage, checkout head, whether validation, publication and completion are of that head, every blocker, the commit trailer and completion literals, and the next step. `--expand` adds `validation`, `delivery` or `provisioning` in full; `--known` returns only `{unchanged, digest}` while the brief's digest is the same. It reports only: `verify` and `deliver` check again | nothing |
 | `schema <config\|capabilities>` | a versioned JSON Schema | nothing |
 
 ## Lifecycle

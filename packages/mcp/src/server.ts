@@ -15,7 +15,9 @@ import {
   RESULT_SCHEMA,
   TOOL_NAMES,
   TOOLS,
+  TOOLSETS,
   type ToolName,
+  type Toolset,
 } from "./contracts.ts";
 import {
   assertBindings,
@@ -81,6 +83,11 @@ export interface ComforgeMcpOptions {
    * the same result twice. Errors always carry their full JSON (they have no structured content).
    */
   textContent?: "full" | "summary";
+  /**
+   * 0.8.0: list only one task kind's tools (`TOOLSETS`). It narrows what the principal's
+   * profiles permit and never widens it; the operator sets it at launch, never a caller.
+   */
+  toolset?: Toolset;
 }
 
 /** Each tool's own output envelope: compact, because discovery pays for it on every tool. */
@@ -237,11 +244,15 @@ export function registerComforgeTools(
   const knowledgeRepositories = [...options.repositories, ...remoteBindings]
     .filter((b) => knowledgeSource(options.knowledge, b, principal) !== null)
     .map((b) => b.id);
-  const tools = discoverableTools(principal, options.transport, isolation, {
+  const permittedTools = discoverableTools(principal, options.transport, isolation, {
     checkouts: options.repositories.length > 0 || remoteBindings.length === 0,
     remoteGovernance,
     knowledge: knowledgeRepositories.length > 0,
   });
+  if (options.toolset !== undefined && !Object.hasOwn(TOOLSETS, options.toolset))
+    throw new Error(`unknown toolset ${String(options.toolset)}`);
+  const inSet: readonly ToolName[] | null = options.toolset ? TOOLSETS[options.toolset] : null;
+  const tools = inSet ? permittedTools.filter((n) => inSet.includes(n)) : permittedTools;
   const taken = tools.filter((name) => registeredToolNames(server).has(name));
   if (taken.length > 0)
     throw new Error(
@@ -350,6 +361,14 @@ export function registerComforgeTools(
               isolation: isolation?.id ?? null,
               tools,
               knowledgeRepositories,
+              ...(options.toolset
+                ? {
+                    toolset: {
+                      name: options.toolset,
+                      omitted: permittedTools.filter((n) => !tools.includes(n)),
+                    },
+                  }
+                : {}),
             },
           };
           // Handler input is the schema-parsed tool input.

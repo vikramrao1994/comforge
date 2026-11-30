@@ -2,8 +2,9 @@
 /**
  * `comforge-mcp`: a local stdio server over one or more repositories.
  *
- *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge]
+ *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME]
  *
+ * `--toolset` lists one task kind's tools only; it narrows the profiles' tools, never widens.
  * Defaults: the current directory's repository and the read-only profile. The operator
  * chooses both at launch; a caller can never widen them. Credentials come from each
  * repository's trusted `security.credentials` source (an environment variable or `gh`),
@@ -15,14 +16,14 @@
  */
 import path from "node:path";
 import { defaultRuntime, parseConfig } from "@comforge/cli";
-import { PROFILES, type Profile } from "./contracts.ts";
+import { PROFILES, type Profile, TOOLSET_NAMES, type Toolset } from "./contracts.ts";
 import type { RepositoryBinding } from "./host.ts";
 import { createCheckoutKnowledge } from "./knowledge.ts";
 import { serveStdio } from "./stdio.ts";
 
 function usage(message: string): never {
   process.stderr.write(
-    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge]\n`,
+    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}]\n`,
   );
   process.exit(2);
 }
@@ -37,6 +38,7 @@ const args = argv.filter(
 );
 const dirs: string[] = [];
 const profiles: Profile[] = [];
+let toolset: Toolset | undefined;
 for (let i = 0; i < args.length; i += 2) {
   const [flag, value] = [args[i], args[i + 1]];
   if (!value) usage(`${flag} needs a value`);
@@ -44,6 +46,9 @@ for (let i = 0; i < args.length; i += 2) {
   else if (flag === "--profile") {
     if (!(PROFILES as readonly string[]).includes(value)) usage(`unknown profile ${value}`);
     profiles.push(value as Profile);
+  } else if (flag === "--toolset") {
+    if (!(TOOLSET_NAMES as readonly string[]).includes(value)) usage(`unknown toolset ${value}`);
+    toolset = value as Toolset;
   } else usage(`unknown option ${flag}`);
 }
 
@@ -88,4 +93,5 @@ await serveStdio({
   host: { runtime },
   ...(compactDiscovery ? { compactDiscovery: true } : {}),
   ...(summaryText ? { textContent: "summary" as const } : {}),
+  ...(toolset ? { toolset } : {}),
 });
