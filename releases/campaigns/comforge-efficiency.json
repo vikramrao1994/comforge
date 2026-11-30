@@ -1,0 +1,39 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-efficiency",
+  "packages": [
+    {
+      "package": "@comforge/cli",
+      "version": "0.10.0"
+    },
+    {
+      "package": "@comforge/mcp",
+      "version": "0.8.0"
+    }
+  ],
+  "hold": [
+    {
+      "package": "@comforge/core",
+      "version": "0.3.0"
+    },
+    {
+      "package": "@comforge/github",
+      "version": "0.7.0"
+    },
+    {
+      "package": "@comforge/ledger",
+      "version": "0.1.0"
+    },
+    {
+      "package": "@comforge/knowledge",
+      "version": "0.1.0"
+    }
+  ],
+  "adopt": [
+    [
+      "@comforge/cli",
+      "@comforge/mcp"
+    ]
+  ],
+  "versionTogether": []
+}

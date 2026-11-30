@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.10.0, whose brief() the comforge_context resume brief needs; with 0.9.0 the brief answers unavailable.",
+  "breaking": null,
+  "covers": []
+}
