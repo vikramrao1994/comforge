@@ -44,6 +44,7 @@ import {
   startEgressProxy,
 } from "../e2e-001/egress.ts";
 import { startDriver } from "../e2e-001/mcpDriver.ts";
+import { resolveClient } from "../e2e-001/runner.ts";
 import { runUsage, scanTrace, sessionTelemetry } from "../e2e-001/telemetry.ts";
 import { type ArmId, EXPERIMENT_DIR, installProblems, pinnedVersions, prepareArm } from "./arms.ts";
 import {
@@ -345,7 +346,9 @@ export async function live(o: LiveOptions) {
   const now = o.now ?? (() => new Date());
   const { plan, digest } = readPlan(o.planFile);
   const runs = stageRuns(plan, o.stage);
-  const bin = o.claudeBin ?? "claude";
+  // The sessions get a sanitized PATH, so the client is resolved to an absolute path here, from
+  // the operator's own PATH (it often lives in ~/.local/bin, outside the base PATH).
+  const bin = resolveClient(o.claudeBin ?? "claude");
   const version =
     o.clientVersion !== undefined
       ? o.clientVersion
