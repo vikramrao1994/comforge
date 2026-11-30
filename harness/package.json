@@ -3,8 +3,8 @@
   "private": true,
   "description": "The published Comforge release that governs this repository's engineering workflow. Pinned exactly and installed from npm in isolation from the workspace candidates; upgraded only by a reviewed change to this file and its lockfile.",
   "dependencies": {
-    "@comforge/cli": "0.9.0",
+    "@comforge/cli": "0.11.0",
     "@comforge/knowledge": "0.1.0",
-    "@comforge/mcp": "0.7.1"
+    "@comforge/mcp": "0.9.0"
   }
 }
