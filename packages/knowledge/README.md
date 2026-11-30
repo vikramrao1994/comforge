@@ -16,6 +16,8 @@ Repository-scoped engineering memory: a derived, rebuildable index over the Mark
 [![License](https://img.shields.io/npm/l/@comforge/knowledge?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 [![Node](https://img.shields.io/node/v/@comforge/knowledge?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
+**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Optional: with it installed next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), `comforge knowledge` and the MCP knowledge tools search committed decisions and reports. It is not a code index: for what the code does now, use your own search and the current source. [Recipe: knowledge retrieval](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/12-knowledge-retrieval.md) · [concept](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/engineering-knowledge.md)
+
 ## Install
 
 ```sh

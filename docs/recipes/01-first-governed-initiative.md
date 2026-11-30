@@ -3,7 +3,7 @@
 <!-- recipe: {"world": "github"} -->
 
 One ticket from a published specification to a pull request with a completion record, with
-`@comforge/cli` 0.9.0 (published). About ten commands.
+`@comforge/cli` 0.11.0 (published). About ten commands.
 
 **Prerequisites**
 - A GitHub repository you can write to, its clone as the current directory, Node.js ≥ 22.18 or

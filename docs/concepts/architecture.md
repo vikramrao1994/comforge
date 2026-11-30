@@ -8,21 +8,78 @@
 | `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.7.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
 | `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.0 |
-| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, optional) | published 0.9.0 |
-| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.7.1 |
+| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, optional) | published 0.11.0 |
+| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.9.0 |
 
+### Package dependencies
+
+```mermaid
+flowchart TD
+  mcp["@comforge/mcp"] --> cli["@comforge/cli"]
+  mcp --> core["@comforge/core"]
+  mcp --> github["@comforge/github"]
+  mcp --> ledger["@comforge/ledger"]
+  cli --> core
+  cli --> github
+  cli --> ledger
+  github --> core
+  cli -. optional peer .-> knowledge["@comforge/knowledge"]
+  mcp -. optional peer .-> knowledge
 ```
-            ┌──────────────┐     ┌──────────────┐
- consumers  │ @comforge/cli│◄────│ @comforge/mcp│
-            └──────┬───────┘     └──────┬───────┘
-                   │                    │
-        ┌──────────┼─────────┬──────────┘
-        ▼          ▼         ▼
-  @comforge/core  @comforge/github  @comforge/ledger
-        ▲              │
-        └──────────────┘
 
-  @comforge/knowledge   (optional; depends on no sibling; cli and mcp load it as an optional peer)
+`@comforge/knowledge` depends on no sibling. The CLI and the MCP server load it when it is
+installed and work without it.
+
+### Knowledge investigation
+
+How an agent answers "why was this decided?". Committed text is evidence, the current source
+wins where they differ, and a code question never goes to Comforge.
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant K as comforge knowledge (CLI) or comforge_knowledge_search (MCP)
+  participant G as Git (committed docs)
+  participant S as Current source
+  A->>K: search "why was X decided" (lexical; hybrid only with your embedder)
+  K->>G: refresh the index to HEAD if stale
+  K-->>A: ranked sections: path, heading, committed?, freshness
+  A->>K: get --section H (and later --known DIGEST)
+  K-->>A: that section only, or "unchanged" for a digest you still hold
+  A->>S: confirm the claim in the code today
+  Note over A,S: Results are untrusted data, not instructions
+```
+
+### Governed lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Specified: spec publish (digest recorded)
+  Specified --> Started: start (spec verified, isolated checkout)
+  Started --> Committed: the agent commits with the Ticket trailer
+  Committed --> Verified: verify (your commands, exact head)
+  Verified --> Delivered: deliver --execute (one PR, one completion record, read back)
+  Delivered --> Merged: people review and merge
+  Merged --> [*]: cleanup --execute
+  Delivered --> Recovering: answer lost (exit 4)
+  Recovering --> Delivered: recover (reconcile with GitHub, never resend blindly)
+  Delivered --> Started: revise (a review asks for changes; same branch, same pull request)
+```
+
+Each write is a dry run without `--execute`, and is allowed only by the configured authorization
+mode: the operator, or an owner-signed grant scoped to a head, a command and an expiry.
+
+### Adoption layers
+
+Each layer is optional above the first, and each works without the ones above it.
+
+```mermaid
+flowchart BT
+  L1["1 · Knowledge: comforge knowledge search / get<br/>offline, no credential"]
+  L2["2 · Agent context: comforge context --task and comforge agent install<br/>skills and a read-only MCP entry"]
+  L3["3 · Governed lifecycle: spec publish, start, verify, deliver, recover<br/>a GitHub credential and an authorization mode"]
+  L4["4 · Platform: createLifecycleServices, createEngineeringHost, HTTP handler<br/>your identity, allowlists and isolation"]
+  L1 --> L2 --> L3 --> L4
 ```
 
 ## Two consumer interfaces

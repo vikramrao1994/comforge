@@ -1,6 +1,6 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.7.1). The generated [tool inventory](inventory/mcp-tools.md)
+Status: published (`@comforge/mcp` 0.9.0). The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The
 [security model](#security-model) is below.
 
@@ -20,8 +20,8 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--profile read-only\|reviewer\|executor\|publisher` | grant this profile (repeatable); default `read-only` |
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
-| `--toolset NAME` (unreleased) | list one task kind's tools only: `knowledge`, `investigation`, `review`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
-| `--offline` (unreleased) | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
+| `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
+| `--offline` | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
@@ -169,7 +169,7 @@ Every runtime export: [API inventory](inventory/api.md#comforgemcp-090).
 - `compactDiscovery: true` (or `--compact-discovery`) leaves the output schemas out of
   `tools/list`. Measured: 39-45% fewer discovery tokens (17 tools: 11,019 to 6,759). The results
   keep the same versioned envelope.
-- `toolset` (`--toolset`, unreleased) lists one task kind's tools and replaces the server's
+- `toolset` (`--toolset`) lists one task kind's tools and replaces the server's
   initialization instructions with that set's guidance and the principal's repository ids
   (`instructionsFor`). It narrows the profiles' tools and never widens them.
 - `textContent: "summary"` (`--summary-text`; default `"full"`) makes each result's text content

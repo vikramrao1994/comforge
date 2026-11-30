@@ -2,7 +2,7 @@
 
 <!-- recipe: {"world": "github"} -->
 
-Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.7.1, published) for one
+Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.9.0, published) for one
 repository and one profile, register it with an agent client, and check what the agent can see
 and call. The server calls the CLI's lifecycle services in process; it adds no authority.
 

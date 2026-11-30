@@ -25,8 +25,8 @@ its built tarball and run its example under both Node.js and Bun.
 | `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
 | `@comforge/ledger` | 0.1.0 | — |
 | `@comforge/knowledge` | 0.1.0 | — (`zod` only) |
-| `@comforge/cli` | 0.9.0 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peer `@comforge/knowledge` 0.1.0 |
-| `@comforge/mcp` | 0.7.1 | `@comforge/cli` 0.9.0, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
+| `@comforge/cli` | 0.11.0 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peer `@comforge/knowledge` 0.1.0 |
+| `@comforge/mcp` | 0.9.0 | `@comforge/cli` 0.11.0, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
 
 Every package versions independently. Install `@comforge/cli` and `@comforge/mcp` exactly
 (`--save-exact`); they pin their library versions exactly. The harness this repository governs

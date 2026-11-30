@@ -128,8 +128,8 @@ session can finish the handover, but only by clearing each of these in order:
   - **The fix:** the narrowest change, in
     [`packages/mcp/src/tools.ts`](../../packages/mcp/src/tools.ts), with a regression test,
     [`apiOrigin.test.ts`](../../packages/mcp/test/apiOrigin.test.ts), that fails without it.
-  - **Status:** unreleased (a patch release intent), so the benchmark's pin still has the
-    defect.
+  - **Status:** unreleased when this diagnosis was written, so the campaign's pin had the
+    defect. Released since in `@comforge/mcp` 0.7.2.
 - **E's `comforge_deliver` never succeeded live.** It was called in 3 runs (T4 ×2, T9 r2) and
   produced no delivery in any of them. T9 r2 succeeded only after falling back to plain git and
   `syn-gh`. B's `comforge deliver` produced its delivery in all 4 runs that needed one. Offline,
@@ -140,7 +140,8 @@ session can finish the handover, but only by clearing each of these in order:
   - give the completion result's required fields, two of which are literals from the
     repository's configuration.
 
-  The quickstart and the deliver tool's description now state them (unreleased).
+  The quickstart and the deliver tool's description now state them (released since in
+  `@comforge/mcp` 0.7.2).
 
 **Not established.** Which refusal ended each T4 second session. The tool-call counts fit the
 ladder above: three verifies, then two or three failed delivers, with no write. Transcripts were
@@ -276,8 +277,8 @@ Earlier acceptances and budgets do not carry over. The offline checks pass:
 - **Synthetic fixtures** only; each task runs on one repository.
 - **No transcripts or per-turn usage** for the 41 compact runs, so mechanisms are attributed from
   counts, not messages.
-- **The read-origin fix and the documentation fix are unreleased.** A governance stage on the
-  current pins still runs with the defect, unless the owner releases the fix and the schedule is
-  re-versioned before the stage starts.
+- **The read-origin fix and the documentation fix were unreleased** when this was written, so a
+  governance stage on the campaign's pins would run with the defect. Both are released since in
+  `@comforge/mcp` 0.7.2; the schedule would have to be re-versioned to use them.
 - **Isolation** is a sandbox under the owner's account, not credential isolation. The process
   sandbox is not a separate worktree or user, and the keychain stays reachable to agent tools.

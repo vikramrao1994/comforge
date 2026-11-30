@@ -7,7 +7,7 @@ source documentation. Types ship in each package's `dist/*.d.ts`. Consumers norm
 `@comforge/cli` and `@comforge/mcp` only; the three libraries are their dependencies and are
 usable directly.
 
-## `@comforge/cli` 0.9.0
+## `@comforge/cli` 0.11.0
 
 | Entry point | Subpath | Use |
 |---|---|---|
@@ -21,7 +21,7 @@ usable directly.
 `HostPolicy` (passed as `host`) is trusted supervisor code: `checkoutParent`,
 `prepareCheckout`, `remove`, `validation`. See [host services](../concepts/host-services.md).
 
-## `@comforge/mcp` 0.7.1
+## `@comforge/mcp` 0.9.0
 
 | Entry point | Subpath | Use |
 |---|---|---|

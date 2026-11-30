@@ -16,6 +16,8 @@ Durable, recoverable operation storage: a write-ahead ledger that keeps one reco
 [![License](https://img.shields.io/npm/l/@comforge/ledger?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 [![Node](https://img.shields.io/node/v/@comforge/ledger?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
+**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to make any external side effect safe to retry. Recovery is reconciliation, not exactly-once delivery. [Persistence and reconciliation](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/persistence-and-reconciliation.md)
+
 ## Install
 
 ```sh

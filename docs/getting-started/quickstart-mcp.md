@@ -1,27 +1,36 @@
 # MCP quickstart
 
-Status: published (`@comforge/mcp` 0.7.1). The server exposes 19 lifecycle and evidence tools in four
+Status: published (`@comforge/mcp` 0.9.0). The server exposes 19 lifecycle and evidence tools in four
 profiles, plus 3 knowledge tools in every profile when `@comforge/knowledge` is installed; a
 principal sees only the tools its profiles permit.
 
-Local stdio server for one repository (the agent client launches it):
+Install it in the repository at an exact version (`npm install --save-dev --save-exact
+@comforge/cli @comforge/mcp`), push `comforge.config.json` to the base branch, and point the
+client at the **installed** executable. `comforge agent install --client claude-code --mcp
+--write` writes this entry for Claude Code:
 
 ```json
 {
   "mcpServers": {
     "comforge": {
-      "command": "npx",
-      "args": ["-y", "@comforge/mcp@0.7.1", "--repository", "/path/to/repository", "--profile", "read-only"]
+      "type": "stdio",
+      "command": "node_modules/.bin/comforge-mcp",
+      "args": ["--repository", ".", "--profile", "read-only", "--compact-discovery"]
     }
   }
 }
 ```
 
+Do not launch it with `npx -y` or a version range in a trusted workflow: that runs whatever the
+registry serves at launch, outside your lockfile and `comforge consumer verify`. Without the
+server, everything it offers is also a `comforge` command, and an agent's own search, reads and
+Git remain the fallback.
+
 Start with `read-only`; add `executor` (start, revise, verify) and `publisher` (deliver, recover,
 cleanup, publish a specification) only for a principal that should write. `reviewer` publishes
 advisory reviews. Discover what is available with the `comforge_capabilities` tool.
 
-## Choose a tool set (unreleased)
+## Choose a tool set
 
 A session pays for every listed tool's schema on every model call. `--toolset` lists one task
 kind's tools, chosen before the session starts. It only narrows what the profiles permit; a tool

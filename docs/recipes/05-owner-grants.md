@@ -5,7 +5,7 @@
 In `owner-grant` mode, holding the CLI and a GitHub token is not enough to write: each write
 needs a grant signed by a key the owner put in the trusted configuration. A grant is bound to
 the repository, ticket, issue, unedited specification digest, base commit, exact head and
-branch, with an expiry (at most 7 days) and a number of attempts. `@comforge/cli` 0.9.0
+branch, with an expiry (at most 7 days) and a number of attempts. `@comforge/cli` 0.11.0
 (published).
 
 **operator vs owner-grant.** `{"mode": "operator"}` is policy: whoever runs the CLI with the

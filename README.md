@@ -8,63 +8,118 @@
 <h3 align="center">The engineering control plane for AI coding agents.</h3>
 
 <p align="center">
-  Persistent engineering knowledge, governed execution and verifiable outcomes for agent work
-  in your GitHub repository. Agents find prior decisions before they start, work in isolated
-  checkouts, validate the exact commit, and deliver pull requests with records you can check.
-  Every approval stays with people.
+  Engineering memory, intent-aware context, governed execution and verifiable delivery for the
+  coding agent you already use. Comforge does not replace the agent: it gives it your repository's
+  decisions and history, keeps its GitHub writes inside rules you set, and leaves every approval
+  with people.
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@comforge/cli"><img alt="npm @comforge/cli" src="https://img.shields.io/npm/v/@comforge/cli?label=%40comforge%2Fcli&color=0b7285"></a>
   <a href="https://www.npmjs.com/package/@comforge/mcp"><img alt="npm @comforge/mcp" src="https://img.shields.io/npm/v/@comforge/mcp?label=%40comforge%2Fmcp&color=0b7285"></a>
-  <a href="https://www.npmjs.com/package/@comforge/knowledge"><img alt="npm @comforge/knowledge" src="https://img.shields.io/npm/v/@comforge/knowledge?label=%40comforge%2Fknowledge&color=0b7285"></a>
   <a href="https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/npm/l/@comforge/cli?color=0b7285"></a>
-  <a href="docs/reference/compatibility.md"><img alt="Node version" src="https://img.shields.io/node/v/@comforge/cli?color=0b7285"></a>
 </p>
 
 <p align="center">
   <a href="docs/getting-started/quickstart-cli.md">Quickstart</a> ·
   <a href="docs/recipes/README.md">Recipes</a> ·
-  <a href="docs/integrations/claude-code.md">Claude Code</a> ·
   <a href="docs/benchmarks/README.md">Benchmarks</a> ·
-  <a href="docs/reference/README.md">Reference</a>
+  <a href="docs/integrations/claude-code.md">Claude Code</a> ·
+  <a href="docs/README.md">Documentation</a>
 </p>
 
-## Govern · Coordinate · Verify · Remember
+## Measured on a real repository
+
+In an exploratory blind-scored campaign (18 Claude Code sessions on one real repository: six
+tasks, three configurations, one repetition each), the **guided** configuration (Comforge MCP
+plus its skills and a short guidance file) compared with the client on its own as follows:
+
+| Against vanilla Claude Code, summed over six tasks | Guided |
+|---|---|
+| Input-equivalent tokens (input + cache creation + cache read) | **35.5% fewer input-equivalent tokens** |
+| Hypothetical cost at list rates, cache effects removed | **34.4% lower hypothetical cache-neutral cost** |
+| Wall-clock time | **27.6% less elapsed time** |
+| Mean score of two blind assessors | **blind quality 4.25 vs 3.83 / 5** (passive MCP only: 4.00) |
+
+The gains came mostly from the history and handover tasks. Plain Claude Code scored highest on
+the security task. On the code-navigation control task Comforge was rightly unused. These are
+one repository, one model and one repetition per cell: no significance, no general saving, and
+the private source cannot be reproduced by others. Read the
+[method, every per-task number, the counterexamples and the stopped attempts](docs/benchmarks/guided-integration-001.md)
+before you quote it.
+
+## Why Comforge
+
+A coding agent starts each session knowing nothing your repository has decided. It rediscovers
+history by reading files, repeats approaches that were already rejected, and writes to GitHub
+with whatever rules its prompt remembers. Comforge adds the missing layer around the agent:
 
 | | |
 |---|---|
-| **Govern** | Work starts from a published specification whose digest is checked. Every GitHub write is a dry run until `--execute`, and is allowed by the operator or by an owner-signed grant scoped to a head, a command and an expiry. MCP tool profiles limit what a client can call. Comforge never merges, approves, deploys or closes an issue. |
-| **Coordinate** | Each ticket gets its own checkout and branch, so parallel agents never share a working tree. State lives in the repository, not in an agent's memory: another session or agent continues from durable state with the same commands. |
-| **Verify** | Your validation commands run on the exact committed head, and the result is recorded against that commit. Completion records are checked against the specification and read back. Reports carry machine-generated facts and an evidence manifest. Installed Comforge packages are verified against a lock record. |
-| **Remember** | Committed decisions, reports and architecture notes are indexed with explicit freshness and provenance, so an agent finds and cites prior work before it starts. Retrieval is lexical by default, or hybrid with an embedder you supply, and falls back to lexical by itself. |
+| **Remember** | Committed decisions, reports and architecture notes are indexed with their revision and freshness, so an agent searches and cites prior work, section by section, before it starts. Lexical by default; hybrid with an embedder you supply, falling back to lexical on its own. |
+| **Coordinate** | Each ticket gets its own checkout and branch. State lives in the repository, not in a session, so another agent or person resumes from the same record. Deterministic routing tells a session which kind of task it has and where to start, and sends code questions back to the agent's own tools. |
+| **Govern** | Work starts from a published specification whose digest is checked. Every GitHub write is a dry run until `--execute`, and is allowed by the operator or an owner-signed grant scoped to a head, a command and an expiry. Comforge never merges, approves, deploys or closes an issue. |
+| **Verify** | Your validation commands run on the exact committed head. Completion records are checked against the specification and read back. Reports carry generated facts and an evidence manifest. Installed packages are verified against a lock record and their provenance. |
 
-## Install
+**Context efficiency runs through all four.** Tool sets list only one task kind's tools. Reads
+are summary-first and section-level. A `known` digest turns an unchanged re-read into a short
+marker. A CLI `--agent` mode prints compact JSON.
+
+**Who it is for.**
+- **Individual developers** using Claude Code, Codex or Cursor who want an agent to find and cite
+  their repository's decisions.
+- **AI-native repositories** where several agents work in parallel and every pull request must be
+  traceable to a specification and a validated commit.
+- **Custom engineering platforms** that embed the lifecycle services or the MCP host in their own
+  server, with their own identity and per-repository authorization.
+
+**What it is not.**
+- **Not an autonomous coding agent.** It has no model.
+- **Not a universal code index.** For "where is this code and what does it do", the agent's own
+  search, reads and code graph are faster and always current; Comforge says so in its routing.
+- **Not a sandbox.** Validation runs your code as you, and isolation is the host's job.
+- **Not exactly-once.** Recovery reconciles a lost write with what GitHub shows.
+- **Limited platforms.** GitHub only; macOS and Linux only.
+
+## Quickstart
+
+Node.js ≥ 22.18 or Bun ≥ 1.4, Git ≥ 2.30, a repository whose `origin` is on GitHub. In a clean
+repository:
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge
-npx comforge init            # preview the configuration detected from your repository
-npx comforge init --write    # write comforge.config.json; commit and push it to your base branch
-npx comforge doctor          # read-only checks: runtime, Git, configuration, credential
+npx comforge init --write       # writes comforge.config.json, detected from the repository
+git add comforge.config.json package.json package-lock.json && git commit -m "chore: comforge"
+git push origin main            # start and the MCP server trust the configuration only on the base branch
+npx comforge doctor             # read-only checks: runtime, Git, configuration, credential
 ```
 
-Node.js ≥ 22.18 or Bun ≥ 1.4, Git ≥ 2.30, macOS or Linux, and a repository on github.com or GitHub
-Enterprise. `@comforge/knowledge` is optional. Comforge reads its configuration from your base
-branch, never from a working tree.
+Then pick what you need:
 
-## A first governed workflow
+```sh
+npx comforge knowledge search "why do we cache widgets"         # engineering memory, offline
+npx comforge context --task "why was the cache decided" --agent  # which kind of task, where to start
+npx comforge agent install --client claude-code --mcp --write    # skills + a read-only .mcp.json entry
+```
+
+This was verified in a fresh repository with the released packages. You write no configuration
+by hand: `init` generates a 32-line `comforge.config.json`, and `agent install` generates four
+skills (52 lines) and a 15-line `.mcp.json`. `knowledge` and the MCP server need no credential or
+network. GitHub writes stay refused until you choose an authorization mode
+([details and the measured setup](docs/getting-started/quickstart-cli.md)).
+
+## A governed change, end to end
 
 ```sh
 comforge spec publish ACME-101 --title "ACME-101 — widget command" --body-file spec.md --execute
-comforge start ACME-101 --issue 100          # isolated checkout on agent/acme-101
-#   … the agent works in that checkout and commits with a "Ticket: ACME-101" trailer …
-comforge verify ACME-101                     # your validation commands, on the exact commit
+comforge start ACME-101 --issue 100      # verify the spec; isolated checkout on agent/acme-101
+#   … the agent works and commits there with a "Ticket: ACME-101" trailer …
+comforge verify ACME-101                 # your validation commands, on the exact commit
 comforge deliver ACME-101 --title "Widget command" --result result.json --execute
 ```
 
-Real output of the last two steps, recorded with the published packages against a local
-synthetic GitHub ([full transcript](docs/demos/first-workflow.md)):
+Recorded output against a local synthetic GitHub ([full transcript](docs/demos/first-workflow.md)):
 
 ```console
 $ comforge verify ACME-101
@@ -78,179 +133,101 @@ comforge verify
   snapshot: false
 ```
 
-```console
-$ comforge deliver ACME-101 --title "Widget command" --result result.json --execute | grep -v '^  stages:'
-comforge deliver
-  initiative: ACME-101
-  executed: true
-  delivery: complete
-  attempt: 1
-  pullRequest: 101
+People review and merge. When an answer is lost mid-write, `comforge recover` settles it from
+what GitHub shows instead of sending it twice
+([demo](docs/demos/interrupted-recovery.md)).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  agent["Coding agent<br/>(Claude Code, Codex, Cursor, any MCP client)"]
+  subgraph comforge["Comforge"]
+    cli["comforge CLI<br/>@comforge/cli"]
+    mcp["MCP server<br/>@comforge/mcp"]
+    services["Lifecycle services<br/>start · verify · deliver · recover"]
+    knowledge["Knowledge index<br/>@comforge/knowledge (optional)"]
+    core["Contracts and authorization<br/>@comforge/core"]
+    gh["Governed GitHub client<br/>@comforge/github"]
+    ledger["Durable write ledger<br/>@comforge/ledger"]
+  end
+  repo[("Your repository<br/>config on the base branch,<br/>committed docs")]
+  github[("GitHub")]
+  people(["People<br/>review, merge, sign grants"])
+  agent --> cli & mcp
+  cli & mcp --> services & knowledge
+  services --> core & gh & ledger
+  knowledge --> repo
+  services --> repo
+  gh --> github
+  people --> github
 ```
-
-The complete, tested version, with the configuration and the completion result, is
-[recipe 1](docs/recipes/01-first-governed-initiative.md). To give Claude Code the same tools over
-MCP, see [Claude Code](docs/integrations/claude-code.md) and [recipe 2](docs/recipes/02-mcp-for-coding-agents.md).
-
-## What you get
-
-- **Isolated, resumable work.** `start` verifies the specification and creates a fresh checkout on
-  its own branch. `status` shows any initiative's state to any session.
-- **Validation of the exact code.** `verify` runs the trusted commands from your base branch on the
-  committed head, in a clean snapshot.
-- **Safe publication.** `deliver` publishes only a validated head, one pull request and one
-  completion record. Each write is recorded before it is sent and is idempotent on retry.
-- **Recovery, not duplicates.** When an answer is lost, `recover` settles the write from what
-  GitHub shows instead of sending it again. This is reconciliation, not an exactly-once guarantee.
-- **Scoped authorization.** The configuration lists the writes it allows and who authorizes them:
-  the operator, or an owner-signed grant bound to a head, a command and an expiry.
-- **Advisory reviews.** Reviews are comments bound to the reviewed head, flagged stale when it
-  moves, and never native approvals.
-- **Deterministic evidence.** `comforge report` generates a report's facts from observations,
-  hashes the report and its evidence into a manifest, and catches a hand-edited fact.
-- **Engineering knowledge.** `comforge knowledge` and the MCP tools `comforge_knowledge_search`, `comforge_knowledge_get` and
-  `comforge_knowledge_status` search
-  committed Markdown. Every answer carries its revision and freshness, and only committed text
-  counts as evidence.
-- **MCP, local or remote.** `comforge-mcp` serves one or many repositories over stdio. Your server
-  can mount the Streamable HTTP handler with its own authentication and per-principal repository
-  allowlists. Reads, reviews and specification publication also work without a checkout.
-- **Verified supply chain.** `comforge consumer verify` proves your installed Comforge packages
-  match their lock record and provenance. `consumer update` reads a new release back before
-  installing it, and restores everything on failure.
-- **Portable.** Node.js and Bun, macOS and Linux, any language's repository: validation commands
-  are yours.
-
-## See it run
-
-Recorded from executable scenarios against the published packages and a local synthetic
-GitHub. Each has a text transcript, and CI re-records them on every pull request.
-
-<details>
-<summary><b>First governed workflow</b>: specification to pull request (<a href="docs/demos/first-workflow.md">transcript</a>)</summary>
-
-![First governed workflow](docs/assets/demos/first-workflow.svg)
-
-</details>
-
-<details>
-<summary><b>Parallel agent development</b>: two tickets, two checkouts (<a href="docs/demos/parallel-agents.md">transcript</a>)</summary>
-
-![Parallel agent development](docs/assets/demos/parallel-agents.svg)
-
-</details>
-
-<details>
-<summary><b>Interrupted-agent recovery</b>: a lost answer reconciled, no duplicate pull request (<a href="docs/demos/interrupted-recovery.md">transcript</a>)</summary>
-
-![Interrupted-agent recovery](docs/assets/demos/interrupted-recovery.svg)
-
-</details>
-
-## Packages
 
 | Package | What it is for |
 |---|---|
 | [`@comforge/cli`](packages/cli/README.md) | the `comforge` command and embeddable lifecycle services (**start here**) |
-| [`@comforge/mcp`](packages/mcp/README.md) | the MCP server (stdio and HTTP), tool profiles and host services |
-| [`@comforge/knowledge`](packages/knowledge/README.md) | optional: a searchable, revision-bound index of committed engineering documents |
-| [`@comforge/core`](packages/core/README.md) | lifecycle contracts and authorization, with no I/O |
-| [`@comforge/github`](packages/github/README.md) | typed, governed GitHub operations |
-| [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable operation storage (file and SQLite) |
+| [`@comforge/mcp`](packages/mcp/README.md) | the MCP server (stdio and Streamable HTTP), profiles, tool sets and host services |
+| [`@comforge/knowledge`](packages/knowledge/README.md) | optional: a revision-bound index of committed engineering documents |
+| [`@comforge/core`](packages/core/README.md) | specification, grant, receipt, review and completion contracts; no I/O |
+| [`@comforge/github`](packages/github/README.md) | typed GitHub reads and caller-authorized writes |
+| [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable operation storage (memory, file, SQLite) |
 
-Applications depend on `@comforge/cli` and `@comforge/mcp`, and add `@comforge/knowledge` for
-retrieval; the libraries come with them. [Which interface to use](docs/reference/tool-selection.md).
+Applications install `@comforge/cli` and `@comforge/mcp`, plus `@comforge/knowledge` for
+retrieval; the libraries come with them. [Architecture](docs/concepts/architecture.md) ·
+[which interface to use](docs/reference/tool-selection.md).
 
-## How it works
+**Trust boundaries.**
+- The configuration is trusted only from your base branch.
+- Credentials are read per process and never returned to an agent.
+- Repository text, issue bodies, comments and knowledge results are untrusted data, never
+  instructions.
+- The stdio server trusts the local user. Over HTTP, your host authenticates each principal and
+  allowlists its repositories.
 
-![Architecture: three interfaces over one set of lifecycle services, built on core, github and ledger](docs/assets/diagrams/architecture.svg)
-
-![Lifecycle: spec publish, start, the agent's commits, verify, deliver; people review and merge; cleanup. An interrupted run exits 4 and is reconciled with recover.](docs/assets/diagrams/lifecycle.svg)
-
-**Trust boundaries.** The configuration is trusted only from your base branch. Credentials are
-read per process and never returned to an agent. Repository text, issue bodies, comments and
-knowledge results are untrusted data, never instructions. The stdio server trusts the local
-user; over HTTP your host authenticates each request and supplies isolation for executing tools.
 [Authorization and trust](docs/security/authorization-and-trust.md) ·
-[architecture](docs/concepts/architecture.md) ·
-[persistence and reconciliation](docs/concepts/persistence-and-reconciliation.md)
+[persistence and reconciliation](docs/concepts/persistence-and-reconciliation.md).
 
-## Recipes and examples
+## Recipes
 
-Each recipe is a complete task, executed in CI exactly as written against the published packages:
-[first initiative](docs/recipes/01-first-governed-initiative.md) ·
-[MCP for agents](docs/recipes/02-mcp-for-coding-agents.md) ·
-[parallel initiatives](docs/recipes/03-parallel-initiatives.md) ·
-[interrupted handover and recovery](docs/recipes/04-interrupted-handover-and-recovery.md) ·
-[owner grants](docs/recipes/05-owner-grants.md) ·
-[specification, review, revision](docs/recipes/06-specification-review-revision.md) ·
-[embedded and HTTP host](docs/recipes/07-embedded-host-services.md) ·
-[file and SQLite persistence](docs/recipes/08-file-and-sqlite-persistence.md) ·
-[a Python project](docs/recipes/09-non-typescript-project.md) ·
-[governed npm release](docs/recipes/10-governed-npm-release.md) ·
-[context routing](docs/recipes/11-context-routing.md) ·
-[knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) ·
-[evidence report](docs/recipes/13-evidence-report.md) ·
-[consumer verify and update](docs/recipes/14-consumer-verify-and-update.md)
+Task-sized walk-throughs, executed in CI exactly as written against the published packages:
 
-Example consumers ([`examples/`](examples/)) install each package from its packed tarball and run
-under Node.js and Bun in CI: [`cli-consumer`](examples/cli-consumer/README.md),
-[`mcp-consumer`](examples/mcp-consumer/README.md) (stdio for two repositories, and HTTP),
-[`knowledge-consumer`](examples/knowledge-consumer/), [`core-consumer`](examples/core-consumer/),
-[`github-consumer`](examples/github-consumer/) and [`ledger-consumer`](examples/ledger-consumer/).
+| Task | Recipe |
+|---|---|
+| Find a past decision, the alternatives it rejected, and the section to cite | [12 · knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) |
+| Resume an initiative; tell recorded history from live state | [4 · handover and recovery](docs/recipes/04-interrupted-handover-and-recovery.md) |
+| Review a pull request against its specification and exact head | [6 · specification, review, revision](docs/recipes/06-specification-review-revision.md) |
+| Run one governed change from specification to pull request | [1 · first initiative](docs/recipes/01-first-governed-initiative.md) · [5 · owner grants](docs/recipes/05-owner-grants.md) |
+| Give an agent read-only MCP tools, a tool set and skills | [2 · MCP for agents](docs/recipes/02-mcp-for-coding-agents.md) · [15 · agent setup](docs/recipes/15-agent-setup-and-compact-reads.md) |
+| Read less: summaries, sections and `known` digests | [15 · agent setup and compact reads](docs/recipes/15-agent-setup-and-compact-reads.md) |
+| Host many repositories behind your own identity | [7 · embedded host services](docs/recipes/07-embedded-host-services.md) |
+| Verify what you installed; update with readback and rollback | [14 · consumer verify and update](docs/recipes/14-consumer-verify-and-update.md) |
+| Run the benchmark harness on a public fixture, offline | [16 · benchmark fixture](docs/recipes/16-benchmark-fixture.md) |
 
-## Benchmarks
+[All 16 recipes](docs/recipes/README.md), including parallel initiatives, persistence, a Python
+project, evidence reports and context routing.
 
-Measured with the current releases (`@comforge/cli` 0.9.0, `@comforge/mcp` 0.7.1,
-`@comforge/knowledge` 0.1.0) on a synthetic repository. These are characters of single calls,
-not agent sessions:
+## Evidence
 
-| Measurement | Unit | Result |
+| What | Result | Unit and scope |
 |---|---|---|
-| `--compact-discovery`, read-only (13 tools) | characters of `tools/list` | 40.7% fewer |
-| `--compact-discovery`, executor + publisher (21 tools) | characters of `tools/list` | 36.2% fewer |
-| CLI `--compact`, every initiative's status | characters of stdout | 30.1% fewer |
-| CLI `--compact`, one initiative's status | characters of stdout | 23.9% fewer |
-| MCP vs compact CLI JSON, equivalent content | characters | MCP **27.5% larger** |
+| [Guided agent on a real repository](docs/benchmarks/guided-integration-001.md) | the four numbers above | 18 live sessions, blind-scored; exploratory |
+| [Re-reading unchanged documents with `known`](docs/benchmarks/efficiency-001.md) | 96.8% fewer characters | 24 repeated MCP reads, offline |
+| [Documented CLI session start](docs/benchmarks/efficiency-001.md) | 55.4% fewer characters, 2 → 1 invocations | quickstart plus first reads, offline |
+| [MCP listing with a tool set](docs/benchmarks/efficiency-001.md) | 62.1% smaller (knowledge set) to 0.9% (investigation set) | characters of `tools/list` against the full read-only listing |
+| [Intent routing on a sealed holdout](docs/benchmarks/agent-integration-001.md) | 33/60 → 50/60 correct; history recall 7/18 → 16/18 | 60 tasks, offline, deterministic |
+| [Synthetic end-to-end campaign](docs/benchmarks/e2e-001-diagnosis.md) | **negative:** ordinary tools were cheapest | 41 sessions on generated fixtures |
 
-**The one end-to-end result so far is negative.** In a compact, exploratory campaign of 41
-Claude Code runs on synthetic tasks (2026-11-29), ordinary tools completed every task with the
-fewest tokens, the least time and the lowest API-equivalent cost.
-
-| Final stage, 2 repetitions per task | Completed | Tokens per success vs ordinary tools (T7, T8, T9, T10) |
-|---|---|---|
-| A ordinary tools | 10 / 10 | baseline (110k–206k) |
-| B CLI | 10 / 10 | +10% to +278% |
-| E MCP with hybrid knowledge | 8 / 10 (failed the handover task twice) | +105% to +164% |
-
-No token-saving or effectiveness claim is made. The [diagnosis](docs/benchmarks/e2e-001-diagnosis.md)
-covers where the extra tokens went, a read defect found and fixed in `@comforge/mcp` (unreleased)
-and the evaluator amendment. A 20-run governance comparison is pre-registered and not run.
-
-![Bar chart: characters before and after compact output with the current releases, including where MCP is larger than the CLI](docs/assets/charts/current.svg)
-
-[All charts, versions and units](docs/benchmarks/summary.md) ·
-[method, provenance and limits](docs/benchmarks/README.md) ·
-[end-to-end methodology](docs/benchmarks/methodology.md)
-
-## What Comforge is not
-
-Not an autonomous agent, a model, a sandbox, a CI system or a token-compression product.
-- **Isolation is the host's job.** Validation runs your code as you.
-- **Recovery is reconciliation**, not an exactly-once guarantee.
-- **GitHub only.** There are no Jira, GitLab or other forge integrations, and no MCP Apps UI.
-- **No Windows** (use WSL).
-
-[Known limitations](docs/troubleshooting/known-limitations.md).
+Every number names its unit, its versions and its limits on the
+[benchmarks page](docs/benchmarks/README.md); unlike measurements are never added together.
 
 ## Documentation
 
-[Documentation index](docs/README.md) · [overview](docs/getting-started/overview.md) ·
-[CLI reference](docs/reference/cli.md) · [MCP reference](docs/reference/mcp.md) ·
+[Getting started](docs/getting-started/overview.md) · [recipes](docs/recipes/README.md) ·
+[concepts](docs/concepts/architecture.md) · [benchmarks](docs/benchmarks/README.md) ·
+[CLI](docs/reference/cli.md) · [MCP](docs/reference/mcp.md) ·
 [configuration](docs/reference/configuration.md) · [API](docs/reference/api.md) ·
-[errors](docs/reference/errors.md) · [troubleshooting](docs/troubleshooting/troubleshooting.md) ·
-[`llms.txt`](llms.txt) for agents. Each package has its own `CHANGELOG.md`, for example
-[`@comforge/cli`](packages/cli/CHANGELOG.md).
+[errors](docs/reference/errors.md) · [security](docs/security/authorization-and-trust.md) ·
+[known limitations](docs/troubleshooting/known-limitations.md) · [`llms.txt`](llms.txt) for agents.
 
 ## Contributing
 

@@ -24,7 +24,7 @@ Your application keeps authentication, principals, admission and the decision to
 
 ## Composing the native tools into an application server
 
-Status: published (`@comforge/mcp` 0.7.1, `@comforge/cli` 0.9.0). For an application that
+Status: published (`@comforge/mcp` 0.9.0, `@comforge/cli` 0.11.0). For an application that
 already serves its own MCP tools and wants the native comforge tools on the same endpoint, with
 one connection and no second server.
 

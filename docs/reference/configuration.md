@@ -1,7 +1,7 @@
 # Configuration
 
 `comforge.config.json` at the repository root, committed to the base branch. Status: published
-(`comforge-config/v1`, `@comforge/cli` 0.9.0). `comforge schema config` prints the JSON Schema;
+(`comforge-config/v1`, `@comforge/cli` 0.11.0). `comforge schema config` prints the JSON Schema;
 the generated [section and key inventory](inventory/configuration.md) is reconciled with it in
 CI; the [example](#example) below is complete. Unknown keys
 and unknown schema versions are refused. Commands are argument vectors, never shell strings.
@@ -24,7 +24,7 @@ and unknown schema versions are refused. Commands are argument vectors, never sh
 | `publication` | — | `checks` before a push, `bodyCommand`, `marker`, `draftFirst`, `linkMarkerNamespace`, `reportPullRequestReason` |
 | `cleanup` | — | `deleteRemoteBranch`, `deleteLocalBranch`, `fastForwardPrimary`, `after` commands |
 | `review` | — | the advisory-review protocol: `reviewScheme`, `markerNamespace`, `publisherName`, `publishToolName`, `trustedAuthors` |
-| `discussion` | — | discussion comments on published specification issues: `scheme`, `markerNamespace`, `publisherName`, `publishToolName` (marker `<namespace>:issue-comment v1`; unreleased) |
+| `discussion` | — | discussion comments on published specification issues: `scheme`, `markerNamespace`, `publisherName`, `publishToolName` (marker `<namespace>:issue-comment v1`) |
 | `artifacts` | — | `readable` path prefixes `comforge artifact` may read at a commit |
 | `security` | — | `capabilities`, `authorization` (`operator` or `owner-grant`), `credentials`, `delivery` (assignee), `ledgerNamespace`, `markerNamespace` |
 

@@ -32,7 +32,9 @@ Status labels used throughout: **published** (in a released npm version), **impl
 [11 context routing](recipes/11-context-routing.md) ·
 [12 knowledge retrieval](recipes/12-knowledge-retrieval.md) ·
 [13 evidence report](recipes/13-evidence-report.md) ·
-[14 consumer verify and update](recipes/14-consumer-verify-and-update.md)
+[14 consumer verify and update](recipes/14-consumer-verify-and-update.md) ·
+[15 agent setup and compact reads](recipes/15-agent-setup-and-compact-reads.md) ·
+[16 benchmark fixture](recipes/16-benchmark-fixture.md)
 
 ## Demos (recorded in CI)
 
@@ -51,7 +53,7 @@ Real output of executable scenarios against a local synthetic GitHub:
 
 | Page | |
 |---|---|
-| [Architecture](concepts/architecture.md) | The packages and the two consumer interfaces |
+| [Architecture](concepts/architecture.md) | The packages, the two consumer interfaces, and diagrams of investigation, lifecycle and adoption |
 | [Host services](concepts/host-services.md) | Embedding the MCP host services in your own server |
 | [Protocols and runtime authority](concepts/protocols-and-authority.md) | Specification, grant, receipt, review and completion contracts |
 | [Persistence, concurrency and reconciliation](concepts/persistence-and-reconciliation.md) | The write ledger and `recover` |
@@ -72,7 +74,7 @@ Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md
 
 ## Benchmarks
 
-[Method, provenance and limits](benchmarks/README.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology](benchmarks/methodology.md) · [the compact campaign's diagnosis (exploratory, negative)](benchmarks/e2e-001-diagnosis.md) · [context and round-trip audit (offline component measurements)](benchmarks/efficiency-001.md) · [agent integration audit (offline)](benchmarks/agent-integration-001.md)
+[Benchmarks overview: what is measured, in which unit, with which limits](benchmarks/README.md) · [guided agent on a real repository (exploratory, blind-scored)](benchmarks/guided-integration-001.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology](benchmarks/methodology.md) · [the compact campaign's diagnosis (exploratory, negative)](benchmarks/e2e-001-diagnosis.md) · [context and round-trip audit (offline component measurements)](benchmarks/efficiency-001.md) · [agent integration audit (offline)](benchmarks/agent-integration-001.md)
 
 ## Security
 
@@ -90,7 +92,7 @@ and what an agent can never do.
 [Contributing](contributing/contributing.md) ·
 [release governance](contributing/release-governance.md) ·
 [release publisher transition](contributing/release-transition.md) ·
-[decisions](decisions/) · [reports](reports/documentation-001.md) ·
+[decisions](decisions/) · reports ([documentation-001](reports/documentation-001.md), [documentation-002](reports/documentation-002.md)) ·
 [visual identity and assets](contributing/visual-identity.md)
 
 Per-package references are the package READMEs: [cli](../packages/cli/README.md),
