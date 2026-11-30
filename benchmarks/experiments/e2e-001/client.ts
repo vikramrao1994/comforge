@@ -165,7 +165,11 @@ export function claudeArgs(o: {
 }
 
 /** Permission settings for every arm: the same allow list, the same denials. */
-export function clientSettings(allowMcp: boolean): Record<string, unknown> {
+export function clientSettings(
+  allowMcp: boolean,
+  /** Further tools every arm of a plan allows alike, for example ToolSearch and Skill. */
+  allowTools: readonly string[] = [],
+): Record<string, unknown> {
   return {
     permissions: {
       allow: [
@@ -176,6 +180,7 @@ export function clientSettings(allowMcp: boolean): Record<string, unknown> {
         "Grep",
         "Bash",
         ...(allowMcp ? ["mcp__comforge"] : []),
+        ...allowTools,
       ],
       deny: [
         "WebFetch",

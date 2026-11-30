@@ -55,7 +55,26 @@ export const PlanSchema = z
     instructions: z.string().min(40).max(40_000),
     answerFormat: z.string().min(20).max(4000),
     tasks: z.array(TaskSchema).min(1).max(12),
-    smoke: z.object({ task: TaskSchema, arms: z.array(z.enum(ARMS)).min(1).max(4) }).strict(),
+    /** The arms this plan compares; every task runs once in each. Default: A–D. */
+    arms: z
+      .array(z.enum(ARMS))
+      .min(1)
+      .max(ARMS.length)
+      .refine((a) => new Set(a).size === a.length, "distinct arms")
+      .default(["A", "B", "C", "D"]),
+    /** Client tools every arm gets beyond shell, read and search (the same list for all arms). */
+    clientTools: z
+      .array(z.enum(["ToolSearch", "Skill"]))
+      .max(2)
+      .default([]),
+    /** Arm E: the pinned CLI's skill names to install. */
+    skills: z
+      .array(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/))
+      .max(10)
+      .default([]),
+    smoke: z
+      .object({ task: TaskSchema, arms: z.array(z.enum(ARMS)).min(1).max(ARMS.length) })
+      .strict(),
     order: z
       .array(
         z
@@ -86,9 +105,16 @@ export const PlanSchema = z
     }
     if (ids.has(p.smoke.task.id))
       ctx.addIssue({ code: "custom", message: "the smoke task must not be a comparative task" });
-    // Every task runs in every arm exactly once: no silent replacement, no extra run.
+    for (const a of [...p.smoke.arms, ...p.order.map((r) => r.arm)])
+      if (!p.arms.includes(a))
+        ctx.addIssue({ code: "custom", message: `arm ${a} is not among the plan's arms` });
+    if (p.arms.includes("E") !== p.skills.length > 0)
+      ctx.addIssue({ code: "custom", message: "skills are named exactly when arm E is planned" });
+    if (p.arms.includes("E") && !p.clientTools.includes("Skill"))
+      ctx.addIssue({ code: "custom", message: "arm E needs the Skill client tool" });
+    // Every task runs in every planned arm exactly once: no silent replacement, no extra run.
     for (const t of p.tasks)
-      for (const a of ARMS) {
+      for (const a of p.arms) {
         const n = p.order.filter((r) => r.task === t.id && r.arm === a).length;
         if (n !== 1)
           ctx.addIssue({ code: "custom", message: `${t.id} × ${a} is planned ${n} times` });

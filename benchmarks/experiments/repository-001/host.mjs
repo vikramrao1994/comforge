@@ -182,4 +182,7 @@ await serveStdio({
   host: { runtime },
   compactDiscovery: true,
   toolset: "investigation",
+  // The sandbox gives the server no GitHub egress or credential, so every GitHub read could only
+  // fail: they are left out of discovery, as the package's own --offline launch does.
+  trackerReads: { available: false, reason: "offline benchmark: no GitHub egress or credential" },
 });

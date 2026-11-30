@@ -18,8 +18,17 @@ may be published.
 | B | the published `comforge` CLI (exact pin), its `knowledge` command withheld |
 | C | the published MCP server (exact pin): read-only, `investigation` tool set, lexical knowledge |
 | D | C with hybrid knowledge over a frozen vector snapshot |
+| E | C plus the plan's `skills`, rendered by the pinned CLI as project skills of the run's checkout (untracked, excluded from `git status`) |
+
+A plan names the arms it compares (`arms`, default A–D); every task runs once in each. Its
+`clientTools` (`ToolSearch`, `Skill`) are given to every arm alike, so C and E differ only in the
+skill files. The MCP arms run offline: the sandbox has no GitHub egress or credential, so the
+server leaves its GitHub reads out of discovery.
 
 No arm is told to use its tool. Each arm's interface note is one sentence, recorded verbatim.
+Each run record keeps what the client reported at start (tools, MCP servers, skills, model,
+client version) and the installed skills by digest; `preflight` records the server's
+initialization instructions and tool listing by digest.
 
 ## What a run gets
 

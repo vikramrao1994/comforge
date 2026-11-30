@@ -14,7 +14,7 @@
  * publishes anything.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -47,7 +47,15 @@ import {
 import { startDriver } from "../e2e-001/mcpDriver.ts";
 import { resolveClient } from "../e2e-001/runner.ts";
 import { runUsage, scanTrace, sessionTelemetry } from "../e2e-001/telemetry.ts";
-import { type ArmId, EXPERIMENT_DIR, installProblems, pinnedVersions, prepareArm } from "./arms.ts";
+import {
+  type ArmId,
+  EXPERIMENT_DIR,
+  installProblems,
+  installSkills,
+  MCP_ARMS,
+  pinnedVersions,
+  prepareArm,
+} from "./arms.ts";
 import {
   AUTHORIZATION_SCHEMA,
   AuthorizationRefusal,
@@ -181,7 +189,7 @@ export async function preflight(o: { planFile: string; source: string; out?: str
       if (install.length === 0) {
         const usage = path.join(root, "usage.jsonl");
         row.index = await knowledgeIndex(repo.dir, usage);
-        const b = prepareArm({
+        const b = await prepareArm({
           arm: "B",
           runRoot: root,
           repository: repo.dir,
@@ -208,7 +216,7 @@ export async function preflight(o: { planFile: string; source: string; out?: str
           },
         );
         row.cli = { statusExit: cli.status, knowledgeWithheld: withheld.status === 2 };
-        const c = prepareArm({
+        const c = await prepareArm({
           arm: "C",
           runRoot: root,
           repository: repo.dir,
@@ -237,14 +245,29 @@ export async function preflight(o: { planFile: string; source: string; out?: str
               data?: { results?: unknown[]; freshness?: { status?: string } };
             } | null
           )?.data;
+          const sha = (t: string) => createHash("sha256").update(t).digest("hex");
           row.mcp = {
+            server: driver.serverInfo,
             tools: tools.length,
+            toolNames: tools,
+            // What B and C (and E) are given at start, frozen by digest before any run.
+            instructionsSha256: driver.instructions === null ? null : sha(driver.instructions),
+            instructionsChars: driver.instructions?.length ?? 0,
+            listingSha256: sha(JSON.stringify(driver.listing)),
             knowledgeSearch: probe.isError
               ? probe.code
               : { results: data?.results?.length ?? 0, freshness: data?.freshness?.status ?? null },
           };
         } finally {
           driver.stop();
+        }
+        if (plan.arms.includes("E")) {
+          const skills = await installSkills(repo.dir, plan.skills);
+          const status = spawnSync("git", ["status", "--porcelain", "--ignored=no"], {
+            cwd: repo.dir,
+            encoding: "utf8",
+          }).stdout;
+          row.skills = { installed: skills, checkoutClean: status.trim() === "" };
         }
       }
       report.push(row);
@@ -263,7 +286,15 @@ export async function preflight(o: { planFile: string; source: string; out?: str
     },
     packages: pinnedVersions(),
     installProblems: install,
-    ok: install.length === 0 && report.every((r) => (r.boundary as { ok: boolean }).ok),
+    arms: plan.arms,
+    clientTools: plan.clientTools,
+    ok:
+      install.length === 0 &&
+      report.every(
+        (r) =>
+          (r.boundary as { ok: boolean }).ok &&
+          (r.skills === undefined || (r.skills as { checkoutClean: boolean }).checkoutClean),
+      ),
     tasks: report,
   };
   if (o.out)
@@ -534,7 +565,7 @@ export async function live(o: LiveOptions) {
         }
         const usageLog = path.join(out, "usage", `${run.runId}.jsonl`);
         const toolLog = path.join(root, "tools.jsonl");
-        const arm = prepareArm({
+        const arm = await prepareArm({
           arm: run.arm as ArmId,
           runRoot: root,
           repository: repo.dir,
@@ -543,10 +574,12 @@ export async function live(o: LiveOptions) {
           toolLog,
           vectorSnapshot:
             run.arm === "D" ? (snapshots.get(vectorKey(plan, run.task)) ?? null) : null,
+          clientTools: plan.clientTools,
+          ...(run.arm === "E" ? { skills: plan.skills } : {}),
         });
+        const mcpArm = MCP_ARMS.includes(run.arm as ArmId);
         let index: unknown = null;
-        if (run.arm === "C" || run.arm === "D")
-          index = await knowledgeIndex(repo.dir, path.join(root, "host-usage.jsonl"));
+        if (mcpArm) index = await knowledgeIndex(repo.dir, path.join(root, "host-usage.jsonl"));
         if (run.arm === "D") {
           const used = embeddingUsed();
           const server = arm.mcpConfig.mcpServers.comforge as { env: Record<string, string> };
@@ -561,10 +594,7 @@ export async function live(o: LiveOptions) {
         const settingsFile = path.join(root, "settings.json");
         const mcpFile = path.join(root, "mcp.json");
         const profileFile = path.join(root, "seatbelt.sb");
-        writeFileSync(
-          settingsFile,
-          JSON.stringify(clientSettings(run.arm === "C" || run.arm === "D")),
-        );
+        writeFileSync(settingsFile, JSON.stringify(clientSettings(mcpArm, plan.clientTools)));
         writeFileSync(mcpFile, JSON.stringify(arm.mcpConfig));
         writeFileSync(
           profileFile,
@@ -636,14 +666,23 @@ export async function live(o: LiveOptions) {
             }
           });
         const init = lines.find((l) => l?.type === "system" && l.subtype === "init") as
-          | { mcp_servers?: { name: string; status: string }[] }
+          | {
+              mcp_servers?: { name: string; status: string }[];
+              tools?: string[];
+              skills?: string[];
+              slash_commands?: string[];
+              model?: string;
+              claude_code_version?: string;
+              apiKeySource?: string;
+              permissionMode?: string;
+            }
           | undefined;
         const result = [...lines].reverse().find((l) => l?.type === "result") as
           | { result?: string; is_error?: boolean }
           | undefined;
         const answer = typeof result?.result === "string" ? result.result : "";
         if (
-          (run.arm === "C" || run.arm === "D") &&
+          mcpArm &&
           init?.mcp_servers?.find((s) => s.name === "comforge")?.status !== "connected"
         ) {
           ledger.finish(
@@ -695,6 +734,20 @@ export async function live(o: LiveOptions) {
           boundary: { ok: boundary.ok, commits: boundary.commits, refs: boundary.refs },
           index,
           interfaceNote: arm.interfaceNote,
+          skills: arm.skills,
+          // What the client reported at start, verbatim names only: observed, not inferred.
+          startup: init
+            ? {
+                model: init.model ?? null,
+                clientVersion: init.claude_code_version ?? null,
+                apiKeySource: init.apiKeySource ?? null,
+                permissionMode: init.permissionMode ?? null,
+                tools: init.tools ?? null,
+                mcpServers: init.mcp_servers ?? null,
+                skills: init.skills ?? null,
+                slashCommands: init.slash_commands ?? null,
+              }
+            : null,
           outcome: {
             stop: outcome.stop,
             code: outcome.code,
