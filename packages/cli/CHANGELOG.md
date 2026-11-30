@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- --agent: --json --compact with the error on one line of stderr too; same content and exit statuses. knowledge get returns a digest and accepts --known: an identical answer returns a marker with the current freshness. llms.txt names one entry point per task instead of capabilities first.
+- context --initiative returns one initiative's resume brief in one read (stage, checkout head, validation freshness, blockers, required literals, next step); --known answers only whether it changed. The services gain brief(). Reads only; no check of verify or deliver changes.
+
 ## 0.9.0
 
 - comforge consumer verify|readback|update: a consumer proves its installed Comforge packages are the released ones (lock record, integrity, files, single copy, SLSA provenance), reads a version back before adoption, and updates pins atomically with restore. Never commits.
