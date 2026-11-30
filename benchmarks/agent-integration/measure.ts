@@ -155,7 +155,7 @@ const skills = assets
   : { count: 0, listing: size(""), bodies: size("") };
 const recommendationText = [
   ...(intent
-    ? Object.values(intent.DEFAULT_INTENTS).flatMap((c: { start: string[] }) => c.start)
+    ? (Object.values(intent.DEFAULT_INTENTS) as { start: string[] }[]).flatMap((c) => c.start)
     : []),
   ...(assets ? assets.SKILLS.map((s: { body: string }) => s.body) : []),
 ].join("\n");
