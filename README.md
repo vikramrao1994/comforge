@@ -51,6 +51,7 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `start`, `revise`, `status` | Verify the specification and clone an isolated checkout; resume the initiative of an open pull request; show local state |
 | `verify` | Run the trusted validation commands on the clean, committed head |
 | `report` | `observe` the candidate's recorded facts, `generate` a report skeleton from them, write its `manifest`, and `verify` all three at `HEAD`. Local files only; a verified report is not an approval |
+| `context --initiative` (unreleased) | One initiative's resume brief in one read: stage, checkout head, validation freshness, blockers, required literals and the next step; `--known DIGEST` answers only whether it changed |
 | `knowledge` | `index`, `search`, `get`, `status` and `bundle` the repository's committed documents through the optional `@comforge/knowledge` package, loaded only when used |
 | `consumer` | `verify` that installed Comforge packages are exactly the released ones, `readback` a published version against its public Git release and provenance before adopting it, and `update` pins atomically (restored on failure, never committed) |
 | `publish`, `complete`, `deliver` | Push the validated head and open or update its pull request; publish a completion record; do both and read them back |
@@ -65,7 +66,7 @@ Programmatic entry points:
 | Export | Subpath | Use |
 |---|---|---|
 | `createLifecycleServices` | `@comforge/cli` | Every lifecycle, governance and read command as a function returning `{ ok, value }` or `{ ok: false, error }` |
-| `createRemoteGovernance` | `@comforge/cli` | Specification, advisory-review and discussion-comment publication without a checkout, under a host-supplied verified configuration, credential, ledger and policy (unreleased) |
+| `createRemoteGovernance` | `@comforge/cli` | Specification, advisory-review and discussion-comment publication without a checkout, under a host-supplied verified configuration, credential, ledger and policy |
 | `defaultRuntime` | `@comforge/cli` | The process-backed runtime the executable uses |
 | `parseConfig`, `configJsonSchema` | `@comforge/cli/config` | Read and validate `comforge.config.json` |
 | `routeTask`, `checkManifest` | `@comforge/cli/routing` | Context routing over a manifest |

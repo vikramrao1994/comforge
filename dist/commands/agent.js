@@ -40,8 +40,8 @@ export const COMMANDS = [
     },
     {
         name: "context",
-        usage: "context [--task TEXT] | context check",
-        summary: "The one routing category a task matches, with its files and validation.",
+        usage: "context [--task TEXT] | context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] | context check",
+        summary: "The one routing category a task matches; or one initiative's resume brief: state, blockers and the next step in one read.",
         writes: "none",
         dryRunByDefault: false,
     },

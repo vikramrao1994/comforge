@@ -7,7 +7,7 @@ export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./comm
 export { assertCompletionLinkUnambiguous, complete, completionLinkBlock, deliver, publish, recover, withCompletionLink, } from "./commands/delivery.js";
 export { advisoryReviews, artifact, artifactReadable, governanceCommands, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.js";
 export { init } from "./commands/init.js";
-export { cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
+export { BRIEF_EXPANSIONS, BRIEF_SCHEMA, brief, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 export { LEGACY_FORMAT, migrate } from "./commands/migrate.js";
 export { CLI_CAPABILITIES, CONFIG_FILE, CONFIG_SCHEMA, ConfigSchema, configJsonSchema, HOST_CAPABILITIES, parseConfig, SECTION_DEFAULTS, TRUSTED_SECTIONS, trustedChanges, } from "./config.js";
 export { openContext, } from "./context.js";

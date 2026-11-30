@@ -31,6 +31,8 @@ export interface KnowledgeOptions {
     section?: string;
     mode?: "outline" | "full";
     maxBytes?: string;
+    /** `get`: the digest of the answer the caller holds; an identical answer returns a marker. */
+    known?: string;
     revision?: string;
     out?: string;
 }

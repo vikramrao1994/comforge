@@ -1,6 +1,6 @@
 import { complete, deliver, publish, recover } from "./commands/delivery.ts";
 import { advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests } from "./commands/governance.ts";
-import { cleanup, revise, start, status, verify } from "./commands/lifecycle.ts";
+import { brief, cleanup, revise, start, status, verify } from "./commands/lifecycle.ts";
 import { migrate } from "./commands/migrate.ts";
 import { report } from "./commands/report.ts";
 import { type ContextOptions } from "./context.ts";
@@ -110,6 +110,8 @@ export interface LifecycleServices {
     start(options: Parameters<typeof start>[1]): Promise<ServiceResult<StartResult>>;
     revise(options: Parameters<typeof revise>[1]): Promise<ServiceResult<ReviseResult>>;
     status(options: Parameters<typeof status>[1]): Promise<ServiceResult<EvidenceResult>>;
+    /** One initiative's resume essentials in one read (0.10.0); `status` keeps the history. */
+    brief(options: Parameters<typeof brief>[1]): Promise<ServiceResult<EvidenceResult>>;
     verify(options: Parameters<typeof verify>[1]): Promise<ServiceResult<VerifyResult>>;
     publish(options: NoSelfAuthorization<Parameters<typeof publish>[1]>): Promise<ServiceResult<EvidenceResult>>;
     complete(options: NoSelfAuthorization<Parameters<typeof complete>[1]>): Promise<ServiceResult<EvidenceResult>>;

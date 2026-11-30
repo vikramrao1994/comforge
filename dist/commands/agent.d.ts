@@ -22,8 +22,8 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: false;
 }, {
     readonly name: "context";
-    readonly usage: "context [--task TEXT] | context check";
-    readonly summary: "The one routing category a task matches, with its files and validation.";
+    readonly usage: "context [--task TEXT] | context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] | context check";
+    readonly summary: "The one routing category a task matches; or one initiative's resume brief: state, blockers and the next step in one read.";
     readonly writes: "none";
     readonly dryRunByDefault: false;
 }, {

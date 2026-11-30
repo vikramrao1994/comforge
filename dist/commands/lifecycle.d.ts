@@ -24,6 +24,29 @@ export declare function stageOf(record: InitiativeRecord): string;
 export declare function status(ctx: CommandContext, options: {
     id?: string;
 }): Promise<CommandResult>;
+export declare const BRIEF_SCHEMA = "comforge-brief/v1";
+/** Sections `brief` leaves out unless named in `expand`; each is one `status` call away. */
+export declare const BRIEF_EXPANSIONS: readonly ["validation", "delivery", "provisioning"];
+export type BriefExpansion = (typeof BRIEF_EXPANSIONS)[number];
+/**
+ * The resume essentials of one initiative in one read: where it is, what its checkout holds,
+ * whether the recorded validation, publication and completion are of the current head, what
+ * blocks the next lifecycle step and which step that is. Everything comes from the local
+ * record, the trusted configuration and local git; nothing is fetched and nothing is written.
+ *
+ * It decides nothing: `verify` and `deliver` run their own checks again on every call, so a
+ * blocker missed or misreported here can never let a write through. History (every validation,
+ * publication and operation) stays in `status`; `omitted` counts what was left out.
+ *
+ * `known`: the digest of a brief the caller already holds. When the current brief has the same
+ * digest, only `{unchanged: true, digest}` comes back. The digest covers every field, so any
+ * change to the record, the checkout's head or its cleanliness yields the full brief again.
+ */
+export declare function brief(ctx: CommandContext, options: {
+    id: string;
+    expand?: readonly BriefExpansion[];
+    known?: string;
+}): Promise<CommandResult>;
 export declare function verify(ctx: CommandContext, options: {
     id: string;
     commit?: string;

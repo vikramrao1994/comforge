@@ -1,6 +1,6 @@
 import { complete, deliver, publish, recover } from "./commands/delivery.js";
 import { advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.js";
-import { cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
+import { brief, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 import { migrate } from "./commands/migrate.js";
 import { report } from "./commands/report.js";
 import { openContext } from "./context.js";
@@ -37,6 +37,7 @@ export function createLifecycleServices(options) {
         start: call(start),
         revise: call(revise),
         status: call(status),
+        brief: call(brief),
         verify: call(verify),
         publish: call(publish),
         complete: call(complete),
