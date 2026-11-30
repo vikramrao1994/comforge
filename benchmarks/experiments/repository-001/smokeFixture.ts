@@ -5,7 +5,8 @@
  * private content to a model. Two commits give it a history (a retry policy changed, with the
  * decision and its rejected alternative written down) so a session can show whether it reaches
  * for history, for code navigation, or for both. Fixed identities and dates make the commit ids
- * the same on every machine.
+ * the same on every machine. The fixture changed after the first smoke run, which used the
+ * version at 02eb901 (commit d0a2d18b); that run's evidence stays bound to it.
  *
  *   bun smokeFixture.ts DIR     # DIR must not exist; prints { commit, tree }
  */
@@ -75,16 +76,17 @@ list in \`src/worker.ts\` instead of being scheduled again.
 
 ## Rejected alternative
 
-Exponential backoff (500 ms doubled per attempt) was the first design. It was rejected because
-the webhook receivers recover within about a minute: after the sixth attempt, backoff waited
-more than half a minute per retry while a fixed interval had already delivered, and without a
-ceiling a permanently broken receiver kept a job alive for hours.
+Exponential backoff (500 ms doubled per attempt) was the first design. It had no ceiling, so a
+permanently broken receiver kept a job retrying with ever longer gaps and never reported it.
+Six attempts 30 seconds apart bound the retry window at 150 seconds after the first failure and
+end in the dead-letter list, where an operator can see the job.
 `,
   "docs/reports/retry-ceiling-report.md": `# Report: retry ceiling
 
-The worker now gives up after six attempts and keeps the job on a dead-letter list. Measured on
-the staging receiver: median recovery 41 s, so six fixed 30-second attempts cover 99% of
-outages. Follow-up: an operator command to replay the dead-letter list (not started).
+The worker now gives up after six attempts and keeps the job on a dead-letter list. The five
+retries after the first attempt span 150 seconds. On the staging receiver the 95th-percentile
+recovery time was 110 seconds, inside that window. Follow-up: an operator command to replay the
+dead-letter list (not started).
 `,
 };
 

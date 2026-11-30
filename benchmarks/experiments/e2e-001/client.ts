@@ -359,7 +359,8 @@ export type StopReason =
   | "soft-turns"
   | "soft-context-tokens"
   | "api-key-source"
-  | "no-init";
+  | "no-init"
+  | "init-mismatch";
 
 export interface SessionOutcome {
   stdout: string;
@@ -368,6 +369,8 @@ export interface SessionOutcome {
   stop: StopReason;
   wallMs: number;
   apiKeySource: string | null;
+  /** What the init check found, when the session was stopped for it. */
+  initProblem?: string | null;
   /** The provider's usage or rate limit was reached (the campaign stops; never a fallback). */
   quotaExhausted: boolean;
   observedTurns: number;
@@ -404,6 +407,11 @@ export async function superviseSession(o: {
   limits: SessionLimits;
   /** Subscription mode requires "none"; API mode passes null to skip the check. */
   requiredApiKeySource: string | null;
+  /**
+   * Checks the init event against what was preregistered; a returned problem kills the session
+   * at once ("init-mismatch"), before it does any work.
+   */
+  initCheck?: (init: Record<string, unknown>) => string | null;
 }): Promise<SessionOutcome> {
   const started = performance.now();
   const child = spawn(o.command, o.args, {
@@ -417,6 +425,7 @@ export async function superviseSession(o: {
   let stderr = "";
   let apiKeySource: string | null = null;
   let sawInit = false;
+  let initProblem: string | null = null;
   let turns = 0;
   let peak: number | null = null;
   let result: Record<string, unknown> | null = null;
@@ -451,6 +460,10 @@ export async function superviseSession(o: {
       apiKeySource = typeof m.apiKeySource === "string" ? m.apiKeySource : null;
       if (o.requiredApiKeySource !== null && apiKeySource !== o.requiredApiKeySource)
         killGroup("api-key-source");
+      else if (o.initCheck) {
+        initProblem = o.initCheck(m);
+        if (initProblem) killGroup("init-mismatch");
+      }
     } else if (m.type === "assistant") {
       if (o.requiredApiKeySource !== null && !sawInit) killGroup("no-init");
       const msg = m.message as { id?: string; usage?: Record<string, number> } | undefined;
@@ -492,6 +505,7 @@ export async function superviseSession(o: {
     stop,
     wallMs: Math.round(performance.now() - started),
     apiKeySource,
+    initProblem,
     quotaExhausted: (retryQuota && code !== 0) || quotaSignal(result, stderr),
     observedTurns: turns,
     peakContextTokens: peak,

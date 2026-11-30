@@ -9,8 +9,8 @@
  *   B  the published `comforge` CLI on PATH, its `knowledge` command withheld
  *   C  the published MCP server, read-only, `investigation` tool set, lexical knowledge
  *   D  C with hybrid knowledge over a frozen vector snapshot
- *   E  C plus the plan's skills, rendered by the pinned CLI, as project skills of the run's
- *      checkout: C and E differ only in those files
+ *   E  C plus the plan's skills, rendered by the pinned CLI, and its guidance, as untracked
+ *      project assets of the run's checkout: C and E differ only in those files
  *
  * No arm is told to use its tool: the interface note says only how to reach it. Every note is
  * returned verbatim so the run record carries exactly what each arm was told.
@@ -21,6 +21,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -74,32 +75,66 @@ export async function pinnedSkills(): Promise<{ name: string; text: string; sha2
   };
   return assets.SKILLS.map((s) => {
     const text = assets.skillFile(s);
-    return { name: s.name, text, sha256: createHash("sha256").update(text).digest("hex") };
+    return { name: s.name, text, sha256: sha256(text) };
   });
 }
 
+const sha256 = (t: string) => createHash("sha256").update(t).digest("hex");
+const SKILL_NAME = /^[a-z][a-z0-9-]{0,63}$/;
+
 /**
- * Writes the named skills into the checkout's `.claude/skills/`, untracked and excluded through
- * `.git/info/exclude`, so `git status` and history are the same as C's. Refuses a name the
- * pinned CLI does not ship.
+ * Arm E's treatment: the named skills under the checkout's `.claude/skills/`, and the plan's
+ * guidance as `.claude/CLAUDE.md` (project instructions the client loads, like the repository's
+ * own). Both are untracked and excluded through `.git/info/exclude`, so `git status` and
+ * history are C's. The prepared tip must hold no `.claude` at all (the plan excludes it), so
+ * nothing tracked is shadowed or merged. Every directory and file under it is created here,
+ * exclusively, so none can be a pre-existing symlink; an existing `.claude` (even a dangling
+ * link), a symlinked exclude file, or an unknown or unsafe name refuses the install.
  */
-export async function installSkills(repository: string, names: readonly string[]) {
+export async function installTreatment(
+  repository: string,
+  names: readonly string[],
+  guidance?: string,
+): Promise<{ skills: { name: string; sha256: string }[]; guidanceSha256: string | null }> {
   const shipped = await pinnedSkills();
   const chosen = names.map((n) => {
+    if (!SKILL_NAME.test(n)) throw new Error(`unsafe skill name: ${n}`);
     const s = shipped.find((x) => x.name === n);
     if (!s) throw new Error(`skill ${n} is not shipped by the pinned @comforge/cli`);
     return s;
   });
-  for (const s of chosen) {
-    const dir = path.join(repository, ".claude", "skills", s.name);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, "SKILL.md"), s.text);
-  }
+  const claude = path.join(repository, ".claude");
+  if (lexists(claude))
+    throw new Error(
+      "the checkout already has .claude: the plan must exclude it, so no arm loads tracked assets",
+    );
   const exclude = path.join(repository, ".git", "info", "exclude");
+  if (lexists(exclude) && lstatSync(exclude).isSymbolicLink())
+    throw new Error(".git/info/exclude must not be a symlink");
+  mkdirSync(claude);
+  mkdirSync(path.join(claude, "skills"));
+  for (const s of chosen) {
+    mkdirSync(path.join(claude, "skills", s.name));
+    writeFileSync(path.join(claude, "skills", s.name, "SKILL.md"), s.text, { flag: "wx" });
+  }
+  if (guidance !== undefined)
+    writeFileSync(path.join(claude, "CLAUDE.md"), guidance, { flag: "wx" });
   mkdirSync(path.dirname(exclude), { recursive: true });
   appendFileSync(exclude, "/.claude/\n");
-  return chosen.map((s) => ({ name: s.name, sha256: s.sha256 }));
+  return {
+    skills: chosen.map((s) => ({ name: s.name, sha256: s.sha256 })),
+    guidanceSha256: guidance === undefined ? null : sha256(guidance),
+  };
 }
+
+const lexists = (p: string) => {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** B's wrapper: the published CLI, every call logged, `knowledge` refused. */
 const CLI_WRAPPER = `import { spawnSync } from "node:child_process";
@@ -131,6 +166,8 @@ export interface ArmSetup {
   pathPrepend: string[];
   /** E: the skills installed into the checkout, by digest. */
   skills: { name: string; sha256: string }[];
+  /** E: the guidance file's digest. */
+  guidanceSha256: string | null;
 }
 
 export async function prepareArm(o: {
@@ -145,8 +182,9 @@ export async function prepareArm(o: {
   vectorSnapshot?: string | null;
   /** Tools every arm gets in addition to the ordinary four, for example ToolSearch and Skill. */
   clientTools?: readonly string[];
-  /** E only: the skill names to install. */
+  /** E only: the skill names to install, and the guidance. */
   skills?: readonly string[];
+  guidance?: string;
 }): Promise<ArmSetup> {
   // The sandbox denies ~/.gitconfig (it can hold credentials), and git aborts on a config file
   // it cannot read: every session and the MCP server run git without global or system config.
@@ -156,6 +194,7 @@ export async function prepareArm(o: {
     extraEnv: { BENCH_TOOL_LOG: o.toolLog, ...gitEnv } as Record<string, string>,
     pathPrepend: [] as string[],
     skills: [] as { name: string; sha256: string }[],
+    guidanceSha256: null as string | null,
   };
   if (o.arm === "A") return { arm: "A", interfaceNote: "", mcpConfig: { mcpServers: {} }, ...base };
   if (o.arm === "B") {
@@ -179,6 +218,7 @@ export async function prepareArm(o: {
       },
       pathPrepend: [bin],
       skills: [],
+      guidanceSha256: null,
     };
   }
   const hybrid = o.arm === "D";
@@ -188,11 +228,15 @@ export async function prepareArm(o: {
     vectors = path.join(o.runRoot, "vectors.sqlite");
     copyFileSync(o.vectorSnapshot, vectors);
   }
-  let skills: { name: string; sha256: string }[] = [];
+  let treatment: Awaited<ReturnType<typeof installTreatment>> = {
+    skills: [],
+    guidanceSha256: null,
+  };
   if (o.arm === "E") {
     if (!o.skills?.length) throw new Error("arm E needs the plan's skills");
-    skills = await installSkills(o.repository, o.skills);
-  } else if (o.skills?.length) throw new Error(`arm ${o.arm} installs no skills`);
+    treatment = await installTreatment(o.repository, o.skills, o.guidance);
+  } else if (o.skills?.length || o.guidance !== undefined)
+    throw new Error(`arm ${o.arm} gets no skills or guidance`);
   return {
     arm: o.arm,
     interfaceNote: "An MCP server named `comforge` is connected; its tools are listed to you.",
@@ -220,6 +264,6 @@ export async function prepareArm(o: {
     tools: [...base.tools, "mcp__comforge"],
     extraEnv: base.extraEnv,
     pathPrepend: [],
-    skills,
+    ...treatment,
   };
 }

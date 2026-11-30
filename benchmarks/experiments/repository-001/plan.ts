@@ -21,6 +21,61 @@ const RelPath = z
     "a repository-relative path",
   );
 const TaskId = z.string().regex(/^[A-Z][A-Z0-9-]{0,15}$/);
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const AbsPath = z
+  .string()
+  .min(2)
+  .max(400)
+  .refine(
+    (p) => p.startsWith("/") && !p.split("/").includes("..") && !p.includes("\0"),
+    "an absolute path",
+  );
+
+/**
+ * What a frozen plan expects, checked before any session starts and again in every session's
+ * init event. The owner's signature binds the plan, so it binds these values too. A comparative
+ * stage refuses to start without them.
+ */
+export const ExpectSchema = z
+  .object({
+    /** `git rev-parse HEAD:benchmarks` of the harness checkout, which must be clean there. */
+    harnessTree: Sha,
+    clientVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+    mcp: z
+      .object({
+        version: z.string().regex(/^\d+\.\d+\.\d+$/),
+        /** Exactly the tools the server lists (unprefixed). */
+        tools: z
+          .array(z.string().regex(/^comforge_[a-z_]+$/))
+          .min(1)
+          .max(40),
+        instructionsSha256: Sha256,
+        listingSha256: Sha256,
+      })
+      .strict()
+      .optional(),
+    /** Arm E: the installed skills' file digests, and the guidance file's. */
+    skills: z
+      .array(z.object({ name: z.string(), sha256: Sha256 }).strict())
+      .max(10)
+      .default([]),
+    guidanceSha256: Sha256.optional(),
+    /** The skills the client itself lists in every arm that has the Skill tool (its bundled set). */
+    clientSkills: z.array(z.string().min(1).max(80)).max(100).optional(),
+    /** Per task: the prepared tree and inventory, and the knowledge index size. */
+    prepared: z.record(
+      TaskId,
+      z
+        .object({
+          preparedTree: Sha,
+          inventoryDigest: Sha256,
+          index: z.object({ documents: z.number().int(), sections: z.number().int() }).strict(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type Expect = z.infer<typeof ExpectSchema>;
 
 export const TaskSchema = z
   .object({
@@ -72,6 +127,11 @@ export const PlanSchema = z
       .array(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/))
       .max(10)
       .default([]),
+    /** Arm E: project instructions written as the checkout's `.claude/CLAUDE.md`. */
+    guidance: z.string().min(20).max(6000).optional(),
+    /** Further locations no session may read (key stores, transcripts, private notes). */
+    denyRead: z.array(AbsPath).max(30).default([]),
+    expect: ExpectSchema.optional(),
     smoke: z
       .object({ task: TaskSchema, arms: z.array(z.enum(ARMS)).min(1).max(ARMS.length) })
       .strict(),
@@ -112,6 +172,35 @@ export const PlanSchema = z
       ctx.addIssue({ code: "custom", message: "skills are named exactly when arm E is planned" });
     if (p.arms.includes("E") && !p.clientTools.includes("Skill"))
       ctx.addIssue({ code: "custom", message: "arm E needs the Skill client tool" });
+    if (p.guidance !== undefined && !p.arms.includes("E"))
+      ctx.addIssue({ code: "custom", message: "guidance is only for arm E" });
+    if (p.expect) {
+      const mcp = p.arms.some((a) => a === "C" || a === "D" || a === "E");
+      if (mcp !== Boolean(p.expect.mcp))
+        ctx.addIssue({
+          code: "custom",
+          message: "expect.mcp is set exactly when an MCP arm is planned",
+        });
+      const names = p.expect.skills.map((s) => s.name);
+      if (JSON.stringify(names) !== JSON.stringify(p.skills))
+        ctx.addIssue({
+          code: "custom",
+          message: "expect.skills must name the plan's skills in order",
+        });
+      if ((p.guidance !== undefined) !== (p.expect.guidanceSha256 !== undefined))
+        ctx.addIssue({
+          code: "custom",
+          message: "expect.guidanceSha256 is set exactly when guidance is",
+        });
+      if (p.clientTools.includes("Skill") !== (p.expect.clientSkills !== undefined))
+        ctx.addIssue({
+          code: "custom",
+          message: "expect.clientSkills is set exactly when Skill is a client tool",
+        });
+      for (const t of [...p.tasks.map((t) => t.id), p.smoke.task.id])
+        if (!p.expect.prepared[t])
+          ctx.addIssue({ code: "custom", message: `expect.prepared has no entry for ${t}` });
+    }
     // Every task runs in every planned arm exactly once: no silent replacement, no extra run.
     for (const t of p.tasks)
       for (const a of p.arms) {

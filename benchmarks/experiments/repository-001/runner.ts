@@ -32,6 +32,7 @@ import { EGRESS_ALLOWLIST_RESIDUALS, RunLedger } from "../e2e-001/authorization.
 import {
   authPreflight,
   claudeArgs,
+  claudeProjectDir,
   clientEnv,
   clientSettings,
   isolatedCommand,
@@ -51,7 +52,7 @@ import {
   type ArmId,
   EXPERIMENT_DIR,
   installProblems,
-  installSkills,
+  installTreatment,
   MCP_ARMS,
   pinnedVersions,
   prepareArm,
@@ -167,55 +168,141 @@ async function knowledgeIndex(
 
 // ───────────────────────────── preflight: no model, no network ─────────────────────────────
 
+export interface Gate {
+  gate: string;
+  task?: string;
+  ok: boolean;
+  detail: string;
+}
+
+const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+const same = (a: readonly string[], b: readonly string[]) =>
+  JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
+/** The harness checkout's `benchmarks` tree, or null when that tree has local changes. */
+export function harnessTree(): { tree: string | null; detail: string } {
+  const root = path.resolve(EXPERIMENT_DIR, "../../..");
+  const run = (a: string[]) => spawnSync("git", a, { cwd: root, encoding: "utf8" });
+  const dirty = run(["status", "--porcelain", "--", "benchmarks"]);
+  if (dirty.status !== 0) return { tree: null, detail: "the harness is not a Git checkout" };
+  if (dirty.stdout.trim() !== "")
+    return { tree: null, detail: "the harness's benchmarks tree has local changes" };
+  const tree = run(["rev-parse", "HEAD:benchmarks"]).stdout.trim();
+  return { tree, detail: tree };
+}
+
 /**
- * For every task: prepares the repository exactly as a run would, proves its boundary, builds
- * the lexical index, starts the MCP host and lists its tools, and runs the CLI arm's wrapper.
- * Nothing reaches a model or the network.
+ * Files the client loads on its own from a checkout: project settings, skills, agents, hooks,
+ * MCP servers, local instructions. None may survive preparation (the plan excludes them), and
+ * no other instruction file may mention Comforge, so only arm E's treatment adds any.
  */
-export async function preflight(o: { planFile: string; source: string; out?: string }) {
-  const { plan, digest } = readPlan(o.planFile);
+export function autoloadProblems(dir: string, instructionFiles: readonly string[]): string[] {
+  const files = spawnSync("git", ["ls-files", "-co", "--exclude-standard"], {
+    cwd: dir,
+    encoding: "utf8",
+  })
+    .stdout.split("\n")
+    .filter(Boolean);
+  const problems: string[] = [];
+  for (const f of files) {
+    const top = f.split("/")[0] as string;
+    if (
+      top === ".claude" ||
+      top === ".claude-plugin" ||
+      f === ".mcp.json" ||
+      f === "CLAUDE.local.md"
+    )
+      problems.push(`client-loaded asset present: ${f}`);
+    else if (/(^|\/)(CLAUDE|AGENTS)\.md$/.test(f) && !instructionFiles.includes(f)) {
+      const text = readFileSync(path.join(dir, f), "utf8");
+      if (/comforge/i.test(text)) problems.push(`instruction file mentions Comforge: ${f}`);
+    }
+  }
+  return problems;
+}
+
+/** The pinned server's GitHub reads, which an offline arm must not list. */
+async function trackerReads(): Promise<string[]> {
+  const m = (await import(
+    path.join(EXPERIMENT_DIR, "node_modules", "@comforge", "mcp", "dist", "contracts.js")
+  )) as { TRACKER_READS: string[]; TOOLS: Record<string, { writes: boolean; executes: boolean }> };
+  return [
+    ...m.TRACKER_READS,
+    ...Object.entries(m.TOOLS)
+      .filter(([, t]) => t.writes || t.executes)
+      .map(([n]) => n),
+  ];
+}
+
+/**
+ * Every gate a stage depends on, for the planned arms only. A failed gate makes the plan not
+ * ready; `live` runs this before any session starts and refuses on the first failure.
+ */
+export async function readinessGates(o: {
+  planFile: string;
+  source: string;
+}): Promise<{ gates: Gate[]; observed: Record<string, unknown>[]; harness: string | null }> {
+  const { plan } = readPlan(o.planFile);
+  const x = plan.expect;
+  const gates: Gate[] = [];
+  const g = (gate: string, ok: boolean, detail: string, task?: string) =>
+    gates.push({ gate, ok, detail, ...(task ? { task } : {}) });
   const install = installProblems();
+  g("install", install.length === 0, install.join("; ") || "pinned packages installed");
+  const harness = harnessTree();
+  // Binding only for a frozen plan; an unfrozen one (development, smoke) records the tree.
+  g(
+    "harness-tree",
+    !x || harness.tree === x.harnessTree,
+    x && harness.tree !== x.harnessTree
+      ? `${harness.detail}; frozen ${x.harnessTree}`
+      : harness.detail,
+  );
+  const mcpArms = plan.arms.some((a) => MCP_ARMS.includes(a));
+  const forbidden = install.length === 0 && mcpArms ? await trackerReads() : [];
+  const observed: Record<string, unknown>[] = [];
   const scratch = mkdtempSync(path.join(tmpdir(), "repo001-preflight-"));
-  const tasks = [...plan.tasks, plan.smoke.task];
-  const report: Record<string, unknown>[] = [];
   try {
-    for (const task of tasks) {
+    for (const task of [...plan.tasks, plan.smoke.task]) {
       const root = path.join(scratch, task.id);
       mkdirSync(root);
       const prep = preparationFor(plan, task);
       const repo = prepareRepository(o.source, path.join(root, "repo"), prep);
       const boundary = verifyBoundary(repo, prep, { forbiddenText: task.forbiddenText ?? [] });
+      g("boundary", boundary.ok, boundary.problems.join("; ") || "ok", task.id);
+      const autoload = autoloadProblems(repo.dir, plan.instructionFiles);
+      g("no-client-loaded-assets", autoload.length === 0, autoload.join("; ") || "none", task.id);
+      const frozen = x?.prepared[task.id];
+      if (frozen)
+        g(
+          "prepared-tree",
+          frozen.preparedTree === repo.preparedTree &&
+            frozen.inventoryDigest === repo.inventoryDigest,
+          `${repo.preparedTree} / ${repo.inventoryDigest.slice(0, 12)}`,
+          task.id,
+        );
       const row: Record<string, unknown> = { task: task.id, prepared: summary(repo), boundary };
-      if (install.length === 0) {
-        const usage = path.join(root, "usage.jsonl");
-        row.index = await knowledgeIndex(repo.dir, usage);
-        const b = await prepareArm({
-          arm: "B",
-          runRoot: root,
-          repository: repo.dir,
-          repositoryId: plan.repository,
-          usageLog: usage,
-          toolLog: path.join(root, "tools.jsonl"),
-        });
-        const cli = spawnSync(
-          path.join(b.pathPrepend[0] as string, "comforge"),
-          ["status", "--agent"],
-          {
-            cwd: repo.dir,
-            encoding: "utf8",
-            env: { PATH: process.env.PATH ?? "", HOME: root, ...b.extraEnv },
-          },
+      if (install.length > 0) {
+        observed.push(row);
+        continue;
+      }
+      const usage = path.join(root, "usage.jsonl");
+      if (mcpArms) {
+        const index = (await knowledgeIndex(repo.dir, usage).catch((e) => ({
+          ok: false,
+          error: String(e?.message ?? e),
+        }))) as { ok?: boolean; documents?: number; sections?: number };
+        row.index = index;
+        g(
+          "index",
+          index.ok === true &&
+            (index.documents ?? 0) > 0 &&
+            (!frozen ||
+              (index.documents === frozen.index.documents &&
+                index.sections === frozen.index.sections)),
+          JSON.stringify(index),
+          task.id,
         );
-        const withheld = spawnSync(
-          path.join(b.pathPrepend[0] as string, "comforge"),
-          ["knowledge", "status"],
-          {
-            cwd: repo.dir,
-            encoding: "utf8",
-            env: { PATH: process.env.PATH ?? "", HOME: root, ...b.extraEnv },
-          },
-        );
-        row.cli = { statusExit: cli.status, knowledgeWithheld: withheld.status === 2 };
         const c = await prepareArm({
           arm: "C",
           runRoot: root,
@@ -225,77 +312,168 @@ export async function preflight(o: { planFile: string; source: string; out?: str
           toolLog: path.join(root, "tools.jsonl"),
         });
         const server = c.mcpConfig.mcpServers.comforge as { command: string; args: string[] };
-        const driver = await startDriver(
-          {
-            command: server.command,
-            args: server.args,
-            env: { PATH: process.env.PATH ?? "", HOME: root },
-          },
-          repo.dir,
-        );
+        let driver: Awaited<ReturnType<typeof startDriver>> | null = null;
         try {
-          const tools = driver.tools;
-          const probe = await driver.call("comforge_knowledge_search", {
-            repository: plan.repository,
-            query: "architecture decision",
-            limit: 3,
-          });
-          const data = (
-            probe.structured as {
-              data?: { results?: unknown[]; freshness?: { status?: string } };
-            } | null
-          )?.data;
-          const sha = (t: string) => createHash("sha256").update(t).digest("hex");
-          row.mcp = {
-            server: driver.serverInfo,
-            tools: tools.length,
-            toolNames: tools,
-            // What B and C (and E) are given at start, frozen by digest before any run.
-            instructionsSha256: driver.instructions === null ? null : sha(driver.instructions),
-            instructionsChars: driver.instructions?.length ?? 0,
-            listingSha256: sha(JSON.stringify(driver.listing)),
-            knowledgeSearch: probe.isError
-              ? probe.code
-              : { results: data?.results?.length ?? 0, freshness: data?.freshness?.status ?? null },
-          };
-        } finally {
-          driver.stop();
+          driver = await startDriver(
+            {
+              command: server.command,
+              args: server.args,
+              env: { PATH: process.env.PATH ?? "", HOME: root },
+            },
+            repo.dir,
+          );
+        } catch (e) {
+          g("mcp-connect", false, String((e as Error).message).slice(0, 300), task.id);
         }
-        if (plan.arms.includes("E")) {
-          const skills = await installSkills(repo.dir, plan.skills);
-          const status = spawnSync("git", ["status", "--porcelain", "--ignored=no"], {
-            cwd: repo.dir,
-            encoding: "utf8",
-          }).stdout;
-          row.skills = { installed: skills, checkoutClean: status.trim() === "" };
+        if (driver) {
+          try {
+            const tools = driver.tools;
+            const version = driver.serverInfo?.version ?? null;
+            const instructionsSha256 =
+              driver.instructions === null ? null : sha(driver.instructions);
+            const listingSha256 = sha(JSON.stringify(driver.listing));
+            g("mcp-connect", true, `${driver.serverInfo?.name} ${version}`, task.id);
+            g(
+              "mcp-version",
+              version === pinnedVersions()["@comforge/mcp"] &&
+                (!x?.mcp || version === x.mcp.version),
+              `${version}`,
+              task.id,
+            );
+            const bad = tools.filter((t) => forbidden.includes(t));
+            g(
+              "mcp-toolset",
+              bad.length === 0 &&
+                tools.includes("comforge_knowledge_search") &&
+                tools.includes("comforge_knowledge_get") &&
+                (!x?.mcp || same(tools, x.mcp.tools)),
+              bad.length ? `forbidden: ${bad.join(", ")}` : tools.join(", "),
+              task.id,
+            );
+            g(
+              "mcp-digests",
+              !x?.mcp ||
+                (instructionsSha256 === x.mcp.instructionsSha256 &&
+                  listingSha256 === x.mcp.listingSha256),
+              `instructions ${instructionsSha256?.slice(0, 12)} listing ${listingSha256.slice(0, 12)}`,
+              task.id,
+            );
+            const probe = await driver.call("comforge_knowledge_search", {
+              repository: plan.repository,
+              query: task.question.split(/\s+/).slice(0, 8).join(" "),
+              limit: 3,
+            });
+            const data = (
+              probe.structured as {
+                data?: { results?: unknown[]; freshness?: { status?: string } };
+              } | null
+            )?.data;
+            const results = data?.results?.length ?? 0;
+            const freshness = data?.freshness?.status ?? null;
+            g(
+              "knowledge-probe",
+              !probe.isError && results > 0 && freshness === "current",
+              probe.isError
+                ? `error ${probe.code}`
+                : `${results} result(s), freshness ${freshness}`,
+              task.id,
+            );
+            row.mcp = {
+              server: driver.serverInfo,
+              tools: tools.length,
+              toolNames: tools,
+              instructionsSha256,
+              instructionsChars: driver.instructions?.length ?? 0,
+              listingSha256,
+              knowledgeSearch: probe.isError ? probe.code : { results, freshness },
+            };
+          } finally {
+            driver.stop();
+          }
         }
       }
-      report.push(row);
+      if (plan.arms.includes("B")) {
+        const b = await prepareArm({
+          arm: "B",
+          runRoot: root,
+          repository: repo.dir,
+          repositoryId: plan.repository,
+          usageLog: usage,
+          toolLog: path.join(root, "tools.jsonl"),
+        });
+        const env = { PATH: process.env.PATH ?? "", HOME: root, ...b.extraEnv };
+        const bin = path.join(b.pathPrepend[0] as string, "comforge");
+        const cli = spawnSync(bin, ["status", "--agent"], { cwd: repo.dir, encoding: "utf8", env });
+        const withheld = spawnSync(bin, ["knowledge", "status"], {
+          cwd: repo.dir,
+          encoding: "utf8",
+          env,
+        });
+        row.cli = { statusExit: cli.status, knowledgeWithheld: withheld.status === 2 };
+        g("cli", cli.status === 0 && withheld.status === 2, JSON.stringify(row.cli), task.id);
+      }
+      if (plan.arms.includes("E")) {
+        // Installed into a copy, so the gates above saw the same checkout every arm starts from.
+        const copy = path.join(root, "guided");
+        spawnSync("cp", ["-R", repo.dir, copy]);
+        try {
+          const t = await installTreatment(copy, plan.skills, plan.guidance);
+          const status = spawnSync("git", ["status", "--porcelain"], {
+            cwd: copy,
+            encoding: "utf8",
+          }).stdout;
+          row.skills = {
+            installed: t.skills,
+            guidanceSha256: t.guidanceSha256,
+            checkoutClean: status.trim() === "",
+          };
+          g(
+            "treatment",
+            status.trim() === "" &&
+              (!x ||
+                (JSON.stringify(t.skills) === JSON.stringify(x.skills) &&
+                  t.guidanceSha256 === (x.guidanceSha256 ?? null))),
+            t.skills.map((s) => `${s.name} ${s.sha256.slice(0, 12)}`).join(", "),
+            task.id,
+          );
+        } catch (e) {
+          g("treatment", false, String((e as Error).message).slice(0, 300), task.id);
+        }
+      }
+      observed.push(row);
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+  return { gates, observed, harness: harness.tree };
+}
+
+/**
+ * Prepares every task's repository exactly as a run would and checks every gate the planned
+ * arms depend on (see readinessGates). Nothing reaches a model or the network.
+ */
+export async function preflight(o: { planFile: string; source: string; out?: string }) {
+  const { plan, digest } = readPlan(o.planFile);
+  const { gates, observed, harness } = await readinessGates(o);
+  const failed = gates.filter((x) => !x.ok);
   const result = {
-    schema: "repository-001-preflight/v1",
+    schema: "repository-001-preflight/v2",
     plan: {
       id: plan.id,
       digest,
       commit: plan.commit,
       tasks: plan.tasks.length,
       runs: plan.order.length,
+      frozen: plan.expect !== undefined,
     },
+    harnessTree: harness,
     packages: pinnedVersions(),
-    installProblems: install,
     arms: plan.arms,
     clientTools: plan.clientTools,
-    ok:
-      install.length === 0 &&
-      report.every(
-        (r) =>
-          (r.boundary as { ok: boolean }).ok &&
-          (r.skills === undefined || (r.skills as { checkoutClean: boolean }).checkoutClean),
-      ),
-    tasks: report,
+    ok: failed.length === 0,
+    failed,
+    gates,
+    tasks: observed,
   };
   if (o.out)
     writeFileSync(
@@ -362,6 +540,100 @@ export function authorizationTemplate(o: {
     },
     expiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
   };
+}
+
+// ───────────────────────────── init check ─────────────────────────────
+
+interface Init {
+  mcp_servers?: { name: string; status: string }[];
+  tools?: string[];
+  skills?: string[];
+  slash_commands?: string[];
+  agents?: string[];
+  plugins?: unknown[];
+  model?: string;
+  claude_code_version?: string;
+  apiKeySource?: string;
+  permissionMode?: string;
+}
+
+/** What the client reported at start, names only. It is not the text the model saw. */
+const startupOf = (init: Init | undefined) =>
+  init
+    ? {
+        model: init.model ?? null,
+        clientVersion: init.claude_code_version ?? null,
+        apiKeySource: init.apiKeySource ?? null,
+        permissionMode: init.permissionMode ?? null,
+        tools: init.tools ?? null,
+        mcpServers: init.mcp_servers ?? null,
+        skills: init.skills ?? null,
+        slashCommands: init.slash_commands ?? null,
+        agents: init.agents ?? null,
+        plugins: init.plugins ?? null,
+      }
+    : null;
+
+/**
+ * The preregistered startup of one arm, against the client's init event: model, version,
+ * permission mode, the connected server, the exact tools, and the skills. Comforge skills must
+ * be exactly the arm's treatment (none outside E); every other skill must be the frozen client
+ * set. Returns the first mismatch, or null.
+ */
+export function initProblem(
+  init: Init,
+  e: {
+    model: string;
+    clientVersion: string | null;
+    mcp: boolean;
+    tools: readonly string[];
+    mcpTools: readonly string[] | null;
+    forbiddenTools: readonly string[];
+    comforgeSkills: readonly string[];
+    clientSkills: readonly string[] | null;
+  },
+): string | null {
+  if (init.model !== e.model) return `model ${init.model} is not ${e.model}`;
+  if (e.clientVersion && init.claude_code_version !== e.clientVersion)
+    return `client ${init.claude_code_version} is not ${e.clientVersion}`;
+  if (init.permissionMode !== "dontAsk") return `permission mode ${init.permissionMode}`;
+  const servers = init.mcp_servers ?? [];
+  if (e.mcp) {
+    if (
+      servers.length !== 1 ||
+      servers[0]?.name !== "comforge" ||
+      servers[0]?.status !== "connected"
+    )
+      return `MCP servers ${JSON.stringify(servers)}; expected comforge connected`;
+  } else if (servers.length)
+    return `unexpected MCP servers ${servers.map((x) => x.name).join(", ")}`;
+  const tools = init.tools ?? [];
+  const mcpListed = tools.filter((t) => t.startsWith("mcp__"));
+  const plain = tools.filter((t) => !t.startsWith("mcp__"));
+  if (!same(plain, e.tools)) return `tools ${plain.join(", ")}; expected ${e.tools.join(", ")}`;
+  if (!e.mcp && mcpListed.length) return `unexpected MCP tools ${mcpListed.join(", ")}`;
+  if (e.mcp) {
+    const names = mcpListed.map((t) => t.replace(/^mcp__comforge__/, ""));
+    if (mcpListed.some((t) => !t.startsWith("mcp__comforge__")))
+      return "a foreign MCP tool is listed";
+    const bad = names.filter((n) => e.forbiddenTools.includes(n));
+    if (bad.length) return `forbidden tools listed: ${bad.join(", ")}`;
+    if (e.mcpTools && !same(names, e.mcpTools))
+      return `MCP tools ${names.join(", ")}; expected ${e.mcpTools.join(", ")}`;
+  }
+  const skills = init.skills ?? [];
+  const comforge = skills.filter((x) => x.startsWith("comforge"));
+  if (!same(comforge, e.comforgeSkills))
+    return `Comforge skills ${comforge.join(", ") || "none"}; expected ${e.comforgeSkills.join(", ") || "none"}`;
+  if (
+    e.clientSkills &&
+    !same(
+      skills.filter((x) => !x.startsWith("comforge")),
+      e.clientSkills,
+    )
+  )
+    return "the client's other skills are not the frozen set";
+  return null;
 }
 
 // ───────────────────────────── live ─────────────────────────────
@@ -447,6 +719,22 @@ export async function live(o: LiveOptions) {
     }),
   );
   if (!auth.ok) refuse("auth", `subscription login check failed: ${auth.problem}`);
+  if (o.stage === "comparative" && !plan.expect)
+    refuse("unfrozen", "a comparative stage needs a frozen plan (expect: digests, tools, skills)");
+  // Every gate, before any session starts: nothing is spent on a stage that cannot be valid.
+  const readiness = await readinessGates({ planFile: o.planFile, source: o.source });
+  const notReady = readiness.gates.filter((x) => !x.ok);
+  if (notReady.length)
+    refuse(
+      "preflight",
+      notReady
+        .map((x) => `${x.gate}${x.task ? ` (${x.task})` : ""}: ${x.detail}`)
+        .join("; ")
+        .slice(0, 1500),
+    );
+  if (plan.expect && version !== plan.expect.clientVersion)
+    refuse("client-mismatch", `client ${version} is not the frozen ${plan.expect.clientVersion}`);
+  const forbiddenTools = plan.arms.some((x) => MCP_ARMS.includes(x)) ? await trackerReads() : [];
 
   const egress: EgressProxy = await startEgressProxy({
     allow: [...CLIENT_HOSTS, ...(needsEmbedding ? EMBEDDING_HOSTS : [])],
@@ -575,7 +863,12 @@ export async function live(o: LiveOptions) {
           vectorSnapshot:
             run.arm === "D" ? (snapshots.get(vectorKey(plan, run.task)) ?? null) : null,
           clientTools: plan.clientTools,
-          ...(run.arm === "E" ? { skills: plan.skills } : {}),
+          ...(run.arm === "E"
+            ? {
+                skills: plan.skills,
+                ...(plan.guidance !== undefined ? { guidance: plan.guidance } : {}),
+              }
+            : {}),
         });
         const mcpArm = MCP_ARMS.includes(run.arm as ArmId);
         let index: unknown = null;
@@ -602,8 +895,19 @@ export async function live(o: LiveOptions) {
             home,
             worldRoot: root,
             cwd: repo.dir,
-            denyRead: [out, path.resolve(o.source)],
-            allowRead: [EXPERIMENT_DIR],
+            // Transcripts of every other session (an author's key drafts included) and the
+            // plan's private locations stay unreadable; the session's own project stays open.
+            denyRead: [
+              out,
+              path.resolve(o.source),
+              path.join(home, ".claude", "projects"),
+              path.join(home, ".claude", "file-history"),
+              ...plan.denyRead,
+            ],
+            allowRead: [
+              EXPERIMENT_DIR,
+              path.join(home, ".claude", "projects", claudeProjectDir(repo.dir)),
+            ],
             egress: "loopback-only",
           }),
         );
@@ -642,6 +946,17 @@ export async function live(o: LiveOptions) {
             softMaxContextTokens: a.limits.softMaxContextTokens,
           },
           requiredApiKeySource: "none",
+          initCheck: (init) =>
+            initProblem(init as Init, {
+              model: o.model,
+              clientVersion: version,
+              mcp: mcpArm,
+              tools: arm.tools.filter((t) => t !== "mcp__comforge"),
+              mcpTools: plan.expect?.mcp?.tools ?? null,
+              forbiddenTools,
+              comforgeSkills: run.arm === "E" ? plan.skills : [],
+              clientSkills: plan.expect?.clientSkills ?? null,
+            }),
         });
         if (existsSync(path.join(root, "host-usage.jsonl")))
           writeFileSync(usageLog, readFileSync(path.join(root, "host-usage.jsonl")));
@@ -666,17 +981,42 @@ export async function live(o: LiveOptions) {
             }
           });
         const init = lines.find((l) => l?.type === "system" && l.subtype === "init") as
-          | {
-              mcp_servers?: { name: string; status: string }[];
-              tools?: string[];
-              skills?: string[];
-              slash_commands?: string[];
-              model?: string;
-              claude_code_version?: string;
-              apiKeySource?: string;
-              permissionMode?: string;
-            }
+          | Init
           | undefined;
+        if (outcome.stop === "init-mismatch") {
+          // Invalid, not retried: the attempt and its telemetry are kept, and the stage stops.
+          writeFileSync(
+            path.join(out, "traces", `${run.runId}.attempt-${attempt}.jsonl`),
+            `${telemetry.trace.map((e) => JSON.stringify(e)).join("\n")}\n`,
+          );
+          const reason = `invalid: init-mismatch: ${outcome.initProblem ?? "unknown"}`;
+          // Kept beside the results, never as one: a result marks the run complete.
+          mkdirSync(path.join(out, "invalid"), { recursive: true });
+          writeFileSync(
+            path.join(out, "invalid", `${run.runId}.attempt-${attempt}.json`),
+            `${JSON.stringify(
+              {
+                schema: RECORD_SCHEMA,
+                plan: { id: plan.id, digest },
+                authorizationId: a.authorizationId,
+                runId: run.runId,
+                task: run.task.id,
+                arm: run.arm,
+                attempt,
+                completed: false,
+                invalid: reason,
+                startup: startupOf(init),
+                usage: runUsage([telemetry]),
+                outcome: { stop: outcome.stop, code: outcome.code, wallMs: outcome.wallMs },
+              },
+              null,
+              2,
+            )}\n`,
+          );
+          ledger.finish(run.runId, attempt, reason, null, now());
+          halted = { runId: run.runId, reason };
+          break;
+        }
         const result = [...lines].reverse().find((l) => l?.type === "result") as
           | { result?: string; is_error?: boolean }
           | undefined;
@@ -734,20 +1074,10 @@ export async function live(o: LiveOptions) {
           boundary: { ok: boundary.ok, commits: boundary.commits, refs: boundary.refs },
           index,
           interfaceNote: arm.interfaceNote,
+          harnessTree: readiness.harness,
           skills: arm.skills,
-          // What the client reported at start, verbatim names only: observed, not inferred.
-          startup: init
-            ? {
-                model: init.model ?? null,
-                clientVersion: init.claude_code_version ?? null,
-                apiKeySource: init.apiKeySource ?? null,
-                permissionMode: init.permissionMode ?? null,
-                tools: init.tools ?? null,
-                mcpServers: init.mcp_servers ?? null,
-                skills: init.skills ?? null,
-                slashCommands: init.slash_commands ?? null,
-              }
-            : null,
+          guidanceSha256: arm.guidanceSha256,
+          startup: startupOf(init),
           outcome: {
             stop: outcome.stop,
             code: outcome.code,
