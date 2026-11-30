@@ -929,7 +929,14 @@ export function dryRunRelease(candidateDir: string, destDir: string, scratch: st
   const copy = mkdtempSync(path.join(scratch, "dry-run-"));
   // verbatimSymlinks: a default copy rewrites a relative link (this repository's `main` tracks
   // `.claude/skills -> ../skills`) to an absolute one, and git then sees the checkout as dirty.
-  cpSync(destDir, copy, { recursive: true, verbatimSymlinks: true });
+  // Lock files are skipped: git's background maintenance creates and deletes them (for example
+  // `.git/objects/maintenance.lock`) while the copy walks `.git`, and a vanished entry fails the
+  // copy with ENOENT. A lock never belongs in a throwaway copy anyway.
+  cpSync(destDir, copy, {
+    recursive: true,
+    verbatimSymlinks: true,
+    filter: (src) => !src.endsWith(".lock"),
+  });
   // The candidate's own package decides the branch, as it does for the real release.
   checkoutReleaseBranch(
     copy,
