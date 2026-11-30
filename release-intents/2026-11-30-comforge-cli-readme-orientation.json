@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "README: where the package fits in Comforge and links to the quickstart, recipes and benchmarks, with the unreleased labels removed from shipped features.",
+  "breaking": null,
+  "covers": []
+}

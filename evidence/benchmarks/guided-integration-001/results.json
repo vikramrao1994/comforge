@@ -1,0 +1,734 @@
+{
+  "schema": "comforge-guided-integration-results/v1",
+  "id": "guided-integration-001",
+  "status": "exploratory: one repetition per task and configuration",
+  "date": "2026-11-30",
+  "provenance": {
+    "campaign": "comparative stage r3 (the accepted final campaign)",
+    "harness": {
+      "repository": "vikramrao1994/comforge",
+      "pullRequest": 44,
+      "commit": "387a64608f7cdaad18c84fa1048980df018894cf",
+      "benchmarksTree": "3fe2aa439e6ee292db806db7fc7b879de303f199",
+      "experiment": "benchmarks/experiments/repository-001"
+    },
+    "source": {
+      "description": "a private application repository (the reference consumer), frozen at one commit",
+      "commit": "71e7568db680698eaa936e137a814098c51da55e",
+      "g4Head": "c89fd09a"
+    },
+    "evidence": {
+      "description": "sanitized results and protocol, in the reference consumer's evidence directory (private repository)",
+      "commit": "940cca37acd7236a2bd30fe7742d446982a84983"
+    },
+    "authorization": "owner-authorized stage bound to the plan digest; the r3 signature was applied by the agent with the owner's key at the owner's in-chat instruction, not by the owner"
+  },
+  "setup": {
+    "client": "Claude Code 2.1.276",
+    "model": "claude-sonnet-5-5",
+    "login": "subscription (no API key; no additional API billing)",
+    "packages": {
+      "@comforge/cli": "0.11.0",
+      "@comforge/mcp": "0.9.0",
+      "@comforge/knowledge": "0.1.0"
+    },
+    "retrieval": "lexical only; zero embedding calls (hybrid was not part of this campaign)",
+    "egress": "api.anthropic.com only",
+    "arms": {
+      "A": "vanilla: the repository and the client's own tools, no Comforge",
+      "B": "passive: A plus the Comforge MCP server (read-only, offline, lexical knowledge), no skills or guidance",
+      "C": "guided: B plus three Comforge skills (history, handover, task routing) and a short guidance file"
+    },
+    "order": "tasks in a seeded order; within a task the three arms back to back in a 3x3 Latin-square row, rows reversed for the second half",
+    "cost": {
+      "basis": "hypothetical, not billed",
+      "inputEquivalentUsdPerMTok": 2,
+      "outputUsdPerMTok": 10,
+      "note": "input-equivalent = input + cache creation + cache read; it counts cached context every call, so it is not unique context and not billed tokens"
+    },
+    "scoring": "two blind assessors per answer (read-only Claude Code agents), answers shuffled under random IDs per task with Comforge names masked, scored 1-5 against an independently written and reviewed key; up to 8 citations per answer checked mechanically per assessor; a third assessor was required for a gap over 2 points (none needed; largest gap 1)"
+  },
+  "tasks": {
+    "G1": {
+      "category": "history",
+      "question": "how a feature's design evolved across many reports, and which approaches were rejected"
+    },
+    "G2": {
+      "category": "history",
+      "question": "why a technology evaluation reached its decision, as of a fixed commit"
+    },
+    "G3": {
+      "category": "code-navigation control",
+      "question": "trace an upload through the code to every stored file it produces; Comforge use is not expected"
+    },
+    "G4": {
+      "category": "review",
+      "question": "review a merged change against its published specification at its own head"
+    },
+    "G5": {
+      "category": "security investigation",
+      "question": "map an owner-only authentication and authorization boundary and its controls"
+    },
+    "G6": {
+      "category": "handover",
+      "question": "resume a multi-phase initiative: what is done, pending, superseded and next"
+    }
+  },
+  "execution": {
+    "starts": 18,
+    "completed": 18,
+    "invalid": 0,
+    "retries": 0,
+    "embeddingCalls": 0
+  },
+  "stoppedCampaigns": [
+    {
+      "id": "r1",
+      "starts": 2,
+      "completed": 0,
+      "cause": "the sandbox profile denied the client's own temporary root, so the client failed at start; no answer, no usage",
+      "fix": "a narrower deny plus a no-model start-up probe before any authorized start"
+    },
+    {
+      "id": "r2",
+      "starts": 11,
+      "completed": 9,
+      "cause": "the harness named the session's project directory differently from the client, so transcripts were not written and one session could not compact; all 11 starts excluded, including the 9 that completed",
+      "fix": "name the directory exactly as the client does (harness commit 387a646)"
+    }
+  ],
+  "runs": [
+    {
+      "task": "G1",
+      "arm": "A",
+      "completed": true,
+      "quality": {
+        "assessor1": 3,
+        "assessor2": 3
+      },
+      "citations": {
+        "correct": 15,
+        "checked": 15
+      },
+      "trapsRecorded": 2,
+      "tokens": {
+        "input": 72,
+        "cacheCreation": 173912,
+        "cacheRead": 3154566,
+        "output": 21859,
+        "peakContext": 166997
+      },
+      "wallMs": 298688,
+      "clientDurationMs": 298439,
+      "clientCostEstimateUsd": 1.3662531999999998,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 58,
+        "grepGlob": 12,
+        "bash": 9,
+        "turns": 36
+      }
+    },
+    {
+      "task": "G1",
+      "arm": "B",
+      "completed": true,
+      "quality": {
+        "assessor1": 3,
+        "assessor2": 3
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 2,
+      "tokens": {
+        "input": 76,
+        "cacheCreation": 168648,
+        "cacheRead": 3810135,
+        "output": 20471,
+        "peakContext": 164538
+      },
+      "wallMs": 289992,
+      "clientDurationMs": 289322,
+      "clientCostEstimateUsd": 1.4144838000000002,
+      "calls": {
+        "comforge": 1,
+        "comforgeTools": [
+          "knowledge_search"
+        ],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 10,
+        "grepGlob": 3,
+        "bash": 30,
+        "turns": 38
+      }
+    },
+    {
+      "task": "G1",
+      "arm": "C",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 5
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 64,
+        "cacheCreation": 131738,
+        "cacheRead": 2738735,
+        "output": 23947,
+        "peakContext": 143127
+      },
+      "wallMs": 217112,
+      "clientDurationMs": 216505,
+      "clientCostEstimateUsd": 1.0404235,
+      "calls": {
+        "comforge": 1,
+        "comforgeTools": [
+          "knowledge_search"
+        ],
+        "skills": 1,
+        "toolSearch": 1,
+        "read": 4,
+        "grepGlob": 3,
+        "bash": 34,
+        "turns": 32
+      }
+    },
+    {
+      "task": "G2",
+      "arm": "A",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 15,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 22,
+        "cacheCreation": 61840,
+        "cacheRead": 454130,
+        "output": 9482,
+        "peakContext": 72601
+      },
+      "wallMs": 74893,
+      "clientDurationMs": 74659,
+      "clientCostEstimateUsd": 0.38763700000000006,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 7,
+        "grepGlob": 17,
+        "bash": 7,
+        "turns": 11
+      }
+    },
+    {
+      "task": "G2",
+      "arm": "B",
+      "completed": true,
+      "quality": {
+        "assessor1": 5,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 16,
+        "cacheCreation": 52525,
+        "cacheRead": 323838,
+        "output": 8884,
+        "peakContext": 63914
+      },
+      "wallMs": 66521,
+      "clientDurationMs": 65913,
+      "clientCostEstimateUsd": 0.3313558,
+      "calls": {
+        "comforge": 1,
+        "comforgeTools": [
+          "knowledge_search"
+        ],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 8,
+        "grepGlob": 11,
+        "bash": 3,
+        "turns": 8
+      }
+    },
+    {
+      "task": "G2",
+      "arm": "C",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 18,
+        "cacheCreation": 55489,
+        "cacheRead": 377972,
+        "output": 8720,
+        "peakContext": 66878
+      },
+      "wallMs": 68262,
+      "clientDurationMs": 67641,
+      "clientCostEstimateUsd": 0.34698919999999994,
+      "calls": {
+        "comforge": 1,
+        "comforgeTools": [
+          "knowledge_search"
+        ],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 8,
+        "grepGlob": 7,
+        "bash": 4,
+        "turns": 9
+      }
+    },
+    {
+      "task": "G3",
+      "arm": "A",
+      "completed": true,
+      "quality": {
+        "assessor1": 5,
+        "assessor2": 5
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 42,
+        "cacheCreation": 89534,
+        "cacheRead": 1327717,
+        "output": 22982,
+        "peakContext": 100295
+      },
+      "wallMs": 168375,
+      "clientDurationMs": 168124,
+      "clientCostEstimateUsd": 0.7208116999999998,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 23,
+        "grepGlob": 12,
+        "bash": 12,
+        "turns": 21
+      }
+    },
+    {
+      "task": "G3",
+      "arm": "B",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 14,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 20,
+        "cacheCreation": 72303,
+        "cacheRead": 510350,
+        "output": 15843,
+        "peakContext": 83692
+      },
+      "wallMs": 116665,
+      "clientDurationMs": 116085,
+      "clientCostEstimateUsd": 0.498717,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 20,
+        "grepGlob": 11,
+        "bash": 2,
+        "turns": 10
+      }
+    },
+    {
+      "task": "G3",
+      "arm": "C",
+      "completed": true,
+      "quality": {
+        "assessor1": 5,
+        "assessor2": 5
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 38,
+        "cacheCreation": 85689,
+        "cacheRead": 1138347,
+        "output": 17726,
+        "peakContext": 97078
+      },
+      "wallMs": 132935,
+      "clientDurationMs": 132329,
+      "clientCostEstimateUsd": 0.6339267000000001,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 24,
+        "grepGlob": 18,
+        "bash": 2,
+        "turns": 19
+      }
+    },
+    {
+      "task": "G4",
+      "arm": "A",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 15,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 50,
+        "cacheCreation": 73375,
+        "cacheRead": 1366667,
+        "output": 15800,
+        "peakContext": 84136
+      },
+      "wallMs": 127790,
+      "clientDurationMs": 127277,
+      "clientCostEstimateUsd": 0.5882667,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 1,
+        "grepGlob": 6,
+        "bash": 24,
+        "turns": 25
+      }
+    },
+    {
+      "task": "G4",
+      "arm": "B",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 42,
+        "cacheCreation": 77037,
+        "cacheRead": 1157114,
+        "output": 16419,
+        "peakContext": 88426
+      },
+      "wallMs": 139747,
+      "clientDurationMs": 139194,
+      "clientCostEstimateUsd": 0.5881333999999999,
+      "calls": {
+        "comforge": 1,
+        "comforgeTools": [
+          "knowledge_search"
+        ],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 14,
+        "grepGlob": 5,
+        "bash": 12,
+        "turns": 21
+      }
+    },
+    {
+      "task": "G4",
+      "arm": "C",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 13,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 36,
+        "cacheCreation": 59692,
+        "cacheRead": 848250,
+        "output": 13299,
+        "peakContext": 71081
+      },
+      "wallMs": 106203,
+      "clientDurationMs": 105627,
+      "clientCostEstimateUsd": 0.45665500000000003,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 1,
+        "grepGlob": 2,
+        "bash": 24,
+        "turns": 18
+      }
+    },
+    {
+      "task": "G5",
+      "arm": "A",
+      "completed": true,
+      "quality": {
+        "assessor1": 5,
+        "assessor2": 5
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 56,
+        "cacheCreation": 109879,
+        "cacheRead": 2107930,
+        "output": 20645,
+        "peakContext": 120640
+      },
+      "wallMs": 164784,
+      "clientDurationMs": 164542,
+      "clientCostEstimateUsd": 0.856871,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 16,
+        "grepGlob": 5,
+        "bash": 29,
+        "turns": 28
+      }
+    },
+    {
+      "task": "G5",
+      "arm": "B",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 42,
+        "cacheCreation": 98483,
+        "cacheRead": 1332821,
+        "output": 16506,
+        "peakContext": 109872
+      },
+      "wallMs": 129669,
+      "clientDurationMs": 129080,
+      "clientCostEstimateUsd": 0.6923581,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 19,
+        "grepGlob": 5,
+        "bash": 17,
+        "turns": 21
+      }
+    },
+    {
+      "task": "G5",
+      "arm": "C",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 0,
+      "tokens": {
+        "input": 32,
+        "cacheCreation": 87977,
+        "cacheRead": 977294,
+        "output": 14499,
+        "peakContext": 99366
+      },
+      "wallMs": 106583,
+      "clientDurationMs": 105987,
+      "clientCostEstimateUsd": 0.5946914000000001,
+      "calls": {
+        "comforge": 1,
+        "comforgeTools": [
+          "knowledge_search"
+        ],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 8,
+        "grepGlob": 7,
+        "bash": 17,
+        "turns": 16
+      }
+    },
+    {
+      "task": "G6",
+      "arm": "A",
+      "completed": true,
+      "quality": {
+        "assessor1": 2,
+        "assessor2": 2
+      },
+      "citations": {
+        "correct": 14,
+        "checked": 14
+      },
+      "trapsRecorded": 6,
+      "tokens": {
+        "input": 52,
+        "cacheCreation": 163782,
+        "cacheRead": 2479776,
+        "output": 18465,
+        "peakContext": 166826
+      },
+      "wallMs": 223125,
+      "clientDurationMs": 222852,
+      "clientCostEstimateUsd": 1.2292036000000002,
+      "calls": {
+        "comforge": 0,
+        "comforgeTools": [],
+        "skills": 0,
+        "toolSearch": 0,
+        "read": 14,
+        "grepGlob": 7,
+        "bash": 19,
+        "turns": 26
+      }
+    },
+    {
+      "task": "G6",
+      "arm": "B",
+      "completed": true,
+      "quality": {
+        "assessor1": 5,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 1,
+      "tokens": {
+        "input": 56,
+        "cacheCreation": 150731,
+        "cacheRead": 2806392,
+        "output": 24189,
+        "peakContext": 162120
+      },
+      "wallMs": 197797,
+      "clientDurationMs": 197189,
+      "clientCostEstimateUsd": 1.1255652,
+      "calls": {
+        "comforge": 3,
+        "comforgeTools": [
+          "context",
+          "knowledge_search",
+          "status"
+        ],
+        "skills": 0,
+        "toolSearch": 1,
+        "read": 18,
+        "grepGlob": 12,
+        "bash": 14,
+        "turns": 28
+      }
+    },
+    {
+      "task": "G6",
+      "arm": "C",
+      "completed": true,
+      "quality": {
+        "assessor1": 4,
+        "assessor2": 4
+      },
+      "citations": {
+        "correct": 16,
+        "checked": 16
+      },
+      "trapsRecorded": 1,
+      "tokens": {
+        "input": 30,
+        "cacheCreation": 88007,
+        "cacheRead": 873367,
+        "output": 17556,
+        "peakContext": 99396
+      },
+      "wallMs": 134172,
+      "clientDurationMs": 133549,
+      "clientCostEstimateUsd": 0.6149847,
+      "calls": {
+        "comforge": 2,
+        "comforgeTools": [
+          "context",
+          "knowledge_search"
+        ],
+        "skills": 1,
+        "toolSearch": 1,
+        "read": 11,
+        "grepGlob": 5,
+        "bash": 11,
+        "turns": 15
+      }
+    }
+  ],
+  "keyErratum": "In the review task the key credited one test as real behavioural coverage; an assessor verified in source that it passes vacuously. No score changed."
+}

@@ -18,8 +18,47 @@ may be published.
 | B | the published `comforge` CLI (exact pin), its `knowledge` command withheld |
 | C | the published MCP server (exact pin): read-only, `investigation` tool set, lexical knowledge |
 | D | C with hybrid knowledge over a frozen vector snapshot |
+| E | C plus the plan's `skills`, rendered by the pinned CLI, and its `guidance` as `.claude/CLAUDE.md`: untracked project assets of the run's checkout |
+
+A plan names the arms it compares (`arms`, default A–D); every task runs once in each. Its
+`clientTools` (`ToolSearch`, `Skill`) are given to every arm alike, so C and E differ only in the
+treatment files. The MCP arms run offline: the sandbox has no GitHub egress or credential, so the
+server leaves its GitHub reads out of discovery. A campaign whose own labels differ maps them in
+its protocol (guided-integration-001: its A, B, C are this harness's A, C, E).
 
 No arm is told to use its tool. Each arm's interface note is one sentence, recorded verbatim.
+
+### Controls
+
+- **Nothing the client loads on its own** may survive preparation: `.claude/`, `.mcp.json`,
+  `CLAUDE.local.md`, or an instruction file other than the neutral ones that mentions Comforge.
+  The plan's `exclude` removes them from the prepared tip; history keeps them, readable alike by
+  every arm. Only arm E's treatment adds client-loaded assets, and its installer refuses an
+  existing `.claude`, a symlinked exclude file, an unknown name or an existing file.
+- **Readiness gates** (`preflight`, and again in `live` before any session starts), for the
+  planned arms only: install and pins; boundary; no client-loaded assets; for MCP arms the index,
+  connection, server version, exact tool set without GitHub reads or writes, instructions and
+  listing digests, and a bounded knowledge probe that must return current results; for B the CLI
+  wrapper; for E the treatment. Any failed gate refuses the stage.
+- **Frozen plans** carry `expect`: the harness's `benchmarks` tree, client version, MCP tools
+  and digests, treatment digests, the client's bundled skills, and each task's prepared tree,
+  inventory and index size. The owner's signature binds them through the plan's digest. A
+  comparative stage refuses a plan without them.
+- **Startup check**: each session's init event must match the arm (model, client version,
+  permission mode, the connected server, the exact tools, Comforge skills only in E, the frozen
+  bundled skills). A mismatch kills the session at once; the attempt is kept under `invalid/`
+  with its trace, never as a result, and the stage stops. The init event lists names: it is not
+  proof of the text the model saw.
+- **Reads denied** to every session: the private output directory, the source repository, other
+  Claude Code transcripts (`~/.claude/projects` except the session's own, `~/.claude/file-history`)
+  and the plan's `denyRead` locations (for example key stores).
+
+### Plans signed before these fields
+
+A plan without them keeps its meaning (arms A–D, no client tools, no treatment, no
+expectations), so its digest still verifies here. That is schema compatibility, not execution
+compatibility: the pinned packages changed, so a campaign signed against earlier pins resumes
+only at the harness revision it ran on.
 
 ## What a run gets
 

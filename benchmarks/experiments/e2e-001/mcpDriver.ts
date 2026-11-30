@@ -59,17 +59,21 @@ export async function startDriver(config: ServerConfig, cwd: string, timeoutMs =
       });
       child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: n, method, params })}\n`);
     });
-  await rpc("initialize", {
+  const initialized = (await rpc("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
     clientInfo: { name: "bench-driver", version: "0" },
-  });
+  })) as { result?: { instructions?: string; serverInfo?: { name?: string; version?: string } } };
   child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
   const listed = (await rpc("tools/list", {})) as {
     result?: { tools?: { name: string }[] };
   };
   return {
     tools: (listed.result?.tools ?? []).map((t) => t.name).sort(),
+    /** What a client is given at start: the initialization instructions and the full listing. */
+    instructions: initialized.result?.instructions ?? null,
+    serverInfo: initialized.result?.serverInfo ?? null,
+    listing: listed.result?.tools ?? [],
     async call(name: string, args: Record<string, unknown>): Promise<ToolResult> {
       const r = (await rpc("tools/call", { name, arguments: args })) as {
         result?: {

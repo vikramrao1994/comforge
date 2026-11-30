@@ -103,11 +103,74 @@ refused identically.
 
 ## Hybrid retrieval
 
-Lexical retrieval is complete on its own and involves no model. A host may add an `Embedder`;
-searches then fuse the lexical ranking with section embeddings by reciprocal rank. Whenever the
-semantic side cannot run (no embedder, no vectors, a timeout, an error, the rate cap, the kill
-switch) the result is exactly the lexical ranking. The package contacts no provider and never
-chooses one.
+Lexical retrieval is complete on its own and involves no model. Hybrid retrieval is optional:
+you add a semantic ranking from an embedder you supply. The package contacts no provider, ships
+none, and never chooses one. Tested walk-through: [recipe 12](../recipes/12-knowledge-retrieval.md).
+
+**Ranking** (`hybridSearchIndex`, `@comforge/knowledge/semantic`):
+1. The lexical exact tiers stay first, in the lexical order: the document's own ticket ID, a
+   ticket in the filename, then an exact path.
+2. The rest is reciprocal-rank fusion (k = 10) of two lists, each capped at 100 documents and
+   each honouring the request's filters (ticket, document type, domain, path prefix, archive):
+   - the lexical section ranking (SQLite FTS5, BM25);
+   - the semantic ranking, by the best cosine over each document's section chunks.
+3. Results are documents with their best sections, each with its path, heading path, commit
+   state, revision and the index's freshness.
+
+**Contracts in 0.1.0.**
+- **`Embedder`:** `{ model, dimensions, embed(inputs, { timeoutMs }) }`. It returns one
+  `Float32Array` per input and throws `EmbeddingProviderError` with a class (`not_configured`,
+  `rate_limited`, `http`, `timeout`, `network`, `contract`).
+- **Stored format:** fixed per package version. Vectors are 1536-dimensional int8, keyed by the
+  model id `text-embedding-3-small`, the input contract `ek003-section-v1` and the text.
+  - An embedder must return at least 1,536 dimensions; longer vectors are shortened and
+    normalized.
+  - The ranking constants were measured with that model. Vectors from another model are stored
+    under the same label, so changing models means deleting the vector file and embedding
+    again.
+- **Vector storage:** a local SQLite file beside the index (`vectorFile`), holding only
+  content-addressed vectors and no text. A bundle can carry its own vectors file. 0.1.0 has no
+  adapter for an external vector database.
+- **Indexing:** `embed({ budgetUsd })` embeds new or changed sections and removes orphaned
+  vectors.
+  - Spend is estimated as characters ÷ 4 at list price before any call. A run past the budget
+    throws `EmbedBudgetExceededError`; the default budget is $0.50.
+  - Rate limits back off and retry up to 8 times.
+  - Archived documents are never embedded.
+  - Run it after the index refreshes, for example on merges to the base branch. A section
+    changed since the last run ranks lexically until then.
+- **Queries:** one embedding per search, with `timeoutMs` = 2,500 passed to your adapter, which
+  must enforce it. A process makes at most 60 query embeddings per minute.
+
+**Exact fallback.** The answer is the lexical ranking, byte for byte, whenever:
+- the kill switch `semanticDisabled` is set;
+- the query is empty;
+- there is no embedder, or no vectors;
+- the query embedding throws, returns nothing, or returns a short vector;
+- the rate cap is reached.
+
+`lastSearchMode()` reports `hybrid` or `lexical`. A provider failure never errors a search and
+never widens what is returned.
+
+**Where it runs.**
+- The stock `comforge knowledge` CLI and `comforge-mcp` are lexical.
+- Hybrid needs your own program (`createKnowledgeService` with an `embedder`) or your own MCP host
+  (a `knowledge` host returning `serviceSource(service, { hybrid: true })`, or a bundle with its
+  vectors).
+
+**Data and credentials.**
+- At `embed()` time, section text (title, heading path, body window) goes to your provider. At
+  search time, the query goes to it.
+- Text is redacted for secret-like values before it is stored, and so before it is embedded.
+- The credential stays in your adapter.
+
+**Evidence.**
+- Hybrid ranking was not part of the [guided campaign](../benchmarks/guided-integration-001.md),
+  which was lexical-only.
+- The reference consumer's migration showed parity with its previous implementation (30 of 30
+  identical ranked answers, recorded query vectors) and nothing more
+  ([benchmarks](../benchmarks/README.md#measurements-from-the-reference-consumer)).
+- No claim is made that hybrid outranks lexical in general.
 
 ## Security model
 

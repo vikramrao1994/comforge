@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "none",
+  "summary": "README and llms.txt: hybrid retrieval documented against the 0.1.0 contracts: fusion, stored format, adapter timeout responsibility, fallback conditions and where it runs.",
+  "breaking": null,
+  "covers": []
+}

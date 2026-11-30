@@ -13,10 +13,13 @@
  * - recipes: at least ten recipes, each with an executable block, an errors section and cleanup,
  *   each listed in the recipes index (execution itself is tests/docs/recipes.test.ts).
  * - benchmarks: the benchmark summary page matches its evidence and the evidence is internally
- *   consistent, and so do the charts drawn from it (tooling/benchmarks/summary.ts, charts.ts).
+ *   consistent, and so do the charts drawn from it (tooling/benchmarks/summary.ts, charts.ts);
+ *   the guided-integration tables and the README headline match their per-run evidence
+ *   (tooling/benchmarks/guided.ts).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { guidedProblems } from "../benchmarks/guided";
 import { chartProblems, inconsistencies, render, SUMMARY_FILE } from "../benchmarks/summary";
 import {
   cliContracts,
@@ -232,5 +235,6 @@ export function checkBenchmarks(): string[] {
   if (!existsSync(path.join(REPO, SUMMARY_FILE)) || read(SUMMARY_FILE) !== render())
     problems.push(`${SUMMARY_FILE} does not match the evidence: run bun run benchmarks:summary`);
   problems.push(...chartProblems());
+  problems.push(...guidedProblems());
   return problems;
 }

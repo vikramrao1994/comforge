@@ -165,7 +165,11 @@ export function claudeArgs(o: {
 }
 
 /** Permission settings for every arm: the same allow list, the same denials. */
-export function clientSettings(allowMcp: boolean): Record<string, unknown> {
+export function clientSettings(
+  allowMcp: boolean,
+  /** Further tools every arm of a plan allows alike, for example ToolSearch and Skill. */
+  allowTools: readonly string[] = [],
+): Record<string, unknown> {
   return {
     permissions: {
       allow: [
@@ -176,6 +180,7 @@ export function clientSettings(allowMcp: boolean): Record<string, unknown> {
         "Grep",
         "Bash",
         ...(allowMcp ? ["mcp__comforge"] : []),
+        ...allowTools,
       ],
       deny: [
         "WebFetch",
@@ -197,11 +202,13 @@ export function clientSettings(allowMcp: boolean): Record<string, unknown> {
 
 /** Claude Code's per-project state directory name for a working directory. */
 export const claudeProjectDir = (cwd: string) => {
-  // Claude Code names the directory after the resolved path: a run under /var/folders (a
-  // symlink to /private/var/folders on macOS) writes to the /private one, and the profile
-  // must allow exactly that one, or the session cannot compact its context.
+  // Claude Code names the directory after the resolved path (a run under /var/folders, a
+  // symlink to /private/var/folders on macOS, writes to the /private one) with every character
+  // other than a letter or digit replaced by "-" (the macOS temp root has "r_/" segments: the
+  // client's own folders read "r--"). The profile must allow exactly that name, or the session
+  // cannot write its transcript and cannot compact its context.
   const abs = path.resolve(cwd);
-  return (existsSync(abs) ? realpathSync(abs) : abs).replace(/[/.]/g, "-");
+  return (existsSync(abs) ? realpathSync(abs) : abs).replace(/[^a-zA-Z0-9]/g, "-");
 };
 
 /** Locations no session may read, whatever the arm. */
@@ -276,6 +283,11 @@ export function seatbeltProfile(o: {
   denyRead?: string[];
   /** Read-only trees the session needs even under a denied location (the experiment's own install). */
   allowRead?: string[];
+  /**
+   * Regular expressions (Seatbelt regex syntax) of further paths no session may read, for
+   * locations whose names are not known in advance. `allowRead` still wins over them.
+   */
+  denyReadRegex?: string[];
   egress?: "tcp-443" | "loopback-only";
 }): string {
   const c = (p: string) => path.join(o.home, ".claude", p);
@@ -301,6 +313,11 @@ export function seatbeltProfile(o: {
     "(version 1)",
     "(allow default)",
     `(deny file-read* ${denyRead.map((p) => `(subpath ${q(p)})`).join(" ")})`,
+    ...(o.denyReadRegex?.length
+      ? [
+          `(deny file-read* ${o.denyReadRegex.map((r) => `(regex ${JSON.stringify(r)})`).join(" ")})`,
+        ]
+      : []),
     `(deny process-exec ${["/bin/launchctl", "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/login", "/usr/bin/ssh", "/usr/bin/scp"].map((p) => `(literal ${JSON.stringify(p)})`).join(" ")})`,
     "(deny network-outbound)",
     ...((o.egress ?? "tcp-443") === "tcp-443"
@@ -354,7 +371,8 @@ export type StopReason =
   | "soft-turns"
   | "soft-context-tokens"
   | "api-key-source"
-  | "no-init";
+  | "no-init"
+  | "init-mismatch";
 
 export interface SessionOutcome {
   stdout: string;
@@ -363,6 +381,8 @@ export interface SessionOutcome {
   stop: StopReason;
   wallMs: number;
   apiKeySource: string | null;
+  /** What the init check found, when the session was stopped for it. */
+  initProblem?: string | null;
   /** The provider's usage or rate limit was reached (the campaign stops; never a fallback). */
   quotaExhausted: boolean;
   observedTurns: number;
@@ -399,6 +419,11 @@ export async function superviseSession(o: {
   limits: SessionLimits;
   /** Subscription mode requires "none"; API mode passes null to skip the check. */
   requiredApiKeySource: string | null;
+  /**
+   * Checks the init event against what was preregistered; a returned problem kills the session
+   * at once ("init-mismatch"), before it does any work.
+   */
+  initCheck?: (init: Record<string, unknown>) => string | null;
 }): Promise<SessionOutcome> {
   const started = performance.now();
   const child = spawn(o.command, o.args, {
@@ -412,6 +437,7 @@ export async function superviseSession(o: {
   let stderr = "";
   let apiKeySource: string | null = null;
   let sawInit = false;
+  let initProblem: string | null = null;
   let turns = 0;
   let peak: number | null = null;
   let result: Record<string, unknown> | null = null;
@@ -446,6 +472,10 @@ export async function superviseSession(o: {
       apiKeySource = typeof m.apiKeySource === "string" ? m.apiKeySource : null;
       if (o.requiredApiKeySource !== null && apiKeySource !== o.requiredApiKeySource)
         killGroup("api-key-source");
+      else if (o.initCheck) {
+        initProblem = o.initCheck(m);
+        if (initProblem) killGroup("init-mismatch");
+      }
     } else if (m.type === "assistant") {
       if (o.requiredApiKeySource !== null && !sawInit) killGroup("no-init");
       const msg = m.message as { id?: string; usage?: Record<string, number> } | undefined;
@@ -487,6 +517,7 @@ export async function superviseSession(o: {
     stop,
     wallMs: Math.round(performance.now() - started),
     apiKeySource,
+    initProblem,
     quotaExhausted: (retryQuota && code !== 0) || quotaSignal(result, stderr),
     observedTurns: turns,
     peakContextTokens: peak,

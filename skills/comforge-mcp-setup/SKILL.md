@@ -14,21 +14,23 @@ Connect an agent client to the Comforge MCP server with the least-privileged too
 
 ## Prerequisites
 
-- `@comforge/mcp` available (npx or installed); a configured repository.
+- `@comforge/mcp` installed at an exact version in the repository; `comforge.config.json` on the base branch.
 
 ## Examples
 
 ```sh
-// .mcp.json (or the client's equivalent)
-{ "mcpServers": { "comforge": { "command": "npx",
-  "args": ["-y", "@comforge/mcp@0.3.0", "--repository", ".", "--profile", "read-only"] } } }
-# then call the comforge_capabilities tool
+comforge agent install --client claude-code --mcp --toolset knowledge          # dry run: the planned entry
+comforge agent install --client claude-code --mcp --toolset knowledge --write  # .mcp.json + skills
+# other clients: command node_modules/.bin/comforge-mcp,
+#   args --repository . --profile read-only --compact-discovery [--toolset NAME]
 ```
 
 ## Decision rules
 
 - Start with `read-only`; add `executor` and `publisher` only for a principal that should write; `reviewer` only publishes advisory reviews.
 - Discover tools through `comforge_capabilities` rather than assuming them.
+- Launch the installed executable, never `npx -y` or a version range: those run whatever the registry serves, outside the lockfile.
+- Pick one `--toolset` per task kind; code navigation stays with the agent's own tools.
 
 ## Security boundaries
 

@@ -13,6 +13,9 @@
 - **Checkout-free is reads and three publications.** Without a checkout, a host serves the
   evidence reads and, in operator mode, specification, advisory-review and discussion-comment
   publication. Starting, verifying, delivering, recovering and cleaning up need a local checkout.
+- **Checkout-free reads go to `api.github.com`.** A checkout-free repository's evidence reads do
+  not use the configuration's `repository.apiOrigin` (checkout-backed reads do). A GitHub
+  Enterprise host routes them with `remote.fetchImpl` ([recipe 17](../recipes/17-remote-http-mcp.md)).
 - **Delivery records one validation gate**, taken from the lifecycle ledger. The per-command
   gates of `report observe` are not read by `deliver`; list them in the completion result.
 - **Knowledge is lexical in the CLI and the checkout MCP host.** Hybrid retrieval needs an

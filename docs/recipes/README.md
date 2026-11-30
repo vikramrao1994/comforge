@@ -2,7 +2,7 @@
 
 Task-sized, executable walk-throughs. Every `sh recipe` block on these pages is run in CI by
 `tests/docs/recipes.test.ts` (`bun tooling/docs/recipes.ts` locally) against the **published**
-packages pinned in `harness/` — `@comforge/cli` 0.9.0, `@comforge/mcp` 0.7.1 and
+packages pinned in `harness/` — `@comforge/cli` 0.11.0, `@comforge/mcp` 0.9.0 and
 `@comforge/knowledge` 0.1.0 — never the
 unreleased workspace sources. GitHub is a local synthetic server; no recipe needs a credential,
 and only recipe 14's captured section 4 (not executed in CI) reaches the network.
@@ -23,6 +23,9 @@ and only recipe 14's captured section 4 (not executed in CI) reaches the network
 | [12 · Knowledge retrieval](12-knowledge-retrieval.md) | lexical search and citation, hybrid retrieval with an injected embedder, fallback | none | Markdown |
 | [13 · Evidence report](13-evidence-report.md) | observe, generate, manifest and verify a report; a hand-edited fact is caught | synthetic GitHub | Makefile |
 | [14 · Consumer verify and update](14-consumer-verify-and-update.md) | verify installed packages, tamper detection, provenance exceptions, readback, update and rollback | none (section 4: npm and github.com, captured) | npm project |
+| [15 · Agent setup and compact reads](15-agent-setup-and-compact-reads.md) | skills and a read-only MCP entry, a tool set, task routing, `known` digests | synthetic GitHub (no call made) | npm project |
+| [16 · Benchmark fixture](16-benchmark-fixture.md) | build the public fixture, run the harness readiness gates with no model | this repository | — |
+| [17 · Remote HTTP MCP](17-remote-http-mcp.md) | `createHttpHandler` behind your authentication: two principals, a checkout-free repository, a remote client | synthetic GitHub, a real HTTP listener | JavaScript |
 
 Writing a recipe: a page `NN-name.md` here. Declare its world on the line after the title
 (`<!-- recipe: {"world": "github"} -->` or `"repository"`), fence executable blocks as
@@ -31,6 +34,25 @@ Writing a recipe: a page `NN-name.md` here. Declare its world on the line after 
 working directory carry over between blocks. Fixture hooks before a block:
 `<!-- recipe-before: {"faults": ["network-after"]} -->`, `{"login": "…"}`.
 The runner's contract is the header of [`tooling/docs/recipes.ts`](../../tooling/docs/recipes.ts).
+
+## By task
+
+| You want to | Start with |
+|---|---|
+| find why something was decided, what was rejected, and the section to cite | [12](12-knowledge-retrieval.md) |
+| resume an initiative, and tell recorded history from live state | [4](04-interrupted-handover-and-recovery.md) |
+| review a pull request against its specification and exact head | [6](06-specification-review-revision.md) |
+| run a governed change with scoped approvals and validation | [1](01-first-governed-initiative.md), then [5](05-owner-grants.md) |
+| recover an interrupted write without duplicating it (reconciliation, not exactly-once) | [4](04-interrupted-handover-and-recovery.md) |
+| build a knowledge index: lexical, an injected hybrid provider, freshness and fallback | [12](12-knowledge-retrieval.md) |
+| give an agent read-only MCP tools, a tool set, skills, and the native fallback | [2](02-mcp-for-coding-agents.md), [15](15-agent-setup-and-compact-reads.md) |
+| read less: sections, summaries, `known` digests, and when to read in full again | [15](15-agent-setup-and-compact-reads.md) |
+| host several repositories behind your own identity and per-repository authorization | [17](17-remote-http-mcp.md), [7](07-embedded-host-services.md) |
+| check what you installed (integrity, provenance), read a release back before adopting it, roll back | [14](14-consumer-verify-and-update.md) |
+| call the lifecycle from your own TypeScript, with your own adapters | [7](07-embedded-host-services.md), [8](08-file-and-sqlite-persistence.md) |
+| run the benchmark harness on a public fixture, offline | [16](16-benchmark-fixture.md) |
+
+Write examples use isolated synthetic fixtures only; no recipe writes to a real repository.
 
 ## Examples
 

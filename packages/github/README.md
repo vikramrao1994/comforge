@@ -16,6 +16,8 @@ Typed, governed GitHub operations: reads that return complete evidence for an ex
 [![License](https://img.shields.io/npm/l/@comforge/github?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 [![Node](https://img.shields.io/node/v/@comforge/github?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
+**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself for typed, verified GitHub reads and a writer your own policy authorizes. [Architecture](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/architecture.md)
+
 ## Install
 
 ```sh

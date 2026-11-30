@@ -29,8 +29,10 @@ if (a[0] === "--version") { console.log("2.1.276 (Claude Code)"); process.exit(0
 if (a[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
 const mode = ${JSON.stringify(mode)};
 let input = ""; process.stdin.on("data", (d) => (input += d)); process.stdin.on("end", () => {
+  if (!input) { console.error("Error: Input must be provided either through stdin or as a prompt argument when using --print"); process.exit(1); }
   const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
-  out({ type: "system", subtype: "init", apiKeySource: mode === "apikey" ? "ANTHROPIC_API_KEY" : "none", tools: ["Bash"], mcp_servers: a.includes("--mcp-config") && require("fs").readFileSync(a[a.indexOf("--mcp-config") + 1], "utf8").includes("comforge") ? [{ name: "comforge", status: mode === "mcpfail" ? "failed" : "connected" }] : [], model: "m" });
+  const mcp = a.includes("--mcp-config") && require("fs").readFileSync(a[a.indexOf("--mcp-config") + 1], "utf8").includes("comforge");
+  out({ type: "system", subtype: "init", apiKeySource: mode === "apikey" ? "ANTHROPIC_API_KEY" : "none", claude_code_version: "2.1.276", permissionMode: "dontAsk", tools: a[a.indexOf("--tools") + 1].split(",").concat(mcp ? ["mcp__comforge__comforge_knowledge_search"] : []), mcp_servers: mcp ? [{ name: "comforge", status: mode === "mcpfail" ? "failed" : "connected" }] : [], skills: [], model: a[a.indexOf("--model") + 1] });
   out({ type: "assistant", message: { id: "m1", usage: { input_tokens: 5, cache_creation_input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 40 }, content: [{ type: "text", text: "answer" }] } });
   out({ type: "result", subtype: "success", is_error: false, num_turns: 1, duration_ms: 10, total_cost_usd: 0.01, session_id: "s", result: "The guard is 160 (src/guard.ts:1). PROMPT-LEN " + input.length, usage: { input_tokens: 5, cache_creation_input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 40 } });
 });
@@ -47,6 +49,8 @@ beforeAll(() => {
   git(source, ["init", "-q", "-b", "main"]);
   writeFileSync(path.join(source, "src", "guard.ts"), "export const guard = 160;\n");
   writeFileSync(path.join(source, "CLAUDE.md"), "Run agent:start first.\n");
+  mkdirSync(path.join(source, "docs"), { recursive: true });
+  writeFileSync(path.join(source, "docs", "guard.md"), "# Guard\n\nWhat is the guard value? The guard is 160, set in src/guard.ts.\n");
   git(source, ["add", "-A"]);
   git(source, ["commit", "-q", "-m", "init"]);
   const commit = git(source, ["rev-parse", "HEAD"]);

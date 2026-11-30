@@ -16,6 +16,8 @@ Lifecycle contracts and authorization for AI-assisted engineering: specification
 [![License](https://img.shields.io/npm/l/@comforge/core?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 [![Node](https://img.shields.io/node/v/@comforge/core?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
+**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to verify or produce the contracts in another runtime or service. [Protocols and authority](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/protocols-and-authority.md)
+
 ## Install
 
 ```sh

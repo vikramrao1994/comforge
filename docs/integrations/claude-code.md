@@ -14,7 +14,7 @@ npx comforge init --write    # review, commit and push comforge.config.json to t
 npx comforge doctor
 ```
 
-## Agent integration (unreleased)
+## Agent integration
 
 ```sh
 npx comforge agent install --client claude-code --mcp --toolset investigation          # plan
@@ -58,7 +58,7 @@ and `--profile publisher` (repeatable) only when you want the agent to start, ve
 
 Unreleased: `--toolset knowledge|investigation|review|execution|maintenance` lists one task kind's
 tools, which is most of what a session pays for in schema text. Add one server entry per task
-kind and enable the one you need: [choose a tool set](../getting-started/quickstart-mcp.md#choose-a-tool-set-unreleased).
+kind and enable the one you need: [choose a tool set](../getting-started/quickstart-mcp.md#choose-a-tool-set).
 
 ## CLI instead of MCP
 

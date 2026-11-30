@@ -1,6 +1,6 @@
 # CLI reference — `comforge`
 
-Status: published (`@comforge/cli` 0.9.0). The generated
+Status: published (`@comforge/cli` 0.11.0). The generated
 [command inventory](inventory/cli-commands.md) is the authoritative list of commands and of the
 flags the parser accepts; this page explains them. `comforge capabilities --json` prints the
 same at runtime, and `comforge <command> --help` prints one command's usage.
@@ -11,7 +11,7 @@ same at runtime, and `comforge <command> --help` prints one command's usage.
 |---|---|
 | `--json` | deterministic, indented JSON on stdout; errors as JSON on stderr |
 | `--compact` | with `--json`: the same content on one line |
-| `--agent` (unreleased) | what an agent should pass: exactly `--json --compact`, and the error on stderr on one line too. Same content, same exit statuses |
+| `--agent` | what an agent should pass: exactly `--json --compact`, and the error on stderr on one line too. Same content, same exit statuses |
 | `--summary` | with `--json`: a bounded first look (scalars stay; an array becomes its count and first item) |
 | `--cwd DIR` | run as if started in `DIR` (the primary clone) |
 | `--help` | usage of the command (or of all commands) |
@@ -29,10 +29,10 @@ work happens in the initiative's checkout.
 | `init [--write] [--force]` | detects conventions; previews `comforge.config.json`. `--write` writes it; `--force` overwrites an existing one | the file, with `--write` |
 | `doctor` | environment, configuration, credential and ledger checks | nothing |
 | `capabilities` | commands, exit and error codes, what the CLI never does | nothing |
-| `context [--task TEXT]` · `context check` | the one routing category a task matches (files, guidance, validation), and (unreleased) its `intent`: the task class, where to start, when that entry point is the wrong tool, and what to verify. Without a manifest a task still gets its intent. `check` validates the manifest, including its optional `intents` section | nothing |
-| `context --initiative ID [--expand LIST] [--known DIGEST]` (unreleased) | one initiative's resume brief in one read: stage, checkout head, whether validation, publication and completion are of that head, every blocker, the commit trailer and completion literals, and the next step. `--expand` adds `validation`, `delivery` or `provisioning` in full; `--known` returns only `{unchanged, digest}` while the brief's digest is the same. It reports only: `verify` and `deliver` check again | nothing |
-| `agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write] [--force]` (unreleased) | the agent integration for a client: four task-shaped skills under `.claude/skills/` (history, handover, task routing, delivery), and with `--mcp` a `comforge` server entry in `.mcp.json` (read-only profile, compact discovery, the given `--toolset`, `--offline`). A dry run until `--write`; a file that differs is replaced only with `--force`; another server entry is never touched | repository files, only with `--write` |
-| `knowledge get --known DIGEST` (unreleased) | `knowledge get` returns a `digest` of its answer without the freshness; with `--known`, an identical answer returns only `{unchanged, digest, freshness}` with the current freshness. The document is read in full first; a different document, options or digest returns the full answer | nothing |
+| `context [--task TEXT]` · `context check` | the one routing category a task matches (files, guidance, validation), and its `intent`: the task class, where to start, when that entry point is the wrong tool, and what to verify. Without a manifest a task still gets its intent. `check` validates the manifest, including its optional `intents` section | nothing |
+| `context --initiative ID [--expand LIST] [--known DIGEST]` | one initiative's resume brief in one read: stage, checkout head, whether validation, publication and completion are of that head, every blocker, the commit trailer and completion literals, and the next step. `--expand` adds `validation`, `delivery` or `provisioning` in full; `--known` returns only `{unchanged, digest}` while the brief's digest is the same. It reports only: `verify` and `deliver` check again | nothing |
+| `agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write] [--force]` | the agent integration for a client: four task-shaped skills under `.claude/skills/` (history, handover, task routing, delivery), and with `--mcp` a `comforge` server entry in `.mcp.json` (read-only profile, compact discovery, the given `--toolset`, `--offline`). A dry run until `--write`; a file that differs is replaced only with `--force`; another server entry is never touched | repository files, only with `--write` |
+| `knowledge get --known DIGEST` | `knowledge get` returns a `digest` of its answer without the freshness; with `--known`, an identical answer returns only `{unchanged, digest, freshness}` with the current freshness. The document is read in full first; a different document, options or digest returns the full answer | nothing |
 | `schema <config\|capabilities>` | a versioned JSON Schema | nothing |
 
 ## Lifecycle
@@ -94,7 +94,7 @@ the narrative → `report manifest` → commit → `verify` → `report verify` 
 
 ## Knowledge
 
-Needs the optional `@comforge/knowledge` package; without it these commands exit 2 and name the
+Lexical retrieval only: the CLI has no embedder option, and hybrid retrieval runs in your own program or MCP host ([recipe 12](../recipes/12-knowledge-retrieval.md)). Needs the optional `@comforge/knowledge` package; without it these commands exit 2 and name the
 install line, and every other command is unaffected. The corpus policy is `comforge.knowledge.json`
 (`{ "schema": "comforge-knowledge-config/v1", "policy": { … } }`) or, without that file, the
 package default. Results are untrusted evidence. See
