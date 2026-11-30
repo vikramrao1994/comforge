@@ -25,6 +25,7 @@ and only recipe 14's captured section 4 (not executed in CI) reaches the network
 | [14 · Consumer verify and update](14-consumer-verify-and-update.md) | verify installed packages, tamper detection, provenance exceptions, readback, update and rollback | none (section 4: npm and github.com, captured) | npm project |
 | [15 · Agent setup and compact reads](15-agent-setup-and-compact-reads.md) | skills and a read-only MCP entry, a tool set, task routing, `known` digests | synthetic GitHub (no call made) | npm project |
 | [16 · Benchmark fixture](16-benchmark-fixture.md) | build the public fixture, run the harness readiness gates with no model | this repository | — |
+| [17 · Remote HTTP MCP](17-remote-http-mcp.md) | `createHttpHandler` behind your authentication: two principals, a checkout-free repository, a remote client | synthetic GitHub, a real HTTP listener | JavaScript |
 
 Writing a recipe: a page `NN-name.md` here. Declare its world on the line after the title
 (`<!-- recipe: {"world": "github"} -->` or `"repository"`), fence executable blocks as
@@ -46,7 +47,7 @@ The runner's contract is the header of [`tooling/docs/recipes.ts`](../../tooling
 | build a knowledge index: lexical, an injected hybrid provider, freshness and fallback | [12](12-knowledge-retrieval.md) |
 | give an agent read-only MCP tools, a tool set, skills, and the native fallback | [2](02-mcp-for-coding-agents.md), [15](15-agent-setup-and-compact-reads.md) |
 | read less: sections, summaries, `known` digests, and when to read in full again | [15](15-agent-setup-and-compact-reads.md) |
-| host several repositories behind your own identity and per-repository authorization | [7](07-embedded-host-services.md) |
+| host several repositories behind your own identity and per-repository authorization | [17](17-remote-http-mcp.md), [7](07-embedded-host-services.md) |
 | check what you installed (integrity, provenance), read a release back before adopting it, roll back | [14](14-consumer-verify-and-update.md) |
 | call the lifecycle from your own TypeScript, with your own adapters | [7](07-embedded-host-services.md), [8](08-file-and-sqlite-persistence.md) |
 | run the benchmark harness on a public fixture, offline | [16](16-benchmark-fixture.md) |

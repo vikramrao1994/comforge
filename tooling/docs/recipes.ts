@@ -204,6 +204,15 @@ export async function createWorld(
     async fetch(req) {
       const url = new URL(req.url);
       const body = req.method === "GET" ? undefined : await req.text();
+      // GitHub serves a file at any commit; the fake serves only what it holds, so read it from
+      // the bare remote (checkout-free hosts verify their trusted configuration this way).
+      const contents = url.pathname.match(/^\/repos\/acme\/widgets\/contents\/(.+)$/);
+      const ref = url.searchParams.get("ref");
+      if (contents && ref) {
+        const file = decodeURIComponent(contents[1] as string);
+        const r = spawnSync("git", ["show", `${ref}:${file}`], { cwd: remote, encoding: "utf8" });
+        if (r.status === 0) gh.files.set(`${ref}:${file}`, r.stdout);
+      }
       try {
         return await gh.fetchImpl(`https://api.github.com${url.pathname}${url.search}`, {
           method: req.method,

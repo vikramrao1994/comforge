@@ -1,21 +1,111 @@
 {
   "schema": "comforge-quickstart-measurement/v1",
   "date": "2026-11-30",
-  "environment": { "platform": "darwin", "node": "26.3.0", "git": "2.50.1", "packageManager": "npm, empty cache" },
-  "packages": { "@comforge/cli": "0.11.0", "@comforge/mcp": "0.9.0", "@comforge/knowledge": "0.1.0" },
+  "environment": {
+    "platform": "darwin",
+    "node": "26.3.0",
+    "git": "2.50.1",
+    "packageManager": "npm, empty cache"
+  },
+  "packages": {
+    "@comforge/cli": "0.11.0",
+    "@comforge/mcp": "0.9.0",
+    "@comforge/knowledge": "0.1.0"
+  },
   "repository": "a new Git repository with a package.json (one test script), a README and one decision document; origin a local bare repository",
   "steps": [
-    { "command": "npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge", "result": "92 packages, 28 MB node_modules", "required": true },
-    { "command": "npx comforge init --write", "result": "comforge.config.json, 32 lines, owner/name/base branch/test command detected", "required": true },
-    { "command": "git commit and git push origin main", "result": "the configuration on the base branch", "required": true, "note": "comforge-mcp refused to start before this: 'has no comforge.config.json on its base branch'" },
-    { "command": "npx comforge doctor", "result": "ok true; warnings: configuration not yet on origin/main (before the push), GITHUB_TOKEN not set", "required": true },
-    { "command": "npx comforge knowledge search \"…\"", "result": "the decision ranked first, committed, freshness refreshed; the index was built on first use", "required": false },
-    { "command": "npx comforge context --task \"why was the five minute widget cache decided and what was rejected\" --agent", "result": "intent class history, confidence high", "required": false },
-    { "command": "npx comforge agent install --client claude-code --mcp --write", "result": "4 SKILL.md files (52 lines) and .mcp.json (15 lines); skill listing 707 characters at session start", "required": false },
-    { "command": "comforge-mcp --repository . --profile read-only --compact-discovery", "result": "7 tools listed (no credential: GitHub reads left out), instructions 1,007 characters, tools/list 7,365 characters; comforge_knowledge_search returned the decision", "required": false },
-    { "command": "comforge-mcp ... --toolset knowledge --offline", "result": "4 tools, instructions 707 characters", "required": false }
+    {
+      "command": "npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge",
+      "result": "92 packages, 28 MB node_modules",
+      "required": true
+    },
+    {
+      "command": "npx comforge init --write",
+      "result": "comforge.config.json, 32 lines, owner/name/base branch/test command detected",
+      "required": true
+    },
+    {
+      "command": "git commit and git push origin main",
+      "result": "the configuration on the base branch",
+      "required": true,
+      "note": "comforge-mcp refused to start before this: 'has no comforge.config.json on its base branch'"
+    },
+    {
+      "command": "npx comforge doctor",
+      "result": "ok true; warnings: configuration not yet on origin/main (before the push), GITHUB_TOKEN not set",
+      "required": true
+    },
+    {
+      "command": "npx comforge knowledge search \"\u2026\"",
+      "result": "the decision ranked first, committed, freshness refreshed; the index was built on first use",
+      "required": false
+    },
+    {
+      "command": "npx comforge context --task \"why was the five minute widget cache decided and what was rejected\" --agent",
+      "result": "intent class history, confidence high",
+      "required": false
+    },
+    {
+      "command": "npx comforge agent install --client claude-code --mcp --write",
+      "result": "4 SKILL.md files (52 lines) and .mcp.json (15 lines); skill listing 707 characters at session start",
+      "required": false
+    },
+    {
+      "command": "comforge-mcp --repository . --profile read-only --compact-discovery",
+      "result": "7 tools listed (no credential: GitHub reads left out), instructions 1,007 characters, tools/list 7,365 characters; comforge_knowledge_search returned the decision",
+      "required": false
+    },
+    {
+      "command": "comforge-mcp ... --toolset knowledge --offline",
+      "result": "4 tools, instructions 707 characters",
+      "required": false
+    }
   ],
-  "handWritten": { "configurationLines": 0, "agentAssetLines": 0, "ignoreRules": "node_modules/ only (the index directory ignores itself)" },
-  "generated": { "comforge.config.json": 32, ".claude/skills/*/SKILL.md": 52, ".mcp.json": 15 },
-  "notMeasured": ["time for a person to read the documentation", "choosing an authorization mode", "GitHub writes (no credential used)"]
+  "handWritten": {
+    "configurationLines": 0,
+    "agentAssetLines": 0,
+    "ignoreRules": "node_modules/ only (the index directory ignores itself)"
+  },
+  "generated": {
+    "comforge.config.json": 32,
+    ".claude/skills/*/SKILL.md": 52,
+    ".mcp.json": 15
+  },
+  "notMeasured": [
+    "time for a person to read the documentation",
+    "choosing an authorization mode",
+    "GitHub writes (no credential used)"
+  ],
+  "readOnlyPath": {
+    "repository": "a new Git repository with one committed decision, no remote and no comforge.config.json",
+    "results": [
+      {
+        "command": "comforge knowledge search",
+        "configuration": "none",
+        "remote": "none",
+        "result": "PASS: index built, decision found"
+      },
+      {
+        "command": "comforge agent install --client claude-code [--mcp]",
+        "configuration": "none",
+        "result": "PASS: plan listed four skills"
+      },
+      {
+        "command": "comforge context --task \u2026",
+        "configuration": "none",
+        "result": "refused: config-missing"
+      },
+      {
+        "command": "comforge context --task \u2026",
+        "configuration": "written by init, uncommitted",
+        "result": "PASS: intent history"
+      },
+      {
+        "command": "comforge-mcp --toolset knowledge --offline",
+        "configuration": "none, then committed but not pushed",
+        "result": "refused both times: no comforge.config.json on its base branch"
+      }
+    ],
+    "githubCredentialForComforge": "none on this path; the push uses the user's own Git credentials"
+  }
 }

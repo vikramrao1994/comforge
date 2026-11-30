@@ -42,6 +42,11 @@ plus its skills and a short guidance file) compared with the client on its own a
 | Wall-clock time | **27.6% less elapsed time** |
 | Mean score of two blind assessors | **blind quality 4.25 vs 3.83 / 5** (passive MCP only: 4.00) |
 
+**Engineering memory.** The assessors noted superseded claims repeated as current: 8 in the
+vanilla answers, 3 in passive, 1 in guided, across the six tasks. That is an observation on six
+tasks, not an error rate. **Citation accuracy was not better:** 91/93, 94/96 and 93/96 of the
+checked `path:line` citations were correct (278/285 overall).
+
 The gains came mostly from the history and handover tasks. Plain Claude Code scored highest on
 the security task. On the code-navigation control task Comforge was rightly unused. These are
 one repository, one model and one repetition per cell: no significance, no general saving, and
@@ -84,30 +89,68 @@ marker. A CLI `--agent` mode prints compact JSON.
 
 ## Quickstart
 
-Node.js ≥ 22.18 or Bun ≥ 1.4, Git ≥ 2.30, a repository whose `origin` is on GitHub. In a clean
-repository:
+Node.js ≥ 22.18 or Bun ≥ 1.4, Git ≥ 2.30, macOS or Linux. Pick a path. Both were run in fresh
+repositories with the released packages ([full quickstart and measurements](docs/getting-started/quickstart-cli.md)).
+
+**Path 1 · engineering intelligence: read-only, no GitHub credential for Comforge.**
 
 ```sh
-npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge
-npx comforge init --write       # writes comforge.config.json, detected from the repository
-git add comforge.config.json package.json package-lock.json && git commit -m "chore: comforge"
-git push origin main            # start and the MCP server trust the configuration only on the base branch
-npx comforge doctor             # read-only checks: runtime, Git, configuration, credential
+npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
+npx comforge knowledge search "why do we cache widgets"    # no configuration or remote needed
+npx comforge init --write                                  # comforge.config.json, detected (32 lines)
+npx comforge context --task "why was the cache decided" --agent
+npx comforge agent install --client claude-code --write    # four task-shaped skills
 ```
 
-Then pick what you need:
+For a read-only MCP server, add `@comforge/mcp`, push `comforge.config.json` to your base branch
+(the server trusts the configuration only there), and run
+`npx comforge agent install --client claude-code --mcp --toolset knowledge --offline --write`.
+
+**Path 2 · governed lifecycle: specification, isolated checkout, validated delivery.**
 
 ```sh
-npx comforge knowledge search "why do we cache widgets"         # engineering memory, offline
-npx comforge context --task "why was the cache decided" --agent  # which kind of task, where to start
-npx comforge agent install --client claude-code --mcp --write    # skills + a read-only .mcp.json entry
+npm install --save-dev --save-exact @comforge/cli
+npx comforge init --write      # then set security.authorization; commit and push to the base branch
+npx comforge doctor            # runtime, Git, configuration, credential
 ```
 
-This was verified in a fresh repository with the released packages. You write no configuration
-by hand: `init` generates a 32-line `comforge.config.json`, and `agent install` generates four
-skills (52 lines) and a 15-line `.mcp.json`. `knowledge` and the MCP server need no credential or
-network. GitHub writes stay refused until you choose an authorization mode
-([details and the measured setup](docs/getting-started/quickstart-cli.md)).
+GitHub writes need a credential and an authorization mode: the operator, or owner-signed grants.
+Every write is a dry run until `--execute`. Run the installed executables; never `npx
+@comforge/cli@…` in a trusted workflow.
+
+## Four ways to integrate
+
+| Surface | For | Start here |
+|---|---|---|
+| **CLI** (`comforge`) | people, scripts, CI, and agents that run shell commands | [quickstart](docs/getting-started/quickstart-cli.md) |
+| **MCP over stdio** (`comforge-mcp`) | a coding agent on the same machine: Claude Code, Codex, Cursor | [MCP quickstart](docs/getting-started/quickstart-mcp.md) · [recipe 15](docs/recipes/15-agent-setup-and-compact-reads.md) |
+| **Remote MCP over Streamable HTTP** (`createHttpHandler`) | hosted and cloud agent clients, behind **your** authentication | [recipe 17](docs/recipes/17-remote-http-mcp.md) · [deploying the handler](docs/reference/mcp.md#deploying-the-http-handler) |
+| **TypeScript SDK** (`createLifecycleServices`, `createEngineeringHost`, `registerComforgeTools`) | your own server or platform, with your own adapters and storage | [recipe 7](docs/recipes/07-embedded-host-services.md) · [host services](docs/concepts/host-services.md) |
+
+```mermaid
+flowchart LR
+  dev(["Developer or CI"]) --> cli["CLI<br/>comforge"]
+  local(["Local coding agent"]) --> stdio["MCP stdio<br/>comforge-mcp"]
+  remote(["Remote agent client"]) -->|"Streamable HTTP<br/>+ your auth"| http["createHttpHandler<br/>in your server"]
+  app(["Your platform"]) --> sdk["TypeScript SDK"]
+  cli & stdio & http & sdk --> services["Shared engineering services<br/>knowledge · routing · lifecycle · evidence · authorization"]
+  services --> r1[("repository A<br/>checkout")]
+  services --> r2[("repository B<br/>checkout")]
+  services -->|"evidence reads,<br/>no checkout"| gh[("GitHub")]
+```
+
+**Remote MCP over Streamable HTTP.** One handler serves several repositories, each principal
+with its own repository allowlist and profiles: a reader sees read tools for one repository, a
+reviewer can also publish advisory reviews. Repositories without a checkout get the GitHub
+evidence reads, and, where the host opts in, governed publication of specifications, reviews
+and comments. Your host stays responsible for:
+- **authentication:** OAuth 2.1, sessions or mTLS. Comforge ships no identity provider;
+- **credential custody:** tokens are read per call and never returned;
+- **isolation:** no executing tool is listed without the host's `IsolationProvider`;
+- TLS, and limits across instances.
+
+Recipe 17 runs all of this against a real HTTP listener in CI. A private Next.js application (the
+reference consumer) serves it in production today, behind its own OAuth.
 
 ## A governed change, end to end
 
@@ -119,7 +162,12 @@ comforge verify ACME-101                 # your validation commands, on the exac
 comforge deliver ACME-101 --title "Widget command" --result result.json --execute
 ```
 
-Recorded output against a local synthetic GitHub ([full transcript](docs/demos/first-workflow.md)):
+Recorded against a **local synthetic GitHub** (127.0.0.1; nothing reaches github.com), with the
+published packages, and re-recorded in CI on every pull request
+([text transcript](docs/demos/first-workflow.md)):
+
+![Terminal recording: a specification is published, an isolated checkout started, the commit validated and a pull request delivered with a completion record](docs/assets/demos/first-workflow.svg)
+
 
 ```console
 $ comforge verify ACME-101
@@ -133,9 +181,9 @@ comforge verify
   snapshot: false
 ```
 
-People review and merge. When an answer is lost mid-write, `comforge recover` settles it from
-what GitHub shows instead of sending it twice
-([demo](docs/demos/interrupted-recovery.md)).
+People review and merge. More recordings: [two agents in parallel](docs/demos/parallel-agents.md),
+and [an interrupted delivery recovered](docs/demos/interrupted-recovery.md) from what GitHub
+shows instead of being sent twice.
 
 ## How it fits together
 
@@ -199,11 +247,11 @@ Task-sized walk-throughs, executed in CI exactly as written against the publishe
 | Run one governed change from specification to pull request | [1 · first initiative](docs/recipes/01-first-governed-initiative.md) · [5 · owner grants](docs/recipes/05-owner-grants.md) |
 | Give an agent read-only MCP tools, a tool set and skills | [2 · MCP for agents](docs/recipes/02-mcp-for-coding-agents.md) · [15 · agent setup](docs/recipes/15-agent-setup-and-compact-reads.md) |
 | Read less: summaries, sections and `known` digests | [15 · agent setup and compact reads](docs/recipes/15-agent-setup-and-compact-reads.md) |
-| Host many repositories behind your own identity | [7 · embedded host services](docs/recipes/07-embedded-host-services.md) |
+| Serve remote agents over HTTP, many repositories, per-principal permissions | [17 · remote HTTP MCP](docs/recipes/17-remote-http-mcp.md) · [7 · embedded host services](docs/recipes/07-embedded-host-services.md) |
 | Verify what you installed; update with readback and rollback | [14 · consumer verify and update](docs/recipes/14-consumer-verify-and-update.md) |
 | Run the benchmark harness on a public fixture, offline | [16 · benchmark fixture](docs/recipes/16-benchmark-fixture.md) |
 
-[All 16 recipes](docs/recipes/README.md), including parallel initiatives, persistence, a Python
+[All 17 recipes](docs/recipes/README.md), including parallel initiatives, persistence, a Python
 project, evidence reports and context routing.
 
 ## Evidence

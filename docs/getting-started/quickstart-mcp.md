@@ -69,7 +69,7 @@ authorizes the answer on every call; nothing is cached.
 
 Measured sizes and their limits: [efficiency-001](../benchmarks/efficiency-001.md).
 
-The HTTP handler (`createHttpHandler`) is for a host that authenticates principals itself; see
+The HTTP handler (`createHttpHandler`) is for a host that authenticates principals itself. Tested end to end, with two principals and a checkout-free repository: [recipe 17](../recipes/17-remote-http-mcp.md). See also
 [host services](../concepts/host-services.md) and the [MCP reference](../reference/mcp.md#deploying-the-http-handler).
 The server never merges, approves, deploys, or runs a lifecycle write without the repository's
 authorization mode allowing it.

@@ -87,6 +87,48 @@ contributing) was sound and is kept; nothing is moved, so no link breaks.
   (integrity, files and provenance all passed); the three demos re-recorded with unchanged
   output.
 
+## Revision 7 — positioning and onboarding polish
+
+The owner reviewed `d636c9b`. No rewrite and no new benchmark runs were requested.
+
+- **M1, remote HTTP MCP as a product surface.** The README now has "four ways to integrate": CLI,
+  MCP stdio, remote MCP over Streamable HTTP, and the TypeScript SDK. It includes a Mermaid
+  diagram of the four sharing one set of services across several repositories, and the host's
+  responsibilities: authentication, credential custody, isolation, TLS.
+  [Recipe 17](../recipes/17-remote-http-mcp.md) runs `createHttpHandler` behind a real HTTP
+  listener in CI, with:
+  - two principals with different profiles and allowlists;
+  - a checkout-backed repository and a checkout-free one;
+  - a remote SDK client;
+  - an anonymous request refused with 401.
+
+  The reference consumer is described only by verified, sanitized facts. Nothing new was
+  implemented.
+- **Finding while testing M1:** checkout-free evidence reads ignore `repository.apiOrigin` and
+  always call `api.github.com`. Checkout-backed reads use it. It is recorded as a known
+  limitation, with the host's `remote.fetchImpl` as the workaround. The code is not changed:
+  this revision adds no functionality. During the first attempt, one read carrying the
+  recipe's synthetic token reached github.com and was refused with 401. The recipe now routes
+  through `fetchImpl`. To let checkout-free hosts verify their configuration bytes, the recipe
+  fixture now serves file contents at any revision from its local remote.
+- **M2, two quickstart paths**, verified in fresh repositories
+  ([`quickstart.json`](../../evidence/documentation-002/quickstart.json), `readOnlyPath`):
+
+  | Step | Needs |
+  |---|---|
+  | `knowledge search` | no configuration and no remote |
+  | `agent install` | no configuration |
+  | `context --task` | `comforge.config.json` in the working tree (uncommitted is enough) |
+  | `comforge-mcp` | the configuration on the fetched base branch, so a push with your own Git credentials, but no credential for Comforge |
+
+  The governed path is the CI-tested recipe 1 against a synthetic GitHub. It was not run against
+  github.com.
+- **L1, demo.** The first-workflow recording is back in the README, labelled as a local
+  synthetic GitHub. Parallel agents and interrupted recovery are linked.
+- **Evidence highlight.** Superseded claims repeated as current (8 vanilla, 3 passive, 1 guided)
+  are shown as assessor observations on six tasks. Citation accuracy (91/93, 94/96, 93/96) is
+  stated beside it, since guided is not better on that measure.
+
 ## F — Validation
 
 Recorded in [the pull request](https://github.com/vikramrao1994/comforge/pull/44) with the exact

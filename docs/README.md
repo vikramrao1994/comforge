@@ -34,7 +34,8 @@ Status labels used throughout: **published** (in a released npm version), **impl
 [13 evidence report](recipes/13-evidence-report.md) ·
 [14 consumer verify and update](recipes/14-consumer-verify-and-update.md) ·
 [15 agent setup and compact reads](recipes/15-agent-setup-and-compact-reads.md) ·
-[16 benchmark fixture](recipes/16-benchmark-fixture.md)
+[16 benchmark fixture](recipes/16-benchmark-fixture.md) ·
+[17 remote HTTP MCP](recipes/17-remote-http-mcp.md)
 
 ## Demos (recorded in CI)
 

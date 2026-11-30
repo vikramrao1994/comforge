@@ -7,8 +7,9 @@
 - [CLI quickstart](docs/getting-started/quickstart-cli.md): install, configure, one initiative end to end
 - [MCP quickstart](docs/getting-started/quickstart-mcp.md): tool profiles for agent clients
 - [Configuration](docs/reference/configuration.md): comforge.config.json
-- [Recipes](docs/recipes/README.md): sixteen executable walk-throughs, tested in CI against the published packages, indexed by task
+- [Recipes](docs/recipes/README.md): seventeen executable walk-throughs, tested in CI against the published packages, indexed by task
 - [Agent setup and compact reads](docs/recipes/15-agent-setup-and-compact-reads.md): skills, a read-only tool set, task routing, `known` digests
+- [Remote HTTP MCP](docs/recipes/17-remote-http-mcp.md): createHttpHandler behind your own authentication, per-principal repositories and profiles, checkout-free reads
 - [Knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) · [evidence report](docs/recipes/13-evidence-report.md) · [consumer verify and update](docs/recipes/14-consumer-verify-and-update.md)
 - [CLI reference](docs/reference/cli.md) · [MCP reference](docs/reference/mcp.md) · [errors](docs/reference/errors.md) · [API](docs/reference/api.md)
 - [Agent integrations](docs/integrations/README.md): Claude Code, Codex, Cursor, any MCP client
