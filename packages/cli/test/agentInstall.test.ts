@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { SKILLS } from "../src/agentAssets.ts";
 import { createWorld, type World } from "./harness.ts";
@@ -64,32 +64,48 @@ describe("comforge agent install --client claude-code", () => {
     ).toBe(0);
   });
 
-  test("--mcp merges a comforge server into .mcp.json and leaves other servers alone", async () => {
+  /** A project that pins and installs @comforge/mcp at `pinned`/`installed`. */
+  const project = (w: World, pinned: string | null, installed: string | null, bin = true) => {
+    writeFileSync(
+      path.join(w.primary, "package.json"),
+      JSON.stringify({ name: "p", devDependencies: pinned ? { "@comforge/mcp": pinned } : {} }),
+    );
+    if (installed) {
+      mkdirSync(path.join(w.primary, "node_modules", "@comforge", "mcp"), { recursive: true });
+      writeFileSync(
+        path.join(w.primary, "node_modules", "@comforge", "mcp", "package.json"),
+        JSON.stringify({ version: installed }),
+      );
+    }
+    if (bin) {
+      mkdirSync(path.join(w.primary, "node_modules", ".bin"), { recursive: true });
+      writeFileSync(path.join(w.primary, "node_modules", ".bin", "comforge-mcp"), "#!/bin/sh\n");
+    }
+  };
+  const install = (w: World, ...extra: string[]) =>
+    w.cli(["agent", "install", "--client", "claude-code", "--mcp", ...extra, "--agent"], w.primary);
+
+  test("--mcp points at the project's own pinned install and merges without touching other servers", async () => {
     world = createWorld();
+    project(world, "0.9.0", "0.9.0");
     writeFileSync(
       path.join(world.primary, ".mcp.json"),
       JSON.stringify({ mcpServers: { other: { command: "x" } } }),
     );
-    const r = await world.cli(
-      [
-        "agent",
-        "install",
-        "--client",
-        "claude-code",
-        "--mcp",
-        "--toolset",
-        "knowledge",
-        "--offline",
-        "--write",
-        "--agent",
-      ],
-      world.primary,
-    );
-    expect(r.json.mcp.action).toBe("merge");
+    const r = await install(world, "--toolset", "knowledge", "--offline", "--write");
+    expect(r.code).toBe(0);
+    expect(r.json.mcp).toMatchObject({
+      action: "merge",
+      executable: {
+        command: "node_modules/.bin/comforge-mcp",
+        version: "0.9.0",
+        verifiedBy: "installed-version",
+      },
+    });
     const config = JSON.parse(readFileSync(path.join(world.primary, ".mcp.json"), "utf8"));
     expect(config.mcpServers.other).toEqual({ command: "x" });
+    expect(config.mcpServers.comforge.command).toBe("node_modules/.bin/comforge-mcp");
     expect(config.mcpServers.comforge.args).toEqual([
-      "comforge-mcp",
       "--repository",
       ".",
       "--profile",
@@ -99,16 +115,62 @@ describe("comforge agent install --client claude-code", () => {
       "knowledge",
       "--offline",
     ]);
-    // The installer never widens the profile and refuses to replace a different entry.
+    expect(JSON.stringify(config)).not.toContain("npx");
+    // Idempotent; a different comforge entry is not replaced without --force.
+    expect(
+      (await install(world, "--toolset", "knowledge", "--offline", "--write")).json.mcp.action,
+    ).toBe("unchanged");
     writeFileSync(
       path.join(world.primary, ".mcp.json"),
       JSON.stringify({ mcpServers: { comforge: { command: "custom" } } }),
     );
-    const refused = await world.cli(
-      ["agent", "install", "--client", "claude-code", "--mcp", "--write", "--agent"],
-      world.primary,
+    expect(JSON.parse((await install(world, "--write")).err).error).toBe("would-overwrite");
+  });
+
+  test("refuses before writing anything when the MCP package is not pinned and installed exactly", async () => {
+    const cases: [string | null, string | null, boolean, string][] = [
+      [null, null, false, "config-invalid"],
+      ["^0.9.0", "0.9.1", true, "policy-denied"],
+      ["0.9.0", "0.8.0", true, "policy-denied"],
+      ["0.9.0", null, true, "policy-denied"],
+      ["0.9.0", "0.9.0", false, "policy-denied"],
+    ];
+    for (const [pinned, installed, bin, code] of cases) {
+      world = createWorld();
+      project(world, pinned, installed, bin);
+      const r = await install(world, "--write");
+      expect(JSON.parse(r.err).error).toBe(code);
+      // Nothing at all was written: not the skills, not .mcp.json.
+      expect(existsSync(path.join(world.primary, ".claude"))).toBe(false);
+      expect(existsSync(path.join(world.primary, ".mcp.json"))).toBe(false);
+      world.dispose();
+    }
+    world = createWorld();
+  });
+
+  test("a flag the pinned version does not know is refused before writing", async () => {
+    world = createWorld();
+    project(world, "0.8.0", "0.8.0");
+    const r = await install(world, "--offline", "--write");
+    expect(JSON.parse(r.err).error).toBe("policy-denied");
+    expect(JSON.parse(r.err).message).toContain("--offline needs @comforge/mcp 0.9.0");
+    expect(existsSync(path.join(world.primary, ".mcp.json"))).toBe(false);
+    expect((await install(world, "--toolset", "knowledge", "--write")).code).toBe(0);
+  });
+
+  test("a project with a consumer record must pass comforge consumer verify first", async () => {
+    world = createWorld();
+    project(world, "0.9.0", "0.9.0");
+    writeFileSync(
+      path.join(world.primary, "comforge.consumer.json"),
+      JSON.stringify({
+        schema: "comforge-consumer/v1",
+        packages: { "@comforge/mcp": { direct: true } },
+      }),
     );
-    expect(JSON.parse(refused.err).error).toBe("would-overwrite");
+    const r = await install(world, "--write");
+    expect(r.code).not.toBe(0);
+    expect(existsSync(path.join(world.primary, ".mcp.json"))).toBe(false);
   });
 
   test("unknown clients and tool sets are usage errors", async () => {

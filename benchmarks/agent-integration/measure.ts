@@ -41,41 +41,121 @@ const { connect, createWorld, principal } = harness;
 const TOOL_NAMES: string[] = contracts.TOOL_NAMES;
 const COMMAND_NAMES = new Set<string>(agentCommands.COMMANDS.map((c: { name: string }) => c.name));
 
-// --- routing on the held-out set ----------------------------------------------------------
-const heldout = JSON.parse(readFileSync(path.join(import.meta.dir, "heldout.json"), "utf8")) as {
-  tasks: [string, string | null][];
-};
-const routing = (() => {
-  const rows = heldout.tasks.map(([task, expected]) => {
+// --- routing: per set, per class -----------------------------------------------------------
+const LABELS = [
+  "history",
+  "handover",
+  "review",
+  "navigation",
+  "implementation",
+  "delivery",
+  "mixed",
+  "none",
+];
+const loadSet = (file: string) =>
+  existsSync(path.join(import.meta.dir, file))
+    ? (
+        JSON.parse(readFileSync(path.join(import.meta.dir, file), "utf8")).tasks as [
+          string,
+          string | null,
+        ][]
+      ).map(([t, l]) => [t, l === null || l === "none" ? "none" : l] as [string, string])
+    : null;
+const heldout = { tasks: loadSet("heldout.json") ?? [] };
+function evaluate(tasks: [string, string][]) {
+  const rows = tasks.map(([task, expected]) => {
     const r = intent ? intent.classifyIntent(task) : null;
-    const got: string | null = r?.class ?? null;
-    return { expected, got, confidence: r?.confidence ?? "none", ambiguous: r?.ambiguous ?? [] };
+    // A tree without "mixed" can only answer a single class or none.
+    const got: string = r?.class ?? (r && r.confidence === "low" ? "abstain" : "none");
+    return { expected, got };
   });
-  const labelled = rows.filter((r) => r.expected !== null);
-  const unlabelled = rows.filter((r) => r.expected === null);
+  const perClass = Object.fromEntries(
+    LABELS.map((l) => {
+      const support = rows.filter((r) => r.expected === l).length;
+      const predicted = rows.filter((r) => r.got === l).length;
+      const tp = rows.filter((r) => r.expected === l && r.got === l).length;
+      return [
+        l,
+        {
+          support,
+          predicted,
+          correct: tp,
+          recall: support ? tp / support : null,
+          precision: predicted ? tp / predicted : null,
+        },
+      ];
+    }),
+  );
+  const confusion: Record<string, Record<string, number>> = {};
+  for (const r of rows) {
+    confusion[r.expected] ??= {};
+    (confusion[r.expected] as Record<string, number>)[r.got] =
+      ((confusion[r.expected] as Record<string, number>)[r.got] ?? 0) + 1;
+  }
+  const routed = (l: string) => l !== "none" && l !== "abstain";
   return {
-    supported: intent !== null,
     tasks: rows.length,
     correct: rows.filter((r) => r.got === r.expected).length,
-    labelled: {
-      total: labelled.length,
-      correct: labelled.filter((r) => r.got === r.expected).length,
-      wrongClass: labelled.filter((r) => r.got !== null && r.got !== r.expected).length,
-      unrouted: labelled.filter((r) => r.got === null).length,
+    abstentions: rows.filter((r) => r.got === "abstain").length,
+    wrongRoutes: rows.filter((r) => routed(r.got) && r.got !== r.expected).length,
+    nativeFallback: {
+      tasks: rows.filter((r) => r.expected === "none").length,
+      keptNative: rows.filter((r) => r.expected === "none" && !routed(r.got)).length,
     },
-    unlabelled: {
-      total: unlabelled.length,
-      leftToNativeTools: unlabelled.filter((r) => r.got === null).length,
-      falseRoute: unlabelled.filter((r) => r.got !== null).length,
-    },
-    // A code question sent to a Comforge entry point is the costly false positive.
-    navigationSentToComforge: rows.filter(
-      (r) => r.expected === "navigation" && r.got !== null && r.got !== "navigation",
+    codeQuestionsSentToComforge: rows.filter(
+      (r) => r.expected === "navigation" && routed(r.got) && r.got !== "navigation",
     ).length,
-    misses: rows
-      .map((r, task) => ({ task, ...r }))
-      .filter((r) => r.got !== r.expected)
-      .map((r) => ({ task: r.task, expected: r.expected, got: r.got, ambiguous: r.ambiguous })),
+    perClass,
+    confusion,
+  };
+}
+const routing = {
+  supported: intent !== null,
+  sets: Object.fromEntries(
+    [
+      ["holdout-v2 (sealed, written by an independent agent)", "holdout-v2.json"],
+      ["heldout (v1; known since the first measurement, now regression data)", "heldout.json"],
+      ["dev-v2 (development: tuned against)", "dev-v2.json"],
+    ].flatMap(([name, file]) => {
+      const t = loadSet(file as string);
+      return t ? [[name, evaluate(t)]] : [];
+    }),
+  ),
+  note: "confidence labels describe score margins, not probabilities",
+};
+
+// --- futile first steps in a fresh, offline clone ------------------------------------------
+// A scripted follower takes a recommendation's first step. In a fresh clone without network,
+// a lifecycle read finds no state and a GitHub read has no tracker: count the steps that would
+// fail, with the session's availability known (state, tracker unavailable) and unknown.
+const futile = (() => {
+  if (!intent) return { supported: false };
+  const FAILS =
+    /comforge (?:context --initiative|status|deliver|recover|cleanup)|comforge_status|comforge_context with initiative|comforge_issue|comforge_pr\b/;
+  const sets = [
+    heldout.tasks,
+    ...(existsSync(path.join(import.meta.dir, "holdout-v2.json"))
+      ? [
+          JSON.parse(readFileSync(path.join(import.meta.dir, "holdout-v2.json"), "utf8")).tasks as [
+            string,
+            string | null,
+          ][],
+        ]
+      : []),
+  ];
+  const tasks = sets.flat().map(([t]) => t);
+  const count = (availability: Record<string, boolean>) =>
+    tasks.filter((t) => {
+      const first =
+        intent.classifyIntent(t, intent.DEFAULT_INTENTS, availability).recommendation?.start?.[0] ??
+        "";
+      return FAILS.test(first);
+    }).length;
+  return {
+    supported: true,
+    tasks: tasks.length,
+    availabilityUnknown: count({}),
+    availabilityKnown: count({ state: false, tracker: false }),
   };
 })();
 
@@ -196,6 +276,7 @@ const result = {
     .update(readFileSync(import.meta.path))
     .digest("hex"),
   routing,
+  futileFirstSteps: futile,
   footprint,
   skills,
   correctness,

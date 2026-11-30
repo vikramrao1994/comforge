@@ -108,6 +108,39 @@ describe("GitHub reads with no reachable tracker", () => {
   });
 });
 
+describe("routing in a fresh, offline clone", () => {
+  test("recommends no lifecycle read without local state and no GitHub read offline; the reads still refuse as before", async () => {
+    world = createWorld();
+    const s = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: principal(["read-only"]),
+      transport: "stdio",
+      knowledge,
+      trackerReads: { available: false, reason: "offline" },
+    });
+    const handover = await s.call("comforge_context", {
+      repository: "widgets",
+      task: "Resume DEMO-404 where it was left off",
+    });
+    const rec = handover.body.data.intent.recommendation;
+    expect(rec.unavailable).toContain("state");
+    expect(rec.start.join(" ")).not.toMatch(/comforge_status|comforge_context with initiative/);
+    const review = await s.call("comforge_context", {
+      repository: "widgets",
+      task: "Review this pull request against its specification",
+    });
+    expect(review.body.data.intent.recommendation.unavailable).toContain("tracker");
+    expect(review.body.data.intent.recommendation.start.join(" ")).not.toContain("comforge_issue");
+    // Refusal parity: the lifecycle read an agent might still make answers exactly as before.
+    expect(
+      (await s.call("comforge_status", { repository: "widgets", initiative: "DEMO-404" })).body
+        .code,
+    ).toBe("not-found");
+    await s.close();
+  });
+});
+
 describe("audit events", () => {
   test("carry the tool set and the routed intent class, never the task text", async () => {
     world = createWorld();

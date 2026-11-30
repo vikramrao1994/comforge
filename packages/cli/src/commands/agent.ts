@@ -12,10 +12,18 @@ import {
 } from "../config.ts";
 import { CliError, ERROR_CODES, EXIT, fail } from "../errors.ts";
 import { writeLedgerDir } from "../github.ts";
-import { classifyIntent, DEFAULT_INTENTS, type IntentClass, intentClasses } from "../intent.ts";
+import {
+  type Availability,
+  classifyIntent,
+  DEFAULT_INTENTS,
+  type IntentClass,
+  intentClasses,
+  ticketsIn,
+} from "../intent.ts";
 import { locateRepository } from "../repository.ts";
 import { checkManifest, routeTask } from "../routing.ts";
 import { childEnv, gitRun, type Runtime } from "../runtime.ts";
+import { openState } from "../state.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
 export const PACKAGE_VERSION: string = (() => {
@@ -274,9 +282,48 @@ export function capabilities(): CommandResult {
 
 // --- context ----------------------------------------------------------------------------
 
-export function context(rt: Runtime, options: { task?: string; check?: boolean }): CommandResult {
+/**
+ * What a task's recommendation can rely on in this session, from cheap local checks only: a
+ * direct state lookup for the tickets the task names, whether the configured credential variable
+ * is set, and whether the optional knowledge package resolves. Unknown stays unknown. `known`
+ * (from an embedding server that knows its own listing) overrides each field.
+ */
+export async function sessionAvailability(
+  rt: Runtime,
+  root: string,
+  commonDir: string,
+  task: string,
+  known: Availability = {},
+): Promise<Availability> {
+  const out: Availability = {};
+  const tickets = ticketsIn(task);
+  if (tickets.length > 0) {
+    const state = openState(commonDir);
+    const found = await Promise.all(tickets.map((t) => state.get(t).catch(() => null)));
+    out.state = found.some((r) => r !== null);
+  }
+  try {
+    const source = readWorkingConfig(root).security.credentials;
+    if (source.source === "env") out.tracker = Boolean(rt.env[source.variable]);
+  } catch {}
+  try {
+    import.meta.resolve("@comforge/knowledge");
+    out.knowledge = true;
+  } catch {
+    out.knowledge = false;
+  }
+  return { ...out, ...known };
+}
+
+export async function context(
+  rt: Runtime,
+  options: { task?: string; check?: boolean; availability?: Availability },
+): Promise<CommandResult> {
   const repo = locateRepository(rt);
   const config = readWorkingConfig(repo.root);
+  const availability = options.task
+    ? await sessionAvailability(rt, repo.root, repo.commonDir, options.task, options.availability)
+    : {};
   if (!config.context) {
     // Without a manifest a task still gets its intent: the generic classes need no configuration.
     if (options.task && !options.check)
@@ -289,7 +336,7 @@ export function context(rt: Runtime, options: { task?: string; check?: boolean }
           ambiguous: [],
           fallback: [],
           alternatives: [],
-          intent: classifyIntent(options.task),
+          intent: classifyIntent(options.task, DEFAULT_INTENTS, availability),
         },
       };
     fail("config-invalid", "no context.manifest in the configuration");
@@ -358,7 +405,7 @@ export function context(rt: Runtime, options: { task?: string; check?: boolean }
     ambiguous: routed.ambiguous,
     fallback: routed.fallback,
     alternatives: routed.alternatives,
-    intent: classifyIntent(options.task, classes),
+    intent: classifyIntent(options.task, classes, availability),
   };
   const bytes = Buffer.byteLength(JSON.stringify(result));
   return { result: { ...result, size: { bytes, approxTokens: Math.ceil(bytes / 4) } } };

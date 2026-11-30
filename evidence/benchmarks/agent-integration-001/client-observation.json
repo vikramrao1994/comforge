@@ -1,0 +1,73 @@
+{
+  "schema": "comforge-client-integration-observation/v1",
+  "date": "2026-11-30",
+  "client": {
+    "name": "Claude Code",
+    "version": "2.1.276"
+  },
+  "method": "no model call: a scratch project pinning the published @comforge/mcp 0.8.0 from npm; `comforge agent install --client claude-code --mcp --toolset investigation --write` from this change; `claude mcp get comforge` and a direct MCP initialize/tools-list against the configured command",
+  "observed": {
+    "projectServerRecognized": true,
+    "projectServerStatus": "Pending approval (run `claude` to approve): a project .mcp.json server is not used until the owner approves it",
+    "configuredCommand": "node_modules/.bin/comforge-mcp (the project's own install of the pinned version)",
+    "server": {
+      "name": "comforge-mcp",
+      "version": "0.8.0"
+    },
+    "initializationInstructionsChars": 522,
+    "toolsListed": [
+      "comforge_capabilities",
+      "comforge_context",
+      "comforge_status",
+      "comforge_evidence",
+      "comforge_issue",
+      "comforge_pr",
+      "comforge_prs",
+      "comforge_comments",
+      "comforge_reviews",
+      "comforge_artifact"
+    ],
+    "knowledgeToolsAbsent": "the optional @comforge/knowledge is not installed in the probe, so no knowledge tool is listed",
+    "skills": [
+      {
+        "dir": "comforge-handover",
+        "frontmatter": true,
+        "nameMatchesDir": true,
+        "nameValid": true,
+        "descriptionChars": 151,
+        "bodyChars": 760
+      },
+      {
+        "dir": "comforge-task-routing",
+        "frontmatter": true,
+        "nameMatchesDir": true,
+        "nameValid": true,
+        "descriptionChars": 161,
+        "bodyChars": 593
+      },
+      {
+        "dir": "comforge-delivery",
+        "frontmatter": true,
+        "nameMatchesDir": true,
+        "nameValid": true,
+        "descriptionChars": 151,
+        "bodyChars": 608
+      },
+      {
+        "dir": "comforge-history",
+        "frontmatter": true,
+        "nameMatchesDir": true,
+        "nameValid": true,
+        "descriptionChars": 173,
+        "bodyChars": 818
+      }
+    ]
+  },
+  "notObserved": [
+    "what the model sees at session start (needs a model call)",
+    "whether project skills are listed in headless -p sessions",
+    "whether tool search defers this server's schemas in headless -p sessions",
+    "whether a headless session can use a pending-approval project server (documentation: approval is interactive; a run must pre-approve or pass its own --mcp-config)"
+  ],
+  "consequence": "the published 0.8.0 instructions are the pre-change text; the intent guidance reaches clients only with 0.9.0. A guided evaluation must approve the server explicitly in its own configuration"
+}

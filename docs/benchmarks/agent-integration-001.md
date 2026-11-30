@@ -133,13 +133,143 @@ is the limit of deterministic cues. It is reported, not tuned away.
   enabled. That needs a session; the guided-evaluation protocol enables the client's default and
   records what it advertises.
 
+
+## Revision 1: owner review of this change
+
+### M1: recognising decision-history questions
+
+The classifier gains bounded regular-expression patterns for paraphrased rationale ("the
+thinking behind", "how did we end up", "what motivated", "designs we considered", "was it always",
+"earlier attempts", "trade-offs that led", "why not"). It also gains an explicit **mixed** outcome:
+when decision history and current code are both asked for, it recommends knowledge search, then
+the source. Any other close pair stays ambiguous. Confidence labels describe score margins and
+are not probabilities.
+
+Data and integrity:
+- **`holdout-v2.json`:** 60 tasks written by an independent agent that saw neither the classifier
+  nor the earlier sets. It was committed (digest recorded) before development and measured once,
+  at the end. Six ticket-like ids were rewritten mechanically to the `DEMO` prefix for this
+  repository's disclosure rule, without reading the tasks; the original digest is in the file.
+- **`dev-v2.json`:** 38 new development tasks, tuned against.
+- **`heldout.json`:** the original 30, known since revision 0, now regression data only.
+
+**Sealed holdout (60 tasks), revision 0 against this revision:**
+
+| Class | Revision 0 correct / support | This revision |
+|---|---|---|
+| history | 7/18 (precision 7/8) | 16/18 (precision 16/18) |
+| handover | 3/7 (precision 3/3) | 5/7 (precision 5/5) |
+| review | 5/7 (precision 5/5) | 6/7 (precision 6/6) |
+| navigation | 6/8 (precision 6/7) | 6/8 (precision 6/7) |
+| implementation | 5/7 (precision 5/5) | 7/7 (precision 7/7) |
+| delivery | 3/5 (precision 3/3) | 5/5 (precision 5/5) |
+| mixed | 0/4 | 1/4 (precision 1/1) |
+| none | 4/4 (precision 4/26) | 4/4 (precision 4/11) |
+
+| | Revision 0 | This revision |
+|---|---|---|
+| Correct | 33/60 | **50/60** |
+| Wrong routes | 2 | 3 |
+| Abstentions (ambiguous) | 3 | 0 |
+| Tasks meant for native tools that stayed native | 4/4 | 4/4 |
+| Code questions sent to Comforge | 0 | 0 |
+
+Confusion of this revision on the sealed set (expected class, then what it got):
+
+| Expected | Got |
+|---|---|
+| history | history 16, none 2 |
+| handover | handover 5, none 2 |
+| review | review 6, none 1 |
+| navigation | navigation 6, none 2 |
+| implementation | implementation 7 |
+| delivery | delivery 5 |
+| mixed | history 2, navigation 1, mixed 1 |
+| none | none 4 |
+
+- **History recall rises from 7/18 to 16/18;** 2 other tasks were wrongly routed to history.
+- **Mixed recall is 1/4:** only joined requests are recognised as mixed.
+- **Regression data:** the original 30 now score 29/30. The development set scores 38/38, as
+  expected for the set it was tuned on.
+
+### M2: the real client, without a model call
+
+`client-observation.json` records the observations on Claude Code 2.1.276:
+- **Configuration is recognised.** The client reads the project `.mcp.json` and starts the
+  project's own pinned executable.
+- **The server waits for approval.** A project server is "Pending approval" until the owner
+  approves it interactively, so a headless evaluation must approve it explicitly in its own
+  configuration.
+- **The published 0.8.0 server** lists its 10 investigation tools, and no knowledge tools without
+  the optional package. Its instructions are the pre-change text: the intent guidance reaches
+  clients only with 0.9.0.
+- **The installed skills** have valid, matching frontmatter. Descriptions are 151–173
+  characters and bodies 593–818.
+
+**Not observed** (each needs a model call): what the model sees at session start; whether
+headless sessions list project skills; whether tool search defers this server's schemas. Gates A4
+and A5 are therefore **PARTIAL**: the generated configuration and assets are verified, the live
+client behaviour is not. A minimal synthetic smoke to observe them is designed in the guided
+protocol and needs separate authorization.
+
+### M3: recommendations that account for capabilities and state
+
+Every entry point declares what it needs: local initiative state, the GitHub tracker, or the
+knowledge index.
+- **Known missing:** the start becomes its fallback. For a handover in a fresh clone, that is
+  committed reports, the knowledge index and `git log`, labelled "historical reconstruction, not
+  verified live lifecycle state". For a review offline, it is the provided specification and
+  `git diff`.
+- **Unknown:** the step is marked conditional, with the fallback beside it.
+
+Availability comes from bounded local checks only:
+- **State:** a direct lookup for the tickets the task names, at most three. It reveals nothing a
+  read-only principal could not already list.
+- **Tracker:** whether the configured credential variable is set.
+- **Knowledge:** whether the optional package resolves.
+- **Over MCP:** the server's own listing overrides all of these.
+
+Scripted regression: across the 90 evaluation tasks, in a fresh offline clone, first steps that
+would hit an unavailable service fall from 12 (revision
+0) to **0** when availability is known. When it is not
+known, 17 are marked conditional with a fallback
+(more than revision 0's 12, because more tasks are
+now routed). A lifecycle read that is called anyway refuses exactly as before (test). Not all
+historical live failures are claimed fixed: the campaign's failed calls are not replayed here.
+
+### M4: the installer starts the pinned local executable
+
+`--mcp` writes `node_modules/.bin/comforge-mcp`; `npx` is no longer written.
+- **Required before writing:** `@comforge/mcp` must be declared at an exact version and installed
+  at that version, its executable must exist, and, when the project keeps a consumer record, the
+  existing `comforge consumer verify` must pass for it.
+- **Flag compatibility:** `--toolset` needs 0.8.0 or later and `--offline` 0.9.0 or later.
+- **Refusals:** every refusal happens before any write, and a failed write reports exactly what
+  was written.
+- **Tests** cover a missing pin, a range pin, the wrong installed version, a missing executable,
+  an unknown flag for the version, a failing consumer record, idempotence, merging, and the
+  no-overwrite rule.
+
+### M5: reconciliation with #41
+
+This PR and #41 carry the same `@comforge/mcp` 0.8.0 release record and baseline: the four files
+are byte-identical (same digests). Recommended order: #41 first. Then rebase this branch on the
+resulting main; Git drops the duplicate commits because their changes are identical, and the
+release rehearsal is rerun.
+
+### Costs of this revision
+
+- The classifier source grows by the pattern list.
+- A routed answer carries the availability fields.
+- Instructions and skills are unchanged from revision 0.
+
 ## Gates
 
 | Gate | Status |
 |---|---|
 | A2 adoption audit and ownership | PASS (above) |
-| A3 portable intent guidance and routing with native fallback | PASS (offline): 17/24 held-out, 0 false routes, 1 wrong class, weak history recall reported |
-| A4 tested skills and client configuration | PASS (offline): installer tests cover dry run, idempotence, no overwrite, `.mcp.json` merge; what a live client loads is not observed |
-| A5 native tool search feasibility and decision | PASS: decision above; the live view is unverified |
+| A3 portable intent guidance and routing with native fallback | PASS (offline): sealed holdout 50/60, history 16/18, 4/4 native controls kept, 0 code questions sent to Comforge; mixed 1/4 |
+| A4 tested skills and client configuration | PARTIAL: assets and configuration verified offline and against the real client's configuration reader; what a live session loads is not observed |
+| A5 native tool search feasibility and decision | PARTIAL: decision made; deferred loading in headless sessions not observed |
 | A6 offline comparison and exact-head validation | PASS, see the pull request's validation |
 | A7–A9 guided protocol review, live evaluation, release and adoption | at the consumer boundary and owner-governed; not done here |

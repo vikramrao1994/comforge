@@ -591,7 +591,21 @@ export const HANDLERS: {
     }
     const rt = { ...(c.rt as Runtime), cwd: (c.binding as RepositoryBinding).root };
     try {
-      const r = cliContext(rt, input.task ? { task: input.task } : {});
+      // The server knows its own listing: knowledge and the GitHub reads it does not serve are
+      // unavailable to this session, whatever the checkout would allow.
+      const listed = c.server.tools;
+      const r = await cliContext(
+        rt,
+        input.task
+          ? {
+              task: input.task,
+              availability: {
+                ...(listed.includes("comforge_knowledge_search") ? {} : { knowledge: false }),
+                ...(listed.includes("comforge_issue") ? {} : { tracker: false }),
+              },
+            }
+          : {},
+      );
       const result = bound(r.result, 12_000) as Record<string, unknown>;
       return success(
         "comforge_context",

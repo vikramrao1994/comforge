@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { verifyConsumer } from "./commands/consumer.ts";
 import { fail } from "./errors.ts";
 
 /**
@@ -76,6 +77,70 @@ Never: merge, approve, deploy, or treat a plan or a recommendation as an authori
 export const skillFile = (s: Skill) =>
   `---\nname: ${s.name}\ndescription: ${s.description}\n---\n\n${s.body}\n`;
 
+const semverLess = (a: string, b: string) => {
+  const [x, y] = [a, b].map((v) => v.split(".").map(Number));
+  for (let i = 0; i < 3; i++)
+    if ((x?.[i] ?? 0) !== (y?.[i] ?? 0)) return (x?.[i] ?? 0) < (y?.[i] ?? 0);
+  return false;
+};
+
+export interface PinnedExecutable {
+  command: string;
+  version: string;
+  /** How the version was established: the consumer record, or the install matching the pin. */
+  verifiedBy: "consumer-verify" | "installed-version";
+}
+
+/**
+ * The MCP server a generated configuration may start: the project's own installed
+ * `@comforge/mcp`, declared at an exact version, installed at that version, and passing
+ * `comforge consumer verify` when the project keeps a consumer record. Anything else is refused
+ * with what to run, before any file is written.
+ */
+export function pinnedMcpExecutable(root: string): PinnedExecutable {
+  const name = "@comforge/mcp";
+  let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  try {
+    manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  } catch {
+    return fail(
+      "config-invalid",
+      "--mcp needs the project's package.json with @comforge/mcp in it",
+    );
+  }
+  const spec = manifest.dependencies?.[name] ?? manifest.devDependencies?.[name];
+  if (!spec)
+    fail("config-invalid", `--mcp needs ${name} as a project dependency`, {
+      run: "npm install --save-dev --save-exact @comforge/mcp@<version>",
+    });
+  if (!/^\d+\.\d+\.\d+$/.test(spec as string))
+    fail("policy-denied", `${name} must be pinned to an exact version, not "${spec}"`, {
+      run: "npm install --save-dev --save-exact @comforge/mcp@<version>",
+    });
+  const installedFile = path.join(root, "node_modules", "@comforge", "mcp", "package.json");
+  const installed = existsSync(installedFile)
+    ? (JSON.parse(readFileSync(installedFile, "utf8")) as { version?: string }).version
+    : undefined;
+  if (installed !== spec)
+    fail("policy-denied", `${name} ${spec} is pinned but ${installed ?? "nothing"} is installed`, {
+      run: "a frozen install (npm ci, or bun install --frozen-lockfile)",
+    });
+  const bin = path.join("node_modules", ".bin", "comforge-mcp");
+  if (!existsSync(path.join(root, bin)))
+    fail("policy-denied", `${bin} is missing; reinstall the project's dependencies`);
+  let verifiedBy: PinnedExecutable["verifiedBy"] = "installed-version";
+  if (existsSync(path.join(root, "comforge.consumer.json"))) {
+    const v = verifyConsumer(root);
+    const failed = v.checks.filter((c) => !c.pass && (c.package === name || c.package === "*"));
+    if (failed.length > 0)
+      fail("policy-denied", "comforge consumer verify fails for @comforge/mcp", {
+        checks: failed.slice(0, 10),
+      });
+    verifiedBy = "consumer-verify";
+  }
+  return { command: bin, version: spec as string, verifiedBy };
+}
+
 export interface AgentInstallPlan {
   schema: "comforge-agent-install/v1";
   client: AgentClient;
@@ -85,6 +150,7 @@ export interface AgentInstallPlan {
     path: string;
     action: "create" | "merge" | "unchanged";
     server: Record<string, unknown>;
+    executable: PinnedExecutable;
   } | null;
   startupChars: { skillListing: number; note: string };
   next: string[];
@@ -127,13 +193,25 @@ export function agentInstall(
   let mcp: AgentInstallPlan["mcp"] = null;
   let mcpText: string | null = null;
   if (o.mcp) {
+    const executable = pinnedMcpExecutable(root);
+    // A flag the pinned version does not know would make the server refuse to start.
+    const since: [boolean, string, string][] = [
+      [Boolean(o.toolset), "--toolset", "0.8.0"],
+      [Boolean(o.offline), "--offline", "0.9.0"],
+    ];
+    for (const [used, flag, version] of since)
+      if (used && semverLess(executable.version, version))
+        fail(
+          "policy-denied",
+          `${flag} needs @comforge/mcp ${version} or later; the project pins ${executable.version}`,
+        );
     const rel = ".mcp.json";
     const abs = path.join(root, rel);
     const server = {
       type: "stdio",
-      command: "npx",
+      // The project's own install of the exact pinned version: never npx, never a download.
+      command: executable.command,
       args: [
-        "comforge-mcp",
         "--repository",
         ".",
         "--profile",
@@ -157,16 +235,36 @@ export function agentInstall(
         "would-overwrite",
         `${rel} already has a different comforge server; rerun with --force to replace that entry`,
       );
-    mcp = { path: rel, action: same ? "unchanged" : existsSync(abs) ? "merge" : "create", server };
-    mcpText = `${JSON.stringify({ ...config, mcpServers: { ...(config.mcpServers ?? {}), comforge: server } }, null, 2)}\n`;
-    if (o.write && !same) writeFileSync(abs, mcpText);
+    mcp = {
+      path: rel,
+      action: same ? "unchanged" : existsSync(abs) ? "merge" : "create",
+      server,
+      executable,
+    };
+    mcpText = same
+      ? null
+      : `${JSON.stringify({ ...config, mcpServers: { ...(config.mcpServers ?? {}), comforge: server } }, null, 2)}\n`;
   }
+  // Every check above ran before this point: a refusal writes nothing.
+  const written: string[] = [];
   if (o.write)
-    for (const f of files)
-      if (f.action !== "unchanged") {
-        mkdirSync(path.dirname(f.abs), { recursive: true });
-        writeFileSync(f.abs, f.text);
+    try {
+      for (const f of files)
+        if (f.action !== "unchanged") {
+          mkdirSync(path.dirname(f.abs), { recursive: true });
+          writeFileSync(f.abs, f.text);
+          written.push(f.rel);
+        }
+      if (mcp && mcpText !== null) {
+        writeFileSync(path.join(root, mcp.path), mcpText);
+        written.push(mcp.path);
       }
+    } catch (error) {
+      fail("io", "the integration was written only in part", {
+        written,
+        error: String((error as Error).message).slice(0, 200),
+      });
+    }
   const listing = SKILLS.reduce((a, s) => a + s.name.length + s.description.length, 0);
   return {
     schema: "comforge-agent-install/v1",

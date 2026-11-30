@@ -6,169 +6,297 @@
     "mcp": "0.8.0"
   },
   "heldout": "88a30a2bd13249fca6f9e00ce96b76842edd5476af3791304d0ffea006d54c45",
-  "script": "cbd80ccefbd6d3a0b5de08e3b8861924ded906d5673c4f5ecdc2b9cd8870af32",
+  "script": "70f3db005a67a2f9639daaf9cdc92fcbb417409633e4cd55f7fe6eabcf32c8c3",
   "routing": {
     "supported": false,
-    "tasks": 30,
-    "correct": 6,
-    "labelled": {
-      "total": 24,
-      "correct": 0,
-      "wrongClass": 0,
-      "unrouted": 24
-    },
-    "unlabelled": {
-      "total": 6,
-      "leftToNativeTools": 6,
-      "falseRoute": 0
-    },
-    "navigationSentToComforge": 0,
-    "misses": [
-      {
-        "task": 0,
-        "expected": "history",
-        "got": null,
-        "ambiguous": []
+    "sets": {
+      "holdout-v2 (sealed, written by an independent agent)": {
+        "tasks": 60,
+        "correct": 4,
+        "abstentions": 0,
+        "wrongRoutes": 0,
+        "nativeFallback": {
+          "tasks": 4,
+          "keptNative": 4
+        },
+        "codeQuestionsSentToComforge": 0,
+        "perClass": {
+          "history": {
+            "support": 18,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "handover": {
+            "support": 7,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "review": {
+            "support": 7,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "navigation": {
+            "support": 8,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "implementation": {
+            "support": 7,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "delivery": {
+            "support": 5,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "mixed": {
+            "support": 4,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "none": {
+            "support": 4,
+            "predicted": 60,
+            "correct": 4,
+            "recall": 1,
+            "precision": 0.06666666666666667
+          }
+        },
+        "confusion": {
+          "history": {
+            "none": 18
+          },
+          "handover": {
+            "none": 7
+          },
+          "review": {
+            "none": 7
+          },
+          "navigation": {
+            "none": 8
+          },
+          "implementation": {
+            "none": 7
+          },
+          "delivery": {
+            "none": 5
+          },
+          "mixed": {
+            "none": 4
+          },
+          "none": {
+            "none": 4
+          }
+        }
       },
-      {
-        "task": 1,
-        "expected": "history",
-        "got": null,
-        "ambiguous": []
+      "heldout (v1; known since the first measurement, now regression data)": {
+        "tasks": 30,
+        "correct": 6,
+        "abstentions": 0,
+        "wrongRoutes": 0,
+        "nativeFallback": {
+          "tasks": 6,
+          "keptNative": 6
+        },
+        "codeQuestionsSentToComforge": 0,
+        "perClass": {
+          "history": {
+            "support": 5,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "handover": {
+            "support": 4,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "review": {
+            "support": 3,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "navigation": {
+            "support": 5,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "implementation": {
+            "support": 4,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "delivery": {
+            "support": 3,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "mixed": {
+            "support": 0,
+            "predicted": 0,
+            "correct": 0,
+            "recall": null,
+            "precision": null
+          },
+          "none": {
+            "support": 6,
+            "predicted": 30,
+            "correct": 6,
+            "recall": 1,
+            "precision": 0.2
+          }
+        },
+        "confusion": {
+          "history": {
+            "none": 5
+          },
+          "handover": {
+            "none": 4
+          },
+          "review": {
+            "none": 3
+          },
+          "navigation": {
+            "none": 5
+          },
+          "implementation": {
+            "none": 4
+          },
+          "delivery": {
+            "none": 3
+          },
+          "none": {
+            "none": 6
+          }
+        }
       },
-      {
-        "task": 2,
-        "expected": "history",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 3,
-        "expected": "history",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 4,
-        "expected": "history",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 5,
-        "expected": "handover",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 6,
-        "expected": "handover",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 7,
-        "expected": "handover",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 8,
-        "expected": "handover",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 9,
-        "expected": "review",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 10,
-        "expected": "review",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 11,
-        "expected": "review",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 12,
-        "expected": "navigation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 13,
-        "expected": "navigation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 14,
-        "expected": "navigation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 15,
-        "expected": "navigation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 16,
-        "expected": "navigation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 17,
-        "expected": "implementation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 18,
-        "expected": "implementation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 19,
-        "expected": "implementation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 20,
-        "expected": "implementation",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 21,
-        "expected": "delivery",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 22,
-        "expected": "delivery",
-        "got": null,
-        "ambiguous": []
-      },
-      {
-        "task": 23,
-        "expected": "delivery",
-        "got": null,
-        "ambiguous": []
+      "dev-v2 (development: tuned against)": {
+        "tasks": 38,
+        "correct": 5,
+        "abstentions": 0,
+        "wrongRoutes": 0,
+        "nativeFallback": {
+          "tasks": 5,
+          "keptNative": 5
+        },
+        "codeQuestionsSentToComforge": 0,
+        "perClass": {
+          "history": {
+            "support": 12,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "handover": {
+            "support": 4,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "review": {
+            "support": 3,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "navigation": {
+            "support": 5,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "implementation": {
+            "support": 4,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "delivery": {
+            "support": 3,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "mixed": {
+            "support": 2,
+            "predicted": 0,
+            "correct": 0,
+            "recall": 0,
+            "precision": null
+          },
+          "none": {
+            "support": 5,
+            "predicted": 38,
+            "correct": 5,
+            "recall": 1,
+            "precision": 0.13157894736842105
+          }
+        },
+        "confusion": {
+          "history": {
+            "none": 12
+          },
+          "handover": {
+            "none": 4
+          },
+          "review": {
+            "none": 3
+          },
+          "navigation": {
+            "none": 5
+          },
+          "implementation": {
+            "none": 4
+          },
+          "delivery": {
+            "none": 3
+          },
+          "mixed": {
+            "none": 2
+          },
+          "none": {
+            "none": 5
+          }
+        }
       }
-    ]
+    },
+    "note": "confidence labels describe score margins, not probabilities"
+  },
+  "futileFirstSteps": {
+    "supported": false
   },
   "footprint": [
     {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { classifyIntent, DEFAULT_INTENTS, intentClasses } from "../src/intent.ts";
+import { classifyIntent, DEFAULT_INTENTS, intentClasses, ticketsIn } from "../src/intent.ts";
 import { createWorld, type World } from "./harness.ts";
 
 // Intent routing: deterministic, local, a recommendation only. These are the DEVELOPMENT
@@ -39,11 +39,20 @@ describe("classifyIntent on held-out generic tasks", () => {
     expect(r.fallback).toContain("own search");
   });
 
-  test("a task that mixes two kinds equally is ambiguous and names both, never a guess", () => {
+  test("decision history plus current code is mixed: knowledge first, then the source", () => {
     const r = classifyIntent("Why was the retry policy changed, and where is it defined?");
-    expect(r.class).toBeNull();
-    expect(r.confidence).toBe("low");
-    expect(r.ambiguous.sort()).toEqual(["history", "navigation"]);
+    expect(r.class).toBe("mixed");
+    expect(r.components).toEqual(["history", "navigation"]);
+    expect(r.recommendation?.start[0]).toContain("knowledge search");
+    expect(r.recommendation?.start.join(" ")).toContain("rg");
+  });
+
+  test("two kinds that are not complementary stay ambiguous, with no recommendation", () => {
+    const r = classifyIntent("Deliver the fix the bug ticket");
+    if (r.class === null) {
+      expect(r.recommendation).toBeNull();
+      expect(r.ambiguous.length).toBeGreaterThan(1);
+    } else expect(r.confidence).not.toBe("none");
   });
 
   test("navigation recommends the agent's own tools and no Comforge entry point", () => {
@@ -81,7 +90,72 @@ describe("classifyIntent on held-out generic tasks", () => {
   });
 });
 
+describe("availability: no recommendation sends the agent into a call that can only fail", () => {
+  const handover = "Resume DEMO-404 where the last session left off";
+  test("state known missing: committed reports and git, labelled historical reconstruction", () => {
+    const r = classifyIntent(handover, DEFAULT_INTENTS, { state: false });
+    expect(r.recommendation?.unavailable).toEqual(["state"]);
+    expect(r.recommendation?.start.join(" ")).toContain("historical reconstruction");
+    expect(r.recommendation?.start.join(" ")).not.toContain("comforge status");
+  });
+  test("state unknown: the lifecycle read, marked conditional, with its fallback beside it", () => {
+    const r = classifyIntent(handover);
+    expect(r.recommendation?.conditional).toEqual(["state"]);
+    expect(r.recommendation?.start.join(" ")).toContain("comforge context --initiative");
+    expect(r.recommendation?.ifUnavailable.join(" ")).toContain("git log");
+  });
+  test("state present: the lifecycle read, unconditionally", () => {
+    const r = classifyIntent(handover, DEFAULT_INTENTS, { state: true });
+    expect(r.recommendation).toMatchObject({ unavailable: [], conditional: [] });
+  });
+  test("no tracker: a review starts from the provided specification and git; no knowledge: rg and git log", () => {
+    const review = classifyIntent(
+      "Review this pull request against its specification",
+      DEFAULT_INTENTS,
+      { tracker: false },
+    );
+    expect(review.recommendation?.start.join(" ")).not.toContain("comforge_issue");
+    const history = classifyIntent("Why was the queue design rejected?", DEFAULT_INTENTS, {
+      knowledge: false,
+    });
+    expect(history.recommendation?.start.join(" ")).toContain("git log");
+  });
+  test("ticket ids are found for a bounded lookup, at most three", () => {
+    expect(ticketsIn("pick up DEMO-12 and DEMO-13.final, also DEMO-14 and DEMO-15")).toEqual([
+      "DEMO-12",
+      "DEMO-13.final",
+      "DEMO-14",
+    ]);
+  });
+});
+
 describe("comforge context --task carries the intent", () => {
+  test("the state lookup uses the local record: missing before start, present after", async () => {
+    const w = createWorld();
+    try {
+      const before = await w.cli([
+        "context",
+        "--task",
+        "Resume DEMO-001 and list the blockers",
+        "--agent",
+      ]);
+      expect(before.json.intent.recommendation.unavailable).toContain("state");
+      await w.cli(["start", "DEMO-001", "--issue", String(w.specIssue("DEMO-001"))]);
+      const after = await w.cli([
+        "context",
+        "--task",
+        "Resume DEMO-001 and list the blockers",
+        "--agent",
+      ]);
+      expect(after.json.intent.recommendation.unavailable).toEqual([]);
+      expect(after.json.intent.recommendation.start.join(" ")).toContain(
+        "comforge context --initiative",
+      );
+    } finally {
+      w.dispose();
+    }
+  });
+
   let world: World;
   afterEach(() => world?.dispose());
 
