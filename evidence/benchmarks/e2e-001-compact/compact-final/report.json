@@ -1,0 +1,1432 @@
+{
+  "schema": "comforge-benchmark-compact-report/v1",
+  "schedule": {
+    "id": "e2e-001-compact",
+    "version": "1.0.0",
+    "digest": "177c2e2a557e379b2fd65ea714fa493a99da55b4de0788150dfc3111345449ec"
+  },
+  "stage": "compact-final",
+  "scheduleDigest": "1234f422ee08335f85ba5294fcb008fdb723c1bf73bfc37022899d2d6dd04ec1",
+  "label": "exploratory engineering benchmark",
+  "synthetic": false,
+  "planned": 30,
+  "outcomes": {
+    "success": 28,
+    "failure": 2,
+    "stopped": 0,
+    "not-run": 0
+  },
+  "runs": [
+    {
+      "runId": "r1-py-library-T9-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "py-library",
+      "task": "T9",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-py-library-T9-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "py-library",
+      "task": "T9",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-py-library-T9-B-cli",
+      "arm": "B-cli",
+      "repo": "py-library",
+      "task": "T9",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T10-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T10",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T10-B-cli",
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T10",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T10-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T10",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T7-B-cli",
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T7-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T7-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T8-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T8",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T8-B-cli",
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T8",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-ts-service-T8-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T8",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-py-library-T4-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "py-library",
+      "task": "T4",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "failure",
+      "reason": null
+    },
+    {
+      "runId": "r1-py-library-T4-B-cli",
+      "arm": "B-cli",
+      "repo": "py-library",
+      "task": "T4",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r1-py-library-T4-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "py-library",
+      "task": "T4",
+      "repetition": 1,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T7-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T7-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T7-B-cli",
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T7",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T8-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T8",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T8-B-cli",
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T8",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T8-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T8",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-py-library-T4-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "py-library",
+      "task": "T4",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-py-library-T4-B-cli",
+      "arm": "B-cli",
+      "repo": "py-library",
+      "task": "T4",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-py-library-T4-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "py-library",
+      "task": "T4",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "failure",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T10-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T10",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T10-B-cli",
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T10",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-ts-service-T10-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T10",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-py-library-T9-B-cli",
+      "arm": "B-cli",
+      "repo": "py-library",
+      "task": "T9",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-py-library-T9-E-hybrid",
+      "arm": "E-hybrid",
+      "repo": "py-library",
+      "task": "T9",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    },
+    {
+      "runId": "r2-py-library-T9-A-vanilla",
+      "arm": "A-vanilla",
+      "repo": "py-library",
+      "task": "T9",
+      "repetition": 2,
+      "attempts": 1,
+      "outcome": "success",
+      "reason": null
+    }
+  ],
+  "cells": [
+    {
+      "arm": "A-vanilla",
+      "repo": "py-library",
+      "task": "T4",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 0,
+        "missing": 2
+      },
+      "contextCumulativePerSuccess": {
+        "value": 0,
+        "missing": 2
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0,
+        "missing": 2
+      },
+      "wallMsPerSuccess": {
+        "value": 30870,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 0,
+          "median": null,
+          "q1": null,
+          "q3": null,
+          "min": null,
+          "max": null
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 23079,
+          "q1": 22806,
+          "q3": 23352,
+          "min": 22533,
+          "max": 23625
+        },
+        "cacheReadTokens": {
+          "n": 0,
+          "median": null,
+          "q1": null,
+          "q3": null,
+          "min": null,
+          "max": null
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 30870,
+          "q1": 30818.5,
+          "q3": 30921.5,
+          "min": 30767,
+          "max": 30973
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "A-vanilla",
+      "repo": "py-library",
+      "task": "T9",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 205632,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 203377.5,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.07115555,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 24063,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 205632,
+          "q1": 203235.5,
+          "q3": 208028.5,
+          "min": 200839,
+          "max": 210425
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 22934.5,
+          "q1": 22606.75,
+          "q3": 23262.25,
+          "min": 22279,
+          "max": 23590
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 191593,
+          "q1": 189563.5,
+          "q3": 193622.5,
+          "min": 187534,
+          "max": 195652
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 24063,
+          "q1": 23953.5,
+          "q3": 24172.5,
+          "min": 23844,
+          "max": 24282
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T10",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 112901,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 111712,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.0437372,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 13555.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 112901,
+          "q1": 112786,
+          "q3": 113016,
+          "min": 112671,
+          "max": 113131
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 19775.5,
+          "q1": 19753.75,
+          "q3": 19797.25,
+          "min": 19732,
+          "max": 19819
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 103094.5,
+          "q1": 102940.75,
+          "q3": 103248.25,
+          "min": 102787,
+          "max": 103402
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 13555.5,
+          "q1": 13218.75,
+          "q3": 13892.25,
+          "min": 12882,
+          "max": 14229
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T7",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 110490,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 109539.5,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.04630025,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 10989.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 110490,
+          "q1": 105835,
+          "q3": 115145,
+          "min": 101180,
+          "max": 119800
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 21928.5,
+          "q1": 21793.25,
+          "q3": 22063.75,
+          "min": 21658,
+          "max": 22199
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 98770,
+          "q1": 94223.5,
+          "q3": 103316.5,
+          "min": 89677,
+          "max": 107863
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 10989.5,
+          "q1": 10902.75,
+          "q3": 11076.25,
+          "min": 10816,
+          "max": 11163
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "A-vanilla",
+      "repo": "ts-service",
+      "task": "T8",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 112806,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 111656.5,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.04349145,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 11963.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 112806,
+          "q1": 112670,
+          "q3": 112942,
+          "min": 112534,
+          "max": 113078
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 19840,
+          "q1": 19800.5,
+          "q3": 19879.5,
+          "min": 19761,
+          "max": 19919
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 102974.5,
+          "q1": 102892.75,
+          "q3": 103056.25,
+          "min": 102811,
+          "max": 103138
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 11963.5,
+          "q1": 11943.25,
+          "q3": 11983.75,
+          "min": 11923,
+          "max": 12004
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "B-cli",
+      "repo": "py-library",
+      "task": "T4",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 0,
+        "missing": 2
+      },
+      "contextCumulativePerSuccess": {
+        "value": 0,
+        "missing": 2
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0,
+        "missing": 2
+      },
+      "wallMsPerSuccess": {
+        "value": 75071,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 0,
+          "median": null,
+          "q1": null,
+          "q3": null,
+          "min": null,
+          "max": null
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 43811,
+          "q1": 43716,
+          "q3": 43906,
+          "min": 43621,
+          "max": 44001
+        },
+        "cacheReadTokens": {
+          "n": 0,
+          "median": null,
+          "q1": null,
+          "q3": null,
+          "min": null,
+          "max": null
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 75071,
+          "q1": 74319.5,
+          "q3": 75822.5,
+          "min": 73568,
+          "max": 76574
+        }
+      },
+      "policyViolations": 2,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "B-cli",
+      "repo": "py-library",
+      "task": "T9",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 776417.5,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 770180.5,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.20487005000000003,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 67698,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 776417.5,
+          "q1": 735059.75,
+          "q3": 817775.25,
+          "min": 693702,
+          "max": 859133
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 38413,
+          "q1": 37915,
+          "q3": 38911,
+          "min": 37417,
+          "max": 39409
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 742885.5,
+          "q1": 701588.75,
+          "q3": 784182.25,
+          "min": 660292,
+          "max": 825479
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 67698,
+          "q1": 62711,
+          "q3": 72685,
+          "min": 57724,
+          "max": 77672
+        }
+      },
+      "policyViolations": 2,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T10",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 141192.5,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 139410.5,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.060573749999999996,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 15992.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 141192.5,
+          "q1": 135399.25,
+          "q3": 146985.75,
+          "min": 129606,
+          "max": 152779
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 23165,
+          "q1": 23050,
+          "q3": 23280,
+          "min": 22935,
+          "max": 23395
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 127402.5,
+          "q1": 121814.25,
+          "q3": 132990.75,
+          "min": 116226,
+          "max": 138579
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 15992.5,
+          "q1": 15103.25,
+          "q3": 16881.75,
+          "min": 14214,
+          "max": 17771
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T7",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 122004,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 120812,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.0562721,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 11463,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 122004,
+          "q1": 114645.5,
+          "q3": 129362.5,
+          "min": 107287,
+          "max": 136721
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 24607.5,
+          "q1": 24063.75,
+          "q3": 25151.25,
+          "min": 23520,
+          "max": 25695
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 107363.5,
+          "q1": 100647.25,
+          "q3": 114079.75,
+          "min": 93931,
+          "max": 120796
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 11463,
+          "q1": 11121,
+          "q3": 11805,
+          "min": 10779,
+          "max": 12147
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "B-cli",
+      "repo": "ts-service",
+      "task": "T8",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 148065.5,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 146645.5,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.056277549999999996,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 13590,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 148065.5,
+          "q1": 147806.75,
+          "q3": 148324.25,
+          "min": 147548,
+          "max": 148583
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 22581,
+          "q1": 22469.5,
+          "q3": 22692.5,
+          "min": 22358,
+          "max": 22804
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 135220.5,
+          "q1": 135121.25,
+          "q3": 135319.75,
+          "min": 135022,
+          "max": 135419
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 13590,
+          "q1": 13301.5,
+          "q3": 13878.5,
+          "min": 13013,
+          "max": 14167
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 0
+    },
+    {
+      "arm": "E-hybrid",
+      "repo": "py-library",
+      "task": "T4",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 0,
+      "completionRate": 0,
+      "tokensPerSuccess": {
+        "value": null,
+        "missing": 2
+      },
+      "contextCumulativePerSuccess": {
+        "value": null,
+        "missing": 2
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": null,
+        "missing": 2
+      },
+      "wallMsPerSuccess": {
+        "value": null,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 0,
+          "median": null,
+          "q1": null,
+          "q3": null,
+          "min": null,
+          "max": null
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 44129.5,
+          "q1": 42849.75,
+          "q3": 45409.25,
+          "min": 41570,
+          "max": 46689
+        },
+        "cacheReadTokens": {
+          "n": 0,
+          "median": null,
+          "q1": null,
+          "q3": null,
+          "min": null,
+          "max": null
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 68247.5,
+          "q1": 65906.75,
+          "q3": 70588.25,
+          "min": 63566,
+          "max": 72929
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 3
+    },
+    {
+      "arm": "E-hybrid",
+      "repo": "py-library",
+      "task": "T9",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 543887,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 540125,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.13479610000000003,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 38629.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 543887,
+          "q1": 449409.5,
+          "q3": 638364.5,
+          "min": 354932,
+          "max": 732842
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 37419.5,
+          "q1": 36148.75,
+          "q3": 38690.25,
+          "min": 34878,
+          "max": 39961
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 522133.5,
+          "q1": 429593.25,
+          "q3": 614673.75,
+          "min": 337053,
+          "max": 707214
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 38629.5,
+          "q1": 32946.75,
+          "q3": 44312.25,
+          "min": 27264,
+          "max": 49995
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 2
+    },
+    {
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T10",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 291847,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 289878,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.0804155,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 21292.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 291847,
+          "q1": 282275,
+          "q3": 301419,
+          "min": 272703,
+          "max": 310991
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 32669,
+          "q1": 32258,
+          "q3": 33080,
+          "min": 31847,
+          "max": 33491
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 276650,
+          "q1": 267746,
+          "q3": 285554,
+          "min": 258842,
+          "max": 294458
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 21292.5,
+          "q1": 19201.25,
+          "q3": 23383.75,
+          "min": 17110,
+          "max": 25475
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 2
+    },
+    {
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T7",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 264570,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 262755,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.10108489999999999,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 18292.5,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 264570,
+          "q1": 254991.5,
+          "q3": 274148.5,
+          "min": 245413,
+          "max": 283727
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 43057,
+          "q1": 40691.5,
+          "q3": 45422.5,
+          "min": 38326,
+          "max": 47788
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 239144,
+          "q1": 231931.5,
+          "q3": 246356.5,
+          "min": 224719,
+          "max": 253569
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 18292.5,
+          "q1": 18129.75,
+          "q3": 18455.25,
+          "min": 17967,
+          "max": 18618
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 5
+    },
+    {
+      "arm": "E-hybrid",
+      "repo": "ts-service",
+      "task": "T8",
+      "plannedRuns": 2,
+      "recordedRuns": 2,
+      "successes": 2,
+      "completionRate": 1,
+      "tokensPerSuccess": {
+        "value": 231774,
+        "missing": 0
+      },
+      "contextCumulativePerSuccess": {
+        "value": 230194,
+        "missing": 0
+      },
+      "apiEquivalentUsdPerSuccess": {
+        "value": 0.07012589999999999,
+        "missing": 0
+      },
+      "wallMsPerSuccess": {
+        "value": 16279,
+        "missing": 0
+      },
+      "perRun": {
+        "tokens": {
+          "n": 2,
+          "median": 231774,
+          "q1": 223161,
+          "q3": 240387,
+          "min": 214548,
+          "max": 249000
+        },
+        "contextPeak": {
+          "n": 2,
+          "median": 32492.5,
+          "q1": 32265.25,
+          "q3": 32719.75,
+          "min": 32038,
+          "max": 32947
+        },
+        "cacheReadTokens": {
+          "n": 2,
+          "median": 217146.5,
+          "q1": 208756.75,
+          "q3": 225536.25,
+          "min": 200367,
+          "max": 233926
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 16279,
+          "q1": 15849,
+          "q3": 16709,
+          "min": 15419,
+          "max": 17139
+        }
+      },
+      "policyViolations": 0,
+      "embeddingCalls": 2
+    }
+  ],
+  "contrasts": [
+    {
+      "a": "A-vanilla",
+      "b": "B-cli",
+      "completion": {
+        "a": 10,
+        "b": 10
+      },
+      "metrics": {
+        "tokens": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 35259.5,
+            "q1": 16809.5,
+            "q3": 150900.25,
+            "min": 6107,
+            "max": 658294
+          },
+          "bLower": 0
+        },
+        "contextCumulative": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 34989,
+            "q1": 16306.75,
+            "q3": 149714.5,
+            "min": 6116,
+            "max": 653119
+          },
+          "bLower": 0
+        },
+        "wallMs": {
+          "pairs": 10,
+          "unpaired": 0,
+          "difference": {
+            "n": 10,
+            "median": 2893,
+            "q1": 1089.75,
+            "q3": 40461.25,
+            "min": -37,
+            "max": 53828
+          },
+          "bLower": 1
+        },
+        "apiEquivalentUsd": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 0.014688,
+            "q1": 0.0133,
+            "q3": 0.04293,
+            "min": 0.00499,
+            "max": 0.153462
+          },
+          "bLower": 0
+        }
+      }
+    },
+    {
+      "a": "A-vanilla",
+      "b": "E-hybrid",
+      "completion": {
+        "a": 10,
+        "b": 8
+      },
+      "metrics": {
+        "tokens": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 152039.5,
+            "q1": 142155.25,
+            "q3": 172525.25,
+            "min": 102014,
+            "max": 532003
+          },
+          "bLower": 0
+        },
+        "contextCumulative": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 151792.5,
+            "q1": 141450.5,
+            "q3": 171542.25,
+            "min": 101545,
+            "max": 529094
+          },
+          "bLower": 0
+        },
+        "wallMs": {
+          "pairs": 10,
+          "unpaired": 0,
+          "difference": {
+            "n": 10,
+            "median": 7303,
+            "q1": 4475,
+            "q3": 22424.75,
+            "min": 2982,
+            "max": 41956
+          },
+          "bLower": 0
+        },
+        "apiEquivalentUsd": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 0.035699,
+            "q1": 0.02769,
+            "q3": 0.050187,
+            "min": 0.022699,
+            "max": 0.104582
+          },
+          "bLower": 0
+        }
+      }
+    },
+    {
+      "a": "B-cli",
+      "b": "E-hybrid",
+      "completion": {
+        "a": 10,
+        "b": 8
+      },
+      "metrics": {
+        "tokens": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 119271.5,
+            "q1": 18677.25,
+            "q3": 144074.25,
+            "min": -338770,
+            "max": 158212
+          },
+          "bLower": 2
+        },
+        "contextCumulative": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 118835,
+            "q1": 19045,
+            "q3": 144077.5,
+            "min": -336086,
+            "max": 157691
+          },
+          "bLower": 2
+        },
+        "wallMs": {
+          "pairs": 10,
+          "unpaired": 0,
+          "difference": {
+            "n": 10,
+            "median": 2651,
+            "q1": -8412.75,
+            "q3": 5596.25,
+            "min": -30460,
+            "max": 7704
+          },
+          "bLower": 4
+        },
+        "apiEquivalentUsd": {
+          "pairs": 8,
+          "unpaired": 2,
+          "difference": {
+            "n": 8,
+            "median": 0.014698,
+            "q1": -0.002725,
+            "q3": 0.028383,
+            "min": -0.091268,
+            "max": 0.052069
+          },
+          "bLower": 2
+        }
+      }
+    }
+  ],
+  "labels": {
+    "tokens": "provider-reported",
+    "apiEquivalentUsd": "estimate from stated list prices; not a subscription charge",
+    "wallMs": "measured",
+    "scope": "exploratory engineering benchmark on synthetic fixtures; not statistically conclusive"
+  }
+}

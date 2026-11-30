@@ -1,8 +1,8 @@
 {
   "protocol": {
     "id": "e2e-001",
-    "version": "1.1.0-draft",
-    "digest": "1fb307c32a0294bc593ca2b3cbf4a90ecc88d139889b15134453f5acaa9cec81"
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
   },
   "phase": "confirmatory",
   "scheduleDigest": "544c5e75845bfa200af9c9180689c72d28ec3d109f21f96ba9ba35554148b178",

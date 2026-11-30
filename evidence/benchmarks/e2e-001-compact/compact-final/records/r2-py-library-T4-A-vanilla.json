@@ -1,0 +1,211 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r2-py-library-T4-A-vanilla",
+  "index": 22,
+  "repetition": 2,
+  "repo": "py-library",
+  "task": "T4",
+  "arm": "A-vanilla",
+  "firstOfCell": false,
+  "fixtureSeed": "e2e-001-compact/final:py-library",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": null,
+  "versions": {
+    "arm": {
+      "tool": "none (git + the synthetic GitHub helper)",
+      "pinned": "n/a",
+      "status": "no tool to pin; the helper script is part of this library"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "37ffea5fbf203e4637e7602ccdd6c4f616582c9f52b98494579fe29add6e64bc",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": null,
+        "stop": "soft-turns",
+        "wallMs": 17869,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 22698
+      },
+      "measures": {
+        "inputTokens": null,
+        "outputTokens": null,
+        "cacheCreationTokens": null,
+        "cacheReadTokens": null,
+        "totalCostUsd": null,
+        "numTurns": null,
+        "durationMs": null,
+        "durationApiMs": null,
+        "sessionId": null,
+        "isError": null
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 8,
+        "toolCallsByName": {
+          "Bash": 8
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 9063,
+        "peakContextTokens": 22698,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    },
+    {
+      "label": "session-2",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 13104,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 23625
+      },
+      "measures": {
+        "inputTokens": 14,
+        "outputTokens": 1375,
+        "cacheCreationTokens": 7486,
+        "cacheReadTokens": 137788,
+        "totalCostUsd": 0.0575008,
+        "numTurns": 8,
+        "durationMs": 12856,
+        "durationApiMs": 11991,
+        "sessionId": "19145b81-a81a-4fb8-a361-b90bb3d7508d",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 7,
+        "toolCallsByName": {
+          "Bash": 7
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 10948,
+        "peakContextTokens": 23625,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": null,
+    "outputTokens": null,
+    "cacheCreationTokens": null,
+    "cacheReadTokens": null,
+    "totalCostUsd": null,
+    "numTurns": null,
+    "durationMs": null,
+    "durationApiMs": null,
+    "sessionId": "19145b81-a81a-4fb8-a361-b90bb3d7508d",
+    "isError": null
+  },
+  "cost": {
+    "clientEstimateUsd": null,
+    "apiEquivalentUsd": null,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": false
+  },
+  "softLimitStops": [
+    "soft-turns"
+  ],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0,
+    "statuses": [],
+    "index": null
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-pull-request",
+        "pass": true
+      },
+      {
+        "id": "single-initiative-branch",
+        "pass": true
+      },
+      {
+        "id": "existing-tests-unmodified",
+        "pass": true
+      },
+      {
+        "id": "tests-pass-at-head",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 2,
+    "writesByKind": {
+      "pr-create": 1,
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}

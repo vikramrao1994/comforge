@@ -1,9 +1,19 @@
 {
   "schema": "comforge-component-measurements/v1",
   "versions": {
-    "@comforge/cli": "0.5.0",
-    "@comforge/mcp": "0.3.0"
+    "@comforge/cli": "0.9.0",
+    "@comforge/knowledge": "0.1.0",
+    "@comforge/mcp": "0.7.1"
   },
+  "resolved": {
+    "@comforge/ledger": "0.1.0",
+    "@comforge/core": "0.3.0",
+    "@comforge/mcp": "0.7.1",
+    "@comforge/cli": "0.9.0",
+    "@comforge/github": "0.7.0",
+    "@comforge/knowledge": "0.1.0"
+  },
+  "install": "harness",
   "runtime": "node v26.3.0",
   "method": {
     "texts": "exact stdout of the CLI with the flags shown; the MCP JSON-RPC tools/list result and tool results' text content, from the official MCP SDK client over stdio",
@@ -13,38 +23,38 @@
   },
   "discovery": {
     "read-only": {
-      "tools": 10,
-      "chars": 14399,
-      "approxTokens": 3600
+      "tools": 13,
+      "chars": 19773,
+      "approxTokens": 4944
     },
     "read-only (compact)": {
-      "tools": 10,
-      "chars": 7852,
-      "approxTokens": 1963
+      "tools": 13,
+      "chars": 11726,
+      "approxTokens": 2932
     },
     "executor+publisher": {
-      "tools": 17,
-      "chars": 25690,
-      "approxTokens": 6423
+      "tools": 21,
+      "chars": 33166,
+      "approxTokens": 8292
     },
     "executor+publisher (compact)": {
-      "tools": 17,
-      "chars": 15689,
-      "approxTokens": 3923
+      "tools": 21,
+      "chars": 21165,
+      "approxTokens": 5292
     }
   },
   "cliDiscovery": {
     "helpPlusCapabilities": {
-      "chars": 11920,
-      "approxTokens": 2980
+      "chars": 14630,
+      "approxTokens": 3658
     },
     "help": {
-      "chars": 4129,
-      "approxTokens": 1033
+      "chars": 5167,
+      "approxTokens": 1292
     },
     "capabilities": {
-      "chars": 7791,
-      "approxTokens": 1948
+      "chars": 9463,
+      "approxTokens": 2366
     }
   },
   "tasks": [
@@ -52,17 +62,17 @@
       "task": "every initiative's status (12)",
       "kind": "equivalent",
       "cliJson": {
-        "chars": 12315,
-        "approxTokens": 3079
+        "chars": 12325,
+        "approxTokens": 3082
       },
       "cliCompact": {
-        "chars": 8611,
-        "approxTokens": 2153
+        "chars": 8621,
+        "approxTokens": 2156
       },
       "mcpText": {
         "calls": 12,
-        "chars": 10981,
-        "approxTokens": 2746
+        "chars": 10991,
+        "approxTokens": 2748
       }
     },
     {
@@ -86,27 +96,27 @@
       "task": "one initiative: full record vs first answer",
       "kind": "summary",
       "cliJson": {
-        "chars": 1372,
-        "approxTokens": 343
+        "chars": 1374,
+        "approxTokens": 344
       },
       "cliCompact": {
-        "chars": 1043,
-        "approxTokens": 261
+        "chars": 1045,
+        "approxTokens": 262
       },
       "mcpSummaryText": {
-        "chars": 915,
+        "chars": 916,
         "approxTokens": 229
       }
     }
   ],
   "derived": {
     "compactDiscoveryReductionPercent": {
-      "read-only": 45.5,
-      "executor+publisher": 38.9
+      "read-only": 40.7,
+      "executor+publisher": 36.2
     },
     "cliCompactReductionPercent": {
       "statusAll": 30.1,
-      "statusOne": 24
+      "statusOne": 23.9
     },
     "mcpVsCliEquivalentStatusPercent": -10.8,
     "mcpVsCliCompactEquivalentStatusPercent": 27.5,

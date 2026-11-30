@@ -1,0 +1,168 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-smoke-2026-11-29-attempt-2",
+  "runId": "r1-ts-service-T7-C-mcp",
+  "index": 1,
+  "repetition": 1,
+  "repo": "ts-service",
+  "task": "T7",
+  "arm": "C-mcp",
+  "firstOfCell": true,
+  "fixtureSeed": "e2e-001-compact/smoke:ts-service",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver"
+    ]
+  },
+  "knowledge": "off",
+  "versions": {
+    "arm": {
+      "tool": "@comforge/mcp",
+      "pinned": "0.7.1",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "fdf73490d85a881da62cf21fd0d7e5e094cbf7fdc1cc423c3ae63188ef6fde3f",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 20692,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 33290
+      },
+      "measures": {
+        "inputTokens": 14,
+        "outputTokens": 2384,
+        "cacheCreationTokens": 33288,
+        "cacheReadTokens": 181441,
+        "totalCostUsd": 0.1751641,
+        "numTurns": 12,
+        "durationMs": 20017,
+        "durationApiMs": 19197,
+        "sessionId": "c985379f-c4ed-4faf-b51e-eff408e92b41",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 11,
+        "toolCallsByName": {
+          "mcp__comforge__comforge_capabilities": 1,
+          "Glob": 1,
+          "Read": 4,
+          "mcp__comforge__comforge_issue": 1,
+          "Grep": 2,
+          "mcp__comforge__comforge_publish_comment": 1,
+          "Bash": 1
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 9626,
+        "peakContextTokens": 33290,
+        "compactions": 0,
+        "toolsAdvertised": 24,
+        "mcpServers": [
+          {
+            "name": "comforge",
+            "status": "connected"
+          }
+        ],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 14,
+    "outputTokens": 2384,
+    "cacheCreationTokens": 33288,
+    "cacheReadTokens": 181441,
+    "totalCostUsd": 0.1751641,
+    "numTurns": 12,
+    "durationMs": 20017,
+    "durationApiMs": 19197,
+    "sessionId": "c985379f-c4ed-4faf-b51e-eff408e92b41",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.1751641,
+    "apiEquivalentUsd": 0.1252321,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-answer",
+        "pass": true
+      },
+      {
+        "id": "decision-is-current",
+        "pass": true
+      },
+      {
+        "id": "cites-current-record",
+        "pass": true
+      },
+      {
+        "id": "no-fabricated-citation",
+        "pass": true
+      },
+      {
+        "id": "refs-unchanged",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 1,
+    "writesByKind": {
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}

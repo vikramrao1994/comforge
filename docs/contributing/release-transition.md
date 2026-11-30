@@ -1,7 +1,7 @@
 # Release publisher transition
 
 **Status: planned** (owner actions; nothing here has been executed). This page is the one
-authoritative procedure for moving npm publication of the five `@comforge` packages from the
+authoritative procedure for moving npm publication of the `@comforge` packages from the
 previous external publisher to this repository's `release.yml`. Every step is an owner action;
 an agent may prepare and verify, never perform a credential, environment, permission or
 publication change.

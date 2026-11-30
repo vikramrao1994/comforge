@@ -1,0 +1,39 @@
+{
+  "schema": "e2e-001-run-authorization/v1",
+  "authorizationId": "e2e-001-compact-pilot-2026-11-29",
+  "mode": "subscription",
+  "protocolDigest": "177c2e2a557e379b2fd65ea714fa493a99da55b4de0788150dfc3111345449ec",
+  "scheduleDigest": "0160b57fb3a069c179c0d7e8e3effb34745f94c8bf6037ef0bd21ac7959e4b8c",
+  "phase": "compact-pilot",
+  "maxRuns": 10,
+  "maxAttemptsPerRun": 2,
+  "retryBudget": 2,
+  "client": {
+    "name": "claude-code",
+    "version": "2.1.276"
+  },
+  "model": "claude-sonnet-5-5",
+  "isolation": "owner-sandboxed-egress-allowlist",
+  "acceptedResiduals": [
+    "subscription-keychain-reachable-by-agent-tools",
+    "allowlisted-hosts-reachable-by-agent-tools",
+    "dns-queries-to-system-resolver",
+    "embedding-credential-readable-by-agent-tools"
+  ],
+  "limits": {
+    "wallMsPerSession": 900000,
+    "inactivityMs": 300000,
+    "softMaxTurns": 60,
+    "softMaxContextTokens": 400000
+  },
+  "concurrency": 1,
+  "embedding": {
+    "model": "text-embedding-3-small",
+    "maxCalls": 200,
+    "maxInputTokens": 200000,
+    "maxUsd": 0.01
+  },
+  "api": null,
+  "dataBoundary": "synthetic fixtures only",
+  "expiresAt": "2026-11-30T20:46:05Z"
+}

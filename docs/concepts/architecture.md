@@ -4,12 +4,12 @@
 
 | Package | Role | Depends on | Status |
 |---|---|---|---|
-| `@comforge/core` | Pure kernel: specification, grant, receipt, lifecycle decision, review and completion contracts. No I/O. | zod | published 0.2.0 |
-| `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.6.0 |
+| `@comforge/core` | Pure kernel: specification, grant, receipt, lifecycle decision, review and completion contracts. No I/O. | zod | published 0.3.0 |
+| `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.7.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
-| `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | candidate, unreleased |
-| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger | published 0.5.0 |
-| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger | published 0.3.0 |
+| `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.0 |
+| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, optional) | published 0.9.0 |
+| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.7.1 |
 
 ```
             ┌──────────────┐     ┌──────────────┐
@@ -22,7 +22,7 @@
         ▲              │
         └──────────────┘
 
-  @comforge/knowledge   (optional; depends on no sibling, and no sibling depends on it)
+  @comforge/knowledge   (optional; depends on no sibling; cli and mcp load it as an optional peer)
 ```
 
 ## Two consumer interfaces

@@ -23,6 +23,7 @@
  *   event past them; the overrun of that one turn is reported, never hidden.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
@@ -58,6 +59,10 @@ export const BASE_ENV_NAMES = [
   "NO_COLOR",
   "DISABLE_AUTOUPDATER",
   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+  // Set only under the egress-allowlist profile: the loopback proxy (egress.ts), never a credential.
+  "HTTPS_PROXY",
+  "HTTP_PROXY",
+  "NO_PROXY",
 ] as const;
 /**
  * Arm variables the client may receive. The two tokens authenticate only against the run's
@@ -77,6 +82,8 @@ export function clientEnv(o: {
   tmpdir: string;
   path: string;
   arm: Record<string, string>;
+  /** The egress proxy's loopback URL (egress-allowlist profile only). */
+  proxyUrl?: string | null;
 }): Record<string, string> {
   const unknown = Object.keys(o.arm).filter(
     (n) => !(ARM_ENV_NAMES as readonly string[]).includes(n) && n !== "PATH",
@@ -94,6 +101,9 @@ export function clientEnv(o: {
     NO_COLOR: "1",
     DISABLE_AUTOUPDATER: "1",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    ...(o.proxyUrl
+      ? { HTTPS_PROXY: o.proxyUrl, HTTP_PROXY: o.proxyUrl, NO_PROXY: "127.0.0.1,localhost" }
+      : {}),
     ...Object.fromEntries(Object.entries(o.arm).filter(([n]) => n !== "PATH")),
   };
   const bad = forbiddenNames(env);
@@ -222,7 +232,23 @@ export function sensitiveReadPaths(home: string): string[] {
   ].map(h);
 }
 
-const q = (p: string) => JSON.stringify(path.resolve(p));
+/** Seatbelt matches real paths, so a symlinked prefix (/var → /private/var) is resolved first. */
+const real = (p: string) => {
+  const abs = path.resolve(p);
+  let head = abs;
+  const tail: string[] = [];
+  while (!existsSync(head) && path.dirname(head) !== head) {
+    tail.unshift(path.basename(head));
+    head = path.dirname(head);
+  }
+  try {
+    return path.join(realpathSync(head), ...tail);
+  } catch {
+    // Privacy-protected folders (~/Library/Mail and similar) refuse even lstat; keep the path.
+    return abs;
+  }
+};
+const q = (p: string) => JSON.stringify(real(p));
 
 /**
  * The Seatbelt profile for one run. Default-allow with explicit denials (the client and its
@@ -230,13 +256,17 @@ const q = (p: string) => JSON.stringify(path.resolve(p));
  * this way. The world root is the only writable tree besides temp and the client's own
  * state for this run's project; user configuration that would run code in a later session
  * (settings, CLAUDE.md, agents, commands, skills, plugins, hooks, user MCP servers) is never
- * writable. Network: TCP 443 (provider and package registry), loopback, resolver.
+ * writable. Network: loopback and the resolver, plus TCP 443 to any address unless `egress` is
+ * "loopback-only", where the provider is reached only through the allowlisting proxy (egress.ts).
  */
 export function seatbeltProfile(o: {
   home: string;
   worldRoot: string;
   cwd: string;
   denyRead?: string[];
+  /** Read-only trees the session needs even under a denied location (the experiment's own install). */
+  allowRead?: string[];
+  egress?: "tcp-443" | "loopback-only";
 }): string {
   const c = (p: string) => path.join(o.home, ".claude", p);
   const denyRead = [...sensitiveReadPaths(o.home), ...(o.denyRead ?? [])];
@@ -263,17 +293,29 @@ export function seatbeltProfile(o: {
     `(deny file-read* ${denyRead.map((p) => `(subpath ${q(p)})`).join(" ")})`,
     `(deny process-exec ${["/bin/launchctl", "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/login", "/usr/bin/ssh", "/usr/bin/scp"].map((p) => `(literal ${JSON.stringify(p)})`).join(" ")})`,
     "(deny network-outbound)",
-    '(allow network-outbound (remote tcp "*:443"))',
+    ...((o.egress ?? "tcp-443") === "tcp-443"
+      ? ['(allow network-outbound (remote tcp "*:443"))']
+      : []),
     '(allow network-outbound (remote ip "localhost:*"))',
     '(allow network-outbound (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))',
     `(deny file-write* (subpath ${q(o.home)}))`,
     `(allow file-write* (subpath ${q(o.worldRoot)}) (subpath ${q(c(""))}) (subpath ${q(path.join(o.home, "Library", "Caches"))}) (subpath "/private/tmp") (subpath "/private/var/folders"))`,
     `(deny file-write* ${neverWritable.map((p) => `(subpath ${q(p)})`).join(" ")})`,
     `(allow file-write* (subpath ${q(c(path.join("projects", claudeProjectDir(o.cwd))))}) (literal ${q(c("projects"))}))`,
-    `(allow file-read* (subpath ${q(o.worldRoot)}))`,
+    `(allow file-read* (subpath ${q(o.worldRoot)})${(o.allowRead ?? []).map((p) => ` (subpath ${q(p)})`).join("")})`,
+    // Module resolution lstat()s every parent of an allowed tree; only those exact directories'
+    // metadata is re-allowed, never a listing or a file inside them.
+    ...ancestors(o.allowRead ?? []).map((d) => `(allow file-read-metadata (literal ${q(d)}))`),
     "",
   ].join("\n");
 }
+
+const ancestors = (trees: string[]) => {
+  const out = new Set<string>();
+  for (const t of trees)
+    for (let d = path.dirname(real(t)); d !== path.dirname(d); d = path.dirname(d)) out.add(d);
+  return [...out].sort();
+};
 
 /** Wraps a command in the profile (macOS only); elsewhere there is no supported isolation here. */
 export function isolatedCommand(profileFile: string, command: string, args: string[]) {
@@ -315,6 +357,8 @@ export interface SessionOutcome {
   quotaExhausted: boolean;
   observedTurns: number;
   peakContextTokens: number | null;
+  /** Arrival time (ms from start) of each non-empty stdout line, for the sanitized trace. */
+  lineTimes: number[];
 }
 
 // "You've hit your session limit · resets …" (also weekly and per-model variants), and the
@@ -362,6 +406,7 @@ export async function superviseSession(o: {
   let peak: number | null = null;
   let result: Record<string, unknown> | null = null;
   let retryQuota = false;
+  const lineTimes: number[] = [];
   const seen = new Set<string>();
   const killGroup = (why: StopReason) => {
     if (stop === "exited") stop = why;
@@ -377,6 +422,7 @@ export async function superviseSession(o: {
   const lines = createInterface({ input: child.stdout });
   lines.on("line", (line) => {
     stdout += `${line}\n`;
+    if (line.trim()) lineTimes.push(Math.round(performance.now() - started));
     clearTimeout(idle);
     idle = setTimeout(() => killGroup("inactivity"), o.limits.inactivityMs);
     let m: Record<string, unknown>;
@@ -434,6 +480,7 @@ export async function superviseSession(o: {
     quotaExhausted: (retryQuota && code !== 0) || quotaSignal(result, stderr),
     observedTurns: turns,
     peakContextTokens: peak,
+    lineTimes,
   };
 }
 

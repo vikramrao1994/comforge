@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "README and llms.txt: the knowledge tools, registerComforgeTools and createCheckoutKnowledge are labelled as released, and llms.txt states the current version and discovery measurement.",
+  "breaking": null,
+  "covers": []
+}

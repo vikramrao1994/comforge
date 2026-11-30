@@ -297,6 +297,9 @@ async function evidence(c: CallContext): Promise<Evidence> {
     repository: { owner: binding.owner, name: binding.name },
     transport: fetchTransport({
       token: () => token,
+      // The trusted configuration's API origin, as the CLI's reads and every write use; without
+      // it a GitHub Enterprise or proxied repository's reads would go to api.github.com.
+      apiOrigin: config.repository.apiOrigin,
       ...(c.rt?.fetchImpl ? { fetchImpl: c.rt.fetchImpl } : {}),
     }),
   });

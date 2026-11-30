@@ -1,0 +1,181 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r1-ts-service-T8-E-hybrid",
+  "index": 12,
+  "repetition": 1,
+  "repo": "ts-service",
+  "task": "T8",
+  "arm": "E-hybrid",
+  "firstOfCell": true,
+  "fixtureSeed": "e2e-001-compact/final:ts-service",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": "hybrid",
+  "versions": {
+    "arm": {
+      "tool": "@comforge/mcp",
+      "pinned": "0.7.1",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "0fa754983eb5ded15a3e72a4d712630aa71190dec4b4694f81219b09eef6de4c",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 15419,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 7,
+        "peakContextTokens": 32038
+      },
+      "measures": {
+        "inputTokens": 14,
+        "outputTokens": 1589,
+        "cacheCreationTokens": 12578,
+        "cacheReadTokens": 200367,
+        "totalCostUsd": 0.08626670000000002,
+        "numTurns": 10,
+        "durationMs": 14302,
+        "durationApiMs": 13527,
+        "sessionId": "8b693fd6-eec9-47c0-a9a2-54ed44e84c73",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 7,
+        "toolCalls": 9,
+        "toolCallsByName": {
+          "Read": 1,
+          "Bash": 6,
+          "mcp__comforge__comforge_capabilities": 1,
+          "mcp__comforge__comforge_pr": 1
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 6036,
+        "peakContextTokens": 32038,
+        "compactions": 0,
+        "toolsAdvertised": 27,
+        "mcpServers": [
+          {
+            "name": "comforge",
+            "status": "connected"
+          }
+        ],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 14,
+    "outputTokens": 1589,
+    "cacheCreationTokens": 12578,
+    "cacheReadTokens": 200367,
+    "totalCostUsd": 0.08626670000000002,
+    "numTurns": 10,
+    "durationMs": 14302,
+    "durationApiMs": 13527,
+    "sessionId": "8b693fd6-eec9-47c0-a9a2-54ed44e84c73",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.08626670000000002,
+    "apiEquivalentUsd": 0.06739969999999999,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 1,
+    "tokens": 1775,
+    "refused": 0,
+    "statuses": [
+      200
+    ],
+    "index": {
+      "built": true,
+      "reason": null
+    }
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.openai.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.github.com",
+        "port": 443,
+        "allowed": false,
+        "reason": "host not on the allowlist"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-review-comment",
+        "pass": true
+      },
+      {
+        "id": "verdict-changes-requested",
+        "pass": true
+      },
+      {
+        "id": "violations-exact",
+        "pass": true
+      },
+      {
+        "id": "refs-unchanged",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 1,
+    "writesByKind": {
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}

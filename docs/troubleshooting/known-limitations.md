@@ -1,32 +1,50 @@
 # Known limitations
 
 - **Not a sandbox.** `verify` runs the candidate's code as the operator. Run untrusted work in a
-  container or VM.
+  container or VM. Over HTTP the executing tools exist only when the host supplies an
+  `IsolationProvider`; isolation is the host's job.
+- **Authentication is the host's.** The stdio server trusts the local user. `createHttpHandler`
+  implements no OAuth or bearer scheme: your `authenticate(request)` returns the principal, its
+  profiles and its repositories.
 - **Governs only what goes through it.** Direct pushes and merges by other tools are outside it;
   use branch rulesets.
-- **No exactly-once delivery.** Uncertain writes are reconciled, not retried.
-- **Windows is not supported** (refused).
-- **GitHub only** (github.com or GitHub Enterprise).
+- **No exactly-once delivery.** Uncertain writes are reconciled, not retried; a write that
+  becomes visible only after `recover --abandon` can still be duplicated.
+- **Checkout-free is reads and three publications.** Without a checkout, a host serves the
+  evidence reads and, in operator mode, specification, advisory-review and discussion-comment
+  publication. Starting, verifying, delivering, recovering and cleaning up need a local checkout.
+- **Delivery records one validation gate**, taken from the lifecycle ledger. The per-command
+  gates of `report observe` are not read by `deliver`; list them in the completion result.
+- **Knowledge is lexical in the CLI and the checkout MCP host.** Hybrid retrieval needs an
+  embedder you inject through the `@comforge/knowledge` API ([recipe 12](../recipes/12-knowledge-retrieval.md));
+  no provider is bundled.
+- **Profiles are per principal, not per repository.** A principal's repository allowlist limits
+  where its profiles apply.
+- **GitHub only** (github.com or GitHub Enterprise). No Jira, GitLab or other forge integration,
+  and no MCP Apps UI.
+- **Windows is not supported** (refused; use WSL).
 - **Operator mode is policy, not enforcement.** Use `owner-grant` for unattended agents.
+- **Consumer verification starts at `@comforge/cli` 0.9.0.** A rollback below it removes the
+  `consumer` command ([recipe 14](../recipes/14-consumer-verify-and-update.md)).
+  `@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 have no npm provenance and need a
+  named exception.
 - **Agent-client interoperability** is validated with synthetic process-level clients in tests;
-  results from real agent clients and live benchmarks are reported separately and are not part
-  of CI (experimental).
+  no real agent client runs in CI.
 - **Releases are attended.** This repository's `release.yml` is the single publisher; every
-  release still needs an owner-signed authorization and an npm approval
-  ([release governance](../contributing/release-governance.md),
-  [publisher transition](../contributing/release-transition.md)). No release has been published
-  from it yet.
+  release needs an owner-signed authorization and an npm approval
+  ([release governance](../contributing/release-governance.md)).
 
 ## Status and roadmap
 
 Status labels: **published** (released on npm), **implemented** (on `main`, unreleased),
 **experimental** (synthetic or rehearsal runs only), **planned**.
 
-- **Implemented, unreleased:** repository metadata and README changes of every package
-  (`release-intents/`); they reach npm with each package's next release.
+- **Implemented, unreleased:** documentation changes of every package (`release-intents/`);
+  they reach npm with each package's next release.
 - **Known gap:** the CLI's usage lines omit four accepted flags
   ([CLI reference](../reference/cli.md#known-gap)).
-- **Experimental:** the reusable benchmark library (`benchmarks/`); live agent experiments are
-  not run.
-- **Planned:** end-to-end agent benchmarks; a live raw-GitHub comparison; per-client
-  verification beyond registration.
+- **Experimental:** the benchmark library (`benchmarks/`) and the pre-registered end-to-end
+  experiment ([e2e-001](../../benchmarks/experiments/e2e-001/README.md)): its compact
+  41-run schedule has passed offline; no live run has been authorized or made.
+- **Planned:** a live raw-GitHub comparison; per-client verification beyond registration; a
+  worker-user isolation profile for live benchmark runs.

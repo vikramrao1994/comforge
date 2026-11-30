@@ -1,0 +1,20 @@
+{
+  "schema": "comforge-consumer/v1",
+  "releaseRepository": "vikramrao1994/comforge",
+  "record": "comforge.consumer.lock.json",
+  "lockfile": "bun.lock",
+  "install": { "frozen": ["bun", "install", "--frozen-lockfile"], "update": ["bun", "install"] },
+  "packages": {
+    "@comforge/cli": { "direct": true },
+    "@comforge/mcp": { "direct": true },
+    "@comforge/knowledge": { "direct": true },
+    "@comforge/core": { "direct": false },
+    "@comforge/github": { "direct": false },
+    "@comforge/ledger": { "direct": false }
+  },
+  "provenanceExceptions": [
+    { "package": "@comforge/knowledge", "version": "0.1.0", "reason": "first release, published by hand without provenance" },
+    { "package": "@comforge/ledger", "version": "0.1.0", "reason": "first release, published by hand without provenance" }
+  ],
+  "tests": []
+}

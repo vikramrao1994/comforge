@@ -12,7 +12,7 @@ process, without a subprocess or a loopback call:
   evidence reads, advisory-review reads and trusted-configuration reads, read-only unless the
   host injects `writes`.
 
-Both are published (`@comforge/cli` 0.5.0, `@comforge/mcp` 0.3.0). The example is TypeScript,
+Both are published (`@comforge/cli` 0.9.0, `@comforge/mcp` 0.7.1). The example is TypeScript,
 run directly by Node.js ≥ 22.18 (type stripping) or Bun.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone of `acme/widgets`

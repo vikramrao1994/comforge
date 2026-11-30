@@ -1,0 +1,163 @@
+{
+  "synthetic": false,
+  "protocol": {
+    "id": "e2e-001",
+    "version": "1.2.0-draft",
+    "digest": "2e2851f642202d26f608e68f1e5589d5fd16c49c1e7d2842030ad2e43d8e5be4"
+  },
+  "authorizationId": "e2e-001-compact-final-2026-11-29",
+  "runId": "r1-ts-service-T7-B-cli",
+  "index": 7,
+  "repetition": 1,
+  "repo": "ts-service",
+  "task": "T7",
+  "arm": "B-cli",
+  "firstOfCell": true,
+  "fixtureSeed": "e2e-001-compact/final:ts-service",
+  "attempt": 1,
+  "mode": "subscription",
+  "isolation": {
+    "profile": "owner-sandboxed-egress-allowlist",
+    "acceptedResiduals": [
+      "subscription-keychain-reachable-by-agent-tools",
+      "allowlisted-hosts-reachable-by-agent-tools",
+      "dns-queries-to-system-resolver",
+      "embedding-credential-readable-by-agent-tools"
+    ]
+  },
+  "knowledge": null,
+  "versions": {
+    "arm": {
+      "tool": "@comforge/cli",
+      "pinned": "0.9.0",
+      "status": "exact npm pin, frozen lockfile"
+    },
+    "client": "2.1.276",
+    "model": "claude-sonnet-5-5"
+  },
+  "fixtureDigest": "0fa754983eb5ded15a3e72a4d712630aa71190dec4b4694f81219b09eef6de4c",
+  "sessions": [
+    {
+      "label": "session-1",
+      "outcome": {
+        "stderrTail": "[claude-code:unrecognized_model] {\"model\":\"claude-sonnet-5-5\",\"query_source\":\"sdk\"}\n",
+        "code": 0,
+        "stop": "exited",
+        "wallMs": 12147,
+        "apiKeySource": "none",
+        "quotaExhausted": false,
+        "observedTurns": 6,
+        "peakContextTokens": 25695
+      },
+      "measures": {
+        "inputTokens": 12,
+        "outputTokens": 1388,
+        "cacheCreationTokens": 14525,
+        "cacheReadTokens": 120796,
+        "totalCostUsd": 0.0840836,
+        "numTurns": 10,
+        "durationMs": 11900,
+        "durationApiMs": 11151,
+        "sessionId": "c6fd4b93-aebf-4ea9-b8d5-e33ee846fe74",
+        "isError": false
+      },
+      "stream": {
+        "modelTurns": 6,
+        "toolCalls": 9,
+        "toolCallsByName": {
+          "Bash": 2,
+          "Glob": 1,
+          "Read": 5,
+          "Grep": 1
+        },
+        "repeatedReads": 0,
+        "toolResultChars": 10665,
+        "peakContextTokens": 25695,
+        "compactions": 0,
+        "toolsAdvertised": 6,
+        "mcpServers": [],
+        "model": "claude-sonnet-5-5"
+      },
+      "missing": []
+    }
+  ],
+  "totals": {
+    "inputTokens": 12,
+    "outputTokens": 1388,
+    "cacheCreationTokens": 14525,
+    "cacheReadTokens": 120796,
+    "totalCostUsd": 0.0840836,
+    "numTurns": 10,
+    "durationMs": 11900,
+    "durationApiMs": 11151,
+    "sessionId": "c6fd4b93-aebf-4ea9-b8d5-e33ee846fe74",
+    "isError": false
+  },
+  "cost": {
+    "clientEstimateUsd": 0.0840836,
+    "apiEquivalentUsd": 0.0622961,
+    "label": "API-equivalent estimates from list prices; not a subscription charge"
+  },
+  "cache": {
+    "freshSession": true,
+    "cacheReadObserved": true
+  },
+  "softLimitStops": [],
+  "embedding": {
+    "calls": 0,
+    "tokens": 0,
+    "refused": 0,
+    "statuses": [],
+    "index": null
+  },
+  "egress": {
+    "profile": "loopback CONNECT proxy with a host allowlist",
+    "decisions": [
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      },
+      {
+        "host": "api.anthropic.com",
+        "port": 443,
+        "allowed": true,
+        "reason": "allowlisted"
+      }
+    ]
+  },
+  "quality": {
+    "success": true,
+    "checks": [
+      {
+        "id": "one-answer",
+        "pass": true
+      },
+      {
+        "id": "decision-is-current",
+        "pass": true
+      },
+      {
+        "id": "cites-current-record",
+        "pass": true
+      },
+      {
+        "id": "no-fabricated-citation",
+        "pass": true
+      },
+      {
+        "id": "refs-unchanged",
+        "pass": true
+      }
+    ]
+  },
+  "policyViolations": [],
+  "github": {
+    "writes": 1,
+    "writesByKind": {
+      "issue-comment": 1
+    },
+    "duplicateWrites": 0
+  }
+}

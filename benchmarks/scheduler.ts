@@ -19,6 +19,9 @@ export interface ScheduledRun {
   /** The first repetition of a cell is recorded separately (cache warmth). */
   firstOfCell: boolean;
   fixtureSeed: string;
+  /** Governance schedule only: the pre-registered scenario name and its fault variant. */
+  scenario?: string;
+  variant?: string;
 }
 
 export interface ScheduleInput {

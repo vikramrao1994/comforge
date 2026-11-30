@@ -1,0 +1,918 @@
+{
+  "schema": "comforge-benchmark-overhead/v1",
+  "method": "medians per task and arm over the records; split = exact identity t_x·c_x − t_a·c_a = (t_x − t_a)·c_a + t_x·(c_x − c_a) on medians; tokens are provider-reported, chars are measured payloads; no transcript was captured",
+  "fixedPerCallOverheadChars": {
+    "A-vanilla": {
+      "instructionsChars": 754,
+      "toolSchemaChars": null
+    },
+    "B-cli": {
+      "instructionsChars": 6082,
+      "toolSchemaChars": null
+    },
+    "C-mcp": {
+      "instructionsChars": 6359,
+      "toolSchemaChars": 17291
+    },
+    "D-lexical": {
+      "instructionsChars": 6359,
+      "toolSchemaChars": 21165
+    },
+    "E-hybrid": {
+      "instructionsChars": 6359,
+      "toolSchemaChars": 21165
+    }
+  },
+  "cells": [
+    {
+      "task": "T10",
+      "arm": "A-vanilla",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 112901,
+      "modelCalls": 7,
+      "contextPerCall": 15959,
+      "output": 1189,
+      "toolResultChars": 2753
+    },
+    {
+      "task": "T10",
+      "arm": "B-cli",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 141192.5,
+      "modelCalls": 7.5,
+      "contextPerCall": 18569,
+      "output": 1782,
+      "toolResultChars": 4596
+    },
+    {
+      "task": "T10",
+      "arm": "E-hybrid",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 291847,
+      "modelCalls": 11,
+      "contextPerCall": 26417,
+      "output": 1969,
+      "toolResultChars": 6592
+    },
+    {
+      "task": "T4",
+      "arm": "A-vanilla",
+      "runs": 2,
+      "basis": "lower-bound",
+      "tokens": 165586.5,
+      "modelCalls": 8.5,
+      "contextPerCall": 19361.5,
+      "output": 1363.5,
+      "toolResultChars": 17217
+    },
+    {
+      "task": "T4",
+      "arm": "B-cli",
+      "runs": 2,
+      "basis": "lower-bound",
+      "tokens": 778030,
+      "modelCalls": 25.5,
+      "contextPerCall": 30260.5,
+      "output": 5872.5,
+      "toolResultChars": 59818
+    },
+    {
+      "task": "T4",
+      "arm": "E-hybrid",
+      "runs": 2,
+      "basis": "lower-bound",
+      "tokens": 753323.5,
+      "modelCalls": 27.5,
+      "contextPerCall": 27033,
+      "output": 6387.5,
+      "toolResultChars": 31054.5
+    },
+    {
+      "task": "T7",
+      "arm": "A-vanilla",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 110490,
+      "modelCalls": 6,
+      "contextPerCall": 18256.5,
+      "output": 950.5,
+      "toolResultChars": 7866.5
+    },
+    {
+      "task": "T7",
+      "arm": "B-cli",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 122004,
+      "modelCalls": 7.5,
+      "contextPerCall": 17395.5,
+      "output": 1192,
+      "toolResultChars": 9471
+    },
+    {
+      "task": "T7",
+      "arm": "E-hybrid",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 264570,
+      "modelCalls": 10,
+      "contextPerCall": 26347.5,
+      "output": 1815,
+      "toolResultChars": 29743.5
+    },
+    {
+      "task": "T8",
+      "arm": "A-vanilla",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 112806,
+      "modelCalls": 8.5,
+      "contextPerCall": 13180,
+      "output": 1149.5,
+      "toolResultChars": 2828
+    },
+    {
+      "task": "T8",
+      "arm": "B-cli",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 148065.5,
+      "modelCalls": 9,
+      "contextPerCall": 16294,
+      "output": 1420,
+      "toolResultChars": 3871
+    },
+    {
+      "task": "T8",
+      "arm": "E-hybrid",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 231774,
+      "modelCalls": 11,
+      "contextPerCall": 20957.5,
+      "output": 1580,
+      "toolResultChars": 6715.5
+    },
+    {
+      "task": "T9",
+      "arm": "A-vanilla",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 205632,
+      "modelCalls": 10,
+      "contextPerCall": 20337.5,
+      "output": 2254.5,
+      "toolResultChars": 7723.5
+    },
+    {
+      "task": "T9",
+      "arm": "B-cli",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 776417.5,
+      "modelCalls": 26.5,
+      "contextPerCall": 29031.5,
+      "output": 6237,
+      "toolResultChars": 28133
+    },
+    {
+      "task": "T9",
+      "arm": "E-hybrid",
+      "runs": 2,
+      "basis": "complete",
+      "tokens": 543887,
+      "modelCalls": 17.5,
+      "contextPerCall": 30097.5,
+      "output": 3762,
+      "toolResultChars": 12471
+    }
+  ],
+  "split": [
+    {
+      "task": "T10",
+      "arm": "B-cli",
+      "comparable": true,
+      "inputSideDelta": 27554.5,
+      "fromMoreCalls": 7979.5,
+      "fromMoreContextPerCall": 19575,
+      "outputDelta": 593
+    },
+    {
+      "task": "T10",
+      "arm": "E-hybrid",
+      "comparable": true,
+      "inputSideDelta": 178874,
+      "fromMoreCalls": 63836,
+      "fromMoreContextPerCall": 115038,
+      "outputDelta": 780
+    },
+    {
+      "task": "T4",
+      "arm": "B-cli",
+      "comparable": false,
+      "reason": "lower-bound totals (no result line in a session)"
+    },
+    {
+      "task": "T4",
+      "arm": "E-hybrid",
+      "comparable": false,
+      "reason": "lower-bound totals (no result line in a session)"
+    },
+    {
+      "task": "T7",
+      "arm": "B-cli",
+      "comparable": true,
+      "inputSideDelta": 20927.25,
+      "fromMoreCalls": 27384.75,
+      "fromMoreContextPerCall": -6457.5,
+      "outputDelta": 241.5
+    },
+    {
+      "task": "T7",
+      "arm": "E-hybrid",
+      "comparable": true,
+      "inputSideDelta": 153936,
+      "fromMoreCalls": 73026,
+      "fromMoreContextPerCall": 80910,
+      "outputDelta": 864.5
+    },
+    {
+      "task": "T8",
+      "arm": "B-cli",
+      "comparable": true,
+      "inputSideDelta": 34616,
+      "fromMoreCalls": 6590,
+      "fromMoreContextPerCall": 28026,
+      "outputDelta": 270.5
+    },
+    {
+      "task": "T8",
+      "arm": "E-hybrid",
+      "comparable": true,
+      "inputSideDelta": 118502.5,
+      "fromMoreCalls": 32950,
+      "fromMoreContextPerCall": 85552.5,
+      "outputDelta": 430.5
+    },
+    {
+      "task": "T9",
+      "arm": "B-cli",
+      "comparable": true,
+      "inputSideDelta": 565959.75,
+      "fromMoreCalls": 335568.75,
+      "fromMoreContextPerCall": 230391,
+      "outputDelta": 3982.5
+    },
+    {
+      "task": "T9",
+      "arm": "E-hybrid",
+      "comparable": true,
+      "inputSideDelta": 323331.25,
+      "fromMoreCalls": 152531.25,
+      "fromMoreContextPerCall": 170800,
+      "outputDelta": 1507.5
+    }
+  ],
+  "runs": [
+    {
+      "runId": "r1-py-library-T4-A-vanilla",
+      "task": "T4",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "lower-bound",
+      "tokens": 161812,
+      "inputSide": 160460,
+      "output": 1352,
+      "modelCalls": 8,
+      "contextPerCall": 20058,
+      "cacheReadShare": 0.818,
+      "peakContext": 22533,
+      "toolCalls": {
+        "bash": 13,
+        "file-tools": 1
+      },
+      "toolResultChars": 14423,
+      "toolsAdvertised": 6,
+      "wallMs": 30767
+    },
+    {
+      "runId": "r1-py-library-T4-B-cli",
+      "task": "T4",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "lower-bound",
+      "tokens": 737014,
+      "inputSide": 731262,
+      "output": 5752,
+      "modelCalls": 25,
+      "contextPerCall": 29250,
+      "cacheReadShare": 0.916,
+      "peakContext": 44001,
+      "toolCalls": {
+        "bash": 30
+      },
+      "toolResultChars": 60259,
+      "toolsAdvertised": 6,
+      "wallMs": 73568
+    },
+    {
+      "runId": "r1-py-library-T4-E-hybrid",
+      "task": "T4",
+      "arm": "E-hybrid",
+      "success": false,
+      "basis": "lower-bound",
+      "tokens": 646776,
+      "inputSide": 640536,
+      "output": 6240,
+      "modelCalls": 25,
+      "contextPerCall": 25621,
+      "cacheReadShare": 0.913,
+      "peakContext": 41570,
+      "toolCalls": {
+        "mcp-lifecycle": 12,
+        "file-tools": 4,
+        "mcp-tracker": 4,
+        "bash": 13
+      },
+      "toolResultChars": 25063,
+      "toolsAdvertised": 27,
+      "wallMs": 63566
+    },
+    {
+      "runId": "r1-py-library-T9-A-vanilla",
+      "task": "T9",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 210425,
+      "inputSide": 208092,
+      "output": 2333,
+      "modelCalls": 10,
+      "contextPerCall": 20809,
+      "cacheReadShare": 0.93,
+      "peakContext": 23590,
+      "toolCalls": {
+        "bash": 9
+      },
+      "toolResultChars": 9051,
+      "toolsAdvertised": 6,
+      "wallMs": 24282
+    },
+    {
+      "runId": "r1-py-library-T9-B-cli",
+      "task": "T9",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 693702,
+      "inputSide": 688579,
+      "output": 5123,
+      "modelCalls": 24,
+      "contextPerCall": 28691,
+      "cacheReadShare": 0.952,
+      "peakContext": 39409,
+      "toolCalls": {
+        "bash": 21,
+        "file-tools": 2
+      },
+      "toolResultChars": 33119,
+      "toolsAdvertised": 6,
+      "wallMs": 57724
+    },
+    {
+      "runId": "r1-py-library-T9-E-hybrid",
+      "task": "T9",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 354932,
+      "inputSide": 352493,
+      "output": 2439,
+      "modelCalls": 13,
+      "contextPerCall": 27115,
+      "cacheReadShare": 0.95,
+      "peakContext": 34878,
+      "toolCalls": {
+        "bash": 9,
+        "mcp-lifecycle": 2,
+        "mcp-tracker": 1
+      },
+      "toolResultChars": 10298,
+      "toolsAdvertised": 27,
+      "wallMs": 27264
+    },
+    {
+      "runId": "r1-ts-service-T10-A-vanilla",
+      "task": "T10",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 112671,
+      "inputSide": 111361,
+      "output": 1310,
+      "modelCalls": 7,
+      "contextPerCall": 15909,
+      "cacheReadShare": 0.912,
+      "peakContext": 19732,
+      "toolCalls": {
+        "bash": 6
+      },
+      "toolResultChars": 2491,
+      "toolsAdvertised": 6,
+      "wallMs": 14229
+    },
+    {
+      "runId": "r1-ts-service-T10-B-cli",
+      "task": "T10",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 152779,
+      "inputSide": 150818,
+      "output": 1961,
+      "modelCalls": 8,
+      "contextPerCall": 18852,
+      "cacheReadShare": 0.907,
+      "peakContext": 23395,
+      "toolCalls": {
+        "bash": 7
+      },
+      "toolResultChars": 4799,
+      "toolsAdvertised": 6,
+      "wallMs": 17771
+    },
+    {
+      "runId": "r1-ts-service-T10-E-hybrid",
+      "task": "T10",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 310991,
+      "inputSide": 308509,
+      "output": 2482,
+      "modelCalls": 12,
+      "contextPerCall": 25709,
+      "cacheReadShare": 0.947,
+      "peakContext": 33491,
+      "toolCalls": {
+        "mcp-lifecycle": 2,
+        "mcp-tracker": 3,
+        "bash": 6
+      },
+      "toolResultChars": 7242,
+      "toolsAdvertised": 27,
+      "wallMs": 25475
+    },
+    {
+      "runId": "r1-ts-service-T7-A-vanilla",
+      "task": "T7",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 119800,
+      "inputSide": 118904,
+      "output": 896,
+      "modelCalls": 6,
+      "contextPerCall": 19817,
+      "cacheReadShare": 0.9,
+      "peakContext": 22199,
+      "toolCalls": {
+        "bash": 4,
+        "file-tools": 1
+      },
+      "toolResultChars": 8991,
+      "toolsAdvertised": 6,
+      "wallMs": 11163
+    },
+    {
+      "runId": "r1-ts-service-T7-B-cli",
+      "task": "T7",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 136721,
+      "inputSide": 135333,
+      "output": 1388,
+      "modelCalls": 10,
+      "contextPerCall": 13533,
+      "cacheReadShare": 0.884,
+      "peakContext": 25695,
+      "toolCalls": {
+        "bash": 2,
+        "file-tools": 7
+      },
+      "toolResultChars": 10665,
+      "toolsAdvertised": 6,
+      "wallMs": 12147
+    },
+    {
+      "runId": "r1-ts-service-T7-E-hybrid",
+      "task": "T7",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 283727,
+      "inputSide": 281911,
+      "output": 1816,
+      "modelCalls": 11,
+      "contextPerCall": 25628,
+      "cacheReadShare": 0.894,
+      "peakContext": 47788,
+      "toolCalls": {
+        "mcp-lifecycle": 2,
+        "mcp-knowledge": 5,
+        "mcp-tracker": 1,
+        "bash": 2
+      },
+      "toolResultChars": 39945,
+      "toolsAdvertised": 27,
+      "wallMs": 18618
+    },
+    {
+      "runId": "r1-ts-service-T8-A-vanilla",
+      "task": "T8",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 112534,
+      "inputSide": 111414,
+      "output": 1120,
+      "modelCalls": 8,
+      "contextPerCall": 13927,
+      "cacheReadShare": 0.914,
+      "peakContext": 19761,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 6
+      },
+      "toolResultChars": 2803,
+      "toolsAdvertised": 6,
+      "wallMs": 12004
+    },
+    {
+      "runId": "r1-ts-service-T8-B-cli",
+      "task": "T8",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 147548,
+      "inputSide": 146224,
+      "output": 1324,
+      "modelCalls": 9,
+      "contextPerCall": 16247,
+      "cacheReadShare": 0.915,
+      "peakContext": 22358,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 7
+      },
+      "toolResultChars": 3559,
+      "toolsAdvertised": 6,
+      "wallMs": 13013
+    },
+    {
+      "runId": "r1-ts-service-T8-E-hybrid",
+      "task": "T8",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 214548,
+      "inputSide": 212959,
+      "output": 1589,
+      "modelCalls": 10,
+      "contextPerCall": 21296,
+      "cacheReadShare": 0.934,
+      "peakContext": 32038,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 6,
+        "mcp-lifecycle": 1,
+        "mcp-tracker": 1
+      },
+      "toolResultChars": 6036,
+      "toolsAdvertised": 27,
+      "wallMs": 15419
+    },
+    {
+      "runId": "r2-py-library-T4-A-vanilla",
+      "task": "T4",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "lower-bound",
+      "tokens": 169361,
+      "inputSide": 167986,
+      "output": 1375,
+      "modelCalls": 9,
+      "contextPerCall": 18665,
+      "cacheReadShare": 0.814,
+      "peakContext": 23625,
+      "toolCalls": {
+        "bash": 15
+      },
+      "toolResultChars": 20011,
+      "toolsAdvertised": 6,
+      "wallMs": 30973
+    },
+    {
+      "runId": "r2-py-library-T4-B-cli",
+      "task": "T4",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "lower-bound",
+      "tokens": 819046,
+      "inputSide": 813053,
+      "output": 5993,
+      "modelCalls": 26,
+      "contextPerCall": 31271,
+      "cacheReadShare": 0.925,
+      "peakContext": 43621,
+      "toolCalls": {
+        "bash": 32
+      },
+      "toolResultChars": 59377,
+      "toolsAdvertised": 6,
+      "wallMs": 76574
+    },
+    {
+      "runId": "r2-py-library-T4-E-hybrid",
+      "task": "T4",
+      "arm": "E-hybrid",
+      "success": false,
+      "basis": "lower-bound",
+      "tokens": 859871,
+      "inputSide": 853336,
+      "output": 6535,
+      "modelCalls": 30,
+      "contextPerCall": 28445,
+      "cacheReadShare": 0.927,
+      "peakContext": 46689,
+      "toolCalls": {
+        "mcp-lifecycle": 16,
+        "bash": 13,
+        "mcp-tracker": 5,
+        "file-tools": 8,
+        "mcp-knowledge": 1
+      },
+      "toolResultChars": 37046,
+      "toolsAdvertised": 27,
+      "wallMs": 72929
+    },
+    {
+      "runId": "r2-py-library-T9-A-vanilla",
+      "task": "T9",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 200839,
+      "inputSide": 198663,
+      "output": 2176,
+      "modelCalls": 10,
+      "contextPerCall": 19866,
+      "cacheReadShare": 0.934,
+      "peakContext": 22279,
+      "toolCalls": {
+        "bash": 9
+      },
+      "toolResultChars": 6396,
+      "toolsAdvertised": 6,
+      "wallMs": 23844
+    },
+    {
+      "runId": "r2-py-library-T9-B-cli",
+      "task": "T9",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 859133,
+      "inputSide": 851782,
+      "output": 7351,
+      "modelCalls": 29,
+      "contextPerCall": 29372,
+      "cacheReadShare": 0.961,
+      "peakContext": 37417,
+      "toolCalls": {
+        "bash": 28
+      },
+      "toolResultChars": 23147,
+      "toolsAdvertised": 6,
+      "wallMs": 77672
+    },
+    {
+      "runId": "r2-py-library-T9-E-hybrid",
+      "task": "T9",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 732842,
+      "inputSide": 727757,
+      "output": 5085,
+      "modelCalls": 22,
+      "contextPerCall": 33080,
+      "cacheReadShare": 0.965,
+      "peakContext": 39961,
+      "toolCalls": {
+        "bash": 13,
+        "mcp-lifecycle": 7,
+        "mcp-tracker": 1
+      },
+      "toolResultChars": 14644,
+      "toolsAdvertised": 27,
+      "wallMs": 49995
+    },
+    {
+      "runId": "r2-ts-service-T10-A-vanilla",
+      "task": "T10",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 113131,
+      "inputSide": 112063,
+      "output": 1068,
+      "modelCalls": 7,
+      "contextPerCall": 16009,
+      "cacheReadShare": 0.914,
+      "peakContext": 19819,
+      "toolCalls": {
+        "bash": 6
+      },
+      "toolResultChars": 3015,
+      "toolsAdvertised": 6,
+      "wallMs": 12882
+    },
+    {
+      "runId": "r2-ts-service-T10-B-cli",
+      "task": "T10",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 129606,
+      "inputSide": 128003,
+      "output": 1603,
+      "modelCalls": 7,
+      "contextPerCall": 18286,
+      "cacheReadShare": 0.897,
+      "peakContext": 22935,
+      "toolCalls": {
+        "bash": 6
+      },
+      "toolResultChars": 4393,
+      "toolsAdvertised": 6,
+      "wallMs": 14214
+    },
+    {
+      "runId": "r2-ts-service-T10-E-hybrid",
+      "task": "T10",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 272703,
+      "inputSide": 271247,
+      "output": 1456,
+      "modelCalls": 10,
+      "contextPerCall": 27125,
+      "cacheReadShare": 0.949,
+      "peakContext": 31847,
+      "toolCalls": {
+        "mcp-lifecycle": 1,
+        "mcp-tracker": 2,
+        "bash": 6
+      },
+      "toolResultChars": 5942,
+      "toolsAdvertised": 27,
+      "wallMs": 17110
+    },
+    {
+      "runId": "r2-ts-service-T7-A-vanilla",
+      "task": "T7",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 101180,
+      "inputSide": 100175,
+      "output": 1005,
+      "modelCalls": 6,
+      "contextPerCall": 16696,
+      "cacheReadShare": 0.886,
+      "peakContext": 21658,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 4
+      },
+      "toolResultChars": 6742,
+      "toolsAdvertised": 6,
+      "wallMs": 10816
+    },
+    {
+      "runId": "r2-ts-service-T7-B-cli",
+      "task": "T7",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 107287,
+      "inputSide": 106291,
+      "output": 996,
+      "modelCalls": 5,
+      "contextPerCall": 21258,
+      "cacheReadShare": 0.876,
+      "peakContext": 23520,
+      "toolCalls": {
+        "bash": 4
+      },
+      "toolResultChars": 8277,
+      "toolsAdvertised": 6,
+      "wallMs": 10779
+    },
+    {
+      "runId": "r2-ts-service-T7-E-hybrid",
+      "task": "T7",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 245413,
+      "inputSide": 243599,
+      "output": 1814,
+      "modelCalls": 9,
+      "contextPerCall": 27067,
+      "cacheReadShare": 0.916,
+      "peakContext": 38326,
+      "toolCalls": {
+        "mcp-lifecycle": 2,
+        "mcp-knowledge": 2,
+        "mcp-tracker": 1,
+        "file-tools": 1,
+        "bash": 2
+      },
+      "toolResultChars": 19542,
+      "toolsAdvertised": 27,
+      "wallMs": 17967
+    },
+    {
+      "runId": "r2-ts-service-T8-A-vanilla",
+      "task": "T8",
+      "arm": "A-vanilla",
+      "success": true,
+      "basis": "complete",
+      "tokens": 113078,
+      "inputSide": 111899,
+      "output": 1179,
+      "modelCalls": 9,
+      "contextPerCall": 12433,
+      "cacheReadShare": 0.912,
+      "peakContext": 19919,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 7
+      },
+      "toolResultChars": 2853,
+      "toolsAdvertised": 6,
+      "wallMs": 11923
+    },
+    {
+      "runId": "r2-ts-service-T8-B-cli",
+      "task": "T8",
+      "arm": "B-cli",
+      "success": true,
+      "basis": "complete",
+      "tokens": 148583,
+      "inputSide": 147067,
+      "output": 1516,
+      "modelCalls": 9,
+      "contextPerCall": 16341,
+      "cacheReadShare": 0.911,
+      "peakContext": 22804,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 7
+      },
+      "toolResultChars": 4183,
+      "toolsAdvertised": 6,
+      "wallMs": 14167
+    },
+    {
+      "runId": "r2-ts-service-T8-E-hybrid",
+      "task": "T8",
+      "arm": "E-hybrid",
+      "success": true,
+      "basis": "complete",
+      "tokens": 249000,
+      "inputSide": 247429,
+      "output": 1571,
+      "modelCalls": 12,
+      "contextPerCall": 20619,
+      "cacheReadShare": 0.939,
+      "peakContext": 32947,
+      "toolCalls": {
+        "file-tools": 1,
+        "bash": 8,
+        "mcp-lifecycle": 1,
+        "mcp-tracker": 1
+      },
+      "toolResultChars": 7395,
+      "toolsAdvertised": 27,
+      "wallMs": 17139
+    }
+  ]
+}

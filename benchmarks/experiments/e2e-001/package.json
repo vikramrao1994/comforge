@@ -4,8 +4,8 @@
   "type": "module",
   "description": "The published Comforge packages the e2e-001 arms run, installed from npm at exact versions with a frozen lockfile, outside the workspace, so no arm can resolve a release candidate.",
   "dependencies": {
-    "@comforge/cli": "0.8.0",
+    "@comforge/cli": "0.9.0",
     "@comforge/knowledge": "0.1.0",
-    "@comforge/mcp": "0.7.0"
+    "@comforge/mcp": "0.7.1"
   }
 }

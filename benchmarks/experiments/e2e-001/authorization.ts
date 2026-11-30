@@ -27,14 +27,50 @@ import path from "node:path";
 import { canonicalJson } from "../../prng.ts";
 
 export const AUTHORIZATION_SCHEMA = "e2e-001-run-authorization/v1";
-export const PHASES = ["smoke", "pilot", "exploratory", "confirmatory"] as const;
+/**
+ * The 1.x stages (optional future research), the compact schedule's stages (compact.json) and the
+ * governance schedule's stages (governance.json).
+ */
+export const PHASES = [
+  "smoke",
+  "pilot",
+  "exploratory",
+  "confirmatory",
+  "compact-smoke",
+  "compact-pilot",
+  "compact-final",
+  "governance-diagnostic",
+  "governance",
+] as const;
 export type Phase = (typeof PHASES)[number];
-export const ISOLATION_PROFILES = ["owner-sandboxed", "worker-user"] as const;
+/** A stage of a staged schedule file: exact run count, bounded retries, pinned evaluator. */
+export const isCompactPhase = (p: Phase) => p.startsWith("compact-") || p.startsWith("governance");
+export const ISOLATION_PROFILES = [
+  "owner-sandboxed",
+  "owner-sandboxed-egress-allowlist",
+  "worker-user",
+] as const;
+export type IsolationProfile = (typeof ISOLATION_PROFILES)[number];
 /** What `owner-sandboxed` cannot prevent; a live run under it must accept each by name. */
 export const OWNER_SANDBOXED_RESIDUALS = [
   "subscription-keychain-reachable-by-agent-tools",
   "https-to-any-host",
 ] as const;
+/**
+ * The egress-allowlist profile replaces "HTTPS to any host" with the proxy's named hosts. The
+ * keychain stays reachable (only a separate OS user removes it), allowed hosts are reachable by
+ * the agent's tools too, and the system resolver still answers DNS queries.
+ */
+export const EGRESS_ALLOWLIST_RESIDUALS = [
+  "subscription-keychain-reachable-by-agent-tools",
+  "allowlisted-hosts-reachable-by-agent-tools",
+  "dns-queries-to-system-resolver",
+] as const;
+export const RESIDUALS_BY_PROFILE: Record<IsolationProfile, readonly string[]> = {
+  "owner-sandboxed": OWNER_SANDBOXED_RESIDUALS,
+  "owner-sandboxed-egress-allowlist": EGRESS_ALLOWLIST_RESIDUALS,
+  "worker-user": [],
+};
 
 export interface RunAuthorization {
   schema: typeof AUTHORIZATION_SCHEMA;
@@ -47,8 +83,13 @@ export interface RunAuthorization {
   maxAttemptsPerRun: number;
   client: { name: "claude-code"; version: string };
   model: string;
-  isolation: (typeof ISOLATION_PROFILES)[number];
+  isolation: IsolationProfile;
   acceptedResiduals: string[];
+  /**
+   * Attempts allowed beyond the planned runs (a retry, or a resume after a quota stop). Compact
+   * stages require it, bounded by the stage's `maxRetries`; it never adds a run to the schedule.
+   */
+  retryBudget?: number;
   limits: {
     wallMsPerSession: number;
     inactivityMs: number;
@@ -89,6 +130,8 @@ export interface Expected {
   model: string;
   now: Date;
   needsEmbedding: boolean;
+  /** Compact stages: maxRuns must equal the planned runs, and retryBudget is bounded. */
+  compact?: { maxRetries: number };
 }
 
 /** The verified authorization, or a refusal naming the first field that does not match. */
@@ -146,12 +189,22 @@ export function verifyAuthorization(
       "isolation-unavailable",
       "the worker-user profile needs an owner-provisioned OS account; not implemented by this runner",
     );
-  const missing = OWNER_SANDBOXED_RESIDUALS.filter((r) => !a.acceptedResiduals?.includes(r));
-  if (a.isolation === "owner-sandboxed" && missing.length)
+  const missing = RESIDUALS_BY_PROFILE[a.isolation].filter(
+    (r) => !a.acceptedResiduals?.includes(r),
+  );
+  if (missing.length)
     refuse(
       "residuals-not-accepted",
-      `owner-sandboxed needs these residuals accepted by name: ${missing.join(", ")}`,
+      `${a.isolation} needs these residuals accepted by name: ${missing.join(", ")}`,
     );
+  if (e.compact) {
+    if (a.maxRuns !== e.runs)
+      refuse("run-count", `a compact stage authorizes exactly its ${e.runs} planned runs`);
+    const r = a.retryBudget;
+    if (!(Number.isInteger(r) && (r as number) >= 0 && (r as number) <= e.compact.maxRetries))
+      refuse("retry-budget", `retryBudget must be an integer 0–${e.compact.maxRetries}`);
+  } else if (a.retryBudget !== undefined && a.retryBudget !== 0)
+    refuse("retry-budget", "only compact stages carry a retry budget");
   const l = a.limits;
   if (!l || !(l.wallMsPerSession > 0 && l.wallMsPerSession <= 3_600_000) || !(l.inactivityMs > 0))
     refuse("limits", "wall-clock and inactivity limits are required");
@@ -203,8 +256,11 @@ export class RunLedger {
   reserve(runId: string, a: RunAuthorization, now = new Date()): number {
     const ev = this.events();
     const started = ev.filter((e) => e.event === "started");
-    if (started.length >= a.maxRuns)
-      throw new AuthorizationRefusal("run-count", "maxRuns attempts reached");
+    if (started.length >= a.maxRuns + (a.retryBudget ?? 0))
+      throw new AuthorizationRefusal(
+        "run-count",
+        "the authorized attempts (maxRuns plus retryBudget) are used up",
+      );
     const mine = started.filter((e) => e.runId === runId).length;
     if (mine >= a.maxAttemptsPerRun)
       throw new AuthorizationRefusal("attempts", `${runId} reached maxAttemptsPerRun`);

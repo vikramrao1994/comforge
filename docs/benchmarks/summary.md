@@ -2,10 +2,11 @@
 
 # Benchmark summary
 
-Component-level measurements only. **No end-to-end agent saving, agent cost or competitive
-comparison has been measured** (status: pending). Method and limits: [README](README.md).
+Component-level measurements only. The one end-to-end campaign so far is exploratory and
+negative (no saving found; [README](README.md#end-to-end-the-compact-campaign-exploratory-negative));
+**no end-to-end saving or competitive comparison is claimed**. Method and limits: [README](README.md).
 
-## Reproduced now (`@comforge/cli` 0.5.0, `@comforge/mcp` 0.3.0, node v26.3.0)
+## Reproduced now (`@comforge/cli` 0.9.0, `@comforge/knowledge` 0.1.0, `@comforge/mcp` 0.7.1, node v26.3.0)
 
 Characters of the exact text an agent reads; tokens are **approximate** (`ceil(chars / 4)`,
 no tokenizer). Compare ratios. Reproduce: `bun run benchmarks:measure`
@@ -13,16 +14,16 @@ no tokenizer). Compare ratios. Reproduce: `bun run benchmarks:measure`
 
 | Measurement | Kind | Before | After | Change |
 |---|---|---|---|---|
-| MCP discovery, read-only (10 tools), `--compact-discovery` | equivalent | 14,399 chars | 7,852 chars | −45.5% |
-| MCP discovery, executor+publisher (17 tools), `--compact-discovery` | equivalent | 25,690 chars | 15,689 chars | −38.9% |
-| CLI, every initiative's status, `--compact` | equivalent | 12,315 | 8,611 | −30.1% |
-| CLI, one initiative's record, `--compact` | equivalent | 1,372 | 1,043 | −24% |
-| Every initiative's status: CLI JSON → MCP, one call each (12) | equivalent | 12,315 | 10,981 | −10.8% |
-| Every initiative's status: CLI `--compact` → MCP, one call each | equivalent | 8,611 | 10,981 | **+27.5% (MCP larger)** |
-| Every initiative: CLI full JSON → MCP status list (2 pages) | **summary, not equivalent** | 12,315 | 2,467 | −80% |
-| One initiative: CLI full record → MCP status | **summary, not equivalent** | 1,372 | 915 | −33.3% |
-| CLI `--json --summary`, every initiative | **summary, not equivalent** | 12,315 | 302 | — |
-| CLI help + capabilities (a CLI agent's discovery, for comparison) | — | — | 11,920 | — |
+| MCP discovery, read-only (13 tools), `--compact-discovery` | equivalent | 19,773 chars | 11,726 chars | −40.7% |
+| MCP discovery, executor+publisher (21 tools), `--compact-discovery` | equivalent | 33,166 chars | 21,165 chars | −36.2% |
+| CLI, every initiative's status, `--compact` | equivalent | 12,325 | 8,621 | −30.1% |
+| CLI, one initiative's record, `--compact` | equivalent | 1,374 | 1,045 | −23.9% |
+| Every initiative's status: CLI JSON → MCP, one call each (12) | equivalent | 12,325 | 10,991 | −10.8% |
+| Every initiative's status: CLI `--compact` → MCP, one call each | equivalent | 8,621 | 10,991 | **+27.5% (MCP larger)** |
+| Every initiative: CLI full JSON → MCP status list (2 pages) | **summary, not equivalent** | 12,325 | 2,467 | −80% |
+| One initiative: CLI full record → MCP status | **summary, not equivalent** | 1,374 | 916 | −33.3% |
+| CLI `--json --summary`, every initiative | **summary, not equivalent** | 12,325 | 302 | — |
+| CLI help + capabilities (a CLI agent's discovery, for comparison) | — | — | 14,630 | — |
 
 Where MCP costs more: equivalent content through MCP is larger than the CLI's compact JSON,
 and an MCP session pays its `tools/list` once per session; a CLI agent reads help only when

@@ -318,7 +318,11 @@ describe("publishing and reading back", () => {
     const fakeIntegrity = `sha512-${new Bun.CryptoHasher("sha512").update(fake).digest("base64")}`;
     const corrupt = await readback({ plan: expectation, fetchImpl: served(fake, fakeIntegrity) });
     expect(corrupt.checks.find((c) => c.check === "tarball-integrity")?.pass).toBe(true);
-    expect(corrupt.checks.find((c) => c.check === "files-match-release")).toMatchObject({ pass: false, detail: "26 files, 1 differ: README.md" });
+    expect(corrupt.checks.find((c) => c.check === "files-match-release")).toMatchObject({
+      pass: false,
+      // The fixture is the harness's installed release, so its file count follows the harness pin.
+      detail: `${Object.keys(planned.files).length} files, 1 differ: README.md`,
+    });
     expect(await refusal(() => readback({ plan: { ...expectation, schema: "other/v1" }, fetchImpl: served(bytes, planned.tarball.integrity) }))).toBe(
       "malformed-plan",
     );

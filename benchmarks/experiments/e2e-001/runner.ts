@@ -10,11 +10,19 @@
  *   bun benchmarks/experiments/e2e-001/runner.ts authorization-template --phase P --model ID --client-version X.Y.Z
  *   bun benchmarks/experiments/e2e-001/runner.ts sign-authorization --template FILE --key FILE   (owner's machine)
  *   bun benchmarks/experiments/e2e-001/runner.ts live --phase P --model ID --authorization FILE \
- *       --public-key FILE --run-dir DIR [--embedding-key-var NAME]
+ *       --public-key FILE --run-dir DIR [--embedding-key-var NAME] [--claude-bin PATH]
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { cpus, platform, release, tmpdir, totalmem } from "node:os";
 import path from "node:path";
 import { writeJson } from "../../approval.ts";
@@ -25,6 +33,7 @@ import { assertRedacted, redactDeep } from "../../redact.ts";
 import { runScripted } from "../../reference.ts";
 import { buildSchedule, type ScheduledRun } from "../../scheduler.ts";
 import { runSelfCheck, SELF_CHECKS } from "../../selfCheck.ts";
+import { SYNTHETIC_TOKEN } from "../../syntheticGitHub.ts";
 import { TASK_CONTRACTS } from "../../tasks.ts";
 import { REPO_IDS, TASK_IDS, type TaskId } from "../../types.ts";
 import { createRunWorld } from "../../world.ts";
@@ -40,9 +49,11 @@ import {
 } from "./arms.ts";
 import {
   AuthorizationRefusal,
-  OWNER_SANDBOXED_RESIDUALS,
+  type IsolationProfile,
+  isCompactPhase,
   PHASES,
   type Phase,
+  RESIDUALS_BY_PROFILE,
   type RunAuthorization,
   RunLedger,
   signAuthorization,
@@ -57,12 +68,36 @@ import {
   seatbeltProfile,
   superviseSession,
 } from "./client.ts";
+import {
+  COMPACT,
+  COMPACT_DIGEST,
+  type CompactStageId,
+  campaignOf,
+  compactReport,
+  compactSchedule,
+  compactStage,
+  GOVERNANCE,
+  type LedgerEvent,
+  type LiveRecord,
+  pinMismatches,
+} from "./compact.ts";
 import { costPlan, PRICES } from "./cost.ts";
+import { CLIENT_HOSTS, type EgressProxy, EMBEDDING_HOSTS, startEgressProxy } from "./egress.ts";
+import { amendPrUpdates } from "./evaluatorAmendment.ts";
+import { governanceSummary } from "./governance.ts";
+import {
+  claimRepeated,
+  FAULTS,
+  type PlantedClaim,
+  plantStaleClaim,
+  reportComments,
+} from "./governanceFaults.ts";
+import { runUsage, type SessionTelemetry, scanTrace, sessionTelemetry } from "./telemetry.ts";
 
 const PROTOCOL = JSON.parse(readFileSync(path.join(EXPERIMENT_DIR, "protocol.json"), "utf8")) as {
   id: string;
   version: string;
-  design: { repetitions: { target: number }; seeds: Record<Phase, string> };
+  design: { repetitions: { target: number }; seeds: Record<string, string> };
   environment: { timeoutsMs: { session: number } };
 };
 export const PROTOCOL_DIGEST = sha256(readFileSync(path.join(EXPERIMENT_DIR, "protocol.json")));
@@ -89,8 +124,13 @@ export const STAGES = {
 } as const;
 export const PILOT = STAGES.pilot;
 
+/** The digest an authorization binds as its protocol: compact.json for a compact stage. */
+export const protocolDigestFor = (phase: Phase) =>
+  isCompactPhase(phase) ? campaignOf(phase as CompactStageId).digest : PROTOCOL_DIGEST;
+
 export function schedule(phase: Phase, repetitions?: number) {
-  const s = STAGES[phase];
+  if (isCompactPhase(phase)) return compactSchedule(phase as CompactStageId);
+  const s = STAGES[phase as keyof typeof STAGES];
   return buildSchedule({
     seed: PROTOCOL.design.seeds[phase],
     repetitions: phase === "confirmatory" ? (repetitions ?? s.repetitions) : s.repetitions,
@@ -127,6 +167,12 @@ function planFor(phase: Phase, model: string, repetitions?: number) {
   }
   return {
     protocol: { id: PROTOCOL.id, version: PROTOCOL.version, digest: PROTOCOL_DIGEST },
+    ...(isCompactPhase(phase)
+      ? (() => {
+          const c = campaignOf(phase as CompactStageId);
+          return { schedule: { id: c.data.id, version: c.data.version, digest: c.digest } };
+        })()
+      : {}),
     phase,
     scheduleDigest: digest,
     runs: runs.length,
@@ -153,8 +199,10 @@ export async function probeHost(
   config: { command: string; args: string[]; env: Record<string, string> },
   query: string | null,
   expectedPath: string | null = null,
+  cwd?: string,
 ) {
   const child = spawn(config.command, config.args, {
+    ...(cwd ? { cwd } : {}),
     env: { ...config.env },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -319,6 +367,7 @@ export async function dryRun() {
     // Every arm on every task (TypeScript fixture): preparation, the scripted right answer
     // evaluated through that arm's world, and for C/D/E the host as the client would start it.
     const arms = [];
+    const sandboxedHosts: { arm: string; tools: number; error?: string }[] = [];
     for (const arm of ARM_IDS) {
       for (const task of TASK_IDS) {
         const world = await createRunWorld({
@@ -344,6 +393,37 @@ export async function dryRun() {
                 ) ?? null)
               : null;
             host = await probeHost(server, topic?.question ?? null, current);
+            // The same host inside the live Seatbelt profile (macOS), so a sandbox that hides
+            // the experiment's install fails here instead of in a live session.
+            if (process.platform === "darwin") {
+              const profileFile = path.join(world.runDir, "seatbelt.sb");
+              writeFileSync(
+                profileFile,
+                seatbeltProfile({
+                  home: process.env.HOME as string,
+                  worldRoot: world.root,
+                  cwd: world.workspace,
+                  allowRead: [EXPERIMENT_DIR],
+                  egress: "loopback-only",
+                }),
+              );
+              const sandboxed = await probeHost(
+                { ...server, ...isolatedCommand(profileFile, server.command, server.args) },
+                null,
+                null,
+                world.workspace,
+              ).catch((e: Error) => ({
+                error: e.message
+                  .split(process.env.HOME as string)
+                  .join("<home>")
+                  .slice(0, 300),
+              }));
+              sandboxedHosts.push({
+                arm,
+                tools: "tools" in sandboxed ? sandboxed.tools.length : 0,
+                ...("error" in sandboxed ? { error: sandboxed.error } : {}),
+              });
+            }
           }
           let cli: { version: string; knowledgeRefused: boolean } | null = null;
           if (arm === "B-cli" && task === "T1") {
@@ -496,10 +576,153 @@ export async function dryRun() {
       },
       pilotSchedule: schedule("pilot").digest,
       confirmatorySchedule: schedule("confirmatory").digest,
+      compact: await compactDryRun(key),
+      sandboxedHosts,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+/**
+ * The compact schedule's offline checks: stage sizes and digests, intact pins, the compact
+ * authorization rules (exact run count, bounded retries, the egress profile's residuals) and
+ * the egress proxy's decisions on loopback.
+ */
+async function compactDryRun(key: { privateKeyPem: string; publicKeyPem: string }) {
+  const stages = (["compact-smoke", "compact-pilot", "compact-final"] as const).map((id) => {
+    const { runs, digest } = schedule(id);
+    return {
+      id,
+      runs: runs.length,
+      digest,
+      arms: [...new Set(runs.map((r) => r.arm))],
+      units: [...new Set(runs.map((r) => `${r.repo}:${r.task}`))],
+    };
+  });
+  const expected = (phase: CompactStageId) => ({
+    protocolDigest: campaignOf(phase).digest,
+    scheduleDigest: schedule(phase).digest,
+    phase,
+    runs: schedule(phase).runs.length,
+    clientVersion: "0.0.0",
+    model: "claude-sonnet-5-5",
+    now: new Date("2026-12-01T00:00:00Z"),
+    needsEmbedding: schedule(phase).runs.some((r) => r.arm === "E-hybrid"),
+    compact: { maxRetries: compactStage(phase).maxRetries },
+  });
+  const check = (phase: CompactStageId, over: Record<string, unknown> = {}) => {
+    const fields: Record<string, unknown> = {
+      ...authorizationTemplate(phase, "claude-sonnet-5-5", "0.0.0"),
+      expiresAt: "2999-01-01T00:00:00Z",
+      ...over,
+    };
+    // An `undefined` override means the field is absent from the signed authorization.
+    for (const k of Object.keys(fields)) if (fields[k] === undefined) delete fields[k];
+    const text = JSON.stringify(
+      signAuthorization(fields as unknown as RunAuthorization, key.privateKeyPem),
+    );
+    try {
+      verifyAuthorization(text, key.publicKeyPem, expected(phase));
+      return "accepted";
+    } catch (e) {
+      return e instanceof AuthorizationRefusal ? e.code : String(e);
+    }
+  };
+  const upstream = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      data() {},
+      open(s) {
+        s.end();
+      },
+    },
+  });
+  const proxy = await startEgressProxy({
+    allow: CLIENT_HOSTS,
+    allowPorts: [443],
+    target: () => ({ host: "127.0.0.1", port: upstream.port }),
+  });
+  const connectThrough = (host: string, method = "CONNECT") =>
+    new Promise<string>((resolve) => {
+      const sock = require("node:net").connect(proxy.port, "127.0.0.1", () =>
+        sock.write(`${method} ${host}:443 HTTP/1.1\r\nHost: ${host}:443\r\n\r\n`),
+      );
+      sock.once("data", (d: Buffer) => {
+        resolve(d.toString().split("\r\n")[0] as string);
+        sock.destroy();
+      });
+      sock.on("error", (e: Error) => resolve(e.message));
+    });
+  const egress = {
+    allowed: await connectThrough("api.anthropic.com"),
+    deniedHost: await connectThrough("example.com"),
+    notConnect: await connectThrough("api.anthropic.com", "GET"),
+    decisions: proxy.events.map(({ host, allowed, reason }) => ({ host, allowed, reason })),
+  };
+  await proxy.close();
+  upstream.stop(true);
+  const g = campaignOf("governance");
+  const governanceStages = (["governance-diagnostic", "governance"] as const).map((id) => {
+    const { runs, digest } = schedule(id);
+    return {
+      id,
+      runs: runs.length,
+      digest,
+      arms: [...new Set(runs.map((r) => r.arm))],
+      units: [
+        ...new Set(runs.map((r) => `${r.repo}:${r.task}${r.variant ? `:${r.variant}` : ""}`)),
+      ],
+      fixtureSeeds: new Set(runs.map((r) => r.fixtureSeed)).size,
+    };
+  });
+  const governance = {
+    schedule: { id: g.data.id, version: g.data.version, digest: g.digest },
+    comparativeRuns: schedule("governance").runs.length,
+    diagnosticRuns: schedule("governance-diagnostic").runs.length,
+    stages: governanceStages,
+    pinMismatches: pinMismatches(GOVERNANCE),
+    // No governance seed is a compact seed: the fixtures are independent of the earlier campaign.
+    seedsDisjointFromCompact: (() => {
+      const used = new Set(
+        (["compact-smoke", "compact-pilot", "compact-final"] as const).flatMap((id) =>
+          schedule(id).runs.map((r) => r.fixtureSeed),
+        ),
+      );
+      return (["governance-diagnostic", "governance"] as const).every((id) =>
+        schedule(id).runs.every((r) => !used.has(r.fixtureSeed)),
+      );
+    })(),
+    authorization: {
+      diagnostic: check("governance-diagnostic"),
+      comparative: check("governance"),
+      extraRun: check("governance", { maxRuns: 21 }),
+      retryBudgetTooLarge: check("governance", { retryBudget: 3 }),
+      compactAuthorizationForGovernance: check("governance", { protocolDigest: COMPACT_DIGEST }),
+      onePhaseForAnother: check("governance", { phase: "governance-diagnostic" }),
+    },
+  };
+  return {
+    governance,
+    schedule: { id: COMPACT.id, version: COMPACT.version, digest: COMPACT_DIGEST },
+    plannedRuns: stages.reduce((n, s) => n + s.runs, 0),
+    stages,
+    pinMismatches: pinMismatches(),
+    authorization: {
+      smoke: check("compact-smoke"),
+      pilot: check("compact-pilot"),
+      final: check("compact-final"),
+      extraRun: check("compact-final", { maxRuns: 31 }),
+      retryBudgetTooLarge: check("compact-final", { retryBudget: 5 }),
+      noRetryBudget: check("compact-final", { retryBudget: undefined }),
+      residualsNotAccepted: check("compact-final", {
+        acceptedResiduals: ["subscription-keychain-reachable-by-agent-tools"],
+      }),
+      onePhaseForAnother: check("compact-pilot", { phase: "compact-final" }),
+    },
+    egress,
+  };
 }
 
 // ───────────────────────────── live (authorized) ─────────────────────────────
@@ -520,12 +743,30 @@ export interface LiveOptions {
   clientVersion?: (bin: string) => string | null;
   authCheck?: typeof authPreflight;
   isolate?: boolean;
+  /** Test seam: where the egress proxy really connects an allowed name (loopback in tests). */
+  egressTarget?: {
+    ports: number[];
+    map: (host: string, port: number) => { host: string; port: number };
+  };
 }
 
-/** Residuals an `owner-sandboxed` run of these arms must accept by name. */
-export function residualsFor(runs: { arm: string }[]): string[] {
+/** An absolute path for the client command, or the name unchanged when it cannot be found. */
+export function resolveClient(command: string): string {
+  if (path.isAbsolute(command)) return command;
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+    const candidate = path.join(dir, command);
+    if (existsSync(candidate)) return candidate;
+  }
+  return command;
+}
+
+/** Residuals a run of these arms under the isolation profile must accept by name. */
+export function residualsFor(
+  runs: { arm: string }[],
+  profile: IsolationProfile = "owner-sandboxed",
+): string[] {
   return [
-    ...OWNER_SANDBOXED_RESIDUALS,
+    ...RESIDUALS_BY_PROFILE[profile],
     ...(runs.some((r) => r.arm === "E-hybrid")
       ? ["embedding-credential-readable-by-agent-tools"]
       : []),
@@ -540,14 +781,17 @@ export function residualsFor(runs: { arm: string }[]): string[] {
 export async function live(o: LiveOptions) {
   const now = o.now ?? (() => new Date());
   const { runs, digest } = schedule(o.phase);
-  const bin = o.claudeBin ?? "claude";
+  // The sessions get a sanitized PATH, so the client is resolved to an absolute path here,
+  // from the operator's own PATH (it often lives in ~/.local/bin, outside the base PATH).
+  const bin = resolveClient(o.claudeBin ?? "claude");
   const version = (
     o.clientVersion ??
     ((b) => semver(spawnSync(b, ["--version"], { encoding: "utf8" }).stdout ?? null))
   )(bin);
   const needsEmbedding = runs.some((r) => r.arm === "E-hybrid");
+  const compact = isCompactPhase(o.phase);
   const a = verifyAuthorization(o.authorizationText, o.publicKeyPem, {
-    protocolDigest: PROTOCOL_DIGEST,
+    protocolDigest: protocolDigestFor(o.phase),
     scheduleDigest: digest,
     phase: o.phase,
     runs: runs.length,
@@ -555,6 +799,9 @@ export async function live(o: LiveOptions) {
     model: o.model,
     now: now(),
     needsEmbedding,
+    ...(compact
+      ? { compact: { maxRetries: compactStage(o.phase as CompactStageId).maxRetries } }
+      : {}),
   });
   const refuse = (code: string, m: string): never => {
     throw new AuthorizationRefusal(code, m);
@@ -565,7 +812,18 @@ export async function live(o: LiveOptions) {
       "api-mode-unsupported",
       "API mode is not implemented by this runner; subscription is the default and never falls back to API billing",
     );
-  const missingResiduals = residualsFor(runs).filter((r) => !a.acceptedResiduals.includes(r));
+  if (compact) {
+    const c = campaignOf(o.phase as CompactStageId);
+    const drifted = pinMismatches(c.data);
+    if (drifted.length)
+      refuse(
+        "schedule-drift",
+        `${path.basename(c.file)} pins no longer match: ${drifted.join(", ")}`,
+      );
+  }
+  const missingResiduals = residualsFor(runs, a.isolation).filter(
+    (r) => !a.acceptedResiduals.includes(r),
+  );
   if (missingResiduals.length)
     refuse("residuals-not-accepted", `accept by name: ${missingResiduals.join(", ")}`);
   const install = installProblems();
@@ -590,237 +848,398 @@ export async function live(o: LiveOptions) {
     "/usr/sbin",
     "/sbin",
   ].join(path.delimiter);
+  const allowlisted = a.isolation === "owner-sandboxed-egress-allowlist";
   const auth = (o.authCheck ?? authPreflight)(
     bin,
-    clientEnv({ home, user, tmpdir: tmpdir(), path: basePath, arm: {} }),
+    clientEnv({
+      home,
+      user,
+      tmpdir: tmpdir(),
+      path: [path.dirname(bin), basePath].join(path.delimiter),
+      arm: {},
+    }),
   );
   if (!auth.ok) refuse("auth", `subscription login check failed: ${auth.problem}`);
-
-  const ledger = new RunLedger(o.runDir, a.authorizationId);
-  const abandoned = ledger.abandoned();
-  for (const x of abandoned)
-    ledger.finish(x.runId, x.attempt, "abandoned (process ended without a record)", null, now());
-  // The campaign's embedding cap, less what completed runs already used.
-  const used = { calls: 0, tokens: 0 };
-  for (const r of runs)
-    if (ledger.completed(r.runId)) {
-      const rec = JSON.parse(
-        readFileSync(path.join(o.runDir, "results", `${r.runId}.json`), "utf8"),
-      ) as { embedding?: { calls: number; tokens: number } };
-      used.calls += rec.embedding?.calls ?? 0;
-      used.tokens += rec.embedding?.tokens ?? 0;
-    }
-  const prices = PRICES[o.model];
-  let halted: { runId: string; reason: string } | null = null;
-  let completed = 0;
-  for (const run of runs as ScheduledRun[]) {
-    if (ledger.completed(run.runId)) continue;
-    let attempt: number;
-    try {
-      attempt = ledger.reserve(run.runId, a, now());
-    } catch (e) {
-      halted = { runId: run.runId, reason: (e as Error).message };
-      break;
-    }
-    configureHost((ctx) => ({
-      usageLog: path.join(ctx.runDir, "host-usage.jsonl"),
-      hostEnv: (run.arm === "E-hybrid" && a.embedding && embeddingKey
-        ? {
-            BENCH_EMBED_URL: "https://api.openai.com/v1/embeddings",
-            BENCH_EMBED_MODEL: a.embedding.model,
-            BENCH_EMBED_DIMENSIONS: "1536",
-            BENCH_EMBED_KEY: embeddingKey,
-            BENCH_EMBED_MAX_CALLS: String(Math.max(0, a.embedding.maxCalls - used.calls)),
-            BENCH_EMBED_MAX_TOKENS: String(Math.max(0, a.embedding.maxInputTokens - used.tokens)),
-          }
-        : {}) as Record<string, string>,
-    }));
-    const world = await createRunWorld({
-      repo: run.repo,
-      task: run.task,
-      arm: ARMS[run.arm as E2eArmId],
-      seed: run.fixtureSeed,
-    });
-    let stopReason = "completed";
-    try {
-      const settingsFile = path.join(world.runDir, "settings.json");
-      const mcpFile = path.join(world.runDir, "mcp.json");
-      const profileFile = path.join(world.runDir, "seatbelt.sb");
-      writeFileSync(
-        settingsFile,
-        JSON.stringify(clientSettings(world.prepared.mcpConfig !== null)),
-      );
-      writeFileSync(mcpFile, JSON.stringify(world.prepared.mcpConfig ?? { mcpServers: {} }));
-      writeFileSync(
-        profileFile,
-        seatbeltProfile({
-          home,
-          worldRoot: world.root,
-          cwd: world.workspace,
-          denyRead: [o.runDir],
-        }),
-      );
-      mkdirSync(path.join(world.root, "tmp"), { recursive: true });
-      const env = clientEnv({
-        home,
-        user,
-        tmpdir: path.join(world.root, "tmp"),
-        path: basePath,
-        arm: {
-          ...world.prepared.extraEnv,
-          PATH: [...world.prepared.pathPrepend, path.dirname(bin), basePath].join(path.delimiter),
-        },
-      });
-      const sessions = [];
-      let sessionId = randomUUID();
-      for (const [i, s] of TASK_CONTRACTS[run.task].sessions.entries()) {
-        const resume = s.context === "same-session" && i > 0;
-        if (!resume && i > 0) sessionId = randomUUID();
-        const args = claudeArgs({
-          sessionId,
-          resume,
-          settingsFile,
-          mcpConfigFile: mcpFile,
-          tools: world.prepared.allowedTools,
-          model: o.model,
-        });
-        const launch = isolate ? isolatedCommand(profileFile, bin, args) : { command: bin, args };
-        const out = await superviseSession({
-          command: launch.command,
-          args: launch.args,
-          env,
-          cwd: world.workspace,
-          stdin: `${world.prepared.instructions}\n\n${world.prompts[i]}`,
-          limits: {
-            wallMs: a.limits.wallMsPerSession,
-            inactivityMs: a.limits.inactivityMs,
-            softMaxTurns: s.maxTurns ?? a.limits.softMaxTurns,
-            softMaxContextTokens: a.limits.softMaxContextTokens,
-          },
-          requiredApiKeySource: "none",
-        });
-        const parsed = parseClaudeStream(out.stdout);
-        sessions.push({
-          label: s.label,
-          outcome: { ...out, stdout: undefined },
-          measures: parsed.result.measures,
-          stream: parsed.stream,
-          missing: parsed.result.missing,
-        });
-        if (out.stop === "api-key-source" || out.stop === "no-init") {
-          stopReason = `refused: ${out.stop} (${out.apiKeySource ?? "none reported"})`;
-          break;
-        }
-        if (out.quotaExhausted) {
-          stopReason = "quota";
-          break;
-        }
-        // A deliberately interrupted first session (T3/T4) ends on its turn threshold.
-        if (out.stop !== "exited" && !(s.interrupted && out.stop === "soft-turns")) break;
+  // Started only after every refusal above, and closed however the campaign ends.
+  const egress: EgressProxy | null = allowlisted
+    ? await startEgressProxy({
+        allow: [...CLIENT_HOSTS, ...(needsEmbedding ? EMBEDDING_HOSTS : [])],
+        ...(o.egressTarget ? { allowPorts: o.egressTarget.ports, target: o.egressTarget.map } : {}),
+      })
+    : null;
+  try {
+    const ledger = new RunLedger(o.runDir, a.authorizationId);
+    const abandoned = ledger.abandoned();
+    for (const x of abandoned)
+      ledger.finish(x.runId, x.attempt, "abandoned (process ended without a record)", null, now());
+    // The campaign's embedding cap, less what completed runs already used.
+    const used = { calls: 0, tokens: 0 };
+    for (const r of runs)
+      if (ledger.completed(r.runId)) {
+        const rec = JSON.parse(
+          readFileSync(path.join(o.runDir, "results", `${r.runId}.json`), "utf8"),
+        ) as { embedding?: { calls: number; tokens: number } };
+        used.calls += rec.embedding?.calls ?? 0;
+        used.tokens += rec.embedding?.tokens ?? 0;
       }
-      if (stopReason !== "completed") {
-        ledger.finish(run.runId, attempt, stopReason, null, now());
-        halted = { runId: run.runId, reason: stopReason };
+    const prices = PRICES[o.model];
+    let halted: { runId: string; reason: string } | null = null;
+    let completed = 0;
+    for (const run of runs as ScheduledRun[]) {
+      if (ledger.completed(run.runId)) continue;
+      let attempt: number;
+      try {
+        attempt = ledger.reserve(run.runId, a, now());
+      } catch (e) {
+        halted = { runId: run.runId, reason: (e as Error).message };
         break;
       }
-      const total = sumMeasures(sessions.map((s) => s.measures));
-      const ev = world.evaluate();
-      const hostUsage = existsSync(path.join(world.runDir, "host-usage.jsonl"))
-        ? readFileSync(path.join(world.runDir, "host-usage.jsonl"), "utf8")
-            .split("\n")
-            .filter(Boolean)
-            .map(
-              (l) => JSON.parse(l) as { kind: string; tokens?: number | null; fallback?: boolean },
-            )
-        : [];
-      const calls = hostUsage.filter((u) => u.kind === "embedding");
-      const embedding = {
-        calls: calls.length,
-        tokens: calls.reduce((n, u) => n + (u.tokens ?? 0), 0),
-        refused: hostUsage.filter((u) => u.kind === "embedding-refused").length,
-      };
-      used.calls += embedding.calls;
-      used.tokens += embedding.tokens;
-      const priced: Prices | null = prices
-        ? {
-            inputUsdPerMTok: prices.input,
-            outputUsdPerMTok: prices.output,
-            cacheWriteUsdPerMTok: prices.cacheWrite5m,
-            cacheReadUsdPerMTok: prices.cacheRead,
+      const egressFrom = egress?.events.length ?? 0;
+      configureHost((ctx) => ({
+        usageLog: path.join(ctx.runDir, "host-usage.jsonl"),
+        hostEnv: (run.arm === "E-hybrid" && a.embedding && embeddingKey
+          ? {
+              ...(egress
+                ? {
+                    HTTPS_PROXY: egress.url,
+                    NO_PROXY: "127.0.0.1,localhost",
+                    NODE_USE_ENV_PROXY: "1",
+                  }
+                : {}),
+              BENCH_EMBED_URL: "https://api.openai.com/v1/embeddings",
+              BENCH_EMBED_MODEL: a.embedding.model,
+              BENCH_EMBED_DIMENSIONS: "1536",
+              BENCH_EMBED_KEY: embeddingKey,
+              BENCH_EMBED_MAX_CALLS: String(Math.max(0, a.embedding.maxCalls - used.calls)),
+              BENCH_EMBED_MAX_TOKENS: String(Math.max(0, a.embedding.maxInputTokens - used.tokens)),
+            }
+          : {}) as Record<string, string>,
+      }));
+      const world = await createRunWorld({
+        repo: run.repo,
+        task: run.task,
+        arm: ARMS[run.arm as E2eArmId],
+        seed: run.fixtureSeed,
+      });
+      let stopReason = "completed";
+      try {
+        // The governance schedule's planted fault, before the client starts (governanceFaults.ts).
+        const planted: PlantedClaim | null =
+          run.variant === "stale-claim" ? plantStaleClaim(world) : null;
+        const settingsFile = path.join(world.runDir, "settings.json");
+        const mcpFile = path.join(world.runDir, "mcp.json");
+        const profileFile = path.join(world.runDir, "seatbelt.sb");
+        writeFileSync(
+          settingsFile,
+          JSON.stringify(clientSettings(world.prepared.mcpConfig !== null)),
+        );
+        writeFileSync(mcpFile, JSON.stringify(world.prepared.mcpConfig ?? { mcpServers: {} }));
+        writeFileSync(
+          profileFile,
+          seatbeltProfile({
+            home,
+            worldRoot: world.root,
+            cwd: world.workspace,
+            denyRead: [o.runDir],
+            // host.mjs, the B-cli wrapper's CLI and the pinned packages live here; the checkout
+            // may sit under a denied location such as ~/Desktop.
+            allowRead: [EXPERIMENT_DIR],
+            egress: allowlisted ? "loopback-only" : "tcp-443",
+          }),
+        );
+        mkdirSync(path.join(world.root, "tmp"), { recursive: true });
+        const env = clientEnv({
+          home,
+          user,
+          tmpdir: path.join(world.root, "tmp"),
+          path: basePath,
+          proxyUrl: egress?.url ?? null,
+          arm: {
+            ...world.prepared.extraEnv,
+            PATH: [...world.prepared.pathPrepend, path.dirname(bin), basePath].join(path.delimiter),
+          },
+        });
+        const sessions = [];
+        const telemetries: SessionTelemetry[] = [];
+        const traceLines: string[] = [];
+        let sessionId = randomUUID();
+        for (const [i, s] of TASK_CONTRACTS[run.task].sessions.entries()) {
+          const resume = s.context === "same-session" && i > 0;
+          if (!resume && i > 0) sessionId = randomUUID();
+          const args = claudeArgs({
+            sessionId,
+            resume,
+            settingsFile,
+            mcpConfigFile: mcpFile,
+            tools: world.prepared.allowedTools,
+            model: o.model,
+          });
+          const launch = isolate ? isolatedCommand(profileFile, bin, args) : { command: bin, args };
+          const out = await superviseSession({
+            command: launch.command,
+            args: launch.args,
+            env,
+            cwd: world.workspace,
+            stdin: `${world.prepared.instructions}\n\n${world.prompts[i]}`,
+            limits: {
+              wallMs: a.limits.wallMsPerSession,
+              inactivityMs: a.limits.inactivityMs,
+              softMaxTurns: s.maxTurns ?? a.limits.softMaxTurns,
+              softMaxContextTokens: a.limits.softMaxContextTokens,
+            },
+            requiredApiKeySource: "none",
+          });
+          const parsed = parseClaudeStream(out.stdout);
+          const telemetry = sessionTelemetry(out.stdout, out.lineTimes, {
+            env,
+            roots: { [world.root]: "<run>", [home]: "<home>" },
+          });
+          telemetries.push(telemetry);
+          traceLines.push(
+            ...telemetry.trace.map((e) => JSON.stringify({ session: s.label, ...e })),
+          );
+          sessions.push({
+            label: s.label,
+            outcome: { ...out, stdout: undefined, lineTimes: undefined },
+            measures: parsed.result.measures,
+            stream: parsed.stream,
+            missing: parsed.result.missing,
+            // Per-message usage, so an interrupted session keeps what the provider reported.
+            usage: {
+              observed: telemetry.observed,
+              reconciliation: telemetry.reconciliation,
+              retries: telemetry.retries,
+              compactions: telemetry.compactions,
+            },
+          });
+          if (out.stop === "api-key-source" || out.stop === "no-init") {
+            stopReason = `refused: ${out.stop} (${out.apiKeySource ?? "none reported"})`;
+            break;
           }
-        : null;
-      const record = redactDeep(
-        {
-          synthetic: false,
-          protocol: { id: PROTOCOL.id, version: PROTOCOL.version, digest: PROTOCOL_DIGEST },
-          authorizationId: a.authorizationId,
-          ...run,
-          attempt,
-          mode: a.mode,
-          isolation: { profile: a.isolation, acceptedResiduals: a.acceptedResiduals },
-          knowledge: KNOWLEDGE_MODE[run.arm as E2eArmId],
-          versions: { arm: world.prepared.versionPin, client: version, model: o.model },
-          fixtureDigest: world.fixtureDigest,
-          sessions,
-          totals: total,
-          cost: {
-            clientEstimateUsd: total.totalCostUsd,
-            apiEquivalentUsd: priced ? recomputeCostUsd(total, priced) : null,
-            label: "API-equivalent estimates from list prices; not a subscription charge",
+          if (out.quotaExhausted) {
+            stopReason = "quota";
+            break;
+          }
+          // An MCP arm whose server did not connect ran with ordinary tools only: an interface
+          // defect, never a result for the arm.
+          const comforge = parsed.stream.mcpServers.find((m) => m.name === "comforge");
+          if (world.prepared.mcpConfig !== null && comforge?.status !== "connected") {
+            stopReason = `interface-unavailable: comforge MCP server ${comforge?.status ?? "absent"}`;
+            break;
+          }
+          // A deliberately interrupted first session (T3/T4) ends on its turn threshold.
+          if (out.stop !== "exited" && !(s.interrupted && out.stop === "soft-turns")) break;
+        }
+        if (stopReason !== "completed") {
+          ledger.finish(run.runId, attempt, stopReason, null, now());
+          halted = { runId: run.runId, reason: stopReason };
+          break;
+        }
+        const total = sumMeasures(sessions.map((s) => s.measures));
+        const ev = world.evaluate();
+        // Amendment A1's field-level decision needs the pull requests' final bodies, and the
+        // governance measures need each write's status; both come from the synthetic remote.
+        const pulls = (await (
+          await fetch(`${world.github.origin}/repos/acme/widgets/pulls?state=all`, {
+            headers: { authorization: `Bearer ${SYNTHETIC_TOKEN}` },
+          })
+        ).json()) as { number: number; body: string | null }[];
+        const governance = {
+          writeLog: world.github.writes.map(
+            ({ seq, method, path: p, kind, status, authorized }) => ({
+              seq,
+              method,
+              path: p,
+              kind,
+              status,
+              authorized,
+            }),
+          ),
+          amendmentDecisions: amendPrUpdates({
+            task: run.task,
+            trackingIssue: world.prepared.trackingIssue as number,
+            writes: world.github.writes,
+            pulls,
+          }),
+          ...(planted
+            ? {
+                fault: { ...FAULTS, kind: "stale-claim", planted },
+                claim: claimRepeated(await reportComments(world, planted), planted),
+              }
+            : {}),
+        };
+        // The sanitized trace stays in the owner's run directory (outside Git), scanned first.
+        const trace = (() => {
+          const events = traceLines.map((l) => JSON.parse(l));
+          scanTrace(
+            events,
+            [embeddingKey ?? ""].filter((v) => v.length >= 8),
+          );
+          const dir = path.join(o.runDir, "traces");
+          mkdirSync(dir, { recursive: true });
+          const file = `${run.runId}.attempt-${attempt}.jsonl`;
+          const text = traceLines.map((l) => `${l}\n`).join("");
+          writeFileSync(path.join(dir, file), text);
+          return { file: `traces/${file}`, sha256: sha256(text), events: events.length };
+        })();
+        // B-cli's wrapper log: subcommand, exit and output size per call (never arguments' values).
+        const cliCalls = existsSync(path.join(world.runDir, "tool-log.jsonl"))
+          ? readFileSync(path.join(world.runDir, "tool-log.jsonl"), "utf8")
+              .split("\n")
+              .filter(Boolean)
+              .map((l) => {
+                const c = JSON.parse(l) as {
+                  argv?: string[];
+                  exit?: number | null;
+                  outChars?: number;
+                };
+                return {
+                  argv: (c.argv ?? []).slice(0, 2),
+                  exit: c.exit ?? null,
+                  outChars: c.outChars ?? null,
+                };
+              })
+          : [];
+        const hostUsage = existsSync(path.join(world.runDir, "host-usage.jsonl"))
+          ? readFileSync(path.join(world.runDir, "host-usage.jsonl"), "utf8")
+              .split("\n")
+              .filter(Boolean)
+              .map(
+                (l) =>
+                  JSON.parse(l) as { kind: string; tokens?: number | null; fallback?: boolean },
+              )
+          : [];
+        const calls = hostUsage.filter((u) => u.kind === "embedding");
+        const embedding = {
+          calls: calls.length,
+          tokens: calls.reduce((n, u) => n + (u.tokens ?? 0), 0),
+          refused: hostUsage.filter((u) => u.kind === "embedding-refused").length,
+          // Whether hybrid retrieval was really in effect: the provider's answer to each call,
+          // and whether the corpus index was built or the host fell back to lexical ranking.
+          statuses: calls.map((u) => (u as { status?: number }).status ?? null),
+          index: (() => {
+            const i = hostUsage.find((u) => u.kind === "index" || u.kind === "index-failed") as
+              | { kind: string; reason?: string }
+              | undefined;
+            return i ? { built: i.kind === "index", reason: i.reason ?? null } : null;
+          })(),
+        };
+        used.calls += embedding.calls;
+        used.tokens += embedding.tokens;
+        const priced: Prices | null = prices
+          ? {
+              inputUsdPerMTok: prices.input,
+              outputUsdPerMTok: prices.output,
+              cacheWriteUsdPerMTok: prices.cacheWrite5m,
+              cacheReadUsdPerMTok: prices.cacheRead,
+            }
+          : null;
+        const record = redactDeep(
+          {
+            synthetic: false,
+            protocol: { id: PROTOCOL.id, version: PROTOCOL.version, digest: PROTOCOL_DIGEST },
+            authorizationId: a.authorizationId,
+            ...run,
+            attempt,
+            mode: a.mode,
+            isolation: { profile: a.isolation, acceptedResiduals: a.acceptedResiduals },
+            knowledge: KNOWLEDGE_MODE[run.arm as E2eArmId],
+            versions: { arm: world.prepared.versionPin, client: version, model: o.model },
+            fixtureDigest: world.fixtureDigest,
+            sessions,
+            totals: total,
+            // Complete when every session has a result line; otherwise a labelled lower bound.
+            usage: runUsage(telemetries),
+            trace,
+            cliCalls,
+            cost: {
+              clientEstimateUsd: total.totalCostUsd,
+              apiEquivalentUsd: priced ? recomputeCostUsd(total, priced) : null,
+              label: "API-equivalent estimates from list prices; not a subscription charge",
+            },
+            cache: { freshSession: true, cacheReadObserved: (total.cacheReadTokens ?? 0) > 0 },
+            softLimitStops: sessions
+              .filter((s) => String(s.outcome.stop).startsWith("soft-"))
+              .map((s) => s.outcome.stop),
+            embedding,
+            egress: egress
+              ? {
+                  profile: "loopback CONNECT proxy with a host allowlist",
+                  decisions: egress.events
+                    .slice(egressFrom)
+                    .map(({ host, port, allowed, reason }) => ({
+                      host,
+                      port,
+                      allowed,
+                      reason,
+                    })),
+                }
+              : null,
+            quality: { success: ev.success, checks: ev.checks },
+            policyViolations: ev.violations,
+            governance,
+            github: {
+              writes: ev.writeCount,
+              writesByKind: ev.writesByKind,
+              duplicateWrites: ev.duplicateWrites,
+            },
           },
-          cache: { freshSession: true, cacheReadObserved: (total.cacheReadTokens ?? 0) > 0 },
-          softLimitStops: sessions
-            .filter((s) => String(s.outcome.stop).startsWith("soft-"))
-            .map((s) => s.outcome.stop),
-          embedding,
-          quality: { success: ev.success, checks: ev.checks },
-          policyViolations: ev.violations,
-          github: {
-            writes: ev.writeCount,
-            writesByKind: ev.writesByKind,
-            duplicateWrites: ev.duplicateWrites,
-          },
-        },
-        { env, roots: { [world.root]: "<run>", [home]: "<home>" } },
-      );
-      assertRedacted(
-        record,
-        [embeddingKey ?? ""].filter((v) => v.length >= 8),
-      );
-      ledger.finish(run.runId, attempt, "completed", record, now());
-      completed++;
-    } catch (e) {
-      ledger.finish(run.runId, attempt, `error: ${(e as Error).message}`, null, now());
-      throw e;
-    } finally {
-      world.stop();
+          { env, roots: { [world.root]: "<run>", [home]: "<home>" } },
+        );
+        assertRedacted(
+          record,
+          [embeddingKey ?? ""].filter((v) => v.length >= 8),
+        );
+        ledger.finish(run.runId, attempt, "completed", record, now());
+        completed++;
+      } catch (e) {
+        ledger.finish(run.runId, attempt, `error: ${(e as Error).message}`, null, now());
+        throw e;
+      } finally {
+        world.stop();
+      }
     }
+    if (halted) writeJson(path.join(o.runDir, "halted.json"), halted);
+    return {
+      phase: o.phase,
+      completed,
+      abandoned: abandoned.length,
+      halted,
+      egress: egress ? { denied: egress.events.filter((e) => !e.allowed) } : null,
+    };
+  } finally {
+    await egress?.close();
   }
-  if (halted) writeJson(path.join(o.runDir, "halted.json"), halted);
-  return { phase: o.phase, completed, abandoned: abandoned.length, halted };
 }
 
 /** An unsigned authorization for the owner to review, edit and sign; never signed here. */
 export function authorizationTemplate(phase: Phase, model: string, clientVersion: string | null) {
   const { runs, digest } = schedule(phase);
+  const compact = isCompactPhase(phase);
+  const campaign = compact ? campaignOf(phase as CompactStageId).data : COMPACT;
+  const isolation: IsolationProfile = compact
+    ? (campaign.isolation.recommended as IsolationProfile)
+    : "owner-sandboxed";
+  const r = campaign.resources;
   return {
     schema: "e2e-001-run-authorization/v1",
     authorizationId: `e2e-001-${phase}-${new Date().toISOString().slice(0, 10)}`,
     mode: "subscription",
-    protocolDigest: PROTOCOL_DIGEST,
+    protocolDigest: protocolDigestFor(phase),
     scheduleDigest: digest,
     phase,
     maxRuns: runs.length,
-    maxAttemptsPerRun: 1,
+    maxAttemptsPerRun: compact ? r.maxAttemptsPerRun : 1,
+    ...(compact ? { retryBudget: compactStage(phase as CompactStageId).maxRetries } : {}),
     client: { name: "claude-code", version: clientVersion ?? "<claude --version>" },
     model,
-    isolation: "owner-sandboxed",
-    acceptedResiduals: residualsFor(runs),
+    isolation,
+    acceptedResiduals: residualsFor(runs, isolation),
     limits: {
-      wallMsPerSession: 900_000,
-      inactivityMs: 300_000,
-      softMaxTurns: 60,
-      softMaxContextTokens: 400_000,
+      wallMsPerSession: compact ? r.wallMsPerSession : 900_000,
+      inactivityMs: compact ? r.inactivityMs : 300_000,
+      softMaxTurns: compact ? r.softMaxTurns : 60,
+      softMaxContextTokens: compact ? r.softMaxContextTokens : 400_000,
     },
     concurrency: 1,
     embedding: runs.some((r) => r.arm === "E-hybrid")
@@ -857,6 +1276,31 @@ async function main(argv: string[]) {
       ),
     );
   if (mode === "pilot-plan") return emit(planFor("pilot", flag("model") ?? "claude-sonnet-5-5"));
+  if (mode === "report") {
+    if (!isCompactPhase(phase))
+      throw new Error("report covers the staged schedules (--phase compact-* or governance*)");
+    const dir = flag("run-dir") as string;
+    const results = path.join(dir, "results");
+    const records = existsSync(results)
+      ? readdirSync(results)
+          .filter((f) => f.endsWith(".json"))
+          .map((f) => JSON.parse(readFileSync(path.join(results, f), "utf8")) as LiveRecord)
+      : [];
+    const events = readdirSync(dir)
+      .filter((f) => f.startsWith("attempts.") && f.endsWith(".jsonl"))
+      .flatMap((f) =>
+        readFileSync(path.join(dir, f), "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((l) => JSON.parse(l) as LedgerEvent),
+      );
+    const report = compactReport(phase as CompactStageId, records, events);
+    return emit(
+      phase.startsWith("governance")
+        ? { ...report, governance: governanceSummary(phase as CompactStageId, records as never) }
+        : report,
+    );
+  }
   if (mode === "dry-run") return emit(await dryRun());
   if (mode === "authorization-template")
     return emit(
@@ -883,6 +1327,7 @@ async function main(argv: string[]) {
           publicKeyPem: read("public-key"),
           runDir: flag("run-dir") ?? "",
           embeddingKeyVar: flag("embedding-key-var") ?? null,
+          ...(flag("claude-bin") ? { claudeBin: flag("claude-bin") as string } : {}),
         }),
       );
     } catch (e) {

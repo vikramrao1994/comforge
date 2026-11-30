@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "README and llms.txt: shipped features are no longer labelled unreleased, and llms.txt names the knowledge, report and consumer commands.",
+  "breaking": null,
+  "covers": []
+}

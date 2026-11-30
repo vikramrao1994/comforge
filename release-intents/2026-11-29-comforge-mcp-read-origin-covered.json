@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Checkout-bound reads (comforge_issue, comforge_prs, comforge_pr and the other evidence tools) use the trusted configuration's repository.apiOrigin instead of always api.github.com. The deliver tool's result description and llms.txt name the commit trailer, the checkout and the result's fields.",
+  "breaking": null,
+  "covers": [
+    "802cdcfc4ad359477f5f43a40ea432d150548c20"
+  ]
+}
