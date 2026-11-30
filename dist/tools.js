@@ -19,7 +19,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.7.1";
+export const SERVER_VERSION = "0.7.2";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -162,6 +162,9 @@ async function evidence(c) {
         repository: { owner: binding.owner, name: binding.name },
         transport: fetchTransport({
             token: () => token,
+            // The trusted configuration's API origin, as the CLI's reads and every write use; without
+            // it a GitHub Enterprise or proxied repository's reads would go to api.github.com.
+            apiOrigin: config.repository.apiOrigin,
             ...(c.rt?.fetchImpl ? { fetchImpl: c.rt.fetchImpl } : {}),
         }),
     });

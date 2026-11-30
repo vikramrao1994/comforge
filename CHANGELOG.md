@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- Checkout-bound reads (comforge_issue, comforge_prs, comforge_pr and the other evidence tools) use the trusted configuration's repository.apiOrigin instead of always api.github.com. The deliver tool's result description and llms.txt name the commit trailer, the checkout and the result's fields.
+
 ## 0.7.1
 
 - Depends on @comforge/cli 0.9.0, so a host that installs cli 0.9.0 (comforge consumer) next to the mcp server gets one copy of the CLI.

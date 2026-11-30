@@ -183,7 +183,9 @@ export const INPUTS = {
         repository: RepositoryId,
         initiative: InitiativeId,
         title: z.string().min(1).max(200),
-        result: z.record(z.string(), z.unknown()).describe("The completion result document"),
+        result: z
+            .record(z.string(), z.unknown())
+            .describe("The completion result: {contract: the configured completion.scheme, issueType, outcome (completed|partial|blocked|failed), execution: {runner: the configured completion.runner.id, model?}, summary, sections}"),
         closes: Positive.optional(),
         draft: z.boolean().optional(),
         withoutPullRequest: z.boolean().optional(),
