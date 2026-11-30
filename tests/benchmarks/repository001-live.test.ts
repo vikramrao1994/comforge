@@ -29,6 +29,7 @@ if (a[0] === "--version") { console.log("2.1.276 (Claude Code)"); process.exit(0
 if (a[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
 const mode = ${JSON.stringify(mode)};
 let input = ""; process.stdin.on("data", (d) => (input += d)); process.stdin.on("end", () => {
+  if (!input) { console.error("Error: Input must be provided either through stdin or as a prompt argument when using --print"); process.exit(1); }
   const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
   const mcp = a.includes("--mcp-config") && require("fs").readFileSync(a[a.indexOf("--mcp-config") + 1], "utf8").includes("comforge");
   out({ type: "system", subtype: "init", apiKeySource: mode === "apikey" ? "ANTHROPIC_API_KEY" : "none", claude_code_version: "2.1.276", permissionMode: "dontAsk", tools: a[a.indexOf("--tools") + 1].split(",").concat(mcp ? ["mcp__comforge__comforge_knowledge_search"] : []), mcp_servers: mcp ? [{ name: "comforge", status: mode === "mcpfail" ? "failed" : "connected" }] : [], skills: [], model: a[a.indexOf("--model") + 1] });

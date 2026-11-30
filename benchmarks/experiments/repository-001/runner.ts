@@ -542,6 +542,90 @@ export function authorizationTemplate(o: {
   };
 }
 
+/**
+ * The Seatbelt profile of one session. Transcripts of every other session (an author's key
+ * drafts included), other projects' Claude Code temp folders (earlier runs and arms included)
+ * and the plan's private locations stay unreadable; the session's own project and temp folder,
+ * the client's temp root and the harness stay open.
+ */
+export function sessionProfile(o: {
+  home: string;
+  root: string;
+  cwd: string;
+  out: string;
+  source: string;
+  plan: Plan;
+}): string {
+  return seatbeltProfile({
+    home: o.home,
+    worldRoot: o.root,
+    cwd: o.cwd,
+    denyRead: [
+      o.out,
+      path.resolve(o.source),
+      path.join(o.home, ".claude", "projects"),
+      path.join(o.home, ".claude", "file-history"),
+      ...o.plan.denyRead,
+    ],
+    allowRead: [
+      EXPERIMENT_DIR,
+      path.join(o.home, ".claude", "projects", claudeProjectDir(o.cwd)),
+      path.join(claudeTmp, claudeProjectDir(o.cwd)),
+    ],
+    // The client needs /tmp/claude-<uid> itself, so only the per-project folders are denied.
+    denyReadRegex: [`^${escapeRegex(claudeTmp)}/-`],
+    egress: "loopback-only",
+  });
+}
+
+/**
+ * Starts the client once under the session profile with an empty prompt: it must get past
+ * start-up and stop at the missing input, before any model call. A client that cannot start
+ * in the sandbox is found here, not by spending an authorized start.
+ */
+export function clientStartProbe(o: {
+  bin: string;
+  home: string;
+  user: string;
+  path: string;
+  out: string;
+  source: string;
+  plan: Plan;
+  isolate: boolean;
+}): { ok: boolean; detail: string } {
+  const root = mkdtempSync(path.join(tmpdir(), "repo001-startprobe-"));
+  try {
+    const cwd = path.join(root, "repo");
+    mkdirSync(cwd);
+    mkdirSync(path.join(root, "tmp"));
+    const profile = path.join(root, "seatbelt.sb");
+    writeFileSync(
+      profile,
+      sessionProfile({ home: o.home, root, cwd, out: o.out, source: o.source, plan: o.plan }),
+    );
+    const args = ["-p", "--output-format", "stream-json", "--setting-sources", "project"];
+    const launch = o.isolate ? isolatedCommand(profile, o.bin, args) : { command: o.bin, args };
+    const r = spawnSync(launch.command, launch.args, {
+      cwd,
+      input: "",
+      encoding: "utf8",
+      timeout: 30_000,
+      env: clientEnv({
+        home: o.home,
+        user: o.user,
+        tmpdir: path.join(root, "tmp"),
+        path: o.path,
+        arm: {},
+      }),
+    });
+    const err = `${r.stderr ?? ""}${r.stdout ?? ""}`.trim();
+    const ok = /input must be provided/i.test(err) && !/EPERM|operation not permitted/i.test(err);
+    return { ok, detail: err.slice(-300) || `exit ${r.status}` };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 // ───────────────────────────── init check ─────────────────────────────
 
 interface Init {
@@ -656,6 +740,10 @@ export interface LiveOptions {
   egressTarget?: { ports: number[]; map: (h: string, p: number) => { host: string; port: number } };
 }
 
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Claude Code's per-user temp root on macOS, which holds one folder per project. */
+const claudeTmp = `/private/tmp/claude-${process.getuid?.() ?? 0}`;
+
 const semver = (s: string | null) => s?.match(/\d+\.\d+\.\d+/)?.[0] ?? null;
 
 export async function live(o: LiveOptions) {
@@ -735,6 +823,21 @@ export async function live(o: LiveOptions) {
   if (plan.expect && version !== plan.expect.clientVersion)
     refuse("client-mismatch", `client ${version} is not the frozen ${plan.expect.clientVersion}`);
   const forbiddenTools = plan.arms.some((x) => MCP_ARMS.includes(x)) ? await trackerReads() : [];
+  const startProbe = clientStartProbe({
+    bin,
+    home,
+    user,
+    path: [path.dirname(bin), basePath].join(path.delimiter),
+    out: path.resolve(o.out),
+    source: o.source,
+    plan,
+    isolate,
+  });
+  if (!startProbe.ok)
+    refuse(
+      "client-start",
+      `the client does not start in the session sandbox: ${startProbe.detail}`,
+    );
 
   const egress: EgressProxy = await startEgressProxy({
     allow: [...CLIENT_HOSTS, ...(needsEmbedding ? EMBEDDING_HOSTS : [])],
@@ -891,25 +994,7 @@ export async function live(o: LiveOptions) {
         writeFileSync(mcpFile, JSON.stringify(arm.mcpConfig));
         writeFileSync(
           profileFile,
-          seatbeltProfile({
-            home,
-            worldRoot: root,
-            cwd: repo.dir,
-            // Transcripts of every other session (an author's key drafts included) and the
-            // plan's private locations stay unreadable; the session's own project stays open.
-            denyRead: [
-              out,
-              path.resolve(o.source),
-              path.join(home, ".claude", "projects"),
-              path.join(home, ".claude", "file-history"),
-              ...plan.denyRead,
-            ],
-            allowRead: [
-              EXPERIMENT_DIR,
-              path.join(home, ".claude", "projects", claudeProjectDir(repo.dir)),
-            ],
-            egress: "loopback-only",
-          }),
+          sessionProfile({ home, root, cwd: repo.dir, out, source: o.source, plan }),
         );
         mkdirSync(path.join(root, "tmp"), { recursive: true });
         const env = clientEnv({

@@ -281,6 +281,11 @@ export function seatbeltProfile(o: {
   denyRead?: string[];
   /** Read-only trees the session needs even under a denied location (the experiment's own install). */
   allowRead?: string[];
+  /**
+   * Regular expressions (Seatbelt regex syntax) of further paths no session may read, for
+   * locations whose names are not known in advance. `allowRead` still wins over them.
+   */
+  denyReadRegex?: string[];
   egress?: "tcp-443" | "loopback-only";
 }): string {
   const c = (p: string) => path.join(o.home, ".claude", p);
@@ -306,6 +311,11 @@ export function seatbeltProfile(o: {
     "(version 1)",
     "(allow default)",
     `(deny file-read* ${denyRead.map((p) => `(subpath ${q(p)})`).join(" ")})`,
+    ...(o.denyReadRegex?.length
+      ? [
+          `(deny file-read* ${o.denyReadRegex.map((r) => `(regex ${JSON.stringify(r)})`).join(" ")})`,
+        ]
+      : []),
     `(deny process-exec ${["/bin/launchctl", "/usr/bin/open", "/usr/bin/osascript", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/login", "/usr/bin/ssh", "/usr/bin/scp"].map((p) => `(literal ${JSON.stringify(p)})`).join(" ")})`,
     "(deny network-outbound)",
     ...((o.egress ?? "tcp-443") === "tcp-443"

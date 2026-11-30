@@ -190,6 +190,12 @@
       "rule": "local-path",
       "contains": "C:\\\\Users\\\\",
       "reason": "the redactor's own home-directory pattern"
+    },
+    {
+      "path": "benchmarks/experiments/repository-001/runner.ts",
+      "rule": "machine-path",
+      "contains": "const claudeTmp = `/private/tmp/claude-${process.getuid",
+      "reason": "Claude Code's documented per-user temp root, named so the session sandbox can deny other projects' temp folders; no personal path"
     }
   ]
 }

@@ -50,7 +50,7 @@ const writePlan = (name: string, plan: unknown) => {
 };
 
 /** Reports, like the real client, the tools it was given and the project skills it found. */
-function fakeClient(mode: "ok" | "leak" = "ok"): string {
+function fakeClient(mode: "ok" | "leak" | "nostart" = "ok"): string {
   const dir = mkdtempSync(path.join(scratch, "fake-"));
   const file = path.join(dir, "claude");
   writeFileSync(
@@ -60,7 +60,9 @@ const fs = require("fs"), p = require("path");
 const a = process.argv.slice(2);
 if (a[0] === "--version") { console.log("2.1.276 (Claude Code)"); process.exit(0); }
 if (a[0] === "auth") { console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" })); process.exit(0); }
+if (${JSON.stringify(mode)} === "nostart") { console.error("EPERM: operation not permitted, open '/tmp/claude-501'"); process.exit(1); }
 let input = ""; process.stdin.on("data", (d) => (input += d)); process.stdin.on("end", () => {
+  if (!input) { console.error("Error: Input must be provided either through stdin or as a prompt argument when using --print"); process.exit(1); }
   const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
   const skillsDir = p.join(process.cwd(), ".claude", "skills");
   const skills = (fs.existsSync(skillsDir) ? fs.readdirSync(skillsDir) : []).concat(${JSON.stringify(mode)} === "leak" ? ["comforge-history"] : []);
@@ -304,6 +306,14 @@ describe.skipIf(installProblems().length > 0)("repository-001 guided arm", () =>
     const err = await runLive(writePlan("frozen-live.json", frozen), out).catch((e) => e);
     expect((err as { code?: string }).code).toBe("preflight");
     expect(existsSync(path.join(out, "answers"))).toBe(false);
+  }, 180_000);
+
+  test("a client that cannot start in the sandbox is refused before any start is recorded", async () => {
+    const out = path.join(scratch, "private-nostart");
+    const err = await runLive(writePlan("nostart.json", basePlan()), out, fakeClient("nostart")).catch((e) => e);
+    expect((err as { code?: string }).code).toBe("client-start");
+    const ledger = readdirSync(out).filter((f) => f.startsWith("attempts."));
+    expect(ledger.length === 0 || readFileSync(path.join(out, ledger[0] as string), "utf8").trim() === "").toBe(true);
   }, 180_000);
 
   test("a comparative stage refuses an unfrozen plan", async () => {
