@@ -74,6 +74,10 @@ export const ARM_ENV_NAMES = [
   "ACME_TOKEN",
   "BENCH_TOOL_LOG",
   "COMFORGE_CLI_JS",
+  // Not credentials: they make git skip the global and system config the Seatbelt profile
+  // denies reads of (repository-001 sessions run git on real history).
+  "GIT_CONFIG_GLOBAL",
+  "GIT_CONFIG_NOSYSTEM",
 ] as const;
 
 export function clientEnv(o: {
@@ -192,7 +196,13 @@ export function clientSettings(allowMcp: boolean): Record<string, unknown> {
 }
 
 /** Claude Code's per-project state directory name for a working directory. */
-export const claudeProjectDir = (cwd: string) => path.resolve(cwd).replace(/[/.]/g, "-");
+export const claudeProjectDir = (cwd: string) => {
+  // Claude Code names the directory after the resolved path: a run under /var/folders (a
+  // symlink to /private/var/folders on macOS) writes to the /private one, and the profile
+  // must allow exactly that one, or the session cannot compact its context.
+  const abs = path.resolve(cwd);
+  return (existsSync(abs) ? realpathSync(abs) : abs).replace(/[/.]/g, "-");
+};
 
 /** Locations no session may read, whatever the arm. */
 export function sensitiveReadPaths(home: string): string[] {
