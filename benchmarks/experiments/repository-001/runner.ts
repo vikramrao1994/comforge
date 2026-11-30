@@ -278,7 +278,7 @@ export async function preflight(o: { planFile: string; source: string; out?: str
 }
 
 /** One vector snapshot per prepared tree: the task's commit and its hidden paths decide it. */
-const vectorKey = (plan: Plan, task: Task) =>
+export const vectorKey = (plan: Plan, task: Task) =>
   `${(task.commit ?? plan.commit).slice(0, 12)}${task.review ? `-review-${task.review.base.slice(0, 12)}` : ""}`;
 
 const summary = (r: PreparedRepository) => ({
@@ -542,11 +542,7 @@ export async function live(o: LiveOptions) {
           usageLog: path.join(root, "host-usage.jsonl"),
           toolLog,
           vectorSnapshot:
-            run.arm === "D"
-              ? (snapshots.get(
-                  run.task.review ? `review-${run.task.review.base.slice(0, 12)}` : "main",
-                ) ?? null)
-              : null,
+            run.arm === "D" ? (snapshots.get(vectorKey(plan, run.task)) ?? null) : null,
         });
         let index: unknown = null;
         if (run.arm === "C" || run.arm === "D")

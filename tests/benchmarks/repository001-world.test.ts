@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PlanSchema, stageRuns } from "../../benchmarks/experiments/repository-001/plan.ts";
-import { privateDir, promptFor } from "../../benchmarks/experiments/repository-001/runner.ts";
+import { privateDir, promptFor, vectorKey } from "../../benchmarks/experiments/repository-001/runner.ts";
 import { git, type Preparation, prepareRepository, verifyBoundary } from "../../benchmarks/experiments/repository-001/world.ts";
 
 // A synthetic source repository with history before and after the frozen commit, a review
@@ -139,6 +139,18 @@ describe("the plan and the private output directory", () => {
     expect(text.endsWith(p.answerFormat)).toBe(true);
     // Vanilla gets no interface note and nothing that names a tool.
     expect(promptFor(p, p.tasks[0] as never, "", null).toLowerCase()).not.toContain("comforge");
+  });
+
+  test("one vector snapshot key per prepared tree, the same where it is built and where arm D reads it", () => {
+    const p = PlanSchema.parse(plan);
+    const t = p.tasks[0] as (typeof p.tasks)[number];
+    expect(vectorKey(p, t)).toBe(p.commit.slice(0, 12));
+    const review = { ...t, commit: "c".repeat(40), review: { base: "b".repeat(40), hide: ["x.md"] } };
+    expect(vectorKey(p, review)).toBe(`${"c".repeat(12)}-review-${"b".repeat(12)}`);
+    // The runner builds and looks up through this one function only.
+    const source = require("node:fs").readFileSync(require.resolve("../../benchmarks/experiments/repository-001/runner.ts"), "utf8");
+    expect(source.match(/snapshots\.(get|set)\(/g)?.length).toBe(2);
+    expect(source).toContain("snapshots.get(vectorKey(plan, run.task))");
   });
 
   test("private outputs are created 0700 and refused inside a repository", () => {
