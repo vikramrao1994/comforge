@@ -393,7 +393,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `completionLinkBlock` | function | The completion-link block of a body, or null. |
 | `completionProtocol` | function | — |
 | `configJsonSchema` | function | The JSON Schema of the configuration, for editors and agents (`comforge schema config`). |
-| `context` | function | — |
+| `context` | function | Synchronous, as it has been since 0.1.0 (embedders call it directly). |
 | `createLifecycleServices` | function | — |
 | `createRemoteGovernance` | function | — |
 | `currentResults` | function | The current completion result per ticket on one issue: the newest verified record by a repository owner, member or collaborator. |
@@ -423,6 +423,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `revise` | function | — |
 | `routeTask` | function | The category for `task`: the one with the most matching triggers (a trigger matches as a whole phrase), ties broken by the longer matched text. |
 | `runCommand` | function | — |
+| `sessionAvailability` | function | What a task's recommendation can rely on in this session, from cheap local checks only: a direct state lookup for the tickets the task names, whether the con… |
 | `spawnRun` | function | — |
 | `specificationProtocol` | function | The @comforge/core specification and completion protocols, bound to the identity in the trusted configuration. |
 | `stableJson` | function | Deterministic JSON: object keys sorted at every level, two-space indentation, a final newline. |
