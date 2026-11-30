@@ -315,15 +315,17 @@ export async function sessionAvailability(
   return { ...out, ...known };
 }
 
-export async function context(
+/**
+ * Synchronous, as it has been since 0.1.0 (embedders call it directly). The availability a
+ * task's recommendation uses is passed in; `sessionAvailability` computes it beforehand.
+ */
+export function context(
   rt: Runtime,
   options: { task?: string; check?: boolean; availability?: Availability },
-): Promise<CommandResult> {
+): CommandResult {
   const repo = locateRepository(rt);
   const config = readWorkingConfig(repo.root);
-  const availability = options.task
-    ? await sessionAvailability(rt, repo.root, repo.commonDir, options.task, options.availability)
-    : {};
+  const availability = options.availability ?? {};
   if (!config.context) {
     // Without a manifest a task still gets its intent: the generic classes need no configuration.
     if (options.task && !options.check)

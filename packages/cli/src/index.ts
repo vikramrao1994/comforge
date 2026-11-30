@@ -3,7 +3,14 @@
  * injectable runtime (working directory, environment, clock, fetch, child processes).
  */
 export { main, parseArgs, renderHuman, runCommand } from "./cli.ts";
-export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.ts";
+export {
+  COMMANDS,
+  capabilities,
+  context,
+  doctor,
+  PACKAGE_VERSION,
+  sessionAvailability,
+} from "./commands/agent.ts";
 export {
   assertCompletionLinkUnambiguous,
   complete,
@@ -61,6 +68,7 @@ export {
 export { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
 export { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
 export {
+  type Availability,
   classifyIntent,
   DEFAULT_INTENTS,
   INTENT_SCHEMA,

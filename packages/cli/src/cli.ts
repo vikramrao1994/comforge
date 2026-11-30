@@ -3,7 +3,14 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_CLIENTS, type AgentClient, agentInstall } from "./agentAssets.ts";
-import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.ts";
+import {
+  COMMANDS,
+  capabilities,
+  context,
+  doctor,
+  PACKAGE_VERSION,
+  sessionAvailability,
+} from "./commands/agent.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
@@ -253,7 +260,15 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (str(p, "--initiative") !== undefined) break;
       if (str(p, "--expand") !== undefined || str(p, "--known") !== undefined)
         fail("usage", "--expand and --known belong to context --initiative");
-      return context(rt, { task: str(p, "--task") });
+      {
+        const task = str(p, "--task");
+        if (!task) return context(rt, {});
+        const repo = locateRepository(rt);
+        return context(rt, {
+          task,
+          availability: await sessionAvailability(rt, repo.root, repo.commonDir, task),
+        });
+      }
     case "consumer": {
       const action = p.positional[0];
       if (!(CONSUMER_ACTIONS as readonly string[]).includes(action ?? ""))

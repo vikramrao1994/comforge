@@ -8,6 +8,8 @@
  * pass `authorized`, a path, a URL or a credential through.
  */
 import { createHash } from "node:crypto";
+import path from "node:path";
+import * as cli from "@comforge/cli";
 import {
   artifactReadable,
   PACKAGE_VERSION as CLI_VERSION,
@@ -70,6 +72,19 @@ import {
   ToolRefusal,
   type ToolSuccess,
 } from "./results.ts";
+
+/**
+ * The CLI's availability helper (0.11.0+), read off the package so this server still builds and
+ * runs against a CLI that predates it; without it, routing treats every need as unknown.
+ */
+const availabilityOf = (cli as { sessionAvailability?: SessionAvailability }).sessionAvailability;
+type SessionAvailability = (
+  rt: Runtime,
+  root: string,
+  commonDir: string,
+  task: string,
+  known?: Record<string, boolean>,
+) => Promise<Record<string, boolean>>;
 
 export const SERVER_NAME = "comforge-mcp";
 /**
@@ -594,15 +609,20 @@ export const HANDLERS: {
       // The server knows its own listing: knowledge and the GitHub reads it does not serve are
       // unavailable to this session, whatever the checkout would allow.
       const listed = c.server.tools;
-      const r = await cliContext(
+      const repo = (c.binding as RepositoryBinding).root;
+      const commonDir = (c.binding as RepositoryBinding).commonDir ?? path.join(repo, ".git");
+      const r = cliContext(
         rt,
         input.task
           ? {
               task: input.task,
-              availability: {
-                ...(listed.includes("comforge_knowledge_search") ? {} : { knowledge: false }),
-                ...(listed.includes("comforge_issue") ? {} : { tracker: false }),
-              },
+              availability:
+                typeof availabilityOf === "function"
+                  ? await availabilityOf(rt, repo, commonDir, input.task, {
+                      ...(listed.includes("comforge_knowledge_search") ? {} : { knowledge: false }),
+                      ...(listed.includes("comforge_issue") ? {} : { tracker: false }),
+                    })
+                  : {},
             }
           : {},
       );
