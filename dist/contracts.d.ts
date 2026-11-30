@@ -306,6 +306,8 @@ export declare const TOOLSETS: {
 };
 export type Toolset = keyof typeof TOOLSETS;
 export declare const TOOLSET_NAMES: Toolset[];
+/** The GitHub reads: unlisted when the host reports no reachable tracker (no credential, offline). */
+export declare const TRACKER_READS: readonly ToolName[];
 /** The knowledge reads: listed only where the host supplies a knowledge source. */
 export declare const KNOWLEDGE_TOOLS: readonly ToolName[];
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */

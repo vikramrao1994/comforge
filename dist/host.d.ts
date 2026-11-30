@@ -31,6 +31,13 @@ export interface AuditEvent {
     code: string | null;
     durationMs: number;
     transport: "stdio" | "http";
+    /** 0.9.0: the server's tool set, or null when it lists every permitted tool. */
+    toolset: string | null;
+    /**
+     * 0.9.0: for comforge_context with a task, the intent class it routed to ("ambiguous" or
+     * "unclassified" when none); null for every other call. Never the task text.
+     */
+    route: string | null;
 }
 export interface HostServices {
     /** The runtime for read-only work and, on stdio, for repository commands. */

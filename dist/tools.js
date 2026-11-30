@@ -8,6 +8,8 @@
  * pass `authorized`, a path, a URL or a credential through.
  */
 import { createHash } from "node:crypto";
+import path from "node:path";
+import * as cli from "@comforge/cli";
 import { artifactReadable, PACKAGE_VERSION as CLI_VERSION, capabilities as cliCapabilities, context as cliContext, createLifecycleServices, createRemoteGovernance, reviewProtocol, specificationProtocol, toServiceError, } from "@comforge/cli";
 import { GitHubAdapterError, readSpecificationIssue, } from "@comforge/github";
 import { CAPABILITIES_SCHEMA, DETAIL_PROFILES, KNOWLEDGE_TOOLS, LIMITS, TOOLS, } from "./contracts.js";
@@ -15,12 +17,17 @@ import { withGrantFile } from "./grants.js";
 import { checkSnapshot, repositoryOf, trustedConfig, } from "./host.js";
 import { createEngineeringHost, fetchTransport } from "./hostServices.js";
 import { bound, excerpt, fromServiceError, incompleteDelivery, MCP_CODES, paginate, success, ToolRefusal, } from "./results.js";
+/**
+ * The CLI's availability helper (0.11.0+), read off the package so this server still builds and
+ * runs against a CLI that predates it; without it, routing treats every need as unknown.
+ */
+const availabilityOf = cli.sessionAvailability;
 export const SERVER_NAME = "comforge-mcp";
 /**
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.8.0";
+export const SERVER_VERSION = "0.9.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -340,6 +347,16 @@ export const HANDLERS = {
                     },
                 }
                 : {}),
+            ...(c.server.trackerReads
+                ? {
+                    trackerReads: {
+                        available: false,
+                        omitted: c.server.trackerReads.omitted,
+                        reason: c.server.trackerReads.reason,
+                        instead: "git log, git show and the repository's files hold the history locally",
+                    },
+                }
+                : {}),
             execution: c.server.executionAvailable
                 ? { available: true, isolation: c.server.isolation ?? "local process (stdio)" }
                 : { available: false, reason: "no host-provided isolation on this transport" },
@@ -388,7 +405,22 @@ export const HANDLERS = {
         }
         const rt = { ...c.rt, cwd: c.binding.root };
         try {
-            const r = cliContext(rt, input.task ? { task: input.task } : {});
+            // The server knows its own listing: knowledge and the GitHub reads it does not serve are
+            // unavailable to this session, whatever the checkout would allow.
+            const listed = c.server.tools;
+            const repo = c.binding.root;
+            const commonDir = c.binding.commonDir ?? path.join(repo, ".git");
+            const r = cliContext(rt, input.task
+                ? {
+                    task: input.task,
+                    availability: typeof availabilityOf === "function"
+                        ? await availabilityOf(rt, repo, commonDir, input.task, {
+                            ...(listed.includes("comforge_knowledge_search") ? {} : { knowledge: false }),
+                            ...(listed.includes("comforge_issue") ? {} : { tracker: false }),
+                        })
+                        : {},
+                }
+                : {});
             const result = bound(r.result, 12_000);
             return success("comforge_context", r.exit && r.exit !== 0
                 ? `manifest has ${(r.result.issues ?? []).length} issues`

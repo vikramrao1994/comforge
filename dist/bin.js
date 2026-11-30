@@ -2,7 +2,7 @@
 /**
  * `comforge-mcp`: a local stdio server over one or more repositories.
  *
- *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME]
+ *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME] [--offline]
  *
  * `--toolset` lists one task kind's tools only; it narrows the profiles' tools, never widens.
  * Defaults: the current directory's repository and the read-only profile. The operator
@@ -20,7 +20,7 @@ import { PROFILES, TOOLSET_NAMES } from "./contracts.js";
 import { createCheckoutKnowledge } from "./knowledge.js";
 import { serveStdio } from "./stdio.js";
 function usage(message) {
-    process.stderr.write(`comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}]\n`);
+    process.stderr.write(`comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline]\n`);
     process.exit(2);
 }
 const argv = process.argv.slice(2);
@@ -29,7 +29,11 @@ if (argv.includes("--help"))
 const compactDiscovery = argv.includes("--compact-discovery");
 const summaryText = argv.includes("--summary-text");
 const noKnowledge = argv.includes("--no-knowledge");
-const args = argv.filter((a) => a !== "--compact-discovery" && a !== "--summary-text" && a !== "--no-knowledge");
+const offline = argv.includes("--offline");
+const args = argv.filter((a) => a !== "--compact-discovery" &&
+    a !== "--summary-text" &&
+    a !== "--no-knowledge" &&
+    a !== "--offline");
 const dirs = [];
 const profiles = [];
 let toolset;
@@ -78,6 +82,31 @@ const bindings = (dirs.length > 0 ? dirs : [process.cwd()]).map((dir) => {
     return { id, root, commonDir, owner: config.repository.owner, name: config.repository.name };
 });
 const runtime = (b) => ({ ...base, cwd: b.root });
+/**
+ * Whether GitHub reads can work: --offline says no; otherwise every repository's configured
+ * credential must resolve. Checked once at launch, locally: an environment variable is set, or
+ * `gh auth token` succeeds. Nothing is read from the network and no token is kept.
+ */
+function trackerReads() {
+    if (offline)
+        return { available: false, reason: "the server was started with --offline" };
+    for (const dir of bindings.map((b) => b.root)) {
+        const shown = base.run("git", ["show", "refs/remotes/origin/HEAD:comforge.config.json"], {
+            cwd: dir,
+        });
+        const text = shown.status === 0
+            ? shown.stdout
+            : base.run("git", ["show", "refs/remotes/origin/main:comforge.config.json"], { cwd: dir })
+                .stdout;
+        const source = parseConfig(text, "comforge.config.json").security.credentials;
+        const ok = source.source === "env"
+            ? Boolean(base.env[source.variable])
+            : base.run("gh", ["auth", "token"], { cwd: dir, timeoutMs: 15_000 }).status === 0;
+        if (!ok)
+            return { available: false, reason: "no GitHub credential resolves for this repository" };
+    }
+    return { available: true };
+}
 const knowledge = noKnowledge
     ? null
     : await createCheckoutKnowledge({ repositories: bindings, runtime });
@@ -93,4 +122,5 @@ await serveStdio({
     ...(compactDiscovery ? { compactDiscovery: true } : {}),
     ...(summaryText ? { textContent: "summary" } : {}),
     ...(toolset ? { toolset } : {}),
+    trackerReads: trackerReads(),
 });

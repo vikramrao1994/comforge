@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Initialization instructions carry the intent map of the listed tools and when not to use them; key descriptions lead with when to use the tool. GitHub reads are unlisted when no credential resolves or with --offline (trackerReads). Audit events add toolset and route.
+- comforge_context with task passes the server's own listing to the routing, so a session is not sent to knowledge or GitHub reads the server does not serve.
+- comforge_context with task computes availability through the CLI's sessionAvailability when the installed CLI provides it, and otherwise routes with every need unknown.
+- Depends on @comforge/cli 0.11.0, whose sessionAvailability() and intent routing comforge_context's task recommendation needs.
+
 ## 0.8.0
 
 - comforge_context takes initiative for the resume brief (needs a CLI with brief()); the brief and comforge_knowledge_get accept known and return a digest; a toolset option and --toolset list one task kind's tools, narrowing the profiles' tools only.

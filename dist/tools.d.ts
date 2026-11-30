@@ -8,7 +8,7 @@ export declare const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export declare const SERVER_VERSION = "0.8.0";
+export declare const SERVER_VERSION = "0.9.0";
 export interface CallContext {
     principal: Principal;
     binding: RepositoryBinding | null;
@@ -38,6 +38,11 @@ export interface CallContext {
         toolset?: {
             name: string;
             omitted: readonly ToolName[];
+        };
+        /** 0.9.0: GitHub reads left unlisted because the host reports no reachable tracker. */
+        trackerReads?: {
+            omitted: readonly ToolName[];
+            reason: string;
         };
     };
 }
