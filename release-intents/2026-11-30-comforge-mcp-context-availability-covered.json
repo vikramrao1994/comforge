@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "comforge_context with task computes availability through the CLI's sessionAvailability when the installed CLI provides it, and otherwise routes with every need unknown.",
+  "breaking": null,
+  "covers": [
+    "4708dad6bb783b3c1adbc6bbbc929ffcb441e644"
+  ]
+}
