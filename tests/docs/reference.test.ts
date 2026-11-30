@@ -29,7 +29,7 @@ describe("contracts", () => {
     const start = cli.commands.find((c) => c.name === "start");
     expect(start?.flags).toContain("--reopen");
     expect(start?.usageOmits).toEqual(["--reopen"]);
-    expect(cli.globalFlags).toEqual(["--compact", "--cwd", "--help", "--json", "--summary", "--version"]);
+    expect(cli.globalFlags).toEqual(["--agent", "--compact", "--cwd", "--help", "--json", "--summary", "--version"]);
   });
   test("MCP tools, profiles and launch flags are read from the server's own sources", async () => {
     const mcp = await mcpContracts();
