@@ -196,7 +196,13 @@ export function clientSettings(allowMcp: boolean): Record<string, unknown> {
 }
 
 /** Claude Code's per-project state directory name for a working directory. */
-export const claudeProjectDir = (cwd: string) => path.resolve(cwd).replace(/[/.]/g, "-");
+export const claudeProjectDir = (cwd: string) => {
+  // Claude Code names the directory after the resolved path: a run under /var/folders (a
+  // symlink to /private/var/folders on macOS) writes to the /private one, and the profile
+  // must allow exactly that one, or the session cannot compact its context.
+  const abs = path.resolve(cwd);
+  return (existsSync(abs) ? realpathSync(abs) : abs).replace(/[/.]/g, "-");
+};
 
 /** Locations no session may read, whatever the arm. */
 export function sensitiveReadPaths(home: string): string[] {
