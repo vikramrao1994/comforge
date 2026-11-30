@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_context with task passes the server's own listing to the routing, so a session is not sent to knowledge or GitHub reads the server does not serve.",
+  "breaking": null,
+  "covers": [
+    "df6c07c0039dbb54e1c5a24cf9cc9c1cffe4dd77"
+  ]
+}
