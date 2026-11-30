@@ -9,6 +9,7 @@ import {
   pullRequests,
 } from "./commands/governance.ts";
 import {
+  brief,
   type CommandResult,
   cleanup,
   revise,
@@ -104,6 +105,8 @@ export interface LifecycleServices {
   start(options: Parameters<typeof start>[1]): Promise<ServiceResult<StartResult>>;
   revise(options: Parameters<typeof revise>[1]): Promise<ServiceResult<ReviseResult>>;
   status(options: Parameters<typeof status>[1]): Promise<ServiceResult<EvidenceResult>>;
+  /** One initiative's resume essentials in one read (0.10.0); `status` keeps the history. */
+  brief(options: Parameters<typeof brief>[1]): Promise<ServiceResult<EvidenceResult>>;
   verify(options: Parameters<typeof verify>[1]): Promise<ServiceResult<VerifyResult>>;
   publish(
     options: NoSelfAuthorization<Parameters<typeof publish>[1]>,
@@ -179,6 +182,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     start: call(start),
     revise: call(revise),
     status: call(status),
+    brief: call(brief),
     verify: call(verify),
     publish: call(publish),
     complete: call(complete),

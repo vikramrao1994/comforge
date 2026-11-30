@@ -1,0 +1,1124 @@
+{
+  "schema": "comforge-efficiency-comparison/v1",
+  "baseline": {
+    "cli": "0.9.0",
+    "mcp": "0.7.1",
+    "source": {
+      "packages/cli/src": "6edc538bd17570569afe10aa1e4560f1421474f6522178413ed72cf3fe16f7b0",
+      "packages/mcp/src": "fb73bc291308512124c0b405501d2ddb8c272470cdf40f41927af45e52a1c1a9"
+    },
+    "supports": {
+      "brief": false,
+      "knownDigest": false,
+      "toolsets": []
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 5965,
+      "packages/cli/llms.txt": 5820
+    }
+  },
+  "candidate": {
+    "cli": "0.9.0",
+    "mcp": "0.7.2",
+    "source": {
+      "packages/cli/src": "8e7dbef8b0d4b211bb88c6450900cdeaefdaf935107872584737add992611b3e",
+      "packages/mcp/src": "cc30b0046e9f8f6696d602b0a17a767128f43bdb73e9bc4ff5589b2056808825"
+    },
+    "supports": {
+      "brief": true,
+      "knownDigest": true,
+      "toolsets": [
+        "knowledge",
+        "investigation",
+        "review",
+        "execution",
+        "maintenance"
+      ]
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 6695,
+      "packages/cli/llms.txt": 6619
+    }
+  },
+  "measureScript": "1f27ce205a47b05335d0f24fcfc4870bf36fe469a5554ba1fae80bdb3d3d3505",
+  "labels": {
+    "scope": "single components on scripted offline workloads; not an agent, a session or an end-to-end saving",
+    "chars": "exact characters of what the tool returns",
+    "tokens": "no tokenizer ran; no token count is reported here",
+    "calls": "the fewest calls by each tree's own route to the same end state"
+  },
+  "discovery": [
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": null,
+      "tools": {
+        "baseline": 13,
+        "candidate": 13
+      },
+      "chars": {
+        "baseline": 19773,
+        "candidate": 20254
+      },
+      "reductionPercent": -2.4
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": "knowledge",
+      "tools": {
+        "baseline": 13,
+        "candidate": 4
+      },
+      "chars": {
+        "baseline": 19773,
+        "candidate": 6442
+      },
+      "reductionPercent": 67.4
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": "investigation",
+      "tools": {
+        "baseline": 13,
+        "candidate": 12
+      },
+      "chars": {
+        "baseline": 19773,
+        "candidate": 19163
+      },
+      "reductionPercent": 3.1
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": "review",
+      "tools": {
+        "baseline": 13,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 19773,
+        "candidate": 13012
+      },
+      "reductionPercent": 34.2
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": "execution",
+      "tools": {
+        "baseline": 13,
+        "candidate": 3
+      },
+      "chars": {
+        "baseline": 19773,
+        "candidate": 4269
+      },
+      "reductionPercent": 78.4
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": "maintenance",
+      "tools": {
+        "baseline": 13,
+        "candidate": 6
+      },
+      "chars": {
+        "baseline": 19773,
+        "candidate": 8744
+      },
+      "reductionPercent": 55.8
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": null,
+      "tools": {
+        "baseline": 13,
+        "candidate": 13
+      },
+      "chars": {
+        "baseline": 11726,
+        "candidate": 12207
+      },
+      "reductionPercent": -4.1
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": "knowledge",
+      "tools": {
+        "baseline": 13,
+        "candidate": 4
+      },
+      "chars": {
+        "baseline": 11726,
+        "candidate": 4445
+      },
+      "reductionPercent": 62.1
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": "investigation",
+      "tools": {
+        "baseline": 13,
+        "candidate": 12
+      },
+      "chars": {
+        "baseline": 11726,
+        "candidate": 11617
+      },
+      "reductionPercent": 0.9
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": "review",
+      "tools": {
+        "baseline": 13,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 11726,
+        "candidate": 8129
+      },
+      "reductionPercent": 30.7
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": "execution",
+      "tools": {
+        "baseline": 13,
+        "candidate": 3
+      },
+      "chars": {
+        "baseline": 11726,
+        "candidate": 2557
+      },
+      "reductionPercent": 78.2
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": "maintenance",
+      "tools": {
+        "baseline": 13,
+        "candidate": 6
+      },
+      "chars": {
+        "baseline": 11726,
+        "candidate": 4864
+      },
+      "reductionPercent": 58.5
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": null,
+      "tools": {
+        "baseline": 14,
+        "candidate": 14
+      },
+      "chars": {
+        "baseline": 21457,
+        "candidate": 21938
+      },
+      "reductionPercent": -2.2
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": "knowledge",
+      "tools": {
+        "baseline": 14,
+        "candidate": 4
+      },
+      "chars": {
+        "baseline": 21457,
+        "candidate": 6442
+      },
+      "reductionPercent": 70
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": "investigation",
+      "tools": {
+        "baseline": 14,
+        "candidate": 12
+      },
+      "chars": {
+        "baseline": 21457,
+        "candidate": 19163
+      },
+      "reductionPercent": 10.7
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": "review",
+      "tools": {
+        "baseline": 14,
+        "candidate": 9
+      },
+      "chars": {
+        "baseline": 21457,
+        "candidate": 14696
+      },
+      "reductionPercent": 31.5
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": "execution",
+      "tools": {
+        "baseline": 14,
+        "candidate": 3
+      },
+      "chars": {
+        "baseline": 21457,
+        "candidate": 4269
+      },
+      "reductionPercent": 80.1
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": "maintenance",
+      "tools": {
+        "baseline": 14,
+        "candidate": 6
+      },
+      "chars": {
+        "baseline": 21457,
+        "candidate": 8744
+      },
+      "reductionPercent": 59.2
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": null,
+      "tools": {
+        "baseline": 14,
+        "candidate": 14
+      },
+      "chars": {
+        "baseline": 12911,
+        "candidate": 13392
+      },
+      "reductionPercent": -3.7
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": "knowledge",
+      "tools": {
+        "baseline": 14,
+        "candidate": 4
+      },
+      "chars": {
+        "baseline": 12911,
+        "candidate": 4445
+      },
+      "reductionPercent": 65.6
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": "investigation",
+      "tools": {
+        "baseline": 14,
+        "candidate": 12
+      },
+      "chars": {
+        "baseline": 12911,
+        "candidate": 11617
+      },
+      "reductionPercent": 10
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": "review",
+      "tools": {
+        "baseline": 14,
+        "candidate": 9
+      },
+      "chars": {
+        "baseline": 12911,
+        "candidate": 9314
+      },
+      "reductionPercent": 27.9
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": "execution",
+      "tools": {
+        "baseline": 14,
+        "candidate": 3
+      },
+      "chars": {
+        "baseline": 12911,
+        "candidate": 2557
+      },
+      "reductionPercent": 80.2
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": "maintenance",
+      "tools": {
+        "baseline": 14,
+        "candidate": 6
+      },
+      "chars": {
+        "baseline": 12911,
+        "candidate": 4864
+      },
+      "reductionPercent": 62.3
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": null,
+      "tools": {
+        "baseline": 21,
+        "candidate": 21
+      },
+      "chars": {
+        "baseline": 33343,
+        "candidate": 33824
+      },
+      "reductionPercent": -1.4
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": "knowledge",
+      "tools": {
+        "baseline": 21,
+        "candidate": 4
+      },
+      "chars": {
+        "baseline": 33343,
+        "candidate": 6442
+      },
+      "reductionPercent": 80.7
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": "investigation",
+      "tools": {
+        "baseline": 21,
+        "candidate": 12
+      },
+      "chars": {
+        "baseline": 33343,
+        "candidate": 19163
+      },
+      "reductionPercent": 42.5
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": "review",
+      "tools": {
+        "baseline": 21,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 33343,
+        "candidate": 13012
+      },
+      "reductionPercent": 61
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": "execution",
+      "tools": {
+        "baseline": 21,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 33343,
+        "candidate": 12113
+      },
+      "reductionPercent": 63.7
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": "maintenance",
+      "tools": {
+        "baseline": 21,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 33343,
+        "candidate": 12084
+      },
+      "reductionPercent": 63.8
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": null,
+      "tools": {
+        "baseline": 21,
+        "candidate": 21
+      },
+      "chars": {
+        "baseline": 21342,
+        "candidate": 21823
+      },
+      "reductionPercent": -2.3
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": "knowledge",
+      "tools": {
+        "baseline": 21,
+        "candidate": 4
+      },
+      "chars": {
+        "baseline": 21342,
+        "candidate": 4445
+      },
+      "reductionPercent": 79.2
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": "investigation",
+      "tools": {
+        "baseline": 21,
+        "candidate": 12
+      },
+      "chars": {
+        "baseline": 21342,
+        "candidate": 11617
+      },
+      "reductionPercent": 45.6
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": "review",
+      "tools": {
+        "baseline": 21,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 21342,
+        "candidate": 8129
+      },
+      "reductionPercent": 61.9
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": "execution",
+      "tools": {
+        "baseline": 21,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 21342,
+        "candidate": 7945
+      },
+      "reductionPercent": 62.8
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": "maintenance",
+      "tools": {
+        "baseline": 21,
+        "candidate": 8
+      },
+      "chars": {
+        "baseline": 21342,
+        "candidate": 7220
+      },
+      "reductionPercent": 66.2
+    }
+  ],
+  "sessionStart": [
+    {
+      "entryPoint": "read-only knowledge",
+      "profiles": "read-only",
+      "toolset": "knowledge",
+      "baseline": {
+        "catalog": 11726,
+        "instructions": 191,
+        "capabilitiesCall": 2108,
+        "total": 14025,
+        "calls": 1
+      },
+      "candidateWithToolset": {
+        "catalog": 4445,
+        "instructions": 451,
+        "capabilitiesCall": 0,
+        "total": 4896,
+        "calls": 0
+      },
+      "candidateWithoutToolset": {
+        "total": 14506,
+        "calls": 1
+      },
+      "reductionPercent": 65.1,
+      "withMcpQuickstart": {
+        "baseline": 19990,
+        "candidate": 11591
+      }
+    },
+    {
+      "entryPoint": "investigation and review",
+      "profiles": "read-only+reviewer",
+      "toolset": "review",
+      "baseline": {
+        "catalog": 12911,
+        "instructions": 191,
+        "capabilitiesCall": 2204,
+        "total": 15306,
+        "calls": 1
+      },
+      "candidateWithToolset": {
+        "catalog": 9314,
+        "instructions": 342,
+        "capabilitiesCall": 0,
+        "total": 9656,
+        "calls": 0
+      },
+      "candidateWithoutToolset": {
+        "total": 15787,
+        "calls": 1
+      },
+      "reductionPercent": 36.9,
+      "withMcpQuickstart": {
+        "baseline": 21271,
+        "candidate": 16351
+      }
+    },
+    {
+      "entryPoint": "execution and publication",
+      "profiles": "executor+publisher",
+      "toolset": "execution",
+      "baseline": {
+        "catalog": 21342,
+        "instructions": 191,
+        "capabilitiesCall": 2625,
+        "total": 24158,
+        "calls": 1
+      },
+      "candidateWithToolset": {
+        "catalog": 7945,
+        "instructions": 489,
+        "capabilitiesCall": 0,
+        "total": 8434,
+        "calls": 0
+      },
+      "candidateWithoutToolset": {
+        "total": 24639,
+        "calls": 1
+      },
+      "reductionPercent": 65.1,
+      "withMcpQuickstart": {
+        "baseline": 30123,
+        "candidate": 15129
+      }
+    }
+  ],
+  "quickstartChars": {
+    "baseline": {
+      "packages/mcp/llms.txt": 5965,
+      "packages/cli/llms.txt": 5820
+    },
+    "candidate": {
+      "packages/mcp/llms.txt": 6695,
+      "packages/cli/llms.txt": 6619
+    }
+  },
+  "resume": [
+    {
+      "textContent": "full",
+      "sameEndState": true,
+      "endState": {
+        "baseline": "delivery planned",
+        "candidate": "delivery planned"
+      },
+      "route": {
+        "baseline": "status, then one refusal per precondition",
+        "candidate": "brief"
+      },
+      "calls": {
+        "baseline": 6,
+        "candidate": 3
+      },
+      "refusals": {
+        "baseline": 3,
+        "candidate": 0
+      },
+      "textChars": {
+        "baseline": 2304,
+        "candidate": 2189,
+        "reductionPercent": 5
+      },
+      "structuredChars": {
+        "baseline": 1587,
+        "candidate": 2189,
+        "reductionPercent": -37.9
+      },
+      "githubWrites": {
+        "baseline": 0,
+        "candidate": 0
+      }
+    },
+    {
+      "textContent": "summary",
+      "sameEndState": true,
+      "endState": {
+        "baseline": "delivery planned",
+        "candidate": "delivery planned"
+      },
+      "route": {
+        "baseline": "status, then one refusal per precondition",
+        "candidate": "brief"
+      },
+      "calls": {
+        "baseline": 6,
+        "candidate": 3
+      },
+      "refusals": {
+        "baseline": 3,
+        "candidate": 0
+      },
+      "textChars": {
+        "baseline": 921,
+        "candidate": 229,
+        "reductionPercent": 75.1
+      },
+      "structuredChars": {
+        "baseline": 1587,
+        "candidate": 2189,
+        "reductionPercent": -37.9
+      },
+      "githubWrites": {
+        "baseline": 0,
+        "candidate": 0
+      }
+    }
+  ],
+  "reread": [
+    {
+      "validations": 1,
+      "statusFirstReadChars": 905,
+      "briefFirstReadChars": 1216,
+      "firstReadReductionPercent": -34.4,
+      "threeReadsChars": {
+        "status": 2715,
+        "briefWithKnown": 1736,
+        "reductionPercent": 36.1
+      },
+      "equivalent": false
+    },
+    {
+      "validations": 4,
+      "statusFirstReadChars": 905,
+      "briefFirstReadChars": 1216,
+      "firstReadReductionPercent": -34.4,
+      "threeReadsChars": {
+        "status": 2715,
+        "briefWithKnown": 1736,
+        "reductionPercent": 36.1
+      },
+      "equivalent": false
+    }
+  ],
+  "knowledge": [
+    {
+      "documentChars": 2000,
+      "twoReadsChars": {
+        "baseline": 4634,
+        "candidateWithoutKnown": 4786,
+        "candidateWithKnown": 2741
+      },
+      "addedCharsWithoutKnown": 152,
+      "reductionPercentWithKnown": 40.9
+    },
+    {
+      "documentChars": 20000,
+      "twoReadsChars": {
+        "baseline": 40634,
+        "candidateWithoutKnown": 40786,
+        "candidateWithKnown": 20741
+      },
+      "addedCharsWithoutKnown": 152,
+      "reductionPercentWithKnown": 49
+    }
+  ],
+  "representations": {
+    "baseline": [
+      {
+        "initiatives": 3,
+        "statusList": {
+          "calls": 1,
+          "rows": 3,
+          "minified": {
+            "chars": 542,
+            "bytes": 542,
+            "approxTokens": 136
+          },
+          "indented": {
+            "chars": 781,
+            "bytes": 781,
+            "approxTokens": 196
+          },
+          "nullsStripped": {
+            "chars": 491,
+            "bytes": 491,
+            "approxTokens": 123
+          },
+          "textPlusStructured": {
+            "chars": 1084,
+            "bytes": 1084,
+            "approxTokens": 271
+          },
+          "flattenedRowsMinified": {
+            "chars": 325,
+            "bytes": 325,
+            "approxTokens": 82
+          },
+          "flattenedRowsTabular": {
+            "chars": 203,
+            "bytes": 203,
+            "approxTokens": 51
+          },
+          "note": "the tabular form needs the nested lastValidation flattened first: a different contract, and no nested or optional field survives it"
+        },
+        "statusOne": {
+          "minified": {
+            "chars": 905,
+            "bytes": 905,
+            "approxTokens": 227
+          },
+          "indented": {
+            "chars": 1220,
+            "bytes": 1220,
+            "approxTokens": 305
+          },
+          "nullsStripped": {
+            "chars": 843,
+            "bytes": 843,
+            "approxTokens": 211
+          },
+          "textPlusStructured": {
+            "chars": 1810,
+            "bytes": 1810,
+            "approxTokens": 453
+          }
+        },
+        "capabilities": {
+          "minified": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "indented": {
+            "chars": 3239,
+            "bytes": 3239,
+            "approxTokens": 810
+          },
+          "nullsStripped": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "textPlusStructured": {
+            "chars": 4238,
+            "bytes": 4238,
+            "approxTokens": 1060
+          }
+        },
+        "envelope": {
+          "chars": 95,
+          "bytes": 95,
+          "approxTokens": 24
+        }
+      },
+      {
+        "initiatives": 40,
+        "statusList": {
+          "calls": 1,
+          "rows": 40,
+          "minified": {
+            "chars": 4575,
+            "bytes": 4575,
+            "approxTokens": 1144
+          },
+          "indented": {
+            "chars": 6664,
+            "bytes": 6664,
+            "approxTokens": 1666
+          },
+          "nullsStripped": {
+            "chars": 3081,
+            "bytes": 3081,
+            "approxTokens": 771
+          },
+          "textPlusStructured": {
+            "chars": 9150,
+            "bytes": 9150,
+            "approxTokens": 2288
+          },
+          "flattenedRowsMinified": {
+            "chars": 4210,
+            "bytes": 4210,
+            "approxTokens": 1053
+          },
+          "flattenedRowsTabular": {
+            "chars": 1980,
+            "bytes": 1980,
+            "approxTokens": 495
+          },
+          "note": "the tabular form needs the nested lastValidation flattened first: a different contract, and no nested or optional field survives it"
+        },
+        "statusOne": {
+          "minified": {
+            "chars": 905,
+            "bytes": 905,
+            "approxTokens": 227
+          },
+          "indented": {
+            "chars": 1220,
+            "bytes": 1220,
+            "approxTokens": 305
+          },
+          "nullsStripped": {
+            "chars": 843,
+            "bytes": 843,
+            "approxTokens": 211
+          },
+          "textPlusStructured": {
+            "chars": 1810,
+            "bytes": 1810,
+            "approxTokens": 453
+          }
+        },
+        "capabilities": {
+          "minified": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "indented": {
+            "chars": 3239,
+            "bytes": 3239,
+            "approxTokens": 810
+          },
+          "nullsStripped": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "textPlusStructured": {
+            "chars": 4238,
+            "bytes": 4238,
+            "approxTokens": 1060
+          }
+        },
+        "envelope": {
+          "chars": 95,
+          "bytes": 95,
+          "approxTokens": 24
+        }
+      }
+    ],
+    "candidate": [
+      {
+        "initiatives": 3,
+        "statusList": {
+          "calls": 1,
+          "rows": 3,
+          "minified": {
+            "chars": 542,
+            "bytes": 542,
+            "approxTokens": 136
+          },
+          "indented": {
+            "chars": 781,
+            "bytes": 781,
+            "approxTokens": 196
+          },
+          "nullsStripped": {
+            "chars": 491,
+            "bytes": 491,
+            "approxTokens": 123
+          },
+          "textPlusStructured": {
+            "chars": 1084,
+            "bytes": 1084,
+            "approxTokens": 271
+          },
+          "flattenedRowsMinified": {
+            "chars": 325,
+            "bytes": 325,
+            "approxTokens": 82
+          },
+          "flattenedRowsTabular": {
+            "chars": 203,
+            "bytes": 203,
+            "approxTokens": 51
+          },
+          "note": "the tabular form needs the nested lastValidation flattened first: a different contract, and no nested or optional field survives it"
+        },
+        "statusOne": {
+          "minified": {
+            "chars": 905,
+            "bytes": 905,
+            "approxTokens": 227
+          },
+          "indented": {
+            "chars": 1220,
+            "bytes": 1220,
+            "approxTokens": 305
+          },
+          "nullsStripped": {
+            "chars": 843,
+            "bytes": 843,
+            "approxTokens": 211
+          },
+          "textPlusStructured": {
+            "chars": 1810,
+            "bytes": 1810,
+            "approxTokens": 453
+          }
+        },
+        "capabilities": {
+          "minified": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "indented": {
+            "chars": 3239,
+            "bytes": 3239,
+            "approxTokens": 810
+          },
+          "nullsStripped": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "textPlusStructured": {
+            "chars": 4238,
+            "bytes": 4238,
+            "approxTokens": 1060
+          }
+        },
+        "envelope": {
+          "chars": 95,
+          "bytes": 95,
+          "approxTokens": 24
+        }
+      },
+      {
+        "initiatives": 40,
+        "statusList": {
+          "calls": 1,
+          "rows": 40,
+          "minified": {
+            "chars": 4575,
+            "bytes": 4575,
+            "approxTokens": 1144
+          },
+          "indented": {
+            "chars": 6664,
+            "bytes": 6664,
+            "approxTokens": 1666
+          },
+          "nullsStripped": {
+            "chars": 3081,
+            "bytes": 3081,
+            "approxTokens": 771
+          },
+          "textPlusStructured": {
+            "chars": 9150,
+            "bytes": 9150,
+            "approxTokens": 2288
+          },
+          "flattenedRowsMinified": {
+            "chars": 4210,
+            "bytes": 4210,
+            "approxTokens": 1053
+          },
+          "flattenedRowsTabular": {
+            "chars": 1980,
+            "bytes": 1980,
+            "approxTokens": 495
+          },
+          "note": "the tabular form needs the nested lastValidation flattened first: a different contract, and no nested or optional field survives it"
+        },
+        "statusOne": {
+          "minified": {
+            "chars": 905,
+            "bytes": 905,
+            "approxTokens": 227
+          },
+          "indented": {
+            "chars": 1220,
+            "bytes": 1220,
+            "approxTokens": 305
+          },
+          "nullsStripped": {
+            "chars": 843,
+            "bytes": 843,
+            "approxTokens": 211
+          },
+          "textPlusStructured": {
+            "chars": 1810,
+            "bytes": 1810,
+            "approxTokens": 453
+          }
+        },
+        "capabilities": {
+          "minified": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "indented": {
+            "chars": 3239,
+            "bytes": 3239,
+            "approxTokens": 810
+          },
+          "nullsStripped": {
+            "chars": 2119,
+            "bytes": 2119,
+            "approxTokens": 530
+          },
+          "textPlusStructured": {
+            "chars": 4238,
+            "bytes": 4238,
+            "approxTokens": 1060
+          }
+        },
+        "envelope": {
+          "chars": 95,
+          "bytes": 95,
+          "approxTokens": 24
+        }
+      }
+    ]
+  }
+}

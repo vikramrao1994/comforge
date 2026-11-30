@@ -40,6 +40,10 @@ installed, every profile also has `comforge_knowledge_search`, `comforge_knowled
 them). Add `--profile executor`
 and `--profile publisher` (repeatable) only when you want the agent to start, verify and deliver.
 
+Unreleased: `--toolset knowledge|investigation|review|execution|maintenance` lists one task kind's
+tools, which is most of what a session pays for in schema text. Add one server entry per task
+kind and enable the one you need: [choose a tool set](../getting-started/quickstart-mcp.md#choose-a-tool-set-unreleased).
+
 ## CLI instead of MCP
 
 Add to the project's `CLAUDE.md`:

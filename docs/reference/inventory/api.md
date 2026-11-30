@@ -357,6 +357,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `BRIEF_EXPANSIONS` | constant | Sections `brief` leaves out unless named in `expand`; each is one `status` call away. |
+| `BRIEF_SCHEMA` | constant | — |
 | `CLI_CAPABILITIES` | constant | Capabilities the CLI can use; each maps to exactly one @comforge/github write kind. |
 | `COMMANDS` | constant | What each command does, for `--help`, `capabilities` and documentation. |
 | `CONFIG_FILE` | constant | `comforge.config.json`: one versioned, strictly validated file at the repository root. |
@@ -380,6 +382,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `artifact` | function | — |
 | `artifactReadable` | function | Whether `file` may be read remotely under the trusted configuration's artifact policy. |
 | `assertCompletionLinkUnambiguous` | function | Refuses a body whose completion-link block is ambiguous: a marker twice, an end before its begin, a lone marker, or blocks in two namespaces (an earlier name… |
+| `brief` | function | The resume essentials of one initiative in one read: where it is, what its checkout holds, whether the recorded validation, publication and completion are of… |
 | `capabilities` | function | — |
 | `checkManifest` | function | The generic checks: schema, triggers unique across categories, referenced files present. |
 | `cleanup` | function | R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable. |
@@ -508,12 +511,15 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `SERVER_NAME` | constant | — |
 | `SERVER_VERSION` | constant | Reported as `serverInfo.version`. |
 | `TOOLS` | constant | Descriptions are deliberately short: they are paid for on every discovery. |
+| `TOOLSETS` | constant | Tool sets (0.8.0): an operator's static choice of which tools a server lists, for one kind of task. |
+| `TOOLSET_NAMES` | constant | — |
 | `TOOL_NAMES` | constant | — |
 | `assertBindings` | function | Refuses an allowlist with duplicate or malformed ids, or relative paths. |
 | `createCheckoutKnowledge` | function | A knowledge host over the given checkouts, or null when `@comforge/knowledge` is not installed. |
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
 | `createHttpHandler` | function | — |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
+| `instructionsFor` | function | The instructions for a server with a tool set: its guidance and the repository ids the principal may name. |
 | `permitted` | function | — |
 | `registerComforgeTools` | function | Composition (0.4.0): registers the native comforge tools onto an existing McpServer, next to an application's own tools, with the same schemas, handlers, pro… |
 | `serveStdio` | function | — |

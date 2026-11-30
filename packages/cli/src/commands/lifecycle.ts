@@ -17,6 +17,7 @@ import type { ComforgeConfig } from "../config.ts";
 import { type CommandContext, loadInitiative, requireCheckout } from "../context.ts";
 import { EXIT, fail } from "../errors.ts";
 import { githubError } from "../github.ts";
+import { canonical } from "../json.ts";
 import { specificationProtocol } from "../protocols.ts";
 import { provision } from "../provision.ts";
 import {
@@ -510,6 +511,176 @@ export async function status(
   }
   const all = await ctx.state.list();
   return { result: { initiatives: all.map(summary) } };
+}
+
+// --- brief ------------------------------------------------------------------------------
+
+export const BRIEF_SCHEMA = "comforge-brief/v1";
+
+/** Sections `brief` leaves out unless named in `expand`; each is one `status` call away. */
+export const BRIEF_EXPANSIONS = ["validation", "delivery", "provisioning"] as const;
+export type BriefExpansion = (typeof BRIEF_EXPANSIONS)[number];
+
+/**
+ * The resume essentials of one initiative in one read: where it is, what its checkout holds,
+ * whether the recorded validation, publication and completion are of the current head, what
+ * blocks the next lifecycle step and which step that is. Everything comes from the local
+ * record, the trusted configuration and local git; nothing is fetched and nothing is written.
+ *
+ * It decides nothing: `verify` and `deliver` run their own checks again on every call, so a
+ * blocker missed or misreported here can never let a write through. History (every validation,
+ * publication and operation) stays in `status`; `omitted` counts what was left out.
+ *
+ * `known`: the digest of a brief the caller already holds. When the current brief has the same
+ * digest, only `{unchanged: true, digest}` comes back. The digest covers every field, so any
+ * change to the record, the checkout's head or its cleanliness yields the full brief again.
+ */
+export async function brief(
+  ctx: CommandContext,
+  options: { id: string; expand?: readonly BriefExpansion[]; known?: string },
+): Promise<CommandResult> {
+  const { rt } = ctx;
+  const { record, trusted } = await loadInitiative(ctx, options.id);
+  const expand = new Set(options.expand ?? []);
+  const blockers: { code: string; message: string }[] = [];
+  const present = existsSync(record.checkout);
+  let head: string | null = null;
+  let changes = 0;
+  let withoutTrailer: string[] = [];
+  let commits = 0;
+  if (present) {
+    head = git(rt, record.checkout, ["rev-parse", "HEAD"]);
+    const dirty = git(rt, record.checkout, ["status", "--porcelain", "--untracked-files=normal"]);
+    changes = dirty ? dirty.split("\n").length : 0;
+    commits = Number(git(rt, record.checkout, ["rev-list", "--count", `${record.base.sha}..HEAD`]));
+    withoutTrailer = commitsWithoutTrailer(ctx, trusted, record, record.checkout);
+  } else
+    blockers.push({
+      code: "not-found",
+      message: "the checkout is missing; revise re-creates it from the pull request",
+    });
+  const last = record.validations.at(-1) ?? null;
+  const publication = record.publications.at(-1) ?? null;
+  const completion = record.completions.at(-1) ?? null;
+  const delivery = record.deliveries?.at(-1) ?? null;
+  const validated = last !== null && last.commit === head;
+  const uncertain = delivery?.outcome === "uncertain" || delivery?.outcome === "running";
+  if (changes > 0)
+    blockers.push({
+      code: "dirty-checkout",
+      message: `${changes} uncommitted change(s); verify and deliver act on a commit`,
+    });
+  if (withoutTrailer.length > 0)
+    blockers.push({
+      code: "policy-denied",
+      message: `${withoutTrailer.length} commit(s) without "${trusted.commits.trailer}: ${record.ticket}"`,
+    });
+  if (uncertain)
+    blockers.push({
+      code: "ambiguous",
+      message: "a delivery stopped where a write may have happened; recover settles it",
+    });
+
+  const stage = stageOf(record);
+  const completedHere = completion !== null && completion.commit === head;
+  const next: { action: string; why: string } = !present
+    ? { action: "revise", why: "the checkout must exist before anything else" }
+    : uncertain
+      ? { action: "recover", why: "settle the uncertain delivery before another write" }
+      : changes > 0 || withoutTrailer.length > 0 || commits === 0
+        ? {
+            action: "commit",
+            why:
+              commits === 0 && changes === 0
+                ? "nothing is committed on the branch yet"
+                : "clear the blockers in the checkout, then verify",
+          }
+        : !validated || last?.status !== "PASS"
+          ? {
+              action: "verify",
+              why:
+                last && validated ? `validation is ${last.status}` : "this head is not validated",
+            }
+          : completedHere
+            ? { action: "cleanup", why: "delivered; cleanup runs after the pull request merges" }
+            : { action: "deliver", why: "the head is validated and has no completion" };
+
+  const body: Record<string, unknown> = {
+    schema: BRIEF_SCHEMA,
+    initiative: record.operationId,
+    stage,
+    ...((record.attempt ?? 1) > 1 ? { attempt: record.attempt } : {}),
+    branch: record.branch,
+    base: { branch: record.base.branch, sha: record.base.sha },
+    checkout: { path: record.checkout, present, head, uncommittedChanges: changes, commits },
+    specification: record.specification,
+    validation: last
+      ? {
+          status: last.status,
+          commit: last.commit,
+          at: last.at,
+          ofHead: validated,
+          ...(last.reason ? { reason: last.reason } : {}),
+          ...(expand.has("validation")
+            ? { commands: last.commands, summary: last.summary ?? null }
+            : {}),
+        }
+      : null,
+    publication: publication
+      ? {
+          prNumber: publication.prNumber,
+          url: publication.url,
+          commit: publication.commit,
+          ofHead: publication.commit === head,
+        }
+      : null,
+    completion: completion
+      ? {
+          issueNumber: completion.issueNumber,
+          commentId: completion.commentId,
+          outcome: completion.outcome,
+          commit: completion.commit,
+          ofHead: completedHere,
+        }
+      : null,
+    delivery: delivery
+      ? {
+          attempt: delivery.attempt,
+          outcome: delivery.outcome,
+          failedStage: delivery.failedStage,
+          head: delivery.head,
+          ...(expand.has("delivery") ? { stages: delivery.stages } : {}),
+        }
+      : null,
+    ...(expand.has("provisioning") ? { provisioning: record.provisioning ?? [] } : {}),
+    // What a fresh session cannot read from the record: the literals verify and deliver require.
+    requires: {
+      commitTrailer: trusted.commits.trailer
+        ? `${trusted.commits.trailer}: ${record.ticket}`
+        : null,
+      completion: trusted.completion
+        ? { contract: trusted.completion.scheme, runner: trusted.completion.runner.id }
+        : null,
+      authorization: trusted.security.authorization?.mode ?? null,
+    },
+    blockers,
+    next,
+    // History the brief leaves to `status`, as counts; and the sections `expand` would add.
+    omitted: {
+      ...Object.fromEntries(
+        (["validations", "publications", "completions", "revisions", "operations"] as const)
+          .map((k) => [k, record[k].length] as const)
+          .filter(([, n]) => n > 0),
+      ),
+      expandable: BRIEF_EXPANSIONS.filter((e) => !expand.has(e)),
+    },
+  };
+  const digest = createHash("sha256").update(canonical(body)).digest("hex");
+  if (options.known !== undefined && options.known === digest)
+    return {
+      result: { schema: BRIEF_SCHEMA, initiative: record.operationId, unchanged: true, digest },
+    };
+  return { result: { ...body, digest } };
 }
 
 // --- verify -----------------------------------------------------------------------------

@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readWorkingConfig } from "../config.ts";
 import { CliError, EXIT, fail } from "../errors.ts";
+import { canonical } from "../json.ts";
 import { locateRepository } from "../repository.ts";
 import type { Runtime } from "../runtime.ts";
 import type { CommandResult } from "./lifecycle.ts";
@@ -136,6 +138,8 @@ export interface KnowledgeOptions {
   section?: string;
   mode?: "outline" | "full";
   maxBytes?: string;
+  /** `get`: the digest of the answer the caller holds; an identical answer returns a marker. */
+  known?: string;
   revision?: string;
   out?: string;
 }
@@ -217,8 +221,17 @@ export async function knowledge(rt: Runtime, options: KnowledgeOptions): Promise
           ...(options.section ? { sections: [options.section] } : {}),
           ...(options.maxBytes ? { maxBytes: int(options.maxBytes, "--max-bytes") } : {}),
         });
+        if (options.known !== undefined && !/^[0-9a-f]{64}$/.test(options.known))
+          fail("usage", "--known takes the digest of an earlier knowledge get");
+        // The digest covers the answer without its freshness, as in comforge_knowledge_get: the
+        // answer is read in full first, and an unchanged one comes back as a marker carrying the
+        // current freshness. A digest shortens an answer the caller holds; it replaces nothing.
+        const { freshness, ...content } = output;
+        const digest = createHash("sha256").update(canonical(content)).digest("hex");
+        if (options.known === digest && output.status === "ok")
+          return { result: { kind: "get", status: "ok", unchanged: true, digest, freshness } };
         return {
-          result: output,
+          result: { ...output, digest },
           ...(output.status === "not_found" ? { exit: EXIT.refused } : {}),
         };
       }

@@ -1,0 +1,447 @@
+{
+  "schema": "comforge-efficiency-measurement/v1",
+  "label": "baseline",
+  "tree": {
+    "cli": "0.9.0",
+    "mcp": "0.7.1",
+    "source": {
+      "packages/cli/src": "6edc538bd17570569afe10aa1e4560f1421474f6522178413ed72cf3fe16f7b0",
+      "packages/mcp/src": "fb73bc291308512124c0b405501d2ddb8c272470cdf40f41927af45e52a1c1a9"
+    },
+    "supports": {
+      "brief": false,
+      "knownDigest": false,
+      "toolsets": []
+    },
+    "quickstartChars": {
+      "packages/mcp/llms.txt": 5965,
+      "packages/cli/llms.txt": 5820
+    }
+  },
+  "method": {
+    "sizes": "exact characters and UTF-8 bytes of the MCP tools/list result and of each tool result's text content and structured content, from the official SDK client over an in-memory transport",
+    "tokens": "approxTokens = ceil(chars / 4); an estimate, no tokenizer, not provider telemetry",
+    "world": "packages/mcp/test/harness.ts of the measured tree: a real Git repository and a synthetic GitHub in-process",
+    "script": "1f27ce205a47b05335d0f24fcfc4870bf36fe469a5554ba1fae80bdb3d3d3505"
+  },
+  "discovery": [
+    {
+      "profiles": "read-only",
+      "compactDiscovery": false,
+      "toolset": null,
+      "tools": 13,
+      "chars": 19773,
+      "bytes": 19773,
+      "approxTokens": 4944,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2108
+    },
+    {
+      "profiles": "read-only",
+      "compactDiscovery": true,
+      "toolset": null,
+      "tools": 13,
+      "chars": 11726,
+      "bytes": 11726,
+      "approxTokens": 2932,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2108
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": false,
+      "toolset": null,
+      "tools": 14,
+      "chars": 21457,
+      "bytes": 21457,
+      "approxTokens": 5365,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2204
+    },
+    {
+      "profiles": "read-only+reviewer",
+      "compactDiscovery": true,
+      "toolset": null,
+      "tools": 14,
+      "chars": 12911,
+      "bytes": 12911,
+      "approxTokens": 3228,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2204
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": false,
+      "toolset": null,
+      "tools": 21,
+      "chars": 33343,
+      "bytes": 33343,
+      "approxTokens": 8336,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2625
+    },
+    {
+      "profiles": "executor+publisher",
+      "compactDiscovery": true,
+      "toolset": null,
+      "tools": 21,
+      "chars": 21342,
+      "bytes": 21342,
+      "approxTokens": 5336,
+      "instructionsChars": 191,
+      "capabilitiesChars": 2625
+    }
+  ],
+  "resume": [
+    {
+      "textContent": "full",
+      "route": "status, then one refusal per precondition",
+      "endState": "delivery planned",
+      "githubWrites": 0,
+      "calls": 6,
+      "refusals": 3,
+      "textChars": 2304,
+      "structuredChars": 1587,
+      "bothChars": 3891,
+      "steps": [
+        {
+          "tool": "comforge_status",
+          "purpose": "where is it",
+          "isError": false,
+          "code": null,
+          "text": 662,
+          "structured": 662
+        },
+        {
+          "tool": "comforge_verify",
+          "purpose": "verify (refused: dirty)",
+          "isError": true,
+          "code": "dirty-checkout",
+          "text": 197,
+          "structured": 0
+        },
+        {
+          "tool": "comforge_verify",
+          "purpose": "verify (refused: trailer)",
+          "isError": true,
+          "code": "policy-denied",
+          "text": 242,
+          "structured": 0
+        },
+        {
+          "tool": "comforge_verify",
+          "purpose": "verify",
+          "isError": false,
+          "code": null,
+          "text": 391,
+          "structured": 391
+        },
+        {
+          "tool": "comforge_deliver",
+          "purpose": "plan the delivery",
+          "isError": true,
+          "code": "usage",
+          "text": 278,
+          "structured": 0
+        },
+        {
+          "tool": "comforge_deliver",
+          "purpose": "plan the delivery",
+          "isError": false,
+          "code": null,
+          "text": 534,
+          "structured": 534
+        }
+      ]
+    },
+    {
+      "textContent": "summary",
+      "route": "status, then one refusal per precondition",
+      "endState": "delivery planned",
+      "githubWrites": 0,
+      "calls": 6,
+      "refusals": 3,
+      "textChars": 921,
+      "structuredChars": 1587,
+      "bothChars": 2508,
+      "steps": [
+        {
+          "tool": "comforge_status",
+          "purpose": "where is it",
+          "isError": false,
+          "code": null,
+          "text": 64,
+          "structured": 662
+        },
+        {
+          "tool": "comforge_verify",
+          "purpose": "verify (refused: dirty)",
+          "isError": true,
+          "code": "dirty-checkout",
+          "text": 197,
+          "structured": 0
+        },
+        {
+          "tool": "comforge_verify",
+          "purpose": "verify (refused: trailer)",
+          "isError": true,
+          "code": "policy-denied",
+          "text": 242,
+          "structured": 0
+        },
+        {
+          "tool": "comforge_verify",
+          "purpose": "verify",
+          "isError": false,
+          "code": null,
+          "text": 76,
+          "structured": 391
+        },
+        {
+          "tool": "comforge_deliver",
+          "purpose": "plan the delivery",
+          "isError": true,
+          "code": "usage",
+          "text": 278,
+          "structured": 0
+        },
+        {
+          "tool": "comforge_deliver",
+          "purpose": "plan the delivery",
+          "isError": false,
+          "code": null,
+          "text": 64,
+          "structured": 534
+        }
+      ]
+    }
+  ],
+  "reread": [
+    {
+      "validations": 1,
+      "threeStatusReads": {
+        "calls": 3,
+        "refusals": 0,
+        "textChars": 2715,
+        "structuredChars": 2715,
+        "bothChars": 5430,
+        "firstText": 905
+      },
+      "threeBriefReads": "unsupported",
+      "equivalence": "brief omits history (counted in omitted); status keeps it"
+    },
+    {
+      "validations": 4,
+      "threeStatusReads": {
+        "calls": 3,
+        "refusals": 0,
+        "textChars": 2715,
+        "structuredChars": 2715,
+        "bothChars": 5430,
+        "firstText": 905
+      },
+      "threeBriefReads": "unsupported",
+      "equivalence": "brief omits history (counted in omitted); status keeps it"
+    }
+  ],
+  "knowledgeReread": [
+    {
+      "documentChars": 2000,
+      "twoReads": {
+        "calls": 2,
+        "refusals": 0,
+        "textChars": 4634,
+        "structuredChars": 4634,
+        "bothChars": 9268
+      },
+      "twoReadsWithKnown": "unsupported"
+    },
+    {
+      "documentChars": 20000,
+      "twoReads": {
+        "calls": 2,
+        "refusals": 0,
+        "textChars": 40634,
+        "structuredChars": 40634,
+        "bothChars": 81268
+      },
+      "twoReadsWithKnown": "unsupported"
+    }
+  ],
+  "representations": [
+    {
+      "initiatives": 3,
+      "statusList": {
+        "calls": 1,
+        "rows": 3,
+        "minified": {
+          "chars": 542,
+          "bytes": 542,
+          "approxTokens": 136
+        },
+        "indented": {
+          "chars": 781,
+          "bytes": 781,
+          "approxTokens": 196
+        },
+        "nullsStripped": {
+          "chars": 491,
+          "bytes": 491,
+          "approxTokens": 123
+        },
+        "textPlusStructured": {
+          "chars": 1084,
+          "bytes": 1084,
+          "approxTokens": 271
+        },
+        "flattenedRowsMinified": {
+          "chars": 325,
+          "bytes": 325,
+          "approxTokens": 82
+        },
+        "flattenedRowsTabular": {
+          "chars": 203,
+          "bytes": 203,
+          "approxTokens": 51
+        },
+        "note": "the tabular form needs the nested lastValidation flattened first: a different contract, and no nested or optional field survives it"
+      },
+      "statusOne": {
+        "minified": {
+          "chars": 905,
+          "bytes": 905,
+          "approxTokens": 227
+        },
+        "indented": {
+          "chars": 1220,
+          "bytes": 1220,
+          "approxTokens": 305
+        },
+        "nullsStripped": {
+          "chars": 843,
+          "bytes": 843,
+          "approxTokens": 211
+        },
+        "textPlusStructured": {
+          "chars": 1810,
+          "bytes": 1810,
+          "approxTokens": 453
+        }
+      },
+      "capabilities": {
+        "minified": {
+          "chars": 2119,
+          "bytes": 2119,
+          "approxTokens": 530
+        },
+        "indented": {
+          "chars": 3239,
+          "bytes": 3239,
+          "approxTokens": 810
+        },
+        "nullsStripped": {
+          "chars": 2119,
+          "bytes": 2119,
+          "approxTokens": 530
+        },
+        "textPlusStructured": {
+          "chars": 4238,
+          "bytes": 4238,
+          "approxTokens": 1060
+        }
+      },
+      "envelope": {
+        "chars": 95,
+        "bytes": 95,
+        "approxTokens": 24
+      }
+    },
+    {
+      "initiatives": 40,
+      "statusList": {
+        "calls": 1,
+        "rows": 40,
+        "minified": {
+          "chars": 4575,
+          "bytes": 4575,
+          "approxTokens": 1144
+        },
+        "indented": {
+          "chars": 6664,
+          "bytes": 6664,
+          "approxTokens": 1666
+        },
+        "nullsStripped": {
+          "chars": 3081,
+          "bytes": 3081,
+          "approxTokens": 771
+        },
+        "textPlusStructured": {
+          "chars": 9150,
+          "bytes": 9150,
+          "approxTokens": 2288
+        },
+        "flattenedRowsMinified": {
+          "chars": 4210,
+          "bytes": 4210,
+          "approxTokens": 1053
+        },
+        "flattenedRowsTabular": {
+          "chars": 1980,
+          "bytes": 1980,
+          "approxTokens": 495
+        },
+        "note": "the tabular form needs the nested lastValidation flattened first: a different contract, and no nested or optional field survives it"
+      },
+      "statusOne": {
+        "minified": {
+          "chars": 905,
+          "bytes": 905,
+          "approxTokens": 227
+        },
+        "indented": {
+          "chars": 1220,
+          "bytes": 1220,
+          "approxTokens": 305
+        },
+        "nullsStripped": {
+          "chars": 843,
+          "bytes": 843,
+          "approxTokens": 211
+        },
+        "textPlusStructured": {
+          "chars": 1810,
+          "bytes": 1810,
+          "approxTokens": 453
+        }
+      },
+      "capabilities": {
+        "minified": {
+          "chars": 2119,
+          "bytes": 2119,
+          "approxTokens": 530
+        },
+        "indented": {
+          "chars": 3239,
+          "bytes": 3239,
+          "approxTokens": 810
+        },
+        "nullsStripped": {
+          "chars": 2119,
+          "bytes": 2119,
+          "approxTokens": 530
+        },
+        "textPlusStructured": {
+          "chars": 4238,
+          "bytes": 4238,
+          "approxTokens": 1060
+        }
+      },
+      "envelope": {
+        "chars": 95,
+        "bytes": 95,
+        "approxTokens": 24
+      }
+    }
+  ]
+}

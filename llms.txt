@@ -11,7 +11,7 @@
 - [Knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) · [evidence report](docs/recipes/13-evidence-report.md) · [consumer verify and update](docs/recipes/14-consumer-verify-and-update.md)
 - [CLI reference](docs/reference/cli.md) · [MCP reference](docs/reference/mcp.md) · [errors](docs/reference/errors.md) · [API](docs/reference/api.md)
 - [Agent integrations](docs/integrations/README.md): Claude Code, Codex, Cursor, any MCP client
-- [Benchmarks](docs/benchmarks/README.md): component-level measurements and their limits; one exploratory end-to-end campaign with a negative result ([diagnosis](docs/benchmarks/e2e-001-diagnosis.md))
+- [Benchmarks](docs/benchmarks/README.md): component-level measurements and their limits; one exploratory end-to-end campaign with a negative result ([diagnosis](docs/benchmarks/e2e-001-diagnosis.md); [offline context audit](docs/benchmarks/efficiency-001.md))
 - [Known limitations](docs/troubleshooting/known-limitations.md)
 - [Authorization](docs/security/authorization-and-trust.md): operator vs owner-grant, trust boundaries
 - [@comforge/cli reference](packages/cli/README.md) · [llms.txt](packages/cli/llms.txt)

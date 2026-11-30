@@ -27,6 +27,10 @@ export {
 } from "./commands/governance.ts";
 export { init } from "./commands/init.ts";
 export {
+  BRIEF_EXPANSIONS,
+  BRIEF_SCHEMA,
+  type BriefExpansion,
+  brief,
   type CommandResult,
   cleanup,
   revise,

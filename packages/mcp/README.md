@@ -62,6 +62,14 @@ Knowledge (0.7.0 and later): where the host passes `knowledge`, every profile al
 
 Results are versioned and bounded (about 48,000 characters), paginated with `cursor` and `pageSize`, and redacted. Untrusted issue, comment and pull request text is excerpted. `--compact-discovery` leaves output schemas out of `tools/list`, and `--summary-text` reduces each result's text content to one line.
 
+Unreleased, in the source only:
+
+- **Resume brief.** `comforge_context` with `initiative` returns one initiative's stage, checkout head, validation freshness, blockers, required literals and next step in one read, instead of a status read followed by one refusal per unmet precondition. It reports and decides nothing: `comforge_verify` and `comforge_deliver` run their own checks.
+- **Unchanged answers.** The brief and `comforge_knowledge_get` return a `digest`; passing it back as `known` returns only a marker while the answer is identical. Nothing is cached: the server computes the answer again each time, so a changed record, head or index always comes back in full.
+- **Tool sets.** `--toolset knowledge|investigation|review|execution|maintenance` (option `toolset`) lists one task kind's tools. A set narrows what the principal's profiles permit and never widens it; it is the operator's choice at launch, fixed for the session, and `comforge_capabilities` names the tools it left out.
+
+Measured sizes and their limits: [efficiency-001](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/efficiency-001.md).
+
 | Export | Subpath | Use |
 |---|---|---|
 | `createComforgeMcpServer` | `@comforge/mcp` | An `McpServer` over your repository bindings, for any transport |

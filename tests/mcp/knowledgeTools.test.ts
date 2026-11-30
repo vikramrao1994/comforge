@@ -33,11 +33,15 @@ describe("the tool requests are the knowledge package's own contracts", () => {
     expect(request("comforge_knowledge_search")).toEqual(jsonSchema(SearchInputSchema));
   });
 
-  test("get: identical except maxBytes, capped by one tool result's bound", () => {
+  test("get: identical except maxBytes (capped by one result's bound) and the server's own known", () => {
     const own = jsonSchema(GetInputSchema);
     expect(own.properties.maxBytes?.maximum).toBe(60_000);
     (own.properties.maxBytes as Record<string, unknown>).maximum = KNOWLEDGE_LIMITS.maxGetBytes;
-    expect(request("comforge_knowledge_get")).toEqual(own);
+    // `known` is the server's own (0.8.0): it compares digests and never reaches the package.
+    const served = request("comforge_knowledge_get");
+    expect(served.properties.known).toBeDefined();
+    delete served.properties.known;
+    expect(served).toEqual(own);
     expect(KNOWLEDGE_LIMITS.maxGetBytes).toBeLessThan(60_000);
   });
 

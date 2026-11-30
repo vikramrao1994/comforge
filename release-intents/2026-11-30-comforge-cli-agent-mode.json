@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "--agent: --json --compact with the error on one line of stderr too; same content and exit statuses. knowledge get returns a digest and accepts --known: an identical answer returns a marker with the current freshness. llms.txt names one entry point per task instead of capabilities first.",
+  "breaking": null,
+  "covers": []
+}

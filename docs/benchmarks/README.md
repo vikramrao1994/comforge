@@ -32,6 +32,8 @@ knowledge 0.1.0; `claude-sonnet-5-5` on the owner's subscription). It used the p
   prevents it. A [20-run governance comparison](../../benchmarks/experiments/e2e-001/governance.json)
   for such cases is pre-registered and not run.
 
+[efficiency-001](efficiency-001.md) audits where the context and round trips went and measures, offline and per component only, the changes made in response. It claims no end-to-end saving.
+
 The [diagnosis](e2e-001-diagnosis.md) reconciles these figures with the raw records. It also
 covers:
 - the split of the extra tokens into more model calls and more context per call;

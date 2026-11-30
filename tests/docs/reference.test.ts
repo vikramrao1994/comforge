@@ -29,13 +29,13 @@ describe("contracts", () => {
     const start = cli.commands.find((c) => c.name === "start");
     expect(start?.flags).toContain("--reopen");
     expect(start?.usageOmits).toEqual(["--reopen"]);
-    expect(cli.globalFlags).toEqual(["--compact", "--cwd", "--help", "--json", "--summary", "--version"]);
+    expect(cli.globalFlags).toEqual(["--agent", "--compact", "--cwd", "--help", "--json", "--summary", "--version"]);
   });
   test("MCP tools, profiles and launch flags are read from the server's own sources", async () => {
     const mcp = await mcpContracts();
     expect(mcp.tools.length).toBe(22);
     expect(mcp.profiles).toEqual(["read-only", "reviewer", "executor", "publisher"]);
-    expect(mcp.binFlags).toEqual(["--compact-discovery", "--no-knowledge", "--profile", "--repository", "--summary-text"]);
+    expect(mcp.binFlags).toEqual(["--compact-discovery", "--no-knowledge", "--profile", "--repository", "--summary-text", "--toolset"]);
   });
   test("flagsOf reads flag names, not values", () => {
     expect(flagsOf("start <ID> [--issue N] [--expect-digest HEX]")).toEqual(["--expect-digest", "--issue"]);

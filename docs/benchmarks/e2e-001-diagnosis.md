@@ -234,6 +234,12 @@ claimed.**
 
 ## The supplementary governance schedule
 
+**Superseded as the next step.** The owner's later direction on the tracking issue replaces
+this synthetic follow-up with a 24-run read-only investigation of a real repository, whose
+protocol and private evidence stay at that repository's boundary. The schedule below remains
+pre-registered as possible future research only: nothing is authorized, and a read-only campaign
+cannot test write prevention.
+
 The original schedule tested no case where ordinary tools fail and the lifecycle prevents it.
 [`governance.json`](../../benchmarks/experiments/e2e-001/governance.json) (1.0.0) is pre-registered
 for that:

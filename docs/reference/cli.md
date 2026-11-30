@@ -11,6 +11,7 @@ same at runtime, and `comforge <command> --help` prints one command's usage.
 |---|---|
 | `--json` | deterministic, indented JSON on stdout; errors as JSON on stderr |
 | `--compact` | with `--json`: the same content on one line |
+| `--agent` (unreleased) | what an agent should pass: exactly `--json --compact`, and the error on stderr on one line too. Same content, same exit statuses |
 | `--summary` | with `--json`: a bounded first look (scalars stay; an array becomes its count and first item) |
 | `--cwd DIR` | run as if started in `DIR` (the primary clone) |
 | `--help` | usage of the command (or of all commands) |
@@ -29,6 +30,8 @@ work happens in the initiative's checkout.
 | `doctor` | environment, configuration, credential and ledger checks | nothing |
 | `capabilities` | commands, exit and error codes, what the CLI never does | nothing |
 | `context [--task TEXT]` · `context check` | the one routing category a task matches (files, guidance, validation); `check` validates the manifest | nothing |
+| `context --initiative ID [--expand LIST] [--known DIGEST]` (unreleased) | one initiative's resume brief in one read: stage, checkout head, whether validation, publication and completion are of that head, every blocker, the commit trailer and completion literals, and the next step. `--expand` adds `validation`, `delivery` or `provisioning` in full; `--known` returns only `{unchanged, digest}` while the brief's digest is the same. It reports only: `verify` and `deliver` check again | nothing |
+| `knowledge get --known DIGEST` (unreleased) | `knowledge get` returns a `digest` of its answer without the freshness; with `--known`, an identical answer returns only `{unchanged, digest, freshness}` with the current freshness. The document is read in full first; a different document, options or digest returns the full answer | nothing |
 | `schema <config\|capabilities>` | a versioned JSON Schema | nothing |
 
 ## Lifecycle

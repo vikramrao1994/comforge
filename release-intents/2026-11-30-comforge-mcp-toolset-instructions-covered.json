@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "A server started with a tool set sends that set's guidance and the principal's repository ids as its initialization instructions. The comforge_knowledge_get digest no longer covers the freshness: an unchanged document returns the marker with the current freshness.",
+  "breaking": null,
+  "covers": [
+    "8dfe5821f1e8548ef2e475b6907a1cd8e88a4afa"
+  ]
+}

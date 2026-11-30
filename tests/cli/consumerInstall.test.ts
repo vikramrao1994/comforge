@@ -145,6 +145,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
       services: [
         "advisoryReviews",
         "artifact",
+        "brief",
         "cleanup",
         "complete",
         "deliver",

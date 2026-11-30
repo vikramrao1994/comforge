@@ -20,6 +20,7 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--profile read-only\|reviewer\|executor\|publisher` | grant this profile (repeatable); default `read-only` |
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
+| `--toolset NAME` (unreleased) | list one task kind's tools only: `knowledge`, `investigation`, `review`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
@@ -167,6 +168,9 @@ Every runtime export: [API inventory](inventory/api.md#comforgemcp-072).
 - `compactDiscovery: true` (or `--compact-discovery`) leaves the output schemas out of
   `tools/list`. Measured: 39-45% fewer discovery tokens (17 tools: 11,019 to 6,759). The results
   keep the same versioned envelope.
+- `toolset` (`--toolset`, unreleased) lists one task kind's tools and replaces the server's
+  initialization instructions with that set's guidance and the principal's repository ids
+  (`instructionsFor`). It narrows the profiles' tools and never widens them.
 - `textContent: "summary"` (`--summary-text`; default `"full"`) makes each result's text content
   one summary line and leaves `structuredContent` unchanged. A model that is given
   `structuredContent` reads the same tokens; the wire shrinks to about the structured size. A client
