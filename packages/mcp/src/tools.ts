@@ -105,6 +105,8 @@ export interface CallContext {
     knowledgeRepositories?: readonly string[];
     /** 0.8.0: the operator's tool set and the permitted tools it left unlisted; absent: none. */
     toolset?: { name: string; omitted: readonly ToolName[] };
+    /** 0.9.0: GitHub reads left unlisted because the host reports no reachable tracker. */
+    trackerReads?: { omitted: readonly ToolName[]; reason: string };
   };
 }
 
@@ -515,6 +517,16 @@ export const HANDLERS: {
               toolset: {
                 ...c.server.toolset,
                 note: "the operator listed one task kind's tools; the omitted ones need a server started with another set or none",
+              },
+            }
+          : {}),
+        ...(c.server.trackerReads
+          ? {
+              trackerReads: {
+                available: false,
+                omitted: c.server.trackerReads.omitted,
+                reason: c.server.trackerReads.reason,
+                instead: "git log, git show and the repository's files hold the history locally",
               },
             }
           : {}),

@@ -12,6 +12,7 @@ import {
 } from "../config.ts";
 import { CliError, ERROR_CODES, EXIT, fail } from "../errors.ts";
 import { writeLedgerDir } from "../github.ts";
+import { classifyIntent, DEFAULT_INTENTS, type IntentClass, intentClasses } from "../intent.ts";
 import { locateRepository } from "../repository.ts";
 import { checkManifest, routeTask } from "../routing.ts";
 import { childEnv, gitRun, type Runtime } from "../runtime.ts";
@@ -40,6 +41,15 @@ export const COMMANDS = [
     usage: "init [--write] [--force]",
     summary: "Detect conventions and preview (or write) comforge.config.json.",
     writes: "repository file, only with --write",
+    dryRunByDefault: true,
+  },
+  {
+    name: "agent",
+    usage:
+      "agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write] [--force]",
+    summary:
+      "Plan (or write) the agent integration: task-shaped skills, and with --mcp a comforge entry in .mcp.json.",
+    writes: "repository files, only with --write",
     dryRunByDefault: true,
   },
   {
@@ -267,7 +277,23 @@ export function capabilities(): CommandResult {
 export function context(rt: Runtime, options: { task?: string; check?: boolean }): CommandResult {
   const repo = locateRepository(rt);
   const config = readWorkingConfig(repo.root);
-  if (!config.context) fail("config-invalid", "no context.manifest in the configuration");
+  if (!config.context) {
+    // Without a manifest a task still gets its intent: the generic classes need no configuration.
+    if (options.task && !options.check)
+      return {
+        result: {
+          schema: "comforge-context/v1",
+          manifest: null,
+          task: options.task,
+          match: null,
+          ambiguous: [],
+          fallback: [],
+          alternatives: [],
+          intent: classifyIntent(options.task),
+        },
+      };
+    fail("config-invalid", "no context.manifest in the configuration");
+  }
   const rel = (config.context as { manifest: string }).manifest;
   let raw: unknown;
   try {
@@ -317,6 +343,13 @@ export function context(rt: Runtime, options: { task?: string; check?: boolean }
         };
       })()
     : null;
+  // A repository's `intents` section adds cues or replaces a class's entry points; an invalid
+  // section is reported by `context check` and falls back to the generic classes here.
+  const intents = (manifest as { intents?: unknown }).intents;
+  let classes = DEFAULT_INTENTS as Record<string, IntentClass>;
+  try {
+    classes = intentClasses(intents);
+  } catch {}
   const result = {
     schema: "comforge-context/v1",
     manifest: rel,
@@ -325,6 +358,7 @@ export function context(rt: Runtime, options: { task?: string; check?: boolean }
     ambiguous: routed.ambiguous,
     fallback: routed.fallback,
     alternatives: routed.alternatives,
+    intent: classifyIntent(options.task, classes),
   };
   const bytes = Buffer.byteLength(JSON.stringify(result));
   return { result: { ...result, size: { bytes, approxTokens: Math.ceil(bytes / 4) } } };

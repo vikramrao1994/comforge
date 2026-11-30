@@ -60,6 +60,14 @@ export {
 } from "./context.ts";
 export { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
 export { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
+export {
+  classifyIntent,
+  DEFAULT_INTENTS,
+  INTENT_SCHEMA,
+  type IntentClass,
+  type IntentResult,
+  intentClasses,
+} from "./intent.ts";
 export { stableJson } from "./json.ts";
 export {
   completionProtocol,

@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AGENT_CLIENTS, type AgentClient, agentInstall } from "./agentAssets.ts";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION } from "./commands/agent.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.ts";
@@ -51,6 +52,8 @@ const VALUE_FLAGS = new Set([
   "--title",
   "--result",
   "--task",
+  "--client",
+  "--toolset",
   "--initiative",
   "--expand",
   "--known",
@@ -105,6 +108,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   doctor: [],
   capabilities: [],
   context: ["--task", "--initiative", "--expand", "--known"],
+  agent: ["--client", "--mcp", "--toolset", "--offline", "--write", "--force"],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
   revise: ["--reviewed-head", "--no-provision"],
@@ -215,6 +219,32 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (which === "config") return { result: configJsonSchema() as Record<string, unknown> };
       if (which === "capabilities") return capabilities();
       return fail("usage", `unknown schema ${which}`);
+    }
+    case "agent": {
+      if (p.positional[0] !== "install" || p.positional.length !== 1)
+        fail(
+          "usage",
+          "agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write]",
+        );
+      const client = str(p, "--client");
+      if (!(AGENT_CLIENTS as readonly string[]).includes(client ?? ""))
+        fail("usage", `--client takes ${AGENT_CLIENTS.join(", ")}`);
+      const toolset = str(p, "--toolset");
+      if (
+        toolset !== undefined &&
+        !["knowledge", "investigation", "review", "execution", "maintenance"].includes(toolset)
+      )
+        fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
+      return {
+        result: agentInstall(locateRepository(rt).root, {
+          client: client as AgentClient,
+          write: p.flags.has("--write"),
+          force: p.flags.has("--force"),
+          mcp: p.flags.has("--mcp"),
+          ...(toolset ? { toolset } : {}),
+          offline: p.flags.has("--offline"),
+        }) as unknown as Record<string, unknown>,
+      };
     }
     case "context":
       if (p.positional[0] === "check") return context(rt, { check: true });

@@ -21,6 +21,8 @@ export interface StdioOptions {
   textContent?: "full" | "summary";
   /** See ComforgeMcpOptions.toolset. */
   toolset?: Toolset;
+  /** See ComforgeMcpOptions.trackerReads. */
+  trackerReads?: { available: true } | { available: false; reason: string };
 }
 
 export async function serveStdio(options: StdioOptions): Promise<McpServer> {

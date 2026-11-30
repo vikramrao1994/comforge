@@ -8,7 +8,7 @@ Requirements: Node >= 22.18 or Bun >= 1.4; git; a repository with a committed co
 
 ## Use from an agent
 
-- Call `comforge_capabilities` first: your profiles, the repository ids you may use, the tools you may call, whether execution is available.
+- The server's initialization instructions say when each listed tool is worth a call and when to use your own search, read and git instead (unreleased). `comforge_capabilities` lists profiles, repositories, tools, and what is unavailable here and why.
 - Name a repository by its id. Paths, URLs and credentials are never inputs; an unknown field is refused.
 - Results: `{schema:"comforge-mcp/v1", tool, ok, exit, summary, data, page?}`. Follow `page.next` with `cursor`, and use `comforge_evidence` for one section of an initiative's record.
 - Refusals: `{schema:"comforge-mcp-error/v1", code, message, exit, retryable, hint?, detail?}`. Codes are @comforge/cli's, plus `unknown-repository`, `repository-mismatch`, `profile-denied`, `execution-unavailable`, `command-scope-unsupported`, `result-too-large`.
@@ -31,7 +31,7 @@ Requirements: Node >= 22.18 or Bun >= 1.4; git; a repository with a committed co
 
 ## Run
 
-- Local: `comforge-mcp --repository DIR [--profile read-only|reviewer|executor|publisher] [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset knowledge|investigation|review|execution|maintenance]`. `--toolset` (unreleased) lists one task kind's tools (knowledge, investigation, review, execution, maintenance), chosen at launch; it only narrows the profiles' tools. With the optional `@comforge/knowledge` installed, the knowledge tools are served from an index in each checkout, lexically, under the policy committed at the base branch.
+- Local: `comforge-mcp --repository DIR [--profile read-only|reviewer|executor|publisher] [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset knowledge|investigation|review|execution|maintenance]`. `--offline` (unreleased) leaves out the GitHub reads, as the server also does when no credential resolves. `--toolset` (unreleased) lists one task kind's tools (knowledge, investigation, review, execution, maintenance), chosen at launch; it only narrows the profiles' tools. With the optional `@comforge/knowledge` installed, the knowledge tools are served from an index in each checkout, lexically, under the policy committed at the base branch.
 - `compactDiscovery` cuts discovery characters 36-41% at 0.7.1 (knowledge tools included); `textContent: "summary"` (`--summary-text`) leaves a one-line text and the same `structuredContent`, so a text-only client loses detail. Per-call token counts only; no end-to-end saving is claimed.
 - Host code: `HostServices.hostPolicy` passes the CLI's HostPolicy; never a tool input.
 - Checkout-free repositories: `remoteRepositories` + `remote` serve only the GitHub evidence reads, never execution, even with isolation. `createHttpHandler` forwards both options.

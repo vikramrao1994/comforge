@@ -1,0 +1,348 @@
+{
+  "schema": "comforge-agent-integration-measurement/v1",
+  "label": "baseline",
+  "tree": {
+    "cli": "0.10.0",
+    "mcp": "0.8.0"
+  },
+  "heldout": "88a30a2bd13249fca6f9e00ce96b76842edd5476af3791304d0ffea006d54c45",
+  "script": "5bd9b2312152de38b20d351fa3f8607258a100db84b2189a4d5625ac23626e65",
+  "routing": {
+    "supported": false,
+    "tasks": 30,
+    "correct": 6,
+    "labelled": {
+      "total": 24,
+      "correct": 0,
+      "wrongClass": 0,
+      "unrouted": 24
+    },
+    "unlabelled": {
+      "total": 6,
+      "leftToNativeTools": 6,
+      "falseRoute": 0
+    },
+    "navigationSentToComforge": 0,
+    "misses": [
+      {
+        "task": 0,
+        "expected": "history",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 1,
+        "expected": "history",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 2,
+        "expected": "history",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 3,
+        "expected": "history",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 4,
+        "expected": "history",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 5,
+        "expected": "handover",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 6,
+        "expected": "handover",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 7,
+        "expected": "handover",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 8,
+        "expected": "handover",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 9,
+        "expected": "review",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 10,
+        "expected": "review",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 11,
+        "expected": "review",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 12,
+        "expected": "navigation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 13,
+        "expected": "navigation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 14,
+        "expected": "navigation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 15,
+        "expected": "navigation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 16,
+        "expected": "navigation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 17,
+        "expected": "implementation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 18,
+        "expected": "implementation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 19,
+        "expected": "implementation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 20,
+        "expected": "implementation",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 21,
+        "expected": "delivery",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 22,
+        "expected": "delivery",
+        "got": null,
+        "ambiguous": []
+      },
+      {
+        "task": 23,
+        "expected": "delivery",
+        "got": null,
+        "ambiguous": []
+      }
+    ]
+  },
+  "footprint": [
+    {
+      "config": "read-only, all tools",
+      "session": "online",
+      "tools": 13,
+      "instructions": {
+        "chars": 191,
+        "approxTokens": 48
+      },
+      "fullListing": {
+        "chars": 12207,
+        "approxTokens": 3052
+      },
+      "deferredView": {
+        "chars": 431,
+        "approxTokens": 108
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 2
+    },
+    {
+      "config": "read-only, all tools",
+      "session": "offline",
+      "tools": 13,
+      "instructions": {
+        "chars": 191,
+        "approxTokens": 48
+      },
+      "fullListing": {
+        "chars": 12207,
+        "approxTokens": 3052
+      },
+      "deferredView": {
+        "chars": 431,
+        "approxTokens": 108
+      },
+      "listedButUnusableOffline": 6,
+      "intentLines": 2
+    },
+    {
+      "config": "read-only, investigation set",
+      "session": "online",
+      "tools": 12,
+      "instructions": {
+        "chars": 522,
+        "approxTokens": 131
+      },
+      "fullListing": {
+        "chars": 11617,
+        "approxTokens": 2905
+      },
+      "deferredView": {
+        "chars": 736,
+        "approxTokens": 184
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 4
+    },
+    {
+      "config": "read-only, investigation set",
+      "session": "offline",
+      "tools": 12,
+      "instructions": {
+        "chars": 522,
+        "approxTokens": 131
+      },
+      "fullListing": {
+        "chars": 11617,
+        "approxTokens": 2905
+      },
+      "deferredView": {
+        "chars": 736,
+        "approxTokens": 184
+      },
+      "listedButUnusableOffline": 6,
+      "intentLines": 4
+    },
+    {
+      "config": "read-only, knowledge set",
+      "session": "online",
+      "tools": 4,
+      "instructions": {
+        "chars": 451,
+        "approxTokens": 113
+      },
+      "fullListing": {
+        "chars": 4445,
+        "approxTokens": 1112
+      },
+      "deferredView": {
+        "chars": 547,
+        "approxTokens": 137
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 1
+    },
+    {
+      "config": "read-only, knowledge set",
+      "session": "offline",
+      "tools": 4,
+      "instructions": {
+        "chars": 451,
+        "approxTokens": 113
+      },
+      "fullListing": {
+        "chars": 4445,
+        "approxTokens": 1112
+      },
+      "deferredView": {
+        "chars": 547,
+        "approxTokens": 137
+      },
+      "listedButUnusableOffline": 0,
+      "intentLines": 1
+    },
+    {
+      "config": "executor+publisher, execution set",
+      "session": "online",
+      "tools": 8,
+      "instructions": {
+        "chars": 489,
+        "approxTokens": 123
+      },
+      "fullListing": {
+        "chars": 7945,
+        "approxTokens": 1987
+      },
+      "deferredView": {
+        "chars": 623,
+        "approxTokens": 156
+      },
+      "listedButUnusableOffline": null,
+      "intentLines": 2
+    },
+    {
+      "config": "executor+publisher, execution set",
+      "session": "offline",
+      "tools": 8,
+      "instructions": {
+        "chars": 489,
+        "approxTokens": 123
+      },
+      "fullListing": {
+        "chars": 7945,
+        "approxTokens": 1987
+      },
+      "deferredView": {
+        "chars": 623,
+        "approxTokens": 156
+      },
+      "listedButUnusableOffline": 1,
+      "intentLines": 2
+    }
+  ],
+  "skills": {
+    "count": 0,
+    "listing": {
+      "chars": 0,
+      "approxTokens": 0
+    },
+    "bodies": {
+      "chars": 0,
+      "approxTokens": 0
+    }
+  },
+  "correctness": {
+    "commandsNamed": 0,
+    "unknownCommands": [],
+    "toolsNamed": 0,
+    "unknownTools": []
+  },
+  "cliContextWithoutManifest": {
+    "refused": "config-invalid"
+  },
+  "method": "exact characters; approxTokens = ceil(chars/4), not a tokenizer; no model, no network"
+}

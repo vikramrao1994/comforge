@@ -9,6 +9,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | Command | Usage | Flags | Writes | Dry run by default |
 |---|---|---|---|---|
 | `init` | `comforge init [--write] [--force]` | `--force` `--write` | repository file, only with --write | yes |
+| `agent` | `comforge agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write] [--force]` | `--client` `--force` `--mcp` `--offline` `--toolset` `--write` | repository files, only with --write | yes |
 | `doctor` | `comforge doctor` | — | none | — |
 | `capabilities` | `comforge capabilities` | — | none | — |
 | `context` | `comforge context [--task TEXT] \| context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] \| context check` | `--expand` `--initiative` `--known` `--task` | none | — |

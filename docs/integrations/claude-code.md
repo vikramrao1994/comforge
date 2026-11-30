@@ -14,6 +14,22 @@ npx comforge init --write    # review, commit and push comforge.config.json to t
 npx comforge doctor
 ```
 
+## Agent integration (unreleased)
+
+```sh
+npx comforge agent install --client claude-code --mcp --toolset investigation          # plan
+npx comforge agent install --client claude-code --mcp --toolset investigation --write  # write
+```
+
+This writes four skills under `.claude/skills/` (decisions and history, resuming an initiative,
+task routing, delivery) and a `comforge` entry in `.mcp.json`. Claude Code lists each skill's name
+and description at session start and loads a skill's body only when the task matches. It shows
+the MCP server's initialization instructions, which carry the intent map of the tools the server
+lists, and loads tool schemas through its tool search when they are needed. Every skill says when
+the agent's own search, read and git are the better tool. Review the files like code and commit
+them. Add `--offline` where the session has no GitHub access: the server then leaves out the
+GitHub reads instead of letting them fail.
+
 ## MCP (stdio)
 
 ```sh
