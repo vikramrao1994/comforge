@@ -553,10 +553,14 @@ export async function live(o: LiveOptions) {
           index = await knowledgeIndex(repo.dir, path.join(root, "host-usage.jsonl"));
         if (run.arm === "D") {
           const used = embeddingUsed();
-          (arm.mcpConfig.mcpServers.comforge as { env: Record<string, string> }).env = embedEnv(
-            (a.embedding?.maxCalls ?? 0) - used.calls,
-            (a.embedding?.maxInputTokens ?? 0) - used.tokens,
-          );
+          const server = arm.mcpConfig.mcpServers.comforge as { env: Record<string, string> };
+          server.env = {
+            ...server.env,
+            ...embedEnv(
+              (a.embedding?.maxCalls ?? 0) - used.calls,
+              (a.embedding?.maxInputTokens ?? 0) - used.tokens,
+            ),
+          };
         }
         const settingsFile = path.join(root, "settings.json");
         const mcpFile = path.join(root, "mcp.json");

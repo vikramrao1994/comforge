@@ -92,9 +92,12 @@ export function prepareArm(o: {
   /** D only: the frozen vector snapshot, copied into the run so no run can change it. */
   vectorSnapshot?: string | null;
 }): ArmSetup {
+  // The sandbox denies ~/.gitconfig (it can hold credentials), and git aborts on a config file
+  // it cannot read: every session and the MCP server run git without global or system config.
+  const gitEnv = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   const base = {
     tools: ["Bash", "Read", "Glob", "Grep"],
-    extraEnv: { BENCH_TOOL_LOG: o.toolLog },
+    extraEnv: { BENCH_TOOL_LOG: o.toolLog, ...gitEnv } as Record<string, string>,
     pathPrepend: [] as string[],
   };
   if (o.arm === "A") return { arm: "A", interfaceNote: "", mcpConfig: { mcpServers: {} }, ...base };
@@ -147,7 +150,7 @@ export function prepareArm(o: {
             "--usage-log",
             o.usageLog,
           ],
-          env: {},
+          env: { ...gitEnv } as Record<string, string>,
         },
       },
     },
