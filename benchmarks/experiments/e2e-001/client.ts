@@ -74,6 +74,10 @@ export const ARM_ENV_NAMES = [
   "ACME_TOKEN",
   "BENCH_TOOL_LOG",
   "COMFORGE_CLI_JS",
+  // Not credentials: they make git skip the global and system config the Seatbelt profile
+  // denies reads of (repository-001 sessions run git on real history).
+  "GIT_CONFIG_GLOBAL",
+  "GIT_CONFIG_NOSYSTEM",
 ] as const;
 
 export function clientEnv(o: {
