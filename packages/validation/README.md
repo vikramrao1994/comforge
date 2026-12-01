@@ -35,8 +35,8 @@ configures. `tree-sitter-rust` is used for its `.wasm` grammar only; installing 
 ## Quick start
 
 ```sh
-comforge architecture validate      # .comforge/architecture.json against the whole repository
-comforge hygiene check              # .comforge/hygiene.json against the staged change
+comforge architecture validate      # comforge.architecture.json against the whole repository
+comforge hygiene check              # comforge.hygiene.json against the staged change
 comforge architecture plan --json   # dependency matrix, coupling, declared relationships
 ```
 
@@ -44,7 +44,7 @@ comforge architecture plan --json   # dependency matrix, coupling, declared rela
 import { openRepository, parseArchitecturePolicy, runArchitecture, exitStatus } from "@comforge/validation";
 import { readFileSync } from "node:fs";
 
-const loaded = parseArchitecturePolicy(readFileSync(".comforge/architecture.json", "utf8"), ".comforge/architecture.json");
+const loaded = parseArchitecturePolicy(readFileSync("comforge.architecture.json", "utf8"), "comforge.architecture.json");
 const report = await runArchitecture({ repo: openRepository("."), loaded, mode: "validate" });
 process.exitCode = exitStatus(report); // 0 pass/skipped, 1 fail, 4 incomplete
 ```

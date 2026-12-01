@@ -44,7 +44,7 @@ function setUp(files: Record<string, string>): void {
 describe("comforge architecture", () => {
   test("validate passes (exit 0) and reports per-analyzer coverage", async () => {
     setUp({
-      ".comforge/architecture.json": JSON.stringify(ARCHITECTURE),
+      "comforge.architecture.json": JSON.stringify(ARCHITECTURE),
       "web/ui/view.ts": "export const view = 1;\n",
       "web/data/db.ts": "export const db = 1;\n",
     });
@@ -54,7 +54,7 @@ describe("comforge architecture", () => {
 
   test("an error finding exits 1 with the report on stdout; human output names rule and fix", async () => {
     setUp({
-      ".comforge/architecture.json": JSON.stringify(ARCHITECTURE),
+      "comforge.architecture.json": JSON.stringify(ARCHITECTURE),
       "web/ui/view.ts": 'import { db } from "../data/db";\nexport const view = db;\n',
       "web/data/db.ts": "export const db = 1;\n",
     });
@@ -74,7 +74,7 @@ describe("comforge architecture", () => {
 
   test("graph prints the normalized graph; --graph refuses an invalid graph (exit 1)", async () => {
     setUp({
-      ".comforge/architecture.json": JSON.stringify(ARCHITECTURE),
+      "comforge.architecture.json": JSON.stringify(ARCHITECTURE),
       "web/ui/view.ts": "export const view = 1;\n",
       "bad-graph.json": JSON.stringify({
         schema: "comforge-dependency-graph/v1",
@@ -114,7 +114,7 @@ describe("comforge architecture", () => {
 
 describe("comforge hygiene", () => {
   test("check is skipped (exit 0) when no staged path is relevant, and runs when one is", async () => {
-    setUp({ ".comforge/hygiene.json": JSON.stringify(HYGIENE) });
+    setUp({ "comforge.hygiene.json": JSON.stringify(HYGIENE) });
     world.commitFile(world.primary, "README.md", "x\n", "readme");
     writeFileSync(path.join(world.primary, "README.md"), "changed\n");
     world.sh(world.primary, "git", "add", "README.md");
@@ -133,7 +133,7 @@ describe("comforge hygiene", () => {
 
   test("an unavailable analyzer makes the result incomplete (exit 4), never a pass", async () => {
     setUp({
-      ".comforge/hygiene.json": JSON.stringify({
+      "comforge.hygiene.json": JSON.stringify({
         ...HYGIENE,
         relevantPaths: undefined,
         analyzers: { rust: { workspace: "no-such-workspace" } },

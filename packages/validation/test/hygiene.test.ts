@@ -180,7 +180,7 @@ const policy = {
 };
 
 const loaded = (overrides: Record<string, unknown> = {}) =>
-  parseHygienePolicy(JSON.stringify({ ...policy, ...overrides }), ".comforge/hygiene.json");
+  parseHygienePolicy(JSON.stringify({ ...policy, ...overrides }), "comforge.hygiene.json");
 const run = (mode: "check" | "validate" | "plan", staged?: StagedChange[], git = true) =>
   runHygiene({ repo: fx.repo({ ...(staged && { staged }), git }), loaded: loaded(), mode });
 const by = (r: Report, rule: string) =>

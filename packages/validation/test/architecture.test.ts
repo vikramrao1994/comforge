@@ -126,7 +126,7 @@ const policy = {
 const loaded = (overrides: Record<string, unknown> = {}) =>
   parseArchitecturePolicy(
     JSON.stringify({ ...policy, ...overrides }),
-    ".comforge/architecture.json",
+    "comforge.architecture.json",
   );
 const run = (
   mode: "check" | "validate" | "plan",

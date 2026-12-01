@@ -11,13 +11,13 @@ import {
 } from "@comforge/validation";
 
 const repo = openRepository(process.cwd());
-const read = (name) => readFileSync(`.comforge/${name}.json`, "utf8");
+const read = (name) => readFileSync(`comforge.${name}.json`, "utf8");
 const architecture = await runArchitecture({
   repo,
-  loaded: parseArchitecturePolicy(read("architecture"), ".comforge/architecture.json"),
+  loaded: parseArchitecturePolicy(read("architecture"), "comforge.architecture.json"),
   mode: "validate",
 });
-const hygiene = await runHygiene({ repo, loaded: parseHygienePolicy(read("hygiene"), ".comforge/hygiene.json"), mode: "validate" });
+const hygiene = await runHygiene({ repo, loaded: parseHygienePolicy(read("hygiene"), "comforge.hygiene.json"), mode: "validate" });
 for (const report of [architecture, hygiene]) {
   const coverage = (report.coverage ?? []).map((c) => `${c.analyzer}=${c.status}`).join(",");
   const findings = report.findings.map((f) => `${f.rule}@${f.path}`).join(",");

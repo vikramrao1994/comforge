@@ -10,7 +10,7 @@ Check a repository against its hygiene and architecture policies before committi
 
 ## When to use
 
-- Before committing: the staged change against `.comforge/hygiene.json` and `.comforge/architecture.json`.
+- Before committing: the staged change against `comforge.hygiene.json` and `comforge.architecture.json`.
 - Before reporting a change complete, and when a check, hook or CI job reports a rule id.
 
 ## Prerequisites

@@ -25,8 +25,8 @@ const architecture = (root: string, mode: "validate" | "plan" = "validate"): Pro
   runArchitecture({
     repo: openRepository(root, { git: () => ({ status: 128, stdout: "" }) }),
     loaded: parseArchitecturePolicy(
-      readFileSync(join(root, ".comforge/architecture.json"), "utf8"),
-      ".comforge/architecture.json",
+      readFileSync(join(root, "comforge.architecture.json"), "utf8"),
+      "comforge.architecture.json",
     ),
     mode,
   });
@@ -107,8 +107,8 @@ describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", 
     const r = await runHygiene({
       repo: openRepository(clean, { git: () => ({ status: 128, stdout: "" }) }),
       loaded: parseHygienePolicy(
-        readFileSync(join(clean, ".comforge/hygiene.json"), "utf8"),
-        ".comforge/hygiene.json",
+        readFileSync(join(clean, "comforge.hygiene.json"), "utf8"),
+        "comforge.hygiene.json",
       ),
       mode: "validate",
     });

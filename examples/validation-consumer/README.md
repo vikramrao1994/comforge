@@ -2,7 +2,7 @@
 
 A TypeScript app (`web/`) and a Rust workspace (`crates/`) governed by one
 [`@comforge/validation`](../../packages/validation/README.md) architecture policy,
-`.comforge/architecture.json`. It is the reference repository for the package's two analyzers:
+`comforge.architecture.json`. It is the reference repository for the package's two analyzers:
 the same domain, dependency, cycle and ownership rules evaluate both languages.
 
 | Path | Domain | May import |

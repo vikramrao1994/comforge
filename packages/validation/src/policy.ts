@@ -19,8 +19,8 @@ import { compileRegex, isSafeRelativePath } from "./paths.ts";
 export const HYGIENE_POLICY_SCHEMA = "comforge-hygiene-policy/v1";
 export const ARCHITECTURE_POLICY_SCHEMA = "comforge-architecture-policy/v1";
 export const DEFAULT_POLICY_PATHS = {
-  hygiene: ".comforge/hygiene.json",
-  architecture: ".comforge/architecture.json",
+  hygiene: "comforge.hygiene.json",
+  architecture: "comforge.architecture.json",
 } as const;
 const MAX_POLICY_BYTES = 4 * 1024 * 1024;
 
