@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { runArchitecture } from "../src/architecture.ts";
+import { exportArchitectureGraph, runArchitecture } from "../src/architecture.ts";
 import { exitStatus, type Report } from "../src/contracts.ts";
 import { runHygiene } from "../src/hygiene.ts";
 import { parseArchitecturePolicy, parseHygienePolicy } from "../src/policy.ts";
@@ -36,9 +36,9 @@ const lines = (r: Report) =>
 describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", () => {
   const clean = copy();
   const dirty = copy();
+  const limits = copy();
   afterAll(() => {
-    rmSync(clean, { recursive: true, force: true });
-    rmSync(dirty, { recursive: true, force: true });
+    for (const dir of [clean, dirty, limits]) rmSync(dir, { recursive: true, force: true });
   });
 
   test("the reference repository passes; the uncommitted WebAssembly glue is reported, not hidden", async () => {
@@ -100,6 +100,74 @@ describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", 
       "error domain-dependencies web/src/ui/leak.ts:1",
       "warning coverage/unresolved-imports web/src/api/client.ts:10",
       "warning unmapped-directories web/src/extra",
+    ]);
+  });
+
+  test("graph import: the exported polyglot graph is authoritative only when trusted and complete", async () => {
+    const loaded = (trust: boolean) =>
+      parseArchitecturePolicy(
+        JSON.stringify({
+          ...JSON.parse(readFileSync(join(clean, "comforge.architecture.json"), "utf8")),
+          ...(trust && {
+            graphImport: {
+              trustedProducers: [
+                { producer: "@comforge/validation", reason: "exported in this test" },
+              ],
+            },
+          }),
+        }),
+        "comforge.architecture.json",
+      );
+    const repo = openRepository(clean, { git: () => ({ status: 128, stdout: "" }) });
+    const graph = await exportArchitectureGraph(repo, loaded(true));
+    expect(graph.analyzers.map((a) => a.id)).toEqual(["rust", "typescript"]);
+    const trusted = await runArchitecture({ repo, loaded: loaded(true), mode: "validate", graph });
+    expect([trusted.outcome, trusted.reasons]).toEqual(["pass", []]);
+    const untrusted = await runArchitecture({
+      repo,
+      loaded: loaded(false),
+      mode: "validate",
+      graph: await exportArchitectureGraph(repo, loaded(false)),
+    });
+    expect(untrusted.outcome).toBe("incomplete");
+    const partial = {
+      ...graph,
+      files: graph.files.filter((f) => !f.path.endsWith(".rs")),
+      edges: graph.edges.filter((e) => !e.from.endsWith(".rs")),
+    };
+    const omitted = await runArchitecture({
+      repo,
+      loaded: loaded(true),
+      mode: "validate",
+      graph: partial,
+    });
+    expect([
+      omitted.outcome,
+      omitted.reasons.some((r) => r.startsWith("the supplied graph omits 5 relevant file(s)")),
+    ]).toEqual(["incomplete", true]);
+    expect(omitted.reasons).toEqual([
+      "facts name 1 file(s) the graph does not list: crates/geometry/src/assets/mod.rs",
+      "the supplied graph omits 5 relevant file(s): crates/cli/src/main.rs, crates/geometry/src/assets/mod.rs, crates/geometry/src/geometry.rs, crates/geometry/src/math/mod.rs, crates/geometry/src/math/rect.rs",
+    ]);
+  });
+
+  test("coverage limitations are reported in both languages, not hidden", async () => {
+    const write = (path: string, content: string) => writeFileSync(join(limits, path), content);
+    write(
+      "crates/geometry/src/math/rect.rs",
+      'include!("generated.rs");\nuse mystery::Thing;\npub fn area(width: f64, height: f64) -> f64 {\n    width * height\n}\n',
+    );
+    write(
+      "web/src/ui/view.ts",
+      'import type { Shape } from "./types";\nexport const lazy = (name: string) => import(name);\nexport function render(shapes: Shape[]): string {\n  return shapes.map((s) => s.id).join();\n}\n',
+    );
+    const r = await architecture(limits);
+    expect(r.outcome).toBe("pass");
+    expect(lines(r).filter((l) => l.includes("coverage/"))).toEqual([
+      "warning coverage/unresolved-imports crates/geometry/src/math/rect.rs:2",
+      "warning coverage/unresolved-imports web/src/api/client.ts:10",
+      "warning coverage/unsupported-syntax crates/geometry/src/math/rect.rs:1",
+      "warning coverage/unsupported-syntax web/src/ui/view.ts:2",
     ]);
   });
 
