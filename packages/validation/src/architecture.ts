@@ -9,12 +9,19 @@
  * `incomplete` (see `evaluateCoverage`).
  */
 import type { AnalyzerOptions } from "./analyzers.ts";
-import { buildReport, type Finding, type Mode, type Report } from "./contracts.ts";
+import {
+  buildReport,
+  type Finding,
+  type Mode,
+  type Report,
+  VALIDATION_VERSION,
+} from "./contracts.ts";
 import {
   type AnalyzerLoader,
   type EngineContext,
   ExceptionLedger,
   evaluateCoverage,
+  expectedGraphFiles,
   finding,
   isArchived,
   runAnalyzers,
@@ -23,6 +30,7 @@ import {
   unusedAcknowledgementFindings,
 } from "./engine.ts";
 import type { DependencyGraph, GraphEdge } from "./graph.ts";
+import { checkSuppliedGraph, withProvenance } from "./graphTrust.ts";
 import { basenameOf, compareStrings, isWithin, matchesAny } from "./paths.ts";
 import type { ArchitecturePolicy, ArchitectureRule, Domain, LoadedPolicy } from "./policy.ts";
 import type { Repository } from "./repository.ts";
@@ -494,6 +502,19 @@ export function analysisFiles(base: EngineContext, policy: ArchitecturePolicy): 
   return [...files].sort(compareStrings);
 }
 
+/**
+ * The graph `architecture graph` exports: what the policy's analyzers produce, with content
+ * digests and provenance, so the same graph can later be supplied (`--graph`) and verified.
+ */
+export async function exportArchitectureGraph(
+  repo: Repository,
+  loaded: LoadedPolicy<ArchitecturePolicy>,
+  load?: AnalyzerLoader,
+): Promise<DependencyGraph> {
+  const graph = await buildArchitectureGraph(repo, loaded.policy, "validate", load);
+  return withProvenance(graph, repo, loaded.identity.digest, VALIDATION_VERSION);
+}
+
 /** Builds the graph a policy needs (used by `run` and by `architecture graph`). */
 export async function buildArchitectureGraph(
   repo: Repository,
@@ -552,6 +573,16 @@ export async function runArchitecture(options: ArchitectureRunOptions): Promise<
 
   const graph =
     options.graph ?? (await buildArchitectureGraph(repo, policy, mode, options.loadAnalyzer));
+  const supplied = options.graph
+    ? checkSuppliedGraph(options.graph, repo, {
+        graphImport: policy.graphImport,
+        policyDigest: loaded.identity.digest,
+        expectedFiles: expectedGraphFiles(
+          analysisFiles(base, policy),
+          policy.analyzers as Partial<AnalyzerOptions>,
+        ),
+      })
+    : undefined;
   const analyzed = new Set(graph.files.filter((f) => f.language !== "toml").map((f) => f.path));
   const scope = new Set(mode === "check" ? staged.map((c) => c.path) : analyzed);
   const coverage = evaluateCoverage(
@@ -583,7 +614,7 @@ export async function runArchitecture(options: ArchitectureRunOptions): Promise<
     policy: loaded.identity,
     findings,
     rules: policy.rules.length,
-    reasons: coverage.reasons,
+    reasons: [...coverage.reasons, ...(supplied?.reasons ?? [])],
     coverage: coverage.coverage,
     ...(mode === "plan" && { plan: buildPlan(ctx) }),
   });

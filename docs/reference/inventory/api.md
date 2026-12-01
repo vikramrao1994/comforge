@@ -377,6 +377,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `GraphEdgeSchema` | schema | — |
 | `GraphError` | class | — |
 | `GraphFileSchema` | schema | — |
+| `GraphImportSchema` | schema | Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the working tree. |
 | `GraphLiteralSchema` | schema | A string literal found in source; consumed by literal-ownership policies. |
 | `GraphSchema` | schema | — |
 | `HYGIENE_POLICY_SCHEMA` | constant | — |
@@ -389,16 +390,20 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REPORT_SCHEMA` | constant | — |
 | `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
 | `RustAnalyzerSchema` | schema | — |
+| `SELF_PRODUCER` | constant | — |
 | `TypeScriptAnalyzerSchema` | schema | — |
+| `VALIDATION_VERSION` | constant | This package's version; the release version step rewrites it. |
 | `analysisFiles` | function | Files the analyzers parse: every domain root's files, `sources`, and per-file rule scopes. |
-| `buildArchitectureGraph` | function | ` : d.root)), ...policy.sources, ]; const files = new Set(selectFiles(base, globs)); for (const rule of policy.rules) for (const f of scopedFiles(base, PER_F… |
+| `buildArchitectureGraph` | function | Builds the graph a policy needs (used by `run` and by `architecture graph`). |
 | `buildReport` | function | — |
+| `checkSuppliedGraph` | function | Checks a supplied graph against the repository and the policy. |
 | `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
 | `compareFindings` | function | — |
 | `defaultGitRunner` | function | — |
 | `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
 | `emptyGraph` | function | — |
 | `exitStatus` | function | — |
+| `exportArchitectureGraph` | function | ` : d.root)), ...policy.sources, ]; const files = new Set(selectFiles(base, globs)); for (const rule of policy.rules) for (const f of scopedFiles(base, PER_F… |
 | `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
 | `importOptional` | function | Loads a module by a name held in a variable, so the dependency stays optional: bundlers and the repository's import scanner do not treat it as a static depen… |
 | `loadAnalyzer` | function | — |
@@ -412,6 +417,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runArchitecture` | function | — |
 | `runHygiene` | function | — |
 | `unavailableGraph` | function | The graph an unavailable analyzer contributes: declared, `unavailable`, with the reason. |
+| `withProvenance` | function | Adds content digests and provenance, so a graph this package produced can be verified later. |
 
 ### `@comforge/validation/graph`
 
@@ -448,6 +454,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `DEFAULT_POLICY_PATHS` | constant | — |
 | `DomainSchema` | schema | — |
 | `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
+| `GraphImportSchema` | schema | Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the working tree. |
 | `HYGIENE_POLICY_SCHEMA` | constant | — |
 | `HygienePolicySchema` | schema | — |
 | `HygieneRuleSchema` | schema | — |

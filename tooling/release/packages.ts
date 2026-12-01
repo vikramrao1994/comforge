@@ -152,6 +152,8 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     tests: ["packages/validation/test", "tests/validation"],
     // Not installed by a downstream consumer yet; adoption starts after its first release.
     consumedDownstream: false,
+    // Stamped into exported graphs' provenance (`producerVersion`).
+    versionConstant: { file: "src/contracts.ts", name: "VALIDATION_VERSION" },
   },
   "@comforge/cli": {
     id: "cli",

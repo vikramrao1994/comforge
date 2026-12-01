@@ -53,6 +53,25 @@ export interface EngineContext {
   readonly staged: readonly StagedChange[];
 }
 
+/** File extensions the configured analyzers parse; `undefined` when none is configured. */
+export function configuredExtensions(analyzers: Partial<AnalyzerOptions>): string[] | undefined {
+  const out: string[] = [];
+  if (analyzers.typescript) out.push(...analyzers.typescript.extensions);
+  if (analyzers.rust) out.push(".rs");
+  return out.length > 0 ? out : undefined;
+}
+
+/** The files a complete graph must list: `files` narrowed to the configured analyzers' extensions. */
+export function expectedGraphFiles(
+  files: readonly string[],
+  analyzers: Partial<AnalyzerOptions>,
+): string[] | undefined {
+  const extensions = configuredExtensions(analyzers);
+  return extensions === undefined
+    ? undefined
+    : files.filter((f) => extensions.some((e) => f.endsWith(e)));
+}
+
 export function isArchived(ctx: Pick<EngineContext, "files">, path: string): boolean {
   return matchesAny(path, ctx.files.archive.patterns);
 }

@@ -14,6 +14,7 @@ import {
   type EngineContext,
   ExceptionLedger,
   evaluateCoverage,
+  expectedGraphFiles,
   finding,
   isArchived,
   runAnalyzers,
@@ -23,6 +24,7 @@ import {
   unusedAcknowledgementFindings,
 } from "./engine.ts";
 import { type DependencyGraph, emptyGraph, type GraphEdge } from "./graph.ts";
+import { checkSuppliedGraph } from "./graphTrust.ts";
 import { basenameOf, compareStrings, compileRegex, dirnameOf, matchesAny } from "./paths.ts";
 import type { HygienePolicy, HygieneRule, LoadedPolicy } from "./policy.ts";
 import type { Repository } from "./repository.ts";
@@ -654,7 +656,7 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
   let graph = options.graph;
   let coverage: CoverageOutcome["coverage"] | undefined;
   const graphRules = rules.filter((r) => GRAPH_RULES.has(r.type));
-  if (graphRules.length > 0 && !graph) {
+  if (graphRules.length > 0) {
     const files = new Set<string>();
     for (const r of graphRules) {
       const globs =
@@ -672,7 +674,17 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
       }
       for (const f of candidates) files.add(f);
     }
-    if (Object.keys(policy.analyzers).length === 0)
+    if (graph) {
+      const supplied = checkSuppliedGraph(graph, repo, {
+        graphImport: policy.graphImport,
+        policyDigest: loaded.identity.digest,
+        expectedFiles: expectedGraphFiles(
+          [...files].sort(compareStrings),
+          policy.analyzers as Partial<AnalyzerOptions>,
+        ),
+      });
+      reasons.push(...supplied.reasons);
+    } else if (Object.keys(policy.analyzers).length === 0)
       reasons.push("an import rule is configured but no analyzer is");
     else if (files.size === 0)
       // Nothing can match (e.g. no staged file passes the prefilter): no parser is loaded.

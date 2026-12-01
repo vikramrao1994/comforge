@@ -82,6 +82,11 @@ export const GraphFileSchema = z
     analyzer: AnalyzerId,
     language: z.string().max(32),
     parsed: z.boolean(),
+    /** sha256 of the file content the analyzer read; binds a supplied graph to the working tree. */
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
   })
   .strict();
 
@@ -133,6 +138,18 @@ export const GraphAnnotationSchema = z
 export const GraphSchema = z
   .object({
     schema: z.literal(GRAPH_SCHEMA),
+    /** Who produced the graph and for which policy. Self-declared: trust is the policy's decision. */
+    provenance: z
+      .object({
+        producer: z.string().min(1).max(128),
+        producerVersion: z.string().max(64).optional(),
+        policyDigest: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
+      })
+      .strict()
+      .optional(),
     analyzers: z.array(GraphAnalyzerSchema).max(LIMITS.analyzers),
     files: z.array(GraphFileSchema).max(LIMITS.files),
     edges: z.array(GraphEdgeSchema).max(LIMITS.edges),

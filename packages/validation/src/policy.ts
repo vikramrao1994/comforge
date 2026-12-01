@@ -158,6 +158,21 @@ export const CoverageSchema = z
     acknowledged: [],
   });
 
+/**
+ * Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the
+ * working tree. A reviewed decision about the channel a graph arrives through — the producer
+ * name is self-declared by the graph, so it identifies, it does not authenticate.
+ */
+export const GraphImportSchema = z
+  .object({
+    trustedProducers: z
+      .array(z.object({ producer: z.string().min(1).max(128), reason: Reason }).strict())
+      .max(16)
+      .default([]),
+  })
+  .strict()
+  .default({ trustedProducers: [] });
+
 // ---------------------------------------------------------------------------------------------
 // Hygiene rule types
 // ---------------------------------------------------------------------------------------------
@@ -366,6 +381,7 @@ export const HygienePolicySchema = z
     pathSets: z.record(RuleId, z.array(PathSetEntry).max(4096)).default({}),
     analyzers: AnalyzersSchema,
     coverage: CoverageSchema,
+    graphImport: GraphImportSchema,
     rules: z.array(HygieneRuleSchema).max(256),
     plan: z
       .object({
@@ -535,6 +551,7 @@ export const ArchitecturePolicySchema = z
     sources: Globs.default([]),
     analyzers: AnalyzersSchema,
     coverage: CoverageSchema,
+    graphImport: GraphImportSchema,
     domains: z.array(DomainSchema).max(4096),
     /** Intentional relationships a static graph cannot show (FFI, a service call, an API). */
     declaredRelationships: z
