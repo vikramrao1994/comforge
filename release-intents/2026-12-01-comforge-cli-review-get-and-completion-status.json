@@ -4,5 +4,7 @@
   "bump": "minor",
   "summary": "review get <PR> latest|<COMMENT> returns the review a caller may act on (verified, trusted author, current head); complete --template prints a result skeleton; complete --status lists an issue's completion records and the current one per ticket (trusted author, current PR head).",
   "breaking": null,
-  "covers": []
+  "covers": [
+    "f7b97bd1d0f44ff51aedfd692020c3f3d575b60f"
+  ]
 }
