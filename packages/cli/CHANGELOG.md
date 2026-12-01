@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- review get <PR> latest|<COMMENT> returns the review a caller may act on (verified, trusted author, current head); complete --template prints a result skeleton; complete --status lists an issue's completion records and the current one per ticket (trusted author, current PR head).
+- comforge migrate --execute on a checkout with no legacy lifecycle directory creates it and writes the sentinel (an empty, recorded cutover) instead of failing with ENOENT; the dry run stays read-only.
+- complete --status and review get latest fail closed: a truncated scan, an unreadable head or an unreadable newer trusted review leaves no current record and exits 4; only trusted, verified records trigger head lookups, once per pull request.
+
 ## 0.11.0
 
 - context --task returns the task's intent: class, where to start, when that entry point is wrong, what to verify; deterministic, no model call, works without a manifest, extendable through the manifest's intents. New: agent install --client claude-code writes task skills and the MCP entry.
