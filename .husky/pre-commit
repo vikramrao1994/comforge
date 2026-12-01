@@ -1,5 +1,6 @@
 # Fast local feedback on what is staged; CI (.github/workflows/ci.yml) is the authoritative gate.
 set -e
 
-bunx biome check --staged --no-errors-on-unmatched
+# Warnings fail too, so they cannot accumulate; `bun run lint:fix` applies the safe fixes.
+bunx biome check --staged --no-errors-on-unmatched --error-on-warnings
 bun tooling/validate.ts disclosure routing skills

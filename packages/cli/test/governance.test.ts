@@ -57,6 +57,7 @@ const ownerConfig = () =>
   });
 
 /** Signs an unsigned grant as the owner would (governance grants belong to no initiative). */
+// biome-ignore lint/suspicious/noExplicitAny: the tests tamper with arbitrary fields of an unsigned grant
 function signGrant(w: World, template: Record<string, unknown>, edit?: (g: any) => void): string {
   const grant = structuredClone(template);
   edit?.(grant);
@@ -653,6 +654,75 @@ describe("review publish", () => {
   });
 });
 
+describe("review get", () => {
+  async function publishedOn(w: World, pr: { number: number }) {
+    const done = await w.cli([
+      "review",
+      "publish",
+      "--review-file",
+      reviewFile(
+        w,
+        review(pr.number, {
+          idempotencyKey: `review-key-${Math.random().toString(36).slice(2, 14)}`,
+        }),
+      ),
+      "--execute",
+    ]);
+    expect(done.code).toBe(0);
+    const comment = w.gh.comments.get(done.json.commentId);
+    if (!comment) throw new Error("the review comment was not stored");
+    return comment;
+  }
+
+  test("latest is the newest verified, trusted, current review; others are passed over and counted", async () => {
+    world = createWorld({ config: operatorConfig() });
+    const w = world;
+    const pr = openPull(w);
+    const first = await publishedOn(w, pr);
+    // A verified copy by a stranger and a forged marker are never "latest".
+    w.gh.seedComment(pr.number, first.body, "mallory");
+    w.gh.seedComment(pr.number, "<!-- acme-review:engineering-review not-a-marker -->", "mallory");
+    const got = await w.cli(["review", "get", String(pr.number), "latest"]);
+    expect(got.code).toBe(0);
+    expect(got.json).toMatchObject({
+      kind: "advisory",
+      actionable: true,
+      review: {
+        commentId: first.id,
+        provenance: "trusted_author",
+        integrity: "verified",
+        stale: false,
+      },
+      passedOver: { unverified: 1, untrusted: 1, stale: 0 },
+    });
+    // A specific comment is returned whatever its state, with whether it may be acted on.
+    const stranger = [...w.gh.comments.values()].find(
+      (c) => c.user?.login === "mallory" && c.body === first.body,
+    );
+    const one = await w.cli(["review", "get", String(pr.number), String(stranger?.id)]);
+    expect(one.json).toMatchObject({
+      actionable: false,
+      review: { provenance: "untrusted_author" },
+    });
+  });
+
+  test("a moved head leaves no actionable review: not-found, exit 1, with the reasons", async () => {
+    world = createWorld({ config: operatorConfig() });
+    const w = world;
+    const pr = openPull(w);
+    await publishedOn(w, pr);
+    const pull = w.gh.pulls.get(pr.number);
+    if (pull) pull.head.sha = "c".repeat(40);
+    const got = await w.cli(["review", "get", String(pr.number), "latest"]);
+    expect(got.code).toBe(1);
+    expect(got.json).toMatchObject({ error: "not-found", detail: { passedOver: { stale: 1 } } });
+    expect((await w.cli(["review", "get", String(pr.number), "999999"])).json.error).toBe(
+      "not-found",
+    );
+    expect((await w.cli(["review", "get", String(pr.number), "newest"])).code).toBe(2);
+  });
+});
+
 describe("review list", () => {
   async function published(w: World) {
     const pr = openPull(w);
@@ -664,7 +734,9 @@ describe("review list", () => {
       "--execute",
     ]);
     expect(done.code).toBe(0);
-    return { pr, comment: w.gh.comments.get(done.json.commentId)! };
+    const comment = w.gh.comments.get(done.json.commentId);
+    if (!comment) throw new Error("the review comment was not stored");
+    return { pr, comment };
   }
 
   test("an altered or forged marker never yields a payload", async () => {
@@ -696,7 +768,9 @@ describe("review list", () => {
     const { pr, comment } = await published(w);
     w.gh.seedComment(pr.number, comment.body, "mallory");
     const list = await w.cli(["review", "list", String(pr.number)]);
-    const byAuthor = Object.fromEntries(list.json.reviews.map((r: any) => [r.author, r]));
+    const byAuthor = Object.fromEntries(
+      list.json.reviews.map((r: { author: string }) => [r.author, r]),
+    );
     expect(byAuthor[BOT].provenance).toBe("trusted_author");
     expect(byAuthor.mallory).toMatchObject({
       integrity: "verified",
@@ -708,7 +782,9 @@ describe("review list", () => {
     world = createWorld({ config: operatorConfig({ review: { ...REVIEW, trustedAuthors: [] } }) });
     const w = world;
     const { pr } = await published(w);
-    w.gh.pulls.get(pr.number)!.head.sha = "c".repeat(40);
+    const pull = w.gh.pulls.get(pr.number);
+    if (!pull) throw new Error("the pull request was not seeded");
+    pull.head.sha = "c".repeat(40);
     const list = await w.cli(["review", "list", String(pr.number)]);
     expect(list.json.reviews[0]).toMatchObject({
       integrity: "verified",
@@ -738,12 +814,14 @@ describe("comments, prs and artifact", () => {
     w.gh.seedComment(pr.number, "hello", "alice");
     const comments = await w.cli(["comments", String(pr.number)]);
     expect(comments.json.issue).toBe(pr.number);
-    expect(comments.json.comments.map((c: any) => c.body.text)).toEqual(["hello"]);
+    expect(comments.json.comments.map((c: { body: { text: string } }) => c.body.text)).toEqual([
+      "hello",
+    ]);
     const closed = w.gh.seedPull("feature/z", "b".repeat(40), { state: "closed", author: "bob" });
     const open = await w.cli(["prs"]);
-    expect(open.json.pullRequests.map((p: any) => p.number)).toEqual([pr.number]);
+    expect(open.json.pullRequests.map((p: { number: number }) => p.number)).toEqual([pr.number]);
     const all = await w.cli(["prs", "--state", "all"]);
-    expect(all.json.pullRequests.map((p: any) => p.number).sort()).toEqual(
+    expect(all.json.pullRequests.map((p: { number: number }) => p.number).sort()).toEqual(
       [pr.number, closed.number].sort(),
     );
     expect((await w.cli(["prs", "--state", "weird"])).json.error).toBe("usage");
@@ -842,7 +920,9 @@ describe("trust boundary of review and artifact policy", () => {
         reviewFile(w, review(p.number)),
         "--execute",
       ]);
-      return { pr: p, comment: w.gh.comments.get(done.json.commentId)! };
+      const comment = w.gh.comments.get(done.json.commentId);
+      if (!comment) throw new Error("the review comment was not stored");
+      return { pr: p, comment };
     })();
     w.gh.seedComment(pr.number, comment.body, "mallory");
     w.gh.files.set(`${HEAD}:src/secret.ts`, "export const x = 1;\n");
@@ -858,7 +938,9 @@ describe("trust boundary of review and artifact policy", () => {
     expect((await w.cli(["artifact", HEAD, "src/secret.ts"])).json.error).toBe("policy-denied");
     expect(contents(w, before)).toEqual([]);
     const list = await w.cli(["review", "list", String(pr.number)]);
-    const byAuthor = Object.fromEntries(list.json.reviews.map((r: any) => [r.author, r]));
+    const byAuthor = Object.fromEntries(
+      list.json.reviews.map((r: { author: string }) => [r.author, r]),
+    );
     expect(byAuthor.mallory.provenance).toBe("untrusted_author");
     expect(byAuthor[BOT].provenance).toBe("trusted_author");
   });
@@ -1110,5 +1192,29 @@ describe("services API", () => {
     const pr = openPull(w);
     const r = await services.publishReview({ review: review(pr.number), execute: true });
     expect(r).toMatchObject({ ok: true, value: { action: "created", kind: "advisory" } });
+  });
+});
+
+describe("review get latest fails closed", () => {
+  test("a newer unreadable review by a trusted author makes latest incomplete, never an older one", async () => {
+    world = createWorld({ config: operatorConfig() });
+    const w = world;
+    const pr = openPull(w);
+    const done = await w.cli([
+      "review",
+      "publish",
+      "--review-file",
+      reviewFile(w, review(pr.number)),
+      "--execute",
+    ]);
+    expect(done.code).toBe(0);
+    const garbled = w.gh.seedComment(
+      pr.number,
+      "<!-- acme-review:engineering-review not-a-marker -->",
+      BOT,
+    );
+    const got = await w.cli(["review", "get", String(pr.number), "latest"]);
+    expect(got.code).toBe(4);
+    expect(got.json).toMatchObject({ error: "incomplete", detail: { unreadable: [garbled.id] } });
   });
 });

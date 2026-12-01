@@ -330,3 +330,212 @@ describe("C2: publish, complete, deliver, cleanup", () => {
     for (const f of files) expect(readFileSync(path.join(state, f), "utf8")).not.toContain(TOKEN);
   });
 });
+
+describe("complete --template and --status (0.12.0)", () => {
+  test("the template follows the issue type and outcome under the trusted contract", async () => {
+    world = createWorld();
+    const impl = await world.cli([
+      "complete",
+      "--template",
+      "implementation",
+      "--outcome",
+      "completed",
+      "--json",
+    ]);
+    expect(impl.code).toBe(0);
+    expect(impl.json).toMatchObject({
+      contract: "acme-completion/v1",
+      issueType: "implementation",
+      outcome: "completed",
+      pullRequest: { number: 0 },
+      validation: [{ status: "PASS" }],
+    });
+    expect(impl.json.blocker).toBeUndefined();
+    const blocked = await world.cli([
+      "complete",
+      "--template",
+      "audit",
+      "--outcome",
+      "blocked",
+      "--json",
+    ]);
+    expect(blocked.json.blocker).toBe("");
+    expect(blocked.json.pullRequest).toBeUndefined();
+    expect(
+      (await world.cli(["complete", "--template", "review", "--outcome", "completed"])).code,
+    ).toBe(2);
+    expect(
+      (await world.cli(["complete", "--template", "implementation", "--outcome", "done"])).code,
+    ).toBe(2);
+  });
+
+  test("status: the current record is verified, by the repository's own author, of the PR's current head", async () => {
+    world = createWorld();
+    const { issue, checkout } = await started(world);
+    world.commitFile(checkout, "src/widget.txt", "widget\n", `feat: widget\n\nTicket: ${TICKET}`);
+    await world.cli(["verify", TICKET]);
+    const head = world.sh(checkout, "git", "rev-parse", "HEAD");
+    const digest = (await world.cli(["status", TICKET])).json.specification.digest;
+    const file = resultFile(world, implementationResult(world, issue, head, digest));
+    const live = await world.cli([
+      "deliver",
+      TICKET,
+      "--title",
+      "Widget",
+      "--result",
+      file,
+      "--execute",
+    ]);
+    expect(live.json.delivery).toBe("complete");
+    const own = [...world.gh.comments.values()].find((c) => c.issue === issue);
+    if (!own) throw new Error("the completion comment was not stored");
+
+    // GitHub reports the bot as no association: its record is evidence, never current.
+    const untrusted = await world.cli(["complete", "--status", String(issue), "--json"]);
+    expect(untrusted.json.items).toEqual([
+      expect.objectContaining({
+        commentId: own.id,
+        integrity: "verified",
+        trustedAuthor: false,
+        current: false,
+      }),
+    ]);
+    expect(untrusted.json.current).toEqual([]);
+
+    own.author_association = "OWNER";
+    world.gh.seedComment(issue, own.body, "mallory");
+    const status = await world.cli(["complete", "--status", String(issue), "--json"]);
+    expect(status.json.current).toEqual([
+      expect.objectContaining({ ticketId: TICKET, commentId: own.id }),
+    ]);
+    expect(status.json.items).toHaveLength(2);
+    expect(status.json.items[0]).toMatchObject({ headCurrent: true, current: true });
+    expect(status.json.items[1]).toMatchObject({
+      author: "mallory",
+      trustedAuthor: false,
+      current: false,
+    });
+
+    // A revision moves the PR head: the old record is no longer the current one.
+    const pr = live.json.pullRequest as number;
+    const pull = world.gh.pulls.get(pr);
+    if (pull) pull.head.sha = "e".repeat(40);
+    const moved = await world.cli(["complete", "--status", String(issue), "--json"]);
+    expect(moved.json.items[0]).toMatchObject({ headCurrent: false, current: false });
+    expect(moved.json.current).toEqual([]);
+  });
+});
+
+describe("complete --status fails closed (0.12.0)", () => {
+  async function delivered(w: World) {
+    const { issue, checkout } = await started(w);
+    w.commitFile(checkout, "src/widget.txt", "widget\n", `feat: widget\n\nTicket: ${TICKET}`);
+    await w.cli(["verify", TICKET]);
+    const head = w.sh(checkout, "git", "rev-parse", "HEAD");
+    const digest = (await w.cli(["status", TICKET])).json.specification.digest;
+    const file = resultFile(w, implementationResult(w, issue, head, digest));
+    const live = await w.cli([
+      "deliver",
+      TICKET,
+      "--title",
+      "Widget",
+      "--result",
+      file,
+      "--execute",
+    ]);
+    expect(live.json.delivery).toBe("complete");
+    const own = [...w.gh.comments.values()].find((c) => c.issue === issue);
+    if (!own) throw new Error("the completion comment was not stored");
+    return { issue, own, pr: live.json.pullRequest as number };
+  }
+  const headReads = (w: World, pr: number) =>
+    w.gh.requests.filter((r) => r.method === "GET" && r.path.endsWith(`/pulls/${pr}`)).length;
+  async function status(w: World, issue: number) {
+    return w.cli(["complete", "--status", String(issue), "--json"]);
+  }
+
+  test("a truncated scan designates no current record, keeps the listing and exits 4", async () => {
+    world = createWorld();
+    const { issue, own } = await delivered(world);
+    own.author_association = "OWNER";
+    for (let i = 0; i < 1000; i++) world.gh.seedComment(issue, `filler ${i}`, "alice");
+    const r = await status(world, issue);
+    expect(r.code).toBe(4);
+    expect(r.json).toMatchObject({
+      selection: "incomplete",
+      scanTruncated: true,
+      current: [],
+      unresolved: [{ ticketId: null, reason: "scan-truncated" }],
+    });
+    expect(r.json.items).toEqual([
+      expect.objectContaining({
+        commentId: own.id,
+        integrity: "verified",
+        trustedAuthor: true,
+        current: false,
+      }),
+    ]);
+  });
+
+  test("only trusted, verified records look a head up, once per pull request", async () => {
+    world = createWorld();
+    const { issue, own, pr } = await delivered(world);
+    // Untrusted verified copies (the bot is NONE here, and a stranger) never reach GitHub,
+    // even when the pull request they name does not exist.
+    world.gh.seedComment(issue, own.body, "mallory");
+    world.gh.readOverrides.push((p) =>
+      p.endsWith(`/pulls/${pr}`)
+        ? new Response(JSON.stringify({ message: "Not Found" }), { status: 404 })
+        : undefined,
+    );
+    let before = headReads(world, pr);
+    const untrusted = await status(world, issue);
+    expect([untrusted.code, headReads(world, pr) - before]).toEqual([0, 0]);
+    expect(untrusted.json).toMatchObject({ selection: "complete", current: [] });
+    expect(untrusted.json.items.every((i: { head: string }) => i.head === "not-checked")).toBe(
+      true,
+    );
+    world.gh.readOverrides.length = 0;
+
+    // Two trusted records naming the same pull request: one lookup; the newest is current.
+    own.author_association = "OWNER";
+    const twin = world.gh.seedComment(issue, own.body, "alice");
+    twin.author_association = "MEMBER";
+    before = headReads(world, pr);
+    const both = await status(world, issue);
+    expect([both.code, headReads(world, pr) - before]).toEqual([0, 1]);
+    expect(both.json.current).toEqual([expect.objectContaining({ commentId: twin.id })]);
+  });
+
+  test("an unreadable head never promotes an older record; a moved head is skipped", async () => {
+    world = createWorld();
+    const { issue, own, pr } = await delivered(world);
+    own.author_association = "OWNER";
+    world.gh.readOverrides.push((p) =>
+      p.endsWith(`/pulls/${pr}`) ? new Response("upstream down", { status: 500 }) : undefined,
+    );
+    const failed = await status(world, issue);
+    expect(failed.code).toBe(4);
+    expect(failed.json).toMatchObject({
+      selection: "incomplete",
+      current: [],
+      unresolved: [
+        { ticketId: TICKET, reason: "head-unknown", commentId: own.id, pullRequest: pr },
+      ],
+    });
+    expect(failed.json.items[0]).toMatchObject({
+      head: "unknown",
+      headCurrent: null,
+      current: false,
+    });
+    world.gh.readOverrides.length = 0;
+
+    // Readable again and moved: the record is superseded, the selection is complete, no current.
+    const pull = world.gh.pulls.get(pr);
+    if (pull) pull.head.sha = "e".repeat(40);
+    const moved = await status(world, issue);
+    expect(moved.code).toBe(0);
+    expect(moved.json).toMatchObject({ selection: "complete", current: [], unresolved: [] });
+    expect(moved.json.items[0]).toMatchObject({ head: "moved", headCurrent: false });
+  });
+});

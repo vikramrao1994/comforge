@@ -1,13 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { candidateClosure, candidateDependencies, ensure, isCurrent } from "../../tooling/release/candidates";
 import { PACKAGES, type PackageName } from "../../tooling/release/packages";
 
 // unreleased sibling candidates are wired only into the package that
 // pins them, and nothing the application builds can resolve one.
 
-const REPO = path.resolve(import.meta.dir, "../..");
 const names = Object.keys(PACKAGES) as PackageName[];
 const consumers = names.filter((n) => candidateDependencies(n).length > 0);
 

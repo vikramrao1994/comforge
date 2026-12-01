@@ -57,11 +57,11 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `context --initiative` | One initiative's resume brief in one read: stage, checkout head, validation freshness, blockers, required literals and the next step; `--known DIGEST` answers only whether it changed |
 | `knowledge` | `index`, `search`, `get`, `status` and `bundle` the repository's committed documents through the optional `@comforge/knowledge` package, loaded only when used |
 | `consumer` | `verify` that installed Comforge packages are exactly the released ones, `readback` a published version against its public Git release and provenance before adopting it, and `update` pins atomically (restored on failure, never committed) |
-| `publish`, `complete`, `deliver` | Push the validated head and open or update its pull request; publish a completion record; do both and read them back |
+| `publish`, `complete`, `deliver` | Push the validated head and open or update its pull request; publish a completion record (`complete --template` prints a result skeleton, `complete --status` reads an issue's records and the current one); do both and read them back |
 | `recover` | Settle unresolved writes from GitHub, or `--abandon` one a complete search did not find |
 | `cleanup`, `migrate` | Remove a merged initiative's checkout; import an earlier lifecycle's state |
 | `grant` | Print and sign owner grants (`grant template`, `grant sign`) |
-| `spec publish`, `review publish`, `review list` | Publish a specification issue or an advisory review; list a pull request's advisory reviews |
+| `spec publish`, `review publish`, `review list`, `review get` | Publish a specification issue or an advisory review; list a pull request's advisory reviews, or get the newest one a caller may act on as evidence |
 | `comments`, `prs`, `artifact` | Read comments, pull requests and a file at an exact commit, as bounded untrusted text |
 
 Programmatic entry points:

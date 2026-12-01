@@ -40,8 +40,6 @@ async function ready(w: World) {
   return { issue, head, args: ["deliver", TICKET, "--title", "A", "--result", file, "--execute"] };
 }
 
-const attempts = async (w: World) => (await w.cli(["status", TICKET])).json;
-
 async function deliverWith(w: World, args: string[], fetchImpl: typeof fetch) {
   let out = "";
   const code = await main(

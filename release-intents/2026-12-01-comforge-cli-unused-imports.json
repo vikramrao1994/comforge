@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Removes unused imports from the CLI entry point (lint clean-up); no behaviour change.",
+  "breaking": null,
+  "covers": ["45e00c43ecaa21fb9835b6aeab6ac62df6dd83fe"]
+}
