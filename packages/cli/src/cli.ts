@@ -18,6 +18,12 @@ import { init } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
 import { BRIEF_EXPANSIONS, type BriefExpansion, type CommandResult } from "./commands/lifecycle.ts";
 import { REPORT_ACTIONS } from "./commands/report.ts";
+import {
+  ARCHITECTURE_ACTIONS,
+  HYGIENE_ACTIONS,
+  renderValidation,
+  validation,
+} from "./commands/validation.ts";
 import { configJsonSchema } from "./config.ts";
 import { openContext } from "./context.ts";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.ts";
@@ -40,6 +46,8 @@ interface Parsed {
 
 const VALUE_FLAGS = new Set([
   "--grant",
+  "--policy",
+  "--graph",
   "--template",
   "--outcome",
   "--status",
@@ -128,6 +136,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   artifact: [],
   report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
   consumer: ["--rollback", "--execute", "--write"],
+  hygiene: ["--policy", "--graph"],
+  architecture: ["--policy", "--graph"],
   knowledge: [
     "--rebuild",
     "--allow-stale",
@@ -272,6 +282,22 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         rollback: p.flags.has("--rollback"),
         execute: p.flags.has("--execute"),
         write: p.flags.has("--write"),
+      });
+    }
+    case "hygiene":
+    case "architecture": {
+      const actions: readonly string[] =
+        p.command === "hygiene" ? HYGIENE_ACTIONS : ARCHITECTURE_ACTIONS;
+      const action = p.positional[0] ?? "";
+      if (!actions.includes(action) || p.positional.length > 1)
+        fail("usage", `${p.command} <${actions.join("|")}> [--policy PATH] [--graph FILE]`);
+      if (p.command === "hygiene" && p.flags.has("--graph") && action === "plan")
+        fail("usage", "hygiene plan reads no graph");
+      return validation(rt, {
+        engine: p.command,
+        action,
+        policy: str(p, "--policy"),
+        graph: str(p, "--graph"),
       });
     }
     case "knowledge": {
@@ -544,6 +570,7 @@ function readText(file: string): string {
 
 /** Human rendering: the result's scalar fields, one per line; nested values as compact JSON. */
 export function renderHuman(command: string, result: Record<string, unknown>): string {
+  if (command === "hygiene" || command === "architecture") return renderValidation(command, result);
   const lines = [`comforge ${command}`];
   for (const [key, value] of Object.entries(result)) {
     if (value === undefined) continue;

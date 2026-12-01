@@ -160,6 +160,22 @@ export const COMMANDS = [
     dryRunByDefault: false,
   },
   {
+    name: "hygiene",
+    usage: "hygiene <check|validate|plan> [--policy PATH] [--graph FILE]",
+    summary:
+      "Repository hygiene policy (optional @comforge/validation): protected artifacts, archive boundaries, references, duplicates, size, metadata, version pins. check = staged, validate = whole tree, plan = read-only inventory. Never changes a file.",
+    writes: "none",
+    dryRunByDefault: false,
+  },
+  {
+    name: "architecture",
+    usage: "architecture <check|validate|plan|graph> [--policy PATH] [--graph FILE]",
+    summary:
+      "Architecture policy over a language-independent dependency graph (optional @comforge/validation; TypeScript and Rust analyzers): domain boundaries, cycles, ownership. Incomplete facts exit 4, never a pass.",
+    writes: "none",
+    dryRunByDefault: false,
+  },
+  {
     name: "consumer",
     usage:
       "consumer verify | consumer readback <PACKAGE> <VERSION> [--write] | consumer update <PACKAGE@VERSION>... [--rollback] [--execute]",
