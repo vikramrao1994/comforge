@@ -26,7 +26,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "bin": {
         "comforge": "./src/cli.ts",
       },
@@ -71,12 +71,12 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.10.0",
+        "@comforge/cli": "0.12.0",
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
         "@comforge/ledger": "0.1.0",

@@ -351,7 +351,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/cli` 0.11.0
+## `@comforge/cli` 0.12.0
 
 ### `@comforge/cli`
 
@@ -490,7 +490,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ed25519Signer` | function | A signer over a PEM private key held in this process: for the owner's or controller's side. |
 | `keyIdFor` | function | — |
 
-## `@comforge/mcp` 0.9.0
+## `@comforge/mcp` 0.9.1
 
 ### `@comforge/mcp`
 

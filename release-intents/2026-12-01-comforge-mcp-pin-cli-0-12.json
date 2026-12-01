@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.12.0: the server's lifecycle tools get the state-free migrate fix and the CLI's fail-closed review and completion selection; one CLI version per consumer install.",
+  "breaking": null,
+  "covers": []
+}

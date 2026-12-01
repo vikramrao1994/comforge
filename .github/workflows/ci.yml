@@ -67,6 +67,9 @@ jobs:
         run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure && bun run benchmarks:e2e:install
       # Unit, integration, conformance, process and packed-tarball consumer tests: each package is
       # built, packed and installed from its tarball, and its example runs under Node and Bun.
+      # `bun run test` runs its groups as separate Bun processes: a single process that has spawned
+      # thousands of git children on macOS stops observing child exits, and every later spawn then
+      # waits out its timeout (the harness prints `ps` at each bound; no child is left running).
       - name: All tests
         env:
           COMFORGE_TEST_RUNTIMES: node,bun
