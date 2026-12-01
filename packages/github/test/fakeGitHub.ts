@@ -44,6 +44,8 @@ interface Comment {
   body: string;
   user: { login: string };
   updated_at: string;
+  /** GitHub's author_association; "NONE" unless a test sets it. */
+  author_association?: string;
 }
 interface Pull {
   number: number;
@@ -121,7 +123,7 @@ export function createFakeGitHub(opts: FakeOptions = {}) {
     user: c.user,
     updated_at: c.updated_at,
     created_at: "2026-01-01T00:00:00Z",
-    author_association: "NONE",
+    author_association: c.author_association ?? "NONE",
     html_url: `https://github.com/${owner}/${repo}/issues/${c.issue}#issuecomment-${c.id}`,
     issue_url: `${ORIGIN}${root}/issues/${c.issue}`,
   });

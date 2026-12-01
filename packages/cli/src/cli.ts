@@ -12,7 +12,15 @@ import {
   sessionAvailability,
 } from "./commands/agent.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
-import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.ts";
+import {
+  complete,
+  completionStatus,
+  completionTemplate,
+  deliver,
+  publish,
+  readResultFile,
+  recover,
+} from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
 import { init } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
@@ -50,6 +58,9 @@ interface Parsed {
 
 const VALUE_FLAGS = new Set([
   "--grant",
+  "--template",
+  "--outcome",
+  "--status",
   "--key",
   "--hours",
   "--issue",
@@ -123,7 +134,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   verify: ["--commit", "--with", "--keep"],
   publish: ["--title", "--draft", "--closes", "--execute", "--grant"],
   grant: ["--grant", "--key", "--hours", "--command"],
-  complete: ["--result", "--execute", "--grant"],
+  complete: ["--result", "--execute", "--grant", "--template", "--outcome", "--status"],
   deliver: ["--title", "--result", "--no-pr", "--draft", "--closes", "--execute", "--grant"],
   recover: ["--abandon", "--execute", "--grant"],
   cleanup: ["--allow-missing-completion", "--execute", "--grant"],
@@ -380,6 +391,15 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       );
     case "complete":
       if (p.positional.length > 0) fail("usage", "complete takes only --result FILE");
+      if (p.flags.has("--template"))
+        return completionTemplate(openContext(rt), {
+          issueType: required(p, "--template"),
+          outcome: required(p, "--outcome"),
+        });
+      if (p.flags.has("--status"))
+        return completionStatus(openContext(rt), {
+          issue: intArg(required(p, "--status"), "--status"),
+        });
       return unwrap(
         services.complete({
           raw: readResultFile(path.resolve(rt.cwd, required(p, "--result"))),
@@ -422,8 +442,20 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         return unwrap(
           services.advisoryReviews({ pr: intArg(p.positional[1] as string, "the pull request") }),
         );
+      if (p.positional[0] === "get" && p.positional.length === 3) {
+        const which = p.positional[2] as string;
+        return unwrap(
+          services.advisoryReviews({
+            pr: intArg(p.positional[1] as string, "the pull request"),
+            select: which === "latest" ? "latest" : intArg(which, "the review comment id"),
+          }),
+        );
+      }
       if (p.positional[0] !== "publish" || p.positional.length !== 1)
-        fail("usage", "review publish --review-file FILE | review list <PR>");
+        fail(
+          "usage",
+          "review publish --review-file FILE | review list <PR> | review get <PR> latest|<COMMENT>",
+        );
       let review: unknown;
       try {
         review = JSON.parse(readText(path.resolve(rt.cwd, required(p, "--review-file"))));

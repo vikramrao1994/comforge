@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "review get <PR> latest|<COMMENT>: the newest advisory review a caller may act on (verified, trusted author, current head), or not-found with the reasons. complete --template TYPE --outcome OUTCOME prints a result skeleton under the trusted contract; complete --status ISSUE lists an issue's completion records and the current one per ticket (verified, by the repository's owner, a member or a collaborator, naming the pull request's current head).",
+  "breaking": null,
+  "covers": []
+}

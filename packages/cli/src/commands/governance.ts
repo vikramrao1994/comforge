@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { canonicalBody, canonicalTitle, idempotencyKeyDigest } from "@comforge/core";
 import {
+  type AdvisoryReview,
   bodyDigest,
   listAdvisoryReviews,
   readSpecificationIssue,
@@ -722,9 +723,26 @@ async function pullRequestsWith(
   return { result: { state: options.state ?? "open", pullRequests: pulls } };
 }
 
+/**
+ * Whether a caller may act on an advisory review as evidence (never as an approval): unaltered
+ * (`verified`), by a trusted author, and bound to the pull request's current head.
+ */
+export function actionableReview(r: AdvisoryReview): boolean {
+  return r.integrity === "verified" && r.provenance === "trusted_author" && !r.stale;
+}
+
 async function advisoryReviewsWith(
   ctx: GovernanceContext,
-  options: { pr: number },
+  options: {
+    pr: number;
+    /**
+     * 0.12.0: one review instead of the list. "latest" is the newest actionable review
+     * (`actionableReview`; by `createdAt`, then comment id) and refuses `not-found` when there is
+     * none, saying how many were passed over and why. A comment id returns that review whatever
+     * its state, with `actionable` telling whether it may be acted on.
+     */
+    select?: "latest" | number;
+  },
 ): Promise<CommandResult> {
   const trusted = ctx.trusted();
   const rp = reviewProtocol(trusted);
@@ -737,15 +755,44 @@ async function advisoryReviewsWith(
     { number: pr.number, headSha: pr.head.sha },
     { trustedAuthors: trusted.review?.trustedAuthors ?? [] },
   ).catch(githubError);
-  return {
-    result: {
-      pullRequest: pr.number,
-      currentHead: pr.head.sha,
-      // Advisory evidence only: not native reviews, not approvals, never authorization.
-      kind: "advisory",
-      reviews,
-    },
-  };
+  const head = { pullRequest: pr.number, currentHead: pr.head.sha, kind: "advisory" as const };
+  // Advisory evidence only: not native reviews, not approvals, never authorization.
+  if (options.select === undefined) return { result: { ...head, reviews } };
+  if (options.select === "latest") {
+    const passedOver = { unverified: 0, untrusted: 0, stale: 0 };
+    let best: AdvisoryReview | null = null;
+    for (const r of reviews) {
+      if (r.integrity !== "verified") passedOver.unverified += 1;
+      else if (r.provenance !== "trusted_author") passedOver.untrusted += 1;
+      else if (r.stale) passedOver.stale += 1;
+      else if (
+        best === null ||
+        r.createdAt > best.createdAt ||
+        (r.createdAt === best.createdAt && r.commentId > best.commentId)
+      )
+        best = r;
+    }
+    if (!best)
+      return fail(
+        "not-found",
+        "no verified advisory review by a trusted author of the current head",
+        {
+          ...head,
+          passedOver,
+        },
+      );
+    return { result: { ...head, review: best, actionable: true, passedOver } };
+  }
+  const one = reviews.find((r) => r.commentId === options.select);
+  if (!one)
+    return fail(
+      "not-found",
+      `comment ${options.select} is not an advisory review of this pull request`,
+      {
+        ...head,
+      },
+    );
+  return { result: { ...head, review: one, actionable: actionableReview(one) } };
 }
 
 /**

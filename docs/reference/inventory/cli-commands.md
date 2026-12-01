@@ -19,7 +19,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `status` | `comforge status [TICKET[.phase]]` | — | none | — |
 | `verify` | `comforge verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep]` | `--commit` `--keep` `--with` | local state | — |
 | `publish` | `comforge publish <TICKET[.phase]> --title TEXT [--draft] [--grant FILE] [--execute]` | `--closes`* `--draft` `--execute` `--grant` `--title` | git push, GitHub pull request | yes |
-| `complete` | `comforge complete --result FILE [--grant FILE] [--execute]` | `--execute` `--grant` `--result` | GitHub issue comment, PR body | yes |
+| `complete` | `comforge complete --result FILE [--grant FILE] [--execute] \| complete --template TYPE --outcome OUTCOME \| complete --status ISSUE` | `--execute` `--grant` `--outcome` `--result` `--status` `--template` | GitHub issue comment, PR body | yes |
 | `deliver` | `comforge deliver <TICKET[.phase]> --title TEXT --result FILE [--no-pr] [--draft] [--grant FILE] [--execute]` | `--closes`* `--draft` `--execute` `--grant` `--no-pr` `--result` `--title` | as publish and complete | yes |
 | `grant` | `comforge grant template <ID> [--hours N] \| grant sign <ID> --grant FILE --key FILE` | `--command`* `--grant` `--hours` `--key` | none | — |
 | `knowledge` | `comforge knowledge <index\|search\|get\|status\|bundle> [QUERY] [--rebuild] [--allow-stale] [--query Q] [--ticket T] [--doc-type A,B] [--domain A,B] [--path-prefix P] [--archive] [--limit N] [--sections-per-document N] [--path P] [--section H] [--outline] [--full] [--max-bytes N] [--revision SHA] [--out FILE]` | `--allow-stale` `--archive` `--doc-type` `--domain` `--full` `--known`* `--limit` `--max-bytes` `--out` `--outline` `--path` `--path-prefix` `--query` `--rebuild` `--revision` `--section` `--sections-per-document` `--ticket` | the derived index file; a bundle file for bundle | — |
@@ -29,7 +29,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `cleanup` | `comforge cleanup <PR\|TICKET[.phase]> [--allow-missing-completion] [--grant FILE] [--execute]` | `--allow-missing-completion` `--execute` `--grant` | local checkout and state | yes |
 | `migrate` | `comforge migrate [--rollback] [--wait SECONDS] [--execute]` | `--execute` `--rollback` `--wait` | local state (and a sentinel in the legacy directory) | yes |
 | `spec` | `comforge spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute]` | `--body-file` `--execute` `--grant` `--issue` `--key` `--title` | one GitHub issue | yes |
-| `review` | `comforge review publish --review-file FILE [--grant FILE] [--execute] \| review list <PR>` | `--execute` `--grant` `--review-file` | one pull-request comment (publish) | yes |
+| `review` | `comforge review publish --review-file FILE [--grant FILE] [--execute] \| review list <PR> \| review get <PR> latest\|<COMMENT>` | `--execute` `--grant` `--review-file` | one pull-request comment (publish) | yes |
 | `comments` | `comforge comments <ISSUE\|PR>` | — | nothing | — |
 | `prs` | `comforge prs [--state open\|closed\|all]` | `--state` | nothing | — |
 | `artifact` | `comforge artifact <COMMIT> <PATH>` | — | nothing | — |

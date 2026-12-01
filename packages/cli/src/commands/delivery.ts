@@ -2,11 +2,17 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   COMPLETION_LIMITS,
+  COMPLETION_NOTICE,
   type CompletionGate,
   type CompletionInput,
   type CompletionPayload,
   evaluateLifecycleAction,
+  GATE_STATUSES,
+  ISSUE_TYPE_MATRIX,
+  ISSUE_TYPES,
+  type IssueType,
   type LifecycleReason,
+  OUTCOMES,
 } from "@comforge/core";
 import { bodyDigest } from "@comforge/github";
 import { z } from "zod";
@@ -16,7 +22,7 @@ import { type CommandContext, loadInitiative, requireCheckout } from "../context
 import { CliError, EXIT, fail } from "../errors.ts";
 import { assignWithGh, type GitHubAccess, githubError } from "../github.ts";
 import { completionProtocol, detectSecrets, specificationProtocol } from "../protocols.ts";
-import { initiativeFromBranch, requireTrustedUnchanged } from "../repository.ts";
+import { initiativeFromBranch, requireTrustedUnchanged, trustedBase } from "../repository.ts";
 import { childEnv, git, gitOk, gitRun } from "../runtime.ts";
 import {
   type DeliveryAttempt,
@@ -681,6 +687,7 @@ const CommentSchema = z.object({
   id: z.number(),
   body: z.string().nullable().optional(),
   user: z.object({ login: z.string() }).nullable(),
+  author_association: z.string().optional(),
   created_at: z.string(),
 });
 
@@ -1504,5 +1511,141 @@ export async function recover(
       authorization: authorized,
     },
     exit: stillOpen.length === 0 ? EXIT.ok : EXIT.incomplete,
+  };
+}
+
+// --- completion template and status (0.12.0) ------------------------------------------------
+
+/**
+ * A completion result skeleton for one issue type and outcome: the sections the issue type
+ * requires, a pull request where it needs one, a blocker for blocked or failed. The contract and
+ * runner are the trusted configuration's. A skeleton only: `complete` validates the filled file.
+ */
+export function completionTemplate(
+  ctx: CommandContext,
+  options: { issueType: string; outcome: string },
+): CommandResult {
+  const config = ctx.working();
+  completionProtocol(config);
+  if (options.issueType === "review")
+    fail(
+      "usage",
+      "pull-request reviews are published with `review publish`, not as a completion result",
+    );
+  if (!(ISSUE_TYPES as readonly string[]).includes(options.issueType))
+    fail("usage", `--template is one of ${ISSUE_TYPES.join(", ")}`);
+  if (!(OUTCOMES as readonly string[]).includes(options.outcome))
+    fail("usage", `--outcome is one of ${OUTCOMES.join(", ")}`);
+  const issueType = options.issueType as IssueType;
+  const spec = ISSUE_TYPE_MATRIX[issueType];
+  return {
+    result: {
+      contract: config.completion?.scheme,
+      issueNumber: 0,
+      ticketId: "TICKET-ID-001",
+      specificationDigest: "<64 hex from the issue footer>",
+      issueType,
+      outcome: options.outcome,
+      sourceRevision: "<40-hex commit the work or audit is based on>",
+      ...(spec.pr === "required"
+        ? { pullRequest: { number: 0, headSha: "<= sourceRevision>" } }
+        : {}),
+      execution: { runner: config.completion?.runner.id, model: "<model id>" },
+      summary: "",
+      sections: Object.fromEntries(spec.sections.map((key) => [key, ""])),
+      ...(options.outcome === "blocked" || options.outcome === "failed" ? { blocker: "" } : {}),
+      findings: [],
+      changedArtifacts: [],
+      evidence: [],
+      validation: [{ gate: "", command: "", status: "PASS" }],
+      limitations: [],
+      nextSteps: [],
+    },
+  };
+}
+
+/** Comment authors GitHub reports as the repository's own; anyone else's result is evidence only. */
+const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+
+/**
+ * Every completion record on an issue, oldest first, and which is current per ticket: the newest
+ * one that verifies, was written by the repository's owner, a member or a collaborator, and, for
+ * a result that names a pull request, names that pull request's current head. An earlier or
+ * superseded record stays listed; none is ever edited or deleted. Read-only.
+ */
+export async function completionStatus(
+  ctx: CommandContext,
+  options: { issue: number },
+): Promise<CommandResult> {
+  const trusted = trustedBase(ctx.rt, ctx.repo.root, ctx.working()).config;
+  const protocol = completionProtocol(trusted);
+  const gh = ctx.github(trusted);
+  const scan = await scanComments(gh, trusted, options.issue);
+  const entries = scan.comments.flatMap((comment) => {
+    const marker = protocol.parseCompletionMarker(comment.body);
+    if (!marker || marker.issueNumber !== options.issue) return [];
+    return [{ comment, marker, ...protocol.decodeCompletion(marker) }];
+  });
+  const heads = new Map<number, string>();
+  for (const e of entries) {
+    const pr = (e.payload as CompletionPayload | null | undefined)?.pullRequest;
+    if (e.integrity === "verified" && pr && !heads.has(pr.number))
+      heads.set(pr.number, (await readPull(gh, trusted, pr.number)).head.sha);
+  }
+  const items = entries.map(({ comment, marker, integrity, payload }) => {
+    const p = payload as CompletionPayload | null | undefined;
+    const trustedAuthor = TRUSTED_ASSOCIATIONS.has(comment.author_association ?? "");
+    const headCurrent = p?.pullRequest
+      ? heads.get(p.pullRequest.number) === p.pullRequest.headSha
+      : null;
+    return {
+      commentId: comment.id,
+      author: comment.user?.login ?? null,
+      authorAssociation: comment.author_association ?? null,
+      createdAt: comment.created_at,
+      ticketId: marker.ticketId,
+      completionDigest: marker.digest,
+      integrity,
+      trustedAuthor,
+      headCurrent,
+      current: false,
+      issueType: p?.issueType ?? null,
+      outcome: p?.outcome ?? null,
+      disposition: p?.disposition ?? null,
+      sourceRevision: p?.sourceRevision ?? null,
+      pullRequest: p?.pullRequest ?? null,
+      gates: p
+        ? GATE_STATUSES.map((status) => ({
+            status,
+            count: p.validation.filter((g: CompletionGate) => g.status === status).length,
+          })).filter((g) => g.count > 0)
+        : [],
+      findings: p?.findings.length ?? 0,
+    };
+  });
+  const currentByTicket = new Map<string, (typeof items)[number]>();
+  for (const item of items)
+    if (item.integrity === "verified" && item.trustedAuthor && item.headCurrent !== false) {
+      const best = currentByTicket.get(item.ticketId);
+      if (
+        !best ||
+        item.createdAt > best.createdAt ||
+        (item.createdAt === best.createdAt && item.commentId > best.commentId)
+      )
+        currentByTicket.set(item.ticketId, item);
+    }
+  for (const item of currentByTicket.values()) item.current = true;
+  return {
+    result: {
+      issue: options.issue,
+      note: `${COMPLETION_NOTICE} The current result per ticket is the newest verified one by the repository owner, a member or a collaborator that names the pull request's current head; integrity says the payload is intact, not who wrote it.`,
+      scanTruncated: scan.truncated,
+      items,
+      current: [...currentByTicket.values()].map((i) => ({
+        ticketId: i.ticketId,
+        commentId: i.commentId,
+        payload: entries.find((e) => e.comment.id === i.commentId)?.payload ?? null,
+      })),
+    },
   };
 }

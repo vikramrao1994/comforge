@@ -653,6 +653,75 @@ describe("review publish", () => {
   });
 });
 
+describe("review get", () => {
+  async function publishedOn(w: World, pr: { number: number }) {
+    const done = await w.cli([
+      "review",
+      "publish",
+      "--review-file",
+      reviewFile(
+        w,
+        review(pr.number, {
+          idempotencyKey: `review-key-${Math.random().toString(36).slice(2, 14)}`,
+        }),
+      ),
+      "--execute",
+    ]);
+    expect(done.code).toBe(0);
+    const comment = w.gh.comments.get(done.json.commentId);
+    if (!comment) throw new Error("the review comment was not stored");
+    return comment;
+  }
+
+  test("latest is the newest verified, trusted, current review; others are passed over and counted", async () => {
+    world = createWorld({ config: operatorConfig() });
+    const w = world;
+    const pr = openPull(w);
+    const first = await publishedOn(w, pr);
+    // A verified copy by a stranger and a forged marker are never "latest".
+    w.gh.seedComment(pr.number, first.body, "mallory");
+    w.gh.seedComment(pr.number, "<!-- acme-review:engineering-review not-a-marker -->", "mallory");
+    const got = await w.cli(["review", "get", String(pr.number), "latest"]);
+    expect(got.code).toBe(0);
+    expect(got.json).toMatchObject({
+      kind: "advisory",
+      actionable: true,
+      review: {
+        commentId: first.id,
+        provenance: "trusted_author",
+        integrity: "verified",
+        stale: false,
+      },
+      passedOver: { unverified: 1, untrusted: 1, stale: 0 },
+    });
+    // A specific comment is returned whatever its state, with whether it may be acted on.
+    const stranger = [...w.gh.comments.values()].find(
+      (c) => c.user?.login === "mallory" && c.body === first.body,
+    );
+    const one = await w.cli(["review", "get", String(pr.number), String(stranger?.id)]);
+    expect(one.json).toMatchObject({
+      actionable: false,
+      review: { provenance: "untrusted_author" },
+    });
+  });
+
+  test("a moved head leaves no actionable review: not-found, exit 1, with the reasons", async () => {
+    world = createWorld({ config: operatorConfig() });
+    const w = world;
+    const pr = openPull(w);
+    await publishedOn(w, pr);
+    const pull = w.gh.pulls.get(pr.number);
+    if (pull) pull.head.sha = "c".repeat(40);
+    const got = await w.cli(["review", "get", String(pr.number), "latest"]);
+    expect(got.code).toBe(1);
+    expect(got.json).toMatchObject({ error: "not-found", detail: { passedOver: { stale: 1 } } });
+    expect((await w.cli(["review", "get", String(pr.number), "999999"])).json.error).toBe(
+      "not-found",
+    );
+    expect((await w.cli(["review", "get", String(pr.number), "newest"])).code).toBe(2);
+  });
+});
+
 describe("review list", () => {
   async function published(w: World) {
     const pr = openPull(w);
