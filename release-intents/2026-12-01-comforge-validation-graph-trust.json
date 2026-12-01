@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "none",
+  "summary": "A supplied graph is verified against the working tree (completeness, content digests, consistency, analyzer status) and stays diagnostic unless the policy trusts its producer; architecture graphs export digests and provenance (folded into the unreleased first release).",
+  "breaking": null,
+  "covers": ["63e2bae21e7f0633ef3e9e10686b8d188957e9a0", "660e4b96cd25d675f3e88e076200077a1ec47635"]
+}

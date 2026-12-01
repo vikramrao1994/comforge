@@ -24,6 +24,7 @@
 - [@comforge/github](packages/github/README.md): GitHub transport
 - [@comforge/ledger](packages/ledger/README.md): operation ledger
 - [@comforge/knowledge](packages/knowledge/README.md): optional index of committed engineering documents · [llms.txt](packages/knowledge/llms.txt)
+- [@comforge/validation](packages/validation/README.md): optional repository hygiene and architecture policy engines with TypeScript and Rust analyzers · [llms.txt](packages/validation/llms.txt)
 
 ## Contribute
 - [Agent instructions](CLAUDE.md) and [context routing](context/routing.json)

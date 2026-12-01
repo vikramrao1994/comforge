@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge hygiene and comforge architecture (check, validate, plan, graph) over the optional @comforge/validation package.",
+  "breaking": null,
+  "covers": []
+}

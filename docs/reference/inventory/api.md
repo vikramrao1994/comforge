@@ -351,7 +351,120 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/cli` 0.12.0
+## `@comforge/validation` 0.1.0
+
+### `@comforge/validation`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ARCHITECTURE_POLICY_SCHEMA` | constant | — |
+| `AnalyzerUnavailable` | class | Thrown by an analyzer factory when its optional parser is not installed. |
+| `AnalyzersSchema` | schema | — |
+| `ArchitecturePolicySchema` | schema | — |
+| `ArchitectureRuleSchema` | schema | — |
+| `CoverageSchema` | schema | — |
+| `DEFAULT_POLICY_PATHS` | constant | — |
+| `DIAGNOSTIC_KINDS` | constant | — |
+| `DomainSchema` | schema | — |
+| `EDGE_KINDS` | constant | What an edge costs at runtime. |
+| `EDGE_RELATIONS` | constant | The syntax that produced an edge, so a policy can include or exclude it precisely. |
+| `EXIT` | constant | Exit statuses, aligned with `comforge`'s own: 0 ok, 1 refused (fail), 4 incomplete. |
+| `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
+| `GRAPH_SCHEMA` | constant | — |
+| `GraphAnalyzerSchema` | schema | — |
+| `GraphAnnotationSchema` | schema | A language-specific fact a language rule consumes (e.g. |
+| `GraphDiagnosticSchema` | schema | — |
+| `GraphEdgeSchema` | schema | — |
+| `GraphError` | class | — |
+| `GraphFileSchema` | schema | — |
+| `GraphImportSchema` | schema | Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the working tree. |
+| `GraphLiteralSchema` | schema | A string literal found in source; consumed by literal-ownership policies. |
+| `GraphSchema` | schema | — |
+| `HYGIENE_POLICY_SCHEMA` | constant | — |
+| `HygienePolicySchema` | schema | — |
+| `HygieneRuleSchema` | schema | — |
+| `LIMITS` | constant | — |
+| `MAX_TEXT_BYTES` | constant | Largest file a rule reads as text; larger files are treated as unreadable. |
+| `MODES` | constant | — |
+| `PolicyError` | class | — |
+| `REPORT_SCHEMA` | constant | — |
+| `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
+| `RustAnalyzerSchema` | schema | — |
+| `SELF_PRODUCER` | constant | — |
+| `TypeScriptAnalyzerSchema` | schema | — |
+| `VALIDATION_VERSION` | constant | This package's version; the release version step rewrites it. |
+| `analysisFiles` | function | Files the analyzers parse: every domain root's files, `sources`, and per-file rule scopes. |
+| `buildArchitectureGraph` | function | Builds the graph a policy needs (used by `run` and by `architecture graph`). |
+| `buildReport` | function | — |
+| `checkSuppliedGraph` | function | Checks a supplied graph against the repository and the policy. |
+| `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
+| `compareFindings` | function | — |
+| `defaultGitRunner` | function | — |
+| `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
+| `emptyGraph` | function | — |
+| `exitStatus` | function | — |
+| `exportArchitectureGraph` | function | ` : d.root)), ...policy.sources, ]; const files = new Set(selectFiles(base, globs)); for (const rule of policy.rules) for (const f of scopedFiles(base, PER_F… |
+| `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
+| `importOptional` | function | Loads a module by a name held in a variable, so the dependency stays optional: bundlers and the repository's import scanner do not treat it as a static depen… |
+| `loadAnalyzer` | function | — |
+| `mergeGraphs` | function | Merges per-analyzer graphs into one, in deterministic order. |
+| `openRepository` | function | — |
+| `parseArchitecturePolicy` | function | — |
+| `parseGraph` | function | Validates an untrusted graph. |
+| `parseHygienePolicy` | function | — |
+| `parseStaged` | function | Parses `git diff --cached --name-status -M -z`. |
+| `renderReport` | function | A compact human rendering; the JSON report is the contract, this is a convenience. |
+| `runArchitecture` | function | — |
+| `runHygiene` | function | — |
+| `unavailableGraph` | function | The graph an unavailable analyzer contributes: declared, `unavailable`, with the reason. |
+| `withProvenance` | function | Adds content digests and provenance, so a graph this package produced can be verified later. |
+
+### `@comforge/validation/graph`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `DIAGNOSTIC_KINDS` | constant | — |
+| `EDGE_KINDS` | constant | What an edge costs at runtime. |
+| `EDGE_RELATIONS` | constant | The syntax that produced an edge, so a policy can include or exclude it precisely. |
+| `GRAPH_SCHEMA` | constant | — |
+| `GraphAnalyzerSchema` | schema | — |
+| `GraphAnnotationSchema` | schema | A language-specific fact a language rule consumes (e.g. |
+| `GraphDiagnosticSchema` | schema | — |
+| `GraphEdgeSchema` | schema | — |
+| `GraphError` | class | — |
+| `GraphFileSchema` | schema | — |
+| `GraphLiteralSchema` | schema | A string literal found in source; consumed by literal-ownership policies. |
+| `GraphSchema` | schema | — |
+| `LIMITS` | constant | — |
+| `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
+| `emptyGraph` | function | — |
+| `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
+| `mergeGraphs` | function | Merges per-analyzer graphs into one, in deterministic order. |
+| `parseGraph` | function | Validates an untrusted graph. |
+
+### `@comforge/validation/policy`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ARCHITECTURE_POLICY_SCHEMA` | constant | — |
+| `AnalyzersSchema` | schema | — |
+| `ArchitecturePolicySchema` | schema | — |
+| `ArchitectureRuleSchema` | schema | — |
+| `CoverageSchema` | schema | — |
+| `DEFAULT_POLICY_PATHS` | constant | — |
+| `DomainSchema` | schema | — |
+| `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
+| `GraphImportSchema` | schema | Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the working tree. |
+| `HYGIENE_POLICY_SCHEMA` | constant | — |
+| `HygienePolicySchema` | schema | — |
+| `HygieneRuleSchema` | schema | — |
+| `PolicyError` | class | — |
+| `RustAnalyzerSchema` | schema | — |
+| `TypeScriptAnalyzerSchema` | schema | — |
+| `parseArchitecturePolicy` | function | — |
+| `parseHygienePolicy` | function | — |
+
+## `@comforge/cli` 0.13.0
 
 ### `@comforge/cli`
 

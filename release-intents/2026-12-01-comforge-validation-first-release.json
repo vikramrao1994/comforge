@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "First release: language-independent repository hygiene and architecture policy engines with optional TypeScript and Rust analyzers, a normalized dependency graph and incomplete-never-passes coverage.",
+  "breaking": null,
+  "covers": []
+}

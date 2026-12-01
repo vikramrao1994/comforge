@@ -59,6 +59,7 @@ Real output of executable scenarios against a local synthetic GitHub:
 | [Protocols and runtime authority](concepts/protocols-and-authority.md) | Specification, grant, receipt, review and completion contracts |
 | [Persistence, concurrency and reconciliation](concepts/persistence-and-reconciliation.md) | The write ledger and `recover` |
 | [Engineering knowledge](concepts/engineering-knowledge.md) | The optional index of committed documents: policy, freshness, evidence, bundles |
+| [Repository policy](concepts/repository-policy.md) | Optional hygiene and architecture checks: policies as data, a language-independent graph, TypeScript and Rust analyzers, incomplete never passes |
 
 ## Reference
 
@@ -97,6 +98,6 @@ and what an agent can never do.
 [visual identity and assets](contributing/visual-identity.md)
 
 Per-package references are the package READMEs: [cli](../packages/cli/README.md),
-[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md),
+[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md), [validation](../packages/validation/README.md),
 [core](../packages/core/README.md), [github](../packages/github/README.md),
 [ledger](../packages/ledger/README.md).

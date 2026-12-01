@@ -18,7 +18,15 @@ import path from "node:path";
  * keeping a list of its own. Adding a package is adding its id here, its profile below, its
  * npm workflow asset and its release-branch setup.
  */
-export const PACKAGE_IDS = ["core", "github", "ledger", "knowledge", "cli", "mcp"] as const;
+export const PACKAGE_IDS = [
+  "core",
+  "github",
+  "ledger",
+  "knowledge",
+  "validation",
+  "cli",
+  "mcp",
+] as const;
 export type PackageId = (typeof PACKAGE_IDS)[number];
 export type PackageName = `@comforge/${PackageId}`;
 
@@ -126,6 +134,26 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     tests: ["packages/knowledge/test", "tests/knowledge"],
     // Not installed by a downstream consumer yet; adoption starts after its first release.
     consumedDownstream: false,
+  },
+  "@comforge/validation": {
+    id: "validation",
+    name: "@comforge/validation",
+    dir: "packages/validation",
+    example: "examples/validation-consumer",
+    tagPrefix: "validation/v",
+    releaseBranch: "releases/validation",
+    assets: {
+      ".github/workflows/npm-publish-validation.yml": `${ASSETS_DIR}/npm-publish-validation.yml`,
+      ...NPM_HELPER,
+    },
+    npmWorkflow: ".github/workflows/npm-publish-validation.yml",
+    pinDir: "releases/baseline/validation",
+    dependsOn: [],
+    tests: ["packages/validation/test", "tests/validation"],
+    // Not installed by a downstream consumer yet; adoption starts after its first release.
+    consumedDownstream: false,
+    // Stamped into exported graphs' provenance (`producerVersion`).
+    versionConstant: { file: "src/contracts.ts", name: "VALIDATION_VERSION" },
   },
   "@comforge/cli": {
     id: "cli",

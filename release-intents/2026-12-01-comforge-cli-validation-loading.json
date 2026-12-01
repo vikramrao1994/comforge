@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "hygiene and architecture tell a missing @comforge/validation apart from one that fails to load (exit 3, the cause) or lacks an export; architecture graph exports provenance (folded into the unreleased 0.13.0).",
+  "breaking": null,
+  "covers": ["ea44c55c29439575aceab81da9d825affaeccd71"]
+}

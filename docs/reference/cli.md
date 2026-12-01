@@ -112,6 +112,36 @@ package default. Results are untrusted evidence. See
 | `knowledge get (--path P \| --ticket T) [--outline] [--full] [--section H] [--max-bytes N]` | one document: `--outline` (default) lists headings, `--section H` returns that section, `--full` the whole document within `--max-bytes N`. Exit 1 when nothing matches | the index file, if stale |
 | `knowledge bundle --revision SHA --out FILE` | the index of one commit as a single file plus its descriptor, for a host without a checkout; built from git blobs, never the working tree | the bundle and `FILE.json` |
 
+## Repository policy
+
+Offline, deterministic, read-only checks of a repository against declarative policies
+(`comforge.hygiene.json`, `comforge.architecture.json`). Needs the optional
+`@comforge/validation` package. Without it these commands exit 2 and name the install line;
+installed but failing to load (a missing dependency, an initialization error) or lacking an
+export this CLI needs, they exit 3 (`io`, reason `validation-load-failed` or
+`validation-incompatible`) with the cause. Every other command is unaffected. The TypeScript analyzer needs `ts-morph`, the Rust analyzer
+`web-tree-sitter`, `tree-sitter-rust` and `cargo` on `PATH`; a configured analyzer that is missing
+makes the result `incomplete` (exit 4), never a pass. See
+[repository policy](../concepts/repository-policy.md).
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `hygiene check` | the staged change against the hygiene policy; `skipped` (exit 0) when no staged path is relevant | nothing |
+| `hygiene validate` | the whole working tree; also reports exceptions that matched nothing | nothing |
+| `hygiene plan` | a read-only inventory: `KEEP`, `SAFE_DELETE_CANDIDATE` or `REVIEW_REQUIRED` per file, with the reason. Never deletes or moves anything; exit 0 unless incomplete | nothing |
+| `architecture check` | the staged change: graph rules (domain dependencies, cycles, manifest) on the whole graph, per-file rules on staged files | nothing |
+| `architecture validate` | the whole repository | nothing |
+| `architecture plan` | findings plus the domain dependency matrix, coupling counts and declared cross-language relationships; exit 0 unless incomplete | nothing |
+| `architecture graph` | the normalized dependency graph (`comforge-dependency-graph/v1`) the policy's analyzers produce, with each file's `sha256` and `provenance`, so it can be supplied back with `--graph` and verified | nothing |
+| `hygiene check --policy PATH`, `architecture validate --policy PATH` (every action) | read the policy from `PATH` instead of `comforge.hygiene.json` or `comforge.architecture.json` | — |
+| `hygiene validate --graph FILE`, `architecture validate --graph FILE` (not `hygiene plan`) | evaluate a supplied `comforge-dependency-graph/v1` instead of running analyzers. An invalid graph exits 1 (`validation-failed`). A valid one is checked against the working tree (listed files, digests, edges, analyzer status) and stays diagnostic, so at best `incomplete` (exit 4), unless the policy's `graphImport.trustedProducers` names its producer | — |
+
+Exit statuses: `0` pass or skipped, `1` at least one error finding, `4` incomplete facts, `2` a
+missing or invalid policy. Warnings never fail. `--json` prints the report
+(`comforge-validation-report/v1`): sorted findings with the rule id, severity, path, line,
+message and remediation, plus coverage per analyzer. It has no timing or host detail, so two runs
+over the same tree and policy are byte-identical.
+
 ## Consumer verification
 
 For a repository that installs Comforge packages from npm. The policy is `comforge.consumer.json`:
