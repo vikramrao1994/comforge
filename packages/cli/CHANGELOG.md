@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+
+- comforge hygiene and comforge architecture (check, validate, plan, graph) over the optional @comforge/validation package.
+
 ## 0.12.0
 
 - review get <PR> latest|<COMMENT> returns the review a caller may act on (verified, trusted author, current head); complete --template prints a result skeleton; complete --status lists an issue's completion records and the current one per ticket (trusted author, current PR head).
