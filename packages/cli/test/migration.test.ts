@@ -135,6 +135,40 @@ describe("R1: comforge migrate", () => {
     expect(sha(file)).toBe(before);
   });
 
+  test("a checkout with no legacy state: the dry run stays read-only, --execute cuts over idempotently", async () => {
+    world = createWorld({ config: migratingConfig() });
+    const dir = path.join(world.primary, ".git", "agent-lifecycle");
+    rmSync(dir, { recursive: true, force: true });
+    const dry = await world.cli(["migrate"]);
+    expect(dry.code).toBe(0);
+    expect(dry.json).toMatchObject({ executed: false, records: 0, plan: [] });
+    expect(existsSync(dir)).toBe(false);
+
+    const r = await world.cli(["migrate", "--execute"]);
+    expect(r.code).toBe(0);
+    expect(r.json).toMatchObject({ executed: true, state: "cut-over", records: 0 });
+    expect(existsSync(path.join(dir, ".migrated"))).toBe(true);
+    expect((await world.cli(["migrate", "--execute"])).json).toMatchObject({
+      executed: false,
+      state: "cut-over",
+      imported: 0,
+    });
+    // Nothing was imported, so the rollback is allowed and withdraws the sentinel.
+    const back = await world.cli(["migrate", "--rollback", "--execute"]);
+    expect(back.code).toBe(0);
+    expect(existsSync(path.join(dir, ".migrated"))).toBe(false);
+  });
+
+  test("a checkout holding only the write ledger cuts over without importing a record", async () => {
+    world = createWorld({ config: migratingConfig() });
+    await legacyWrite(world, "op-1", "succeeded", { pullRequest: 12 });
+    const r = await world.cli(["migrate", "--execute"]);
+    expect(r.code).toBe(0);
+    expect(r.json).toMatchObject({ executed: true, state: "cut-over", records: 0 });
+    expect(existsSync(path.join(legacyDir(world), ".migrated"))).toBe(true);
+    expect((await world.cli(["status"])).json.initiatives).toEqual([]);
+  });
+
   test("before migrating, start refuses a legacy ticket instead of opening a second initiative", async () => {
     world = createWorld({ config: migratingConfig() });
     writeLegacy(world, legacyRecord("DEMO-001"));

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "comforge migrate --execute on a checkout with no legacy lifecycle directory creates it and writes the sentinel (an empty, recorded cutover) instead of failing with ENOENT; the dry run stays read-only.",
+  "breaking": null,
+  "covers": []
+}
