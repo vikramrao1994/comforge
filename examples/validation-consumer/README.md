@@ -1,7 +1,7 @@
 # Polyglot validation reference
 
 A TypeScript app (`web/`) and a Rust workspace (`crates/`) governed by one
-[`@comforge/validation`](../../packages/validation/README.md) architecture policy,
+[`@comforge/validation`](https://github.com/vikramrao1994/comforge/tree/main/packages/validation#readme) architecture policy,
 `comforge.architecture.json`. It is the reference repository for the package's two analyzers:
 the same domain, dependency, cycle and ownership rules evaluate both languages.
 
