@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "none",
+  "summary": "Default policy files are the committed root files comforge.hygiene.json and comforge.architecture.json (folded into the unreleased first release).",
+  "breaking": null,
+  "covers": ["649dabffda290275628ce03de5ea594fd181eeb9"]
+}
