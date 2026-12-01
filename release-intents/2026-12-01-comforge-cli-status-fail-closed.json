@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "complete --status and review get latest fail closed: a truncated scan, an unreadable head or an unreadable newer trusted review leaves no current record and exits 4; only trusted, verified records trigger head lookups, once per pull request.",
+  "breaking": null,
+  "covers": []
+}

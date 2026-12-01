@@ -1567,11 +1567,22 @@ export function completionTemplate(
 /** Comment authors GitHub reports as the repository's own; anyone else's result is evidence only. */
 const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
+/** Whether a pull request's head was observed, and what it is. */
+type HeadLookup = { status: "resolved"; sha: string } | { status: "unknown"; reason: string };
+
 /**
  * Every completion record on an issue, oldest first, and which is current per ticket: the newest
  * one that verifies, was written by the repository's owner, a member or a collaborator, and, for
  * a result that names a pull request, names that pull request's current head. An earlier or
  * superseded record stays listed; none is ever edited or deleted. Read-only.
+ *
+ * Fails closed. Only a verified record by a trusted author causes a pull-request lookup (one per
+ * pull request); any other record never reaches GitHub, so untrusted evidence cannot make the
+ * read fail. A head that cannot be read is unknown, never "current". When the scan of the
+ * conversation was cut short, or a ticket's newest trusted candidate names a head that could not
+ * be read, nothing older is promoted: that ticket has no current record, `selection` is
+ * "incomplete", it is listed under `unresolved`, and the command exits 4 (rerun it). The
+ * historical listing is returned either way.
  */
 export async function completionStatus(
   ctx: CommandContext,
@@ -1586,18 +1597,45 @@ export async function completionStatus(
     if (!marker || marker.issueNumber !== options.issue) return [];
     return [{ comment, marker, ...protocol.decodeCompletion(marker) }];
   });
-  const heads = new Map<number, string>();
+  const isTrusted = (association: string | undefined) =>
+    TRUSTED_ASSOCIATIONS.has(association ?? "");
+  // Heads are looked up only for trusted, verified candidates, once per pull request.
+  const heads = new Map<number, HeadLookup>();
   for (const e of entries) {
     const pr = (e.payload as CompletionPayload | null | undefined)?.pullRequest;
-    if (e.integrity === "verified" && pr && !heads.has(pr.number))
-      heads.set(pr.number, (await readPull(gh, trusted, pr.number)).head.sha);
+    if (
+      e.integrity !== "verified" ||
+      !isTrusted(e.comment.author_association) ||
+      !pr ||
+      heads.has(pr.number)
+    )
+      continue;
+    try {
+      heads.set(pr.number, {
+        status: "resolved",
+        sha: (await readPull(gh, trusted, pr.number)).head.sha,
+      });
+    } catch (error) {
+      heads.set(pr.number, {
+        status: "unknown",
+        reason: error instanceof CliError ? error.code : "lookup-failed",
+      });
+    }
   }
   const items = entries.map(({ comment, marker, integrity, payload }) => {
     const p = payload as CompletionPayload | null | undefined;
-    const trustedAuthor = TRUSTED_ASSOCIATIONS.has(comment.author_association ?? "");
-    const headCurrent = p?.pullRequest
-      ? heads.get(p.pullRequest.number) === p.pullRequest.headSha
-      : null;
+    const trustedAuthor = isTrusted(comment.author_association);
+    const lookup = p?.pullRequest ? heads.get(p.pullRequest.number) : undefined;
+    const head: "current" | "moved" | "unknown" | "not-checked" | "no-pull-request" =
+      !p?.pullRequest
+        ? "no-pull-request"
+        : !lookup
+          ? "not-checked"
+          : lookup.status === "unknown"
+            ? "unknown"
+            : lookup.sha === p.pullRequest.headSha
+              ? "current"
+              : "moved";
     return {
       commentId: comment.id,
       author: comment.user?.login ?? null,
@@ -1607,7 +1645,8 @@ export async function completionStatus(
       completionDigest: marker.digest,
       integrity,
       trustedAuthor,
-      headCurrent,
+      head,
+      headCurrent: head === "current" ? true : head === "moved" ? false : null,
       current: false,
       issueType: p?.issueType ?? null,
       outcome: p?.outcome ?? null,
@@ -1623,23 +1662,48 @@ export async function completionStatus(
       findings: p?.findings.length ?? 0,
     };
   });
-  const currentByTicket = new Map<string, (typeof items)[number]>();
-  for (const item of items)
-    if (item.integrity === "verified" && item.trustedAuthor && item.headCurrent !== false) {
-      const best = currentByTicket.get(item.ticketId);
-      if (
-        !best ||
-        item.createdAt > best.createdAt ||
-        (item.createdAt === best.createdAt && item.commentId > best.commentId)
-      )
-        currentByTicket.set(item.ticketId, item);
+  type Item = (typeof items)[number];
+  const unresolved: {
+    ticketId: string | null;
+    reason: string;
+    commentId?: number;
+    pullRequest?: number;
+  }[] = [];
+  const currentByTicket = new Map<string, Item>();
+  if (scan.truncated) unresolved.push({ ticketId: null, reason: "scan-truncated" });
+  else {
+    const newestFirst = (a: Item, b: Item) =>
+      a.createdAt === b.createdAt ? b.commentId - a.commentId : a.createdAt < b.createdAt ? 1 : -1;
+    for (const ticketId of new Set(items.map((i) => i.ticketId))) {
+      const candidates = items
+        .filter((i) => i.ticketId === ticketId && i.integrity === "verified" && i.trustedAuthor)
+        .sort(newestFirst);
+      for (const c of candidates) {
+        if (c.head === "moved") continue; // superseded by a later head: never current
+        if (c.head === "unknown") {
+          // It could supersede anything older: no record of this ticket is authoritative.
+          unresolved.push({
+            ticketId,
+            reason: "head-unknown",
+            commentId: c.commentId,
+            ...(c.pullRequest ? { pullRequest: c.pullRequest.number } : {}),
+          });
+          break;
+        }
+        currentByTicket.set(ticketId, c);
+        break;
+      }
     }
+  }
   for (const item of currentByTicket.values()) item.current = true;
+  const complete = unresolved.length === 0;
   return {
     result: {
       issue: options.issue,
-      note: `${COMPLETION_NOTICE} The current result per ticket is the newest verified one by the repository owner, a member or a collaborator that names the pull request's current head; integrity says the payload is intact, not who wrote it.`,
+      note: `${COMPLETION_NOTICE} The current result per ticket is the newest verified one by the repository owner, a member or a collaborator that names the pull request's current head; integrity says the payload is intact, not who wrote it. When the selection is incomplete, no older record is promoted.`,
+      selection: complete ? "complete" : "incomplete",
       scanTruncated: scan.truncated,
+      unresolved,
       items,
       current: [...currentByTicket.values()].map((i) => ({
         ticketId: i.ticketId,
@@ -1647,5 +1711,6 @@ export async function completionStatus(
         payload: entries.find((e) => e.comment.id === i.commentId)?.payload ?? null,
       })),
     },
+    exit: complete ? EXIT.ok : EXIT.incomplete,
   };
 }

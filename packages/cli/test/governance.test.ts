@@ -1194,3 +1194,27 @@ describe("services API", () => {
     expect(r).toMatchObject({ ok: true, value: { action: "created", kind: "advisory" } });
   });
 });
+
+describe("review get latest fails closed", () => {
+  test("a newer unreadable review by a trusted author makes latest incomplete, never an older one", async () => {
+    world = createWorld({ config: operatorConfig() });
+    const w = world;
+    const pr = openPull(w);
+    const done = await w.cli([
+      "review",
+      "publish",
+      "--review-file",
+      reviewFile(w, review(pr.number)),
+      "--execute",
+    ]);
+    expect(done.code).toBe(0);
+    const garbled = w.gh.seedComment(
+      pr.number,
+      "<!-- acme-review:engineering-review not-a-marker -->",
+      BOT,
+    );
+    const got = await w.cli(["review", "get", String(pr.number), "latest"]);
+    expect(got.code).toBe(4);
+    expect(got.json).toMatchObject({ error: "incomplete", detail: { unreadable: [garbled.id] } });
+  });
+});

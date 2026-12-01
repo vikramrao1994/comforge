@@ -738,7 +738,8 @@ async function advisoryReviewsWith(
     /**
      * 0.12.0: one review instead of the list. "latest" is the newest actionable review
      * (`actionableReview`; by `createdAt`, then comment id) and refuses `not-found` when there is
-     * none, saying how many were passed over and why. A comment id returns that review whatever
+     * none, saying how many were passed over and why, and `incomplete` when a newer review by a
+     * trusted author could not be read (the comment listing itself refuses a partial result). A comment id returns that review whatever
      * its state, with `actionable` telling whether it may be acted on.
      */
     select?: "latest" | number;
@@ -772,6 +773,21 @@ async function advisoryReviewsWith(
       )
         best = r;
     }
+    // Fail closed: a trusted author's review that could not be read (a truncated or malformed
+    // marker) and is newer than the candidate may be the latest; never fall back past it.
+    const newer = (r: AdvisoryReview) =>
+      best === null ||
+      r.createdAt > best.createdAt ||
+      (r.createdAt === best.createdAt && r.commentId > best.commentId);
+    const unreadable = reviews.filter(
+      (r) => r.integrity === "unreadable" && r.provenance === "trusted_author" && newer(r),
+    );
+    if (unreadable.length > 0)
+      return fail(
+        "incomplete",
+        "a newer review by a trusted author could not be read in full; the latest review is undetermined",
+        { ...head, unreadable: unreadable.map((r) => r.commentId), passedOver },
+      );
     if (!best)
       return fail(
         "not-found",
