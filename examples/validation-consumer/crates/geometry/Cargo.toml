@@ -2,3 +2,8 @@
 name = "geometry"
 version = "0.1.0"
 edition = "2021"
+
+# An explicit library root: the analyzer takes crate roots from `cargo metadata`, not from the
+# conventional file name.
+[lib]
+path = "src/geometry.rs"
