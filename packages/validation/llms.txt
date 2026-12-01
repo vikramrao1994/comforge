@@ -10,7 +10,8 @@ Rules for an agent using or integrating this library:
 - Warnings are review signals. Report new ones you introduced; do not silence them.
 - `policy/unused-exception` and `policy/unused-acknowledgement` mean an allowance matches nothing: propose removing it.
 - `hygiene plan` and `architecture plan` are evidence for a human decision. Never delete, archive or move a file because plan classified it; cleanup is an owner decision.
-- A supplied graph (`--graph`) is untrusted input. Never hand-edit a graph to change a verdict.
+- A supplied graph (`--graph`) is untrusted input: it is verified against the working tree and stays diagnostic (at best `incomplete`) unless the policy trusts its producer. Never hand-edit a graph or add a trusted producer to change a verdict.
+- Analysis covers TypeScript/JavaScript and bounded Rust only; do not claim results for other languages without a supplied, trusted graph.
 - The package reads only and calls no model, provider or network service. Do not add one.
 - Tested runtimes: Node 22, 24 and 26 and Bun 1.4, on macOS and Linux. The Rust analyzer needs `cargo` on PATH.
 

@@ -9,10 +9,12 @@
 
 # @comforge/validation
 
-Repository hygiene and architecture policy for any repository, in any language: declarative,
-schema-validated policies evaluated deterministically against repository facts and a
-language-independent dependency graph. **Policies are language-independent; analysis is
-language-specific; enforcement is deterministic.** No model, no network, no credentials, and
+Repository hygiene and architecture policy: declarative, schema-validated policies and engines
+that are language-independent, evaluated deterministically against repository facts and a
+normalized dependency graph. **Policies are language-independent; analysis is language-specific;
+enforcement is deterministic.** The graph comes from built-in TypeScript/JavaScript analysis,
+bounded Rust analysis, or an externally supplied graph for any other language (verified, and
+diagnostic unless the policy trusts its producer). No model, no network, no credentials, and
 nothing is ever deleted, moved or fixed.
 
 [![CI](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml)
@@ -118,8 +120,25 @@ module prefix; `#[cfg(test)]` modules and test targets are `test` edges. Not sup
 reported: macro-generated modules, `include!`, other `#[cfg]` (treated as present), re-export
 chains. Rust `use` cycles are legal, so the default cycle rule does not count `use` edges.
 
+## Supplied graphs and trust
+
 Another language plugs in by producing a `comforge-dependency-graph/v1` graph (`--graph`, or the
-`graph` option of the engines); the graph is validated as untrusted input.
+`graph` option of the engines). A schema-valid graph proves only its shape: no check can show
+that its producer kept every edge. So a supplied graph is verified against the working tree, and
+**every failed check makes the result `incomplete`**:
+
+- every file the policy's analyzers would parse is listed;
+- each listed file's `sha256` matches its content now (no digest: freshness is unverifiable);
+- edges start at listed files and resolved targets exist;
+- every declared analyzer is `complete`, every listed file parsed;
+- `provenance.policyDigest`, when present, is this policy's.
+
+Even then its facts are *diagnostic* unless the policy names its producer in
+`graphImport.trustedProducers`. That entry records a reviewed decision to trust the channel the
+graph arrives through: the producer name is self-declared, so it identifies, it does not
+authenticate. Error findings from any graph still fail the run. `comforge architecture graph`
+exports digests and provenance (`producer: "@comforge/validation"`), so its graphs verify when
+supplied back.
 
 ## Trust boundaries
 
@@ -130,6 +149,13 @@ through a shell. The package reads only; it never writes to the repository.
 
 ## Limitations
 
+- Analysis is TypeScript/JavaScript and Rust only (scope above). Other languages need a supplied
+  graph, with the trust rules above.
+- Cross-service relationships (HTTP, RPC, queues, FFI) are never discovered from source; declare
+  them in `declaredRelationships`.
+- Computed specifiers, macro-generated Rust modules, `include!`, conditional compilation other
+  than `#[cfg(test)]` (treated as present) and re-export chains are reported or approximated as
+  stated above, never resolved precisely.
 - Documentation drift is a substring check of each domain's directory name; a very short name
   matches almost any document.
 - `deleted-reference` reads Git history and is `incomplete` without Git.

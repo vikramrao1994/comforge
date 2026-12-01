@@ -40,7 +40,7 @@ npx comforge hygiene plan --json               # KEEP / SAFE_DELETE_CANDIDATE / 
 ## Security boundaries
 
 - The policies are trusted repository configuration. Never widen `mayImport`, add an owner, an exception or a coverage acknowledgement to make a check pass; propose it, with a reason, for owner review.
-- A graph passed with `--graph` is untrusted input and is validated; never hand-edit a graph to change a verdict.
+- A graph passed with `--graph` is verified against the working tree and is diagnostic (at best `incomplete`) unless the policy trusts its producer. Never hand-edit a graph, or add a trusted producer, to change a verdict.
 - The engines read only, call no model and no network service, and never change a file.
 
 ## Validation

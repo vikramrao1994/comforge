@@ -29,6 +29,12 @@ language. An analyzer only produces facts: files, edges with a kind (`runtime`, 
 such as a TypeScript module calling Rust through WebAssembly, are declared in the policy and
 never inferred.
 
+Built-in analysis covers TypeScript/JavaScript and a bounded subset of Rust module resolution.
+Any other language contributes through a supplied graph. A supplied graph is checked against the
+working tree (completeness, content digests, consistency, analyzer status), and it stays
+diagnostic unless the policy trusts its producer, because no check can prove a producer kept
+every edge.
+
 ## A clean result means complete facts
 
 A check that silently skips what it cannot parse is worse than no check. Every specifier gets a

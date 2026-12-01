@@ -116,8 +116,10 @@ package default. Results are untrusted evidence. See
 
 Offline, deterministic, read-only checks of a repository against declarative policies
 (`comforge.hygiene.json`, `comforge.architecture.json`). Needs the optional
-`@comforge/validation` package; without it these commands exit 2 and name the install line, and
-every other command is unaffected. The TypeScript analyzer needs `ts-morph`, the Rust analyzer
+`@comforge/validation` package. Without it these commands exit 2 and name the install line;
+installed but failing to load (a missing dependency, an initialization error) or lacking an
+export this CLI needs, they exit 3 (`io`, reason `validation-load-failed` or
+`validation-incompatible`) with the cause. Every other command is unaffected. The TypeScript analyzer needs `ts-morph`, the Rust analyzer
 `web-tree-sitter`, `tree-sitter-rust` and `cargo` on `PATH`; a configured analyzer that is missing
 makes the result `incomplete` (exit 4), never a pass. See
 [repository policy](../concepts/repository-policy.md).
@@ -130,9 +132,9 @@ makes the result `incomplete` (exit 4), never a pass. See
 | `architecture check` | the staged change: graph rules (domain dependencies, cycles, manifest) on the whole graph, per-file rules on staged files | nothing |
 | `architecture validate` | the whole repository | nothing |
 | `architecture plan` | findings plus the domain dependency matrix, coupling counts and declared cross-language relationships; exit 0 unless incomplete | nothing |
-| `architecture graph` | the normalized dependency graph (`comforge-dependency-graph/v1`) the policy's analyzers produce | nothing |
+| `architecture graph` | the normalized dependency graph (`comforge-dependency-graph/v1`) the policy's analyzers produce, with each file's `sha256` and `provenance`, so it can be supplied back with `--graph` and verified | nothing |
 | `hygiene check --policy PATH`, `architecture validate --policy PATH` (every action) | read the policy from `PATH` instead of `comforge.hygiene.json` or `comforge.architecture.json` | — |
-| `hygiene validate --graph FILE`, `architecture validate --graph FILE` (not `hygiene plan`) | evaluate a supplied `comforge-dependency-graph/v1` instead of running analyzers. The graph is untrusted input: schema, sizes, contained paths and declared analyzers are checked, and an invalid graph exits 1 (`validation-failed`) | — |
+| `hygiene validate --graph FILE`, `architecture validate --graph FILE` (not `hygiene plan`) | evaluate a supplied `comforge-dependency-graph/v1` instead of running analyzers. An invalid graph exits 1 (`validation-failed`). A valid one is checked against the working tree (listed files, digests, edges, analyzer status) and stays diagnostic, so at best `incomplete` (exit 4), unless the policy's `graphImport.trustedProducers` names its producer | — |
 
 Exit statuses: `0` pass or skipped, `1` at least one error finding, `4` incomplete facts, `2` a
 missing or invalid policy. Warnings never fail. `--json` prints the report
