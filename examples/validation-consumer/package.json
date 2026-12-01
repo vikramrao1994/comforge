@@ -1,10 +1,18 @@
 {
   "name": "validation-polyglot-reference",
+  "version": "0.0.0",
   "private": true,
   "description": "A TypeScript app and a Rust workspace governed by one @comforge/validation architecture policy.",
   "type": "module",
   "scripts": {
     "architecture": "comforge architecture validate",
-    "hygiene": "comforge hygiene validate"
+    "hygiene": "comforge hygiene validate",
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "@comforge/validation": "0.1.0",
+    "tree-sitter-rust": "^0.24.0",
+    "ts-morph": "^28.0.0",
+    "web-tree-sitter": "^0.27.2"
   }
 }
