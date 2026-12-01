@@ -1,0 +1,10 @@
+{
+  "name": "validation-polyglot-reference",
+  "private": true,
+  "description": "A TypeScript app and a Rust workspace governed by one @comforge/validation architecture policy.",
+  "type": "module",
+  "scripts": {
+    "architecture": "comforge architecture validate",
+    "hygiene": "comforge hygiene validate"
+  }
+}

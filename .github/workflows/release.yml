@@ -1,6 +1,6 @@
 name: Release a Comforge package
 
-# Releases every Comforge package (core, github, ledger, knowledge, cli, mcp; registry:
+# Releases every Comforge package (core, github, ledger, knowledge, validation, cli, mcp; registry:
 # tooling/release/packages.ts) that the release planner reports release-ready on main. It starts
 # when CI finishes green for a push to main (a merged version PR) and builds exactly that commit;
 # a manual dispatch releases one package from main's head. For each package it pushes
@@ -38,7 +38,7 @@ on:
       package:
         description: "Package to release (it must be release-ready on main)"
         type: choice
-        options: [core, github, ledger, knowledge, cli, mcp]
+        options: [core, github, ledger, knowledge, validation, cli, mcp]
         default: core
 
 permissions:
@@ -140,7 +140,7 @@ jobs:
       # Every package, whichever is released: @comforge/github's suite is the compatibility
       # check for any @comforge/core change. Bun ignores bunfig's test timeout, hence the flag.
       - name: Test the packages and the publisher
-        run: bun run release:candidates && bun test --isolate --timeout 30000 packages/core/test packages/github/test packages/ledger/test packages/knowledge/test packages/cli/test packages/mcp/test tests/release tests/github tests/ledger tests/knowledge tests/cli tests/mcp
+        run: bun run release:candidates && bun test --isolate --timeout 30000 packages/core/test packages/github/test packages/ledger/test packages/knowledge/test packages/validation/test packages/cli/test packages/mcp/test tests/release tests/github tests/ledger tests/knowledge tests/validation tests/cli tests/mcp
       # The repository is public: the candidate job reads it anonymously, through git and not
       # the rate-limited REST API (see the script). Without the repository, the dry run plans a
       # first release into an empty local repository.

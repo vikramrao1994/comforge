@@ -196,6 +196,12 @@
       "rule": "machine-path",
       "contains": "const claudeTmp = `/private/tmp/claude-${process.getuid",
       "reason": "Claude Code's documented per-user temp root, named so the session sandbox can deny other projects' temp folders; no personal path"
+    },
+    {
+      "path": "packages/validation/test/rust.test.ts",
+      "rule": "private-path",
+      "reason": "Cargo's standard library crate root (src/lib.rs), not a private repository path",
+      "contains": "src/lib.rs"
     }
   ]
 }

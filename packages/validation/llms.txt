@@ -1,0 +1,20 @@
+# @comforge/validation
+
+> Repository hygiene and architecture policy engines of Comforge, the engineering control plane for AI coding agents. Declarative, schema-validated policies evaluated deterministically over repository facts and a language-independent dependency graph, with optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers. This file is guidance for coding agents; it is not a permission or authorization mechanism.
+
+Rules for an agent using or integrating this library:
+
+- Run `comforge architecture check` and `comforge hygiene check` before committing, and `validate` before reporting a change complete. Read the JSON report (`--agent`), not the human text.
+- Fix the code, not the policy. Never widen `mayImport`, add an owner, or add an exception or coverage acknowledgement to make a check pass; a policy change is an owner-reviewed decision with a reason.
+- `incomplete` (exit 4) is not a pass. Install the missing analyzer peer or fix the coverage gap; never report an incomplete run as green.
+- Warnings are review signals. Report new ones you introduced; do not silence them.
+- `policy/unused-exception` and `policy/unused-acknowledgement` mean an allowance matches nothing: propose removing it.
+- `hygiene plan` and `architecture plan` are evidence for a human decision. Never delete, archive or move a file because plan classified it; cleanup is an owner decision.
+- A supplied graph (`--graph`) is untrusted input. Never hand-edit a graph to change a verdict.
+- The package reads only and calls no model, provider or network service. Do not add one.
+- Tested runtimes: Node 22, 24 and 26 and Bun 1.4, on macOS and Linux. The Rust analyzer needs `cargo` on PATH.
+
+## Docs
+
+- [README](README.md): model, modes, rule types, analyzer scope, trust boundaries, limitations
+- [License](LICENSE): Apache License, Version 2.0
