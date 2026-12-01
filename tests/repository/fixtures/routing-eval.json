@@ -116,6 +116,14 @@
     {
       "task": "hybrid search falls back when the embedder times out",
       "expect": "knowledge"
+    },
+    {
+      "task": "add a rule type to the architecture policy engine",
+      "expect": "validation"
+    },
+    {
+      "task": "the rust analyzer resolves a use path to the wrong module",
+      "expect": "validation"
     }
   ]
 }

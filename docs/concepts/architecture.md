@@ -8,6 +8,7 @@
 | `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.7.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
 | `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.0 |
+| `@comforge/validation` | Optional. Repository hygiene and architecture policy engines over a language-independent dependency graph; TypeScript and Rust analyzers as optional peers | none | not yet published |
 | `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, optional) | published 0.11.0 |
 | `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.9.0 |
 
@@ -25,10 +26,12 @@ flowchart TD
   github --> core
   cli -. optional peer .-> knowledge["@comforge/knowledge"]
   mcp -. optional peer .-> knowledge
+  cli -. optional peer .-> validation["@comforge/validation"]
 ```
 
 `@comforge/knowledge` depends on no sibling. The CLI and the MCP server load it when it is
-installed and work without it.
+installed and work without it. `@comforge/validation` depends on no sibling either; the CLI
+loads it for `hygiene` and `architecture` only.
 
 ### Knowledge investigation
 
@@ -96,6 +99,8 @@ three library packages directly is supported but couples a consumer to their ver
 - `knowledge` imports no sibling, no SQLite module and no provider; it reads Git and the
   runtime's built-in SQLite through a connection the caller opens
   (`packages/knowledge/test/boundary.test.ts`).
+- `validation` imports no sibling and only `zod`; its parsers (`ts-morph`, `web-tree-sitter`)
+  load only through an optional dynamic import (`packages/validation/test/boundary.test.ts`).
 - Packages import each other only through package names, never relative paths
   (`tests/repository/validators.test.ts`, `bun run validate`).
 - Package sources import nothing from `tooling/`, `tests/`, `benchmarks/` or `harness/`.

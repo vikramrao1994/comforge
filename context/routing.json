@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Task → context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
+  "description": "Task \u2192 context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
   "categories": {
     "core-contracts": {
       "label": "@comforge/core contracts",
@@ -111,6 +111,37 @@
       ],
       "validation": [
         "bun test --isolate packages/knowledge/test tests/knowledge"
+      ]
+    },
+    "validation": {
+      "label": "@comforge/validation repository policy",
+      "triggers": [
+        "hygiene",
+        "architecture policy",
+        "architecture check",
+        "domain boundary",
+        "analyzer",
+        "ts-morph",
+        "tree-sitter",
+        "cargo metadata",
+        "repository policy",
+        "import cycle"
+      ],
+      "files": [
+        "packages/validation/src",
+        "packages/validation/README.md",
+        "packages/cli/src/commands/validation.ts",
+        "examples/validation-consumer"
+      ],
+      "skills": [
+        "contributor-package-development",
+        "comforge-repository-policy"
+      ],
+      "docs": [
+        "docs/concepts/repository-policy.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/validation/test tests/validation"
       ]
     },
     "cli-lifecycle": {

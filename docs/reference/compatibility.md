@@ -11,6 +11,7 @@
 | Git | ≥ 2.30 on `PATH` | the runner's |
 | GitHub | github.com; GitHub Enterprise through `repository.apiOrigin` | synthetic server only (no live GitHub in CI) |
 | `node:sqlite` (SQLite ledger) | Node.js ≥ 22.13, Bun | through the ledger conformance suite |
+| Cargo (`@comforge/validation` Rust analyzer) | `cargo` on `PATH`; runs `cargo metadata --no-deps --offline` only | the polyglot reference repository (`packages/validation/test/polyglot.test.ts`) |
 | Built-in SQLite with FTS5 (`@comforge/knowledge`) | `node:sqlite` or `bun:sqlite`, SQLite ≥ 3.27 with FTS5; refused at open otherwise | the knowledge example under every runtime (`tests/knowledge`) |
 
 The packages ship compiled JavaScript with declarations; consumers need no TypeScript loader.
@@ -25,6 +26,7 @@ its built tarball and run its example under both Node.js and Bun.
 | `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
 | `@comforge/ledger` | 0.1.0 | — |
 | `@comforge/knowledge` | 0.1.0 | — (`zod` only) |
+| `@comforge/validation` | 0.1.0 (not yet published) | — (`zod` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
 | `@comforge/cli` | 0.11.0 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peer `@comforge/knowledge` 0.1.0 |
 | `@comforge/mcp` | 0.9.0 | `@comforge/cli` 0.11.0, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
 

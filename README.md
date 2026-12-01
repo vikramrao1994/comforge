@@ -255,6 +255,7 @@ flowchart LR
 | [`@comforge/cli`](packages/cli/README.md) | the `comforge` command and embeddable lifecycle services (**start here**) |
 | [`@comforge/mcp`](packages/mcp/README.md) | the MCP server (stdio and Streamable HTTP), profiles, tool sets and host services |
 | [`@comforge/knowledge`](packages/knowledge/README.md) | optional: a revision-bound index of committed engineering documents |
+| [`@comforge/validation`](packages/validation/README.md) | optional: repository hygiene and architecture policy over a language-independent graph (TypeScript and Rust analyzers) |
 | [`@comforge/core`](packages/core/README.md) | specification, grant, receipt, review and completion contracts; no I/O |
 | [`@comforge/github`](packages/github/README.md) | typed GitHub reads and caller-authorized writes |
 | [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable operation storage (memory, file, SQLite) |
