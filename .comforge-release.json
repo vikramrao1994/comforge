@@ -3,10 +3,10 @@
   "files": {
     ".github/comforge/npm-release.mjs": "d802ab350e87a164c1d7ae80e3ba5e0aadb96047caa516f15c6a7569728c5027",
     ".github/workflows/npm-publish-mcp.yml": "5d96889e2a42bee9bafbce8a2cb018dd48751ee837279446358949fb1d8a9f82",
-    "CHANGELOG.md": "7e1d14b06a3112bcdab4a4844c301c1db76c4b7580ac3064f09b9a846d3844d4",
+    "CHANGELOG.md": "3d4a0f1165a960b1bdbd8f55d865ef1254818daa59f2f279244eda8aa6a1be12",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "README.md": "4632b98e98c65353654c14cf5a8c0d45215c2903dd75bd3f4112fcaf8edb13c1",
-    "RELEASE.json": "efd765382b4a91e6ecbe20d486575823caccda764d0e53d1b60a0f61eb0260c1",
+    "README.md": "39d7cf59a9bd3ac534621f54690cea84fd7cf9190dc9ad34e57437be837b1097",
+    "RELEASE.json": "389d9529802118abed82084b9be20d1d24f6a72907b092d9e1f2ee0ca115c4fd",
     "dist/bin.d.ts": "43e818adf60173644896298637f47b01d5819b17eda46eaa32d0c7d64724d012",
     "dist/bin.js": "2f46458457d551ba89835fe00faec14ccd99e450561d0a63820f69a419cc43fa",
     "dist/contracts.d.ts": "8fc60d78a0fc908b97fc8d9fed328a19bc64896f3ab693214a93b811054c582a",
@@ -29,13 +29,13 @@
     "dist/server.js": "4fbb93c34eb0f843c33f6b0898db59e0ec40db7041de3fdca35ac6a6bf138672",
     "dist/stdio.d.ts": "31663d86165cc83581d40978080d3d20436a2bc77f9c887cb872ee022812a185",
     "dist/stdio.js": "ef53cc77976966a2cec252d88c6884f42d1c550c14cd3ad183a715d630d6bbf4",
-    "dist/tools.d.ts": "4d964c73157890670fa80ae8fd1dedeaef1afa4bd73603ac3f7fda9343c88a41",
-    "dist/tools.js": "c9b8ee8efed24e1916d3664170490ea88efd5feff1612f3bc3d49d271cd023ef",
+    "dist/tools.d.ts": "e2df28b197d49adb279295cab3a43a751f6d6c944b388e3e60f8274a67150480",
+    "dist/tools.js": "3769c167dd64e73c8dfd616e3f83ec0fdb1275b1119b1a8a2c67a7efbbd7486c",
     "examples/mcp-consumer/README.md": "43a4a3d82ebb593f9419c90206de4442f8bfccb223e322ce9369996e222feadf",
     "examples/mcp-consumer/demo.mjs": "98b8d4b4c0d55fe03ae52482fcb247b8d1edca1d52ede0a69f91c3f9653619df",
-    "examples/mcp-consumer/package.json": "0f6dff57017a7240b3688eddc91f5db3a8ebedba26ec3ec4a2f0bf6e9005d75f",
-    "llms.txt": "2928b511b4918109d839932fdb68e4b3c308955889e9fe213d64eab5ab7b1dd8",
-    "package.json": "f45e0991dfdd5c74dd86a58069b872e75db0d288a6ce737080d9144f296acf1e",
+    "examples/mcp-consumer/package.json": "e33f825db4564a2cbad9f632b40643c5816ef51a18dce9625ea246cc4370334a",
+    "llms.txt": "4507dd5c7d202a2b2273e89ceaf033cd786e9b056ca31cbbf21c95a9599ad7e2",
+    "package.json": "9c2f07ccc3f7b386491024050db701d66da9b84be32ecee2f724f727aba2cb58",
     "src/bin.ts": "de162f53026062a84a87766be6cebcee2041a96827c91c6ef749fa53f8a8325c",
     "src/contracts.ts": "febf63adf56b549a8f02bae307b8ec6ccdd179945d395adfd3120d7f234b94a2",
     "src/grants.ts": "573a3deb40c023970799fdd848c73f9b4bf0bdc08b8f42f758b334da9ddeead3",
@@ -47,6 +47,6 @@
     "src/results.ts": "feb29439bf09c55ed6632b6d03f452bd63285d08366e8e38933dc5b055d6e786",
     "src/server.ts": "3d872643577f00bfcbc432bed68d3d659873802d4856ab20efbeb50a1780094d",
     "src/stdio.ts": "2f05671420e8befb9f6656d66c795589eaf0af8838ffe181f97aada1f04654b3",
-    "src/tools.ts": "5040609328f86ae9b9cd2bd23e1628d05059d28765260aefe336814629054d78"
+    "src/tools.ts": "e590644027885e2fb5bbfe38d50e912e15a66584c37068ea80553f56d87e1ff9"
   }
 }

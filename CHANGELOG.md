@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Depends on @comforge/cli 0.12.0: the server's lifecycle tools get the state-free migrate fix and the CLI's fail-closed review and completion selection; one CLI version per consumer install.
+
 ## 0.9.0
 
 - Initialization instructions carry the intent map of the listed tools and when not to use them; key descriptions lead with when to use the tool. GitHub reads are unlisted when no credential resolves or with --offline (trackerReads). Audit events add toolset and route.
