@@ -1,3 +1,4 @@
+import { type AdvisoryReview } from "@comforge/github";
 import { type Authorized, authorizeGovernanceWrite } from "../authorization.ts";
 import { type ComforgeConfig } from "../config.ts";
 import type { CommandContext } from "../context.ts";
@@ -83,8 +84,21 @@ declare function issueCommentsWith(ctx: GovernanceContext, options: {
 declare function pullRequestsWith(ctx: GovernanceContext, options: {
     state?: "open" | "closed" | "all";
 }): Promise<CommandResult>;
+/**
+ * Whether a caller may act on an advisory review as evidence (never as an approval): unaltered
+ * (`verified`), by a trusted author, and bound to the pull request's current head.
+ */
+export declare function actionableReview(r: AdvisoryReview): boolean;
 declare function advisoryReviewsWith(ctx: GovernanceContext, options: {
     pr: number;
+    /**
+     * 0.12.0: one review instead of the list. "latest" is the newest actionable review
+     * (`actionableReview`; by `createdAt`, then comment id) and refuses `not-found` when there is
+     * none, saying how many were passed over and why, and `incomplete` when a newer review by a
+     * trusted author could not be read (the comment listing itself refuses a partial result). A comment id returns that review whatever
+     * its state, with `actionable` telling whether it may be acted on.
+     */
+    select?: "latest" | number;
 }): Promise<CommandResult>;
 /**
  * Whether `file` may be read remotely under the trusted configuration's artifact policy. Only a

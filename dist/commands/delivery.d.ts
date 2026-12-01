@@ -88,4 +88,30 @@ export declare function recover(ctx: CommandContext, options: {
     abandon?: boolean;
     grantFile?: string;
 }): Promise<CommandResult>;
+/**
+ * A completion result skeleton for one issue type and outcome: the sections the issue type
+ * requires, a pull request where it needs one, a blocker for blocked or failed. The contract and
+ * runner are the trusted configuration's. A skeleton only: `complete` validates the filled file.
+ */
+export declare function completionTemplate(ctx: CommandContext, options: {
+    issueType: string;
+    outcome: string;
+}): CommandResult;
+/**
+ * Every completion record on an issue, oldest first, and which is current per ticket: the newest
+ * one that verifies, was written by the repository's owner, a member or a collaborator, and, for
+ * a result that names a pull request, names that pull request's current head. An earlier or
+ * superseded record stays listed; none is ever edited or deleted. Read-only.
+ *
+ * Fails closed. Only a verified record by a trusted author causes a pull-request lookup (one per
+ * pull request); any other record never reaches GitHub, so untrusted evidence cannot make the
+ * read fail. A head that cannot be read is unknown, never "current". When the scan of the
+ * conversation was cut short, or a ticket's newest trusted candidate names a head that could not
+ * be read, nothing older is promoted: that ticket has no current record, `selection` is
+ * "incomplete", it is listed under `unresolved`, and the command exits 4 (rerun it). The
+ * historical listing is returned either way.
+ */
+export declare function completionStatus(ctx: CommandContext, options: {
+    issue: number;
+}): Promise<CommandResult>;
 export {};

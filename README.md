@@ -16,6 +16,8 @@ Terminal workflows for governed agent work in any Git repository hosted on GitHu
 [![License](https://img.shields.io/npm/l/@comforge/cli?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 [![Node](https://img.shields.io/node/v/@comforge/cli?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
+**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** This is the package to start with: the `comforge` command, the lifecycle services it runs, and the optional knowledge commands when `@comforge/knowledge` is installed. Add [`@comforge/mcp`](https://www.npmjs.com/package/@comforge/mcp) to give an agent client the same lifecycle as tools. [Quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-cli.md) · [recipes](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/README.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
+
 ## Install
 
 ```sh
@@ -52,14 +54,14 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `start`, `revise`, `status` | Verify the specification and clone an isolated checkout; resume the initiative of an open pull request; show local state |
 | `verify` | Run the trusted validation commands on the clean, committed head |
 | `report` | `observe` the candidate's recorded facts, `generate` a report skeleton from them, write its `manifest`, and `verify` all three at `HEAD`. Local files only; a verified report is not an approval |
-| `context --initiative` (unreleased) | One initiative's resume brief in one read: stage, checkout head, validation freshness, blockers, required literals and the next step; `--known DIGEST` answers only whether it changed |
+| `context --initiative` | One initiative's resume brief in one read: stage, checkout head, validation freshness, blockers, required literals and the next step; `--known DIGEST` answers only whether it changed |
 | `knowledge` | `index`, `search`, `get`, `status` and `bundle` the repository's committed documents through the optional `@comforge/knowledge` package, loaded only when used |
 | `consumer` | `verify` that installed Comforge packages are exactly the released ones, `readback` a published version against its public Git release and provenance before adopting it, and `update` pins atomically (restored on failure, never committed) |
-| `publish`, `complete`, `deliver` | Push the validated head and open or update its pull request; publish a completion record; do both and read them back |
+| `publish`, `complete`, `deliver` | Push the validated head and open or update its pull request; publish a completion record (`complete --template` prints a result skeleton, `complete --status` reads an issue's records and the current one); do both and read them back |
 | `recover` | Settle unresolved writes from GitHub, or `--abandon` one a complete search did not find |
 | `cleanup`, `migrate` | Remove a merged initiative's checkout; import an earlier lifecycle's state |
 | `grant` | Print and sign owner grants (`grant template`, `grant sign`) |
-| `spec publish`, `review publish`, `review list` | Publish a specification issue or an advisory review; list a pull request's advisory reviews |
+| `spec publish`, `review publish`, `review list`, `review get` | Publish a specification issue or an advisory review; list a pull request's advisory reviews, or get the newest one a caller may act on as evidence |
 | `comments`, `prs`, `artifact` | Read comments, pull requests and a file at an exact commit, as bounded untrusted text |
 
 Programmatic entry points:

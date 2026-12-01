@@ -71,8 +71,8 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: true;
 }, {
     readonly name: "complete";
-    readonly usage: "complete --result FILE [--grant FILE] [--execute]";
-    readonly summary: "Validate a completion result and publish it as one issue comment, linked from the PR.";
+    readonly usage: "complete --result FILE [--grant FILE] [--execute] | complete --template TYPE --outcome OUTCOME | complete --status ISSUE";
+    readonly summary: "Validate a completion result and publish it as one issue comment, linked from the PR; or print a result skeleton; or read an issue's records and the current one.";
     readonly writes: "GitHub issue comment, PR body";
     readonly dryRunByDefault: true;
 }, {
@@ -131,8 +131,8 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: true;
 }, {
     readonly name: "review";
-    readonly usage: "review publish --review-file FILE [--grant FILE] [--execute] | review list <PR>";
-    readonly summary: "Publishes an advisory review comment bound to the reviewed head (never a native review or approval; not of one's own PR), or lists a PR's advisory reviews with integrity and provenance.";
+    readonly usage: "review publish --review-file FILE [--grant FILE] [--execute] | review list <PR> | review get <PR> latest|<COMMENT>";
+    readonly summary: "Publishes an advisory review comment bound to the reviewed head (never a native review or approval; not of one's own PR), lists a PR's advisory reviews with integrity and provenance, or gets the newest one a caller may act on (verified, trusted author, current head) as evidence.";
     readonly writes: "one pull-request comment (publish)";
     readonly dryRunByDefault: true;
 }, {

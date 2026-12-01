@@ -5,12 +5,11 @@ import { fileURLToPath } from "node:url";
 import { AGENT_CLIENTS, agentInstall } from "./agentAssets.js";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.js";
-import { complete, deliver, publish, readResultFile, recover } from "./commands/delivery.js";
+import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.js";
 import { grantCommand } from "./commands/grant.js";
 import { init } from "./commands/init.js";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.js";
-import { BRIEF_EXPANSIONS, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
-import { migrate } from "./commands/migrate.js";
+import { BRIEF_EXPANSIONS } from "./commands/lifecycle.js";
 import { REPORT_ACTIONS } from "./commands/report.js";
 import { configJsonSchema } from "./config.js";
 import { openContext } from "./context.js";
@@ -21,6 +20,9 @@ import { defaultRuntime } from "./runtime.js";
 import { createLifecycleServices } from "./services.js";
 const VALUE_FLAGS = new Set([
     "--grant",
+    "--template",
+    "--outcome",
+    "--status",
     "--key",
     "--hours",
     "--issue",
@@ -97,7 +99,7 @@ const KNOWN_FLAGS = {
     verify: ["--commit", "--with", "--keep"],
     publish: ["--title", "--draft", "--closes", "--execute", "--grant"],
     grant: ["--grant", "--key", "--hours", "--command"],
-    complete: ["--result", "--execute", "--grant"],
+    complete: ["--result", "--execute", "--grant", "--template", "--outcome", "--status"],
     deliver: ["--title", "--result", "--no-pr", "--draft", "--closes", "--execute", "--grant"],
     recover: ["--abandon", "--execute", "--grant"],
     cleanup: ["--allow-missing-completion", "--execute", "--grant"],
@@ -340,6 +342,15 @@ export async function runCommand(p, rt) {
         case "complete":
             if (p.positional.length > 0)
                 fail("usage", "complete takes only --result FILE");
+            if (p.flags.has("--template"))
+                return completionTemplate(openContext(rt), {
+                    issueType: required(p, "--template"),
+                    outcome: required(p, "--outcome"),
+                });
+            if (p.flags.has("--status"))
+                return completionStatus(openContext(rt), {
+                    issue: intArg(required(p, "--status"), "--status"),
+                });
             return unwrap(services.complete({
                 raw: readResultFile(path.resolve(rt.cwd, required(p, "--result"))),
                 execute,
@@ -374,8 +385,15 @@ export async function runCommand(p, rt) {
         case "review": {
             if (p.positional[0] === "list" && p.positional.length === 2)
                 return unwrap(services.advisoryReviews({ pr: intArg(p.positional[1], "the pull request") }));
+            if (p.positional[0] === "get" && p.positional.length === 3) {
+                const which = p.positional[2];
+                return unwrap(services.advisoryReviews({
+                    pr: intArg(p.positional[1], "the pull request"),
+                    select: which === "latest" ? "latest" : intArg(which, "the review comment id"),
+                }));
+            }
             if (p.positional[0] !== "publish" || p.positional.length !== 1)
-                fail("usage", "review publish --review-file FILE | review list <PR>");
+                fail("usage", "review publish --review-file FILE | review list <PR> | review get <PR> latest|<COMMENT>");
             let review;
             try {
                 review = JSON.parse(readText(path.resolve(rt.cwd, required(p, "--review-file"))));

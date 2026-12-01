@@ -363,6 +363,9 @@ export async function migrate(ctx, options) {
     //    inventory is taken only once no earlier-lifecycle process can still write.
     const at = nowIso(rt.now());
     let createdSentinel = false;
+    // A checkout without legacy state still takes the sentinel: the directory is created here,
+    // never by a dry run, so the import below is an empty, recorded cutover.
+    mkdirSync(dir, { recursive: true });
     try {
         writeFileSync(path.join(dir, SENTINEL), `${JSON.stringify({ migratedTo: "comforge", journal: journalId, at })}\n`, { flag: "wx" });
         createdSentinel = true;

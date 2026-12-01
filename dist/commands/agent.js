@@ -98,8 +98,8 @@ export const COMMANDS = [
     },
     {
         name: "complete",
-        usage: "complete --result FILE [--grant FILE] [--execute]",
-        summary: "Validate a completion result and publish it as one issue comment, linked from the PR.",
+        usage: "complete --result FILE [--grant FILE] [--execute] | complete --template TYPE --outcome OUTCOME | complete --status ISSUE",
+        summary: "Validate a completion result and publish it as one issue comment, linked from the PR; or print a result skeleton; or read an issue's records and the current one.",
         writes: "GitHub issue comment, PR body",
         dryRunByDefault: true,
     },
@@ -168,8 +168,8 @@ export const COMMANDS = [
     },
     {
         name: "review",
-        usage: "review publish --review-file FILE [--grant FILE] [--execute] | review list <PR>",
-        summary: "Publishes an advisory review comment bound to the reviewed head (never a native review or approval; not of one's own PR), or lists a PR's advisory reviews with integrity and provenance.",
+        usage: "review publish --review-file FILE [--grant FILE] [--execute] | review list <PR> | review get <PR> latest|<COMMENT>",
+        summary: "Publishes an advisory review comment bound to the reviewed head (never a native review or approval; not of one's own PR), lists a PR's advisory reviews with integrity and provenance, or gets the newest one a caller may act on (verified, trusted author, current head) as evidence.",
         writes: "one pull-request comment (publish)",
         dryRunByDefault: true,
     },

@@ -557,6 +557,13 @@ async function pullRequestsWith(ctx, options) {
         .catch(githubError);
     return { result: { state: options.state ?? "open", pullRequests: pulls } };
 }
+/**
+ * Whether a caller may act on an advisory review as evidence (never as an approval): unaltered
+ * (`verified`), by a trusted author, and bound to the pull request's current head.
+ */
+export function actionableReview(r) {
+    return r.integrity === "verified" && r.provenance === "trusted_author" && !r.stale;
+}
 async function advisoryReviewsWith(ctx, options) {
     const trusted = ctx.trusted();
     const rp = reviewProtocol(trusted);
@@ -565,15 +572,46 @@ async function advisoryReviewsWith(ctx, options) {
     const gh = ctx.github(trusted);
     const pr = await gh.evidence.getPullRequest(options.pr).catch(githubError);
     const reviews = await listAdvisoryReviews(gh.evidence, rp, { number: pr.number, headSha: pr.head.sha }, { trustedAuthors: trusted.review?.trustedAuthors ?? [] }).catch(githubError);
-    return {
-        result: {
-            pullRequest: pr.number,
-            currentHead: pr.head.sha,
-            // Advisory evidence only: not native reviews, not approvals, never authorization.
-            kind: "advisory",
-            reviews,
-        },
-    };
+    const head = { pullRequest: pr.number, currentHead: pr.head.sha, kind: "advisory" };
+    // Advisory evidence only: not native reviews, not approvals, never authorization.
+    if (options.select === undefined)
+        return { result: { ...head, reviews } };
+    if (options.select === "latest") {
+        const passedOver = { unverified: 0, untrusted: 0, stale: 0 };
+        let best = null;
+        for (const r of reviews) {
+            if (r.integrity !== "verified")
+                passedOver.unverified += 1;
+            else if (r.provenance !== "trusted_author")
+                passedOver.untrusted += 1;
+            else if (r.stale)
+                passedOver.stale += 1;
+            else if (best === null ||
+                r.createdAt > best.createdAt ||
+                (r.createdAt === best.createdAt && r.commentId > best.commentId))
+                best = r;
+        }
+        // Fail closed: a trusted author's review that could not be read (a truncated or malformed
+        // marker) and is newer than the candidate may be the latest; never fall back past it.
+        const newer = (r) => best === null ||
+            r.createdAt > best.createdAt ||
+            (r.createdAt === best.createdAt && r.commentId > best.commentId);
+        const unreadable = reviews.filter((r) => r.integrity === "unreadable" && r.provenance === "trusted_author" && newer(r));
+        if (unreadable.length > 0)
+            return fail("incomplete", "a newer review by a trusted author could not be read in full; the latest review is undetermined", { ...head, unreadable: unreadable.map((r) => r.commentId), passedOver });
+        if (!best)
+            return fail("not-found", "no verified advisory review by a trusted author of the current head", {
+                ...head,
+                passedOver,
+            });
+        return { result: { ...head, review: best, actionable: true, passedOver } };
+    }
+    const one = reviews.find((r) => r.commentId === options.select);
+    if (!one)
+        return fail("not-found", `comment ${options.select} is not an advisory review of this pull request`, {
+            ...head,
+        });
+    return { result: { ...head, review: one, actionable: actionableReview(one) } };
 }
 /**
  * Whether `file` may be read remotely under the trusted configuration's artifact policy. Only a
