@@ -49,24 +49,78 @@ interface ValidationModule {
   openRepository(root: string, options: { git: (args: readonly string[]) => GitResult }): unknown;
   runHygiene(options: Record<string, unknown>): Promise<Report>;
   runArchitecture(options: Record<string, unknown>): Promise<Report>;
-  buildArchitectureGraph(repo: unknown, policy: unknown, mode: string): Promise<unknown>;
+  exportArchitectureGraph(repo: unknown, loaded: LoadedPolicy): Promise<unknown>;
   exitStatus(report: Report): number;
 }
 
-async function load(): Promise<ValidationModule> {
-  const specifier = PACKAGE;
+/** The exports this CLI calls; a package without them is an incompatible version. */
+const REQUIRED_EXPORTS = [
+  "parseHygienePolicy",
+  "parseArchitecturePolicy",
+  "parseGraph",
+  "openRepository",
+  "runHygiene",
+  "runArchitecture",
+  "exportArchitectureGraph",
+  "exitStatus",
+  "PolicyError",
+  "GraphError",
+  "DEFAULT_POLICY_PATHS",
+] as const;
+
+export interface ValidationLoader {
+  /** Resolves the package without running it (throws when it is not installed). */
+  resolve(specifier: string): string;
+  load(specifier: string): Promise<unknown>;
+}
+
+const defaultLoader: ValidationLoader = {
+  resolve: (specifier) => import.meta.resolve(specifier),
+  load: (specifier) => import(specifier),
+};
+
+/**
+ * Loads the optional package, telling three failures apart: not installed (resolution fails:
+ * install advice), installed but failing to load (a missing transitive dependency, an exception
+ * while initializing: the cause, never install advice) and installed but incompatible (an export
+ * this CLI needs is missing).
+ */
+export async function loadValidation(
+  loader: ValidationLoader = defaultLoader,
+): Promise<ValidationModule> {
   try {
-    return (await import(specifier)) as ValidationModule;
-  } catch (error) {
-    const code = (error as { code?: string }).code ?? "";
-    if (/MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code) || !code)
-      return fail(
-        "usage",
-        `${PACKAGE} is not installed. It is optional: npm install --save-exact ${PACKAGE} (or: bun add --exact ${PACKAGE})`,
-        { reason: "validation-not-installed", package: PACKAGE },
-      );
-    throw error;
+    loader.resolve(PACKAGE);
+  } catch {
+    return fail(
+      "usage",
+      `${PACKAGE} is not installed. It is optional: npm install --save-exact ${PACKAGE} (or: bun add --exact ${PACKAGE})`,
+      { reason: "validation-not-installed", package: PACKAGE },
+    );
   }
+  let mod: unknown;
+  try {
+    mod = await loader.load(PACKAGE);
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    return fail(
+      "io",
+      `${PACKAGE} is installed but failed to load: ${error instanceof Error ? error.message : String(error)}`,
+      {
+        reason: "validation-load-failed",
+        package: PACKAGE,
+        ...(typeof code === "string" && { cause: code }),
+      },
+    );
+  }
+  const record = (mod ?? {}) as Record<string, unknown>;
+  const missing = REQUIRED_EXPORTS.filter((name) => record[name] === undefined);
+  if (missing.length > 0)
+    return fail(
+      "io",
+      `${PACKAGE} is installed but does not provide ${missing.join(", ")}: install the version this CLI pins as its peer`,
+      { reason: "validation-incompatible", package: PACKAGE, missing },
+    );
+  return mod as ValidationModule;
 }
 
 function repositoryRoot(rt: Runtime): string {
@@ -83,7 +137,7 @@ export interface ValidationOptions {
 }
 
 export async function validation(rt: Runtime, o: ValidationOptions): Promise<CommandResult> {
-  const v = await load();
+  const v = await loadValidation();
   const root = repositoryRoot(rt);
   const policyFile = path.resolve(
     rt.cwd,
@@ -138,11 +192,7 @@ export async function validation(rt: Runtime, o: ValidationOptions): Promise<Com
   });
   if (o.action === "graph") {
     return {
-      result: (graph ??
-        (await v.buildArchitectureGraph(repo, loaded.policy, "validate"))) as Record<
-        string,
-        unknown
-      >,
+      result: (graph ?? (await v.exportArchitectureGraph(repo, loaded))) as Record<string, unknown>,
     };
   }
   const run = o.engine === "hygiene" ? v.runHygiene : v.runArchitecture;

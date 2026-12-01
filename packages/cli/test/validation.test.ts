@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { renderValidation } from "../src/commands/validation.ts";
+import { loadValidation, renderValidation } from "../src/commands/validation.ts";
 import { createWorld, type World } from "./harness.ts";
 
 // `comforge hygiene` and `comforge architecture`: the CLI surface over @comforge/validation —
@@ -152,5 +152,122 @@ describe("comforge hygiene", () => {
     const r = await world.cli(["hygiene", "validate", "--json"]);
     expect([r.code, r.json.outcome]).toEqual([4, "incomplete"]);
     expect(r.json.reasons[0]).toMatch(/^analyzer rust is unavailable/);
+  });
+});
+
+describe("loading the optional package", () => {
+  const caught = async (loader: Parameters<typeof loadValidation>[0]) => {
+    try {
+      await loadValidation(loader);
+      return null;
+    } catch (error) {
+      const e = error as {
+        code: string;
+        exit: number;
+        detail: Record<string, unknown>;
+        message: string;
+      };
+      return {
+        code: e.code,
+        exit: e.exit,
+        reason: e.detail.reason,
+        message: e.message,
+        detail: e.detail,
+      };
+    }
+  };
+  const resolves = () => "file:///installed/index.js";
+
+  test("absent: resolution fails, so the advice is to install it (exit 2)", async () => {
+    const r = await caught({
+      resolve: () => {
+        throw Object.assign(new Error("Cannot find package '@comforge/validation'"), {
+          code: "ERR_MODULE_NOT_FOUND",
+        });
+      },
+      load: async () => ({}),
+    });
+    expect([r?.code, r?.exit, r?.reason]).toEqual(["usage", 2, "validation-not-installed"]);
+  });
+
+  test("installed but a transitive dependency is missing: the cause, not install advice (exit 3)", async () => {
+    const r = await caught({
+      resolve: resolves,
+      load: async () => {
+        throw Object.assign(
+          new Error("Cannot find package 'zod' imported from /installed/policy.js"),
+          { code: "ERR_MODULE_NOT_FOUND" },
+        );
+      },
+    });
+    expect([r?.code, r?.exit, r?.reason, r?.detail.cause]).toEqual([
+      "io",
+      3,
+      "validation-load-failed",
+      "ERR_MODULE_NOT_FOUND",
+    ]);
+    expect(r?.message).toContain("zod");
+    expect(r?.message).not.toContain("npm install");
+  });
+
+  test("installed but initialization throws an error with no code: reported as a load failure", async () => {
+    const r = await caught({
+      resolve: resolves,
+      load: async () => {
+        throw new Error("boom while initializing");
+      },
+    });
+    expect([r?.code, r?.reason, r?.message]).toEqual([
+      "io",
+      "validation-load-failed",
+      "@comforge/validation is installed but failed to load: boom while initializing",
+    ]);
+  });
+
+  test("installed but incompatible: the missing exports are named", async () => {
+    const r = await caught({ resolve: resolves, load: async () => ({ parseGraph: () => null }) });
+    expect([r?.code, r?.reason]).toEqual(["io", "validation-incompatible"]);
+    expect((r?.detail.missing as string[]).includes("runArchitecture")).toBe(true);
+  });
+
+  test("installed and compatible: the module is returned", async () => {
+    expect(
+      await caught({ resolve: resolves, load: () => import("@comforge/validation") }),
+    ).toBeNull();
+  });
+});
+
+describe("graph export and import", () => {
+  test("an exported graph supplied back is diagnostic until the policy trusts its producer", async () => {
+    setUp({
+      "comforge.architecture.json": JSON.stringify(ARCHITECTURE),
+      "web/ui/view.ts": "export const view = 1;\n",
+      "web/data/db.ts": "export const db = 1;\n",
+    });
+    const graph = await world.cli(["architecture", "graph"]);
+    expect(graph.json.provenance.producer).toBe("@comforge/validation");
+    writeFileSync(path.join(world.primary, "graph.json"), JSON.stringify(graph.json));
+    const untrusted = await world.cli(["architecture", "validate", "--graph", "graph.json"]);
+    expect([untrusted.code, untrusted.json.outcome]).toEqual([4, "incomplete"]);
+    writeFileSync(
+      path.join(world.primary, "trusted.json"),
+      JSON.stringify({
+        ...ARCHITECTURE,
+        graphImport: {
+          trustedProducers: [{ producer: "@comforge/validation", reason: "exported by our CI" }],
+        },
+      }),
+    );
+    const trustedGraph = await world.cli(["architecture", "graph", "--policy", "trusted.json"]);
+    writeFileSync(path.join(world.primary, "graph.json"), JSON.stringify(trustedGraph.json));
+    const trusted = await world.cli([
+      "architecture",
+      "validate",
+      "--policy",
+      "trusted.json",
+      "--graph",
+      "graph.json",
+    ]);
+    expect([trusted.code, trusted.json.outcome, trusted.json.reasons]).toEqual([0, "pass", []]);
   });
 });
