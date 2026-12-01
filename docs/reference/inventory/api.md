@@ -457,7 +457,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseArchitecturePolicy` | function | — |
 | `parseHygienePolicy` | function | — |
 
-## `@comforge/cli` 0.12.0
+## `@comforge/cli` 0.13.0
 
 ### `@comforge/cli`
 

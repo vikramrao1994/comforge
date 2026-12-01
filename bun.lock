@@ -30,7 +30,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "bin": {
         "comforge": "./src/cli.ts",
       },
@@ -554,6 +554,8 @@
     "@comforge/github/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/knowledge/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "@comforge/mcp/@comforge/cli": ["@comforge/cli@0.12.0", "", { "dependencies": { "@comforge/core": "0.3.0", "@comforge/github": "0.7.0", "@comforge/ledger": "0.1.0", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/knowledge": "0.1.0" }, "optionalPeers": ["@comforge/knowledge"], "bin": { "comforge": "dist/cli.js" } }, "sha512-tUYKQQxhARkXElv6LioAdS/D1EJIlHzjzWAmYzE5etduIYj7gDt0KvvmtFkzVhjECgLUxdic5IUkw0ueNQ2zXQ=="],
 
     "@comforge/mcp/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
