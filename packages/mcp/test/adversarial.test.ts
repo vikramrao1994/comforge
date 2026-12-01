@@ -244,7 +244,13 @@ describe("M3: the remote execution boundary", () => {
       host: {
         runtime: (b) => {
           const rt = world.rt(b.root);
-          return { ...rt, run: (c, a, o) => (hostRuntime.push(c), rt.run(c, a, o)) };
+          return {
+            ...rt,
+            run: (c, a, o) => {
+              hostRuntime.push(c);
+              return rt.run(c, a, o);
+            },
+          };
         },
       },
       isolation: {
@@ -253,7 +259,10 @@ describe("M3: the remote execution boundary", () => {
           const rt = world.rt(b.root);
           return {
             ...rt,
-            run: (c, a, o) => (isolated.push(`${c} ${a[0] ?? ""}`), rt.run(c, a, o)),
+            run: (c, a, o) => {
+              isolated.push(`${c} ${a[0] ?? ""}`);
+              return rt.run(c, a, o);
+            },
           };
         },
       },

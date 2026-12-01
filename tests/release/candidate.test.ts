@@ -160,7 +160,8 @@ describe("release.yml", () => {
     expect(JSON.stringify(wf.jobs.select)).not.toMatch(/secrets\./);
     expect(JSON.stringify(wf.jobs.candidate)).not.toMatch(/secrets\./);
     expect(wf.jobs.authorize).toBeUndefined();
-    const release = wf.jobs.release!;
+    const release = wf.jobs.release;
+    if (!release) throw new Error("the workflow has no release job");
     expect(release.needs).toEqual(["select", "candidate"]);
     expect(release.environment).toBe("comforge-release");
     const names = release.steps.map((s) => s.name ?? "");

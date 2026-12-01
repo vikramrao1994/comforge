@@ -32,7 +32,7 @@ authorize ([decision 0001](docs/decisions/0001-deterministic-governance.md)).
 | Command | Use |
 |---|---|
 | `bun install` / `bun run harness:install` | workspace / published harness |
-| `bun run lint` · `bun run typecheck` · `bun run test` | Biome · tsc per package + tooling · all tests |
+| `bun run lint` · `bun run typecheck` · `bun run test` | Biome (a warning fails it, in CI and in the hooks; `bun run lint:fix` applies the safe fixes) · tsc per package + tooling · all tests |
 | `bun run validate` | routing, skills, docs, boundaries, disclosure, reference drift, invented flags, version claims, recipes, benchmark evidence |
 | `bun run docs:generate` · `bun run docs:recipes` | regenerate reference inventories from the contracts · run every recipe against the published harness |
 | `bun run release:plan` | what would be released and why |

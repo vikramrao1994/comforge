@@ -1,12 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { keyIdFor } from "@comforge/core";
 import { checkProvenance, PACKAGES as MIRROR_PACKAGES, verifyRelease } from "../../tooling/release/assets/npm-release.mjs";
-import { buildCandidateRecord, type CandidateInput } from "../../tooling/release/candidate";
 import { candidateDependencies } from "../../tooling/release/candidates";
 import { decideConsumerUpdate } from "../../tooling/release/consumerUpdate";
 import {
@@ -36,7 +33,6 @@ import {
 } from "../../tooling/release/packages";
 import { INTENT_SCHEMA, parseIntent, ReleaseIntentSchema } from "../../tooling/release/releaseIntent";
 import { applyBump, evaluatePlan, type PlanInput, satisfiesRange, UNRELEASED } from "../../tooling/release/releasePlan";
-import { RELEASE_REPOSITORY_SLUG as ENGINEERING_REPOSITORY_SLUG } from "../../tooling/release/repository";
 
 // two packages released independently from one registry. Core keeps its
 // exact identity; neither package's version, tag, branch, npm workflow or owner approval can

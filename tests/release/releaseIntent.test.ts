@@ -90,13 +90,13 @@ describe("the bun commit release-intent step", () => {
     const t = io(["y"]);
     const out = await promptReleaseIntents(base, t.io);
     expect(out.map((o) => o.file)).toEqual(["release-intents/2026-11-24-fix-grant-expiry.json"]);
-    expect(JSON.parse(out[0]!.text)).toMatchObject({ bump: "patch", summary: "fix grant expiry" });
+    expect(JSON.parse(out[0]?.text ?? "")).toMatchObject({ bump: "patch", summary: "fix grant expiry" });
   });
 
   test("edit records the edited, validated intent", async () => {
     const edited = JSON.stringify({ ...JSON.parse(valid), bump: "minor", summary: "Add grant renewal." });
     const out = await promptReleaseIntents(base, io(["e"], edited).io);
-    expect(JSON.parse(out[0]!.text)).toMatchObject({ bump: "minor", summary: "Add grant renewal." });
+    expect(JSON.parse(out[0]?.text ?? "")).toMatchObject({ bump: "minor", summary: "Add grant renewal." });
   });
 
   test("an invalid edit or a cancelled editor records nothing and cancels", async () => {

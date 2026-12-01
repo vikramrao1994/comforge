@@ -507,7 +507,7 @@ describe("workflow changes", () => {
     expect(changes[0]?.sha256).toBe(
       new Bun.CryptoHasher("sha256").update(readFileSync(path.join(candidate.dir, ".github", "workflows", "npm-publish.yml"))).digest("hex"),
     );
-    for (const workflowApproval of [undefined, "", ".github/workflows/npm-publish.yml@" + "0".repeat(64)])
+    for (const workflowApproval of [undefined, "", `.github/workflows/npm-publish.yml@${"0".repeat(64)}`])
       expect(
         refusalOf(() =>
           pushRelease({

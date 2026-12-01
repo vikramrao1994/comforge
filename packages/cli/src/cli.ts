@@ -12,29 +12,11 @@ import {
   sessionAvailability,
 } from "./commands/agent.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
-import {
-  complete,
-  completionStatus,
-  completionTemplate,
-  deliver,
-  publish,
-  readResultFile,
-  recover,
-} from "./commands/delivery.ts";
+import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
 import { init } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
-import {
-  BRIEF_EXPANSIONS,
-  type BriefExpansion,
-  type CommandResult,
-  cleanup,
-  revise,
-  start,
-  status,
-  verify,
-} from "./commands/lifecycle.ts";
-import { migrate } from "./commands/migrate.ts";
+import { BRIEF_EXPANSIONS, type BriefExpansion, type CommandResult } from "./commands/lifecycle.ts";
 import { REPORT_ACTIONS } from "./commands/report.ts";
 import { configJsonSchema } from "./config.ts";
 import { openContext } from "./context.ts";

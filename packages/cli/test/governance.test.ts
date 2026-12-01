@@ -57,6 +57,7 @@ const ownerConfig = () =>
   });
 
 /** Signs an unsigned grant as the owner would (governance grants belong to no initiative). */
+// biome-ignore lint/suspicious/noExplicitAny: the tests tamper with arbitrary fields of an unsigned grant
 function signGrant(w: World, template: Record<string, unknown>, edit?: (g: any) => void): string {
   const grant = structuredClone(template);
   edit?.(grant);
@@ -733,7 +734,9 @@ describe("review list", () => {
       "--execute",
     ]);
     expect(done.code).toBe(0);
-    return { pr, comment: w.gh.comments.get(done.json.commentId)! };
+    const comment = w.gh.comments.get(done.json.commentId);
+    if (!comment) throw new Error("the review comment was not stored");
+    return { pr, comment };
   }
 
   test("an altered or forged marker never yields a payload", async () => {
@@ -765,7 +768,9 @@ describe("review list", () => {
     const { pr, comment } = await published(w);
     w.gh.seedComment(pr.number, comment.body, "mallory");
     const list = await w.cli(["review", "list", String(pr.number)]);
-    const byAuthor = Object.fromEntries(list.json.reviews.map((r: any) => [r.author, r]));
+    const byAuthor = Object.fromEntries(
+      list.json.reviews.map((r: { author: string }) => [r.author, r]),
+    );
     expect(byAuthor[BOT].provenance).toBe("trusted_author");
     expect(byAuthor.mallory).toMatchObject({
       integrity: "verified",
@@ -777,7 +782,9 @@ describe("review list", () => {
     world = createWorld({ config: operatorConfig({ review: { ...REVIEW, trustedAuthors: [] } }) });
     const w = world;
     const { pr } = await published(w);
-    w.gh.pulls.get(pr.number)!.head.sha = "c".repeat(40);
+    const pull = w.gh.pulls.get(pr.number);
+    if (!pull) throw new Error("the pull request was not seeded");
+    pull.head.sha = "c".repeat(40);
     const list = await w.cli(["review", "list", String(pr.number)]);
     expect(list.json.reviews[0]).toMatchObject({
       integrity: "verified",
@@ -807,12 +814,14 @@ describe("comments, prs and artifact", () => {
     w.gh.seedComment(pr.number, "hello", "alice");
     const comments = await w.cli(["comments", String(pr.number)]);
     expect(comments.json.issue).toBe(pr.number);
-    expect(comments.json.comments.map((c: any) => c.body.text)).toEqual(["hello"]);
+    expect(comments.json.comments.map((c: { body: { text: string } }) => c.body.text)).toEqual([
+      "hello",
+    ]);
     const closed = w.gh.seedPull("feature/z", "b".repeat(40), { state: "closed", author: "bob" });
     const open = await w.cli(["prs"]);
-    expect(open.json.pullRequests.map((p: any) => p.number)).toEqual([pr.number]);
+    expect(open.json.pullRequests.map((p: { number: number }) => p.number)).toEqual([pr.number]);
     const all = await w.cli(["prs", "--state", "all"]);
-    expect(all.json.pullRequests.map((p: any) => p.number).sort()).toEqual(
+    expect(all.json.pullRequests.map((p: { number: number }) => p.number).sort()).toEqual(
       [pr.number, closed.number].sort(),
     );
     expect((await w.cli(["prs", "--state", "weird"])).json.error).toBe("usage");
@@ -911,7 +920,9 @@ describe("trust boundary of review and artifact policy", () => {
         reviewFile(w, review(p.number)),
         "--execute",
       ]);
-      return { pr: p, comment: w.gh.comments.get(done.json.commentId)! };
+      const comment = w.gh.comments.get(done.json.commentId);
+      if (!comment) throw new Error("the review comment was not stored");
+      return { pr: p, comment };
     })();
     w.gh.seedComment(pr.number, comment.body, "mallory");
     w.gh.files.set(`${HEAD}:src/secret.ts`, "export const x = 1;\n");
@@ -927,7 +938,9 @@ describe("trust boundary of review and artifact policy", () => {
     expect((await w.cli(["artifact", HEAD, "src/secret.ts"])).json.error).toBe("policy-denied");
     expect(contents(w, before)).toEqual([]);
     const list = await w.cli(["review", "list", String(pr.number)]);
-    const byAuthor = Object.fromEntries(list.json.reviews.map((r: any) => [r.author, r]));
+    const byAuthor = Object.fromEntries(
+      list.json.reviews.map((r: { author: string }) => [r.author, r]),
+    );
     expect(byAuthor.mallory.provenance).toBe("untrusted_author");
     expect(byAuthor[BOT].provenance).toBe("trusted_author");
   });

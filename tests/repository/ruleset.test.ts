@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { RULESET_FILE, type Ruleset, rulesetGaps } from "../../tooling/verifyRuleset";
 
+/** A GitHub Actions expression as it appears in the workflow text, e.g. `${{ matrix.os }}`. */
+const expression = (name: string) => `\${{ ${name} }}`;
+
 const ROOT = path.resolve(import.meta.dir, "../..");
 const expected = JSON.parse(readFileSync(path.join(ROOT, RULESET_FILE), "utf8")) as Ruleset;
 const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
@@ -31,12 +34,12 @@ test("every required check is a job CI actually runs", () => {
     }[]
   ).map((c) => c.context);
   const names = [...ci.matchAll(/^\s{4}name: (.+)$/gm)].map((m) => (m[1] as string).trim());
-  const matrix = names.find((n) => n.includes("${{ matrix.os }}")) as string;
+  const matrix = names.find((n) => n.includes(expression("matrix.os"))) as string;
   const expanded = names
     .filter((n) => n !== matrix)
     .concat(
       ["ubuntu-latest", "macos-latest"].flatMap((os) =>
-        ["22", "24", "26"].map((node) => matrix.replace("${{ matrix.os }}", os).replace("${{ matrix.node }}", node)),
+        ["22", "24", "26"].map((node) => matrix.replace(expression("matrix.os"), os).replace(expression("matrix.node"), node)),
       ),
     );
   expect(checks.sort()).toEqual(expanded.sort());

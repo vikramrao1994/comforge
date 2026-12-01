@@ -122,7 +122,7 @@ describe("R14: host-adapter writes are journalled and settled from GitHub", () =
     world.gh.readOverrides.push((p) => {
       const m = p.match(/\/pulls\/(\d+)$/);
       const pull = m ? world.gh.pulls.get(Number(m[1])) : undefined;
-      if (pull && pull.draft) pull.head.sha = "f".repeat(40);
+      if (pull?.draft) pull.head.sha = "f".repeat(40);
       return undefined;
     });
     const r = await gh.cli(["publish", TICKET, "--title", "A", "--execute"]);
@@ -221,7 +221,9 @@ describe("R14: destructive cleanup is separately authorized", () => {
     const other = await grant(
       world,
       (t) => {
-        (t.scope as { commands: { pullRequest: number }[] }).commands[0]!.pullRequest = pr + 1;
+        const first = (t.scope as { commands: { pullRequest: number }[] }).commands[0];
+        if (!first) throw new Error("the template has no command");
+        first.pullRequest = pr + 1;
       },
       ["--command", "cleanup"],
     );
