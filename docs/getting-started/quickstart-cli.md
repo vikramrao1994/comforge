@@ -67,12 +67,18 @@ this path. With `--offline` the GitHub reads are not listed. The generated `.mcp
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli
-npx comforge init --write      # then set security.authorization and review the validation commands
+npx comforge init --governed   # plan: governance sections + the owner decisions it leaves to you
+npx comforge init --governed --write   # then set security.authorization and review the validation commands
 git add comforge.config.json package.json package-lock.json
 git commit -m "chore: configure comforge" && git push origin main
 export GITHUB_TOKEN=…          # or the variable or command the configuration names
-npx comforge doctor            # read-only: runtime, Git, configuration, credential, ledger
+npx comforge doctor            # read-only; lifecycle.ready and its blockers say what is still missing
 ```
+
+Publishing a new specification issue needs `issues:create`, and adopting an existing one
+(`spec adopt`) or replacing one needs `issues:update`. Neither is granted by default: both are owner
+decisions on the base branch. An existing repository with hand-written issues and open pull
+requests: [recipe 18](../recipes/18-brownfield-adoption.md).
 
 Choose an authorization mode in the committed configuration: the operator, or owner-signed grants
 ([authorization](../security/authorization-and-trust.md)). With `security.authorization` unset,

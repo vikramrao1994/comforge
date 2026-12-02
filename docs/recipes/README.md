@@ -25,6 +25,7 @@ and only recipe 14's captured section 4 (not executed in CI) reaches the network
 | [14 · Consumer verify and update](14-consumer-verify-and-update.md) | verify installed packages, tamper detection, provenance exceptions, readback, update and rollback | none (section 4: npm and github.com, captured) | npm project |
 | [15 · Agent setup and compact reads](15-agent-setup-and-compact-reads.md) | skills and a read-only MCP entry, a tool set, task routing, `known` digests | synthetic GitHub (no call made) | npm project |
 | [16 · Benchmark fixture](16-benchmark-fixture.md) | build the public fixture, run the harness readiness gates with no model | this repository | — |
+| [18 · Brownfield adoption](18-brownfield-adoption.md) | bootstrap order; carry existing work over with `cherry-pick -x`; adopt a hand-written issue (`spec adopt`) and an open pull request (`adopt`) in place | synthetic GitHub (sections 2–3 not yet executed) | Makefile |
 | [17 · Remote HTTP MCP](17-remote-http-mcp.md) | `createHttpHandler` behind your authentication: two principals, a checkout-free repository, a remote client | synthetic GitHub, a real HTTP listener | JavaScript |
 
 Writing a recipe: a page `NN-name.md` here. Declare its world on the line after the title

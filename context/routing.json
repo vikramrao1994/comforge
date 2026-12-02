@@ -158,7 +158,13 @@
         "exit code",
         "error code",
         "configuration schema",
-        "migrate"
+        "migrate",
+        "brownfield",
+        "existing pull request",
+        "bootstrap",
+        "doctor",
+        "adopt pull request",
+        "spec adopt"
       ],
       "files": [
         "packages/cli/src",
