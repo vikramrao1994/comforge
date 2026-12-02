@@ -363,6 +363,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ArchitecturePolicySchema` | schema | — |
 | `ArchitectureRuleSchema` | schema | — |
 | `CoverageSchema` | schema | — |
+| `DEFAULT_ARCHIVE_LIMITS` | constant | — |
 | `DEFAULT_POLICY_PATHS` | constant | — |
 | `DIAGNOSTIC_KINDS` | constant | — |
 | `DomainSchema` | schema | — |
@@ -403,19 +404,21 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `checkSuppliedGraph` | function | Checks a supplied graph against the repository and the policy. |
 | `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
 | `compareFindings` | function | — |
-| `defaultBlobReader` | function | — |
 | `defaultGitRunner` | function | — |
+| `defaultObjectReader` | function | — |
+| `digestCatFileBatch` | function | Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`) without copying contents. |
 | `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
 | `emptyGraph` | function | — |
 | `exitStatus` | function | — |
 | `exportArchitectureGraph` | function | ` : d.root)), ...policy.sources, ]; const files = new Set(selectFiles(base, globs)); for (const rule of policy.rules) for (const f of scopedFiles(base, PER_F… |
 | `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
 | `importOptional` | function | Loads a module by a name held in a variable, so the dependency stays optional: bundlers and the repository's import scanner do not treat it as a static depen… |
+| `isSafeRefPart` | function | — |
 | `loadAnalyzer` | function | — |
 | `mergeGraphs` | function | Merges per-analyzer graphs into one, in deterministic order. |
 | `openRepository` | function | — |
 | `parseArchitecturePolicy` | function | — |
-| `parseCatFileBatch` | function | Parses `git cat-file --batch` output: `<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`. |
+| `parseBatchCheck` | function | Parses `--batch-check=%(objecttype) %(objectsize)` output; `<spec> missing` lines are `null`. |
 | `parseGraph` | function | Validates an untrusted graph. |
 | `parseHygienePolicy` | function | — |
 | `parseStaged` | function | Parses `git diff --cached --name-status -M -z`. |

@@ -27,3 +27,7 @@ npx comforge hygiene validate
 ```
 
 The Rust analyzer needs `cargo` on `PATH` (it reads `cargo metadata --no-deps --offline`).
+
+`archive.mjs` shows a durable evidence archive from the package API in a throwaway Git repository:
+a manifest entry verifies against the retained base `refs/remotes/origin/main`, and a feature-only
+commit or a tampered hash does not (`node archive.mjs`).
