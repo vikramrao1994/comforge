@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.2.1
-
-- Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
-
 ## 0.2.0
 
 - reference-integrity accepts an archive of evidence manifests: a removed target resolves only when its exact bytes verify in Git at a commit reachable from HEAD; shallow or unavailable Git is incomplete.

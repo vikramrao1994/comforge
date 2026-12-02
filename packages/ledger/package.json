@@ -1,6 +1,6 @@
 {
   "name": "@comforge/ledger",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Durable operation ledgers for Comforge governance: a versioned compare-and-swap record per operation identity, as immutable files or one SQLite table on a caller-owned connection, with typed errors, namespace isolation, safe retention and a shared conformance suite. No dependencies.",
   "license": "Apache-2.0",

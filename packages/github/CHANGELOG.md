@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.7.1
-
-- Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
-
 ## 0.7.0
 
 - Accepts @comforge/core ^0.1.2 || ^0.2.0 || ^0.3.0, so a consumer of core 0.3.0 (the evidence contracts) shares one core copy with github.

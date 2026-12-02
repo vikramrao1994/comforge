@@ -51,14 +51,14 @@
     },
     "packages/core": {
       "name": "@comforge/core",
-      "version": "0.3.1",
+      "version": "0.3.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
     },
     "packages/github": {
       "name": "@comforge/github",
-      "version": "0.7.1",
+      "version": "0.7.0",
       "dependencies": {
         "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0",
         "zod": "^4.6.6",
@@ -66,14 +66,14 @@
     },
     "packages/knowledge": {
       "name": "@comforge/knowledge",
-      "version": "0.1.1",
+      "version": "0.1.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
     },
     "packages/ledger": {
       "name": "@comforge/ledger",
-      "version": "0.1.1",
+      "version": "0.1.0",
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
@@ -98,7 +98,7 @@
     },
     "packages/validation": {
       "name": "@comforge/validation",
-      "version": "0.2.1",
+      "version": "0.2.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
@@ -547,12 +547,6 @@
 
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 
-    "@comforge/cli/@comforge/core": ["@comforge/core@0.3.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-saC0jFycBR2E7bc5IABmkwi7oZZyNgGNwlQPZgI42BgICqws89J2sAtwS7i9yGRTHB4ronEGaDT1WJ7O8JmzVQ=="],
-
-    "@comforge/cli/@comforge/github": ["@comforge/github@0.7.0", "", { "dependencies": { "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0", "zod": "^4.6.6" } }, "sha512-sHEUlsjvSw4jP3E8ezYBZJcVcWIEN0rX/XFTM/icdvC+CENpUkbWocmjLRMJIP8eM0IxvtDEybOlaQRGlX5M9A=="],
-
-    "@comforge/cli/@comforge/ledger": ["@comforge/ledger@0.1.0", "", {}, "sha512-8yegKRtFx8fq5+SbDuRkfaghkrY7zzHvAVm4I4rjTbH29HqgwDh2P0TuMp9b6HzSq5UU6/bkuuVxGY9sXeasBw=="],
-
     "@comforge/cli/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/core/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
@@ -560,12 +554,6 @@
     "@comforge/github/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/knowledge/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
-
-    "@comforge/mcp/@comforge/core": ["@comforge/core@0.3.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-saC0jFycBR2E7bc5IABmkwi7oZZyNgGNwlQPZgI42BgICqws89J2sAtwS7i9yGRTHB4ronEGaDT1WJ7O8JmzVQ=="],
-
-    "@comforge/mcp/@comforge/github": ["@comforge/github@0.7.0", "", { "dependencies": { "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0", "zod": "^4.6.6" } }, "sha512-sHEUlsjvSw4jP3E8ezYBZJcVcWIEN0rX/XFTM/icdvC+CENpUkbWocmjLRMJIP8eM0IxvtDEybOlaQRGlX5M9A=="],
-
-    "@comforge/mcp/@comforge/ledger": ["@comforge/ledger@0.1.0", "", {}, "sha512-8yegKRtFx8fq5+SbDuRkfaghkrY7zzHvAVm4I4rjTbH29HqgwDh2P0TuMp9b6HzSq5UU6/bkuuVxGY9sXeasBw=="],
 
     "@comforge/mcp/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

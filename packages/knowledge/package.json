@@ -1,6 +1,6 @@
 {
   "name": "@comforge/knowledge",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "private": true,
   "description": "A derived, rebuildable index over a repository's committed Markdown: policy-driven discovery from git, deterministic parsing and redaction, SQLite FTS5 retrieval on a caller-opened connection (node:sqlite or bun:sqlite), explicit freshness, exact-revision bundles for checkout-free hosts, and optional hybrid search through an injected embedder. No provider, no network call.",
   "license": "Apache-2.0",
