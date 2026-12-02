@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0
+
+- New `adopt <TICKET> --issue N --pr P --expect-head SHA`: an existing same-repository pull request joins the lifecycle in place (no GitHub write); earlier commits stay ungoverned; deliver updates that pull request; cleanup never deletes its branch.
+- `init --governed` proposes the governance sections and lists the owner's capability and authorization choices without granting them; `doctor` adds `lifecycle` readiness and blockers; an empty or unpushed base branch is config-missing with bootstrap steps.
+- New `spec adopt <TICKET> --issue N`: adopts a hand-written issue as the specification in place (title and text kept, provenance comment first); needs issues:update, executes only with the dry run's content digest, replays, and never replaces a specification.
+- The installed comforge-delivery skill names the supported routes for work begun outside the lifecycle (spec adopt, adopt, cherry-pick -x) and tells agents to report a missing capability or authorization instead of relaxing it.
+- The optional @comforge/validation peer is 0.1.1, which matches external packages, subpaths and built-in aliases and reports unmatchable targets.
+- spec publish and spec adopt dry runs now refuse with config-invalid (exit 2) when the write they plan needs a capability the trusted configuration does not grant, instead of planning it; start on a hand-written issue names spec adopt.
+- publish and deliver verify the initiative's specification and the capabilities their writes need before the first push or GitHub write (dry runs too) and at each write boundary; an edit racing a push stops before any pull request write and is reported as a partial effect.
+
 ## 0.13.1
 
 - comforge consumer reads back, records and verifies @comforge/validation; 0.13.0 refused it as not a Comforge package, so no consumer could adopt it.
