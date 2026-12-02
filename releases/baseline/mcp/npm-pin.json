@@ -1,26 +1,26 @@
 {
   "schema": "comforge-npm-pin/v1",
   "package": "@comforge/mcp",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "registry": "https://registry.npmjs.org",
-  "integrity": "sha512-LDvwGKoGB0FHPR74099vnmpKnjd7Tau5ria6RC6h5Fx3gk/sJo1J+AVUP9cxAv4xwsO7uAkaqhYEQ2Xkag6NEw==",
+  "integrity": "sha512-u3zmOtpir6eBvlok1BgTAF2IPMXehAqYodR4H9/NwvnbXCIDMzuTCLY+1TqCUvUruj5OYRngHaU6ltDAr4JBhQ==",
   "provenance": "verified",
   "gitRelease": {
     "repository": "vikramrao1994/comforge",
-    "commit": "91b20ecade597d919e41c26d9a9d92865dcdfbf5",
-    "tag": "mcp/v0.9.1",
-    "releaseRecordSha256": "389d9529802118abed82084b9be20d1d24f6a72907b092d9e1f2ee0ca115c4fd",
+    "commit": "7259dff196fa87c624a824b9c35c959cdce2bb5a",
+    "tag": "mcp/v0.9.2",
+    "releaseRecordSha256": "cc5311d8cd6f10a55be2df087f7eb57d3435c887d747f55fe727103a070f52dd",
     "source": {
-      "commit": "432b15d6ae07cdb6666a382df8fcc51ac65c53f0",
-      "packageTree": "8394a37939a8e184667686df9c69377309de7639",
-      "exampleTree": "80010d50722f90c3b2a7cf1ee456ee986e30f8b8"
+      "commit": "f85532a94d69c13e62cbb3375b7671c40e8faf48",
+      "packageTree": "6bea27eac22fc30fb4bf53bd07b1469b46ed4091",
+      "exampleTree": "e6f2538ba6b6496655a83d3a80368bdbf834cb08"
     }
   },
   "manifest": {
     "transforms": [
       "remove private"
     ],
-    "sha256": "c2a54e55f16fca5c18fda7acdaf509e941b7cdc62307f948fa9da8818dbcf27d"
+    "sha256": "7991be8e4524bc224bbf9556e1fc6e873e7f68684d54b2b210ae1aad3cc9406f"
   },
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -47,9 +47,9 @@
     "dist/server.js": "4fbb93c34eb0f843c33f6b0898db59e0ec40db7041de3fdca35ac6a6bf138672",
     "dist/stdio.d.ts": "31663d86165cc83581d40978080d3d20436a2bc77f9c887cb872ee022812a185",
     "dist/stdio.js": "ef53cc77976966a2cec252d88c6884f42d1c550c14cd3ad183a715d630d6bbf4",
-    "dist/tools.d.ts": "e2df28b197d49adb279295cab3a43a751f6d6c944b388e3e60f8274a67150480",
-    "dist/tools.js": "3769c167dd64e73c8dfd616e3f83ec0fdb1275b1119b1a8a2c67a7efbbd7486c",
+    "dist/tools.d.ts": "b2c6bebaec67e59f8af094e08dfbdf3caa68c1e597ef0788d4aa09717cd52640",
+    "dist/tools.js": "53d4718b81002f2a24696014d7b16e42652e161f0209ba9e3ef2ce86d904fc08",
     "llms.txt": "4507dd5c7d202a2b2273e89ceaf033cd786e9b056ca31cbbf21c95a9599ad7e2",
-    "package.json": "c2a54e55f16fca5c18fda7acdaf509e941b7cdc62307f948fa9da8818dbcf27d"
+    "package.json": "7991be8e4524bc224bbf9556e1fc6e873e7f68684d54b2b210ae1aad3cc9406f"
   }
 }
