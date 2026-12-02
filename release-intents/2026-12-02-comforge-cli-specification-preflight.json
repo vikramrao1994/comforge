@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "publish and deliver verify the initiative's specification and the capabilities their writes need before the first push or GitHub write (dry runs too) and at each write boundary; an edit racing a push stops before any pull request write and is reported as a partial effect.",
+  "breaking": null,
+  "covers": []
+}
