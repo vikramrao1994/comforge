@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "README and llms.txt: a plain-language introduction; llms.txt now covers init --governed, doctor, spec adopt, adopt, hygiene and architecture. No behaviour change.",
+  "breaking": null,
+  "covers": []
+}

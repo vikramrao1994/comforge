@@ -9,14 +9,12 @@
 
 # @comforge/cli
 
-Terminal workflows for governed agent work in any Git repository hosted on GitHub. The `comforge` command gives each ticket its own isolated checkout, validates the exact commit, opens a governed pull request with a verifiable completion record, and recovers interrupted work. The same lifecycle is available as embeddable services.
+The `comforge` command. Search your repository's decisions, route a task to where it should start, adopt existing issues and pull requests, give each ticket its own checkout, validate the exact commit, and open a pull request with a completion record anyone can check. Every write to GitHub is a dry run until you pass `--execute`. The same lifecycle is available as functions for your own server.
 
 [![npm](https://img.shields.io/npm/v/@comforge/cli?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/cli)
-[![CI](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/@comforge/cli?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
-[![Node](https://img.shields.io/node/v/@comforge/cli?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
-**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** This is the package to start with: the `comforge` command, the lifecycle services it runs, and the optional knowledge commands when `@comforge/knowledge` is installed. Add [`@comforge/mcp`](https://www.npmjs.com/package/@comforge/mcp) to give an agent client the same lifecycle as tools. [Quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-cli.md) · [recipes](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/README.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
+Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. This is the package to start with: the `comforge` command, the lifecycle services it runs, and the optional knowledge commands when `@comforge/knowledge` is installed. Add [`@comforge/mcp`](https://www.npmjs.com/package/@comforge/mcp) to give an agent client the same lifecycle as tools. [Quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-cli.md) · [recipes](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/README.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
 
 ## Install
 

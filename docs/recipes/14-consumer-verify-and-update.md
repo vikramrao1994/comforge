@@ -91,7 +91,7 @@ either package must have provenance, or a new, deliberate exception.
 ## 4. Read back and update (network; captured output)
 
 Not executed in CI. Captured on 2026-11-29 in a scratch project like the one above, with the
-published `@comforge/cli` 0.9.0 as the verifier.
+`@comforge/cli` 0.9.0, the release installed then, as the verifier.
 
 `readback` fetches the registry tarball, checks its integrity, compares it file by file with an
 anonymous checkout of the release tag, and checks its SLSA provenance:

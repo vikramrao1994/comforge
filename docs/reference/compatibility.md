@@ -26,13 +26,14 @@ its built tarball and run its example under both Node.js and Bun.
 | `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
 | `@comforge/ledger` | 0.1.0 | — |
 | `@comforge/knowledge` | 0.1.0 | — (`zod` only) |
-| `@comforge/validation` | 0.1.0 (not yet published) | — (`zod` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
-| `@comforge/cli` | 0.11.0 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peer `@comforge/knowledge` 0.1.0 |
-| `@comforge/mcp` | 0.9.0 | `@comforge/cli` 0.11.0, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
+| `@comforge/validation` | 0.2.0 | — (`zod` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
+| `@comforge/cli` | 0.14.1 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peers `@comforge/knowledge` 0.1.0, `@comforge/validation` 0.2.0 |
+| `@comforge/mcp` | 0.9.5 | `@comforge/cli` 0.14.1, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
 
 Every package versions independently. Install `@comforge/cli` and `@comforge/mcp` exactly
 (`--save-exact`); they pin their library versions exactly. The harness this repository governs
-itself with pins the same releases, plus `@comforge/knowledge` (`harness/package.json`).
+itself with pins the same releases of `@comforge/cli`, `@comforge/mcp`, `@comforge/knowledge` and
+`@comforge/validation`, plus `ts-morph` for the TypeScript analyzer (`harness/package.json`).
 `@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 were published by hand without npm
 provenance; every other version above was published with provenance by the release workflow
 ([consumer verification](../recipes/14-consumer-verify-and-update.md)). Pending changes in `main` are

@@ -4,7 +4,7 @@
 
 Two agents work on two tickets at once from the same primary clone. Each initiative has its
 own branch, checkout, state record and write identities, so neither can publish the other's
-work. `@comforge/cli` 0.11.0 (published).
+work. `@comforge/cli` 0.14.1 (published).
 
 **Prerequisites:** a configured repository ([recipe 1](01-first-governed-initiative.md),
 steps 1–2) and two published specifications.

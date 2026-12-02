@@ -9,14 +9,12 @@
 
 # @comforge/core
 
-Lifecycle contracts and authorization for AI-assisted engineering: specifications, grants, receipts, lifecycle decisions, reviews and completion records, as a pure TypeScript library. It performs no I/O and never signs: you bring the observations and the trust, and it decides consistently.
+The contracts behind Comforge, as a pure TypeScript library: specifications, owner grants, validation receipts, lifecycle decisions, advisory reviews and completion records. It does no I/O and never signs anything. You bring the observations and the keys; it decides the same way every time.
 
 [![npm](https://img.shields.io/npm/v/@comforge/core?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/core)
-[![CI](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/@comforge/core?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
-[![Node](https://img.shields.io/node/v/@comforge/core?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
-**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to verify or produce the contracts in another runtime or service. [Protocols and authority](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/protocols-and-authority.md)
+Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to verify or produce the contracts in another runtime or service. [Protocols and authority](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/protocols-and-authority.md)
 
 ## Install
 
