@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+
+- Depends on @comforge/cli 0.13.0 (comforge hygiene and comforge architecture over the optional @comforge/validation); one CLI version per consumer install.
+
 ## 0.9.1
 
 - Depends on @comforge/cli 0.12.0: the server's lifecycle tools get the state-free migrate fix and the CLI's fail-closed review and completion selection; one CLI version per consumer install.
