@@ -1,0 +1,17 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "engineering-evidence-compaction-001",
+  "packages": [
+    { "package": "@comforge/validation", "version": "0.2.0" },
+    { "package": "@comforge/cli", "version": "0.14.1" },
+    { "package": "@comforge/mcp", "version": "0.9.5" }
+  ],
+  "hold": [
+    { "package": "@comforge/core", "version": "0.3.0" },
+    { "package": "@comforge/github", "version": "0.7.0" },
+    { "package": "@comforge/ledger", "version": "0.1.0" },
+    { "package": "@comforge/knowledge", "version": "0.1.0" }
+  ],
+  "adopt": [["@comforge/cli", "@comforge/mcp"]],
+  "versionTogether": [["@comforge/cli", "@comforge/mcp"]]
+}
