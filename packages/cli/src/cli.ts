@@ -113,7 +113,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
 }
 
 const KNOWN_FLAGS: Record<string, readonly string[]> = {
-  init: ["--write", "--force"],
+  init: ["--write", "--force", "--governed"],
   doctor: [],
   capabilities: [],
   context: ["--task", "--initiative", "--expand", "--known"],
@@ -228,7 +228,11 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
   const execute = p.flags.has("--execute");
   switch (p.command) {
     case "init":
-      return init(rt, { write: p.flags.has("--write"), force: p.flags.has("--force") });
+      return init(rt, {
+        write: p.flags.has("--write"),
+        force: p.flags.has("--force"),
+        governed: p.flags.has("--governed"),
+      });
     case "doctor":
       return doctor(rt);
     case "capabilities":
