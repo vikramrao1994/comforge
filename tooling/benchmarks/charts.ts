@@ -9,13 +9,15 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { aggregate, loadGuided } from "./guided";
 
 const REPO = path.resolve(import.meta.dir, "../..");
 export const CHART_DIR = "docs/assets/charts";
 const read = <T>(rel: string) => JSON.parse(readFileSync(path.join(REPO, rel), "utf8")) as T;
 
 type Role = "baseline" | "comforge" | "larger";
-type Bar = { label: string; value: number; role: Role };
+/** `display` replaces the printed value (the bar length is always `value`). */
+type Bar = { label: string; value: number; role: Role; display?: string };
 type Group = { label: string; bars: Bar[] };
 type Chart = { title: string; subtitle: string; unit: string; groups: Group[]; notes: string[] };
 
@@ -27,7 +29,7 @@ const SANS = `ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-s
 export function barChart(c: Chart): string {
   const width = 760;
   const labelW = 190;
-  const plotW = width - labelW - 110;
+  const plotW = width - labelW - 160;
   const max = Math.max(...c.groups.flatMap((g) => g.bars.map((b) => b.value)));
   const barH = 18;
   let y = 74;
@@ -39,8 +41,8 @@ export function barChart(c: Chart): string {
       const w = Math.max(2, Math.round((b.value / max) * plotW));
       body.push(
         `<text x="${labelW + 8}" y="${y + 13}" class="label" text-anchor="end">${esc(b.label)}</text>`,
-        `<rect x="${labelW + 16}" y="${y}" width="${w}" height="${barH}" rx="3" class="${b.role}"><title>${esc(`${g.label} — ${b.label}: ${n(b.value)} ${c.unit}`)}</title></rect>`,
-        `<text x="${labelW + 22 + w}" y="${y + 13}" class="value">${n(b.value)}</text>`,
+        `<rect x="${labelW + 16}" y="${y}" width="${w}" height="${barH}" rx="3" class="${b.role}"><title>${esc(`${g.label} — ${b.label}: ${b.display ?? `${n(b.value)} ${c.unit}`}`)}</title></rect>`,
+        `<text x="${labelW + 22 + w}" y="${y + 13}" class="value">${esc(b.display ?? n(b.value))}</text>`,
       );
       y += barH + 6;
     }
@@ -68,7 +70,7 @@ export function barChart(c: Chart): string {
     y += 17;
   }
   const height = y + 8;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="t s"><title id="t">${esc(c.title)}</title><desc id="s">${esc(`${c.subtitle} ${c.groups.map((g) => `${g.label}: ${g.bars.map((b) => `${b.label} ${n(b.value)}`).join(", ")}`).join("; ")}.`)}</desc>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="t s"><title id="t">${esc(c.title)}</title><desc id="s">${esc(`${c.subtitle} ${c.groups.map((g) => `${g.label}: ${g.bars.map((b) => `${b.label} ${b.display ?? n(b.value)}`).join(", ")}`).join("; ")}.`)}</desc>
 <style>
 .bg{fill:#ffffff;stroke:#d0d7de}.title{fill:#0f1720;font:600 16px ${SANS}}.sub,.note{fill:#4b5563;font:12px ${SANS}}
 .group{fill:#0f1720;font:600 13px ${SANS}}.label{fill:#0f1720;font:12px ${SANS}}.value{fill:#0f1720;font:600 12px ${SANS}}
@@ -94,6 +96,122 @@ type Measurements = {
   discovery: Record<string, Size & { tools: number }>;
   tasks: Record<string, unknown>[];
 };
+
+/**
+ * The guided campaign as an index of vanilla (= 100) per metric, so three units share one
+ * zero-origin scale; each bar prints its absolute value. Read through `aggregate()`, the same
+ * function the benchmark page and the README headline use.
+ */
+function guidedChart(): string {
+  const { arms } = aggregate(loadGuided());
+  type Totals = (typeof arms)["A"];
+  const metric = (
+    label: string,
+    get: (a: Totals) => number,
+    show: (x: number) => string,
+  ): Group => ({
+    label,
+    bars: (
+      [
+        ["vanilla Claude Code", "A"],
+        ["passive (MCP only)", "B"],
+        ["guided (MCP, skills, guidance)", "C"],
+      ] as const
+    ).map(([name, a]) => {
+      const index = (100 * get(arms[a])) / get(arms.A);
+      const role: Role = a === "A" ? "baseline" : index <= 100 ? "comforge" : "larger";
+      return {
+        label: name,
+        value: index,
+        role,
+        display: `${show(get(arms[a]))} (${index.toFixed(1)})`,
+      };
+    }),
+  });
+  return barChart({
+    title: "Guided agent on one real repository: six tasks, one repetition",
+    subtitle:
+      "Sum over six tasks as an index of vanilla = 100, absolute value first. Lower is less.",
+    unit: "index",
+    groups: [
+      metric(
+        "Input-equivalent tokens (input + cache writes + cache reads)",
+        (a) => a.inputEquivalent,
+        (x) => `${(x / 1e6).toFixed(2)}M`,
+      ),
+      metric(
+        "Cache-neutral cost at list rates (hypothetical, not billed)",
+        (a) => a.cacheNeutralUsd,
+        (x) => `$${x.toFixed(2)}`,
+      ),
+      metric(
+        "Elapsed time",
+        (a) => a.wallMs,
+        (x) => `${(x / 60000).toFixed(2)} min`,
+      ),
+    ],
+    notes: [
+      `Blind quality (mean of two assessors, 1-5): vanilla ${arms.A.quality.toFixed(2)}, passive ${arms.B.quality.toFixed(2)}, guided ${arms.C.quality.toFixed(2)}.`,
+      "Lexical retrieval only, no embedding calls. Vanilla scored highest on the security task.",
+      "Exploratory: one model, one private repository, no significance. Method: docs/benchmarks/guided-integration-001.md",
+    ],
+  });
+}
+
+type CaseStudy = {
+  measurements: Array<{
+    id: string;
+    label: string;
+    kind: "net" | "gross";
+    unit: string;
+    before?: number;
+    after?: number;
+    removed?: number;
+  }>;
+};
+
+/**
+ * The reference consumer's measured changes. Only net before/after pairs are drawn, each as an
+ * index of its own "before" so different scopes never share an axis; gross removals are notes.
+ */
+function caseStudyChart(): string {
+  const c = read<CaseStudy>("evidence/case-study/reference-consumer.json");
+  const net = c.measurements.filter((m) => m.kind === "net");
+  const gross = c.measurements.filter((m) => m.kind === "gross");
+  return barChart({
+    title: "The reference consumer: measured changes while adopting Comforge",
+    subtitle: "Net change in each scope, as an index of its own before = 100. Lower is smaller.",
+    unit: "index",
+    groups: net.map((m) => {
+      const before = m.before as number;
+      const after = m.after as number;
+      return {
+        label: m.label,
+        bars: [
+          {
+            label: "before",
+            value: 100,
+            role: "baseline" as const,
+            display: `${n(before)} ${m.unit}`,
+          },
+          {
+            label: "after",
+            value: (100 * after) / before,
+            role: "comforge" as const,
+            display: `${n(after)} (${(100 * (after / before - 1)).toFixed(1)}%)`,
+          },
+        ],
+      };
+    }),
+    notes: [
+      ...gross.map(
+        (m) => `Gross, not net: ${m.label.toLowerCase()}, ${n(m.removed as number)} ${m.unit}.`,
+      ),
+      "Archiving was done by the consumer's own tool; Comforge verifies the manifests. Clone and history do not shrink.",
+      "Private source: not reproducible from this repository. Evidence: evidence/case-study/reference-consumer.json",
+    ],
+  });
+}
 
 /** Every chart, keyed by its path under the repository. */
 export function charts(): Record<string, string> {
@@ -132,6 +250,8 @@ export function charts(): Record<string, string> {
     .map(([k, v]) => `${k} ${v}`)
     .join(", ");
   return {
+    [`${CHART_DIR}/guided.svg`]: guidedChart(),
+    [`${CHART_DIR}/case-study.svg`]: caseStudyChart(),
     [`${CHART_DIR}/retrieval.svg`]: barChart({
       title: "Selective retrieval vs raw GitHub JSON",
       subtitle:
@@ -193,8 +313,8 @@ export function charts(): Record<string, string> {
       notes: histNote,
     }),
     [`${CHART_DIR}/current.svg`]: barChart({
-      title: "Reproduced with the current releases",
-      subtitle: `Characters of the exact text an agent reads (${current}). Lower is smaller.`,
+      title: `Reproduced with ${current}`,
+      subtitle: "Characters of the exact text an agent reads, on those releases. Lower is smaller.",
       unit: "characters",
       groups: [
         pair(

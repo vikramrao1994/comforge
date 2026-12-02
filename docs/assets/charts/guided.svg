@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="475" viewBox="0 0 760 475" role="img" aria-labelledby="t s"><title id="t">Guided agent on one real repository: six tasks, one repetition</title><desc id="s">Sum over six tasks as an index of vanilla = 100, absolute value first. Lower is less. Input-equivalent tokens (input + cache writes + cache reads): vanilla Claude Code 11.56M (100.0), passive (MCP only) 10.56M (91.3), guided (MCP, skills, guidance) 7.46M (64.5); Cache-neutral cost at list rates (hypothetical, not billed): vanilla Claude Code $24.22 (100.0), passive (MCP only) $22.14 (91.4), guided (MCP, skills, guidance) $15.88 (65.6); Elapsed time: vanilla Claude Code 17.63 min (100.0), passive (MCP only) 15.67 min (88.9), guided (MCP, skills, guidance) 12.75 min (72.4).</desc>
+<style>
+.bg{fill:#ffffff;stroke:#d0d7de}.title{fill:#0f1720;font:600 16px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.sub,.note{fill:#4b5563;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.group{fill:#0f1720;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.label{fill:#0f1720;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.value{fill:#0f1720;font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.baseline{fill:#8c959f}.comforge{fill:#0b7285}.larger{fill:#b45309}
+@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.title,.group,.label,.value{fill:#e6edf3}.sub,.note{fill:#9aa4b2}.baseline{fill:#6e7681}.comforge{fill:#3bc9db}.larger{fill:#f59e0b}}
+</style>
+<rect class="bg" x="0.5" y="0.5" width="759" height="474" rx="8"/>
+<text x="24" y="30" class="title">Guided agent on one real repository: six tasks, one repetition</text>
+<text x="24" y="50" class="sub">Sum over six tasks as an index of vanilla = 100, absolute value first. Lower is less.</text>
+<text x="24" y="74" class="group">Input-equivalent tokens (input + cache writes + cache reads)</text>
+<text x="198" y="97" class="label" text-anchor="end">vanilla Claude Code</text>
+<rect x="206" y="84" width="410" height="18" rx="3" class="baseline"><title>Input-equivalent tokens (input + cache writes + cache reads) — vanilla Claude Code: 11.56M (100.0)</title></rect>
+<text x="622" y="97" class="value">11.56M (100.0)</text>
+<text x="198" y="121" class="label" text-anchor="end">passive (MCP only)</text>
+<rect x="206" y="108" width="374" height="18" rx="3" class="comforge"><title>Input-equivalent tokens (input + cache writes + cache reads) — passive (MCP only): 10.56M (91.3)</title></rect>
+<text x="586" y="121" class="value">10.56M (91.3)</text>
+<text x="198" y="145" class="label" text-anchor="end">guided (MCP, skills, guidance)</text>
+<rect x="206" y="132" width="265" height="18" rx="3" class="comforge"><title>Input-equivalent tokens (input + cache writes + cache reads) — guided (MCP, skills, guidance): 7.46M (64.5)</title></rect>
+<text x="477" y="145" class="value">7.46M (64.5)</text>
+<text x="24" y="178" class="group">Cache-neutral cost at list rates (hypothetical, not billed)</text>
+<text x="198" y="201" class="label" text-anchor="end">vanilla Claude Code</text>
+<rect x="206" y="188" width="410" height="18" rx="3" class="baseline"><title>Cache-neutral cost at list rates (hypothetical, not billed) — vanilla Claude Code: $24.22 (100.0)</title></rect>
+<text x="622" y="201" class="value">$24.22 (100.0)</text>
+<text x="198" y="225" class="label" text-anchor="end">passive (MCP only)</text>
+<rect x="206" y="212" width="375" height="18" rx="3" class="comforge"><title>Cache-neutral cost at list rates (hypothetical, not billed) — passive (MCP only): $22.14 (91.4)</title></rect>
+<text x="587" y="225" class="value">$22.14 (91.4)</text>
+<text x="198" y="249" class="label" text-anchor="end">guided (MCP, skills, guidance)</text>
+<rect x="206" y="236" width="269" height="18" rx="3" class="comforge"><title>Cache-neutral cost at list rates (hypothetical, not billed) — guided (MCP, skills, guidance): $15.88 (65.6)</title></rect>
+<text x="481" y="249" class="value">$15.88 (65.6)</text>
+<text x="24" y="282" class="group">Elapsed time</text>
+<text x="198" y="305" class="label" text-anchor="end">vanilla Claude Code</text>
+<rect x="206" y="292" width="410" height="18" rx="3" class="baseline"><title>Elapsed time — vanilla Claude Code: 17.63 min (100.0)</title></rect>
+<text x="622" y="305" class="value">17.63 min (100.0)</text>
+<text x="198" y="329" class="label" text-anchor="end">passive (MCP only)</text>
+<rect x="206" y="316" width="365" height="18" rx="3" class="comforge"><title>Elapsed time — passive (MCP only): 15.67 min (88.9)</title></rect>
+<text x="577" y="329" class="value">15.67 min (88.9)</text>
+<text x="198" y="353" class="label" text-anchor="end">guided (MCP, skills, guidance)</text>
+<rect x="206" y="340" width="297" height="18" rx="3" class="comforge"><title>Elapsed time — guided (MCP, skills, guidance): 12.75 min (72.4)</title></rect>
+<text x="509" y="353" class="value">12.75 min (72.4)</text>
+<rect x="24" y="382" width="12" height="12" rx="2" class="baseline"/>
+<text x="42" y="392" class="note">baseline</text>
+<rect x="106.8" y="382" width="12" height="12" rx="2" class="comforge"/>
+<text x="124.8" y="392" class="note">Comforge (smaller)</text>
+<text x="24" y="416" class="note">Blind quality (mean of two assessors, 1-5): vanilla 3.83, passive 4.00, guided 4.25.</text>
+<text x="24" y="433" class="note">Lexical retrieval only, no embedding calls. Vanilla scored highest on the security task.</text>
+<text x="24" y="450" class="note">Exploratory: one model, one private repository, no significance. Method: docs/benchmarks/guided-integration-001.md</text>
+</svg>

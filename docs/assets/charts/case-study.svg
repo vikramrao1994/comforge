@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340" role="img" aria-labelledby="t s"><title id="t">The reference consumer: measured changes while adopting Comforge</title><desc id="s">Net change in each scope, as an index of its own before = 100. Lower is smaller. The consumer's Comforge integration surface: before 38,322 physical lines, after 28,649 (-25.2%); Tracked files in the consumer's checkout after archiving old evidence: before 2,078,786 lines, after 1,772,618 (-14.7%).</desc>
+<style>
+.bg{fill:#ffffff;stroke:#d0d7de}.title{fill:#0f1720;font:600 16px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.sub,.note{fill:#4b5563;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.group{fill:#0f1720;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.label{fill:#0f1720;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.value{fill:#0f1720;font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.baseline{fill:#8c959f}.comforge{fill:#0b7285}.larger{fill:#b45309}
+@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.title,.group,.label,.value{fill:#e6edf3}.sub,.note{fill:#9aa4b2}.baseline{fill:#6e7681}.comforge{fill:#3bc9db}.larger{fill:#f59e0b}}
+</style>
+<rect class="bg" x="0.5" y="0.5" width="759" height="339" rx="8"/>
+<text x="24" y="30" class="title">The reference consumer: measured changes while adopting Comforge</text>
+<text x="24" y="50" class="sub">Net change in each scope, as an index of its own before = 100. Lower is smaller.</text>
+<text x="24" y="74" class="group">The consumer's Comforge integration surface</text>
+<text x="198" y="97" class="label" text-anchor="end">before</text>
+<rect x="206" y="84" width="410" height="18" rx="3" class="baseline"><title>The consumer's Comforge integration surface — before: 38,322 physical lines</title></rect>
+<text x="622" y="97" class="value">38,322 physical lines</text>
+<text x="198" y="121" class="label" text-anchor="end">after</text>
+<rect x="206" y="108" width="307" height="18" rx="3" class="comforge"><title>The consumer's Comforge integration surface — after: 28,649 (-25.2%)</title></rect>
+<text x="519" y="121" class="value">28,649 (-25.2%)</text>
+<text x="24" y="154" class="group">Tracked files in the consumer's checkout after archiving old evidence</text>
+<text x="198" y="177" class="label" text-anchor="end">before</text>
+<rect x="206" y="164" width="410" height="18" rx="3" class="baseline"><title>Tracked files in the consumer's checkout after archiving old evidence — before: 2,078,786 lines</title></rect>
+<text x="622" y="177" class="value">2,078,786 lines</text>
+<text x="198" y="201" class="label" text-anchor="end">after</text>
+<rect x="206" y="188" width="350" height="18" rx="3" class="comforge"><title>Tracked files in the consumer's checkout after archiving old evidence — after: 1,772,618 (-14.7%)</title></rect>
+<text x="562" y="201" class="value">1,772,618 (-14.7%)</text>
+<rect x="24" y="230" width="12" height="12" rx="2" class="baseline"/>
+<text x="42" y="240" class="note">baseline</text>
+<rect x="106.8" y="230" width="12" height="12" rx="2" class="comforge"/>
+<text x="124.8" y="240" class="note">Comforge (smaller)</text>
+<text x="24" y="264" class="note">Gross, not net: the consumer's own hygiene and architecture engines, 4,846 lines removed.</text>
+<text x="24" y="281" class="note">Gross, not net: the consumer's own execution runtime, 13,374 lines removed.</text>
+<text x="24" y="298" class="note">Archiving was done by the consumer's own tool; Comforge verifies the manifests. Clone and history do not shrink.</text>
+<text x="24" y="315" class="note">Private source: not reproducible from this repository. Evidence: evidence/case-study/reference-consumer.json</text>
+</svg>
