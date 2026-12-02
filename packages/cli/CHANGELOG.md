@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- The optional @comforge/validation peer is 0.2.0, whose reference-integrity rule can resolve removed targets through evidence manifests verified in Git.
+
 ## 0.14.0
 
 - New `adopt <TICKET> --issue N --pr P --expect-head SHA`: an existing same-repository pull request joins the lifecycle in place (no GitHub write); earlier commits stay ungoverned; deliver updates that pull request; cleanup never deletes its branch.
