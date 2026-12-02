@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.13.0 (comforge hygiene and comforge architecture over the optional @comforge/validation); one CLI version per consumer install.",
+  "breaking": null,
+  "covers": []
+}
