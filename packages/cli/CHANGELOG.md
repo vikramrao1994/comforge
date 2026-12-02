@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.2
+
+- Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
+- Require the optional peers @comforge/knowledge 0.1.1 and @comforge/validation 0.2.1, their documentation-only patch releases.
+
 ## 0.14.1
 
 - The optional @comforge/validation peer is 0.2.0, whose reference-integrity rule can resolve removed targets through evidence manifests verified in Git.
