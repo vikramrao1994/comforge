@@ -165,6 +165,11 @@ function composeBody(record, config, checkout, ctx, head) {
             : "- Specification: none",
         `- Base: \`${record.base.branch}\` at \`${record.base.sha}\``,
         `- Validated head: \`${head}\` — ${validation?.status ?? "not validated"} (${validation?.commands.map((c) => c.name).join(", ") ?? ""})`,
+        ...(record.adoption
+            ? [
+                `- Adopted: this pull request joined the lifecycle at \`${record.adoption.adoptedHead}\`. Its ${record.adoption.ungovernedCommits} earlier commit(s) (\`${record.adoption.mergeBase.slice(0, 12)}..${record.adoption.adoptedHead.slice(0, 12)}\`) were made outside it and are not governed; only verification, evidence and delivery from the adopted head on are.`,
+            ]
+            : []),
         ...(reports.length > 0
             ? ["", "### Reports and evidence", "", ...reports.map((f) => `- \`${f}\``)]
             : []),
@@ -200,6 +205,7 @@ function hostEnv(ctx, trusted, record, head) {
         COMFORGE_TICKET: record.ticket,
         COMFORGE_HEAD: head,
         COMFORGE_BASE: record.base.sha,
+        ...(record.adoption ? { COMFORGE_ADOPTED_HEAD: record.adoption.adoptedHead } : {}),
     };
 }
 const MAX_BODY = 60_000;
@@ -246,6 +252,20 @@ function publicationBody(ctx, trusted, record, checkout, head, closes) {
     else
         main = composeBody(record, trusted, checkout, ctx, head);
     const parts = [main];
+    // An adopted pull request keeps the description it had, below the governed summary. It is
+    // untrusted text: hidden HTML comments (which could carry a reserved marker) are dropped, and
+    // secret-like text is never republished; GitHub's edit history keeps the original either way.
+    const kept = (record.adoption?.originalBody ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
+    if (kept)
+        parts.push([
+            "<details><summary>Description before adoption (not governed)</summary>",
+            "",
+            detectSecrets(kept).count > 0
+                ? "_Omitted: it contains secret-like text. GitHub's edit history keeps it._"
+                : kept.slice(0, MAX_BODY / 2),
+            "",
+            "</details>",
+        ].join("\n"));
     if (closes !== undefined)
         parts.push(`Closes #${closes}`);
     if (policy.marker && trusted.completion)
@@ -311,6 +331,62 @@ function markReadyWithGh(rt, config, prNumber) {
         ? { ready: true, detail: "marked ready with gh" }
         : { ready: false, detail: `gh pr ready failed: ${r.stderr.trim().slice(0, 200)}` };
 }
+// --- specification and capability preflight -------------------------------------------
+/**
+ * The specification an initiative started from, re-read from GitHub and verified unchanged. Run
+ * before the first external mutation of publish/deliver (and in their dry runs), and again at
+ * each later write boundary: a stale specification must never reach a push or a pull request.
+ * An initiative started without a specification has nothing to verify.
+ */
+export async function verifyCurrentSpecification(ctx, trusted, record) {
+    if (!record.specification)
+        return null;
+    const { issueNumber, digest } = record.specification;
+    const spec = specificationProtocol(trusted);
+    if (!spec)
+        fail("config-invalid", "the initiative names a specification but the trusted configuration has no specification section");
+    const { owner, name } = trusted.repository;
+    const raw = await ctx
+        .github(trusted)
+        .transport.get(`/repos/${owner}/${name}/issues/${issueNumber}`)
+        .catch(githubError);
+    const parsed = IssueSchema.safeParse(raw);
+    if (!parsed.success)
+        fail("github-failed", "unexpected issue shape");
+    const issue = parsed.data;
+    if (issue.pull_request !== undefined)
+        fail("policy-denied", `#${issueNumber} is a pull request`);
+    if (issue.state !== "open")
+        fail("stale", `the specification #${issueNumber} is ${issue.state}; nothing was written`);
+    const v = spec.verifyPublishedSpecification({
+        title: issue.title,
+        body: issue.body,
+    });
+    if (!v)
+        fail("specification-invalid", `#${issueNumber} is no longer a published specification; nothing was written`);
+    const verification = v;
+    if (verification.ticketId !== record.ticket)
+        fail("conflict", `#${issueNumber} now specifies ${verification.ticketId}; nothing was written`);
+    if (!verification.digestMatches)
+        fail("stale", "the specification was edited after publication; nothing was written", {
+            issueNumber,
+        });
+    if (verification.digest !== digest)
+        fail("stale", `#${issueNumber} was republished after this initiative started; nothing was written`, {
+            issueNumber,
+            started: digest,
+            current: verification.digest,
+        });
+    return { issueNumber, digest, status: "verified" };
+}
+/** Refuses, before anything is written, when the planned writes need a capability not granted. */
+export function requireCapabilities(trusted, needed) {
+    const granted = trusted.security.capabilities;
+    const missing = needed.filter((n) => !granted.includes(n.capability));
+    if (missing.length > 0)
+        fail("config-invalid", `the planned writes need ${missing.map((m) => `${m.capability} (${m.why})`).join(", ")} in security.capabilities; nothing was written`, { missing: missing.map((m) => m.capability) });
+    return [...new Set(needed.map((n) => n.capability))];
+}
 export async function publish(ctx, options) {
     const { rt } = ctx;
     if (!options.title.trim() || options.title.length > 256)
@@ -337,6 +413,7 @@ export async function publish(ctx, options) {
         fail("config-invalid", "publication.marker needs a completion section (its namespace)");
     // Trusted checks, before anything is pushed: a dry run reports the same refusal.
     const checks = runPublicationChecks(ctx, trusted, record, checkout, head);
+    const specification = await verifyCurrentSpecification(ctx, trusted, record);
     ctx.checkpoint();
     const gh = ctx.github(trusted);
     const { owner, name, remote, baseBranch } = trusted.repository;
@@ -382,6 +459,11 @@ export async function publish(ctx, options) {
         return refuse(target.reasons, "publication target refused");
     const facts = target.facts;
     const existing = facts.openPullRequestIndex === null ? null : candidates[facts.openPullRequestIndex];
+    const capabilities = requireCapabilities(trusted, [
+        existing
+            ? { capability: "pulls:update", why: "updating the open pull request" }
+            : { capability: "pulls:create", why: "opening the pull request" },
+    ]);
     const body = publicationBody(ctx, trusted, record, checkout, head, options.closes);
     // draftFirst: created as a draft and marked ready only after the handoff checks.
     const createDraft = options.draft === true || policy.draftFirst;
@@ -396,6 +478,8 @@ export async function publish(ctx, options) {
         readyForReview: options.draft === true ? "stays draft" : policy.draftFirst ? "mark ready" : "created ready",
         assignee: trusted.security.delivery.assignee,
         authorization: trusted.security.authorization?.mode ?? "none: writes are refused",
+        specification: specification ?? "none: the initiative has no specification",
+        capabilities,
     };
     if (!options.execute)
         return { result: { executed: false, plan, body } };
@@ -406,6 +490,8 @@ export async function publish(ctx, options) {
             grantFile: options.grantFile,
             command: "publish",
         }));
+    // Write boundary 1: nothing has been written yet.
+    await verifyCurrentSpecification(ctx, trusted, record);
     if (facts.push !== "up-to-date") {
         ctx.checkpoint();
         // Never forced: a branch that moved meanwhile rejects the push.
@@ -419,6 +505,20 @@ export async function publish(ctx, options) {
         const now = git(rt, checkout, ["ls-remote", remote, `refs/heads/${record.branch}`]).split(/\s/)[0] ?? "";
         if (now !== head)
             throw new CliError(pushed.status === 0 ? "ambiguous" : "git-failed", `the branch is not at the published head after the push: ${pushed.stderr.trim().slice(0, 300)}`, { remote: now || null, head });
+    }
+    // Write boundary 2: the branch may be pushed now; a specification edited meanwhile stops
+    // here, before any pull request write, and the partial effect is reported, never a success.
+    try {
+        await verifyCurrentSpecification(ctx, trusted, record);
+    }
+    catch (error) {
+        if (error instanceof CliError && facts.push !== "up-to-date")
+            throw new CliError(error.code, `${error.message.replace(/; nothing was written$/, "")} after the branch was pushed; no pull request was created or updated`, {
+                ...(typeof error.detail === "object" && error.detail ? error.detail : {}),
+                partial: { pushed: `${remote}/${record.branch}`, head },
+                recovery: "the pushed branch is harmless on its own: republish or revise the specification, then rerun; or delete the branch",
+            });
+        throw error;
     }
     let pull;
     const ops = [];
@@ -1028,6 +1128,19 @@ export async function deliver(ctx, options) {
     if (needsPr)
         withReason({ number: 1, headSha: head }, result, trusted);
     const stages = {};
+    // Before any remote side effect, and in the dry run: the specification the result names is the
+    // one this initiative started from, still unedited, and every planned write is permitted.
+    const specification = await verifyCurrentSpecification(ctx, trusted, record);
+    const capabilities = requireCapabilities(trusted, [
+        { capability: "issues:comment", why: "the completion comment" },
+        ...(needsPr
+            ? [{ capability: "pulls:update", why: "linking the completion from the pull request" }]
+            : []),
+    ]);
+    stages.preflight = {
+        specification: specification ?? "none: the initiative has no specification",
+        capabilities,
+    };
     if (!options.execute) {
         if (needsPr) {
             const dry = await publish(ctx, {

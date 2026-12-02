@@ -1,6 +1,6 @@
 import { complete, deliver, publish, recover } from "./commands/delivery.ts";
-import { advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests } from "./commands/governance.ts";
-import { brief, cleanup, revise, start, status, verify } from "./commands/lifecycle.ts";
+import { adoptSpecification, advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests } from "./commands/governance.ts";
+import { adopt, brief, cleanup, revise, start, status, verify } from "./commands/lifecycle.ts";
 import { migrate } from "./commands/migrate.ts";
 import { report } from "./commands/report.ts";
 import { type ContextOptions } from "./context.ts";
@@ -108,6 +108,8 @@ export type EvidenceResult = Record<string, unknown>;
 export type NoSelfAuthorization<O> = Omit<O, "authorized">;
 export interface LifecycleServices {
     start(options: Parameters<typeof start>[1]): Promise<ServiceResult<StartResult>>;
+    /** Adopts an existing pull request in place as an initiative (dry run unless `execute`). */
+    adopt(options: Parameters<typeof adopt>[1]): Promise<ServiceResult<EvidenceResult>>;
     revise(options: Parameters<typeof revise>[1]): Promise<ServiceResult<ReviseResult>>;
     status(options: Parameters<typeof status>[1]): Promise<ServiceResult<EvidenceResult>>;
     /** One initiative's resume essentials in one read (0.10.0); `status` keeps the history. */
@@ -121,6 +123,8 @@ export interface LifecycleServices {
     migrate(options: Parameters<typeof migrate>[1]): Promise<ServiceResult<EvidenceResult>>;
     /** Publishes (or replays) a specification issue; owner-grant needs a publish-specification grant. */
     publishSpecification(options: Parameters<typeof publishSpecification>[1]): Promise<ServiceResult<EvidenceResult>>;
+    /** Adopts an existing hand-written issue, in place, as a ticket's specification (dry run first). */
+    adoptSpecification(options: Parameters<typeof adoptSpecification>[1]): Promise<ServiceResult<EvidenceResult>>;
     /** Publishes an advisory review comment bound to the reviewed head; never a native review. */
     /** Publishes (or replays) a discussion comment on a published specification issue (0.6.0). */
     publishComment(options: Parameters<typeof publishComment>[1]): Promise<ServiceResult<Record<string, unknown>>>;

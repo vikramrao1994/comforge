@@ -56,7 +56,9 @@ Not for: trivial or single-file tasks. Routing is a suggestion; your own search,
 3. \`comforge deliver <TICKET> --title "<title>" --result result.json --agent\` without \`--execute\` is the plan: read it. Execute only with the owner's authorization for this ticket.
 4. An interrupted delivery: \`comforge recover <TICKET>\`, plan first. After the merge: \`comforge cleanup <PR>\`.
 
-Never: merge, approve, deploy, or treat a plan or a recommendation as an authorization.`,
+Work that began outside the lifecycle: \`comforge spec adopt <TICKET> --issue N\` for a hand-written issue, \`comforge adopt <TICKET> --issue N --pr P --expect-head SHA\` for an existing pull request (plan first; the earlier commits stay ungoverned), or carry the commits over with \`git cherry-pick -x\`. \`comforge doctor\` reports what blocks the lifecycle.
+
+Never: merge, approve, deploy, or treat a plan or a recommendation as an authorization. Never relax \`specification.required\`, a capability or the authorization mode to get unblocked: report the blocker to the owner.`,
     },
 ];
 export const skillFile = (s) => `---\nname: ${s.name}\ndescription: ${s.description}\n---\n\n${s.body}\n`;

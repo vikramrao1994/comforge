@@ -146,6 +146,8 @@ async function publishSpecificationWith(ctx, options) {
         target = { number: current.number, updatedAt: current.updatedAt, body: current.body.text };
     }
     const action = target ? "update" : "create";
+    // Before the dry run answers: a plan never promises a write the configuration refuses.
+    needCapability(trusted, target ? "issues:update" : "issues:create", "publishing a specification");
     if (!options.execute) {
         const grantTemplate = commandGrantTemplate(trusted, {
             ticket: options.ticket,
@@ -168,7 +170,6 @@ async function publishSpecificationWith(ctx, options) {
             },
         };
     }
-    needCapability(trusted, target ? "issues:update" : "issues:create", "publishing a specification");
     const authorization = await ctx.authorize(trusted, {
         grantFile: options.grantFile,
         context: {
@@ -211,6 +212,187 @@ async function publishSpecificationWith(ctx, options) {
             issueNumber: number,
             url: readBack.issue.url,
             operationId,
+            authorization,
+        },
+    };
+}
+// --- specification adoption ---------------------------------------------------------------
+/** SHA-256 of an issue's title and body exactly as read: what an adoption was reviewed against. */
+export function issueContentDigest(title, body) {
+    return createHash("sha256")
+        .update(JSON.stringify([title, body]))
+        .digest("hex");
+}
+/**
+ * Adopts an existing, hand-written issue as the published specification of a ticket, in place.
+ * The issue's own title and text become the specification: the title is not changed, the text is
+ * wrapped in the specification layout (banner, delimiters, digest marker) and digested, and the
+ * issue's edit history keeps the original. Before the body is rewritten, a provenance comment
+ * records the actor, the authorization and the digest of the original content, so a partial run
+ * is visible and a rerun finishes it. Adoption never authorizes execution, and an issue that
+ * already carries a specification is replayed (same ticket, unedited) or refused, never replaced.
+ */
+async function adoptSpecificationWith(ctx, options) {
+    const trusted = ctx.trusted();
+    const spec = specificationProtocol(trusted);
+    if (!spec)
+        return fail("config-invalid", "specification adoption needs a specification section");
+    if (!new RegExp(trusted.tickets.pattern).test(options.ticket))
+        fail("usage", `${options.ticket} is not a ticket id of this repository`);
+    const gh = ctx.github(trusted);
+    ctx.checkpoint();
+    const current = await gh.evidence.getIssue(options.issue).catch(githubError);
+    if (current.isPullRequest)
+        fail("usage", `#${options.issue} is a pull request, not an issue`);
+    if (current.state !== "open")
+        fail("conflict", `#${options.issue} is ${current.state}`);
+    if (current.body.truncated || current.title.truncated)
+        fail("conflict", `#${options.issue} is too long to adopt safely`);
+    const published = spec.verifyPublishedSpecification({
+        title: current.title.text,
+        body: current.body.text,
+    });
+    if (published) {
+        if (published.ticketId !== options.ticket)
+            fail("conflict", `#${options.issue} is already the specification of ${published.ticketId}; adoption never replaces a specification`);
+        if (!published.digestMatches)
+            fail("stale", `#${options.issue} is a specification of ${options.ticket} edited after publication; republish it with spec publish --issue`);
+        return {
+            result: {
+                ticket: options.ticket,
+                executed: options.execute,
+                action: "replayed",
+                issueNumber: current.number,
+                digest: published.digest,
+                url: current.url,
+            },
+        };
+    }
+    const title = canonicalTitle(current.title.text);
+    const body = canonicalBody(current.body.text);
+    if (!title || title.length > 256)
+        fail("usage", `#${options.issue} needs a title of 1–256 characters to become a specification`);
+    if (!body || body.length > 60_000)
+        fail("usage", `#${options.issue} has no body to adopt (1–60000 characters)`);
+    refuseUnsafeText(trusted, [title, body]);
+    const digest = spec.specificationDigest({ ticketId: options.ticket, title, body });
+    const contentDigest = issueContentDigest(current.title.text, current.body.text);
+    const adoption = {
+        issueNumber: current.number,
+        issueAuthor: current.author,
+        issueUpdatedAt: current.updatedAt,
+        originalContentDigest: contentDigest,
+        titleKept: current.title.text,
+    };
+    needCapability(trusted, "issues:comment", "recording a specification adoption");
+    needCapability(trusted, "issues:update", "adopting an issue as a specification");
+    if (!options.execute) {
+        const grantTemplate = commandGrantTemplate(trusted, {
+            ticket: options.ticket,
+            issue: current.number,
+            specDigest: digest,
+            scope: {
+                command: "publish-specification",
+                target: { kind: "issue", number: current.number },
+            },
+            now: ctx.now(),
+        });
+        return {
+            result: {
+                ticket: options.ticket,
+                digest,
+                executed: false,
+                action: "adopt",
+                adoption,
+                next: [
+                    `review #${current.number}'s current text: it becomes the specification exactly as written`,
+                    `rerun with --expect-content-digest ${contentDigest} --execute`,
+                ],
+                ...(grantTemplate ? { grantTemplate } : {}),
+            },
+        };
+    }
+    if (!options.expectContentDigest)
+        fail("usage", "--execute needs --expect-content-digest from the dry run, so only the reviewed text is adopted");
+    if (options.expectContentDigest !== contentDigest)
+        fail("stale", `#${options.issue} changed since the dry run; review it again`, {
+            expected: options.expectContentDigest,
+            current: contentDigest,
+        });
+    const authorization = await ctx.authorize(trusted, {
+        grantFile: options.grantFile,
+        context: {
+            command: "publish-specification",
+            ticket: options.ticket,
+            publishing: { ticketId: options.ticket, digest, issue: current.number },
+        },
+    });
+    const actor = await gh.transport
+        .get("/user")
+        .then((u) => u.login ?? null)
+        .catch(() => null);
+    ctx.checkpoint();
+    // 1. Provenance, before the body changes: a rerun after a partial run replays this comment.
+    const provenanceId = opId("spec-adoption", options.ticket, digest, contentDigest);
+    const provenance = await gh
+        .write({
+        kind: "issue.comment",
+        operationId: provenanceId,
+        issueNumber: current.number,
+        body: [
+            `**Specification adoption** — this issue's own title and text are adopted, unchanged, as the published specification of \`${options.ticket}\`.`,
+            "",
+            `- Original content (title and body as read): SHA-256 \`${contentDigest}\`, issue updated \`${current.updatedAt}\`, author ${current.author ? `\`${current.author}\`` : "unknown"}`,
+            `- Specification digest: \`${digest}\``,
+            `- Adopted by: ${actor ? `\`${actor}\`` : "the credential's identity (not readable)"}, authorization \`${authorization.mode}\``,
+            "- Adoption publishes a specification; it does not authorize executing it. The issue's edit history keeps the original text.",
+        ].join("\n"),
+    })
+        .catch(githubError);
+    if (provenance.status !== "verified")
+        return fail("ambiguous", "the adoption record could not be verified; rerun to reconcile", {
+            operationId: provenanceId,
+            status: provenance.status,
+        });
+    // 2. The body, only if it is still exactly what was reviewed.
+    const operationId = opId("specification-adoption", options.ticket, digest, contentDigest);
+    const keyDigest = idempotencyKeyDigest(`${options.ticket}:${digest}`);
+    const expectedBody = await bodyDigest(current.body.text);
+    const send = () => gh
+        .write({
+        kind: "issue.update",
+        operationId,
+        issueNumber: current.number,
+        expected: { updatedAt: current.updatedAt, bodyDigest: expectedBody },
+        changes: {
+            body: spec.composeIssueBody({ ticketId: options.ticket, body, digest, keyDigest }),
+        },
+    })
+        .catch(githubError);
+    let outcome = await send();
+    if (outcome.status === "indeterminate" && outcome.replayed) {
+        // A previous run's body write is unresolved: settle it by reading, and resend only when
+        // GitHub shows it was not applied and the issue is still exactly as reviewed.
+        const settled = await gh.reconcile(operationId);
+        outcome = settled.status === "indeterminate" && !settled.recovered ? await send() : settled;
+    }
+    if (outcome.status !== "verified")
+        return fail("ambiguous", "the adoption record was written but the issue body was not adopted; rerun the dry run", { operationId, status: outcome.status, partial: { provenanceComment: provenanceId } });
+    const readBack = await readSpecificationIssue(gh.evidence, spec, current.number).catch(githubError);
+    if (!readBack.verification?.digestMatches || readBack.verification.digest !== digest)
+        fail("ambiguous", `#${current.number} does not verify as the adopted specification`, {
+            operationId,
+        });
+    return {
+        result: {
+            ticket: options.ticket,
+            digest,
+            executed: true,
+            action: outcome.replayed ? "replayed" : "adopted",
+            issueNumber: current.number,
+            url: readBack.issue.url,
+            adoption: { ...adoption, actor },
+            operationIds: [provenanceId, operationId],
             authorization,
         },
     };
@@ -642,6 +824,9 @@ async function artifactWith(ctx, options) {
 export function publishSpecification(ctx, options) {
     return publishSpecificationWith(governanceOf(ctx), options);
 }
+export function adoptSpecification(ctx, options) {
+    return adoptSpecificationWith(governanceOf(ctx), options);
+}
 export function publishReview(ctx, options) {
     return publishReviewWith(governanceOf(ctx), options);
 }
@@ -663,6 +848,7 @@ export function publishComment(ctx, options) {
 /** The same commands over a supplied governance context (a checkout-free host). */
 export const governanceCommands = {
     publishSpecification: publishSpecificationWith,
+    adoptSpecification: adoptSpecificationWith,
     publishReview: publishReviewWith,
     publishComment: publishCommentWith,
     issueComments: issueCommentsWith,

@@ -1,6 +1,6 @@
 {
   "name": "@comforge/cli",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "private": true,
   "description": "comforge: a governed agent lifecycle for any Git repository. Isolated checkouts per ticket, exact-commit validation, published-specification checks, idempotent GitHub publication and completion records through @comforge/github and @comforge/ledger, with stable JSON output and exit codes for agents. Never merges, deploys, approves or closes.",
   "license": "Apache-2.0",
@@ -53,7 +53,7 @@
   },
   "peerDependencies": {
     "@comforge/knowledge": "0.1.0",
-    "@comforge/validation": "0.1.0"
+    "@comforge/validation": "0.1.1"
   },
   "peerDependenciesMeta": {
     "@comforge/knowledge": {

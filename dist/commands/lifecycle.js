@@ -229,7 +229,7 @@ async function verifiedSpecification(ctx, trusted, ticket, options, parent) {
         fail("stale", `#${options.issue} is ${read.issue.state}`);
     const v = read.verification;
     if (!v)
-        fail("specification-invalid", `#${options.issue} is not a published specification`);
+        fail("specification-invalid", `#${options.issue} is not a published specification; a hand-written issue becomes one with comforge spec adopt ${ticket} --issue ${options.issue}, or publish a new one with comforge spec publish`);
     const verification = v;
     if (verification.ticketId !== ticket)
         fail("conflict", `#${options.issue} specifies ${verification.ticketId}, not ${ticket}`);
@@ -246,15 +246,193 @@ async function verifiedSpecification(ctx, trusted, ticket, options, parent) {
         fail("conflict", `${ticket} started from another specification; a phase keeps it`);
     return { issueNumber: options.issue, digest: verification.digest };
 }
+// --- adopt --------------------------------------------------------------------------------
+/**
+ * Brings an existing pull request under the lifecycle in place: a new initiative whose branch is
+ * the pull request's own, bound to its exact head (`--expect-head`), its repository, its base and
+ * the current verified specification. Prospective only: the commits up to the adopted head are
+ * recorded as made outside the lifecycle, and only later verification, evidence and delivery are
+ * governed. The dry run (the default) writes nothing; `--execute` writes local state and an
+ * isolated checkout, and no GitHub write at all. The pull request, its title and its branch are
+ * kept: delivery updates that pull request; cleanup never deletes the branch.
+ */
+export async function adopt(ctx, options) {
+    const { rt, repo } = ctx;
+    if (!/^[0-9a-f]{40}$/.test(options.expectHead))
+        fail("usage", "--expect-head needs the pull request's full 40-hex head SHA");
+    const { base: baseSha, config: trusted, digest } = trustedBase(rt, repo.root, ctx.working());
+    const initiative = parseInitiative(options.id, trusted);
+    if (initiative.phase)
+        fail("usage", "a phase starts with comforge start; adopt takes a ticket id");
+    if (await legacyUnmigrated(ctx, trusted, initiative.id))
+        fail("conflict", `${initiative.id} belongs to the earlier lifecycle; run comforge migrate first`);
+    const { owner, name, remote, baseBranch } = trusted.repository;
+    const pull = await ctx.github(trusted).evidence.getPullRequest(options.pr).catch(githubError);
+    const existing = await ctx.state.get(initiative.id);
+    if (existing) {
+        const same = existing.adoption?.pullRequest === options.pr &&
+            existing.adoption.adoptedHead === options.expectHead &&
+            !existing.cleanedAt;
+        if (same)
+            return {
+                result: {
+                    initiative: existing.operationId,
+                    executed: options.execute,
+                    action: "replayed",
+                    branch: existing.branch,
+                    checkout: existing.checkout,
+                    adoption: summarizeAdoption(existing),
+                },
+            };
+        fail("conflict", `${initiative.id} already has local state; adoption never replaces an initiative`, { initiative: initiative.id, stage: stageOf(existing) });
+    }
+    // The pull request: this repository's, open, against the trusted base, at the reviewed head.
+    if (pull.head.repository !== `${owner}/${name}`)
+        fail("policy-denied", `#${options.pr} comes from another repository (a fork); adopt only same-repository pull requests`);
+    if (pull.state !== "open")
+        fail("stale", `#${options.pr} is ${pull.merged ? "merged" : "closed"}`);
+    if (pull.base.ref !== baseBranch)
+        fail("conflict", `#${options.pr} targets ${pull.base.ref}, not the trusted base ${baseBranch}`);
+    if (pull.head.ref === baseBranch)
+        fail("policy-denied", "the base branch itself cannot be adopted");
+    if (pull.head.sha !== options.expectHead)
+        fail("stale", `#${options.pr} is not at the expected head; review the current head and retry`, {
+            expected: options.expectHead,
+            current: pull.head.sha,
+        });
+    const named = initiativeFromBranch(pull.head.ref, trusted);
+    if (named && named.id !== initiative.id)
+        fail("conflict", `${pull.head.ref} is the branch of ${named.id}, not ${initiative.id}`);
+    const users = (await ctx.state.list()).filter((r) => r.branch === pull.head.ref && !r.cleanedAt);
+    if (users.length > 0)
+        fail("conflict", `${pull.head.ref} is already governed by ${users[0]?.operationId}`);
+    const specification = await verifiedSpecification(ctx, trusted, initiative.ticket, options, null);
+    // The remote branch is where GitHub says, and the adopted work forks from the trusted base.
+    const remoteSha = git(rt, repo.root, ["ls-remote", remote, `refs/heads/${pull.head.ref}`]).split(/\s/)[0] ?? "";
+    if (remoteSha !== options.expectHead)
+        fail("stale", `${remote}/${pull.head.ref} is not at the expected head`, {
+            remote: remoteSha || null,
+            expected: options.expectHead,
+        });
+    git(rt, repo.root, [
+        "fetch",
+        "--quiet",
+        remote,
+        `+refs/heads/${pull.head.ref}:refs/remotes/${remote}/${pull.head.ref}`,
+    ]);
+    const mergeBase = git(rt, repo.root, ["merge-base", baseSha, options.expectHead]);
+    const ungovernedCommits = Number(git(rt, repo.root, ["rev-list", "--count", `${mergeBase}..${options.expectHead}`]));
+    const actor = await ctx
+        .github(trusted)
+        .transport.get("/user")
+        .then((u) => u.login ?? null)
+        .catch(() => null);
+    const adoption = {
+        pullRequest: pull.number,
+        url: pull.url,
+        headRef: pull.head.ref,
+        adoptedHead: options.expectHead,
+        mergeBase,
+        ungovernedCommits,
+        originalBody: pull.body.text,
+        actor,
+        at: nowIso(rt.now()),
+    };
+    const parentDir = ctx.host.checkoutParent ?? checkoutParent(trusted, repo.root);
+    const checkout = ctx.host.checkoutParent
+        ? path.join(parentDir, initiative.id.toLowerCase())
+        : checkoutDir(trusted, repo.root, initiative);
+    const plan = {
+        initiative: initiative.id,
+        branch: pull.head.ref,
+        checkout,
+        base: { remote, branch: baseBranch, sha: baseSha },
+        specification,
+        adoption: { ...adoption, originalBody: `${adoption.originalBody.length} characters, kept` },
+        boundary: `${ungovernedCommits} commit(s) ${mergeBase.slice(0, 12)}..${options.expectHead.slice(0, 12)} were made outside the lifecycle and stay labelled so; verify, evidence and delivery from here on are governed`,
+        writes: "local state and an isolated checkout only; no GitHub write",
+    };
+    if (pull.body.truncated)
+        fail("conflict", `#${options.pr}'s description is too long to keep safely`);
+    if (!options.execute)
+        return { result: { executed: false, action: "adopt", plan } };
+    ctx.checkpoint();
+    if (existsSync(checkout))
+        fail("would-overwrite", `${checkout} already exists`, { checkout });
+    mkdirSync(parentDir, { recursive: true });
+    const provisioning = createCheckout(ctx, trusted, checkout, {
+        branch: pull.head.ref,
+        at: options.expectHead,
+        fetch: [baseBranch, pull.head.ref],
+        provision: options.provision !== false,
+    });
+    let record;
+    try {
+        git(rt, checkout, ["branch", "--quiet", "--set-upstream-to", `${remote}/${pull.head.ref}`]);
+        record = await ctx.state.create({
+            ticket: initiative.ticket,
+            phase: null,
+            branch: pull.head.ref,
+            checkout,
+            primary: repo.root,
+            base: { remote, branch: baseBranch, sha: baseSha },
+            trustedConfig: digest,
+            specification,
+            validations: [],
+            revisions: [],
+            publications: [],
+            completions: [],
+            operations: [],
+            cleanedAt: null,
+            provisioning,
+            adoption,
+            ...(ctx.host.checkoutParent ? { hostCheckoutParent: ctx.host.checkoutParent } : {}),
+        }, initiative.id);
+    }
+    catch (error) {
+        ctx.host.remove(checkout);
+        throw error;
+    }
+    return {
+        result: {
+            initiative: record.operationId,
+            executed: true,
+            action: "adopted",
+            branch: record.branch,
+            checkout,
+            base: record.base,
+            specification,
+            adoption: summarizeAdoption(record),
+            next: [
+                `commit further work in ${checkout} with "${trusted.commits.trailer}: ${initiative.ticket}"`,
+                `comforge verify ${initiative.id} (the adopted head is not verified until you do)`,
+                `comforge deliver ${initiative.id} … updates #${pull.number}; it never opens a second pull request`,
+            ],
+            provisioned: provisioning.map((p) => p.command),
+        },
+    };
+}
+/** The adoption as reported: the boundary, without the kept description text. */
+export function summarizeAdoption(record) {
+    const a = record.adoption;
+    if (!a)
+        return null;
+    const { originalBody: _body, ...rest } = a;
+    return { ...rest, governedFrom: a.adoptedHead };
+}
+/** The local initiative that adopted pull request `pr` on `headRef`, if any. */
+export async function adoptedInitiative(ctx, pr, headRef) {
+    const found = (await ctx.state.list()).find((r) => r.adoption?.pullRequest === pr && r.branch === headRef);
+    return found?.operationId;
+}
 // --- revise -----------------------------------------------------------------------------
 export async function revise(ctx, options) {
     const { rt } = ctx;
     const working = ctx.working();
     const pull = await ctx.github(working).evidence.getPullRequest(options.pr).catch(githubError);
-    const initiative = initiativeFromBranch(pull.head.ref, working);
-    if (!initiative)
-        fail("not-found", `#${options.pr} (${pull.head.ref}) is not an initiative branch`);
-    const id = initiative.id;
+    const id = initiativeFromBranch(pull.head.ref, working)?.id ??
+        (await adoptedInitiative(ctx, options.pr, pull.head.ref)) ??
+        fail("not-found", `#${options.pr} (${pull.head.ref}) is not an initiative branch; an existing pull request joins the lifecycle with comforge adopt`);
     if (await legacyUnmigrated(ctx, working, id))
         fail("conflict", `${id} belongs to the earlier lifecycle; run comforge migrate first`, {
             initiative: id,
@@ -404,6 +582,7 @@ export async function status(ctx, options) {
         return {
             result: {
                 ...summary(r),
+                ...(r.adoption ? { adoption: summarizeAdoption(r) } : {}),
                 validations: r.validations,
                 publications: r.publications,
                 completions: r.completions,
@@ -506,6 +685,7 @@ export async function brief(ctx, options) {
         base: { branch: record.base.branch, sha: record.base.sha },
         checkout: { path: record.checkout, present, head, uncommittedChanges: changes, commits },
         specification: record.specification,
+        ...(record.adoption ? { adoption: summarizeAdoption(record) } : {}),
         validation: last
             ? {
                 status: last.status,
@@ -749,7 +929,9 @@ function commitsWithoutTrailer(ctx, trusted, record, checkout) {
         "log",
         "--no-merges",
         `--format=%H%x1f%(trailers:key=${trailer},valueonly,separator=%x1e)%x1d`,
-        `${record.base.sha}..HEAD`,
+        // An adopted pull request's earlier commits were made outside the lifecycle: only the
+        // commits after the adoption boundary are bound to carry the trailer.
+        `${record.adoption?.adoptedHead ?? record.base.sha}..HEAD`,
     ]);
     return log
         .split("\x1d")
@@ -789,10 +971,10 @@ export async function cleanup(ctx, options) {
             .github(working)
             .evidence.getPullRequest(Number(options.target))
             .catch(githubError);
-        const initiative = initiativeFromBranch(pull.head.ref, working);
-        if (!initiative)
-            fail("not-found", `#${options.target} is not an initiative's pull request`);
-        id = initiative.id;
+        id =
+            initiativeFromBranch(pull.head.ref, working)?.id ??
+                (await adoptedInitiative(ctx, Number(options.target), pull.head.ref)) ??
+                fail("not-found", `#${options.target} is not an initiative's pull request`);
     }
     const { record, trusted } = await loadInitiative(ctx, id);
     const policy = trusted.cleanup;
@@ -842,7 +1024,9 @@ export async function cleanup(ctx, options) {
     const steps = [];
     if (existsSync(record.checkout))
         steps.push({ id: "remove-checkout", action: `remove ${record.checkout}` });
-    if (policy.deleteRemoteBranch && delivered) {
+    // An adopted pull request's branch existed before the lifecycle: it is never deleted here.
+    const ownsBranch = !record.adoption;
+    if (policy.deleteRemoteBranch && delivered && ownsBranch) {
         if (!trusted.security.capabilities.includes("branches:delete"))
             fail("config-invalid", "cleanup.deleteRemoteBranch needs the branches:delete capability");
         steps.push({
@@ -850,7 +1034,7 @@ export async function cleanup(ctx, options) {
             action: `delete ${remote}/${record.branch} at ${delivered}`,
         });
     }
-    if (policy.deleteLocalBranch && delivered)
+    if (policy.deleteLocalBranch && delivered && ownsBranch)
         steps.push({ id: "delete-local-branch", action: `delete the primary's ${record.branch}` });
     if (policy.fastForwardPrimary)
         steps.push({ id: "fast-forward-primary", action: `fast-forward the primary's ${baseBranch}` });

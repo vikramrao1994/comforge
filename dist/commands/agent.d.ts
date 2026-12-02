@@ -5,8 +5,8 @@ export declare const PACKAGE_VERSION: string;
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";
-    readonly usage: "init [--write] [--force]";
-    readonly summary: "Detect conventions and preview (or write) comforge.config.json.";
+    readonly usage: "init [--governed] [--write] [--force]";
+    readonly summary: "Detect conventions and preview (or write) comforge.config.json; --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted).";
     readonly writes: "repository file, only with --write";
     readonly dryRunByDefault: true;
 }, {
@@ -18,7 +18,7 @@ export declare const COMMANDS: readonly [{
 }, {
     readonly name: "doctor";
     readonly usage: "doctor";
-    readonly summary: "Read-only environment, configuration and credential checks.";
+    readonly summary: "Read-only environment, configuration and credential checks; lifecycle.ready and its blockers say whether start, publish and deliver can run here.";
     readonly writes: "none";
     readonly dryRunByDefault: false;
 }, {
@@ -45,6 +45,12 @@ export declare const COMMANDS: readonly [{
     readonly summary: "Verify the specification and create an isolated checkout from the fetched base.";
     readonly writes: "local checkout and state";
     readonly dryRunByDefault: false;
+}, {
+    readonly name: "adopt";
+    readonly usage: "adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]";
+    readonly summary: "Brings an existing same-repository pull request under the lifecycle in place, bound to its exact head, base and the verified specification. Earlier commits stay labelled ungoverned; delivery updates that pull request, cleanup never deletes its branch. No GitHub write.";
+    readonly writes: "local checkout and state, only with --execute";
+    readonly dryRunByDefault: true;
 }, {
     readonly name: "revise";
     readonly usage: "revise <PR> [--reviewed-head SHA] [--no-provision]";
@@ -137,9 +143,9 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: true;
 }, {
     readonly name: "spec";
-    readonly usage: "spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute]";
-    readonly summary: "Publishes a specification issue (digest marker, idempotent, read back); --issue replaces one. Owner-grant needs a publish-specification command grant (the dry run prints its template).";
-    readonly writes: "one GitHub issue";
+    readonly usage: "spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute] | spec adopt <TICKET> --issue N [--expect-content-digest D] [--grant FILE] [--execute]";
+    readonly summary: "Publishes a specification issue (digest marker, idempotent, read back); --issue replaces one. adopt makes an existing hand-written issue the specification in place: its title and text unchanged, a provenance comment first, issues:update (not issues:create), and --execute only with the content digest the dry run printed. Owner-grant needs a publish-specification command grant (the dry run prints its template).";
+    readonly writes: "one GitHub issue (adopt: its body, and one provenance comment)";
     readonly dryRunByDefault: true;
 }, {
     readonly name: "review";

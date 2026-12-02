@@ -53,6 +53,25 @@ declare function publishSpecificationWith(ctx: GovernanceContext, options: {
     execute: boolean;
     grantFile?: string;
 }): Promise<CommandResult>;
+/** SHA-256 of an issue's title and body exactly as read: what an adoption was reviewed against. */
+export declare function issueContentDigest(title: string, body: string): string;
+/**
+ * Adopts an existing, hand-written issue as the published specification of a ticket, in place.
+ * The issue's own title and text become the specification: the title is not changed, the text is
+ * wrapped in the specification layout (banner, delimiters, digest marker) and digested, and the
+ * issue's edit history keeps the original. Before the body is rewritten, a provenance comment
+ * records the actor, the authorization and the digest of the original content, so a partial run
+ * is visible and a rerun finishes it. Adoption never authorizes execution, and an issue that
+ * already carries a specification is replayed (same ticket, unedited) or refused, never replaced.
+ */
+declare function adoptSpecificationWith(ctx: GovernanceContext, options: {
+    ticket: string;
+    issue: number;
+    /** The issue content digest the dry run printed; required to execute. */
+    expectContentDigest?: string;
+    execute: boolean;
+    grantFile?: string;
+}): Promise<CommandResult>;
 declare function publishReviewWith(ctx: GovernanceContext, options: {
     review: unknown;
     execute: boolean;
@@ -111,6 +130,7 @@ declare function artifactWith(ctx: GovernanceContext, options: {
     path: string;
 }): Promise<CommandResult>;
 export declare function publishSpecification(ctx: CommandContext, options: Parameters<typeof publishSpecificationWith>[1]): Promise<CommandResult>;
+export declare function adoptSpecification(ctx: CommandContext, options: Parameters<typeof adoptSpecificationWith>[1]): Promise<CommandResult>;
 export declare function publishReview(ctx: CommandContext, options: Parameters<typeof publishReviewWith>[1]): Promise<CommandResult>;
 export declare function issueComments(ctx: CommandContext, options: Parameters<typeof issueCommentsWith>[1]): Promise<CommandResult>;
 export declare function pullRequests(ctx: CommandContext, options: Parameters<typeof pullRequestsWith>[1]): Promise<CommandResult>;
@@ -120,6 +140,7 @@ export declare function publishComment(ctx: CommandContext, options: Parameters<
 /** The same commands over a supplied governance context (a checkout-free host). */
 export declare const governanceCommands: {
     readonly publishSpecification: typeof publishSpecificationWith;
+    readonly adoptSpecification: typeof adoptSpecificationWith;
     readonly publishReview: typeof publishReviewWith;
     readonly publishComment: typeof publishCommentWith;
     readonly issueComments: typeof issueCommentsWith;

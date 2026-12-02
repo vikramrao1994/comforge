@@ -55,6 +55,9 @@ const VALUE_FLAGS = new Set([
   "--hours",
   "--issue",
   "--expect-digest",
+  "--expect-content-digest",
+  "--expect-head",
+  "--pr",
   "--reviewed-head",
   "--commit",
   "--title",
@@ -112,13 +115,14 @@ export function parseArgs(argv: readonly string[]): Parsed {
 }
 
 const KNOWN_FLAGS: Record<string, readonly string[]> = {
-  init: ["--write", "--force"],
+  init: ["--write", "--force", "--governed"],
   doctor: [],
   capabilities: [],
   context: ["--task", "--initiative", "--expand", "--known"],
   agent: ["--client", "--mcp", "--toolset", "--offline", "--write", "--force"],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
+  adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
   revise: ["--reviewed-head", "--no-provision"],
   status: [],
   verify: ["--commit", "--with", "--keep"],
@@ -129,7 +133,15 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   recover: ["--abandon", "--execute", "--grant"],
   cleanup: ["--allow-missing-completion", "--execute", "--grant"],
   migrate: ["--execute", "--rollback", "--wait"],
-  spec: ["--title", "--body-file", "--issue", "--key", "--grant", "--execute"],
+  spec: [
+    "--title",
+    "--body-file",
+    "--issue",
+    "--key",
+    "--grant",
+    "--execute",
+    "--expect-content-digest",
+  ],
   review: ["--review-file", "--grant", "--execute"],
   comments: [],
   prs: ["--state"],
@@ -219,7 +231,11 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
   const execute = p.flags.has("--execute");
   switch (p.command) {
     case "init":
-      return init(rt, { write: p.flags.has("--write"), force: p.flags.has("--force") });
+      return init(rt, {
+        write: p.flags.has("--write"),
+        force: p.flags.has("--force"),
+        governed: p.flags.has("--governed"),
+      });
     case "doctor":
       return doctor(rt);
     case "capabilities":
@@ -366,6 +382,18 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           ...(p.flags.has("--reopen") ? { reopen: true } : {}),
         }),
       );
+    case "adopt":
+      return unwrap(
+        services.adopt({
+          id: needOne(p, "ticket id"),
+          issue: p.flags.has("--issue") ? intArg(str(p, "--issue"), "--issue") : undefined,
+          expectDigest: str(p, "--expect-digest"),
+          pr: intArg(required(p, "--pr"), "--pr"),
+          expectHead: required(p, "--expect-head"),
+          provision: !p.flags.has("--no-provision"),
+          execute,
+        }),
+      );
     case "revise":
       return unwrap(
         services.revise({
@@ -431,8 +459,23 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
     case "grant":
       return grant(openContext(rt), p);
     case "spec": {
+      if (p.positional[0] === "adopt" && p.positional.length === 2)
+        return unwrap(
+          services.adoptSpecification({
+            ticket: p.positional[1] as string,
+            issue: intArg(required(p, "--issue"), "--issue"),
+            ...(p.flags.has("--expect-content-digest")
+              ? { expectContentDigest: str(p, "--expect-content-digest") }
+              : {}),
+            execute,
+            grantFile: grantFile(p, rt),
+          }),
+        );
       if (p.positional[0] !== "publish" || p.positional.length !== 2)
-        fail("usage", "spec publish <TICKET> --title T --body-file FILE");
+        fail(
+          "usage",
+          "spec publish <TICKET> --title T --body-file FILE | spec adopt <TICKET> --issue N",
+        );
       return unwrap(
         services.publishSpecification({
           ticket: p.positional[1] as string,

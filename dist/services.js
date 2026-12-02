@@ -1,6 +1,6 @@
 import { complete, deliver, publish, recover } from "./commands/delivery.js";
-import { advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.js";
-import { brief, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
+import { adoptSpecification, advisoryReviews, artifact, issueComments, publishComment, publishReview, publishSpecification, pullRequests, } from "./commands/governance.js";
+import { adopt, brief, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 import { migrate } from "./commands/migrate.js";
 import { report } from "./commands/report.js";
 import { openContext } from "./context.js";
@@ -35,6 +35,7 @@ export function createLifecycleServices(options) {
     };
     return {
         start: call(start),
+        adopt: call(adopt),
         revise: call(revise),
         status: call(status),
         brief: call(brief),
@@ -46,6 +47,7 @@ export function createLifecycleServices(options) {
         cleanup: call(cleanup),
         migrate: call(migrate),
         publishSpecification: call(publishSpecification),
+        adoptSpecification: call(adoptSpecification),
         publishReview: call(publishReview),
         publishComment: call(publishComment),
         issueComments: call(issueComments),

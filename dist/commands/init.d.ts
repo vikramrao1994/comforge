@@ -28,8 +28,15 @@ interface Detection {
     notes: string[];
 }
 export declare function proposedConfig(d: Detection): ConfigInput;
+/**
+ * `--governed`: the specification, completion and (when its manifest exists) context sections a
+ * governed lifecycle needs, with valid defaults derived from the repository name. Capabilities and
+ * authorization are owner decisions: they are listed, never written.
+ */
+export declare function governedSections(d: Detection, root: string): Partial<ConfigInput>;
 export declare function init(rt: Runtime, options: {
     write: boolean;
     force: boolean;
+    governed?: boolean;
 }): CommandResult;
 export {};

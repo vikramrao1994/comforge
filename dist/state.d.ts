@@ -158,10 +158,32 @@ export interface InitiativeRecord {
     cleanup?: CleanupJournal;
     /** Set when the checkout was created under a host policy's checkout parent (not checkout.parent). */
     hostCheckoutParent?: string;
+    /**
+     * Set by `adopt`: this initiative governs an existing pull request in place. Its branch is the
+     * pull request's own (externally owned: cleanup never deletes it), and everything up to
+     * `adoptedHead` was made outside the lifecycle. Only later verification, evidence and delivery
+     * are governed; nothing before the adoption is represented as governed.
+     */
+    adoption?: Adoption;
     /** The attempt this record is on: absent = 1. A cleaned initiative reopened by start is 2, … */
     attempt?: number;
     /** Earlier attempts of a reopened initiative, each exactly as it ended (append-only). */
     attempts?: ArchivedAttempt[];
+}
+export interface Adoption {
+    pullRequest: number;
+    url: string;
+    headRef: string;
+    /** The pull request head bound at adoption (`--expect-head`): the governance boundary. */
+    adoptedHead: string;
+    /** Where the adopted work forks from the base branch. */
+    mergeBase: string;
+    /** `mergeBase..adoptedHead`: commits made outside the lifecycle, never re-labelled. */
+    ungovernedCommits: number;
+    /** The pull request description at adoption, kept below the governed summary on publish. */
+    originalBody: string;
+    actor: string | null;
+    at: string;
 }
 /** One finished attempt of an initiative, kept verbatim when start reopens it. */
 export interface ArchivedAttempt {

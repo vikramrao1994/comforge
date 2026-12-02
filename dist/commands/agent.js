@@ -21,8 +21,8 @@ export const PACKAGE_VERSION = (() => {
 export const COMMANDS = [
     {
         name: "init",
-        usage: "init [--write] [--force]",
-        summary: "Detect conventions and preview (or write) comforge.config.json.",
+        usage: "init [--governed] [--write] [--force]",
+        summary: "Detect conventions and preview (or write) comforge.config.json; --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted).",
         writes: "repository file, only with --write",
         dryRunByDefault: true,
     },
@@ -36,7 +36,7 @@ export const COMMANDS = [
     {
         name: "doctor",
         usage: "doctor",
-        summary: "Read-only environment, configuration and credential checks.",
+        summary: "Read-only environment, configuration and credential checks; lifecycle.ready and its blockers say whether start, publish and deliver can run here.",
         writes: "none",
         dryRunByDefault: false,
     },
@@ -67,6 +67,13 @@ export const COMMANDS = [
         summary: "Verify the specification and create an isolated checkout from the fetched base.",
         writes: "local checkout and state",
         dryRunByDefault: false,
+    },
+    {
+        name: "adopt",
+        usage: "adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]",
+        summary: "Brings an existing same-repository pull request under the lifecycle in place, bound to its exact head, base and the verified specification. Earlier commits stay labelled ungoverned; delivery updates that pull request, cleanup never deletes its branch. No GitHub write.",
+        writes: "local checkout and state, only with --execute",
+        dryRunByDefault: true,
     },
     {
         name: "revise",
@@ -175,9 +182,9 @@ export const COMMANDS = [
     },
     {
         name: "spec",
-        usage: "spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute]",
-        summary: "Publishes a specification issue (digest marker, idempotent, read back); --issue replaces one. Owner-grant needs a publish-specification command grant (the dry run prints its template).",
-        writes: "one GitHub issue",
+        usage: "spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute] | spec adopt <TICKET> --issue N [--expect-content-digest D] [--grant FILE] [--execute]",
+        summary: "Publishes a specification issue (digest marker, idempotent, read back); --issue replaces one. adopt makes an existing hand-written issue the specification in place: its title and text unchanged, a provenance comment first, issues:update (not issues:create), and --execute only with the content digest the dry run printed. Owner-grant needs a publish-specification command grant (the dry run prints its template).",
+        writes: "one GitHub issue (adopt: its body, and one provenance comment)",
         dryRunByDefault: true,
     },
     {
@@ -363,6 +370,63 @@ export function context(rt, options) {
     const bytes = Buffer.byteLength(JSON.stringify(result));
     return { result: { ...result, size: { bytes, approxTokens: Math.ceil(bytes / 4) } } };
 }
+/**
+ * Whether the governed lifecycle can run here, apart from generic health (`ok`): a repository can
+ * be healthy and still unable to start, publish or deliver. Blockers name the owner's next action;
+ * notes name capabilities a governance command would need. Nothing here is granted or changed.
+ */
+function lifecycleReadiness(checks, working) {
+    const blockers = [];
+    const notes = [];
+    const check = (id) => checks.find((c) => c.id === id);
+    if (!working) {
+        blockers.push({
+            id: "config",
+            detail: "no valid comforge.config.json in this repository",
+            fix: "comforge init --governed, review the plan, then --write",
+        });
+        return { ready: false, blockers, notes };
+    }
+    const trusted = check("trusted-config");
+    if (trusted && trusted.status !== "pass")
+        blockers.push({
+            id: "trusted-config",
+            detail: trusted.detail,
+            fix: `commit comforge.config.json and push or merge it to ${working.repository.remote}/${working.repository.baseBranch} (an owner-approved base-branch change), then git fetch`,
+        });
+    const credential = check("credential");
+    if (credential && credential.status !== "pass")
+        blockers.push({
+            id: "credential",
+            detail: credential.detail,
+            fix: "provide the credential the configuration names where GitHub commands run",
+        });
+    if (!working.security.authorization)
+        blockers.push({
+            id: "authorization",
+            detail: "security.authorization is not set, so every GitHub write is refused",
+            fix: "the owner sets security.authorization (operator or owner-grant) on the base branch",
+        });
+    for (const c of checks)
+        if (c.id.startsWith("validation:") && c.status !== "pass")
+            blockers.push({
+                id: c.id,
+                detail: c.detail,
+                fix: "install the tool or correct validation.commands",
+            });
+    const granted = working.security.capabilities;
+    if (!working.specification)
+        notes.push("no specification section: start runs without --issue; spec publish and spec adopt are unavailable");
+    else {
+        if (!granted.includes("issues:create"))
+            notes.push("spec publish (a new issue) needs issues:create, an owner decision on the base branch");
+        if (!granted.includes("issues:update"))
+            notes.push("spec adopt and spec publish --issue need issues:update, an owner decision on the base branch");
+    }
+    if (!working.context)
+        notes.push("no context.manifest: add one once the paths it routes to exist (context check fails on missing paths)");
+    return { ready: blockers.length === 0, blockers, notes };
+}
 export async function doctor(rt) {
     const checks = [];
     const add = (id, status, detail) => checks.push({ id, status, detail });
@@ -449,7 +513,12 @@ export async function doctor(rt) {
     }
     const failed = checks.some((c) => c.status === "fail");
     return {
-        result: { schema: "comforge-doctor/v1", ok: !failed, checks },
+        result: {
+            schema: "comforge-doctor/v1",
+            ok: !failed,
+            checks,
+            lifecycle: lifecycleReadiness(checks, working),
+        },
         exit: failed ? EXIT.refused : EXIT.ok,
     };
 }

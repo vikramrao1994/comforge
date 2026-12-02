@@ -37,6 +37,22 @@ export declare const MAX_TRANSITION_REPEATS = 8;
  * derived differently (an imported write), so only `recover` may settle it, never a resend.
  */
 export declare function requireResolved(gh: GitHubAccess, record: InitiativeRecord | null, now: number): Promise<void>;
+/**
+ * The specification an initiative started from, re-read from GitHub and verified unchanged. Run
+ * before the first external mutation of publish/deliver (and in their dry runs), and again at
+ * each later write boundary: a stale specification must never reach a push or a pull request.
+ * An initiative started without a specification has nothing to verify.
+ */
+export declare function verifyCurrentSpecification(ctx: CommandContext, trusted: ComforgeConfig, record: InitiativeRecord): Promise<{
+    issueNumber: number;
+    digest: string;
+    status: "verified";
+} | null>;
+/** Refuses, before anything is written, when the planned writes need a capability not granted. */
+export declare function requireCapabilities(trusted: ComforgeConfig, needed: readonly {
+    capability: string;
+    why: string;
+}[]): string[];
 export declare function publish(ctx: CommandContext, options: {
     id: string;
     title: string;

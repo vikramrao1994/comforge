@@ -15,6 +15,38 @@ export declare function start(ctx: CommandContext, options: {
     reopen?: boolean;
 }): Promise<CommandResult>;
 export declare const credentialVariables: (config: ComforgeConfig) => string[];
+/**
+ * Brings an existing pull request under the lifecycle in place: a new initiative whose branch is
+ * the pull request's own, bound to its exact head (`--expect-head`), its repository, its base and
+ * the current verified specification. Prospective only: the commits up to the adopted head are
+ * recorded as made outside the lifecycle, and only later verification, evidence and delivery are
+ * governed. The dry run (the default) writes nothing; `--execute` writes local state and an
+ * isolated checkout, and no GitHub write at all. The pull request, its title and its branch are
+ * kept: delivery updates that pull request; cleanup never deletes the branch.
+ */
+export declare function adopt(ctx: CommandContext, options: {
+    id: string;
+    issue?: number;
+    expectDigest?: string;
+    pr: number;
+    expectHead: string;
+    provision?: boolean;
+    execute: boolean;
+}): Promise<CommandResult>;
+/** The adoption as reported: the boundary, without the kept description text. */
+export declare function summarizeAdoption(record: InitiativeRecord): {
+    pullRequest: number;
+    url: string;
+    headRef: string;
+    adoptedHead: string;
+    mergeBase: string;
+    ungovernedCommits: number;
+    actor: string | null;
+    at: string;
+    governedFrom: string;
+} | null;
+/** The local initiative that adopted pull request `pr` on `headRef`, if any. */
+export declare function adoptedInitiative(ctx: CommandContext, pr: number, headRef: string): Promise<string | undefined>;
 export declare function revise(ctx: CommandContext, options: {
     pr: number;
     reviewedHead?: string;
