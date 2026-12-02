@@ -19,7 +19,7 @@ Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives codin
 ## Install
 
 ```sh
-npm install --save-exact @comforge/validation             # engines and policies (zod only)
+npm install --save-exact @comforge/validation             # engines and policies (zod, yaml)
 npm install --save-exact ts-morph                          # TypeScript / JavaScript analyzer
 npm install --save-exact web-tree-sitter tree-sitter-rust  # Rust analyzer (also needs cargo)
 ```
@@ -214,12 +214,50 @@ authenticate. Error findings from any graph still fail the run. `comforge archit
 exports digests and provenance (`producer: "@comforge/validation"`), so its graphs verify when
 supplied back.
 
+## Security engine
+
+`runSecurity` checks a change against `comforge.security.json` (`comforge-security-policy/v1`):
+agent permissions, MCP endpoints, workflow permissions and required checks, package scripts, JSON
+values at a pointer, credentials, protected paths, and heuristic signals in agent instructions.
+It can also run gitleaks, zizmor or osv-scanner, and import SARIF. In the source, not yet
+published (planned for 0.3.0). The CLI is `comforge security`.
+
+```ts
+import { openRepository, runSecurity, securityExitStatus } from "@comforge/validation";
+
+// The staged change, judged by the policy and baseline at HEAD.
+const report = await runSecurity({ repo: openRepository("."), mode: "check" });
+// Or committed history, judged by main's policy: { mode: "check", base: "origin/main" }
+process.exitCode = securityExitStatus(report); // 0 pass/skipped, 1 fail, 4 incomplete
+```
+
+- **Trust.** In `check`, the policy and baseline come from the base revision, never from the
+  change. A change that edits the policy, or adds baseline entries, gets its own finding.
+- **Findings.** Each has a stable `id` (rule, code, path, subject; no line), a `status` (`new`,
+  `existing`, `resolved`, `baselined`, `unknown`) and a `confidence`. The confidence is `semantic`
+  (a structured comparison), `changed` (a protected file changed), `heuristic` (a signal) or
+  `reported` (a scanner's).
+- **Fail closed.** A supported file the change makes unparseable is a blocking `unknown`. A
+  missing required scanner, a truncated or malformed report, or too many changed files make the
+  run `incomplete`.
+- **Redaction.** Matched secrets are hashed and never reported. Scanner messages are redacted, and
+  snippets are never read.
+- **Scanners.** The adapters are fixed in the package: the binary comes from `PATH` (never from
+  inside the repository), arguments are fixed, there is no shell, the environment is minimal, and
+  time and output are bounded. The scanner gets a private copy of the evaluated files, with the
+  change's scanner configuration and inline suppressions excluded. This is the package's only
+  write, into a temporary directory it removes.
+
+Threat model and limits: [agent security](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/agent-security.md). Setup: [secure agent changes](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/secure-agent-changes.md).
+
 ## Trust boundaries
 
 Policies are data: strict schemas, bounded regular expressions, no executable configuration,
 no plugin paths. Every path is contained to the repository (symlinks are never followed out of
 it); supplied graphs are schema-checked and bounded; Git and Cargo run as argument vectors, never
-through a shell. The package reads only; it never writes to the repository.
+through a shell. The package reads only; it never writes to the repository (the security
+engine's scanner adapters write a private copy of the evaluated files to a temporary directory
+and remove it).
 
 ## Limitations
 

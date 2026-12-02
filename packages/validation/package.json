@@ -19,9 +19,11 @@
     ".": "./src/index.ts",
     "./graph": "./src/graph.ts",
     "./policy": "./src/policy.ts",
+    "./security": "./src/security/index.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "yaml": "^2.9.1",
     "zod": "^4.6.6"
   },
   "peerDependencies": {

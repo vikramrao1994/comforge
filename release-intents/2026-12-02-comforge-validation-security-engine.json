@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "A security engine (runSecurity): agent permissions, MCP endpoints, workflow checks, package scripts, secrets and protected paths, judged by the trusted base's policy and baseline; optional gitleaks, zizmor and osv-scanner adapters and SARIF import. Adds the yaml dependency.",
+  "breaking": null,
+  "covers": []
+}
