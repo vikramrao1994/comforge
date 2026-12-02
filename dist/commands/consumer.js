@@ -53,6 +53,11 @@ export const RELEASE_IDENTITY = {
         workflow: ".github/workflows/npm-publish-knowledge.yml",
         branch: "releases/knowledge",
     },
+    "@comforge/validation": {
+        tagPrefix: "validation/v",
+        workflow: ".github/workflows/npm-publish-validation.yml",
+        branch: "releases/validation",
+    },
     "@comforge/cli": {
         tagPrefix: "cli/v",
         workflow: ".github/workflows/npm-publish-cli.yml",
