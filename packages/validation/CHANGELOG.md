@@ -3,6 +3,7 @@
 ## 0.2.0
 
 - reference-integrity accepts an archive of evidence manifests: a removed target resolves only when its exact bytes verify in Git at a commit reachable from HEAD; shallow or unavailable Git is incomplete.
+- Archive verification needs an explicit anchor (HEAD, or a retained base that never falls back to HEAD) and reads sizes before content, in bounded batches with object, batch and total limits.
 
 ## 0.1.1
 
