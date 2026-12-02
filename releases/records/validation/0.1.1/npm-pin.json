@@ -1,0 +1,61 @@
+{
+  "schema": "comforge-npm-pin/v1",
+  "package": "@comforge/validation",
+  "version": "0.1.1",
+  "registry": "https://registry.npmjs.org",
+  "integrity": "sha512-51YQ10Bc9T7TzAgICql4XoQPliF8DRonqjprIHo1WnlAfx8SMQfO8o1ZCDSTHOfYs07gAB1RcATuGbRuT4Y8dw==",
+  "provenance": "verified",
+  "gitRelease": {
+    "repository": "vikramrao1994/comforge",
+    "commit": "7193fb42381fcd40ce01cd15070b865adedc770e",
+    "tag": "validation/v0.1.1",
+    "releaseRecordSha256": "e878e6e91140199eb0242a61f58c8a9ccb0d4bf1b477ec30810b2a3508d598ea",
+    "source": {
+      "commit": "938dfd5b2e437a9dd89f60a8b1df66fa35f0d405",
+      "packageTree": "16e08da29d0c5f390b7620a16e73d1feeaa76fdf",
+      "exampleTree": "636fce2e7b5102145655a98bf67e2eca29e33986"
+    }
+  },
+  "manifest": {
+    "transforms": [
+      "remove private"
+    ],
+    "sha256": "6ae20260a18482718a6fa8efa025aa8ac26fde8058a038374912c66a1767231a"
+  },
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "README.md": "214e799adeae94a1884ef82f6486b9fab0dd179065e4034327cd6d48ab61d463",
+    "dist/analyzers.d.ts": "6e6f2e6aff5aeddd47b947e8d0d1426b4b082a57a990f66eba49edc551f1f343",
+    "dist/analyzers.js": "10e07c06ba4eb5502ff0afb45eb36ce712e85622c4d11c45114f55fc7bd38a34",
+    "dist/architecture.d.ts": "ac788bd6e768695fedb1f948f1c12bd2d3bb57c8a0dc8f94083e9a8dceffe2d2",
+    "dist/architecture.js": "9b754353cf6459ac1270adb223d745e0bef30829e96d12b5c58ab291b4a078d8",
+    "dist/contracts.d.ts": "5b52c7ab5d083d1621d9cbbcf07bafe9d2c3e4755bf881f03757052dd8de0674",
+    "dist/contracts.js": "18bc179e0eb09e463d99b2bf4dcd158a01533e1ffc0d2df5a2b96e28b9099533",
+    "dist/engine.d.ts": "3ec4fd1611ecf37765b161ef6f75ca4367c510aa68867cfe9d6831d33633f312",
+    "dist/engine.js": "53d2cbdcb978d611234972de5059c8d86132e66b402c28a26b62c0b47e891dd4",
+    "dist/graph.d.ts": "b61850b891886c51021003ccf9a059a4da05db5e05546e9cf7fa2e7536e737ee",
+    "dist/graph.js": "a05cf9c94ed6294bcfe4e38704f8e7dec859227155b13545c3815ee962e2a8dc",
+    "dist/graphTrust.d.ts": "465b9ab7f78635b1c1c367b1c9ff26365069ef3a7379424cd12dba091379548b",
+    "dist/graphTrust.js": "e6aae10142efa3cf2bbea97a3e4a881032dc8870980bb3daeb2cd9eaea5de3ff",
+    "dist/hygiene.d.ts": "9bcef54bb45781b047e59766ce7b6a5d3fc23c544318ba5ec059fbc0dda232b0",
+    "dist/hygiene.js": "210a9359b3d74e0aff4e8f0b34d46ad3469302d7ce15185ec67c21c48acf9497",
+    "dist/index.d.ts": "abdb5d558496319c8f60fee0cfdbd03f1e4cb04d0a9ac489989014234d88e50b",
+    "dist/index.js": "28c2cd1f01fa2aa6a71b46b8e706b8da45748fd1b007de82ea7c02bc2396cb7e",
+    "dist/paths.d.ts": "71bc7af762205b03a936acbd4936595dccbdcf9d3ef3327cf4ed12391d3d3392",
+    "dist/paths.js": "29cd795f58e2ce5c0ed4c5321765ea184110603f7535b599bbc0643aae219989",
+    "dist/policy.d.ts": "5d7f083cfdca7baf2502fe1fc8f88a65ea525fc7196fa2c6c4d035db072c4b69",
+    "dist/policy.js": "27794ac6cc9d916354a70652515edfdad818decf56c9596bfca447d5ba7134fd",
+    "dist/repository.d.ts": "2f10f04cabfdb2b046039550a671580627536906cc57c0a120fc192831dbe9a0",
+    "dist/repository.js": "7887fb12ebe74be7d277c145ebf0a47ccc532c573020586ba7124990a67fe260",
+    "dist/rust.d.ts": "3e6c11d6411fec72eccf1fe22e498005c82f7cc750d8f91a887464b156f572ac",
+    "dist/rust.js": "1f61daf3b4a790685031f85e91c9f9a3100e895c113cca3115a31b4845b66242",
+    "dist/specifiers.d.ts": "4ba03c491e858f556ab3761e78b02e5d9d21dfa1c9c2b7d53c4fddc00bbbf2fb",
+    "dist/specifiers.js": "720b41c3ec16a4b581a04b05581e795c98bfbbf1e2ea5f989e06d95710905f99",
+    "dist/text.d.ts": "646e8a3d30778ff8f5df0714f1b2597ca1586ac53e6b4398b1bc2b53f0d6858b",
+    "dist/text.js": "3c77de294171eb2355f1739f98dee80b8107c77c7dab2483fb5734f47e2e7ea9",
+    "dist/typescript.d.ts": "41133e2ce2908020a9995dd488e5e0ee510efaf8c75a51e7ad8ab17442aa9a24",
+    "dist/typescript.js": "0526ccaf1ce5bf5e5d1dbd4c95bb04d6afc8233f5328769c46c47e477d53376c",
+    "llms.txt": "18ce58c55e0f27fe499b4cb0535d12bb4e70cf7aaf4b1143d5ca4d6ba41c3b23",
+    "package.json": "6ae20260a18482718a6fa8efa025aa8ac26fde8058a038374912c66a1767231a"
+  }
+}
