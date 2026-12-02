@@ -4,7 +4,7 @@
 
 Every runtime export of every published subpath. Types are exported alongside and listed in each package's `dist/*.d.ts`. Summaries are the first sentence of the source doc comment.
 
-## `@comforge/core` 0.3.0
+## `@comforge/core` 0.3.1
 
 ### `@comforge/core`
 
@@ -163,7 +163,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `serializeManifest` | function | The manifest file's bytes: sorted keys, two-space indent, one trailing newline. |
 | `verifyManifest` | function | Compares manifest entries with what the caller found at the same paths: `null` for a path that does not exist there, else its size and SHA-256. |
 
-## `@comforge/github` 0.7.0
+## `@comforge/github` 0.7.1
 
 ### `@comforge/github`
 
@@ -183,7 +183,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readSpecificationIssue` | function | — |
 | `reconcileSpecification` | function | What already exists for a specification about to be published, from every issue in the repository (refuses `incomplete` beyond the listing limit). |
 
-## `@comforge/ledger` 0.1.0
+## `@comforge/ledger` 0.1.1
 
 ### `@comforge/ledger`
 
@@ -221,7 +221,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ledgerConformance` | function | The cases. |
 | `record` | function | — |
 
-## `@comforge/knowledge` 0.1.0
+## `@comforge/knowledge` 0.1.1
 
 ### `@comforge/knowledge`
 
@@ -351,7 +351,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/validation` 0.2.0
+## `@comforge/validation` 0.2.1
 
 ### `@comforge/validation`
 

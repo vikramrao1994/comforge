@@ -1,0 +1,38 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-documentation-003",
+  "packages": [
+    {
+      "package": "@comforge/core",
+      "version": "0.3.1"
+    },
+    {
+      "package": "@comforge/github",
+      "version": "0.7.1"
+    },
+    {
+      "package": "@comforge/ledger",
+      "version": "0.1.1"
+    },
+    {
+      "package": "@comforge/knowledge",
+      "version": "0.1.1"
+    },
+    {
+      "package": "@comforge/validation",
+      "version": "0.2.1"
+    }
+  ],
+  "hold": [
+    {
+      "package": "@comforge/cli",
+      "version": "0.14.1"
+    },
+    {
+      "package": "@comforge/mcp",
+      "version": "0.9.5"
+    }
+  ],
+  "adopt": [],
+  "versionTogether": []
+}
