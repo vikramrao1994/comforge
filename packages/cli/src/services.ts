@@ -10,6 +10,7 @@ import {
   pullRequests,
 } from "./commands/governance.ts";
 import {
+  adopt,
   brief,
   type CommandResult,
   cleanup,
@@ -104,6 +105,8 @@ export type NoSelfAuthorization<O> = Omit<O, "authorized">;
 
 export interface LifecycleServices {
   start(options: Parameters<typeof start>[1]): Promise<ServiceResult<StartResult>>;
+  /** Adopts an existing pull request in place as an initiative (dry run unless `execute`). */
+  adopt(options: Parameters<typeof adopt>[1]): Promise<ServiceResult<EvidenceResult>>;
   revise(options: Parameters<typeof revise>[1]): Promise<ServiceResult<ReviseResult>>;
   status(options: Parameters<typeof status>[1]): Promise<ServiceResult<EvidenceResult>>;
   /** One initiative's resume essentials in one read (0.10.0); `status` keeps the history. */
@@ -185,6 +188,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     };
   return {
     start: call(start),
+    adopt: call(adopt),
     revise: call(revise),
     status: call(status),
     brief: call(brief),

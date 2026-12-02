@@ -100,6 +100,15 @@ export const COMMANDS = [
     dryRunByDefault: false,
   },
   {
+    name: "adopt",
+    usage:
+      "adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]",
+    summary:
+      "Brings an existing same-repository pull request under the lifecycle in place, bound to its exact head, base and the verified specification. Earlier commits stay labelled ungoverned; delivery updates that pull request, cleanup never deletes its branch. No GitHub write.",
+    writes: "local checkout and state, only with --execute",
+    dryRunByDefault: true,
+  },
+  {
     name: "revise",
     usage: "revise <PR> [--reviewed-head SHA] [--no-provision]",
     summary: "Resume an initiative for a revision of its open pull request.",

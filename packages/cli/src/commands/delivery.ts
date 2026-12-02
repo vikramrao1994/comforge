@@ -219,6 +219,11 @@ function composeBody(
       : "- Specification: none",
     `- Base: \`${record.base.branch}\` at \`${record.base.sha}\``,
     `- Validated head: \`${head}\` — ${validation?.status ?? "not validated"} (${validation?.commands.map((c) => c.name).join(", ") ?? ""})`,
+    ...(record.adoption
+      ? [
+          `- Adopted: this pull request joined the lifecycle at \`${record.adoption.adoptedHead}\`. Its ${record.adoption.ungovernedCommits} earlier commit(s) (\`${record.adoption.mergeBase.slice(0, 12)}..${record.adoption.adoptedHead.slice(0, 12)}\`) were made outside it and are not governed; only verification, evidence and delivery from the adopted head on are.`,
+        ]
+      : []),
     ...(reports.length > 0
       ? ["", "### Reports and evidence", "", ...reports.map((f) => `- \`${f}\``)]
       : []),
@@ -267,6 +272,7 @@ function hostEnv(
     COMFORGE_TICKET: record.ticket,
     COMFORGE_HEAD: head,
     COMFORGE_BASE: record.base.sha,
+    ...(record.adoption ? { COMFORGE_ADOPTED_HEAD: record.adoption.adoptedHead } : {}),
   };
 }
 
@@ -320,6 +326,22 @@ function publicationBody(
       });
   } else main = composeBody(record, trusted, checkout, ctx, head);
   const parts = [main];
+  // An adopted pull request keeps the description it had, below the governed summary. It is
+  // untrusted text: hidden HTML comments (which could carry a reserved marker) are dropped, and
+  // secret-like text is never republished; GitHub's edit history keeps the original either way.
+  const kept = (record.adoption?.originalBody ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
+  if (kept)
+    parts.push(
+      [
+        "<details><summary>Description before adoption (not governed)</summary>",
+        "",
+        detectSecrets(kept).count > 0
+          ? "_Omitted: it contains secret-like text. GitHub's edit history keeps it._"
+          : kept.slice(0, MAX_BODY / 2),
+        "",
+        "</details>",
+      ].join("\n"),
+    );
   if (closes !== undefined) parts.push(`Closes #${closes}`);
   if (policy.marker && trusted.completion)
     parts.push(

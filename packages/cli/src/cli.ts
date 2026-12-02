@@ -56,6 +56,8 @@ const VALUE_FLAGS = new Set([
   "--issue",
   "--expect-digest",
   "--expect-content-digest",
+  "--expect-head",
+  "--pr",
   "--reviewed-head",
   "--commit",
   "--title",
@@ -120,6 +122,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   agent: ["--client", "--mcp", "--toolset", "--offline", "--write", "--force"],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
+  adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
   revise: ["--reviewed-head", "--no-provision"],
   status: [],
   verify: ["--commit", "--with", "--keep"],
@@ -377,6 +380,18 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           expectDigest: str(p, "--expect-digest"),
           provision: !p.flags.has("--no-provision"),
           ...(p.flags.has("--reopen") ? { reopen: true } : {}),
+        }),
+      );
+    case "adopt":
+      return unwrap(
+        services.adopt({
+          id: needOne(p, "ticket id"),
+          issue: p.flags.has("--issue") ? intArg(str(p, "--issue"), "--issue") : undefined,
+          expectDigest: str(p, "--expect-digest"),
+          pr: intArg(required(p, "--pr"), "--pr"),
+          expectHead: required(p, "--expect-head"),
+          provision: !p.flags.has("--no-provision"),
+          execute,
         }),
       );
     case "revise":

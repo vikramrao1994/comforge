@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "New `adopt <TICKET> --issue N --pr P --expect-head SHA`: an existing same-repository pull request joins the lifecycle in place (no GitHub write); earlier commits stay ungoverned; deliver updates that pull request; cleanup never deletes its branch.",
+  "breaking": null,
+  "covers": []
+}
