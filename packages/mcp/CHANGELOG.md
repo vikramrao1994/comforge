@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3
+
+- Depends on @comforge/cli 0.13.1, whose comforge consumer can read back and verify @comforge/validation; one CLI version per consumer install.
+
 ## 0.9.2
 
 - Depends on @comforge/cli 0.13.0 (comforge hygiene and comforge architecture over the optional @comforge/validation); one CLI version per consumer install.
