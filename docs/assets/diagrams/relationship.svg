@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="t d"><title id="t">How Comforge fits around your coding agent</title><desc id="d">The coding agent you already use (Claude Code, Codex, other MCP clients, or an agent that runs shell commands) reaches Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give it five capabilities: find past decisions in committed documents, enforce architecture rules in CI, adopt existing issues and pull requests, govern GitHub writes (a dry run until --execute), and verify evidence at exact commits. They act on your repository: committed docs, policy files, Git, and GitHub issues and pull requests. People review and merge; Comforge has no model and never merges, approves or deploys.</desc>
+<style>
+.bg{fill:#ffffff;stroke:#d0d7de}.box{stroke-width:1.2}.plain{fill:#f6f8fa;stroke:#d0d7de}.accent{fill:#0b7285;stroke:#0b7285}
+.outer{fill:none;stroke:#8c959f;stroke-dasharray:4 4}.people{fill:#fff8e6;stroke:#d4a72c}
+.t-title{fill:#0f1720;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.t-accent{fill:#ffffff;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.t-sub{fill:#4b5563;font:11.5px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.label{fill:#4b5563;font:600 11px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;letter-spacing:.04em}.edge{stroke:#6e7781;stroke-width:1.4;fill:none}.dashed{stroke-dasharray:5 4}.head{fill:#6e7781}
+.t-on{fill:#e6fcff;font:11.5px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.plain{fill:#161b22;stroke:#30363d}.accent{fill:#3bc9db;stroke:#3bc9db}.outer{stroke:#6e7681}.people{fill:#2b2111;stroke:#9e6a03}
+.t-title{fill:#e6edf3}.t-accent{fill:#0d1117}.t-sub{fill:#9aa4b2}.label{fill:#9aa4b2}.edge{stroke:#8b949e}.head{fill:#8b949e}.t-on{fill:#0d1117}}
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="head"/></marker></defs>
+<rect class="bg" x="0.5" y="0.5" width="759" height="379" rx="10"/>
+<rect x="24" y="24" width="712" height="46" rx="8" class="box people"/>
+<text x="380" y="41.5" text-anchor="middle" class="t-title">The coding agent you already use</text>
+<text x="380" y="57.5" text-anchor="middle" class="t-sub">Claude Code · Codex · other MCP clients · agents that run shell commands</text>
+<path d="M380 70 L380 96" class="edge" marker-end="url(#arrow)"/>
+<rect x="24" y="98" width="712" height="166" rx="10" class="box outer"/>
+<text x="40" y="120" class="label">COMFORGE · USE ANY PART</text>
+<rect x="40" y="132" width="160" height="46" rx="8" class="box accent"/>
+<text x="120" y="149.5" text-anchor="middle" class="t-accent">CLI</text>
+<text x="120" y="165.5" text-anchor="middle" class="t-on">comforge</text>
+<rect x="212" y="132" width="160" height="46" rx="8" class="box accent"/>
+<text x="292" y="149.5" text-anchor="middle" class="t-accent">MCP over stdio</text>
+<text x="292" y="165.5" text-anchor="middle" class="t-on">comforge-mcp</text>
+<rect x="384" y="132" width="160" height="46" rx="8" class="box accent"/>
+<text x="464" y="149.5" text-anchor="middle" class="t-accent">Remote MCP</text>
+<text x="464" y="165.5" text-anchor="middle" class="t-on">HTTP, behind your auth</text>
+<rect x="556" y="132" width="160" height="46" rx="8" class="box accent"/>
+<text x="636" y="149.5" text-anchor="middle" class="t-accent">TypeScript SDK</text>
+<text x="636" y="165.5" text-anchor="middle" class="t-on">in your own server</text>
+<rect x="40" y="196" width="129" height="52" rx="8" class="box plain"/>
+<text x="104.5" y="216.5" text-anchor="middle" class="t-title">Find decisions</text>
+<text x="104.5" y="232.5" text-anchor="middle" class="t-sub">committed, cited</text>
+<rect x="177" y="196" width="129" height="52" rx="8" class="box plain"/>
+<text x="241.5" y="216.5" text-anchor="middle" class="t-title">Enforce rules</text>
+<text x="241.5" y="232.5" text-anchor="middle" class="t-sub">architecture in CI</text>
+<rect x="314" y="196" width="129" height="52" rx="8" class="box plain"/>
+<text x="378.5" y="216.5" text-anchor="middle" class="t-title">Adopt work</text>
+<text x="378.5" y="232.5" text-anchor="middle" class="t-sub">issues and PRs</text>
+<rect x="451" y="196" width="129" height="52" rx="8" class="box plain"/>
+<text x="515.5" y="216.5" text-anchor="middle" class="t-title">Govern writes</text>
+<text x="515.5" y="232.5" text-anchor="middle" class="t-sub">dry run first</text>
+<rect x="588" y="196" width="129" height="52" rx="8" class="box plain"/>
+<text x="652.5" y="216.5" text-anchor="middle" class="t-title">Verify evidence</text>
+<text x="652.5" y="232.5" text-anchor="middle" class="t-sub">exact commits</text>
+<path d="M380 264 L380 290" class="edge" marker-end="url(#arrow)"/>
+<rect x="24" y="292" width="712" height="46" rx="8" class="box outer"/>
+<text x="380" y="309.5" text-anchor="middle" class="t-title">Your repository</text>
+<text x="380" y="325.5" text-anchor="middle" class="t-sub">committed docs and decisions · policy files · Git · GitHub issues and pull requests</text>
+<text x="24" y="364" class="t-sub">People review and merge. Comforge has no model and never merges, approves or deploys.</text>
+</svg>

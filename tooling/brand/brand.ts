@@ -91,8 +91,8 @@ function social() {
 <rect x="0" y="0" width="1280" height="6" fill="${s.accent}"/>
 <g transform="translate(120 150) scale(${scale})">${mark(0, 0, s)}${wordmark(56, 0, s.ink)}</g>
 <text x="120" y="370" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Build with agents. Govern with code.</text>
-<text x="120" y="440" fill="${s.muted}" font-family="${SANS}" font-size="28">Isolated tasks · exact-commit validation · governed pull requests · recoverable writes</text>
-<text x="120" y="560" fill="${s.accent}" font-family="${MONO}" font-size="26">npm install @comforge/cli @comforge/mcp</text>
+<text x="120" y="440" fill="${s.muted}" font-family="${SANS}" font-size="28">Decisions your agent can cite · architecture rules · governed pull requests</text>
+<text x="120" y="560" fill="${s.accent}" font-family="${MONO}" font-size="26">npm install --save-dev @comforge/cli @comforge/knowledge</text>
 </svg>
 `;
 }

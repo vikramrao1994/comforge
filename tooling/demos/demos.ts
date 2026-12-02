@@ -20,7 +20,8 @@ const TEXT_DIR = path.join(REPO, "docs/demos");
 const SVG_DIR = path.join(REPO, "docs/assets/demos");
 
 type Step = { comment: string } | { run: string; hidden?: true; fault?: string[]; exit?: number };
-type Demo = { name: string; title: string; intro: string; recipe: string; steps: Step[] };
+/** `setup` is the page (relative to docs/) whose steps the hidden setup follows. */
+type Demo = { name: string; title: string; intro: string; setup: string; steps: Step[] };
 
 /** recipe 1's configuration block: the same trusted configuration every demo starts from. */
 const configure = () =>
@@ -36,6 +37,121 @@ const result = (ticket: string, checkout: string) => `cat > result.json <<EOF
   "limitations": [], "nextSteps": [] }
 EOF`;
 
+/** Two committed decision records and a trial report: the history the knowledge demos search. */
+const DECISIONS = [
+  "mkdir -p docs/decisions docs/reports",
+  `cat > docs/decisions/0004-price-cache.md <<'EOF'
+# 0004 — Cache supplier prices for five minutes
+
+Status: accepted
+
+## Decision
+
+Widget prices are cached for five minutes, per supplier.
+
+## Rejected alternatives
+
+- **A one-hour cache.** Supplier prices change several times an hour; in the March trial a
+  one-hour cache showed stale prices at checkout.
+- **No cache.** The supplier API's rate limit (600 requests a minute) was hit at peak.
+EOF`,
+  `cat > docs/reports/2026-03-price-trial.md <<'EOF'
+# Price cache trial, March 2026
+
+## Result
+
+With a one-hour cache, 4% of checkouts showed a price that had changed upstream. With five
+minutes, none did, and supplier calls fell by 92%.
+EOF`,
+  `git add docs && git commit -qm "docs: price cache decision and trial" && git push -q origin main`,
+].join("\n");
+
+/** Display filter for knowledge search: rank, document, section and snippet. */
+const HITS = `--json | jq -r '.results[] | "\\(.rank). \\(.document.path) › \\(.sections[0].heading) [\\(.document.gitState)]\\n   \\(.sections[0].snippet)"'`;
+
+/**
+ * The SDK program the hybrid demo runs. The embedder is a stand-in that hashes words, so it needs
+ * no provider or credential; recipe 12 shows a real provider adapter.
+ */
+const HYBRID_EMBEDDER = `cat > "$WORK/embedder.mjs" <<'EOF'
+const DIMENSIONS = 1536;
+export const embedder = (name) => name === "down"
+  ? { model: "down", dimensions: DIMENSIONS, async embed() { throw new Error("provider unavailable"); } }
+  : { model: "hash-stand-in", dimensions: DIMENSIONS, async embed(inputs) {
+      return inputs.map((text) => {
+        const v = new Float32Array(DIMENSIONS);
+        for (const w of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) {
+          let h = 2166136261;
+          for (const c of w) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+          v[h % DIMENSIONS] += 1;
+        }
+        return v;
+      });
+    } };
+EOF`;
+const HYBRID_PROGRAM = `cat > "$WORK/search.mjs" <<'EOF'
+import { createKnowledgeService, DEFAULT_POLICY } from "@comforge/knowledge";
+import { runtimeSqlite } from "@comforge/knowledge/runtime";
+import { embedder } from "./embedder.mjs"; // your provider adapter goes here
+
+const service = createKnowledgeService({
+  startDir: process.cwd(), sqlite: await runtimeSqlite(), policy: DEFAULT_POLICY,
+  embedder: embedder(process.env.PROVIDER),
+  indexFile: \`\${process.env.ROOT}/index.sqlite\`, vectorFile: \`\${process.env.ROOT}/vectors.sqlite\`,
+});
+if (process.env.PROVIDER !== "down") await service.embed({ budgetUsd: 0.01 });
+const answer = await service.searchHybrid({ query: process.argv[2] });
+console.log(\`mode: \${service.lastSearchMode()}\`);
+for (const r of answer.results) console.log(\`\${r.rank}. \${r.document.path} › \${r.sections[0]?.heading}\`);
+service.close();
+EOF`;
+
+/** A three-layer TypeScript project and its architecture policy. */
+const LAYERS = [
+  "mkdir -p src/ui src/api src/storage",
+  `cat > tsconfig.json <<'EOF'
+{ "compilerOptions": { "module": "nodenext", "target": "es2022", "strict": true }, "include": ["src"] }
+EOF`,
+  `cat > src/storage/db.ts <<'EOF'
+export const query = (sql: string): string[] => [sql];
+EOF`,
+  `cat > src/api/prices.ts <<'EOF'
+import { query } from "../storage/db.ts";
+export const prices = () => query("select price from widgets");
+EOF`,
+  `cat > src/ui/table.ts <<'EOF'
+import { prices } from "../api/prices.ts";
+export const render = () => prices().join("\\n");
+EOF`,
+  `git add -A && git commit -qm "feat: price table" && git push -q origin main`,
+].join("\n");
+
+const ARCHITECTURE_POLICY = `cat > comforge.architecture.json <<'EOF'
+{
+  "schema": "comforge-architecture-policy/v1",
+  "files": { "ignoreDirectories": ["node_modules", ".git"] },
+  "analyzers": { "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" } },
+  "domains": [
+    { "id": "ui", "root": "src/ui", "description": "Rendering only.", "mayImport": ["api"] },
+    { "id": "api", "root": "src/api", "description": "The only caller of storage.", "mayImport": ["storage"] },
+    { "id": "storage", "root": "src/storage", "description": "Owns the database." }
+  ],
+  "rules": [
+    { "id": "layers", "type": "domain-dependencies", "severity": "error", "remediation": "Call storage through src/api." },
+    { "id": "cycles", "type": "cycles", "severity": "error" }
+  ]
+}
+EOF`;
+
+/** recipe 13's configuration: recipe 1's, with a report directory. */
+const configureEvidence = () =>
+  parseRecipe(
+    "13",
+    readFileSync(path.join(RECIPES_DIR, "13-evidence-report.md"), "utf8"),
+  ).blocks[0]?.code.split("printf 'Add a widget command")[0] as string;
+
+const API = `api() { curl -s -X POST -H "Authorization: token $ACME_TOKEN" -H "Content-Type: application/json" "$COMFORGE_API_ORIGIN/repos/acme/widgets/$1" -d "$2"; }`;
+
 /** Display filters, written into the shown command so the reader sees exactly what ran. */
 const NO_STAGES = "| grep -v '^  stages:'";
 const PRS = `comforge prs --json | jq -r '.pullRequests[] | "#\\(.number)  \\(.headRef)  \\(.title.text)"'`;
@@ -45,7 +161,7 @@ export const DEMOS: Demo[] = [
     name: "first-workflow",
     title: "First governed workflow",
     intro: "One ticket from a published specification to a pull request with a completion record.",
-    recipe: "01-first-governed-initiative.md",
+    setup: "recipes/01-first-governed-initiative.md",
     steps: [
       { run: configure(), hidden: true },
       { run: "printf 'Add a widget command.\\n' > spec.md", hidden: true },
@@ -75,7 +191,7 @@ export const DEMOS: Demo[] = [
     title: "Parallel agent development",
     intro:
       "Two agents work on two tickets at once, each in its own checkout, with no shared working tree.",
-    recipe: "03-parallel-initiatives.md",
+    setup: "recipes/03-parallel-initiatives.md",
     steps: [
       { run: configure(), hidden: true },
       {
@@ -122,7 +238,7 @@ export const DEMOS: Demo[] = [
     title: "Interrupted-agent recovery",
     intro:
       "A delivery is cut off after GitHub applied a write but before its answer arrived. A second agent reconciles from the recorded state and finishes, without a duplicate pull request.",
-    recipe: "04-interrupted-handover-and-recovery.md",
+    setup: "recipes/04-interrupted-handover-and-recovery.md",
     steps: [
       { run: configure(), hidden: true },
       {
@@ -155,6 +271,159 @@ export const DEMOS: Demo[] = [
       },
       { comment: "Still exactly one pull request" },
       { run: PRS },
+    ],
+  },
+  {
+    name: "decision-search",
+    title: "Find a past decision",
+    intro:
+      "An agent asks why prices are not cached for an hour. The answer is a committed decision record and the trial behind it, with the section to cite.",
+    setup: "recipes/12-knowledge-retrieval.md",
+    steps: [
+      { run: DECISIONS, hidden: true },
+      { comment: "Search committed decisions and reports (lexical, offline, no configuration)" },
+      { run: `comforge knowledge search "why not cache prices for an hour" ${HITS}` },
+      { comment: "Read only the section worth citing" },
+      {
+        run: `comforge knowledge get --path docs/decisions/0004-price-cache.md --section "Rejected alternatives" --json | jq -r '.sections[0].content'`,
+      },
+    ],
+  },
+  {
+    name: "hybrid-sdk",
+    title: "Hybrid retrieval through the SDK",
+    intro:
+      "A host program injects an embedder, so search fuses semantic and lexical ranking. When the provider fails, the answer is the exact lexical one. The stock CLI and MCP server are lexical only.",
+    setup: "recipes/12-knowledge-retrieval.md",
+    steps: [
+      { run: DECISIONS, hidden: true },
+      { run: HYBRID_EMBEDDER, hidden: true },
+      { run: HYBRID_PROGRAM, hidden: true },
+      { comment: "The host program: an injected embedder, then searchHybrid" },
+      { run: `sed -n '5,13p' "$WORK/search.mjs"` },
+      { comment: "With the embedder (here a word-hashing stand-in, not a semantic model)" },
+      { run: `node "$WORK/search.mjs" "stale prices at checkout"` },
+      { comment: "The provider is down: the same query falls back to the lexical ranking" },
+      { run: `PROVIDER=down node "$WORK/search.mjs" "stale prices at checkout"` },
+      { comment: "The same ranking from the stock CLI, which is lexical only" },
+      {
+        run: `comforge knowledge search "stale prices at checkout" --json | jq -r '.results[] | "\\(.rank). \\(.document.path) › \\(.sections[0].heading)"'`,
+      },
+    ],
+  },
+  {
+    name: "architecture-check",
+    title: "An architecture rule catches a shortcut",
+    intro:
+      "The policy says the UI reaches storage only through the API layer. An edit that imports storage directly fails the check with the rule's own fix, and passes once it goes through the API.",
+    setup: "concepts/repository-policy.md",
+    steps: [
+      { run: LAYERS, hidden: true },
+      { run: ARCHITECTURE_POLICY, hidden: true },
+      {
+        run: "git add -A && git commit -qm 'chore: architecture policy' && git push -q origin main",
+        hidden: true,
+      },
+      { comment: "The whole repository satisfies the policy" },
+      { run: "comforge architecture validate" },
+      { comment: "An agent takes a shortcut: the UI queries storage directly" },
+      {
+        run: `printf 'import { query } from "../storage/db.ts";\\nexport const render = () => query("select price from widgets").join("\\\\n");\\n' > src/ui/table.ts && git add src/ui/table.ts`,
+      },
+      { run: "comforge architecture check", exit: 1 },
+      { comment: "The agent applies the rule's fix and goes through the API layer" },
+      {
+        run: `printf 'import { prices } from "../api/prices.ts";\\nexport const render = () => ["price", ...prices()].join("\\\\n");\\n' > src/ui/table.ts && git add src/ui/table.ts`,
+      },
+      { run: "comforge architecture check" },
+    ],
+  },
+  {
+    name: "adopt-existing-work",
+    title: "Adopt an existing issue and pull request",
+    intro:
+      "An issue and a pull request were written by hand before Comforge was installed. Both join the lifecycle in place, and delivery updates the same pull request.",
+    setup: "recipes/18-brownfield-adoption.md",
+    steps: [
+      { run: configure(), hidden: true },
+      {
+        run: [
+          `node -e 'const f="comforge.config.json"; const c=JSON.parse(require("fs").readFileSync(f)); c.security.capabilities.push("issues:update"); require("fs").writeFileSync(f, JSON.stringify(c, null, 2) + "\\n")'`,
+          'git commit -qam "chore: allow adopting hand-written issues" && git push -q origin main',
+          API,
+          `api issues '{"title": "Add a gadget command", "body": "make gadget prints gadget."}' > /dev/null`,
+          "git checkout -qb feat/gadget && printf 'gadget:\\n\\t@echo gadget\\n' >> Makefile",
+          'git commit -qam "feat: gadget command" && git push -q origin feat/gadget && git checkout -q main',
+          `api pulls '{"title": "Gadget command", "head": "feat/gadget", "base": "main", "body": "Adds make gadget."}' > /dev/null`,
+        ].join("\n"),
+        hidden: true,
+      },
+      { comment: "Hand-written issue #100 and pull request #101 already exist" },
+      { run: PRS },
+      { comment: "Adopt the issue as the specification (the dry run prints the content digest)" },
+      {
+        run: `comforge spec adopt ACME-401 --issue 100 --json | jq -r '.adoption | "title kept: \\(.titleKept)\\ndigest: \\(.originalContentDigest)"'`,
+      },
+      {
+        run: `comforge spec adopt ACME-401 --issue 100 --expect-content-digest "$(comforge spec adopt ACME-401 --issue 100 --json | jq -r .adoption.originalContentDigest)" --execute --json | jq '{executed, issueNumber}'`,
+      },
+      { comment: "Adopt the open pull request at its exact head" },
+      {
+        run: `comforge adopt ACME-401 --issue 100 --pr 101 --expect-head "$(git rev-parse origin/feat/gadget)" --execute | grep -E '^  (initiative|branch|executed):'`,
+      },
+      { run: "comforge verify ACME-401 --json | jq -r .status" },
+      { run: result("ACME-401", "../widgets-agents/acme-401"), hidden: true },
+      { comment: "Delivery updates the same pull request" },
+      {
+        run: `comforge deliver ACME-401 --title "Gadget command" --result result.json --execute ${NO_STAGES}`,
+      },
+      { run: PRS },
+    ],
+  },
+  {
+    name: "evidence-history",
+    title: "Verify and find historical evidence",
+    intro:
+      "Weeks later, a new session resumes a delivered ticket, checks its committed report against its evidence manifest, catches an after-the-fact edit, and finds the report by search.",
+    setup: "recipes/13-evidence-report.md",
+    steps: [
+      { run: configureEvidence(), hidden: true },
+      {
+        run: [
+          "printf 'Add a widget command.\\n' > spec.md",
+          'comforge spec publish ACME-301 --title "ACME-301 — widget command" --body-file spec.md --execute --json > /dev/null',
+          "comforge start ACME-301 --issue 100 --json > /dev/null",
+          "( cd ../widgets-agents/acme-301 && printf 'widget:\\n\\t@echo widget\\n' >> Makefile && git commit -qam $'feat: widget command\\n\\nTicket: ACME-301' )",
+          "comforge verify ACME-301 --json > /dev/null",
+          "comforge report observe ACME-301 --json > /dev/null",
+          'comforge report generate ACME-301 --type implementation --title "Widget command" --json > /dev/null',
+          `node -e 'const fs=require("fs"); const f=process.argv[1]; const t=["make widget prints widget.","Tested only by the Makefile target."]; let i=0; fs.writeFileSync(f, fs.readFileSync(f,"utf8").replace(/^> Not written yet\\..*$/gm, () => t[i++]))' ../widgets-agents/acme-301/docs/comforge/ACME-301-report.md`,
+          "comforge report manifest ACME-301 --type implementation --json > /dev/null",
+          "( cd ../widgets-agents/acme-301 && git add docs && git commit -qm $'docs: ACME-301 report\\n\\nTicket: ACME-301' )",
+          "comforge verify ACME-301 --json > /dev/null",
+          result("ACME-301", "../widgets-agents/acme-301"),
+          'comforge deliver ACME-301 --title "Widget command" --result result.json --execute --json > /dev/null',
+        ].join("\n"),
+        hidden: true,
+      },
+      { comment: "Resume: what was done, at which commit, and what comes next" },
+      {
+        run: "comforge context --initiative ACME-301 --json | jq -c '{stage, validated: .validation.status, pullRequest: .publication.prNumber, completion: .completion.outcome, allOfHead: (.validation.ofHead and .publication.ofHead and .completion.ofHead), next: .next.action}'",
+      },
+      { comment: "The committed report still matches its evidence manifest" },
+      { run: "comforge report verify ACME-301 --type implementation --json | jq '{verified}'" },
+      { comment: "Someone embellishes the report after delivery" },
+      {
+        run: "( cd ../widgets-agents/acme-301 && sed -i.bak 's/Tested only by the Makefile target./Fully tested./' docs/comforge/ACME-301-report.md && rm docs/comforge/ACME-301-report.md.bak && git commit -qam $'docs: embellish\\n\\nTicket: ACME-301' )",
+      },
+      {
+        run: "comforge report verify ACME-301 --type implementation --json | jq '{verified, problems: [.problems[].problem]}'",
+        exit: 1,
+      },
+      { comment: "And the report is findable as committed history" },
+      {
+        run: `( cd ../widgets-agents/acme-301 && comforge knowledge search "ACME-301 widget" --json | jq -r '.results[0] | "\\(.document.path) [\\(.document.gitState)]"' )`,
+      },
     ],
   },
 ];
@@ -231,7 +500,7 @@ ${demo.intro}
 ${harnessVersions()} against a **local synthetic GitHub** (127.0.0.1, repository \`acme/widgets\`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
-[the recipe](../recipes/${demo.recipe}). Normalized: the temporary directory is shown as \`~\`,
+[this page](../${demo.setup}). Normalized: the temporary directory is shown as \`~\`,
 timestamps as \`<time>\` and durations as \`<ms>\`. Commands run with \`set -o pipefail\`, so a display filter
 (\`grep\`, \`jq\`) never hides an exit status. CI re-records it and fails on any difference (\`bun run validate demos\`).
 

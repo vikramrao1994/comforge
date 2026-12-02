@@ -9,14 +9,12 @@
 
 # @comforge/ledger
 
-Durable, recoverable operation storage: a write-ahead ledger that keeps one record per operation identity, replaced only as its next version under a compare-and-swap. It makes an external side effect safe to retry across restarts and concurrent processes, with memory, file and SQLite adapters and no dependencies.
+A small write-ahead ledger that makes an external side effect safe to retry. It records each operation before the side effect and replaces the record only through compare-and-swap, so after a crash or a concurrent process the outcome can be reconciled instead of guessed. It is not exactly-once. Memory, file and SQLite adapters; no dependencies.
 
 [![npm](https://img.shields.io/npm/v/@comforge/ledger?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/ledger)
-[![CI](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/@comforge/ledger?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
-[![Node](https://img.shields.io/node/v/@comforge/ledger?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
-**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to make any external side effect safe to retry. Recovery is reconciliation, not exactly-once delivery. [Persistence and reconciliation](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/persistence-and-reconciliation.md)
+Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to make any external side effect safe to retry. Recovery is reconciliation, not exactly-once delivery. [Persistence and reconciliation](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/persistence-and-reconciliation.md)
 
 ## Install
 

@@ -21,7 +21,7 @@ repository and checked in CI, so none of them can drift from its source.
 | `docs/assets/brand/comforge-logo-{light,dark}.svg`, `comforge-mark.svg`, `social-preview.svg` | `tooling/brand/brand.ts` | `bun run brand` | `bun run validate brand` |
 | `docs/assets/brand/social-preview.png` (1280×640) | rasterized from `social-preview.svg` | `bun tooling/brand/social.ts` (needs agent-browser) | presence only |
 | `docs/assets/diagrams/*.svg` | `tooling/brand/diagrams.ts` | `bun run brand` | `bun run validate brand` |
-| `docs/assets/charts/*.svg` | `tooling/benchmarks/charts.ts`, from `evidence/benchmarks/*.json` | `bun run benchmarks:summary` | `bun run validate benchmarks` |
+| `docs/assets/charts/*.svg` | `tooling/benchmarks/charts.ts`, from `evidence/benchmarks/*.json` and `evidence/case-study/*.json` | `bun run benchmarks:summary` | `bun run validate benchmarks` |
 | `docs/demos/*.md`, `docs/assets/demos/*.svg` | `tooling/demos/demos.ts`, by running each scenario | `bun run demos` | `bun run validate demos` (re-records) |
 | output shown in the root README | copied from a demo transcript | — | `bun run validate excerpts` |
 
@@ -33,6 +33,7 @@ Rules for new assets:
 - **Accessible.** Every SVG has a `<title>` and a `<desc>` that states its content in words;
   Markdown images have alt text; every demo has a text transcript.
 - **Small.** SVG over raster; the only raster image is the social preview GitHub requires.
+  Budget: 10 KB per diagram, chart or demo SVG.
 - **Honest.** A demo shows recorded output only, names its synthetic GitHub and lists every
   normalized value. A chart reads every number from evidence and names its unit, versions and
   kind of comparison.
@@ -49,10 +50,11 @@ release, and published releases are never rewritten.
 
 Repository settings are changed by the owner, not by a pull request. Prepared values:
 
-- **About:** Governed lifecycle for coding agents: isolated checkouts, exact-commit validation,
-  recoverable GitHub writes and verifiable pull requests. CLI and MCP.
+- **About:** Your coding agent, with your repository's decisions, your architecture rules and a
+  governed path to a pull request. CLI, MCP server and TypeScript SDK.
 - **Website:** `https://github.com/vikramrao1994/comforge/tree/main/docs`
 - **Topics:** `ai-agents`, `coding-agents`, `mcp`, `model-context-protocol`, `github`,
   `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`
-- **Social preview:** upload `docs/assets/brand/social-preview.png` (Settings → General →
-  Social preview).
+- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 49 KB;
+  Settings → General → Social preview). Regenerate it from `social-preview.svg` with
+  `bun tooling/brand/social.ts` if the tagline changes.

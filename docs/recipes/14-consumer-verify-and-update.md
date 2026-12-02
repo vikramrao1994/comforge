@@ -6,19 +6,20 @@ A repository that installs Comforge from npm proves what it installed: each pack
 recorded version and files, resolved by the lockfile with the recorded integrity, and published
 with provenance (or covered by a named exception for that exact version). A new version is read
 back against its public Git release **by the CLI you already verified** before it is installed,
-so a release never verifies itself. `@comforge/cli` 0.11.0 (published).
+so a release never verifies itself. `@comforge/cli` 0.14.1 (published).
 
 **Prerequisites**
-- A project that installs `@comforge/cli` (and, if you use them, `@comforge/mcp` and
-  `@comforge/knowledge`) at exact versions, with `bun.lock` or `package-lock.json`.
+- A project that installs `@comforge/cli` (and, if you use them, `@comforge/mcp`,
+  `@comforge/knowledge` and `@comforge/validation`) at exact versions, with `bun.lock` or `package-lock.json`.
 - `comforge consumer verify` is offline. `readback` and `update` read the npm registry and
   `github.com` anonymously (no credential); they are shown in section 4 with captured output.
 
 **How this page is tested.** CI runs sections 1–3 offline in a throwaway directory. The project
-there is the published install this repository already uses (`harness/`: `@comforge/cli` 0.11.0,
-`@comforge/mcp` 0.9.0, `@comforge/knowledge` 0.1.0 and their dependencies), and its lock record
+there is the published install this repository already uses (`harness/`: `@comforge/cli` 0.14.1,
+`@comforge/mcp` 0.9.5, `@comforge/knowledge` 0.1.0, `@comforge/validation` 0.2.0 and their
+dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
-`comforge consumer readback --write` for each of the six packages on 2026-11-29. Section 4 is not
+`comforge consumer readback --write` for each of the seven packages (last on 2026-12-02). Section 4 is not
 executed in CI because it needs the network.
 
 ## 1. The policy and the lock record
@@ -36,7 +37,8 @@ version you accepted without provenance ([this page's copy](fixtures/comforge.co
   "packages": {
     "@comforge/cli": { "direct": true }, "@comforge/mcp": { "direct": true },
     "@comforge/knowledge": { "direct": true }, "@comforge/core": { "direct": false },
-    "@comforge/github": { "direct": false }, "@comforge/ledger": { "direct": false }
+    "@comforge/github": { "direct": false }, "@comforge/ledger": { "direct": false },
+    "@comforge/validation": { "direct": true }
   },
   "provenanceExceptions": [
     { "package": "@comforge/knowledge", "version": "0.1.0", "reason": "first release, published by hand without provenance" },
@@ -89,7 +91,7 @@ either package must have provenance, or a new, deliberate exception.
 ## 4. Read back and update (network; captured output)
 
 Not executed in CI. Captured on 2026-11-29 in a scratch project like the one above, with the
-published `@comforge/cli` 0.9.0 as the verifier.
+`@comforge/cli` 0.9.0, the release installed then, as the verifier.
 
 `readback` fetches the registry tarball, checks its integrity, compares it file by file with an
 anonymous checkout of the release tag, and checks its SLSA provenance:

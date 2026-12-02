@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "none",
+  "summary": "README: a plain-language introduction that separates lexical search from hybrid ranking with an injected embedder; no API change.",
+  "breaking": null,
+  "covers": []
+}

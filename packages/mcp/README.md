@@ -9,14 +9,12 @@
 
 # @comforge/mcp
 
-Agent integration for the governed lifecycle: the `comforge-mcp` server exposes it over the [Model Context Protocol](https://modelcontextprotocol.io) on stdio or Streamable HTTP. It calls the lifecycle services of `@comforge/cli` in process, so governance, state and authorization are never duplicated, and it never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
+The `comforge-mcp` server: Comforge's tools over the Model Context Protocol, on stdio or Streamable HTTP. Registration is verified with Claude Code and Codex; other clients are untested beyond the protocol tests CI runs with the MCP SDK's own client. It calls the lifecycle in `@comforge/cli` in process, so authorization and state are exactly what they are on the command line. It never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
 
 [![npm](https://img.shields.io/npm/v/@comforge/mcp?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/mcp)
-[![CI](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/@comforge/mcp?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
-[![Node](https://img.shields.io/node/v/@comforge/mcp?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
 
-**Part of [Comforge](https://github.com/vikramrao1994/comforge), the engineering control plane for AI coding agents.** Install it next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), which it calls in process. For code navigation an agent should keep using its own search and reads: the server says so in its initialization instructions. [MCP quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-mcp.md) · [recipe: agent setup](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/15-agent-setup-and-compact-reads.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
+Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Install it next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), which it calls in process. For code navigation an agent should keep using its own search and reads: the server says so in its initialization instructions. [MCP quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-mcp.md) · [recipe: agent setup](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/15-agent-setup-and-compact-reads.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
 
 ## Install
 
@@ -91,7 +89,7 @@ Credentials stay server-owned and are never returned. Writes are authorized by t
 
 - Node.js 22.18 or later, or Bun 1.4 or later; Git on `PATH`.
 - macOS and Linux (the same platforms as `@comforge/cli`).
-- Any MCP client that supports stdio or Streamable HTTP; integration notes exist for several agents (see Documentation).
+- Clients that speak MCP over stdio or Streamable HTTP. Registration is verified with Claude Code 2.1.276 and Codex CLI 0.144.6; Cursor and others are untested (see Documentation).
 
 Details: [compatibility](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md).
 

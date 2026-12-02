@@ -1,6 +1,6 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.9.0). The generated [tool inventory](inventory/mcp-tools.md)
+Status: published (`@comforge/mcp` 0.9.5). The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The
 [security model](#security-model) is below.
 
@@ -93,7 +93,7 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
 
-Every runtime export: [API inventory](inventory/api.md#comforgemcp-095).
+Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
 
 ## Security model
 

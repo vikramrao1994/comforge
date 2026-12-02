@@ -1,5 +1,7 @@
 # Architecture
 
+![Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services, built on five libraries: core, github, ledger, and the optional knowledge and validation packages; they act on Git, GitHub, local state, committed documents and source](../assets/diagrams/architecture.svg)
+
 ## Packages
 
 | Package | Role | Depends on | Status |
@@ -8,9 +10,9 @@
 | `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.7.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
 | `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.0 |
-| `@comforge/validation` | Optional. Repository hygiene and architecture policy engines over a language-independent dependency graph; TypeScript and Rust analyzers as optional peers | none | not yet published |
-| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, optional) | published 0.11.0 |
-| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.9.0 |
+| `@comforge/validation` | Optional. Repository hygiene and architecture policy engines over a language-independent dependency graph; TypeScript and Rust analyzers as optional peers | none | published 0.2.0 |
+| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge and validation, optional) | published 0.14.1 |
+| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.9.5 |
 
 ### Package dependencies
 

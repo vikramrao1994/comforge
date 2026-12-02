@@ -3,7 +3,7 @@
 <!-- recipe: {"world": "repository"} -->
 
 How a Comforge package version is planned, rehearsed, authorized and published. **Most of this
-is this repository's own tooling**, not a public API of the six packages:
+is this repository's own tooling**, not a public API of the seven packages:
 
 | Piece | Kind |
 |---|---|

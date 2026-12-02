@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pin @comforge/cli 0.14.2 and require the optional @comforge/knowledge 0.1.1 peer; documentation-only patch releases, versioned with the CLI.",
+  "breaking": null,
+  "covers": []
+}

@@ -2,7 +2,7 @@
 
 > `comforge-mcp`: the governed agent lifecycle of @comforge/cli as an MCP server. Discover with comforge_capabilities; every result is summary-first. Never merges, deploys, approves, requests reviews, closes issues or runs an arbitrary command.
 
-Version 0.9.0.
+Version 0.9.5.
 
 Requirements: Node >= 22.18 or Bun >= 1.4; git; a repository with a committed comforge.config.json on its base branch.
 

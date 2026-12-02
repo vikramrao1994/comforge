@@ -29,6 +29,8 @@ six tasks: A vanilla, B passive MCP, and C guided, which is MCP plus skills and 
 - **Stopped campaigns:** two earlier attempts stopped on harness defects (2 and 11 starts, none
   accepted) and are reported alongside it.
 
+![Bar chart of the guided campaign as an index of vanilla: input-equivalent tokens 11.56M, 10.56M and 7.46M; cache-neutral cost $24.22, $22.14 and $15.88; elapsed time 17.63, 15.67 and 12.75 minutes for vanilla, passive and guided](../assets/charts/guided.svg)
+
 The source repository is private, so nobody can reproduce these results independently. The
 harness and a public fixture can be run offline ([recipe 16](../recipes/16-benchmark-fixture.md)).
 
@@ -56,7 +58,8 @@ was quoted during planning. No committed evidence for it could be found, so it i
 
 The reference consumer is a private application repository that adopted the packages. Its corpus
 and code are private, so these numbers cannot be reproduced from this repository and are not
-measurements of an agent.
+measurements of an agent. The [case study](../case-studies/reference-consumer.md) tells the story
+and separates gross removals from net change.
 
 | Result | Value | Unit and scope |
 |---|---|---|

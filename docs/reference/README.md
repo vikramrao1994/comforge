@@ -5,7 +5,7 @@
 | [CLI](cli.md) | every `comforge` command and flag, with what it writes |
 | [MCP](mcp.md) | transports, launch flags, profiles, tools, result envelopes |
 | [Configuration](configuration.md) | every section of `comforge.config.json` |
-| [Programmatic API](api.md) | the main entry points of the six packages |
+| [Programmatic API](api.md) | the main entry points of the seven packages |
 | [Errors and exit codes](errors.md) | every CLI and MCP error code, cause and fix |
 | [Choosing an interface and a tool](tool-selection.md) | CLI vs MCP vs embedded; which tool for which step; rules for agents |
 | [Compatibility](compatibility.md) | runtimes, platforms, package versions and formats |

@@ -10,24 +10,24 @@
 <text x="24" y="50" class="sub">Tokens an agent reads for the same information (equivalent content). Lower is smaller.</text>
 <text x="24" y="74" class="group">List pull requests</text>
 <text x="198" y="97" class="label" text-anchor="end">raw GitHub REST JSON</text>
-<rect x="206" y="84" width="460" height="18" rx="3" class="baseline"><title>List pull requests — raw GitHub REST JSON: 2,587 tokens</title></rect>
-<text x="672" y="97" class="value">2,587</text>
+<rect x="206" y="84" width="410" height="18" rx="3" class="baseline"><title>List pull requests — raw GitHub REST JSON: 2,587 tokens</title></rect>
+<text x="622" y="97" class="value">2,587</text>
 <text x="198" y="121" class="label" text-anchor="end">CLI --json</text>
-<rect x="206" y="108" width="288" height="18" rx="3" class="comforge"><title>List pull requests — CLI --json: 1,617 tokens</title></rect>
-<text x="500" y="121" class="value">1,617</text>
+<rect x="206" y="108" width="256" height="18" rx="3" class="comforge"><title>List pull requests — CLI --json: 1,617 tokens</title></rect>
+<text x="468" y="121" class="value">1,617</text>
 <text x="198" y="145" class="label" text-anchor="end">MCP tool result</text>
-<rect x="206" y="132" width="212" height="18" rx="3" class="comforge"><title>List pull requests — MCP tool result: 1,191 tokens</title></rect>
-<text x="424" y="145" class="value">1,191</text>
+<rect x="206" y="132" width="189" height="18" rx="3" class="comforge"><title>List pull requests — MCP tool result: 1,191 tokens</title></rect>
+<text x="401" y="145" class="value">1,191</text>
 <text x="24" y="178" class="group">An issue's comments</text>
 <text x="198" y="201" class="label" text-anchor="end">raw GitHub REST JSON</text>
-<rect x="206" y="188" width="254" height="18" rx="3" class="baseline"><title>An issue's comments — raw GitHub REST JSON: 1,431 tokens</title></rect>
-<text x="466" y="201" class="value">1,431</text>
+<rect x="206" y="188" width="227" height="18" rx="3" class="baseline"><title>An issue's comments — raw GitHub REST JSON: 1,431 tokens</title></rect>
+<text x="439" y="201" class="value">1,431</text>
 <text x="198" y="225" class="label" text-anchor="end">CLI --json</text>
-<rect x="206" y="212" width="225" height="18" rx="3" class="comforge"><title>An issue's comments — CLI --json: 1,264 tokens</title></rect>
-<text x="437" y="225" class="value">1,264</text>
+<rect x="206" y="212" width="200" height="18" rx="3" class="comforge"><title>An issue's comments — CLI --json: 1,264 tokens</title></rect>
+<text x="412" y="225" class="value">1,264</text>
 <text x="198" y="249" class="label" text-anchor="end">MCP tool result</text>
-<rect x="206" y="236" width="172" height="18" rx="3" class="comforge"><title>An issue's comments — MCP tool result: 969 tokens</title></rect>
-<text x="384" y="249" class="value">969</text>
+<rect x="206" y="236" width="154" height="18" rx="3" class="comforge"><title>An issue's comments — MCP tool result: 969 tokens</title></rect>
+<text x="366" y="249" class="value">969</text>
 <rect x="24" y="278" width="12" height="12" rx="2" class="baseline"/>
 <text x="42" y="288" class="note">baseline</text>
 <rect x="106.8" y="278" width="12" height="12" rx="2" class="comforge"/>

@@ -1,24 +1,36 @@
 # Comforge documentation
 
-The engineering control plane for AI coding agents: persistent engineering knowledge, governed
-execution and verifiable outcomes, with a person keeping every approval. Start with the
-[overview](getting-started/overview.md) (Govern, Coordinate, Verify, Remember).
+Comforge gives the coding agent you already use your repository's history, your architecture
+rules and a governed path to a pull request. Start with the
+[quickstart](getting-started/quickstart-cli.md); if you're deciding whether it fits, read the
+[overview](getting-started/overview.md).
 
-Status labels used throughout: **published** (in a released npm version), **implemented** (on
-`main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),
-**planned** (not built).
+## Start
 
-## Getting started
+- [Overview](getting-started/overview.md): what it is, what it isn't, when to use it
+- [Quickstart](getting-started/quickstart-cli.md): read-only search first, then governed changes
+- [Adopting an existing repository](getting-started/existing-repository.md): open issues and pull requests, in place
+- [MCP quickstart](getting-started/quickstart-mcp.md): the server and its profiles
+- Agent setup: [overview](integrations/README.md) · [Claude Code](integrations/claude-code.md) ·
+  [Codex](integrations/codex.md) · [Cursor](integrations/cursor.md) · [other MCP clients](integrations/generic.md)
 
-| Page | |
-|---|---|
-| [Overview](getting-started/overview.md) | What Comforge is, what it is not, who it is for |
-| [CLI quickstart](getting-started/quickstart-cli.md) | Govern a repository from the command line |
-| [MCP quickstart](getting-started/quickstart-mcp.md) | Give an agent client governed tools |
+## Guides
 
-## Recipes (executed in CI)
+[All guides](guides/README.md) · [find past decisions](guides/find-decisions.md) ·
+[enforce architecture](guides/enforce-architecture.md) · [govern agent writes](guides/govern-writes.md) ·
+[verify evidence](guides/verify-evidence.md)
 
-[Index](recipes/README.md) ·
+## Demos
+
+Real output, re-recorded in CI against a synthetic GitHub. [Index](demos/README.md):
+[decision search](demos/decision-search.md) · [hybrid SDK](demos/hybrid-sdk.md) ·
+[architecture check](demos/architecture-check.md) · [adopt existing work](demos/adopt-existing-work.md) ·
+[evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
+[parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md)
+
+## Recipes
+
+Executable walk-throughs, run in CI against the published packages. [Index by task](recipes/README.md):
 [1 first initiative](recipes/01-first-governed-initiative.md) ·
 [2 MCP for agents](recipes/02-mcp-for-coding-agents.md) ·
 [3 parallel initiatives](recipes/03-parallel-initiatives.md) ·
@@ -38,67 +50,57 @@ Status labels used throughout: **published** (in a released npm version), **impl
 [17 remote HTTP MCP](recipes/17-remote-http-mcp.md) ·
 [18 brownfield adoption](recipes/18-brownfield-adoption.md)
 
-## Demos (recorded in CI)
+## Evidence
 
-Real output of executable scenarios against a local synthetic GitHub:
-[first governed workflow](demos/first-workflow.md) ·
-[parallel agent development](demos/parallel-agents.md) ·
-[interrupted-agent recovery](demos/interrupted-recovery.md)
-
-## Agent integrations
-
-[Index](integrations/README.md) · [Claude Code](integrations/claude-code.md) ·
-[Codex](integrations/codex.md) · [Cursor](integrations/cursor.md) ·
-[any agent](integrations/generic.md)
+- [Benchmarks](benchmarks/README.md): every measurement with its unit, versions and limits
+  - [guided agent on a real repository](benchmarks/guided-integration-001.md) (exploratory, blind-scored)
+  - [synthetic campaign diagnosis](benchmarks/e2e-001-diagnosis.md) (negative)
+  - [context and round trips](benchmarks/efficiency-001.md) · [agent integration](benchmarks/agent-integration-001.md) (offline components)
+  - [generated summary](benchmarks/summary.md) · [methodology](benchmarks/methodology.md)
+- [Case study: the reference consumer](case-studies/reference-consumer.md)
 
 ## Concepts
 
-| Page | |
-|---|---|
-| [Architecture](concepts/architecture.md) | The packages, the two consumer interfaces, and diagrams of investigation, lifecycle and adoption |
-| [Host services](concepts/host-services.md) | Embedding the MCP host services in your own server |
-| [Protocols and runtime authority](concepts/protocols-and-authority.md) | Specification, grant, receipt, review and completion contracts |
-| [Persistence, concurrency and reconciliation](concepts/persistence-and-reconciliation.md) | The write ledger and `recover` |
-| [Engineering knowledge](concepts/engineering-knowledge.md) | The optional index of committed documents: policy, freshness, evidence, bundles |
-| [Repository policy](concepts/repository-policy.md) | Optional hygiene and architecture checks: policies as data, a language-independent graph, TypeScript and Rust analyzers, incomplete never passes |
+- [Architecture](concepts/architecture.md): the seven packages and how they fit
+- [Engineering knowledge](concepts/engineering-knowledge.md): the index of committed documents, lexical and hybrid
+- [Repository policy](concepts/repository-policy.md): hygiene and architecture rules as data
+- [Protocols and runtime authority](concepts/protocols-and-authority.md): specifications, grants, receipts, reviews, completion records
+- [Persistence and reconciliation](concepts/persistence-and-reconciliation.md): the write ledger and `recover`
+- [Host services](concepts/host-services.md): embedding the services in your own server
 
 ## Reference
 
-[Index](reference/README.md) · [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
+Exact and complete. [Index](reference/README.md) · [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
 [configuration](reference/configuration.md) · [API](reference/api.md) ·
-[core walkthrough](reference/core.md) ·
-[errors](reference/errors.md) · [tool selection](reference/tool-selection.md) ·
-[compatibility](reference/compatibility.md)
+[core walkthrough](reference/core.md) · [errors](reference/errors.md) ·
+[which interface to use](reference/tool-selection.md) · [compatibility](reference/compatibility.md)
 
 Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md) ·
 [CLI errors](reference/inventory/cli-errors.md) · [MCP tools](reference/inventory/mcp-tools.md) ·
 [MCP errors](reference/inventory/mcp-errors.md) ·
 [configuration keys](reference/inventory/configuration.md) · [API inventory](reference/inventory/api.md)
 
-## Benchmarks
+Per-package references are the package READMEs: [cli](../packages/cli/README.md),
+[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md),
+[validation](../packages/validation/README.md), [core](../packages/core/README.md),
+[github](../packages/github/README.md), [ledger](../packages/ledger/README.md).
 
-[Benchmarks overview: what is measured, in which unit, with which limits](benchmarks/README.md) · [guided agent on a real repository (exploratory, blind-scored)](benchmarks/guided-integration-001.md) · [summary and charts](benchmarks/summary.md) · [end-to-end methodology](benchmarks/methodology.md) · [the compact campaign's diagnosis (exploratory, negative)](benchmarks/e2e-001-diagnosis.md) · [context and round-trip audit (offline component measurements)](benchmarks/efficiency-001.md) · [agent integration audit (offline)](benchmarks/agent-integration-001.md)
+## Security and limits
 
-## Security
-
-[Authorization and trust boundaries](security/authorization-and-trust.md): who decides a write,
-and what an agent can never do.
-
-## Troubleshooting
-
-[Troubleshooting](troubleshooting/troubleshooting.md) ·
-[migration and recovery](troubleshooting/migration-and-recovery.md) ·
-[known limitations](troubleshooting/known-limitations.md)
+[Authorization and trust](security/authorization-and-trust.md) ·
+[known limitations](troubleshooting/known-limitations.md) ·
+[troubleshooting](troubleshooting/troubleshooting.md) ·
+[migration and recovery](troubleshooting/migration-and-recovery.md)
 
 ## Contributing
 
-[Contributing](contributing/contributing.md) ·
+[Contributing](contributing/contributing.md) · [writing guide](contributing/writing.md) ·
+[visual identity and assets](contributing/visual-identity.md) ·
 [release governance](contributing/release-governance.md) ·
-[release publisher transition](contributing/release-transition.md) ·
-[decisions](decisions/) · reports ([documentation-001](reports/documentation-001.md), [documentation-002](reports/documentation-002.md)) ·
-[visual identity and assets](contributing/visual-identity.md)
+[release publisher transition](contributing/release-transition.md) · [decisions](decisions/) ·
+reports: [documentation-001](reports/documentation-001.md), [documentation-002](reports/documentation-002.md),
+[documentation-003](reports/documentation-003.md)
 
-Per-package references are the package READMEs: [cli](../packages/cli/README.md),
-[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md), [validation](../packages/validation/README.md),
-[core](../packages/core/README.md), [github](../packages/github/README.md),
-[ledger](../packages/ledger/README.md).
+Status labels used throughout: **published** (in a released npm version), **implemented** (on
+`main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),
+**planned** (not built).

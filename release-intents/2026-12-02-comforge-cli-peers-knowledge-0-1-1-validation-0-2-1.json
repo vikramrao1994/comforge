@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Require the optional peers @comforge/knowledge 0.1.1 and @comforge/validation 0.2.1, their documentation-only patch releases.",
+  "breaking": null,
+  "covers": []
+}

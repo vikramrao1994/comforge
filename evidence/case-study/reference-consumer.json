@@ -1,0 +1,50 @@
+{
+  "schema": "comforge-case-study/v1",
+  "subject": "The reference consumer: a private production web application maintained with coding agents, which adopted Comforge from npm.",
+  "provenance": "Figures copied from the consumer's own engineering reports, each measured at a recorded commit there. The consumer is private: these figures cannot be reproduced from this repository. Reconciled 2026-12-02.",
+  "measurements": [
+    {
+      "id": "integration-surface",
+      "label": "The consumer's Comforge integration surface",
+      "scope": "tooling, tests, generated records and configuration that integrate Comforge; production code unchanged",
+      "kind": "net",
+      "unit": "physical lines",
+      "before": 38322,
+      "after": 28649,
+      "files": { "before": 193, "after": 136 },
+      "how": "Comforge's lifecycle, governed GitHub client and consumer verification replaced the consumer's own copies of them."
+    },
+    {
+      "id": "evidence-archive",
+      "label": "Tracked files in the consumer's checkout after archiving old evidence",
+      "scope": "the whole working tree at the batch-3 commit, manifests included, final report and phase evidence excluded",
+      "kind": "net",
+      "unit": "lines",
+      "before": 2078786,
+      "after": 1772618,
+      "files": { "before": 7458, "after": 6326 },
+      "bytes": { "before": 96660288, "after": 84498520 },
+      "gross": { "files": 1145, "lines": 318706 },
+      "how": "The consumer's own archive tool removed the files. @comforge/validation 0.2.0 verifies every evidence manifest and keeps old reports' references resolvable. A clone and the Git history do not shrink."
+    },
+    {
+      "id": "policy-engines",
+      "label": "The consumer's own hygiene and architecture engines",
+      "scope": "the two engines and their command scripts, replaced by @comforge/validation; also 24 test files and 46 rule fixtures",
+      "kind": "gross",
+      "unit": "lines removed",
+      "removed": 4846,
+      "files": 55,
+      "how": "Gross removal only: no like-for-like net figure was measured, so no percentage is claimed."
+    },
+    {
+      "id": "runtime-retirement",
+      "label": "The consumer's own execution runtime",
+      "scope": "runtime-exclusive source and tests",
+      "kind": "gross",
+      "unit": "lines removed",
+      "removed": 13374,
+      "how": "A deliberate retirement. Nothing was extracted into Comforge, which has no execution runtime."
+    }
+  ]
+}

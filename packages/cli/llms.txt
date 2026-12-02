@@ -18,6 +18,9 @@ Requirements: Node >= 22.18 or Bun >= 1.4; git; macOS or Linux (Windows refused)
 - Set up an agent client: `comforge agent install --client claude-code [--mcp] --write` writes four task-shaped skills (and the MCP server entry).
 - Instructions and context are guidance; the CLI's checks do not depend on you following them.
 - Reports (0.8.0+): `comforge report observe|generate|manifest|verify <TICKET>` from the primary clone. Facts come from observations; write only the narrative. A verified report is not an approval.
+- Setup and readiness: `comforge init --governed` (a plan; `--write` writes it) adds the specification, completion and context sections and lists the owner decisions it never grants; `comforge doctor` is read-only, and `lifecycle.ready` with its `blockers` says whether start, publish and deliver can run.
+- Existing work: `comforge spec adopt <TICKET> --issue N` is a dry run that prints `adoption.originalContentDigest`; `--expect-content-digest D --execute` adopts the hand-written issue in place (needs `issues:update`; refused `stale`, `conflict`). `comforge adopt <TICKET> --issue N --pr P --expect-head SHA [--execute]` binds an open same-repository PR at that exact head with no GitHub write; earlier commits stay labelled ungoverned; `deliver` updates that PR; `cleanup` never deletes its branch.
+- Repository policy, with the optional @comforge/validation: `comforge hygiene <check|validate|plan>` and `comforge architecture <check|validate|plan|graph>`. `check` covers the staged change, `validate` the tree. Read-only; incomplete facts exit 4, never a pass.
 - Installed packages (0.9.0+): `comforge consumer verify` (offline); `consumer readback <PKG> <VER>` and `consumer update <PKG@VER>... [--rollback] [--execute]` read npm and github.com. Never commits.
 
 ## Lifecycle

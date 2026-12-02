@@ -13,19 +13,20 @@ to measure your own case.
 **Prerequisites**
 - This repository's checkout, Bun ≥ 1.4 and Git.
 - `bun install --frozen-lockfile` in `benchmarks/experiments/repository-001`, which installs the
-  harness's exact pins: `@comforge/cli` 0.11.0, `@comforge/mcp` 0.9.0 and
+  benchmark's own exact pins: `@comforge/cli` 0.11.0, `@comforge/mcp` 0.9.0 and
   `@comforge/knowledge` 0.1.0 (published).
 
 **How this page is tested.** CI runs every `sh` block in this repository's checkout. Where the
-benchmark has no install of its own, CI links the published install it already has (`harness/`,
-the same three Comforge pins) instead of reaching the registry, and removes the link at the end.
+benchmark has no install of its own, the first block runs the prerequisite install (the
+benchmark's own lockfile, from the registry) and removes it at the end. The benchmark keeps the
+pins its published campaign ran with; this repository's harness has moved on.
 
 ## 1. Build the public fixture
 
 ```sh recipe
 cd benchmarks/experiments/repository-001
 LINKED=""
-if [ ! -e node_modules ]; then ln -s ../../../harness/node_modules node_modules && LINKED=1; fi
+if [ ! -e node_modules ]; then bun install --frozen-lockfile --silent && LINKED=1; fi
 bun smokeFixture.ts "$ROOT/relay-queue"
 ```
 <!-- recipe-expect: {"json": {"commit": "ea3249e7a0eed563579a399aeeab9bf901dd851c"}} -->
@@ -66,7 +67,7 @@ configurations: it checks the machinery, not the result.
 ## 4. Clean up
 
 ```sh recipe
-if [ -n "$LINKED" ]; then rm node_modules; fi
+if [ -n "$LINKED" ]; then rm -rf node_modules; fi
 ```
 
 ## Errors

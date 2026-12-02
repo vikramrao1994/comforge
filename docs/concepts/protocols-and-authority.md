@@ -1,6 +1,6 @@
 # Protocols and runtime authority
 
-Status: published (`@comforge/core` 0.3.0; `@comforge/cli/protocols` and `/authority`, 0.11.0).
+Status: published (`@comforge/core` 0.3.0; `@comforge/cli/protocols` and `/authority`, since 0.11.0).
 
 | Record | Contract | Where |
 |---|---|---|

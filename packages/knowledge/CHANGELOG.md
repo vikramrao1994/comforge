@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
+
 ## 0.1.0
 
 - First release: a derived, rebuildable index over a repository's committed Markdown. Policy-driven discovery from git, redaction before storage, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles and an injected embedder. No provider, no network call.
