@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "New `spec adopt <TICKET> --issue N`: adopts a hand-written issue as the specification in place (title and text kept, provenance comment first); needs issues:update, executes only with the dry run's content digest, replays, and never replaces a specification.",
+  "breaking": null,
+  "covers": []
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4
+
+- Depends on @comforge/cli 0.14.0 (specification preflight before writes, spec adopt, adopt, governed bootstrap); one CLI version per consumer install.
+
 ## 0.9.3
 
 - Depends on @comforge/cli 0.13.1, whose comforge consumer can read back and verify @comforge/validation; one CLI version per consumer install.

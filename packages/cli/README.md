@@ -51,7 +51,7 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `init`, `doctor`, `capabilities`, `schema` | Set up and inspect: detect conventions and write the configuration, run read-only checks, list commands and error codes, print the configuration's JSON Schema |
 | `context` | Route a task to its category in your routing manifest, with its intent class and where to start |
 | `agent install` | Plan or write a client's agent integration: task-shaped skills, and optionally the MCP server entry |
-| `start`, `revise`, `status` | Verify the specification and clone an isolated checkout; resume the initiative of an open pull request; show local state |
+| `start`, `adopt`, `revise`, `status` | Verify the specification and clone an isolated checkout; adopt an existing pull request in place (its earlier commits stay ungoverned); resume the initiative of an open pull request; show local state |
 | `verify` | Run the trusted validation commands on the clean, committed head |
 | `report` | `observe` the candidate's recorded facts, `generate` a report skeleton from them, write its `manifest`, and `verify` all three at `HEAD`. Local files only; a verified report is not an approval |
 | `context --initiative` | One initiative's resume brief in one read: stage, checkout head, validation freshness, blockers, required literals and the next step; `--known DIGEST` answers only whether it changed |
@@ -63,7 +63,7 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `recover` | Settle unresolved writes from GitHub, or `--abandon` one a complete search did not find |
 | `cleanup`, `migrate` | Remove a merged initiative's checkout; import an earlier lifecycle's state |
 | `grant` | Print and sign owner grants (`grant template`, `grant sign`) |
-| `spec publish`, `review publish`, `review list`, `review get` | Publish a specification issue or an advisory review; list a pull request's advisory reviews, or get the newest one a caller may act on as evidence |
+| `spec publish`, `spec adopt`, `review publish`, `review list`, `review get` | Publish a specification issue, or adopt an existing hand-written issue as one in place; publish an advisory review; list a pull request's advisory reviews, or get the newest one a caller may act on as evidence |
 | `comments`, `prs`, `artifact` | Read comments, pull requests and a file at an exact commit, as bounded untrusted text |
 
 Programmatic entry points:

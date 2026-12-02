@@ -5,6 +5,10 @@ By symptom. Every error code with its cause and fix: [errors](../reference/error
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `config-missing` on `start` | the configuration is committed but not on the base branch | push it to the base branch first |
+| `config-missing` "does not exist yet" | an empty repository, or the base branch was never pushed | follow the error's `bootstrap` steps; `comforge doctor` reports `lifecycle.ready` and the owner's next action ([recipe 18](../recipes/18-brownfield-adoption.md)) |
+| `specification-invalid` "is not a published specification" on `start --issue N` | issue N was written by hand | `comforge spec adopt <TICKET> --issue N` (needs `issues:update`), or publish a new specification (needs `issues:create`); never set `specification.required` to false to get past it |
+| `not-found` "is not an initiative branch" on `revise` | the pull request was opened outside the lifecycle | `comforge adopt <TICKET> --issue N --pr P --expect-head SHA`, or carry the commits over with `cherry-pick -x` |
+| `restricted-dependency` never fires on a package | `to` matches repository files only | list packages and built-ins in `packages`; a package written in `to` is reported as `policy/unmatched-target` |
 | `untrusted-config-change` on `publish` | the candidate edits a trusted configuration section | revert it in the initiative; the owner merges such a change separately |
 | `not-found` "has no local state" | a lifecycle command ran inside the initiative's checkout | run lifecycle commands from the primary clone (or `--cwd`) |
 | `dirty-checkout` after `verify` | the validation wrote files (`__pycache__/`, build output) | add them to `.gitignore` |

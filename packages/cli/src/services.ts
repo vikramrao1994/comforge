@@ -1,5 +1,6 @@
 import { complete, deliver, publish, recover } from "./commands/delivery.ts";
 import {
+  adoptSpecification,
   advisoryReviews,
   artifact,
   issueComments,
@@ -9,6 +10,7 @@ import {
   pullRequests,
 } from "./commands/governance.ts";
 import {
+  adopt,
   brief,
   type CommandResult,
   cleanup,
@@ -103,6 +105,8 @@ export type NoSelfAuthorization<O> = Omit<O, "authorized">;
 
 export interface LifecycleServices {
   start(options: Parameters<typeof start>[1]): Promise<ServiceResult<StartResult>>;
+  /** Adopts an existing pull request in place as an initiative (dry run unless `execute`). */
+  adopt(options: Parameters<typeof adopt>[1]): Promise<ServiceResult<EvidenceResult>>;
   revise(options: Parameters<typeof revise>[1]): Promise<ServiceResult<ReviseResult>>;
   status(options: Parameters<typeof status>[1]): Promise<ServiceResult<EvidenceResult>>;
   /** One initiative's resume essentials in one read (0.10.0); `status` keeps the history. */
@@ -121,6 +125,10 @@ export interface LifecycleServices {
   /** Publishes (or replays) a specification issue; owner-grant needs a publish-specification grant. */
   publishSpecification(
     options: Parameters<typeof publishSpecification>[1],
+  ): Promise<ServiceResult<EvidenceResult>>;
+  /** Adopts an existing hand-written issue, in place, as a ticket's specification (dry run first). */
+  adoptSpecification(
+    options: Parameters<typeof adoptSpecification>[1],
   ): Promise<ServiceResult<EvidenceResult>>;
   /** Publishes an advisory review comment bound to the reviewed head; never a native review. */
   /** Publishes (or replays) a discussion comment on a published specification issue (0.6.0). */
@@ -180,6 +188,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     };
   return {
     start: call(start),
+    adopt: call(adopt),
     revise: call(revise),
     status: call(status),
     brief: call(brief),
@@ -191,6 +200,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     cleanup: call(cleanup),
     migrate: call(migrate),
     publishSpecification: call(publishSpecification),
+    adoptSpecification: call(adoptSpecification),
     publishReview: call(publishReview),
     publishComment: call(publishComment),
     issueComments: call(issueComments),

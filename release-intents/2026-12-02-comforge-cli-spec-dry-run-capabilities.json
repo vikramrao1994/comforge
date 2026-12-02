@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "spec publish and spec adopt dry runs now refuse with config-invalid (exit 2) when the write they plan needs a capability the trusted configuration does not grant, instead of planning it; start on a hand-written issue names spec adopt.",
+  "breaking": null,
+  "covers": []
+}

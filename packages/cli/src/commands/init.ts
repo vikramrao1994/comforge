@@ -115,10 +115,54 @@ export function proposedConfig(d: Detection): ConfigInput {
   };
 }
 
-export function init(rt: Runtime, options: { write: boolean; force: boolean }): CommandResult {
+/**
+ * `--governed`: the specification, completion and (when its manifest exists) context sections a
+ * governed lifecycle needs, with valid defaults derived from the repository name. Capabilities and
+ * authorization are owner decisions: they are listed, never written.
+ */
+export function governedSections(d: Detection, root: string): Partial<ConfigInput> {
+  const slug =
+    (d.repository?.name ?? "project")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 28) || "project";
+  return {
+    specification: {
+      required: true,
+      digestScheme: `${slug}-spec/v1`,
+      markerNamespace: `${slug}-spec`,
+      publisherName: `${d.repository?.name ?? "Project"} specifications`.slice(0, 80),
+      publishToolName: "comforge_spec_publish",
+    },
+    completion: {
+      scheme: `${slug}-completion/v1`,
+      markerNamespace: `${slug}-lifecycle`,
+      runner: { id: "agent", label: "coding agent" },
+    },
+    ...(exists(root, "context/routing.json")
+      ? { context: { manifest: "context/routing.json" } }
+      : {}),
+  } as Partial<ConfigInput>;
+}
+
+const OWNER_DECISIONS = [
+  "security.authorization: operator (whoever runs the CLI with the credential decides each write) or owner-grant (an owner-signed grant per write); unset refuses every GitHub write",
+  "security.capabilities: the default is pulls:create, pulls:update, issues:comment; add issues:create to publish new specification issues, issues:update to adopt existing issues (spec adopt) or replace a specification",
+  "security.credentials: env (a named variable, GITHUB_TOKEN by default) or gh; never commit the credential",
+  "specification.required stays true for a governed repository; comforge never relaxes it for you",
+];
+
+export function init(
+  rt: Runtime,
+  options: { write: boolean; force: boolean; governed?: boolean },
+): CommandResult {
   const repo = locateRepository(rt);
   const detection = detect(rt, repo.root);
-  const config = proposedConfig(detection);
+  const config = {
+    ...proposedConfig(detection),
+    ...(options.governed ? governedSections(detection, repo.root) : {}),
+  } as ConfigInput;
   const text = stableJson(config);
   parseConfig(text, "the proposed configuration"); // never propose what the schema refuses
   const file = path.join(repo.root, CONFIG_FILE);
@@ -140,6 +184,7 @@ export function init(rt: Runtime, options: { write: boolean; force: boolean }): 
     state,
     notes: detection.notes,
     content: config,
+    ...(options.governed ? { ownerDecisions: OWNER_DECISIONS } : {}),
   };
   if (!options.write)
     return {
@@ -171,7 +216,7 @@ export function init(rt: Runtime, options: { write: boolean; force: boolean }): 
       ...base,
       written: true,
       next: [
-        `commit ${CONFIG_FILE} and merge it to ${detection.baseBranch}: start and publish trust only the committed base`,
+        `commit ${CONFIG_FILE} and merge it to ${detection.baseBranch}: start and publish trust only the committed base (comforge never pushes it for you)`,
         "comforge doctor",
         "GitHub writes stay refused until the owner sets security.authorization (owner-grant or operator) on the base branch",
         "set the credential the configuration names (GITHUB_TOKEN by default) only where GitHub commands run",

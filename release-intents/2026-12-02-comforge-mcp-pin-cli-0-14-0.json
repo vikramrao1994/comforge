@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.14.0 (specification preflight before writes, spec adopt, adopt, governed bootstrap); one CLI version per consumer install.",
+  "breaking": null,
+  "covers": []
+}

@@ -12,6 +12,7 @@ Run one initiative end to end with the CLI: start, verify, deliver, cleanup.
 
 - A published specification issue exists and the task is to implement it.
 - The user asks to open a governed pull request.
+- Work began outside the lifecycle: a hand-written issue (`spec adopt`) or an existing pull request (`adopt`).
 
 ## Prerequisites
 
@@ -35,6 +36,9 @@ npx comforge cleanup <PR> --execute                                       # afte
 - `verify` validates the committed head: commit first; a dirty tree is refused.
 - Always plan (no `--execute`) before executing a write, and read the plan.
 - A revision of an open PR uses `revise <PR>`; a new phase uses `<TICKET>.<phase>`.
+- An existing pull request joins with `adopt <TICKET> --issue N --pr P --expect-head SHA` (plan first). Its earlier commits stay ungoverned; never describe them as governed, and never write lifecycle state by hand.
+- A hand-written issue becomes the specification with `spec adopt <TICKET> --issue N`, executed only with the content digest its plan printed.
+- Blocked by a missing capability, `specification.required` or authorization: report it to the owner; never relax the control yourself. `doctor` lists the blockers.
 
 ## Security boundaries
 
@@ -59,5 +63,6 @@ npx comforge status ACME-101 --json   # stage advances start → verified → pu
 - [docs/reference/tool-selection.md](../../docs/reference/tool-selection.md)
 - [docs/reference/cli.md#lifecycle](../../docs/reference/cli.md#lifecycle)
 - [docs/recipes/01-first-governed-initiative.md](../../docs/recipes/01-first-governed-initiative.md)
+- [docs/recipes/18-brownfield-adoption.md](../../docs/recipes/18-brownfield-adoption.md)
 - [docs/reference/cli.md](../../docs/reference/cli.md)
 - [docs/reference/errors.md](../../docs/reference/errors.md)

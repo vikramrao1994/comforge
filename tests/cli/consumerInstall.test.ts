@@ -150,6 +150,8 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     expect(r.stderr).toBe("");
     expect(JSON.parse(r.stdout)).toEqual({
       services: [
+        "adopt",
+        "adoptSpecification",
         "advisoryReviews",
         "artifact",
         "brief",

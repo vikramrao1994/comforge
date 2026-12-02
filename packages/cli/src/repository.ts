@@ -120,12 +120,36 @@ export const checkoutDir = (config: ComforgeConfig, root: string, initiative: In
 /** Fetches `<remote>/<baseBranch>` into the primary and returns its commit. */
 export function fetchBase(rt: Runtime, root: string, config: ComforgeConfig): string {
   const { remote, baseBranch } = config.repository;
-  git(rt, root, [
+  const fetched = gitRun(rt, root, [
     "fetch",
     "--quiet",
     remote,
     `+refs/heads/${baseBranch}:refs/remotes/${remote}/${baseBranch}`,
   ]);
+  if (fetched.status !== 0 && /couldn't find remote ref/i.test(fetched.stderr))
+    // An empty repository, or a base branch not pushed yet: the first run of every adoption.
+    fail(
+      "config-missing",
+      `${remote}/${baseBranch} does not exist yet, so there is no trusted configuration: commit ${CONFIG_FILE} and push it to ${baseBranch} (a one-time base-branch commit the owner approves), then rerun`,
+      {
+        bootstrap: [
+          "comforge init --governed (review the plan), then comforge init --governed --write",
+          `git add ${CONFIG_FILE} && git commit -m "chore: configure comforge"`,
+          `git push ${remote} HEAD:${baseBranch} (or merge it there through your normal review)`,
+          "comforge doctor (lifecycle.ready must be true)",
+        ],
+      },
+    );
+  if (fetched.status !== 0)
+    fail("git-failed", `git fetch failed: ${fetched.stderr.trim().slice(0, 300)}`, {
+      args: [
+        "fetch",
+        "--quiet",
+        remote,
+        `+refs/heads/${baseBranch}:refs/remotes/${remote}/${baseBranch}`,
+      ],
+      status: fetched.status,
+    });
   return git(rt, root, ["rev-parse", "--verify", `refs/remotes/${remote}/${baseBranch}^{commit}`]);
 }
 
