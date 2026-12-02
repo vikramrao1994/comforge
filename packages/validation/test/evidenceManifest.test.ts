@@ -12,14 +12,15 @@ import { dirname, join } from "node:path";
 import { exitStatus, type Report } from "../src/contracts.ts";
 import { runHygiene } from "../src/hygiene.ts";
 import {
+  digestCatFileBatch,
   EVIDENCE_MANIFEST_SCHEMA,
   type EvidenceManifest,
-  parseCatFileBatch,
+  parseBatchCheck,
   serializeEvidenceManifest,
   verifyEvidenceManifests,
 } from "../src/index.ts";
 import { parseHygienePolicy } from "../src/policy.ts";
-import { openRepository, type StagedChange } from "../src/repository.ts";
+import { defaultObjectReader, openRepository, type StagedChange } from "../src/repository.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -112,7 +113,7 @@ function policy(archive?: object) {
     "comforge.hygiene.json",
   );
 }
-const ARCHIVE = { manifests: ["evidence/batch-1.json"], roots: ["scripts/"] };
+const ARCHIVE = { manifests: ["evidence/batch-1.json"], roots: ["scripts/"], anchor: "head" };
 
 async function run(root: string, mode: "validate" | "check" = "validate", staged?: StagedChange[]) {
   return runHygiene({
@@ -138,7 +139,9 @@ describe("evidence manifests", () => {
     const r = await run(root);
     expect(r.outcome).toBe("pass");
     expect(exitStatus(r)).toBe(0);
-    const v = verifyEvidenceManifests(openRepository(root), ARCHIVE.manifests, ARCHIVE.roots);
+    const v = verifyEvidenceManifests(openRepository(root), ARCHIVE.manifests, ARCHIVE.roots, {
+      anchor: "head",
+    });
     expect([...v.entries.values()].map((e) => e.state)).toEqual([
       "verified",
       "verified",
@@ -373,7 +376,9 @@ describe("evidence manifests", () => {
       ]),
     );
     const r = await runHygiene({
-      repo: openRepository(root, { blobs: () => undefined }),
+      repo: openRepository(root, {
+        objects: { ...defaultObjectReader(root), digests: () => undefined },
+      }),
       loaded: policy(ARCHIVE),
       mode: "validate",
     });
@@ -389,13 +394,17 @@ describe("evidence manifests", () => {
       manifest([entry("scripts/diag/run.ts", added, "tampered")]),
     );
     let reads = 0;
+    const real = defaultObjectReader(root);
     const counting = (staged: StagedChange[]) =>
       runHygiene({
         repo: openRepository(root, {
           staged,
-          blobs: (specs) => {
-            reads++;
-            return specs.map(() => new TextEncoder().encode(RUN));
+          objects: {
+            info: (specs) => {
+              reads++;
+              return real.info(specs);
+            },
+            digests: real.digests,
           },
         }),
         loaded: policy(ARCHIVE),
@@ -420,18 +429,29 @@ describe("evidence manifests", () => {
   });
 });
 
-describe("parseCatFileBatch", () => {
-  test("reads blobs, missing objects and refuses truncated output", () => {
+describe("batch output parsing", () => {
+  test("digests blobs without copying, treats trees and missing objects as absent", () => {
     const enc = new TextEncoder();
     const out = enc.encode(
       `${"a".repeat(40)} blob 3\nabc\nx:y missing\n${"b".repeat(40)} tree 0\n\n`,
     );
-    expect(parseCatFileBatch(out, 3)?.map((b) => (b ? new TextDecoder().decode(b) : b))).toEqual([
-      "abc",
+    expect(digestCatFileBatch(out, 3)).toEqual([{ size: 3, sha256: sha("abc") }, null, null]);
+  });
+  test.each([
+    ["truncated content", `${"a".repeat(40)} blob 9\nabc\n`],
+    ["missing terminator", `${"a".repeat(40)} blob 3\nabcX`],
+    ["garbage header", "garbage\n"],
+    ["trailing output beyond the requested objects", `${"a".repeat(40)} blob 1\na\nextra`],
+  ])("refuses %s", (_name, text) => {
+    expect(digestCatFileBatch(new TextEncoder().encode(text), 1)).toBeUndefined();
+  });
+  test("batch-check metadata", () => {
+    expect(parseBatchCheck("blob 3\nx:y missing\ntree 0\n", 3)).toEqual([
+      { type: "blob", size: 3 },
       null,
-      null,
+      { type: "tree", size: 0 },
     ]);
-    expect(parseCatFileBatch(enc.encode(`${"a".repeat(40)} blob 9\nabc\n`), 1)).toBeUndefined();
-    expect(parseCatFileBatch(enc.encode("garbage\n"), 1)).toBeUndefined();
+    expect(parseBatchCheck("blob three\n", 1)).toBeUndefined();
+    expect(parseBatchCheck("", 2)).toBeUndefined();
   });
 });

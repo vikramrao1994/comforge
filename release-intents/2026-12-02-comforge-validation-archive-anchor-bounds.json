@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "patch",
+  "summary": "Archive verification needs an explicit anchor (HEAD, or a retained base that never falls back to HEAD) and reads sizes before content, in bounded batches with object, batch and total limits.",
+  "breaking": null,
+  "covers": []
+}

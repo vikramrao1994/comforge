@@ -9,7 +9,6 @@
  * history, a failed read) the result is `incomplete`, never verified. Nothing here fetches,
  * writes or restores: recovery instructions are printed, never executed.
  */
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { compareStrings, isSafeRelativePath, isWithin } from "./paths.ts";
 import type { Repository } from "./repository.ts";
@@ -80,7 +79,8 @@ export type ManifestProblemCode =
   | "entry-still-present"
   | "entry-unrecoverable"
   | "entry-mismatch"
-  | "entry-unreachable";
+  | "entry-unreachable"
+  | "entry-not-retained";
 
 export interface ManifestProblem {
   readonly code: ManifestProblemCode;
@@ -92,6 +92,44 @@ export interface ManifestProblem {
 }
 
 export type EntryState = "verified" | "failed" | "unverified";
+
+/**
+ * Which history an archived commit must be reachable from.
+ * - `"head"`: local only. A commit on a feature branch passes and can later be lost by a squash or
+ *   rebase merge plus branch deletion; use it for local checks, not for durable archives.
+ * - `{ remote, branch }`: durable. The commit must be an ancestor of the retained base, read from
+ *   the local remote-tracking ref `refs/remotes/<remote>/<branch>` (or a trusted caller-supplied
+ *   immutable `retainedBase`). If that anchor cannot be resolved the result is incomplete; it never
+ *   falls back to HEAD.
+ */
+export type ArchiveAnchor = "head" | { readonly remote: string; readonly branch: string };
+
+export interface ArchiveLimits {
+  /** Largest single object verified. Default 64 MiB. */
+  readonly objectBytes: number;
+  /** Largest `git cat-file --batch` output held at once. Default 64 MiB. */
+  readonly batchBytes: number;
+  /** Total content read per verification. Default 1 GiB. */
+  readonly totalBytes: number;
+}
+export const DEFAULT_ARCHIVE_LIMITS: ArchiveLimits = {
+  objectBytes: 64 * 1024 * 1024,
+  batchBytes: 64 * 1024 * 1024,
+  totalBytes: 1024 * 1024 * 1024,
+};
+
+export interface VerifyOptions {
+  readonly anchor: ArchiveAnchor;
+  /** A trusted, immutable retained-base commit from the caller; overrides the ref of a durable anchor. */
+  readonly retainedBase?: string;
+  readonly limits?: Partial<ArchiveLimits>;
+}
+
+/** Per-object `cat-file --batch` framing beyond content: `<40-hex> blob <size>\n` … `\n`. */
+const FRAME_BYTES = 128;
+const REF_PART = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}){0,7}$/;
+export const isSafeRefPart = (value: string): boolean =>
+  REF_PART.test(value) && !value.includes("..") && !value.endsWith(".lock");
 
 export interface ManifestVerification {
   /** Every entry path across the manifests, with its state; conflicting paths are `failed`. */
@@ -177,6 +215,7 @@ export function verifyEvidenceManifests(
   repo: Repository,
   manifests: readonly string[],
   roots: readonly string[],
+  options: VerifyOptions,
 ): ManifestVerification {
   const problems: ManifestProblem[] = [];
   const reasons: string[] = [];
@@ -242,46 +281,166 @@ export function verifyEvidenceManifests(
     return unverified(
       "Git history is shallow, so archived evidence cannot be verified: fetch full history (`git fetch --unshallow`, or a checkout with fetch-depth 0) and run again",
     );
-  const ancestors = repo.ancestorsOfHead();
+  // The anchor: HEAD only when the policy says so; a durable anchor never falls back to HEAD.
+  const anchor = options.anchor;
+  let anchorSha: string | undefined;
+  let anchorName: string;
+  if (anchor === "head") {
+    anchorName = "HEAD";
+    anchorSha = repo.resolveCommit("HEAD");
+  } else if (options.retainedBase !== undefined) {
+    anchorName = `retained base ${options.retainedBase}`;
+    anchorSha = /^[0-9a-f]{40}$/.test(options.retainedBase)
+      ? repo.resolveCommit(options.retainedBase)
+      : undefined;
+    if (anchorSha !== options.retainedBase)
+      return unverified(
+        `the caller-supplied retained base ${JSON.stringify(options.retainedBase)} is not a full commit id present in this repository; archived evidence is unverified`,
+      );
+  } else {
+    if (!isSafeRefPart(anchor.remote) || !isSafeRefPart(anchor.branch))
+      return unverified(
+        "the archive anchor names an invalid remote or branch; archived evidence is unverified",
+      );
+    anchorName = `refs/remotes/${anchor.remote}/${anchor.branch}`;
+    anchorSha = repo.resolveCommit(anchorName);
+    if (anchorSha === undefined)
+      return unverified(
+        `the retained-history anchor ${anchorName} is not available, so archived evidence cannot be shown durable: run \`git fetch ${anchor.remote} ${anchor.branch}\` and run again (no fallback to HEAD)`,
+      );
+  }
+  const ancestors = anchorSha ? repo.ancestorsOf(anchorSha) : undefined;
   if (ancestors === undefined)
     return unverified(
-      "could not list the commits reachable from HEAD; archived evidence is unverified",
+      `could not list the commits reachable from ${anchorName}; archived evidence is unverified`,
     );
-  const blobs = repo.blobsAt(
-    candidates.map((c) => ({ commit: c.entry.commit, path: c.entry.path })),
-  );
-  if (blobs === undefined || blobs.length !== candidates.length)
-    return unverified("reading archived blobs from Git failed; archived evidence is unverified");
 
-  for (const [i, { manifest, entry }] of candidates.entries()) {
-    const fail = (code: ManifestProblemCode, message: string): void => {
-      problems.push({ code, manifest, entry: entry.path, message });
-      entries.set(entry.path, { manifest, state: "failed" });
-    };
+  const limits = { ...DEFAULT_ARCHIVE_LIMITS, ...options.limits };
+  const specs = candidates.map((c) => ({ commit: c.entry.commit, path: c.entry.path }));
+  const info = repo.objectInfo(specs);
+  if (info === undefined || info.length !== candidates.length)
+    return unverified(
+      "reading archived object metadata from Git failed; archived evidence is unverified",
+    );
+
+  const fail = (c: Loaded, code: ManifestProblemCode, message: string): void => {
+    problems.push({ code, manifest: c.manifest, entry: c.entry.path, message });
+    entries.set(c.entry.path, { manifest: c.manifest, state: "failed" });
+  };
+  const leaveUnverified = (c: Loaded) =>
+    entries.set(c.entry.path, { manifest: c.manifest, state: "unverified" });
+
+  // Metadata first: nothing is read whose actual size disagrees or exceeds a limit.
+  const toRead: Loaded[] = [];
+  let planned = 0;
+  let overObject = 0;
+  let overTotal = 0;
+  candidates.forEach((c, i) => {
+    const { entry } = c;
+    const object = info[i];
     if (!ancestors.has(entry.commit)) {
-      fail(
-        "entry-unreachable",
-        `${entry.path}: commit ${entry.commit} is not reachable from HEAD, so it is not durable evidence (fetch it, or record a commit on the retained history)`,
-      );
-      continue;
+      if (anchor === "head")
+        fail(
+          c,
+          "entry-unreachable",
+          `${entry.path}: commit ${entry.commit} is not reachable from HEAD, so it is not durable evidence (fetch it, or record a commit on the retained history)`,
+        );
+      else
+        fail(
+          c,
+          "entry-not-retained",
+          `${entry.path}: commit ${entry.commit} is not reachable from ${anchorName}; a commit only on a feature branch can be lost by a squash or rebase merge, so record the commit that retained history has`,
+        );
+      return;
     }
-    const blob = blobs[i];
-    if (!blob) {
+    if (!object || object.type !== "blob") {
       fail(
+        c,
         "entry-unrecoverable",
         `${entry.path}: no file at ${entry.commit}:${entry.path}; the archived original cannot be restored`,
       );
-      continue;
+      return;
     }
-    const sha256 = createHash("sha256").update(blob).digest("hex");
-    if (blob.length !== entry.bytes || sha256 !== entry.sha256) {
+    if (object.size !== entry.bytes) {
       fail(
+        c,
         "entry-mismatch",
-        `${entry.path}: the file at ${entry.commit} is ${blob.length} bytes with sha256 ${sha256}, the manifest records ${entry.bytes} bytes with sha256 ${entry.sha256}`,
+        `${entry.path}: the file at ${entry.commit} is ${object.size} bytes, the manifest records ${entry.bytes}`,
       );
-      continue;
+      return;
     }
-    entries.set(entry.path, { manifest, state: "verified" });
+    if (object.size > limits.objectBytes) {
+      overObject++;
+      leaveUnverified(c);
+      return;
+    }
+    if (planned + object.size > limits.totalBytes) {
+      overTotal++;
+      leaveUnverified(c);
+      return;
+    }
+    planned += object.size;
+    toRead.push(c);
+  });
+  if (overObject > 0)
+    reasons.push(
+      `${overObject} archived object(s) exceed the ${limits.objectBytes}-byte per-object verification limit and are unverified; raise archive.limits.objectBytes deliberately or keep such evidence elsewhere`,
+    );
+  if (overTotal > 0)
+    reasons.push(
+      `${overTotal} archived object(s) are unverified because this run's ${limits.totalBytes}-byte verification budget is spent; raise archive.limits.totalBytes or split the manifests`,
+    );
+
+  // Content in bounded batches, hashed and dropped batch by batch; each read is capped at the
+  // batch's expected output, so a subprocess writing more than its metadata promised fails closed.
+  const sizeOf = new Map(candidates.map((c, i) => [c.entry.path, info[i]?.size ?? 0]));
+  let batch: Loaded[] = [];
+  let batchBytes = 0;
+  let failedBatches = 0;
+  const flush = () => {
+    if (batch.length === 0) return;
+    const expected = batch.reduce(
+      (n, c) => n + (sizeOf.get(c.entry.path) ?? 0) + FRAME_BYTES + c.entry.path.length,
+      0,
+    );
+    const digests = repo.blobDigests(
+      batch.map((c) => ({ commit: c.entry.commit, path: c.entry.path })),
+      expected,
+    );
+    if (digests === undefined || digests.length !== batch.length) {
+      failedBatches++;
+      for (const c of batch) leaveUnverified(c);
+    } else
+      batch.forEach((c, j) => {
+        const d = digests[j];
+        const { entry } = c;
+        if (!d)
+          fail(
+            c,
+            "entry-unrecoverable",
+            `${entry.path}: no file at ${entry.commit}:${entry.path}; the archived original cannot be restored`,
+          );
+        else if (d.size !== entry.bytes || d.sha256 !== entry.sha256)
+          fail(
+            c,
+            "entry-mismatch",
+            `${entry.path}: the file at ${entry.commit} is ${d.size} bytes with sha256 ${d.sha256}, the manifest records ${entry.bytes} bytes with sha256 ${entry.sha256}`,
+          );
+        else entries.set(entry.path, { manifest: c.manifest, state: "verified" });
+      });
+    batch = [];
+    batchBytes = 0;
+  };
+  for (const c of toRead) {
+    const size = sizeOf.get(c.entry.path) ?? 0;
+    if (batch.length > 0 && batchBytes + size > limits.batchBytes) flush();
+    batch.push(c);
+    batchBytes += size;
   }
+  flush();
+  if (failedBatches > 0)
+    reasons.push(
+      `${failedBatches} archived blob read(s) failed, exceeded their output budget or returned malformed output; those entries are unverified`,
+    );
   return { entries, problems, reasons };
 }

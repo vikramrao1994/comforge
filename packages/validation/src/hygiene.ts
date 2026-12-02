@@ -50,6 +50,8 @@ interface HygieneContext extends EngineContext {
   readonly graph?: DependencyGraph;
   /** Why a rule could not prove its result; makes the report `incomplete`. */
   readonly reasons: string[];
+  /** A trusted, immutable retained-base commit for durable archive anchors (see `HygieneRunOptions`). */
+  readonly retainedBase?: string;
 }
 
 const regex = (source: string, flags = ""): RegExp => {
@@ -120,6 +122,11 @@ function archiveVerification(
     ctx.repo,
     rule.archive.manifests,
     rule.archive.roots,
+    {
+      anchor: rule.archive.anchor,
+      ...(ctx.retainedBase !== undefined && { retainedBase: ctx.retainedBase }),
+      ...(rule.archive.limits && { limits: rule.archive.limits }),
+    },
   );
   for (const r of verification.reasons) ctx.reasons.push(`${rule.id}: ${r}`);
   const findings = verification.problems.map((p) =>
@@ -669,6 +676,12 @@ export interface HygieneRunOptions {
   readonly graph?: DependencyGraph;
   /** Overrides how analyzers are loaded (tests, or a host that provides its own). */
   readonly loadAnalyzer?: AnalyzerLoader;
+  /**
+   * A trusted, immutable retained-base commit (40-hex) for `reference-integrity` archives with a
+   * durable anchor, supplied by a host that resolved its protected base branch itself. It wins
+   * over the policy's remote-tracking ref; it never makes a `"head"` anchor durable.
+   */
+  readonly retainedBase?: string;
 }
 
 export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
@@ -764,6 +777,7 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
     policy,
     ledger: new ExceptionLedger(),
     reasons,
+    ...(options.retainedBase !== undefined && { retainedBase: options.retainedBase }),
     ...(graph && { graph }),
   };
   for (const rule of rules) {

@@ -97,7 +97,8 @@ manifests and name them in the rule:
 ```json
 { "id": "refs", "type": "reference-integrity", "severity": "error",
   "sources": ["docs/**/*.md"], "references": { "prefixes": ["scripts"], "extensions": ["ts", "json"] },
-  "archive": { "manifests": ["docs/evidence-archive/batch-001.json"], "roots": ["scripts/"] } }
+  "archive": { "manifests": ["docs/evidence-archive/batch-001.json"], "roots": ["scripts/"],
+               "anchor": { "remote": "origin", "branch": "main" } } }
 ```
 
 A manifest (`comforge-evidence-manifest/v1`) names a `batch` (the removal identity) and one entry
@@ -105,17 +106,39 @@ per removed path: `path`, full 40-hex `commit`, `sha256`, `bytes`, `kind`, `rete
 (`archived`, `ephemeral` or `duplicate`) and an optional `report`. Write it with
 `serializeEvidenceManifest`; any other byte form is refused as `manifest-noncanonical`.
 
-A missing target resolves **only** when its exact path has an entry whose bytes were read with
-`git cat-file` at that commit and path, match `bytes` and `sha256`, and whose commit is reachable
-from `HEAD`. Membership, a plausible hash or another ref is never enough. Findings (codes):
-`manifest-unreadable`, `manifest-malformed` (schema, duplicates, traversal, absolute or
-control-character paths), `manifest-noncanonical`, `manifest-conflict` (a path in two manifests),
-`entry-outside-roots`, `entry-still-present`, `entry-unrecoverable`, `entry-mismatch`,
-`entry-unreachable`, and `archive-failed` on the citing document. When Git cannot answer (Git
-unavailable, a shallow clone, a failed read) the run is `incomplete` (exit 4) with a recovery
-instruction such as `git fetch --unshallow`; the engine never fetches. `validate` verifies every
-entry in one `git cat-file --batch`; `check` only when a manifest is staged or a staged document
-needs an entry. `verifyEvidenceManifests` exposes the same verification to hosts.
+A missing target resolves **only** when its exact path has an entry whose object, read from Git at
+that commit and path, matches `bytes` and `sha256`, and whose commit is reachable from the anchor.
+Membership, a plausible hash or another ref is never enough.
+
+**Anchor (required).**
+- `"head"` checks reachability from `HEAD`: a local check. A commit that exists only on a feature
+  branch passes, and is lost when that branch is squash- or rebase-merged and deleted.
+- `{ "remote", "branch" }` is the durable mode: every commit must be an ancestor of the local
+  remote-tracking ref `refs/remotes/<remote>/<branch>`, the retained base. A host that resolved
+  its protected base itself can pass an immutable `retainedBase` commit to `runHygiene`, which then
+  wins over the ref. If the anchor cannot be resolved the run is `incomplete` with a `git fetch`
+  instruction; it never falls back to `HEAD`.
+- Trust assumptions: the anchor is reviewed policy configuration, never a manifest field; the
+  ref's value is whatever the last fetch left, so run it after `git fetch`. Reachability is as
+  durable as that branch: a force push or history rewrite of the retained branch, or losing the
+  repository, loses the originals. Keep an independent copy (for example a verified `git bundle`)
+  when that matters.
+
+**Bounded reads.** Object types and sizes come first from one `git cat-file --batch-check`; an entry
+whose actual size differs from `bytes` fails without its content being read. Content is then hashed
+in batches whose `git cat-file --batch` output is capped at the expected size, and dropped after
+hashing. `archive.limits` (`objectBytes`, `batchBytes`, `totalBytes`; defaults 64 MiB, 64 MiB,
+1 GiB) bound one run; an entry over a limit is unverified and the run `incomplete`.
+
+**Findings (codes):** `manifest-unreadable`, `manifest-malformed` (schema, duplicates, traversal,
+absolute or control-character paths), `manifest-noncanonical`, `manifest-conflict` (a path in two
+manifests), `entry-outside-roots`, `entry-still-present`, `entry-unrecoverable`, `entry-mismatch`,
+`entry-unreachable` (`"head"`), `entry-not-retained` (durable anchor), and `archive-failed` on the
+citing document. When Git cannot answer (Git unavailable, a shallow clone, an unresolvable anchor,
+failed or malformed output, a spent budget) the run is `incomplete` (exit 4) with a recovery
+instruction such as `git fetch --unshallow`; the engine never fetches. `check` verifies only when a
+manifest is staged or a staged document needs an entry. `verifyEvidenceManifests` exposes the same
+verification to hosts.
 
 ## Architecture rule types
 

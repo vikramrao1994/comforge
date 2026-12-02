@@ -57,44 +57,106 @@ export interface Repository {
   gitAvailable(): boolean;
   /** `true` for a shallow clone; undefined when Git cannot say. */
   isShallow(): boolean | undefined;
-  /** Every commit reachable from HEAD (`git rev-list HEAD`); undefined when Git fails. */
-  ancestorsOfHead(): ReadonlySet<string> | undefined;
+  /** The commit a ref names (`git rev-parse --verify <ref>^{commit}`); undefined when it has none. */
+  resolveCommit(ref: string): string | undefined;
+  /** Every commit reachable from `commit` (`git rev-list`); undefined when Git fails. */
+  ancestorsOf(commit: string): ReadonlySet<string> | undefined;
   /**
-   * The bytes at each `<commit>:<path>` in one `git cat-file --batch`, `null` where Git has no
-   * such object; undefined when the read itself failed. Callers validate both fields first: the
-   * batch protocol is line based.
+   * Object metadata at each `<commit>:<path>` from one `git cat-file --batch-check`, read before
+   * any content so sizes can be bounded first. `null` where Git has no such object.
    */
-  blobsAt(specs: readonly BlobSpec[]): (Uint8Array | null)[] | undefined;
+  objectInfo(specs: readonly BlobSpec[]): (ObjectInfo | null)[] | undefined;
+  /**
+   * Length and SHA-256 of each `<commit>:<path>` blob from one `git cat-file --batch` whose output
+   * may not exceed `maxOutputBytes`; contents are hashed and dropped, never returned. `null` where
+   * there is no blob; undefined when the read failed, overran the budget or was malformed.
+   */
+  blobDigests(
+    specs: readonly BlobSpec[],
+    maxOutputBytes: number,
+  ): (BlobDigest | null)[] | undefined;
 }
 
 export interface BlobSpec {
   readonly commit: string;
   readonly path: string;
 }
-/** Reads `<commit>:<path>` objects; injectable because the default needs binary-safe stdin/stdout. */
-export type BlobReader = (specs: readonly BlobSpec[]) => (Uint8Array | null)[] | undefined;
+export interface ObjectInfo {
+  readonly type: string;
+  readonly size: number;
+}
+export interface BlobDigest {
+  readonly size: number;
+  readonly sha256: string;
+}
+/**
+ * Git object access that needs binary-safe stdin/stdout; injectable so tests and hosts can
+ * control it. Callers validate both spec fields first: the batch protocol is line based.
+ */
+export interface ObjectReader {
+  info(specs: readonly BlobSpec[]): (ObjectInfo | null)[] | undefined;
+  digests(specs: readonly BlobSpec[], maxOutputBytes: number): (BlobDigest | null)[] | undefined;
+}
 
-const MAX_BLOB_BATCH_BYTES = 2 * 1024 * 1024 * 1024 - 1;
+const specLines = (specs: readonly BlobSpec[]) =>
+  specs.map((s) => `${s.commit}:${s.path}\n`).join("");
 
-export function defaultBlobReader(root: string): BlobReader {
-  return (specs) => {
-    if (specs.length === 0) return [];
-    const r = spawnSync("git", ["cat-file", "--batch"], {
-      cwd: root,
-      input: specs.map((s) => `${s.commit}:${s.path}\n`).join(""),
-      maxBuffer: MAX_BLOB_BATCH_BYTES,
-    });
-    if (r.error || r.status !== 0 || !r.stdout) return undefined;
-    return parseCatFileBatch(r.stdout, specs.length);
+export function defaultObjectReader(root: string): ObjectReader {
+  return {
+    info(specs) {
+      if (specs.length === 0) return [];
+      const r = spawnSync("git", ["cat-file", "--batch-check=%(objecttype) %(objectsize)"], {
+        cwd: root,
+        input: specLines(specs),
+        encoding: "utf8",
+        // One short line per spec: a fixed bound, never content.
+        maxBuffer: 64 * 1024 + specs.length * 4200,
+      });
+      if (r.error || r.status !== 0) return undefined;
+      return parseBatchCheck(r.stdout, specs.length);
+    },
+    digests(specs, maxOutputBytes) {
+      if (specs.length === 0) return [];
+      // spawnSync kills git and reports an error once output passes maxBuffer, so a budget is
+      // enforced against what Git actually writes, whatever the metadata or manifest said.
+      const r = spawnSync("git", ["cat-file", "--batch"], {
+        cwd: root,
+        input: specLines(specs),
+        maxBuffer: maxOutputBytes,
+      });
+      if (r.error || r.status !== 0 || !r.stdout) return undefined;
+      return digestCatFileBatch(r.stdout, specs.length);
+    },
   };
 }
 
-/** Parses `git cat-file --batch` output: `<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`. */
-export function parseCatFileBatch(
+/** Parses `--batch-check=%(objecttype) %(objectsize)` output; `<spec> missing` lines are `null`. */
+export function parseBatchCheck(out: string, count: number): (ObjectInfo | null)[] | undefined {
+  const lines = out.split("\n");
+  if (lines.length < count) return undefined;
+  const result: (ObjectInfo | null)[] = [];
+  for (let i = 0; i < count; i++) {
+    const line = lines[i] as string;
+    if (/ (missing|ambiguous)$/.test(line)) {
+      result.push(null);
+      continue;
+    }
+    const m = /^(\w+) (\d+)$/.exec(line);
+    if (!m) return undefined;
+    result.push({ type: m[1] as string, size: Number(m[2]) });
+  }
+  return result;
+}
+
+/**
+ * Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`)
+ * without copying contents. Truncated or malformed output is undefined, never a partial answer.
+ */
+export function digestCatFileBatch(
   out: Uint8Array,
   count: number,
-): (Uint8Array | null)[] | undefined {
-  const result: (Uint8Array | null)[] = [];
+): (BlobDigest | null)[] | undefined {
+  const result: (BlobDigest | null)[] = [];
   let at = 0;
   const decoder = new TextDecoder();
   for (let i = 0; i < count; i++) {
@@ -109,12 +171,21 @@ export function parseCatFileBatch(
     const m = /^[0-9a-f]+ (\w+) (\d+)$/.exec(header);
     if (!m) return undefined;
     const size = Number(m[2]);
-    if (nl + 1 + size > out.length) return undefined;
-    // A tree or commit at that spec is not a file: treat it as absent, never as content.
-    result.push(m[1] === "blob" ? out.slice(nl + 1, nl + 1 + size) : null);
+    if (nl + 1 + size + 1 > out.length || out[nl + 1 + size] !== 10) return undefined;
+    // A tree or commit at that spec is not a file: absent, never content.
+    result.push(
+      m[1] === "blob"
+        ? {
+            size,
+            sha256: createHash("sha256")
+              .update(out.subarray(nl + 1, nl + 1 + size))
+              .digest("hex"),
+          }
+        : null,
+    );
     at = nl + 1 + size + 1;
   }
-  return result;
+  return at === out.length ? result : undefined;
 }
 
 export function defaultGitRunner(root: string): GitRunner {
@@ -161,16 +232,16 @@ export interface RepositoryOptions {
   readonly git?: GitRunner;
   /** Overrides `git diff --cached` (tests, or a host that already knows the change). */
   readonly staged?: readonly StagedChange[];
-  /** Overrides how archived blobs are read (tests, or a host with its own object store). */
-  readonly blobs?: BlobReader;
+  /** Overrides how archived objects are read (tests, or a host with its own object store). */
+  readonly objects?: ObjectReader;
 }
 
 export function openRepository(root: string, options: RepositoryOptions = {}): Repository {
   const absRoot = path.resolve(root);
   const realRoot = realpathSync(absRoot);
   const git = options.git ?? defaultGitRunner(absRoot);
-  const readBlobs = options.blobs ?? defaultBlobReader(absRoot);
-  let ancestorsCache: ReadonlySet<string> | undefined;
+  const objects = options.objects ?? defaultObjectReader(absRoot);
+  const ancestorsCache = new Map<string, ReadonlySet<string>>();
   let available: boolean | undefined;
   let trackedCache: string[] | undefined;
   let stagedCache: readonly StagedChange[] | undefined = options.staged;
@@ -343,15 +414,26 @@ export function openRepository(root: string, options: RepositoryOptions = {}): R
       const answer = r.stdout.trim();
       return answer === "true" ? true : answer === "false" ? false : undefined;
     },
-    ancestorsOfHead() {
-      if (ancestorsCache) return ancestorsCache;
-      const r = git(["rev-list", "HEAD"]);
-      if (r.status !== 0) return undefined;
-      ancestorsCache = new Set(r.stdout.split("\n").filter((l) => /^[0-9a-f]{40}$/.test(l)));
-      return ancestorsCache;
+    resolveCommit(ref) {
+      const r = git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);
+      const sha = r.stdout.trim();
+      return r.status === 0 && /^[0-9a-f]{40}$/.test(sha) ? sha : undefined;
     },
-    blobsAt(specs) {
-      return readBlobs(specs);
+    ancestorsOf(commit) {
+      if (!/^[0-9a-f]{40}$/.test(commit)) return undefined;
+      const cached = ancestorsCache.get(commit);
+      if (cached) return cached;
+      const r = git(["rev-list", commit]);
+      if (r.status !== 0) return undefined;
+      const set = new Set(r.stdout.split("\n").filter((l) => /^[0-9a-f]{40}$/.test(l)));
+      ancestorsCache.set(commit, set);
+      return set;
+    },
+    objectInfo(specs) {
+      return objects.info(specs);
+    },
+    blobDigests(specs, maxOutputBytes) {
+      return objects.digests(specs, maxOutputBytes);
     },
   };
 }
