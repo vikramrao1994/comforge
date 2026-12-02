@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- comforge consumer reads back, records and verifies @comforge/validation; 0.13.0 refused it as not a Comforge package, so no consumer could adopt it.
+
 ## 0.13.0
 
 - comforge hygiene and comforge architecture (check, validate, plan, graph) over the optional @comforge/validation package.
