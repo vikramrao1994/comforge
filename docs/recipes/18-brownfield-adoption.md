@@ -3,23 +3,22 @@
 <!-- recipe: {"world": "github"} -->
 
 A repository that already has hand-written issues and open pull requests joins the governed
-lifecycle without rewriting its history or relaxing a control. Section 1 is the route that works
-with `@comforge/cli` 0.11.0 (published): publish a new specification and carry the existing
-commit over with `cherry-pick -x`. Sections 2 and 3 are the in-place commands `spec adopt` and
-`adopt`, added after the pinned release.
+lifecycle without rewriting its history or relaxing a control. There are two routes. Section 1
+publishes a new specification and carries the existing commit over with `cherry-pick -x`.
+Sections 2 and 3 adopt the existing issue and pull request in place with `spec adopt` and `adopt`
+(`@comforge/cli` 0.14.0 and later).
 
 **Prerequisites**
 - Everything [recipe 1](01-first-governed-initiative.md) needs, plus an open pull request from a
   branch of the same repository (not a fork) and, for section 2, an issue written by hand.
 - The owner's decisions on the base branch, never made by an agent:
   - `issues:create` in `security.capabilities` to publish a new specification issue;
-  - `issues:update` to adopt an existing one in place;
+  - `issues:update` to adopt an existing one in place (section 2 grants it);
   - `security.authorization`.
 
-**How this page is tested.** CI runs every `sh recipe` block (section 1) in a throwaway clone
-whose GitHub is a local synthetic server, against the published harness. Sections 2 and 3 show
-plain `sh` blocks. They are not executed here until the harness pins a release with `spec adopt`
-and `adopt`. Comforge's own test suite runs the same flows (`packages/cli/test/specAdoption.test.ts`,
+**How this page is tested.** CI runs every `sh recipe` block, in order, in a throwaway clone
+whose GitHub is a local synthetic server, against the published harness. Comforge's own test
+suite covers the refusals (`packages/cli/test/specAdoption.test.ts`,
 `packages/cli/test/prAdoption.test.ts`, `packages/cli/test/bootstrap.test.ts`).
 
 ## 0. Bootstrap order
@@ -83,16 +82,36 @@ branch look governed.
 
 ## 2. Adopt a hand-written issue in place
 
-```sh
-comforge spec adopt ACME-180 --issue 7 --json
-# review #7's current title and text: they become the specification exactly as written
-comforge spec adopt ACME-180 --issue 7 --expect-content-digest <printed digest> --execute --json
+Adopting an issue edits it, so it needs `issues:update` on the base branch. That is an owner
+commit, shown here first. The issue was written by hand before Comforge was installed. In this
+synthetic world it is created through the REST API with the operator's own token, as a person
+or another tool would.
+
+```sh recipe
+node -e 'const f="comforge.config.json"; const c=JSON.parse(require("fs").readFileSync(f)); c.security.capabilities.push("issues:update"); require("fs").writeFileSync(f, JSON.stringify(c, null, 2) + "\n")'
+git commit -qam "chore: allow adopting hand-written issues" && git push -q origin main
+api() { curl -s -X POST -H "Authorization: token $ACME_TOKEN" -H "Content-Type: application/json" "$COMFORGE_API_ORIGIN/repos/acme/widgets/$1" -d "$2"; }
+api issues '{"title": "Add a gadget command", "body": "`make gadget` prints gadget."}' > issue.json
+ISSUE=$(node -p 'require("./issue.json").number')
+comforge spec adopt ACME-181 --issue "$ISSUE" --json > plan.json
+node -e 'const p=require("./plan.json"); console.log(JSON.stringify({ executed: p.executed, title: p.adoption.titleKept }))'
 ```
+<!-- recipe-expect: {"json": {"executed": false, "title": "Add a gadget command"}} -->
+
+The dry run prints the digest of the content you are about to adopt. Read the issue, then pass
+that digest back. If anyone edits the issue in between, the adoption is refused as `stale`.
+
+```sh recipe
+ISSUE=$(node -p 'require("./issue.json").number')
+DIGEST=$(node -p 'require("./plan.json").adoption.originalContentDigest')
+comforge spec adopt ACME-181 --issue "$ISSUE" --expect-content-digest "$DIGEST" --execute --json > adopted.json
+node -e 'const a=require("./adopted.json"); console.log(JSON.stringify({ executed: a.executed, sameIssue: a.issueNumber === require("./issue.json").number }))'
+```
+<!-- recipe-expect: {"json": {"executed": true, "sameIssue": true}} -->
 
 - **What it writes:** first a provenance comment, with the original content's SHA-256, the actor
   and the authorization mode. Then the issue body, now wrapped in the specification layout with a
   digest marker. The title is unchanged, and GitHub's edit history keeps the original.
-- **Capability:** `issues:update`, not `issues:create`.
 - **Refused:**
   - content edited since the dry run (`stale`);
   - an issue that already carries another ticket's specification (`conflict`);
@@ -102,16 +121,45 @@ comforge spec adopt ACME-180 --issue 7 --expect-content-digest <printed digest> 
 
 ## 3. Adopt an open pull request in place
 
-```sh
-comforge adopt ACME-180 --issue 7 --pr 12 --expect-head <the PR's head SHA> --json      # plan
-comforge adopt ACME-180 --issue 7 --pr 12 --expect-head <the PR's head SHA> --execute --json
-comforge verify ACME-180
-comforge deliver ACME-180 --title "Widget command" --result result.json --execute
+The pull request below was also opened by hand, from a branch of this repository.
+
+```sh recipe
+ISSUE=$(node -p 'require("./issue.json").number')
+api() { curl -s -X POST -H "Authorization: token $ACME_TOKEN" -H "Content-Type: application/json" "$COMFORGE_API_ORIGIN/repos/acme/widgets/$1" -d "$2"; }
+git checkout -qb feat/gadget
+printf 'gadget:\n\t@echo gadget\n' >> Makefile
+git commit -qam "feat: gadget command" && git push -q origin feat/gadget && git checkout -q main
+api pulls '{"title": "Gadget command", "head": "feat/gadget", "base": "main", "body": "Adds make gadget."}' > pr.json
+PR=$(node -p 'require("./pr.json").number')
+HEAD=$(git rev-parse origin/feat/gadget)
+comforge adopt ACME-181 --issue "$ISSUE" --pr "$PR" --expect-head "$HEAD" --json > adopt-plan.json
+comforge adopt ACME-181 --issue "$ISSUE" --pr "$PR" --expect-head "$HEAD" --execute --json > adopt.json
+node -e 'const a=require("./adopt.json"); console.log(JSON.stringify({ executed: a.executed, branch: a.branch, ungoverned: a.adoption.ungovernedCommits }))'
 ```
+<!-- recipe-expect: {"json": {"executed": true, "branch": "feat/gadget", "ungoverned": 1}} -->
+
+Then validate and deliver as usual. Delivery updates the same pull request:
+
+```sh recipe
+PR=$(node -p 'require("./pr.json").number')
+CHECKOUT=$(node -p 'require("./adopt.json").checkout')
+comforge verify ACME-181 --json > verify.json
+cat > result.json <<EOF
+{ "contract": "acme-completion/v1", "issueType": "implementation", "outcome": "completed",
+  "sourceRevision": "$(git -C "$CHECKOUT" rev-parse HEAD)", "execution": { "runner": "my-agent", "model": "none" },
+  "summary": "ACME-181 done.", "sections": { "changed_behavior": "See the diff." },
+  "findings": [], "changedArtifacts": [], "evidence": [],
+  "validation": [{ "gate": "test", "command": "make test", "status": "PASS" }],
+  "limitations": [], "nextSteps": [] }
+EOF
+comforge deliver ACME-181 --title "Gadget command" --result result.json --execute --json > deliver.json
+node -e 'const d=require("./deliver.json"); console.log(JSON.stringify({ delivery: d.delivery, samePullRequest: d.stages.publish.pullRequest.number === Number(process.argv[1]) }))' "$PR"
+```
+<!-- recipe-expect: {"json": {"delivery": "complete", "samePullRequest": true}} -->
 
 - **What it binds:** a new initiative on the pull request's own branch, bound to its exact head,
   this repository, the trusted base and the verified specification.
-- **What it writes:** local state and an isolated checkout only, with no GitHub write.
+- **What `adopt` writes:** local state and an isolated checkout only, with no GitHub write.
 - **The ungoverned boundary:** the commits up to the adopted head were made outside the lifecycle
   and stay labelled so. `status`, the pull request body and the completion record all say so.
   `verify` requires the `Ticket:` trailer only on later commits, and the adopted head is not

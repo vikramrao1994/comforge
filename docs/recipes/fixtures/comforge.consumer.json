@@ -10,7 +10,8 @@
     "@comforge/knowledge": { "direct": true },
     "@comforge/core": { "direct": false },
     "@comforge/github": { "direct": false },
-    "@comforge/ledger": { "direct": false }
+    "@comforge/ledger": { "direct": false },
+    "@comforge/validation": { "direct": true }
   },
   "provenanceExceptions": [
     { "package": "@comforge/knowledge", "version": "0.1.0", "reason": "first release, published by hand without provenance" },
