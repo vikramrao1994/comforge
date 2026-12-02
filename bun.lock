@@ -30,7 +30,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.14.1",
+      "version": "0.14.2",
       "bin": {
         "comforge": "./src/cli.ts",
       },
@@ -77,12 +77,12 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.9.5",
+      "version": "0.9.6",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.14.1",
+        "@comforge/cli": "0.14.2",
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
         "@comforge/ledger": "0.1.0",
@@ -90,7 +90,7 @@
         "zod": "^4.6.6",
       },
       "peerDependencies": {
-        "@comforge/knowledge": "0.1.0",
+        "@comforge/knowledge": "0.1.1",
       },
       "optionalPeers": [
         "@comforge/knowledge",
