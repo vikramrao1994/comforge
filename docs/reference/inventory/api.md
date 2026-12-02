@@ -351,7 +351,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/validation` 0.1.1
+## `@comforge/validation` 0.2.0
 
 ### `@comforge/validation`
 
@@ -363,12 +363,16 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ArchitecturePolicySchema` | schema | — |
 | `ArchitectureRuleSchema` | schema | — |
 | `CoverageSchema` | schema | — |
+| `DEFAULT_ARCHIVE_LIMITS` | constant | — |
 | `DEFAULT_POLICY_PATHS` | constant | — |
 | `DIAGNOSTIC_KINDS` | constant | — |
 | `DomainSchema` | schema | — |
 | `EDGE_KINDS` | constant | What an edge costs at runtime. |
 | `EDGE_RELATIONS` | constant | The syntax that produced an edge, so a policy can include or exclude it precisely. |
+| `EVIDENCE_MANIFEST_SCHEMA` | constant | — |
 | `EXIT` | constant | Exit statuses, aligned with `comforge`'s own: 0 ok, 1 refused (fail), 4 incomplete. |
+| `EvidenceManifest` | schema | — |
+| `EvidenceManifestEntry` | schema | — |
 | `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
 | `GRAPH_SCHEMA` | constant | — |
 | `GraphAnalyzerSchema` | schema | — |
@@ -384,6 +388,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `HygienePolicySchema` | schema | — |
 | `HygieneRuleSchema` | schema | — |
 | `LIMITS` | constant | — |
+| `MAX_EVIDENCE_BYTES` | constant | Largest original an entry may name; larger evidence belongs in a separate, reviewed store. |
 | `MAX_TEXT_BYTES` | constant | Largest file a rule reads as text; larger files are treated as unreadable. |
 | `MODES` | constant | — |
 | `PolicyError` | class | — |
@@ -400,23 +405,29 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
 | `compareFindings` | function | — |
 | `defaultGitRunner` | function | — |
+| `defaultObjectReader` | function | — |
+| `digestCatFileBatch` | function | Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`) without copying contents. |
 | `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
 | `emptyGraph` | function | — |
 | `exitStatus` | function | — |
 | `exportArchitectureGraph` | function | ` : d.root)), ...policy.sources, ]; const files = new Set(selectFiles(base, globs)); for (const rule of policy.rules) for (const f of scopedFiles(base, PER_F… |
 | `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
 | `importOptional` | function | Loads a module by a name held in a variable, so the dependency stays optional: bundlers and the repository's import scanner do not treat it as a static depen… |
+| `isSafeRefPart` | function | — |
 | `loadAnalyzer` | function | — |
 | `mergeGraphs` | function | Merges per-analyzer graphs into one, in deterministic order. |
 | `openRepository` | function | — |
 | `parseArchitecturePolicy` | function | — |
+| `parseBatchCheck` | function | Parses `--batch-check=%(objecttype) %(objectsize)` output; `<spec> missing` lines are `null`. |
 | `parseGraph` | function | Validates an untrusted graph. |
 | `parseHygienePolicy` | function | — |
 | `parseStaged` | function | Parses `git diff --cached --name-status -M -z`. |
 | `renderReport` | function | A compact human rendering; the JSON report is the contract, this is a convenience. |
 | `runArchitecture` | function | — |
 | `runHygiene` | function | — |
+| `serializeEvidenceManifest` | function | The one canonical serialization: fixed key order, entries sorted by path, 2-space JSON. |
 | `unavailableGraph` | function | The graph an unavailable analyzer contributes: declared, `unavailable`, with the reason. |
+| `verifyEvidenceManifests` | function | Verifies every entry of the given manifests against Git. |
 | `withProvenance` | function | Adds content digests and provenance, so a graph this package produced can be verified later. |
 
 ### `@comforge/validation/graph`
@@ -464,7 +475,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseArchitecturePolicy` | function | — |
 | `parseHygienePolicy` | function | — |
 
-## `@comforge/cli` 0.14.0
+## `@comforge/cli` 0.14.1
 
 ### `@comforge/cli`
 
@@ -603,7 +614,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ed25519Signer` | function | A signer over a PEM private key held in this process: for the owner's or controller's side. |
 | `keyIdFor` | function | — |
 
-## `@comforge/mcp` 0.9.4
+## `@comforge/mcp` 0.9.5
 
 ### `@comforge/mcp`
 

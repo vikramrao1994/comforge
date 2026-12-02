@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5
+
+- Depends on @comforge/cli 0.14.1 (optional @comforge/validation 0.2.0 peer with evidence-manifest reference resolution); one CLI version per consumer install.
+
 ## 0.9.4
 
 - Depends on @comforge/cli 0.14.0 (specification preflight before writes, spec adopt, adopt, governed bootstrap); one CLI version per consumer install.

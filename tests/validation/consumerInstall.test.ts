@@ -80,6 +80,17 @@ describe("@comforge/validation installed from its distribution tarball", () => {
     expect(/import\(["']\.\/[a-z]+\.ts["']\)/.test(text)).toBe(false); // relative extensions rewritten
   });
 
+  test.each(RUNTIMES)("a durable evidence archive verifies from the installed package under %s", (runtime) => {
+    const r = spawnSync(runtime, ["archive.mjs"], {
+      cwd: consumer,
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", TMPDIR: process.env.TMPDIR ?? "" },
+    });
+    expect(r.stderr.split("\n").filter((l) => l.trim() && !/ExperimentalWarning|--trace-warnings/.test(l))).toEqual([]);
+    expect(r.stdout.trim().split("\n")).toEqual(["retained: verified -", "feature-only: failed entry-not-retained", "tampered: failed entry-mismatch"]);
+    expect(r.status).toBe(0);
+  }, 60_000);
+
   test.skipIf(!hasCargo).each(RUNTIMES)(
     "the reference repository validates under %s",
     (runtime) => {

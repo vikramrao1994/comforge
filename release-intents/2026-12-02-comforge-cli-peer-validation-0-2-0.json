@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The optional @comforge/validation peer is 0.2.0, whose reference-integrity rule can resolve removed targets through evidence manifests verified in Git.",
+  "breaking": null,
+  "covers": []
+}
