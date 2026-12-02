@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "patch",
+  "summary": "Documentation only: a plain-language README for npm, with current links and facts. No code or API change.",
+  "breaking": null,
+  "covers": []
+}
