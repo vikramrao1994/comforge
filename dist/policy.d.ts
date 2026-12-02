@@ -667,7 +667,8 @@ export declare const ArchitectureRuleSchema: z.ZodDiscriminatedUnion<readonly [z
     remediation: z.ZodOptional<z.ZodString>;
     type: z.ZodLiteral<"restricted-dependency">;
     from: z.ZodArray<z.ZodString>;
-    to: z.ZodArray<z.ZodString>;
+    to: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    packages: z.ZodDefault<z.ZodArray<z.ZodString>>;
     ignoreKinds: z.ZodDefault<z.ZodArray<z.ZodEnum<{
         build: "build";
         dynamic: "dynamic";
@@ -694,10 +695,11 @@ export declare const ArchitectureRuleSchema: z.ZodDiscriminatedUnion<readonly [z
     from: z.ZodArray<z.ZodString>;
     specifiers: z.ZodDefault<z.ZodArray<z.ZodString>>;
     files: z.ZodDefault<z.ZodArray<z.ZodString>>;
-    owners: z.ZodArray<z.ZodObject<{
+    owners: z.ZodDefault<z.ZodArray<z.ZodObject<{
         path: z.ZodString;
         reason: z.ZodString;
-    }, z.core.$strict>>;
+    }, z.core.$strict>>>;
+    unowned: z.ZodOptional<z.ZodString>;
     ignoreKinds: z.ZodDefault<z.ZodArray<z.ZodEnum<{
         build: "build";
         dynamic: "dynamic";
@@ -941,7 +943,8 @@ export declare const ArchitecturePolicySchema: z.ZodObject<{
         remediation: z.ZodOptional<z.ZodString>;
         type: z.ZodLiteral<"restricted-dependency">;
         from: z.ZodArray<z.ZodString>;
-        to: z.ZodArray<z.ZodString>;
+        to: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        packages: z.ZodDefault<z.ZodArray<z.ZodString>>;
         ignoreKinds: z.ZodDefault<z.ZodArray<z.ZodEnum<{
             build: "build";
             dynamic: "dynamic";
@@ -968,10 +971,11 @@ export declare const ArchitecturePolicySchema: z.ZodObject<{
         from: z.ZodArray<z.ZodString>;
         specifiers: z.ZodDefault<z.ZodArray<z.ZodString>>;
         files: z.ZodDefault<z.ZodArray<z.ZodString>>;
-        owners: z.ZodArray<z.ZodObject<{
+        owners: z.ZodDefault<z.ZodArray<z.ZodObject<{
             path: z.ZodString;
             reason: z.ZodString;
-        }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+        unowned: z.ZodOptional<z.ZodString>;
         ignoreKinds: z.ZodDefault<z.ZodArray<z.ZodEnum<{
             build: "build";
             dynamic: "dynamic";

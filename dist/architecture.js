@@ -2,6 +2,7 @@ import { buildReport, VALIDATION_VERSION, } from "./contracts.js";
 import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isArchived, runAnalyzers, scopedFiles, selectFiles, unusedAcknowledgementFindings, } from "./engine.js";
 import { checkSuppliedGraph, withProvenance } from "./graphTrust.js";
 import { basenameOf, compareStrings, isWithin, matchesAny } from "./paths.js";
+import { matchesAnySpecifier, specifierPatternProblem } from "./specifiers.js";
 /** The domain owning a path: the longest root that is the path itself or a directory above it. */
 export function domainOf(path, domains) {
     let best;
@@ -142,14 +143,21 @@ function restrictedDependency(ctx, rule) {
     });
     const out = [];
     for (const e of edgesFromFiles(ctx, scopedFiles(ctx, rule.from))) {
-        if (e.resolution !== "resolved" ||
-            !e.to ||
-            rule.ignoreKinds.includes(e.kind) ||
-            !matchesAny(e.to, rule.to))
+        if (rule.ignoreKinds.includes(e.kind))
             continue;
-        if (rule.excludeArchivedTargets && isArchived(ctx, e.to))
+        // A repository target is a resolved file; a package target is the specifier itself. An
+        // external edge never has a file, so it is matched only against `packages`.
+        const target = e.resolution === "resolved" && e.to && matchesAny(e.to, rule.to)
+            ? e.to
+            : e.resolution === "external" &&
+                matchesAnySpecifier(e.specifier, rule.packages, languageOf(ctx, e.from))
+                ? e.specifier
+                : undefined;
+        if (target === undefined)
             continue;
-        const exception = rule.exceptions.findIndex((x) => x.path === e.from && x.target === e.to);
+        if (e.to && rule.excludeArchivedTargets && isArchived(ctx, e.to))
+            continue;
+        const exception = rule.exceptions.findIndex((x) => x.path === e.from && x.target === target);
         if (exception !== -1) {
             ctx.ledger.use(rule.id, exception);
             continue;
@@ -157,8 +165,44 @@ function restrictedDependency(ctx, rule) {
         out.push(finding(rule, {
             path: e.from,
             ...(e.line && { line: e.line }),
-            message: `depends on "${e.to}", which this policy forbids for ${rule.from.join(", ")}`,
+            message: `depends on "${target}", which this policy forbids for ${rule.from.join(", ")}`,
         }));
+    }
+    return out;
+}
+function languageOf(ctx, path) {
+    return ctx.graph.files.find((f) => f.path === path)?.language;
+}
+/**
+ * Targets a rule names that exist nowhere in the repository (`validate` only, where every file is
+ * in scope). A package that is simply never imported is not reported: forbidding an absent
+ * dependency is a legitimate, passing policy. A repository glob or a resource file that matches
+ * no file is reported, because the rule then cannot fire; a glob that reads like a package name
+ * is reported at the rule's severity, since it was almost certainly meant for `packages`.
+ */
+function unmatchedTargets(ctx, rule) {
+    if (ctx.mode !== "validate")
+        return [];
+    const out = [];
+    const globs = rule.type === "restricted-dependency"
+        ? rule.to
+        : rule.type === "resource-ownership"
+            ? rule.files
+            : [];
+    for (const glob of globs) {
+        if (selectFiles(ctx, [glob]).length > 0 || ctx.repo.exists(glob))
+            continue;
+        const packageLike = rule.type === "restricted-dependency" && specifierPatternProblem(glob) === undefined;
+        out.push({
+            rule: "policy/unmatched-target",
+            type: "policy",
+            severity: packageLike ? rule.severity : "warning",
+            path: ctx.policyPath,
+            code: packageLike ? "package-as-path" : "no-file",
+            message: packageLike
+                ? `rule "${rule.id}" restricts "${glob}", which matches no repository file and reads as a package name; \`to\` matches repository files only, so list packages in \`packages\``
+                : `rule "${rule.id}" names "${glob}", which matches no repository file, so the rule cannot fire — fix or remove it`,
+        });
     }
     return out;
 }
@@ -168,17 +212,21 @@ function isOwner(path, owners) {
 function resourceOwnership(ctx, rule) {
     const out = [];
     const files = scopedFiles(ctx, rule.from).filter((f) => !isOwner(f, rule.owners));
+    const who = rule.owners.length > 0
+        ? `only its declared owners may (${rule.owners.map((o) => o.path).join(", ")})`
+        : `no file may: ${rule.unowned}`;
     for (const e of edgesFromFiles(ctx, files)) {
         if (rule.ignoreKinds.includes(e.kind))
             continue;
-        const bySpecifier = rule.specifiers.includes(e.specifier);
+        const bySpecifier = e.resolution !== "resolved" &&
+            matchesAnySpecifier(e.specifier, rule.specifiers, languageOf(ctx, e.from));
         const byFile = e.to !== undefined && rule.files.includes(e.to);
         if (!bySpecifier && !byFile)
             continue;
         out.push(finding(rule, {
             path: e.from,
             ...(e.line && { line: e.line }),
-            message: `${bySpecifier ? `uses the resource "${e.specifier}" directly` : `depends on the resource "${e.to}"`}${e.kind === "dynamic" ? " via a dynamic import" : ""} — only its declared owners may (${rule.owners.map((o) => o.path).join(", ")})`,
+            message: `${bySpecifier ? `uses the resource "${e.specifier}" directly` : `depends on the resource "${e.to}"`}${e.kind === "dynamic" ? " via a dynamic import" : ""} — ${who}`,
         }));
     }
     return out;
@@ -445,7 +493,7 @@ export async function runArchitecture(options) {
     };
     const findings = [...coverage.findings];
     for (const rule of policy.rules)
-        findings.push(...runRule(ctx, rule));
+        findings.push(...runRule(ctx, rule), ...unmatchedTargets(ctx, rule));
     if (mode === "validate")
         findings.push(...ctx.ledger.unusedFindings(), ...unusedAcknowledgementFindings(coverage.unusedAcknowledgements));
     return buildReport({

@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { PolicyIdentity } from "./contracts.ts";
 import { EDGE_KINDS, EDGE_RELATIONS } from "./graph.ts";
 import { compileRegex, isSafeRelativePath } from "./paths.ts";
+import { specifierPatternProblem } from "./specifiers.ts";
 
 export const HYGIENE_POLICY_SCHEMA = "comforge-hygiene-policy/v1";
 export const ARCHITECTURE_POLICY_SCHEMA = "comforge-architecture-policy/v1";
@@ -49,6 +50,24 @@ const RuleId = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$/, "letters, digits, _ . / - (max 128)");
 const Severity = z.enum(["error", "warning"]);
+
+/** An external package or built-in pattern; unsupported forms are refused, never ignored. */
+const SpecifierPattern = z
+  .string()
+  .min(1)
+  .max(256)
+  .superRefine((value, ctx) => {
+    const problem = specifierPatternProblem(value);
+    if (problem) ctx.addIssue({ code: "custom", message: `"${value}": ${problem}` });
+  });
+/** A repository-file target; a package written as a path is refused with the field to use. */
+const RepositoryTargetGlob = Glob.superRefine((value, ctx) => {
+  if (/(^|\/)node_modules(\/|$)/.test(value) || /^[a-z][a-z0-9+.-]*:/.test(value))
+    ctx.addIssue({
+      code: "custom",
+      message: `"${value}" names an installed or built-in package, which is never a repository file: list it in \`packages\``,
+    });
+});
 
 const PathException = z
   .object({ path: RelPath, target: z.string().min(1).max(4096), reason: Reason })
@@ -436,29 +455,44 @@ const ArchitectureRules = [
       ...RuleBase,
       type: z.literal("restricted-dependency"),
       from: Globs.min(1),
-      to: Globs.min(1),
+      /** Repository files that `from` may not depend on (globs over resolved edges). */
+      to: z.array(RepositoryTargetGlob).max(512).default([]),
+      /** External packages and built-ins that `from` may not import (see `specifiers.ts`). */
+      packages: z.array(SpecifierPattern).max(512).default([]),
       ignoreKinds: EdgeKinds.default([]),
       excludeArchivedTargets: z.boolean().default(false),
       exceptions: z.array(PathException).max(4096).default([]),
     })
-    .strict(),
+    .strict()
+    .refine((r) => r.to.length + r.packages.length > 0, {
+      message: "names nothing to restrict: set `to` (repository files) or `packages`",
+    }),
   z
     .object({
       ...RuleBase,
       type: z.literal("resource-ownership"),
       from: Globs.min(1),
-      /** External specifiers (packages, built-ins) that are the resource. */
-      specifiers: z.array(z.string().min(1).max(256)).max(64).default([]),
+      /** External specifiers (packages, built-ins) that are the resource (see `specifiers.ts`). */
+      specifiers: z.array(SpecifierPattern).max(64).default([]),
       /** Repository files that are the resource. */
       files: z.array(RelPath).max(64).default([]),
       /** Who may depend on it: an exact file, or a directory prefix ending in `/`. */
       owners: z
         .array(z.object({ path: RelPath, reason: Reason }).strict())
-        .min(1)
-        .max(512),
+        .max(512)
+        .default([]),
+      /** Why no file may use the resource; required exactly when `owners` is empty. */
+      unowned: Reason.optional(),
       ignoreKinds: EdgeKinds.default(["type"]),
     })
-    .strict(),
+    .strict()
+    .refine((r) => r.specifiers.length + r.files.length > 0, {
+      message: "names no resource: set `specifiers` or `files`",
+    })
+    .refine((r) => (r.owners.length === 0) === (r.unowned !== undefined), {
+      message:
+        "declare who may use the resource in `owners`, or that nobody may with an `unowned` reason (exactly one)",
+    }),
   z
     .object({
       ...RuleBase,
