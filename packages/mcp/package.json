@@ -24,7 +24,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.13.0",
+    "@comforge/cli": "0.13.1",
     "@comforge/core": "0.3.0",
     "@comforge/github": "0.7.0",
     "@comforge/ledger": "0.1.0",
