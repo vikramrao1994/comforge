@@ -11,6 +11,7 @@ import { init } from "./commands/init.js";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.js";
 import { BRIEF_EXPANSIONS } from "./commands/lifecycle.js";
 import { REPORT_ACTIONS } from "./commands/report.js";
+import { ARCHITECTURE_ACTIONS, HYGIENE_ACTIONS, renderValidation, validation, } from "./commands/validation.js";
 import { configJsonSchema } from "./config.js";
 import { openContext } from "./context.js";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.js";
@@ -20,6 +21,8 @@ import { defaultRuntime } from "./runtime.js";
 import { createLifecycleServices } from "./services.js";
 const VALUE_FLAGS = new Set([
     "--grant",
+    "--policy",
+    "--graph",
     "--template",
     "--outcome",
     "--status",
@@ -111,6 +114,8 @@ const KNOWN_FLAGS = {
     artifact: [],
     report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
     consumer: ["--rollback", "--execute", "--write"],
+    hygiene: ["--policy", "--graph"],
+    architecture: ["--policy", "--graph"],
     knowledge: [
         "--rebuild",
         "--allow-stale",
@@ -249,6 +254,21 @@ export async function runCommand(p, rt) {
                 rollback: p.flags.has("--rollback"),
                 execute: p.flags.has("--execute"),
                 write: p.flags.has("--write"),
+            });
+        }
+        case "hygiene":
+        case "architecture": {
+            const actions = p.command === "hygiene" ? HYGIENE_ACTIONS : ARCHITECTURE_ACTIONS;
+            const action = p.positional[0] ?? "";
+            if (!actions.includes(action) || p.positional.length > 1)
+                fail("usage", `${p.command} <${actions.join("|")}> [--policy PATH] [--graph FILE]`);
+            if (p.command === "hygiene" && p.flags.has("--graph") && action === "plan")
+                fail("usage", "hygiene plan reads no graph");
+            return validation(rt, {
+                engine: p.command,
+                action,
+                policy: str(p, "--policy"),
+                graph: str(p, "--graph"),
             });
         }
         case "knowledge": {
@@ -488,6 +508,8 @@ function readText(file) {
 }
 /** Human rendering: the result's scalar fields, one per line; nested values as compact JSON. */
 export function renderHuman(command, result) {
+    if (command === "hygiene" || command === "architecture")
+        return renderValidation(command, result);
     const lines = [`comforge ${command}`];
     for (const [key, value] of Object.entries(result)) {
         if (value === undefined)

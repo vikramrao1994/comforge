@@ -56,6 +56,8 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `report` | `observe` the candidate's recorded facts, `generate` a report skeleton from them, write its `manifest`, and `verify` all three at `HEAD`. Local files only; a verified report is not an approval |
 | `context --initiative` | One initiative's resume brief in one read: stage, checkout head, validation freshness, blockers, required literals and the next step; `--known DIGEST` answers only whether it changed |
 | `knowledge` | `index`, `search`, `get`, `status` and `bundle` the repository's committed documents through the optional `@comforge/knowledge` package, loaded only when used |
+| `hygiene` | `check`, `validate` and `plan` the repository against its hygiene policy through the optional `@comforge/validation` package; never changes a file |
+| `architecture` | `check`, `validate`, `plan` and `graph`: domain boundaries, cycles and ownership over a language-independent dependency graph (optional `@comforge/validation`); incomplete facts exit 4 |
 | `consumer` | `verify` that installed Comforge packages are exactly the released ones, `readback` a published version against its public Git release and provenance before adopting it, and `update` pins atomically (restored on failure, never committed) |
 | `publish`, `complete`, `deliver` | Push the validated head and open or update its pull request; publish a completion record (`complete --template` prints a result skeleton, `complete --status` reads an issue's records and the current one); do both and read them back |
 | `recover` | Settle unresolved writes from GitHub, or `--abandon` one a complete search did not find |

@@ -94,6 +94,18 @@ export declare const COMMANDS: readonly [{
     readonly writes: "the derived index file; a bundle file for bundle";
     readonly dryRunByDefault: false;
 }, {
+    readonly name: "hygiene";
+    readonly usage: "hygiene <check|validate|plan> [--policy PATH] [--graph FILE]";
+    readonly summary: "Repository hygiene policy (optional @comforge/validation): protected artifacts, archive boundaries, references, duplicates, size, metadata, version pins. check = staged, validate = whole tree, plan = read-only inventory. Never changes a file.";
+    readonly writes: "none";
+    readonly dryRunByDefault: false;
+}, {
+    readonly name: "architecture";
+    readonly usage: "architecture <check|validate|plan|graph> [--policy PATH] [--graph FILE]";
+    readonly summary: "Architecture policy over a language-independent dependency graph (optional @comforge/validation; TypeScript and Rust analyzers): domain boundaries, cycles, ownership. Incomplete facts exit 4, never a pass.";
+    readonly writes: "none";
+    readonly dryRunByDefault: false;
+}, {
     readonly name: "consumer";
     readonly usage: "consumer verify | consumer readback <PACKAGE> <VERSION> [--write] | consumer update <PACKAGE@VERSION>... [--rollback] [--execute]";
     readonly summary: "For a repository that installs Comforge from npm: verify the installed packages against its lock record, read a published version back against its public Git release and provenance, or update pins atomically.";
