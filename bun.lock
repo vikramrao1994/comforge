@@ -41,8 +41,8 @@
         "zod": "^4.6.6",
       },
       "peerDependencies": {
-        "@comforge/knowledge": "0.1.0",
-        "@comforge/validation": "0.2.0",
+        "@comforge/knowledge": "0.1.1",
+        "@comforge/validation": "0.2.1",
       },
       "optionalPeers": [
         "@comforge/knowledge",
@@ -66,7 +66,7 @@
     },
     "packages/knowledge": {
       "name": "@comforge/knowledge",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "zod": "^4.6.6",
       },
@@ -98,7 +98,7 @@
     },
     "packages/validation": {
       "name": "@comforge/validation",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "zod": "^4.6.6",
       },
