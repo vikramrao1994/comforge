@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The installed comforge-delivery skill names the supported routes for work begun outside the lifecycle (spec adopt, adopt, cherry-pick -x) and tells agents to report a missing capability or authorization instead of relaxing it.",
+  "breaking": null,
+  "covers": []
+}
