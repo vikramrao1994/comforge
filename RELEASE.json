@@ -1,25 +1,25 @@
 {
   "schema": "comforge-release/v1",
   "package": "@comforge/cli",
-  "version": "0.14.0",
-  "tag": "cli/v0.14.0",
+  "version": "0.14.1",
+  "tag": "cli/v0.14.1",
   "source": {
-    "commit": "938dfd5b2e437a9dd89f60a8b1df66fa35f0d405",
-    "packageTree": "1a0ac88760090b2c02f718130c7854cb5ec13b6c",
-    "exampleTree": "95ae3ed6b4c1fe8330d2e6dece36845ea11369a5"
+    "commit": "1637d70cb61fc5f94f8f1592105bccd9748c36e5",
+    "packageTree": "ab4386a2106ce15a4b8be2d8a1a0e076b3770717",
+    "exampleTree": "5ae7169972fb2d4f45b512a48b42dd03d92e34fe"
   },
   "toolchain": {
     "typescript": "7.0.2"
   },
   "tarball": {
-    "file": "comforge-cli-0.14.0.tgz",
-    "sha256": "2b31883ffa316b482c5fece01d76bee52981c64a4aca181a2e4f309d8fea8dae",
-    "integrity": "sha512-b/CGF+3fnHEa+NUdIzCA+km81/4e1DCWwNMNaxMTjrb5dWp5fq/eddiBqD2CC6I1sxoEn3RMx2DjMpZLJVTcbA=="
+    "file": "comforge-cli-0.14.1.tgz",
+    "sha256": "b54ea5fd36fb47f2abfd8f5c6d8ba32ec1a9ae00099b10b5cb000b193a5f2ad3",
+    "integrity": "sha512-37LhL5jElhwVr+w0J1OQBdQREgvTOx95idevhSrQiNByYUvwzYP9bqGWp2k/j4kUW/vvI2Svnvq8aS/gWp+GMQ=="
   },
   "files": {
     ".github/comforge/npm-release.mjs": "43e3948783dc92616663a56d8e7b10104f5ce4e65b62a7b84f6ab331925fcb92",
     ".github/workflows/npm-publish-cli.yml": "244761a018382ea1a467275c9224a17fb924b6c12ea5695e9729639ce00993e6",
-    "CHANGELOG.md": "b8963cf223973bb8cd9c8f1ada3dd5871b2b8c070480f1222fd712896e1415fa",
+    "CHANGELOG.md": "2191f7b3661221431982aad03353b47ab43f02c19c095fe84e87d76e8b8481ef",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "README.md": "f924c7b7fc258173d60ddf0f1da6033bc0b879398303678520bd37ad56996122",
     "dist/agentAssets.d.ts": "3f40be5514a86db72043d45c0641cdde74819a588222ac78004fbb4e5697ff9a",
@@ -88,9 +88,9 @@
     "dist/state.js": "71857c6213265b39c2aef62f7d815acf2bc63e37d0f1609687f70f8fbb224575",
     "examples/cli-consumer/README.md": "1d76ff8e720479dcb1bb1bcb31a03f4ee669e1b7a7f12f43ab80d9fc75b4df76",
     "examples/cli-consumer/demo.mjs": "5d1eef853f51a5db1835acd2495661c251587d19fd033f18f662dffed64b8a27",
-    "examples/cli-consumer/package.json": "1b737f202926796a97d578905f1030bf87bdf0612f8418cb05fb8a7adc8fe8fc",
+    "examples/cli-consumer/package.json": "1f01bdb2873ddbb7f6b6fe99fc617b8c887a6e931d5d12a9acf0e31b750a3b5a",
     "llms.txt": "ef9b85ef3a354d8e8c1edbd00cbec21deecec94975edc6ab731367b7f6d8e7c7",
-    "package.json": "3c6f1c6e3f6288bba61c36ff77c0158d6b037b87e8765afee9c016b87866f09b",
+    "package.json": "4d2faa3a49580963480dd243678d07b8772c44635769faa628c6853c5a4922c7",
     "src/agentAssets.ts": "2ab7383a45899e87b6b41f4577cd7510914beefa2a125364bea2f4d4fd629f99",
     "src/authority.ts": "5f69dd27aba796a6268cf780f13374dc464f617b9435bf0301ff9344a6c41940",
     "src/authorization.ts": "630634afab5878c20e801d244e1264f6f44bc444eccab716049d87de8236b3ab",
