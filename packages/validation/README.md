@@ -95,11 +95,39 @@ timing or host detail, so identical input gives byte-identical output.
 | `manifest-integrity` | unique domain ids and roots, roots exist, `mayImport` and declared relationships name real domains |
 | `domain-dependencies` | every edge between domains is in `mayImport` (type-only edges ignored by default) |
 | `cycles` | file-level cycles of static runtime edges (configurable kinds and relations) |
-| `restricted-dependency` | files under `from` never depend on `to` |
-| `resource-ownership` | only owners use a resource (an external specifier or a repository file) |
+| `restricted-dependency` | files under `from` never depend on the repository files in `to` or the packages in `packages` |
+| `resource-ownership` | only `owners` use a resource (an external specifier or a repository file); `owners: []` with an `unowned` reason means no file may |
 | `literal-ownership` | only the owner builds paths from an owned string root |
 | `unmapped-directories`, `documentation-drift`, `unmodeled-dependency` | advisory drift signals |
 | `typescript/bundler-ignore-local` | no local module hidden from the bundler with `webpackIgnore` |
+
+### Packages, built-ins and repository files
+
+`to` and `files` are repository paths, matched against resolved edges. A package is never a
+repository path, so it goes in `packages` (`restricted-dependency`) or `specifiers`
+(`resource-ownership`), where it is matched by segments:
+
+| Pattern | Matches | Never matches |
+|---|---|---|
+| `pkg` | `pkg`, `pkg/any/subpath` | `pkg-other` |
+| `@scope/pkg` | `@scope/pkg`, `@scope/pkg/x` | `@scope/pkg-other` |
+| `@scope/*` | every package of the scope | `@scopex/pkg` |
+| `pkg/sub` | `pkg/sub`, `pkg/sub/x` | `pkg` |
+| `fs` or `node:fs` | `fs`, `node:fs`, `fs/promises` (one built-in identity) | `fsevents` |
+| `bun:sqlite` | `bun:sqlite` (other schemes as written) | `bun:test` |
+| `serde`, `serde::de` (Rust) | `serde::…`, `serde::de::…` | `serde_json` |
+
+Refused when the policy loads, never ignored: other wildcards, `node_modules/…` paths, relative
+paths in `packages`/`specifiers`, and a package or `node:` name in `to`. A rule with nothing to
+restrict or no resource is refused, and so is a `resource-ownership` rule with both or neither of
+`owners` and `unowned`.
+
+In `validate`, a `to` glob or resource file that matches no repository file is reported as
+`policy/unmatched-target`: a warning, or the rule's own severity when the glob reads as a package
+name (it was meant for `packages`). A package that is simply never imported is not reported:
+forbidding an absent dependency passes. Type-only imports are ignored by `resource-ownership` by
+default (`ignoreKinds`), and computed specifiers stay `unsupported`, reported by the coverage
+checks, never matched or passed.
 
 Domains own a directory or a single file; the longest matching root wins. Relationships a static
 graph cannot show (FFI, a service call, an HTTP API) are declared in `declaredRelationships`; they

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "patch",
+  "summary": "restricted-dependency gains `packages` (packages and built-ins, matched by segments); resource-ownership matches subpaths and fs/node:fs and allows `owners: []` with `unowned`; unsupported patterns are refused and unmatched targets reported instead of passing silently.",
+  "breaking": null,
+  "covers": []
+}
