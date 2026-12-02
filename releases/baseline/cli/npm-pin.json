@@ -1,26 +1,26 @@
 {
   "schema": "comforge-npm-pin/v1",
   "package": "@comforge/cli",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "registry": "https://registry.npmjs.org",
-  "integrity": "sha512-3t14QtgCEYqq+qXujdpCCnE/v8UfKRp2TvZDQkbAABcnPLaHP/qhWgITcuo+hLIdB527w6T9f5p5/V9f6AAMxQ==",
+  "integrity": "sha512-HAt7PdivV4pygJprAOJsOvr9Z5Glfk+KoE1IRvVV8r0sg5schHsOvAKYu0FJ9wm2JWMzedsH5SRHWA6QfVA2lA==",
   "provenance": "verified",
   "gitRelease": {
     "repository": "vikramrao1994/comforge",
-    "commit": "a3f710e0880a2bad58d4a1455e0a8e0eeb4388c8",
-    "tag": "cli/v0.14.0",
-    "releaseRecordSha256": "71fe606fb39b3766eff8d7a0d0f608b3552ba2c8ea714cce27ff5db7e973990e",
+    "commit": "8862b019b382df928a0fd34a0250281863fff68c",
+    "tag": "cli/v0.14.1",
+    "releaseRecordSha256": "0776f08908d930547d42f2ce4e6a189c902fa519281a3f6730381adac2fee7bf",
     "source": {
-      "commit": "938dfd5b2e437a9dd89f60a8b1df66fa35f0d405",
-      "packageTree": "1a0ac88760090b2c02f718130c7854cb5ec13b6c",
-      "exampleTree": "95ae3ed6b4c1fe8330d2e6dece36845ea11369a5"
+      "commit": "1637d70cb61fc5f94f8f1592105bccd9748c36e5",
+      "packageTree": "ab4386a2106ce15a4b8be2d8a1a0e076b3770717",
+      "exampleTree": "5ae7169972fb2d4f45b512a48b42dd03d92e34fe"
     }
   },
   "manifest": {
     "transforms": [
       "remove private"
     ],
-    "sha256": "ab748b8ad6f1678eb55048b15a13cfbfa5eb90a828c91a2617385d8b94dcbd57"
+    "sha256": "fcbd6bb59966aec49f16b251376720f19f958466a45e14226e32522fcb6d0c6e"
   },
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -90,6 +90,6 @@
     "dist/state.d.ts": "3ea740e02eb3b6964a59e0587a92b880965d4e32db1d1df33627549397b65ac1",
     "dist/state.js": "71857c6213265b39c2aef62f7d815acf2bc63e37d0f1609687f70f8fbb224575",
     "llms.txt": "ef9b85ef3a354d8e8c1edbd00cbec21deecec94975edc6ab731367b7f6d8e7c7",
-    "package.json": "ab748b8ad6f1678eb55048b15a13cfbfa5eb90a828c91a2617385d8b94dcbd57"
+    "package.json": "fcbd6bb59966aec49f16b251376720f19f958466a45e14226e32522fcb6d0c6e"
   }
 }
