@@ -7,10 +7,10 @@ One ticket from a published specification to a pull request with a completion re
 ![First governed workflow: terminal recording](../assets/demos/first-workflow.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.11.0, `@comforge/mcp` 0.9.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.14.1, `@comforge/mcp` 0.9.5 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
-[the recipe](../recipes/01-first-governed-initiative.md). Normalized: the temporary directory is shown as `~`,
+[this page](../recipes/01-first-governed-initiative.md). Normalized: the temporary directory is shown as `~`,
 timestamps as `<time>` and durations as `<ms>`. Commands run with `set -o pipefail`, so a display filter
 (`grep`, `jq`) never hides an exit status. CI re-records it and fails on any difference (`bun run validate demos`).
 

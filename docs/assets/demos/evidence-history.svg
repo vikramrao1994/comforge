@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="584" viewBox="0 0 820 584" role="img" aria-labelledby="t d"><title id="t">Verify and find historical evidence — Comforge terminal demo</title><desc id="d">Weeks later, a new session resumes a delivered ticket, checks its committed report against its evidence manifest, catches an after-the-fact edit, and finds the report by search. Text transcript: docs/demos/evidence-history.md</desc>
+<rect width="820" height="584" rx="10" fill="#0d1117" stroke="#30363d"/>
+<circle cx="20" cy="16" r="5" fill="#484f58"/><circle cx="36" cy="16" r="5" fill="#484f58"/><circle cx="52" cy="16" r="5" fill="#484f58"/>
+<text x="410" y="20" fill="#9aa4b2" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Verify and find historical evidence · synthetic GitHub</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
+<text x="16" y="44" fill="#9aa4b2" xml:space="preserve"># Resume: what was done, at which commit, and what comes next</text>
+<text x="16" y="62" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge context --initiative ACME-301 --json | jq -c '{stage, validated: .validation.status, pull</text>
+<text x="16" y="80" fill="#3bc9db" font-weight="600" xml:space="preserve">  Request: .publication.prNumber, completion: .completion.outcome, allOfHead: (.validation.ofHead and </text>
+<text x="16" y="98" fill="#3bc9db" font-weight="600" xml:space="preserve">  .publication.ofHead and .completion.ofHead), next: .next.action}'</text>
+<text x="16" y="116" fill="#e6edf3" xml:space="preserve">{"stage":"completed","validated":"PASS","pullRequest":101,"completion":"completed","allOfHead":true,</text>
+<text x="16" y="134" fill="#e6edf3" xml:space="preserve">  "next":"cleanup"}</text>
+<text x="16" y="152" fill="#9aa4b2" xml:space="preserve"># The committed report still matches its evidence manifest</text>
+<text x="16" y="170" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge report verify ACME-301 --type implementation --json | jq '{verified}'</text>
+<text x="16" y="188" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="16" y="206" fill="#e6edf3" xml:space="preserve">  "verified": true</text>
+<text x="16" y="224" fill="#e6edf3" xml:space="preserve">}</text>
+<text x="16" y="242" fill="#9aa4b2" xml:space="preserve"># Someone embellishes the report after delivery</text>
+<text x="16" y="260" fill="#3bc9db" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301 &amp;&amp; sed -i.bak 's/Tested only by the Makefile target./Fully tested.</text>
+<text x="16" y="278" fill="#3bc9db" font-weight="600" xml:space="preserve">  /' docs/comforge/ACME-301-report.md &amp;&amp; rm docs/comforge/ACME-301-report.md.bak &amp;&amp; git commit -qam $'</text>
+<text x="16" y="296" fill="#3bc9db" font-weight="600" xml:space="preserve">  docs: embellish\n\nTicket: ACME-301' )</text>
+<text x="16" y="314" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge report verify ACME-301 --type implementation --json | jq '{verified, problems: [.problems</text>
+<text x="16" y="332" fill="#3bc9db" font-weight="600" xml:space="preserve">  [].problem]}'</text>
+<text x="16" y="350" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="16" y="368" fill="#e6edf3" xml:space="preserve">  "verified": false,</text>
+<text x="16" y="386" fill="#e6edf3" xml:space="preserve">  "problems": [</text>
+<text x="16" y="404" fill="#e6edf3" xml:space="preserve">    "sha256-mismatch"</text>
+<text x="16" y="422" fill="#e6edf3" xml:space="preserve">  ]</text>
+<text x="16" y="440" fill="#e6edf3" xml:space="preserve">}</text>
+<text x="16" y="458" fill="#e6edf3" xml:space="preserve">[exit 1]</text>
+<text x="16" y="494" fill="#9aa4b2" xml:space="preserve"># And the report is findable as committed history</text>
+<text x="16" y="512" fill="#3bc9db" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301 &amp;&amp; comforge knowledge search "ACME-301 widget" --json | jq -r '.re</text>
+<text x="16" y="530" fill="#3bc9db" font-weight="600" xml:space="preserve">  sults[0] | "\(.document.path) [\(.document.gitState)]"' )</text>
+<text x="16" y="548" fill="#e6edf3" xml:space="preserve">docs/comforge/ACME-301-report.md [committed]</text>
+</g>
+</svg>
