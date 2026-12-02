@@ -14,13 +14,14 @@ whatever the registry serves, outside your lockfile.
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli @comforge/knowledge   # or: bun add -d --exact …
-npx comforge knowledge search "why do we cache widgets"
+npx comforge knowledge search "decision"          # then a topic your documents discuss
 npx comforge knowledge get --path docs/decisions/0001-widget-cache.md --outline
 ```
 
 This works in any Git repository with committed Markdown, with no configuration and no remote.
 Each result names its file, its section, whether the text is committed and how fresh the index
-is. The index lives in `.comforge/knowledge/`, which Git ignores
+is. Matching is by word, so "chose" doesn't find "choose"; hybrid ranking through the SDK covers
+paraphrases ([recipe 12](../recipes/12-knowledge-retrieval.md)). The index lives in `.comforge/knowledge/`, which Git ignores
 ([recipe 12](../recipes/12-knowledge-retrieval.md)).
 
 ### Route tasks and give your agent skills
@@ -31,7 +32,9 @@ npx comforge context --task "why was the widget cache decided" --agent   # task 
 npx comforge agent install --client claude-code --write                  # four skills under .claude/skills
 ```
 
-`context` reads `comforge.config.json` from the working tree; it doesn't need to be committed.
+`init` detects the owner and name from a GitHub `origin` remote. Without one it writes nothing,
+exits 1 and names the fields to set. `context` reads `comforge.config.json` from the working
+tree; it doesn't need to be committed.
 Review the generated skills like code, then commit them
 ([recipe 15](../recipes/15-agent-setup-and-compact-reads.md)).
 
@@ -99,6 +102,7 @@ cache, on macOS. A local bare repository stood in for GitHub.
 |---|---|
 | Install (cli + knowledge, then mcp) | 3.3 s and 2.1 s; 92 packages, 28 MB in `node_modules` |
 | First search, index included | under 1 s |
+| The README's four commands, again in a new repository | 5.0 s in all (install 3.1 s, search 1.1 s); with no `origin` remote, `init` refused and wrote nothing |
 | Written by hand | nothing: `init --write` detected the owner, name, base branch and test command |
 | Generated | `comforge.config.json` (32 lines), four `SKILL.md` files (54 lines), `.mcp.json` (18 lines) |
 | MCP server before the configuration was pushed | refused, exit 2: "has no comforge.config.json on its base branch" |

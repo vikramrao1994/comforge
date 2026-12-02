@@ -9,7 +9,7 @@
 
 # @comforge/ledger
 
-A small write-ahead ledger that makes an external side effect safe to retry. It keeps one record per operation and replaces it only through compare-and-swap, so a crash or a second process can't quietly send the same write twice. Memory, file and SQLite adapters; no dependencies.
+A small write-ahead ledger that makes an external side effect safe to retry. It records each operation before the side effect and replaces the record only through compare-and-swap, so after a crash or a concurrent process the outcome can be reconciled instead of guessed. It is not exactly-once. Memory, file and SQLite adapters; no dependencies.
 
 [![npm](https://img.shields.io/npm/v/@comforge/ledger?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/ledger)
 [![License](https://img.shields.io/npm/l/@comforge/ledger?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)

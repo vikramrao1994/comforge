@@ -49,7 +49,7 @@ Prefer one good picture to decorating every section.
 
 ## Structure
 
-- **README:** pitch, one demo, outcomes, a five-minute start, proof with its limits, packages,
+- **README:** pitch, a read-only first command, one demo, outcomes, proof with its limits, packages,
   links. Reference depth goes elsewhere.
 - **Getting started and guides:** one task per page, the commands, then the limits.
 - **Recipes:** executable, with "How this page is tested", errors and cleanup sections

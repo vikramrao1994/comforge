@@ -15,7 +15,7 @@
 - [Remote HTTP MCP](docs/recipes/17-remote-http-mcp.md): createHttpHandler behind your own authentication, per-principal repositories and profiles, checkout-free reads
 - [Knowledge retrieval](docs/recipes/12-knowledge-retrieval.md) · [evidence report](docs/recipes/13-evidence-report.md) · [consumer verify and update](docs/recipes/14-consumer-verify-and-update.md)
 - [CLI reference](docs/reference/cli.md) · [MCP reference](docs/reference/mcp.md) · [errors](docs/reference/errors.md) · [API](docs/reference/api.md)
-- [Agent integrations](docs/integrations/README.md): Claude Code, Codex, Cursor, any MCP client
+- [Agent integrations](docs/integrations/README.md): Claude Code and Codex (registration verified), Cursor (untested), other MCP clients (protocol tests only)
 - [Benchmarks](docs/benchmarks/README.md): every measurement with its unit, versions and limits. [guided-integration-001](docs/benchmarks/guided-integration-001.md): 18 blind-scored Claude Code sessions on a real repository, exploratory, one repetition; [e2e-001](docs/benchmarks/e2e-001-diagnosis.md): synthetic, negative; [efficiency-001](docs/benchmarks/efficiency-001.md) and [agent-integration-001](docs/benchmarks/agent-integration-001.md): offline components
 - [Known limitations](docs/troubleshooting/known-limitations.md)
 - [Case study](docs/case-studies/reference-consumer.md): the private reference consumer, gross and net changes, not reproducible

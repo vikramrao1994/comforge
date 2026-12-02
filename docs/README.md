@@ -8,11 +8,11 @@ rules and a governed path to a pull request. Start with the
 ## Start
 
 - [Overview](getting-started/overview.md): what it is, what it isn't, when to use it
-- [Quickstart](getting-started/quickstart-cli.md): read-only in five minutes, then governed changes
+- [Quickstart](getting-started/quickstart-cli.md): read-only search first, then governed changes
 - [Adopting an existing repository](getting-started/existing-repository.md): open issues and pull requests, in place
 - [MCP quickstart](getting-started/quickstart-mcp.md): the server and its profiles
 - Agent setup: [overview](integrations/README.md) · [Claude Code](integrations/claude-code.md) ·
-  [Codex](integrations/codex.md) · [Cursor](integrations/cursor.md) · [any MCP client](integrations/generic.md)
+  [Codex](integrations/codex.md) · [Cursor](integrations/cursor.md) · [other MCP clients](integrations/generic.md)
 
 ## Guides
 

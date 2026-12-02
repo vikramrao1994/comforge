@@ -55,6 +55,6 @@ Repository settings are changed by the owner, not by a pull request. Prepared va
 - **Website:** `https://github.com/vikramrao1994/comforge/tree/main/docs`
 - **Topics:** `ai-agents`, `coding-agents`, `mcp`, `model-context-protocol`, `github`,
   `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`
-- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 46 KB;
+- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 49 KB;
   Settings → General → Social preview). Regenerate it from `social-preview.svg` with
   `bun tooling/brand/social.ts` if the tagline changes.

@@ -15,7 +15,7 @@
 <text x="154" y="68" text-anchor="middle" class="t-title">People, scripts, CI, agents with a shell</text>
 <rect x="312" y="40" width="260" height="46" rx="8" class="box people"/>
 <text x="442" y="57.5" text-anchor="middle" class="t-title">MCP clients</text>
-<text x="442" y="73.5" text-anchor="middle" class="t-sub">Claude Code · Codex · any MCP client</text>
+<text x="442" y="73.5" text-anchor="middle" class="t-sub">Claude Code · Codex · other MCP clients</text>
 <rect x="600" y="40" width="260" height="46" rx="8" class="box people"/>
 <text x="730" y="68" text-anchor="middle" class="t-title">Your own server or platform</text>
 <path d="M162 86 L162 112" class="edge" marker-end="url(#arrow)"/>

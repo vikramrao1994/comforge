@@ -79,7 +79,7 @@ function architecture(): string {
       w: 260,
       h: 46,
       title: "MCP clients",
-      lines: ["Claude Code · Codex · any MCP client"],
+      lines: ["Claude Code · Codex · other MCP clients"],
       kind: "people",
     }),
     box({
@@ -258,7 +258,7 @@ function relationship(): string {
       w: W - 48,
       h: 46,
       title: "The coding agent you already use",
-      lines: ["Claude Code · Codex · any MCP client · anything that runs a shell command"],
+      lines: ["Claude Code · Codex · other MCP clients · agents that run shell commands"],
       kind: "people",
     }),
     arrow(W / 2, 70, W / 2, 96),
@@ -311,7 +311,7 @@ function relationship(): string {
     W,
     380,
     "How Comforge fits around your coding agent",
-    "The coding agent you already use (Claude Code, Codex, any MCP client, or anything that runs a shell command) reaches Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give it five capabilities: find past decisions in committed documents, enforce architecture rules in CI, adopt existing issues and pull requests, govern GitHub writes (a dry run until --execute), and verify evidence at exact commits. They act on your repository: committed docs, policy files, Git, and GitHub issues and pull requests. People review and merge; Comforge has no model and never merges, approves or deploys.",
+    "The coding agent you already use (Claude Code, Codex, other MCP clients, or an agent that runs shell commands) reaches Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give it five capabilities: find past decisions in committed documents, enforce architecture rules in CI, adopt existing issues and pull requests, govern GitHub writes (a dry run until --execute), and verify evidence at exact commits. They act on your repository: committed docs, policy files, Git, and GitHub issues and pull requests. People review and merge; Comforge has no model and never merges, approves or deploys.",
     body,
   );
 }
@@ -450,7 +450,7 @@ function lifecycle(): string {
       w: 220,
       h: 52,
       title: "rerun the same command",
-      lines: ["no duplicate pull request"],
+      lines: ["reuses what GitHub shows"],
     }),
     `<text x="24" y="340" class="t-sub">Every GitHub write is recorded before it is sent; an unknown outcome is reconciled, never re-sent blindly.</text>`,
   );

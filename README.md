@@ -26,8 +26,26 @@ session usually doesn't know about the cache you decided against last month, or 
 keeps the UI away from the database. Comforge gives the agent you already use that history,
 those rules and a governed path to a pull request. People keep every approval.
 
-It works next to Claude Code, Codex or any MCP client, as a CLI, an MCP server or a TypeScript
-SDK. Take one piece at a time: none of them needs the others.
+It runs next to your agent as a CLI, an MCP server or a TypeScript SDK. You can adopt one
+capability at a time: searching history needs two packages and no configuration, while governed
+GitHub writes need a committed configuration and a credential.
+
+## Try it: search your history (read-only)
+
+In any Git repository with committed Markdown (decision records, design notes, reports), with
+Node.js 22.18+ or Bun 1.4+, Git 2.30+, on macOS or Linux:
+
+```sh
+npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
+npx comforge knowledge search "decision"     # then a topic your documents discuss
+```
+
+The search reads only committed files and writes nothing but a local index in
+`.comforge/knowledge/`, which Git ignores. Each result names the file, the section, the commit
+that last changed it and how fresh the index is. Matching is by word: "chose" doesn't find
+"choose", which is what hybrid ranking through the SDK is for. On a clean machine the install
+took about 3 seconds and the first search, index included, about 1 second
+([measured](docs/getting-started/quickstart-cli.md#what-this-took-on-a-clean-machine)).
 
 ![Terminal recording: an agent searches committed decisions for why prices are not cached for an hour, finds the decision record and the trial report, and reads only the rejected-alternatives section](docs/assets/demos/decision-search.svg)
 
@@ -57,10 +75,11 @@ delivery updates that same pull request. [Guide](docs/getting-started/existing-r
 
 **Agent writes are dry runs until you say otherwise.** Every Comforge command that writes to
 GitHub prints its plan and does nothing without `--execute`. You decide who may execute: the
-operator, or an owner-signed grant for one commit, one command and a fixed time. A write cut off
-halfway is reconciled with what GitHub shows, never sent twice. Comforge never merges, approves
-or deploys. [Guide](docs/guides/govern-writes.md) ·
-[demo](docs/demos/interrupted-recovery.md)
+operator, or an owner-signed grant for one commit, one command and a fixed time. If one of these
+writes is interrupted, Comforge reconciles it from its operation ledger and what GitHub shows
+before anything is retried. That is reconciliation, not exactly-once delivery
+([limits](docs/concepts/persistence-and-reconciliation.md)). Comforge never merges, approves or
+deploys. [Guide](docs/guides/govern-writes.md) · [demo](docs/demos/interrupted-recovery.md)
 
 **Evidence you can still check next month.** Validation runs on the exact committed head. A
 report's facts are generated and pinned by an evidence manifest, so an edit after delivery fails
@@ -68,23 +87,20 @@ report's facts are generated and pinned by an evidence manifest, so an edit afte
 someone's memory. [Guide](docs/guides/verify-evidence.md) ·
 [demo](docs/demos/evidence-history.md)
 
-## Try it in five minutes
-
-You need Node.js 22.18+ or Bun 1.4+, Git 2.30+, macOS or Linux, and a Git repository with some
-committed Markdown: decision records, design notes, reports.
+## Give your agent the same history
 
 ```sh
-npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
-npx comforge knowledge search "why did we choose"         # builds a local index on first use
-npx comforge init --write                                 # writes comforge.config.json
-npx comforge agent install --client claude-code --write   # four task-shaped skills
+npx comforge init --write                                 # writes comforge.config.json (detected)
+npx comforge agent install --client claude-code --write   # writes four skills under .claude/skills/
 ```
 
-Then ask your agent a "why" question about your repository. Nothing so far needs a GitHub
-credential or writes to GitHub.
+These two commands write files in your working tree and nothing to GitHub. `init` reads the
+owner and name from your GitHub `origin` remote; without one it writes nothing and tells you
+which fields to set. Review the files like code, commit them, then ask your agent a "why"
+question about your repository.
 
-Next steps:
-- governed changes, the MCP server and other package managers: the
+Next:
+- the MCP server, governed GitHub changes and other package managers: the
   [quickstart](docs/getting-started/quickstart-cli.md);
 - a repository with open issues and pull requests: [adopting existing
   work](docs/getting-started/existing-repository.md).
@@ -96,7 +112,7 @@ Next steps:
 | Interface | For |
 |---|---|
 | `comforge` (CLI) | you, your scripts and CI, and agents that run shell commands |
-| `comforge-mcp` (MCP over stdio) | a local agent client. Registration is verified for Claude Code and Codex; Cursor has a written but untested guide; any MCP client can connect ([agent setup](docs/integrations/README.md)) |
+| `comforge-mcp` (MCP over stdio) | a local agent client. Registration was verified with Claude Code 2.1.276 and Codex CLI 0.144.6, not a full session. Other clients are untested: the server speaks standard MCP, and CI checks the handshake and tool calls with the MCP SDK's own client. Cursor has an untested guide ([agent setup](docs/integrations/README.md)) |
 | Remote MCP over HTTP (`createHttpHandler`) | hosted agents, behind your own authentication ([recipe 17](docs/recipes/17-remote-http-mcp.md)) |
 | TypeScript SDK | your own server or platform ([recipe 7](docs/recipes/07-embedded-host-services.md)) |
 

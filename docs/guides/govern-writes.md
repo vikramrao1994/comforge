@@ -35,8 +35,11 @@ are comments bound to a commit, never native approvals.
 ## Interrupted writes
 
 Every write is recorded before it is sent. If the answer is lost, the command exits 4.
-`comforge recover` settles each recorded write against what GitHub shows, and rerunning the same
-command finishes the job without a second pull request.
+`comforge recover` looks for each recorded write on GitHub and settles it, and rerunning the same
+command then reuses what was found, such as the existing pull request. This prevents duplicates
+for the operations Comforge records; it is not exactly-once. A write that becomes visible on
+GitHub only after you have abandoned it can still be duplicated
+([persistence and its limits](../concepts/persistence-and-reconciliation.md)).
 
 ![Terminal recording: a delivery loses its connection twice, a second agent recovers from the recorded state, and rerunning the delivery reuses the one pull request](../assets/demos/interrupted-recovery.svg)
 

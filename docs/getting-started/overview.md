@@ -12,12 +12,13 @@ the agent's GitHub writes behind a lifecycle you control. It has no model and wr
 | agent writes you can stop, scope and recover | dry runs, operator or owner-signed authorization, a write ledger | [govern agent writes](../guides/govern-writes.md) |
 | work you can check and resume later | validation of the exact commit, verifiable reports, recorded state | [verify evidence](../guides/verify-evidence.md) |
 
-Each row works without the others. Most people start with the first, which is read-only and
-needs no GitHub credential.
+You can start with any row. Most people start with the first: it is read-only and needs two
+packages, no configuration and no GitHub credential. Policy checks add `@comforge/validation`;
+governed writes need a committed configuration, an authorization mode and a credential.
 
 ## The lifecycle, if you use it
 
-![Diagram: spec publish, start, the agent works, verify, deliver; people review and merge; cleanup. An interrupted run exits 4, recover settles each write, and the same command is rerun without a duplicate pull request](../assets/diagrams/lifecycle.svg)
+![Diagram: spec publish, start, the agent works, verify, deliver; people review and merge; cleanup. An interrupted run exits 4, recover settles each recorded write from GitHub, and the same command is rerun](../assets/diagrams/lifecycle.svg)
 
 1. A person publishes a **specification**: an issue whose body carries a digest. Or adopts an
    existing issue as one.

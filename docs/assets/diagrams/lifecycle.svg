@@ -54,6 +54,6 @@
 <path d="M480 284 L514 284" class="edge" marker-end="url(#arrow)"/>
 <rect x="516" y="258" width="220" height="52" rx="8" class="box plain"/>
 <text x="626" y="278.5" text-anchor="middle" class="t-title">rerun the same command</text>
-<text x="626" y="294.5" text-anchor="middle" class="t-sub">no duplicate pull request</text>
+<text x="626" y="294.5" text-anchor="middle" class="t-sub">reuses what GitHub shows</text>
 <text x="24" y="340" class="t-sub">Every GitHub write is recorded before it is sent; an unknown outcome is reconciled, never re-sent blindly.</text>
 </svg>

@@ -45,7 +45,7 @@ the flag everything the profiles permit is listed, as before.
 | Implement and deliver | `--profile executor --profile publisher --toolset execution --compact-discovery` | context, issue, start, revise, verify, deliver, recover |
 | Clean up after a merge | `--profile executor --profile publisher --toolset maintenance --compact-discovery` | context, status, evidence, pull requests, recover, cleanup |
 
-One server entry per task kind works in any MCP client: name them `comforge-knowledge`,
+One server entry per task kind works in a client that lets you register several MCP servers: name them `comforge-knowledge`,
 `comforge-delivery` and so on, and enable the one the session needs. A server started with a set
 also tells the client, at initialization, which repositories it serves and how to use that set,
 so the session needs no `comforge_capabilities` call first. Nothing selects a set automatically

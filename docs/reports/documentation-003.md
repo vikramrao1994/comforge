@@ -25,8 +25,8 @@ restructuring; this report records the implementation.
 
 | | `fa67aa6` | after |
 |---|---|---|
-| Root README | 324 lines, 2,456 words, 10 sections, 46 table rows | 155 lines, 1,122 words, 6 sections, 15 table rows |
-| First install command in the README | line 137, after a benchmark section with three caveat paragraphs | line 77, after the pitch, one demo and five outcomes |
+| Root README | 324 lines, 2,456 words, 10 sections, 46 table rows | 171 lines, 1,285 words, 7 sections, 15 table rows |
+| First install command in the README | line 137, after a benchmark section with three caveat paragraphs | line 39, right after the pitch: a read-only install and search |
 | Overview | 1,000 words | 562 words |
 | Quickstart | 1,031 words, measured on cli 0.11.0 | 891 words, re-measured on cli 0.14.1 |
 | "control plane" / "untrusted data" on the README, overview, quickstart and docs index | 3 / 1 | 0 / 0 |
@@ -80,9 +80,49 @@ draws its own background and switches palette with `prefers-color-scheme`.
 The three existing demos were re-recorded on the new harness. Every demo runs real commands
 against the published packages and a synthetic GitHub. CI re-records them and fails on any
 byte that differs. The resume step in `evidence-history` shows state without commit hashes,
-because the report commit embeds timed observations. The social preview (1280×640 PNG, 46 KB)
-is unchanged; [visual identity](../contributing/visual-identity.md) has the owner's
-instructions for applying it.
+because the report commit embeds timed observations.
+
+The social preview is `docs/assets/brand/social-preview.png`: 1280×640, 48.5 KB, rasterized
+from `social-preview.svg` (`bun tooling/brand/brand.ts`, then `bun tooling/brand/social.ts`).
+Its subline now names the outcomes ("Decisions your agent can cite · architecture rules ·
+governed pull requests") and its install line the read-only start. Applying it is the owner's
+step; [visual identity](../contributing/visual-identity.md) has the instructions.
+
+## Revision after review
+
+The owner's review of the first version asked for three things.
+
+**Guarantees stated within their limits.**
+- "Never sent twice" is gone. The README now says an interrupted write is reconciled from the
+  operation ledger and GitHub before anything is retried, that this is not exactly-once, and
+  links the limits. The governance guide, the ledger README and the lifecycle diagram say the
+  same.
+- "Any MCP client" is gone from the README, the MCP package README, both diagrams, `llms.txt`
+  and the docs index. They now say: registration verified with Claude Code 2.1.276 and Codex CLI
+  0.144.6, not a full session; other clients untested beyond the protocol tests CI runs with the
+  MCP SDK's client.
+- "None of them needs the others" now says what each capability needs: two packages for search;
+  `@comforge/validation` for policy; a committed configuration, authorization and a credential
+  for governed writes. The overview had the same overclaim and is fixed too.
+
+**The first useful command near the top.** The README's install and search sit at line 39,
+marked read-only. The commands that write files (`init`, `agent install`) are in their own
+section, which says they write to the working tree and not to GitHub. The "five minutes" claim
+is gone. Measured timings replace it.
+
+Re-running the README exactly as written in a new, remote-less repository found two problems
+the first run (which had a remote) did not:
+- the example query `"why did we choose"` returned nothing for a document that says "We chose",
+  because matching is by word. The example is now `"decision"`, and the README says how
+  matching works;
+- `init --write` exits 1 and writes nothing without a GitHub `origin` remote. The README and
+  the quickstart now say so.
+
+**Visual and packaging checks.**
+- The README was rendered on github.com at the branch, in light, dark and at 390 px.
+- All 51 absolute URLs in the shipped READMEs and `llms.txt` files point at paths that exist on
+  `main`; the raw image URLs return 200.
+- `npm pack --dry-run` includes `README.md` and `llms.txt` in all seven packages.
 
 ## Claims and their sources
 
@@ -108,12 +148,20 @@ Ran on this branch:
 
   The governed path with real GitHub writes was not run against github.com; recipe 1 covers it
   against the synthetic server.
-- Rendered SVGs were inspected in a browser in light and dark.
+- Rendered SVGs were inspected in a browser in light and dark, and the README on github.com
+  in light, dark and at 390 px.
+- The README's commands were re-run exactly as written in a new repository: 5.0 s in all
+  (install 3.1 s, search 1.1 s). Without an `origin` remote, `init` refused, as documented.
+- Package contents (`npm pack --dry-run`) and the absolute URLs in shipped READMEs were checked.
+- PR CI: lint, types, validators and security; release rehearsal; host policy; tests on Ubuntu
+  and macOS with Node 22, 24 and 26.
 
 ## Limits
 
-- The README was not inspected on github.com or npm before merge; relative links and images were
-  checked by `validate links`.
+- npm rendering can't be seen before a release. The README links and images it will use were
+  checked instead.
+- At 390 px the SVG demos and charts scale down to small text. Their text transcripts and alt
+  text are the fallback.
 - No reader study: the readability measures above are counts, and the editorial judgement is the
   reviewer's.
 - npm shows the new package READMEs only after each package's next release.
