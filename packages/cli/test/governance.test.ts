@@ -197,10 +197,11 @@ describe("spec publish", () => {
     expect(issue?.body).not.toContain("Second.");
   });
 
-  test("a repository without issues:create cannot publish; the dry run still plans", async () => {
+  test("a repository without issues:create cannot publish; the dry run reports it, never a plan", async () => {
     world = createWorld({ config: operatorConfig({}, ["issues:comment"]) });
     const w = world;
-    expect((await w.cli(specArgs(w))).json.action).toBe("create");
+    const dry = await w.cli(specArgs(w));
+    expect([dry.code, dry.json.error]).toEqual([2, "config-invalid"]);
     const r = await w.cli(specArgs(w, "Build the thing.", ["--execute"]));
     expect([r.json.error, r.json.message]).toEqual([
       "config-invalid",

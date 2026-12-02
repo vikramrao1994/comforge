@@ -224,6 +224,8 @@ async function publishSpecificationWith(
     target = { number: current.number, updatedAt: current.updatedAt, body: current.body.text };
   }
   const action = target ? "update" : "create";
+  // Before the dry run answers: a plan never promises a write the configuration refuses.
+  needCapability(trusted, target ? "issues:update" : "issues:create", "publishing a specification");
   if (!options.execute) {
     const grantTemplate = commandGrantTemplate(trusted, {
       ticket: options.ticket,
@@ -247,7 +249,6 @@ async function publishSpecificationWith(
     };
   }
 
-  needCapability(trusted, target ? "issues:update" : "issues:create", "publishing a specification");
   const authorization = await ctx.authorize(trusted, {
     grantFile: options.grantFile,
     context: {
@@ -386,6 +387,8 @@ async function adoptSpecificationWith(
     originalContentDigest: contentDigest,
     titleKept: current.title.text,
   };
+  needCapability(trusted, "issues:comment", "recording a specification adoption");
+  needCapability(trusted, "issues:update", "adopting an issue as a specification");
   if (!options.execute) {
     const grantTemplate = commandGrantTemplate(trusted, {
       ticket: options.ticket,
@@ -423,8 +426,6 @@ async function adoptSpecificationWith(
       current: contentDigest,
     });
 
-  needCapability(trusted, "issues:comment", "recording a specification adoption");
-  needCapability(trusted, "issues:update", "adopting an issue as a specification");
   const authorization = await ctx.authorize(trusted, {
     grantFile: options.grantFile,
     context: {

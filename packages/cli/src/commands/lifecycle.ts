@@ -316,7 +316,11 @@ async function verifiedSpecification(
     fail("specification-invalid", `#${options.issue} is a pull request`);
   if (read.issue.state !== "open") fail("stale", `#${options.issue} is ${read.issue.state}`);
   const v = read.verification;
-  if (!v) fail("specification-invalid", `#${options.issue} is not a published specification`);
+  if (!v)
+    fail(
+      "specification-invalid",
+      `#${options.issue} is not a published specification; a hand-written issue becomes one with comforge spec adopt ${ticket} --issue ${options.issue}, or publish a new one with comforge spec publish`,
+    );
   const verification = v as NonNullable<typeof v>;
   if (verification.ticketId !== ticket)
     fail("conflict", `#${options.issue} specifies ${verification.ticketId}, not ${ticket}`);

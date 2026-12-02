@@ -174,7 +174,8 @@ describe("adopt an existing pull request in place", () => {
     expect((await world.cli(args)).json.action).toBe("adopted");
     expect((await world.cli(args)).json.action).toBe("replayed");
     // Another adoption of the same ticket, or of the same branch, never replaces it.
-    const again = await world.cli(adoptArgs(issue, pr, head.replace(/.$/, "0")));
+    const otherHead = `${head.slice(0, -1)}${head.endsWith("0") ? "1" : "0"}`;
+    const again = await world.cli(adoptArgs(issue, pr, otherHead));
     expect(again.json.error).toBe("conflict");
     const start = await world.cli(["start", TICKET, "--issue", String(issue)]);
     expect(start.json.error).toBe("conflict");

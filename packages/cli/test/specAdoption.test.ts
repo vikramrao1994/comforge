@@ -138,17 +138,14 @@ describe("spec adopt", () => {
     expect((await adopt(world, empty)).json.error).toBe("usage");
   });
 
-  test("execute without issues:update is refused before any write", async () => {
+  test("without issues:update the dry run itself refuses, and nothing is written", async () => {
     world = createWorld({ config: governed(["pulls:create", "pulls:update", "issues:comment"]) });
     const issue = handWritten(world);
-    const { adoption } = (await adopt(world, issue)).json;
-    const run = await adopt(world, issue, [
-      "--expect-content-digest",
-      adoption.originalContentDigest,
-      "--execute",
-    ]);
-    expect([run.code, run.json.error]).toEqual([2, "config-invalid"]);
-    expect(run.json.message).toContain("issues:update");
+    for (const extra of [[], ["--expect-content-digest", "0".repeat(64), "--execute"]]) {
+      const run = await adopt(world, issue, extra);
+      expect([run.code, run.json.error]).toEqual([2, "config-invalid"]);
+      expect(run.json.message).toContain("issues:update");
+    }
     expect(commentsOn(world, issue)).toHaveLength(0);
     expect(issueOf(world, issue).body).toBe(HAND_BODY);
   });
