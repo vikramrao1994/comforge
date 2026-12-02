@@ -205,6 +205,42 @@ export function checkVersions(): string[] {
           problems.push(
             `${file}:${i + 1}: @comforge/${pkg} ${version} is newer than ${current[pkg]} and not labelled a candidate`,
           );
+        // A line that calls a version "published" or "current" states the present: it must name
+        // the current release. Historical, example and benchmark pins say so instead.
+        if (
+          !file.startsWith("docs/reports/") &&
+          version !== current[pkg] &&
+          /\b(?:published|current|latest)\b/i.test(line) &&
+          !/historical|example|benchmark|campaign|measured|recorded|captured|first shipped|since|before|older|rollback|roll back|readback|earlier/i.test(
+            line,
+          )
+        )
+          problems.push(
+            `${file}:${i + 1}: @comforge/${pkg} ${version} is labelled published or current, but the current release is ${current[pkg]}`,
+          );
+      }
+  // A count of the packages in prose must match the registry.
+  const words = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+  ];
+  for (const file of markdownFiles().filter((f) => !f.startsWith("docs/reports/")))
+    for (const [i, line] of read(file).split("\n").entries())
+      for (const m of line.matchAll(/\b(\w+) (?:npm |published |Comforge )?packages\b/gi)) {
+        const n = words.indexOf((m[1] as string).toLowerCase());
+        if (n >= 5 && n !== PACKAGES.length)
+          problems.push(
+            `${file}:${i + 1}: "${m[0]}": there are ${words[PACKAGES.length]} packages`,
+          );
       }
   return problems;
 }
