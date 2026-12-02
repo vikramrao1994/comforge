@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { exportArchitectureGraph, runArchitecture } from "../src/architecture.ts";
-import { exitStatus, type Report } from "../src/contracts.ts";
+import { exitStatus, type Report, VALIDATION_VERSION } from "../src/contracts.ts";
 import { type DependencyGraph, GRAPH_SCHEMA, parseGraph } from "../src/graph.ts";
 import { SELF_PRODUCER } from "../src/graphTrust.ts";
 import { runHygiene } from "../src/hygiene.ts";
@@ -60,7 +60,7 @@ describe("graph import", async () => {
   test("an exported graph carries provenance and a digest per file", () => {
     expect(exported.provenance).toMatchObject({
       producer: SELF_PRODUCER,
-      producerVersion: "0.1.0",
+      producerVersion: VALIDATION_VERSION,
     });
     expect(exported.files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256 ?? ""))).toBe(true);
   });
