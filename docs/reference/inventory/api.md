@@ -464,7 +464,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseArchitecturePolicy` | function | — |
 | `parseHygienePolicy` | function | — |
 
-## `@comforge/cli` 0.13.0
+## `@comforge/cli` 0.13.1
 
 ### `@comforge/cli`
 
@@ -603,7 +603,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ed25519Signer` | function | A signer over a PEM private key held in this process: for the owner's or controller's side. |
 | `keyIdFor` | function | — |
 
-## `@comforge/mcp` 0.9.2
+## `@comforge/mcp` 0.9.3
 
 ### `@comforge/mcp`
 
