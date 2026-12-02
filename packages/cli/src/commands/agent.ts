@@ -220,10 +220,10 @@ export const COMMANDS = [
   {
     name: "spec",
     usage:
-      "spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute]",
+      "spec publish <TICKET> --title T --body-file FILE [--issue N] [--key K] [--grant FILE] [--execute] | spec adopt <TICKET> --issue N [--expect-content-digest D] [--grant FILE] [--execute]",
     summary:
-      "Publishes a specification issue (digest marker, idempotent, read back); --issue replaces one. Owner-grant needs a publish-specification command grant (the dry run prints its template).",
-    writes: "one GitHub issue",
+      "Publishes a specification issue (digest marker, idempotent, read back); --issue replaces one. adopt makes an existing hand-written issue the specification in place: its title and text unchanged, a provenance comment first, issues:update (not issues:create), and --execute only with the content digest the dry run printed. Owner-grant needs a publish-specification command grant (the dry run prints its template).",
+    writes: "one GitHub issue (adopt: its body, and one provenance comment)",
     dryRunByDefault: true,
   },
   {

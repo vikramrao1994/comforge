@@ -55,6 +55,7 @@ const VALUE_FLAGS = new Set([
   "--hours",
   "--issue",
   "--expect-digest",
+  "--expect-content-digest",
   "--reviewed-head",
   "--commit",
   "--title",
@@ -129,7 +130,15 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   recover: ["--abandon", "--execute", "--grant"],
   cleanup: ["--allow-missing-completion", "--execute", "--grant"],
   migrate: ["--execute", "--rollback", "--wait"],
-  spec: ["--title", "--body-file", "--issue", "--key", "--grant", "--execute"],
+  spec: [
+    "--title",
+    "--body-file",
+    "--issue",
+    "--key",
+    "--grant",
+    "--execute",
+    "--expect-content-digest",
+  ],
   review: ["--review-file", "--grant", "--execute"],
   comments: [],
   prs: ["--state"],
@@ -431,8 +440,23 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
     case "grant":
       return grant(openContext(rt), p);
     case "spec": {
+      if (p.positional[0] === "adopt" && p.positional.length === 2)
+        return unwrap(
+          services.adoptSpecification({
+            ticket: p.positional[1] as string,
+            issue: intArg(required(p, "--issue"), "--issue"),
+            ...(p.flags.has("--expect-content-digest")
+              ? { expectContentDigest: str(p, "--expect-content-digest") }
+              : {}),
+            execute,
+            grantFile: grantFile(p, rt),
+          }),
+        );
       if (p.positional[0] !== "publish" || p.positional.length !== 2)
-        fail("usage", "spec publish <TICKET> --title T --body-file FILE");
+        fail(
+          "usage",
+          "spec publish <TICKET> --title T --body-file FILE | spec adopt <TICKET> --issue N",
+        );
       return unwrap(
         services.publishSpecification({
           ticket: p.positional[1] as string,

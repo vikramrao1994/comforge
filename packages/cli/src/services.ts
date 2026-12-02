@@ -1,5 +1,6 @@
 import { complete, deliver, publish, recover } from "./commands/delivery.ts";
 import {
+  adoptSpecification,
   advisoryReviews,
   artifact,
   issueComments,
@@ -122,6 +123,10 @@ export interface LifecycleServices {
   publishSpecification(
     options: Parameters<typeof publishSpecification>[1],
   ): Promise<ServiceResult<EvidenceResult>>;
+  /** Adopts an existing hand-written issue, in place, as a ticket's specification (dry run first). */
+  adoptSpecification(
+    options: Parameters<typeof adoptSpecification>[1],
+  ): Promise<ServiceResult<EvidenceResult>>;
   /** Publishes an advisory review comment bound to the reviewed head; never a native review. */
   /** Publishes (or replays) a discussion comment on a published specification issue (0.6.0). */
   publishComment(
@@ -191,6 +196,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     cleanup: call(cleanup),
     migrate: call(migrate),
     publishSpecification: call(publishSpecification),
+    adoptSpecification: call(adoptSpecification),
     publishReview: call(publishReview),
     publishComment: call(publishComment),
     issueComments: call(issueComments),
