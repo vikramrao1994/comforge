@@ -79,7 +79,7 @@ timing or host detail, so identical input gives byte-identical output.
 |---|---|---|
 | `path-exists` | protected paths still exist | all |
 | `protected-change` | protected paths or patterns staged for deletion or rename | check |
-| `reference-integrity` | path references in documents resolve (`targets: repository`) or name local-only output (`local-only`) | all |
+| `reference-integrity` | path references in documents resolve (`targets: repository`) or name local-only output (`local-only`); with `archive`, a removed target resolves through a verified evidence manifest entry | all |
 | `command-target` | `package.json` scripts do not run archived or restricted paths | all |
 | `import-restriction` | files do not import archived or restricted targets (analyzer facts) | all |
 | `restricted-symbol-import` | files do not import named primitives (analyzer facts) | all |
@@ -87,6 +87,35 @@ timing or host detail, so identical input gives byte-identical output.
 | `unreferenced-new-file`, `large-file`, `duplicate-content`, `required-pattern`, `metadata-block` | new or staged files | check |
 | `frontmatter-field` | a frontmatter field is present and not disallowed | all |
 | `deleted-reference` | comments that name a file Git deleted (needs Git) | all |
+
+### Evidence manifests (`reference-integrity` `archive`)
+
+A historical report can keep citing a file that was removed from the working tree when the
+file's original stays recoverable from Git. List the removed files in one or more committed
+manifests and name them in the rule:
+
+```json
+{ "id": "refs", "type": "reference-integrity", "severity": "error",
+  "sources": ["docs/**/*.md"], "references": { "prefixes": ["scripts"], "extensions": ["ts", "json"] },
+  "archive": { "manifests": ["docs/evidence-archive/batch-001.json"], "roots": ["scripts/"] } }
+```
+
+A manifest (`comforge-evidence-manifest/v1`) names a `batch` (the removal identity) and one entry
+per removed path: `path`, full 40-hex `commit`, `sha256`, `bytes`, `kind`, `retention`
+(`archived`, `ephemeral` or `duplicate`) and an optional `report`. Write it with
+`serializeEvidenceManifest`; any other byte form is refused as `manifest-noncanonical`.
+
+A missing target resolves **only** when its exact path has an entry whose bytes were read with
+`git cat-file` at that commit and path, match `bytes` and `sha256`, and whose commit is reachable
+from `HEAD`. Membership, a plausible hash or another ref is never enough. Findings (codes):
+`manifest-unreadable`, `manifest-malformed` (schema, duplicates, traversal, absolute or
+control-character paths), `manifest-noncanonical`, `manifest-conflict` (a path in two manifests),
+`entry-outside-roots`, `entry-still-present`, `entry-unrecoverable`, `entry-mismatch`,
+`entry-unreachable`, and `archive-failed` on the citing document. When Git cannot answer (Git
+unavailable, a shallow clone, a failed read) the run is `incomplete` (exit 4) with a recovery
+instruction such as `git fetch --unshallow`; the engine never fetches. `validate` verifies every
+entry in one `git cat-file --batch`; `check` only when a manifest is staged or a staged document
+needs an entry. `verifyEvidenceManifests` exposes the same verification to hosts.
 
 ## Architecture rule types
 

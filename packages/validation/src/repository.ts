@@ -55,6 +55,66 @@ export interface Repository {
   /** Every path some commit deleted (read lazily, once). */
   deleted(): readonly string[];
   gitAvailable(): boolean;
+  /** `true` for a shallow clone; undefined when Git cannot say. */
+  isShallow(): boolean | undefined;
+  /** Every commit reachable from HEAD (`git rev-list HEAD`); undefined when Git fails. */
+  ancestorsOfHead(): ReadonlySet<string> | undefined;
+  /**
+   * The bytes at each `<commit>:<path>` in one `git cat-file --batch`, `null` where Git has no
+   * such object; undefined when the read itself failed. Callers validate both fields first: the
+   * batch protocol is line based.
+   */
+  blobsAt(specs: readonly BlobSpec[]): (Uint8Array | null)[] | undefined;
+}
+
+export interface BlobSpec {
+  readonly commit: string;
+  readonly path: string;
+}
+/** Reads `<commit>:<path>` objects; injectable because the default needs binary-safe stdin/stdout. */
+export type BlobReader = (specs: readonly BlobSpec[]) => (Uint8Array | null)[] | undefined;
+
+const MAX_BLOB_BATCH_BYTES = 2 * 1024 * 1024 * 1024 - 1;
+
+export function defaultBlobReader(root: string): BlobReader {
+  return (specs) => {
+    if (specs.length === 0) return [];
+    const r = spawnSync("git", ["cat-file", "--batch"], {
+      cwd: root,
+      input: specs.map((s) => `${s.commit}:${s.path}\n`).join(""),
+      maxBuffer: MAX_BLOB_BATCH_BYTES,
+    });
+    if (r.error || r.status !== 0 || !r.stdout) return undefined;
+    return parseCatFileBatch(r.stdout, specs.length);
+  };
+}
+
+/** Parses `git cat-file --batch` output: `<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`. */
+export function parseCatFileBatch(
+  out: Uint8Array,
+  count: number,
+): (Uint8Array | null)[] | undefined {
+  const result: (Uint8Array | null)[] = [];
+  let at = 0;
+  const decoder = new TextDecoder();
+  for (let i = 0; i < count; i++) {
+    const nl = out.indexOf(10, at);
+    if (nl === -1) return undefined;
+    const header = decoder.decode(out.subarray(at, nl));
+    if (/ (missing|ambiguous)$/.test(header)) {
+      result.push(null);
+      at = nl + 1;
+      continue;
+    }
+    const m = /^[0-9a-f]+ (\w+) (\d+)$/.exec(header);
+    if (!m) return undefined;
+    const size = Number(m[2]);
+    if (nl + 1 + size > out.length) return undefined;
+    // A tree or commit at that spec is not a file: treat it as absent, never as content.
+    result.push(m[1] === "blob" ? out.slice(nl + 1, nl + 1 + size) : null);
+    at = nl + 1 + size + 1;
+  }
+  return result;
 }
 
 export function defaultGitRunner(root: string): GitRunner {
@@ -101,12 +161,16 @@ export interface RepositoryOptions {
   readonly git?: GitRunner;
   /** Overrides `git diff --cached` (tests, or a host that already knows the change). */
   readonly staged?: readonly StagedChange[];
+  /** Overrides how archived blobs are read (tests, or a host with its own object store). */
+  readonly blobs?: BlobReader;
 }
 
 export function openRepository(root: string, options: RepositoryOptions = {}): Repository {
   const absRoot = path.resolve(root);
   const realRoot = realpathSync(absRoot);
   const git = options.git ?? defaultGitRunner(absRoot);
+  const readBlobs = options.blobs ?? defaultBlobReader(absRoot);
+  let ancestorsCache: ReadonlySet<string> | undefined;
   let available: boolean | undefined;
   let trackedCache: string[] | undefined;
   let stagedCache: readonly StagedChange[] | undefined = options.staged;
@@ -272,6 +336,22 @@ export function openRepository(root: string, options: RepositoryOptions = {}): R
     gitAvailable() {
       available ??= git(["rev-parse", "--is-inside-work-tree"]).status === 0;
       return available;
+    },
+    isShallow() {
+      const r = git(["rev-parse", "--is-shallow-repository"]);
+      if (r.status !== 0) return undefined;
+      const answer = r.stdout.trim();
+      return answer === "true" ? true : answer === "false" ? false : undefined;
+    },
+    ancestorsOfHead() {
+      if (ancestorsCache) return ancestorsCache;
+      const r = git(["rev-list", "HEAD"]);
+      if (r.status !== 0) return undefined;
+      ancestorsCache = new Set(r.stdout.split("\n").filter((l) => /^[0-9a-f]{40}$/.test(l)));
+      return ancestorsCache;
+    },
+    blobsAt(specs) {
+      return readBlobs(specs);
     },
   };
 }

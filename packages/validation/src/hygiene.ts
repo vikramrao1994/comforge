@@ -23,6 +23,7 @@ import {
   stagedFiles,
   unusedAcknowledgementFindings,
 } from "./engine.ts";
+import { type ManifestVerification, verifyEvidenceManifests } from "./evidenceManifest.ts";
 import { type DependencyGraph, emptyGraph, type GraphEdge } from "./graph.ts";
 import { checkSuppliedGraph } from "./graphTrust.ts";
 import { basenameOf, compareStrings, compileRegex, dirnameOf, matchesAny } from "./paths.ts";
@@ -47,6 +48,8 @@ interface HygieneContext extends EngineContext {
   readonly ledger: ExceptionLedger;
   /** Present when an import-based rule is configured. */
   readonly graph?: DependencyGraph;
+  /** Why a rule could not prove its result; makes the report `incomplete`. */
+  readonly reasons: string[];
 }
 
 const regex = (source: string, flags = ""): RegExp => {
@@ -103,6 +106,32 @@ function protectedChange(ctx: HygieneContext, rule: RuleOf<"protected-change">):
   return out;
 }
 
+/**
+ * Verifies a rule's evidence manifests once per run. In `check` mode only when a manifest is
+ * staged or a staged source cites a missing target (resolved lazily by the caller), so an
+ * unrelated commit never pays for a full blob read.
+ */
+function archiveVerification(
+  ctx: HygieneContext,
+  rule: RuleOf<"reference-integrity">,
+): { findings: Finding[]; verification: ManifestVerification } | undefined {
+  if (!rule.archive) return undefined;
+  const verification = verifyEvidenceManifests(
+    ctx.repo,
+    rule.archive.manifests,
+    rule.archive.roots,
+  );
+  for (const r of verification.reasons) ctx.reasons.push(`${rule.id}: ${r}`);
+  const findings = verification.problems.map((p) =>
+    finding(rule, {
+      path: p.manifest,
+      code: p.code,
+      message: p.message,
+    }),
+  );
+  return { findings, verification };
+}
+
 function referenceIntegrity(ctx: HygieneContext, rule: RuleOf<"reference-integrity">): Finding[] {
   const pattern = referencePattern(rule.references.prefixes, rule.references.extensions);
   const regions = rule.ignoreRegions.map((r) => regionPattern(r.start, r.end));
@@ -110,6 +139,21 @@ function referenceIntegrity(ctx: HygieneContext, rule: RuleOf<"reference-integri
     ctx.ledger.declare(rule.id, i, `${e.path} → ${e.target}`);
   });
   const out: Finding[] = [];
+  let archive: ReturnType<typeof archiveVerification>;
+  let archiveRan = false;
+  const runArchive = () => {
+    if (!archiveRan) {
+      archiveRan = true;
+      archive = archiveVerification(ctx, rule);
+      if (archive) out.push(...archive.findings);
+    }
+    return archive;
+  };
+  if (
+    rule.archive &&
+    (ctx.mode === "validate" || ctx.staged.some((c) => rule.archive?.manifests.includes(c.path)))
+  )
+    runArchive();
   for (const file of scopedFiles(ctx, rule.sources)) {
     const content = ctx.repo.readText(file);
     if (content === undefined) continue;
@@ -132,11 +176,17 @@ function referenceIntegrity(ctx: HygieneContext, rule: RuleOf<"reference-integri
         continue;
       }
       if (localOnly || ctx.repo.exists(target)) continue;
+      const entry = rule.archive ? runArchive()?.verification.entries.get(target) : undefined;
+      if (entry?.state === "verified") continue;
+      // Unverified (Git could not answer) is reported once as an incomplete reason, not a pass.
+      if (entry?.state === "unverified") continue;
       out.push(
         finding(rule, {
           path: file,
-          code: "missing",
-          message: `references "${target}", which does not exist`,
+          code: entry ? "archive-failed" : "missing",
+          message: entry
+            ? `references "${target}", archived in ${entry.manifest}, but that entry failed verification`
+            : `references "${target}", which does not exist`,
         }),
       );
     }
@@ -713,6 +763,7 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
     ...base,
     policy,
     ledger: new ExceptionLedger(),
+    reasons,
     ...(graph && { graph }),
   };
   for (const rule of rules) {

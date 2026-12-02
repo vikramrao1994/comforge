@@ -232,6 +232,18 @@ const HygieneRules = [
       /** `repository`: references to paths that must exist. `local-only`: references to local-only output. */
       targets: z.enum(["repository", "local-only"]).default("repository"),
       exceptions: z.array(PathException).max(4096).default([]),
+      /**
+       * Evidence manifests that let a reference to a removed file resolve. A missing target
+       * resolves only through an entry for that exact path whose bytes were verified in Git at the
+       * recorded commit (see `evidenceManifest.ts`); `roots` bounds which paths an entry may name.
+       */
+      archive: z
+        .object({
+          manifests: z.array(RelPath).min(1).max(256),
+          roots: z.array(RelPath).min(1).max(64),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
