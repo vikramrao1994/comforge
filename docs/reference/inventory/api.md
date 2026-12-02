@@ -357,14 +357,21 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `ADAPTERS` | constant | — |
 | `ARCHITECTURE_POLICY_SCHEMA` | constant | — |
 | `AnalyzerUnavailable` | class | Thrown by an analyzer factory when its optional parser is not installed. |
 | `AnalyzersSchema` | schema | — |
 | `ArchitecturePolicySchema` | schema | — |
 | `ArchitectureRuleSchema` | schema | — |
+| `BASELINE_SCHEMA` | constant | — |
+| `BaselineError` | class | — |
+| `CATALOG` | constant | — |
 | `CoverageSchema` | schema | — |
 | `DEFAULT_ARCHIVE_LIMITS` | constant | — |
+| `DEFAULT_BASELINE_PATH` | constant | — |
+| `DEFAULT_BROAD_PERMISSIONS` | constant | ", ".claude/agents/**", ".claude/commands/**", ]; /** Claude Code permission rules that grant a whole tool or an interpreter (`Bash(node:*)` runs any program). |
 | `DEFAULT_POLICY_PATHS` | constant | — |
+| `DEFAULT_SECURITY_POLICY_PATH` | constant | — |
 | `DIAGNOSTIC_KINDS` | constant | — |
 | `DomainSchema` | schema | — |
 | `EDGE_KINDS` | constant | What an edge costs at runtime. |
@@ -395,7 +402,16 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REPORT_SCHEMA` | constant | — |
 | `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
 | `RustAnalyzerSchema` | schema | — |
+| `SCANNER_CONFIG_FILES` | constant | Files a change could use to configure a scanner; never passed to one. |
+| `SCANNER_NAMES` | constant | — |
+| `SECRET_KINDS` | constant | — |
+| `SECURITY_EXIT` | constant | — |
+| `SECURITY_POLICY_SCHEMA` | constant | — |
+| `SECURITY_REPORT_SCHEMA` | constant | — |
 | `SELF_PRODUCER` | constant | — |
+| `SarifError` | class | — |
+| `SecurityInputError` | class | A request the engine cannot evaluate at all (an unknown ref, no policy): not a finding. |
+| `SecurityPolicySchema` | schema | — |
 | `TypeScriptAnalyzerSchema` | schema | — |
 | `VALIDATION_VERSION` | constant | This package's version; the release version step rewrites it. |
 | `analysisFiles` | function | Files the analyzers parse: every domain root's files, `sources`, and per-file rule scopes. |
@@ -404,13 +420,18 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `checkSuppliedGraph` | function | Checks a supplied graph against the repository and the policy. |
 | `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
 | `compareFindings` | function | — |
+| `defaultBlobReader` | function | — |
 | `defaultGitRunner` | function | — |
 | `defaultObjectReader` | function | — |
+| `defaultProcessRunner` | function | — |
+| `detectSecrets` | function | — |
 | `digestCatFileBatch` | function | Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`) without copying contents. |
 | `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
 | `emptyGraph` | function | — |
 | `exitStatus` | function | — |
+| `explain` | function | Explains a rule type, a `type/code` pair, or a bare code (every type that has it). |
 | `exportArchitectureGraph` | function | ` : d.root)), ...policy.sources, ]; const files = new Set(selectFiles(base, globs)); for (const rule of policy.rules) for (const f of scopedFiles(base, PER_F… |
+| `findingId` | function | One-way, stable finding identity. |
 | `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
 | `importOptional` | function | Loads a module by a name held in a variable, so the dependency stays optional: bundlers and the repository's import scanner do not treat it as a static depen… |
 | `isSafeRefPart` | function | — |
@@ -418,13 +439,22 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `mergeGraphs` | function | Merges per-analyzer graphs into one, in deterministic order. |
 | `openRepository` | function | — |
 | `parseArchitecturePolicy` | function | — |
+| `parseBaseline` | function | — |
 | `parseBatchCheck` | function | Parses `--batch-check=%(objecttype) %(objectsize)` output; `<spec> missing` lines are `null`. |
 | `parseGraph` | function | Validates an untrusted graph. |
 | `parseHygienePolicy` | function | — |
+| `parseSarif` | function | — |
+| `parseSecurityPolicy` | function | — |
 | `parseStaged` | function | Parses `git diff --cached --name-status -M -z`. |
+| `proposeBaseline` | function | A proposed baseline: the given findings, keeping existing entries' reasons and expiry. |
+| `redactText` | function | Replaces every signature match with `[REDACTED:<kind>]`. |
 | `renderReport` | function | A compact human rendering; the JSON report is the contract, this is a convenience. |
+| `renderSecurityReport` | function | A compact human rendering; the JSON report is the contract. |
+| `resolveBinary` | function | Finds `name` on PATH: absolute entries only, an executable regular file, and never inside `repositoryRoot` (resolved through links). |
 | `runArchitecture` | function | — |
 | `runHygiene` | function | — |
+| `runSecurity` | function | — |
+| `securityExitStatus` | function | — |
 | `serializeEvidenceManifest` | function | The one canonical serialization: fixed key order, entries sorted by path, 2-space JSON. |
 | `unavailableGraph` | function | The graph an unavailable analyzer contributes: declared, `unavailable`, with the reason. |
 | `verifyEvidenceManifests` | function | Verifies every entry of the given manifests against Git. |
@@ -474,6 +504,40 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `TypeScriptAnalyzerSchema` | schema | — |
 | `parseArchitecturePolicy` | function | — |
 | `parseHygienePolicy` | function | — |
+
+### `@comforge/validation/security`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ADAPTERS` | constant | — |
+| `BASELINE_SCHEMA` | constant | — |
+| `BaselineError` | class | — |
+| `CATALOG` | constant | — |
+| `DEFAULT_BASELINE_PATH` | constant | — |
+| `DEFAULT_BROAD_PERMISSIONS` | constant | ", ".claude/agents/**", ".claude/commands/**", ]; /** Claude Code permission rules that grant a whole tool or an interpreter (`Bash(node:*)` runs any program). |
+| `DEFAULT_SECURITY_POLICY_PATH` | constant | — |
+| `SCANNER_CONFIG_FILES` | constant | Files a change could use to configure a scanner; never passed to one. |
+| `SCANNER_NAMES` | constant | — |
+| `SECRET_KINDS` | constant | — |
+| `SECURITY_EXIT` | constant | — |
+| `SECURITY_POLICY_SCHEMA` | constant | — |
+| `SECURITY_REPORT_SCHEMA` | constant | — |
+| `SarifError` | class | — |
+| `SecurityInputError` | class | A request the engine cannot evaluate at all (an unknown ref, no policy): not a finding. |
+| `SecurityPolicySchema` | schema | — |
+| `defaultProcessRunner` | function | — |
+| `detectSecrets` | function | — |
+| `explain` | function | Explains a rule type, a `type/code` pair, or a bare code (every type that has it). |
+| `findingId` | function | One-way, stable finding identity. |
+| `parseBaseline` | function | — |
+| `parseSarif` | function | — |
+| `parseSecurityPolicy` | function | — |
+| `proposeBaseline` | function | A proposed baseline: the given findings, keeping existing entries' reasons and expiry. |
+| `redactText` | function | Replaces every signature match with `[REDACTED:<kind>]`. |
+| `renderSecurityReport` | function | A compact human rendering; the JSON report is the contract. |
+| `resolveBinary` | function | Finds `name` on PATH: absolute entries only, an executable regular file, and never inside `repositoryRoot` (resolved through links). |
+| `runSecurity` | function | — |
+| `securityExitStatus` | function | — |
 
 ## `@comforge/cli` 0.14.2
 

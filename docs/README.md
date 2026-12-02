@@ -18,7 +18,7 @@ rules and a governed path to a pull request. Start with the
 
 [All guides](guides/README.md) · [find past decisions](guides/find-decisions.md) ·
 [enforce architecture](guides/enforce-architecture.md) · [govern agent writes](guides/govern-writes.md) ·
-[verify evidence](guides/verify-evidence.md)
+[verify evidence](guides/verify-evidence.md) · [secure agent changes](guides/secure-agent-changes.md)
 
 ## Demos
 
@@ -26,7 +26,8 @@ Real output, re-recorded in CI against a synthetic GitHub. [Index](demos/README.
 [decision search](demos/decision-search.md) · [hybrid SDK](demos/hybrid-sdk.md) ·
 [architecture check](demos/architecture-check.md) · [adopt existing work](demos/adopt-existing-work.md) ·
 [evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
-[parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md)
+[parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
+[security regression blocked](demos/security-blocked-regression.md) (recorded from the unreleased candidate)
 
 ## Recipes
 
@@ -64,6 +65,7 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
 - [Architecture](concepts/architecture.md): the seven packages and how they fit
 - [Engineering knowledge](concepts/engineering-knowledge.md): the index of committed documents, lexical and hybrid
 - [Repository policy](concepts/repository-policy.md): hygiene and architecture rules as data
+- [Agent security](concepts/agent-security.md): what `comforge security` protects, the threat it assumes, and its limits
 - [Protocols and runtime authority](concepts/protocols-and-authority.md): specifications, grants, receipts, reviews, completion records
 - [Persistence and reconciliation](concepts/persistence-and-reconciliation.md): the write ledger and `recover`
 - [Host services](concepts/host-services.md): embedding the services in your own server

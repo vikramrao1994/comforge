@@ -1,0 +1,487 @@
+{
+  "schema": "comforge-security-benchmark/v1",
+  "note": "Wall time includes starting Bun and loading the CLI. Peak memory is the process's maximum resident set size from /usr/bin/time -l (macOS). The production consumer is a private TypeScript application with a Rust workspace; only counts are recorded.",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "bun": "1.4.1",
+    "tools": {
+      "gitleaks": "8.30.1",
+      "zizmor": "zizmor 1.33.1"
+    }
+  },
+  "results": [
+    {
+      "repository": "reference consumer",
+      "trackedFiles": 10,
+      "label": "check (staged)",
+      "command": "comforge security check",
+      "runs": 5,
+      "medianMs": 196,
+      "minMs": 195,
+      "maxMs": 199,
+      "peakRssMiB": 68.5,
+      "exit": 1,
+      "outcome": "fail",
+      "summary": {
+        "baselined": 0,
+        "blocking": 1,
+        "changedFiles": 1,
+        "errors": 1,
+        "existing": 0,
+        "new": 1,
+        "resolved": 0,
+        "rules": 8,
+        "unknown": 0,
+        "warnings": 0
+      },
+      "coverage": [
+        {
+          "component": "agent",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "ci",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "instructions",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "manifest",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "mcp",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "release",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "secrets",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "verification-commands",
+          "status": "not-applicable",
+          "files": 0
+        }
+      ],
+      "findingsByCode": {
+        "agent/allow-broad:new": 1
+      }
+    },
+    {
+      "repository": "reference consumer",
+      "label": "validate (full)",
+      "command": "comforge security validate",
+      "runs": 5,
+      "medianMs": 120,
+      "minMs": 119,
+      "maxMs": 121,
+      "peakRssMiB": 70.2,
+      "exit": 1,
+      "outcome": "fail",
+      "summary": {
+        "baselined": 0,
+        "blocking": 1,
+        "changedFiles": 0,
+        "errors": 1,
+        "existing": 0,
+        "new": 1,
+        "resolved": 0,
+        "rules": 8,
+        "unknown": 0,
+        "warnings": 0
+      },
+      "coverage": [
+        {
+          "component": "agent",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "ci",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "instructions",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "manifest",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "mcp",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "release",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "secrets",
+          "status": "complete",
+          "files": 10
+        },
+        {
+          "component": "verification-commands",
+          "status": "not-applicable",
+          "files": 0
+        }
+      ],
+      "findingsByCode": {
+        "agent/allow-broad:new": 1
+      }
+    },
+    {
+      "repository": "production consumer",
+      "trackedFiles": 6334,
+      "scanners": false,
+      "label": "validate (full)",
+      "command": "comforge security validate --policy <policy>",
+      "runs": 5,
+      "medianMs": 1311,
+      "minMs": 1308,
+      "maxMs": 1469,
+      "peakRssMiB": 181.2,
+      "exit": 1,
+      "outcome": "fail",
+      "summary": {
+        "baselined": 0,
+        "blocking": 45,
+        "changedFiles": 0,
+        "errors": 45,
+        "existing": 0,
+        "new": 45,
+        "resolved": 0,
+        "rules": 7,
+        "unknown": 0,
+        "warnings": 0
+      },
+      "coverage": [
+        {
+          "component": "agent",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "ci",
+          "status": "complete",
+          "files": 5
+        },
+        {
+          "component": "config",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "instructions",
+          "status": "complete",
+          "files": 52
+        },
+        {
+          "component": "manifest",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "mcp",
+          "status": "complete",
+          "files": 2
+        },
+        {
+          "component": "secrets",
+          "status": "complete",
+          "files": 6334
+        }
+      ],
+      "findingsByCode": {
+        "manifest/install-script:new": 2,
+        "mcp/unpinned-package:new": 1,
+        "secrets/github-token:new": 16,
+        "secrets/anthropic-key:new": 4,
+        "secrets/openai-key:new": 7,
+        "secrets/secret-assignment:new": 11,
+        "secrets/aws-access-key:new": 1,
+        "secrets/jwt:new": 1,
+        "secrets/private-key:new": 2
+      }
+    },
+    {
+      "repository": "production consumer",
+      "trackedFiles": 6334,
+      "scanners": true,
+      "label": "validate (full) + gitleaks + zizmor",
+      "command": "comforge security validate --policy <policy>",
+      "runs": 3,
+      "medianMs": 9104,
+      "minMs": 8955,
+      "maxMs": 9605,
+      "peakRssMiB": 300.7,
+      "exit": 1,
+      "outcome": "fail",
+      "summary": {
+        "baselined": 0,
+        "blocking": 79,
+        "changedFiles": 0,
+        "errors": 79,
+        "existing": 0,
+        "new": 92,
+        "resolved": 0,
+        "rules": 7,
+        "unknown": 0,
+        "warnings": 13
+      },
+      "coverage": [
+        {
+          "component": "agent",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "ci",
+          "status": "complete",
+          "files": 5
+        },
+        {
+          "component": "config",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "instructions",
+          "status": "complete",
+          "files": 52
+        },
+        {
+          "component": "manifest",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "mcp",
+          "status": "complete",
+          "files": 2
+        },
+        {
+          "component": "scanner:gitleaks",
+          "status": "complete",
+          "files": 6325,
+          "version": "8.30.1"
+        },
+        {
+          "component": "scanner:zizmor",
+          "status": "complete",
+          "files": 5,
+          "version": "1.33.1"
+        },
+        {
+          "component": "secrets",
+          "status": "complete",
+          "files": 6334
+        }
+      ],
+      "findingsByCode": {
+        "manifest/install-script:new": 2,
+        "mcp/unpinned-package:new": 1,
+        "scanner.gitleaks/generic-api-key:new": 22,
+        "scanner.gitleaks/sourcegraph-access-token:new": 1,
+        "scanner.gitleaks/private-key:new": 3,
+        "scanner.gitleaks/linkedin-client-id:new": 2,
+        "scanner.gitleaks/cohere-api-token:new": 1,
+        "scanner.gitleaks/github-app-token:new": 1,
+        "scanner.gitleaks/github-oauth:new": 1,
+        "scanner.gitleaks/github-pat:new": 1,
+        "scanner.gitleaks/jwt:new": 1,
+        "scanner.zizmor/zizmor-github-app:new": 1,
+        "secrets/github-token:new": 16,
+        "secrets/anthropic-key:new": 4,
+        "secrets/openai-key:new": 7,
+        "secrets/secret-assignment:new": 11,
+        "secrets/aws-access-key:new": 1,
+        "secrets/jwt:new": 1,
+        "secrets/private-key:new": 2,
+        "scanner.zizmor/zizmor-artipacked:new": 10,
+        "scanner.zizmor/zizmor-adhoc-packages:new": 2,
+        "scanner.zizmor/zizmor-template-injection:new": 1
+      }
+    },
+    {
+      "repository": "production consumer",
+      "changedFiles": 1594,
+      "scanners": false,
+      "label": "check --base (last 20 commits)",
+      "command": "comforge security check --base <base> --head <head>",
+      "runs": 5,
+      "medianMs": 766,
+      "minMs": 765,
+      "maxMs": 784,
+      "peakRssMiB": 212,
+      "exit": 0,
+      "outcome": "pass",
+      "summary": {
+        "baselined": 0,
+        "blocking": 0,
+        "changedFiles": 1594,
+        "errors": 3,
+        "existing": 3,
+        "new": 5,
+        "resolved": 2,
+        "rules": 7,
+        "unknown": 0,
+        "warnings": 5
+      },
+      "coverage": [
+        {
+          "component": "agent",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "ci",
+          "status": "complete",
+          "files": 2
+        },
+        {
+          "component": "config",
+          "status": "complete",
+          "files": 5
+        },
+        {
+          "component": "instructions",
+          "status": "complete",
+          "files": 8
+        },
+        {
+          "component": "manifest",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "mcp",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "secrets",
+          "status": "complete",
+          "files": 1594
+        }
+      ],
+      "findingsByCode": {
+        "manifest/install-script:existing": 2,
+        "secrets/secret-assignment:existing": 1,
+        "secrets/github-token:resolved": 1,
+        "secrets/secret-assignment:resolved": 1,
+        "config/added:new": 2,
+        "config/modified:new": 3
+      }
+    },
+    {
+      "repository": "production consumer",
+      "changedFiles": 1594,
+      "scanners": true,
+      "label": "check --base (last 20 commits) + gitleaks + zizmor",
+      "command": "comforge security check --base <base> --head <head>",
+      "runs": 3,
+      "medianMs": 3246,
+      "minMs": 3193,
+      "maxMs": 3277,
+      "peakRssMiB": 214.9,
+      "exit": 1,
+      "outcome": "fail",
+      "summary": {
+        "baselined": 0,
+        "blocking": 4,
+        "changedFiles": 1594,
+        "errors": 9,
+        "existing": 11,
+        "new": 11,
+        "resolved": 6,
+        "rules": 7,
+        "unknown": 0,
+        "warnings": 13
+      },
+      "coverage": [
+        {
+          "component": "agent",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "ci",
+          "status": "complete",
+          "files": 2
+        },
+        {
+          "component": "config",
+          "status": "complete",
+          "files": 5
+        },
+        {
+          "component": "instructions",
+          "status": "complete",
+          "files": 8
+        },
+        {
+          "component": "manifest",
+          "status": "complete",
+          "files": 1
+        },
+        {
+          "component": "mcp",
+          "status": "not-applicable",
+          "files": 0
+        },
+        {
+          "component": "scanner:gitleaks",
+          "status": "complete",
+          "files": 259,
+          "version": "8.30.1"
+        },
+        {
+          "component": "scanner:zizmor",
+          "status": "complete",
+          "files": 2,
+          "version": "1.33.1"
+        },
+        {
+          "component": "secrets",
+          "status": "complete",
+          "files": 1594
+        }
+      ],
+      "findingsByCode": {
+        "scanner.gitleaks/sourcegraph-access-token:new": 1,
+        "scanner.gitleaks/generic-api-key:new": 3,
+        "manifest/install-script:existing": 2,
+        "scanner.gitleaks/generic-api-key:existing": 2,
+        "secrets/secret-assignment:existing": 1,
+        "scanner.gitleaks/generic-api-key:resolved": 4,
+        "secrets/github-token:resolved": 1,
+        "secrets/secret-assignment:resolved": 1,
+        "config/added:new": 2,
+        "config/modified:new": 3,
+        "scanner.zizmor/zizmor-adhoc-packages:new": 2,
+        "scanner.zizmor/zizmor-artipacked:existing": 6
+      }
+    }
+  ]
+}

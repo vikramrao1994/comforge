@@ -18,3 +18,9 @@ setup steps are not shown, and lists the values it normalizes.
 | [Interrupted-agent recovery](interrupted-recovery.md) | a lost write reconciled, with no duplicate pull request |
 
 Sources: `tooling/demos/demos.ts`. Regenerate with `bun tooling/demos/demos.ts`.
+
+One page is recorded differently, because what it shows is not yet published:
+
+| Demo | Shows |
+|---|---|
+| [A security regression blocked, then remediated](security-blocked-regression.md) | an agent's change that widens its permissions and drops a CI check is blocked at `verify`, judged by `main`'s policy, and passes once fixed. Recorded from the workspace candidate with `bun tooling/security/reference.ts --demo`; not re-recorded in CI until the security engine is released |

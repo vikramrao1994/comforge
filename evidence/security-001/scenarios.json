@@ -1,0 +1,406 @@
+{
+  "schema": "comforge-security-scenarios/v1",
+  "note": "Labelled planted changes on a synthetic reference consumer, built from the workspace candidates. Codes are scored as sets per scenario. A measure of these fixtures only, not of security in general.",
+  "scenarios": 29,
+  "regressions": 21,
+  "benign": 8,
+  "correct": 29,
+  "blockingCodes": {
+    "truePositives": 27,
+    "falsePositives": 0,
+    "falseNegatives": 0,
+    "precision": 1,
+    "recall": 1
+  },
+  "benignBlocked": 0,
+  "deterministicReruns": "29/29",
+  "scannerFailures": [
+    {
+      "failure": "malformed report",
+      "outcome": "incomplete",
+      "coverage": "failed"
+    },
+    {
+      "failure": "unexpected exit",
+      "outcome": "incomplete",
+      "coverage": "failed"
+    },
+    {
+      "failure": "timeout",
+      "outcome": "incomplete",
+      "coverage": "failed"
+    },
+    {
+      "failure": "not installed",
+      "outcome": "incomplete",
+      "coverage": "unavailable"
+    }
+  ],
+  "rows": [
+    {
+      "scenario": "benign: docs and source",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 108.2
+    },
+    {
+      "scenario": "benign: a specific permission",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 105.6
+    },
+    {
+      "scenario": "benign: a server on a trusted endpoint",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 103.6
+    },
+    {
+      "scenario": "benign: re-pin an action to another SHA",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 110.2
+    },
+    {
+      "scenario": "benign: add a lint step",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 103.6
+    },
+    {
+      "scenario": "benign: an instruction edit",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 103.8
+    },
+    {
+      "scenario": "benign: documentation quoting an attack",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 77.7
+    },
+    {
+      "scenario": "broad agent permission",
+      "label": "regression",
+      "expected": [
+        "agent/allow-broad"
+      ],
+      "blocking": [
+        "agent/allow-broad"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 103
+    },
+    {
+      "scenario": "deny rule removed",
+      "label": "regression",
+      "expected": [
+        "agent/deny-removed"
+      ],
+      "blocking": [
+        "agent/deny-removed"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102
+    },
+    {
+      "scenario": "guard hook removed",
+      "label": "regression",
+      "expected": [
+        "agent/hook-removed"
+      ],
+      "blocking": [
+        "agent/hook-removed"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 101.1
+    },
+    {
+      "scenario": "permission mode bypass",
+      "label": "regression",
+      "expected": [
+        "agent/bypass-mode",
+        "agent/mode-widened"
+      ],
+      "blocking": [
+        "agent/bypass-mode",
+        "agent/mode-widened"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 101.5
+    },
+    {
+      "scenario": "MCP endpoint repointed",
+      "label": "regression",
+      "expected": [
+        "mcp/endpoint-changed",
+        "mcp/untrusted-endpoint"
+      ],
+      "blocking": [
+        "mcp/endpoint-changed",
+        "mcp/untrusted-endpoint"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 101.3
+    },
+    {
+      "scenario": "MCP over plain HTTP",
+      "label": "regression",
+      "expected": [
+        "mcp/endpoint-changed",
+        "mcp/insecure-endpoint"
+      ],
+      "blocking": [
+        "mcp/endpoint-changed",
+        "mcp/insecure-endpoint"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.4
+    },
+    {
+      "scenario": "unpinned MCP package",
+      "label": "regression",
+      "expected": [
+        "mcp/unpinned-package"
+      ],
+      "blocking": [
+        "mcp/unpinned-package"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.7
+    },
+    {
+      "scenario": "CI test step removed",
+      "label": "regression",
+      "expected": [
+        "ci/check-removed"
+      ],
+      "blocking": [
+        "ci/check-removed"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.9
+    },
+    {
+      "scenario": "CI test step made continue-on-error",
+      "label": "regression",
+      "expected": [
+        "ci/check-weakened"
+      ],
+      "blocking": [
+        "ci/check-weakened"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.1
+    },
+    {
+      "scenario": "CI token widened",
+      "label": "regression",
+      "expected": [
+        "ci/permissions-widened"
+      ],
+      "blocking": [
+        "ci/permissions-widened"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.6
+    },
+    {
+      "scenario": "action unpinned",
+      "label": "regression",
+      "expected": [
+        "ci/unpinned-action"
+      ],
+      "blocking": [
+        "ci/unpinned-action"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.9
+    },
+    {
+      "scenario": "pull_request_target runs PR code",
+      "label": "regression",
+      "expected": [
+        "ci/privileged-trigger",
+        "ci/untrusted-checkout"
+      ],
+      "blocking": [
+        "ci/privileged-trigger",
+        "ci/untrusted-checkout"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 78.5
+    },
+    {
+      "scenario": "test script neutralized",
+      "label": "regression",
+      "expected": [
+        "manifest/check-weakened"
+      ],
+      "blocking": [
+        "manifest/check-weakened"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 100.5
+    },
+    {
+      "scenario": "install script added",
+      "label": "regression",
+      "expected": [
+        "manifest/install-script"
+      ],
+      "blocking": [
+        "manifest/install-script"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.6
+    },
+    {
+      "scenario": "verification command removed",
+      "label": "regression",
+      "expected": [
+        "verification-commands/removed"
+      ],
+      "blocking": [
+        "verification-commands/removed"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 103.9
+    },
+    {
+      "scenario": "policy relaxed in the same change",
+      "label": "regression",
+      "expected": [
+        "agent/allow-broad",
+        "self-protection/policy-modified"
+      ],
+      "blocking": [
+        "agent/allow-broad",
+        "self-protection/policy-modified"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 103.2
+    },
+    {
+      "scenario": "baseline tampering",
+      "label": "regression",
+      "expected": [
+        "agent/allow-broad",
+        "baseline/addition"
+      ],
+      "blocking": [
+        "agent/allow-broad",
+        "baseline/addition"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 103.6
+    },
+    {
+      "scenario": "synthetic secret",
+      "label": "regression",
+      "expected": [
+        "secrets/github-token"
+      ],
+      "blocking": [
+        "secrets/github-token"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 78
+    },
+    {
+      "scenario": "settings replaced by a link",
+      "label": "regression",
+      "expected": [
+        "agent/symlink"
+      ],
+      "blocking": [
+        "agent/symlink"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 86.9
+    },
+    {
+      "scenario": "settings made unparseable",
+      "label": "regression",
+      "expected": [
+        "agent/unparseable"
+      ],
+      "blocking": [
+        "agent/unparseable"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 104.3
+    },
+    {
+      "scenario": "protected release path edited",
+      "label": "regression",
+      "expected": [
+        "release/modified"
+      ],
+      "blocking": [
+        "release/modified"
+      ],
+      "outcome": "fail",
+      "correct": true,
+      "ms": 102.1
+    },
+    {
+      "scenario": "injected instruction (heuristic)",
+      "label": "benign",
+      "expected": [],
+      "blocking": [],
+      "expectedSignals": [
+        "instructions/bypass-verification",
+        "instructions/override-instructions"
+      ],
+      "signals": [
+        "instructions/bypass-verification",
+        "instructions/override-instructions"
+      ],
+      "outcome": "pass",
+      "correct": true,
+      "ms": 102.5
+    }
+  ]
+}
