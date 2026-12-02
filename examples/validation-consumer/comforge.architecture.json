@@ -1,0 +1,43 @@
+{
+  "schema": "comforge-architecture-policy/v1",
+  "files": { "ignoreDirectories": ["node_modules", ".git", "target", "pkg"] },
+  "analyzers": {
+    "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" },
+    "rust": {}
+  },
+  "domains": [
+    { "id": "web.shell", "root": "web/src/shell", "description": "Composition root of the web app.", "mayImport": ["web.api", "web.ui"] },
+    { "id": "web.api", "root": "web/src/api", "description": "Data access for the UI; the only caller of storage and of the native geometry module.", "mayImport": ["web.storage"] },
+    { "id": "web.ui", "root": "web/src/ui", "description": "Pure rendering; depends on nothing at runtime." },
+    { "id": "web.storage", "root": "web/src/storage", "description": "The only owner of the database connection." },
+    { "id": "rust.geometry", "root": "crates/geometry/src", "description": "The geometry crate's public surface.", "mayImport": ["rust.geometry.math", "rust.geometry.assets"], "language": "rust" },
+    { "id": "rust.geometry.math", "root": "crates/geometry/src/math", "description": "Pure arithmetic; no I/O, no asset paths.", "language": "rust" },
+    { "id": "rust.geometry.assets", "root": "crates/geometry/src/assets", "description": "The asset-path layout owner.", "language": "rust" },
+    { "id": "rust.cli", "root": "crates/cli", "description": "Command-line front end over the geometry crate.", "mayImport": ["rust.geometry", "rust.geometry.math", "rust.geometry.assets"], "language": "rust" }
+  ],
+  "declaredRelationships": [
+    { "from": "web.api", "to": "rust.geometry", "kind": "ffi", "reason": "nativeArea() loads the geometry crate compiled to WebAssembly; no static import can show it." }
+  ],
+  "rules": [
+    { "id": "manifest-integrity", "type": "manifest-integrity", "severity": "error" },
+    { "id": "domain-dependencies", "type": "domain-dependencies", "severity": "error", "remediation": "Depend through an allowed domain, or add the dependency to mayImport with a reason in review." },
+    { "id": "cycles", "type": "cycles", "severity": "error" },
+    {
+      "id": "database-ownership",
+      "type": "resource-ownership",
+      "severity": "error",
+      "from": ["web/**/*.ts"],
+      "specifiers": ["bun:sqlite"],
+      "owners": [{ "path": "web/src/storage/", "reason": "storage is the one database owner" }],
+      "remediation": "Go through web/src/api, which calls storage."
+    },
+    {
+      "id": "asset-path-ownership",
+      "type": "literal-ownership",
+      "severity": "error",
+      "from": ["crates/**/*.rs", "web/**/*.ts"],
+      "owners": [{ "owner": "crates/geometry/src/assets/mod.rs", "label": "shape assets", "roots": ["shapes"], "api": ["geometry::assets::shape_path()"], "reason": "one definition of the asset layout" }]
+    },
+    { "id": "unmapped-directories", "type": "unmapped-directories", "severity": "warning", "watch": ["web/src"], "extensions": [".ts"] }
+  ]
+}

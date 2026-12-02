@@ -1,0 +1,62 @@
+{
+  "name": "@comforge/validation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Language-independent repository hygiene and architecture policy engines: declarative schema-validated policies, a normalized dependency graph, optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers, structured deterministic findings, and explicit incomplete results when facts are missing. Read-only: it never deletes, moves or fixes a file.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vikramrao1994/comforge.git",
+    "directory": "packages/validation"
+  },
+  "homepage": "https://github.com/vikramrao1994/comforge/tree/main/packages/validation#readme",
+  "bugs": {
+    "url": "https://github.com/vikramrao1994/comforge/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./graph": {
+      "types": "./dist/graph.d.ts",
+      "default": "./dist/graph.js"
+    },
+    "./policy": {
+      "types": "./dist/policy.d.ts",
+      "default": "./dist/policy.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
+  "peerDependencies": {
+    "ts-morph": "^28.0.0",
+    "tree-sitter-rust": "^0.24.0",
+    "web-tree-sitter": "^0.27.2"
+  },
+  "peerDependenciesMeta": {
+    "ts-morph": {
+      "optional": true
+    },
+    "tree-sitter-rust": {
+      "optional": true
+    },
+    "web-tree-sitter": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "llms.txt"
+  ]
+}

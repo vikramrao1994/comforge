@@ -1,0 +1,700 @@
+/**
+ * Declarative, schema-validated consumer policies.
+ *
+ * A policy is data, never code: no executable configuration, no plugin paths, no network. Each
+ * rule is an *instance* of an engine rule *type*: the consumer chooses the instance `id` (its
+ * stable rule id, which findings carry), the severity, the remediation text and the reasoned
+ * exceptions. The engine owns only the mechanism, so no consumer path, symbol or product name
+ * lives in this package.
+ *
+ * A policy is repository configuration and is reviewed like code. Widening an exception list is
+ * visible: every exception needs a reason, and an exception that matches nothing is reported.
+ */
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import type { PolicyIdentity } from "./contracts.ts";
+import { EDGE_KINDS, EDGE_RELATIONS } from "./graph.ts";
+import { compileRegex, isSafeRelativePath } from "./paths.ts";
+
+export const HYGIENE_POLICY_SCHEMA = "comforge-hygiene-policy/v1";
+export const ARCHITECTURE_POLICY_SCHEMA = "comforge-architecture-policy/v1";
+export const DEFAULT_POLICY_PATHS = {
+  hygiene: "comforge.hygiene.json",
+  architecture: "comforge.architecture.json",
+} as const;
+const MAX_POLICY_BYTES = 4 * 1024 * 1024;
+
+const Text = z.string().min(1).max(4000);
+const Reason = z.string().min(3).max(4000);
+const RelPath = z
+  .string()
+  .max(4096)
+  .refine(isSafeRelativePath, "must be a contained project-relative POSIX path");
+const Glob = z
+  .string()
+  .min(1)
+  .max(512)
+  .refine(
+    (g) => !g.startsWith("/") && !g.includes("..") && !g.includes("\\"),
+    "must be a project-relative glob",
+  );
+const Globs = z.array(Glob).max(512);
+const RegexSource = z.string().min(1).max(512);
+const RegexFlags = z
+  .string()
+  .regex(/^[gimsuy]*$/)
+  .max(6)
+  .default("");
+const RuleId = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$/, "letters, digits, _ . / - (max 128)");
+const Severity = z.enum(["error", "warning"]);
+
+const PathException = z
+  .object({ path: RelPath, target: z.string().min(1).max(4096), reason: Reason })
+  .strict();
+
+const RuleBase = {
+  id: RuleId,
+  severity: Severity,
+  description: Text.optional(),
+  remediation: Text.optional(),
+};
+
+/** Shared by both policies: how the working tree is enumerated and what counts as archived. */
+export const FilesSchema = z
+  .object({
+    /** Directory names never walked (anywhere in the tree). */
+    ignoreDirectories: z
+      .array(z.string().min(1).max(255))
+      .max(256)
+      .default(["node_modules", ".git"]),
+    archive: z
+      .object({
+        /** Directory names a walk skips unless a rule includes archived files. */
+        directoryNames: z.array(z.string().min(1).max(255)).max(64).default([]),
+        /** Globs of archived (historical-only) paths. */
+        patterns: Globs.default([]),
+      })
+      .strict()
+      .default({ directoryNames: [], patterns: [] }),
+  })
+  .strict()
+  .default({
+    ignoreDirectories: ["node_modules", ".git"],
+    archive: { directoryNames: [], patterns: [] },
+  });
+
+const PathSetEntry = z.union([
+  z.object({ path: RelPath, reason: Reason }).strict(),
+  z.object({ glob: Glob, reason: Reason }).strict(),
+  z.object({ regex: RegexSource, flags: RegexFlags, reason: Reason }).strict(),
+]);
+
+// ---------------------------------------------------------------------------------------------
+// Analyzer options
+// ---------------------------------------------------------------------------------------------
+
+export const TypeScriptAnalyzerSchema = z
+  .object({
+    /** Source extensions parsed and tried when resolving an extensionless specifier. */
+    extensions: z
+      .array(z.string().regex(/^\.[a-z]{1,8}$/))
+      .min(1)
+      .max(16)
+      .default([".ts", ".tsx"]),
+    /** Local path aliases, e.g. `{ "prefix": "@/", "target": "src/" }`. */
+    aliases: z
+      .array(
+        z.object({ prefix: z.string().min(1).max(256), target: z.string().max(4096) }).strict(),
+      )
+      .max(64)
+      .default([]),
+    /** Also read `compilerOptions.paths` from this tsconfig (single `*` wildcards only). */
+    tsconfig: RelPath.optional(),
+    /** Resolve workspace packages under this directory by package name and `exports`. */
+    workspaces: z.boolean().default(true),
+    /** Resolve `./x.js` to `./x.ts` as TypeScript's node16/nodenext resolution does. */
+    rewriteJsExtensions: z.boolean().default(true),
+  })
+  .strict();
+
+export const RustAnalyzerSchema = z
+  .object({
+    /** Directory where `cargo metadata` runs (a package or a workspace). Default: the root. */
+    workspace: RelPath.optional(),
+    /** A consumer-supplied tree-sitter Rust grammar (.wasm), instead of `tree-sitter-rust`'s. */
+    grammar: RelPath.optional(),
+  })
+  .strict();
+
+export const AnalyzersSchema = z
+  .object({ typescript: TypeScriptAnalyzerSchema.optional(), rust: RustAnalyzerSchema.optional() })
+  .strict()
+  .default({});
+
+const CoverageAction = z.enum(["ignore", "warn", "incomplete", "error"]);
+export const CoverageSchema = z
+  .object({
+    /** Analyzers that must run; one that is unavailable makes the outcome `incomplete`. */
+    require: z
+      .array(z.enum(["typescript", "rust"]))
+      .max(8)
+      .optional(),
+    parseFailures: CoverageAction.default("incomplete"),
+    unresolved: CoverageAction.default("warn"),
+    unsupported: CoverageAction.default("warn"),
+    /** Known coverage gaps, each with a reason: no finding and no incompleteness for matching paths. */
+    acknowledged: z
+      .array(z.object({ glob: Glob, reason: Reason }).strict())
+      .max(512)
+      .default([]),
+  })
+  .strict()
+  .default({
+    parseFailures: "incomplete",
+    unresolved: "warn",
+    unsupported: "warn",
+    acknowledged: [],
+  });
+
+/**
+ * Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the
+ * working tree. A reviewed decision about the channel a graph arrives through — the producer
+ * name is self-declared by the graph, so it identifies, it does not authenticate.
+ */
+export const GraphImportSchema = z
+  .object({
+    trustedProducers: z
+      .array(z.object({ producer: z.string().min(1).max(128), reason: Reason }).strict())
+      .max(16)
+      .default([]),
+  })
+  .strict()
+  .default({ trustedProducers: [] });
+
+// ---------------------------------------------------------------------------------------------
+// Hygiene rule types
+// ---------------------------------------------------------------------------------------------
+
+const HygieneRules = [
+  z.object({ ...RuleBase, type: z.literal("path-exists"), set: RuleId }).strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("protected-change"),
+      set: RuleId,
+      changes: z
+        .array(z.enum(["D", "R"]))
+        .min(1)
+        .default(["D", "R"]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("reference-integrity"),
+      sources: Globs.min(1),
+      /** Reference shapes: a path starting with one of `prefixes` and ending in one of `extensions`. */
+      references: z
+        .object({
+          prefixes: z.array(z.string().min(1).max(256)).min(1).max(64),
+          extensions: z
+            .array(z.string().regex(/^[A-Za-z0-9]{1,10}$/))
+            .min(1)
+            .max(32),
+        })
+        .strict(),
+      /** Regions removed before scanning (e.g. generated blocks), as start/end regexes. */
+      ignoreRegions: z
+        .array(z.object({ start: RegexSource, end: RegexSource }).strict())
+        .max(16)
+        .default([]),
+      /** `repository`: references to paths that must exist. `local-only`: references to local-only output. */
+      targets: z.enum(["repository", "local-only"]).default("repository"),
+      exceptions: z.array(PathException).max(4096).default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("command-target"),
+      manifest: RelPath.default("package.json"),
+      /** Command tokens that resolve to an archived path, or to one of these globs, are refused. */
+      archive: z.boolean().default(true),
+      targets: Globs.default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("import-restriction"),
+      from: Globs.min(1),
+      /** Refuse edges whose resolved target is archived. */
+      archive: z.boolean().default(false),
+      /** Refuse edges whose resolved target matches. */
+      targets: Globs.default([]),
+      /** Refuse edges whose raw specifier matches (resolved or not). */
+      specifier: z.object({ regex: RegexSource, flags: RegexFlags }).strict().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("restricted-symbol-import"),
+      files: Globs.min(1),
+      names: z.array(z.string().min(1).max(256)).min(1).max(512),
+      exempt: z.array(RelPath).max(512).default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("version-pin-consistency"),
+      /** What is pinned, for messages (e.g. "Bun"). */
+      subject: z.string().min(1).max(64),
+      /** The first source is the reference; capture group 1 of `regex` is the version. */
+      sources: z
+        .array(z.object({ files: Globs.min(1), regex: RegexSource, flags: RegexFlags }).strict())
+        .min(1)
+        .max(16),
+      exact: RegexSource.default("^\\d+\\.\\d+\\.\\d+$"),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("unreferenced-new-file"),
+      files: Globs.min(1),
+      haystack: Globs.min(1),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("large-file"),
+      maxBytes: z.number().int().positive(),
+      exclude: Globs.default([]),
+      allow: z
+        .array(z.object({ path: RelPath, reason: Reason }).strict())
+        .max(4096)
+        .default([]),
+    })
+    .strict(),
+  z.object({ ...RuleBase, type: z.literal("duplicate-content"), files: Globs.min(1) }).strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("required-pattern"),
+      files: Globs.min(1),
+      regex: RegexSource,
+      flags: RegexFlags,
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("metadata-block"),
+      files: Globs.min(1),
+      /** The tag that marks the block inside a `/** … *\/` comment, e.g. `@diagnostic`. */
+      marker: z.string().regex(/^@[A-Za-z][A-Za-z0-9-]{0,63}$/),
+      /** Recognised fields, in the order problems are reported. */
+      fields: z
+        .array(
+          z
+            .object({
+              name: z.string().regex(/^[A-Za-z]{1,64}$/),
+              required: z.boolean().default(false),
+              allowed: z.array(z.string().min(1).max(128)).max(64).optional(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(64),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("frontmatter-field"),
+      files: Globs.min(1),
+      field: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/),
+      disallow: z.array(z.string().max(128)).max(64).default([]),
+      exceptions: z
+        .array(z.object({ path: RelPath, reason: Reason }).strict())
+        .max(4096)
+        .default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("deleted-reference"),
+      sources: Globs.min(1),
+      exclude: Globs.default([]),
+      /** Referenced file extensions recognised inside comments. */
+      extensions: z
+        .array(z.string().regex(/^[A-Za-z0-9]{1,10}$/))
+        .min(1)
+        .max(32)
+        .default([
+          "ts",
+          "tsx",
+          "js",
+          "jsx",
+          "mjs",
+          "cjs",
+          "scss",
+          "css",
+          "md",
+          "sql",
+          "json",
+          "wgsl",
+        ]),
+      /** Comment syntax: `c` = `//`, `/* *\/`, `{/* *\/}`; `hash` = `#`. */
+      comments: z.enum(["c", "hash"]).default("c"),
+      aliases: z
+        .array(
+          z.object({ prefix: z.string().min(1).max(64), target: z.string().max(256) }).strict(),
+        )
+        .max(16)
+        .default([]),
+      exceptions: z.array(PathException).max(4096).default([]),
+    })
+    .strict(),
+] as const;
+
+export const HygieneRuleSchema = z.discriminatedUnion("type", HygieneRules);
+export type HygieneRule = z.infer<typeof HygieneRuleSchema>;
+
+export const HygienePolicySchema = z
+  .object({
+    schema: z.literal(HYGIENE_POLICY_SCHEMA),
+    files: FilesSchema,
+    /** `check` runs only when a staged path matches one of these; omitted = always. */
+    relevantPaths: Globs.optional(),
+    /** Generated output that is legitimately absent from a fresh checkout. */
+    localOnly: z
+      .object({ patterns: Globs.default([]), tracked: z.array(RelPath).max(4096).default([]) })
+      .strict()
+      .default({ patterns: [], tracked: [] }),
+    pathSets: z.record(RuleId, z.array(PathSetEntry).max(4096)).default({}),
+    analyzers: AnalyzersSchema,
+    coverage: CoverageSchema,
+    graphImport: GraphImportSchema,
+    rules: z.array(HygieneRuleSchema).max(256),
+    plan: z
+      .object({
+        targets: Globs.min(1),
+        references: Globs.min(1),
+        /** Path sets whose members are always KEEP, with the reason shown. */
+        keep: z
+          .array(z.object({ set: RuleId, reason: Reason }).strict())
+          .max(64)
+          .default([]),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type HygienePolicy = z.infer<typeof HygienePolicySchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Architecture rule types
+// ---------------------------------------------------------------------------------------------
+
+const DomainId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/);
+const EdgeKinds = z.array(z.enum(EDGE_KINDS)).max(EDGE_KINDS.length);
+
+const ArchitectureRules = [
+  z.object({ ...RuleBase, type: z.literal("manifest-integrity") }).strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("domain-dependencies"),
+      /** Edge kinds never checked against `mayImport` (default: type-only imports). */
+      ignoreKinds: EdgeKinds.default(["type"]),
+      exceptions: z
+        .array(z.object({ fromDomain: DomainId, toFile: RelPath, reason: Reason }).strict())
+        .max(4096)
+        .default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("cycles"),
+      /** Edge kinds that form a cycle (default: static runtime only). */
+      kinds: EdgeKinds.min(1).default(["runtime"]),
+      relations: z.array(z.enum(EDGE_RELATIONS)).min(1).default(["import", "reexport", "require"]),
+      /** `domains`: files owned by a domain; `sources`: every analyzed file. */
+      scope: z.enum(["domains", "sources"]).default("domains"),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("restricted-dependency"),
+      from: Globs.min(1),
+      to: Globs.min(1),
+      ignoreKinds: EdgeKinds.default([]),
+      excludeArchivedTargets: z.boolean().default(false),
+      exceptions: z.array(PathException).max(4096).default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("resource-ownership"),
+      from: Globs.min(1),
+      /** External specifiers (packages, built-ins) that are the resource. */
+      specifiers: z.array(z.string().min(1).max(256)).max(64).default([]),
+      /** Repository files that are the resource. */
+      files: z.array(RelPath).max(64).default([]),
+      /** Who may depend on it: an exact file, or a directory prefix ending in `/`. */
+      owners: z
+        .array(z.object({ path: RelPath, reason: Reason }).strict())
+        .min(1)
+        .max(512),
+      ignoreKinds: EdgeKinds.default(["type"]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("literal-ownership"),
+      from: Globs.min(1),
+      owners: z
+        .array(
+          z
+            .object({
+              owner: RelPath,
+              label: z.string().min(1).max(256),
+              /** Owned roots without a trailing slash; a literal starting with `<root>/` is owned. */
+              roots: z.array(z.string().min(1).max(256)).min(1).max(32),
+              /** The owner's API a consumer should call instead. */
+              api: z.array(z.string().min(1).max(256)).max(64).default([]),
+              reason: Reason,
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(64),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("unmapped-directories"),
+      watch: z.array(RelPath).min(1).max(64),
+      extensions: z
+        .array(z.string().regex(/^\.[a-z]{1,8}$/))
+        .min(1)
+        .max(16),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("documentation-drift"),
+      document: RelPath,
+      /** Domain id globs whose root directory name the document must mention. */
+      domains: Globs.min(1),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("unmodeled-dependency"),
+      /** Files outside every domain, under these globs, whose edges into a domain are reported. */
+      watch: Globs.min(1),
+      ignoreKinds: EdgeKinds.default(["type"]),
+      /** Reviewed edges; still reported, as `known`, so the list never hides growth. */
+      knownEdges: z
+        .array(z.object({ from: RelPath, to: RelPath, reason: Reason }).strict())
+        .max(4096)
+        .default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("typescript/bundler-ignore-local"),
+      from: Globs.min(1),
+      /** Specifier prefixes that denote a local module besides `./` and `../`. */
+      localPrefixes: z.array(z.string().min(1).max(64)).max(32).default([]),
+    })
+    .strict(),
+] as const;
+
+export const ArchitectureRuleSchema = z.discriminatedUnion("type", ArchitectureRules);
+export type ArchitectureRule = z.infer<typeof ArchitectureRuleSchema>;
+
+export const DomainSchema = z
+  .object({
+    id: DomainId,
+    /** A directory, or a single file, the domain owns. The longest matching root wins. */
+    root: RelPath,
+    description: Text,
+    mayImport: z.array(DomainId).max(512).default([]),
+    language: z.string().max(32).optional(),
+  })
+  .strict();
+export type Domain = z.infer<typeof DomainSchema>;
+
+export const ArchitecturePolicySchema = z
+  .object({
+    schema: z.literal(ARCHITECTURE_POLICY_SCHEMA),
+    files: FilesSchema,
+    relevantPaths: Globs.default([]),
+    /** Extra files analyzers parse besides domain roots (rule `from`/`watch` globs are added). */
+    sources: Globs.default([]),
+    analyzers: AnalyzersSchema,
+    coverage: CoverageSchema,
+    graphImport: GraphImportSchema,
+    domains: z.array(DomainSchema).max(4096),
+    /** Intentional relationships a static graph cannot show (FFI, a service call, an API). */
+    declaredRelationships: z
+      .array(
+        z
+          .object({
+            from: DomainId,
+            to: DomainId,
+            kind: z.enum(["ffi", "service", "api", "build", "other"]),
+            reason: Reason,
+          })
+          .strict(),
+      )
+      .max(4096)
+      .default([]),
+    rules: z.array(ArchitectureRuleSchema).max(256),
+  })
+  .strict();
+export type ArchitecturePolicy = z.infer<typeof ArchitecturePolicySchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Loading
+// ---------------------------------------------------------------------------------------------
+
+export class PolicyError extends Error {
+  readonly issues: readonly string[];
+  constructor(message: string, issues: readonly string[]) {
+    super(message);
+    this.issues = issues;
+    this.name = "PolicyError";
+  }
+}
+
+export interface LoadedPolicy<P> {
+  readonly policy: P;
+  readonly identity: PolicyIdentity;
+}
+
+function parseJson(text: string, path: string): unknown {
+  if (Buffer.byteLength(text) > MAX_POLICY_BYTES) {
+    throw new PolicyError(`${path} is larger than ${MAX_POLICY_BYTES} bytes`, []);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new PolicyError(`${path} is not valid JSON`, [
+      error instanceof Error ? error.message : String(error),
+    ]);
+  }
+}
+
+function zodIssues(error: z.ZodError): string[] {
+  return error.issues.slice(0, 50).map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
+}
+
+/** Regexes compile, rule ids are unique, referenced sets exist. */
+function crossChecks(
+  rules: readonly { id: string }[],
+  regexes: readonly { at: string; source: string; flags?: string }[],
+  issues: string[],
+): void {
+  const seen = new Set<string>();
+  for (const rule of rules) {
+    if (seen.has(rule.id)) issues.push(`rules: duplicate rule id "${rule.id}"`);
+    seen.add(rule.id);
+  }
+  for (const r of regexes) {
+    const compiled = compileRegex(r.source, r.flags);
+    if (typeof compiled === "string") issues.push(`${r.at}: ${compiled}`);
+  }
+}
+
+export function parseHygienePolicy(text: string, path: string): LoadedPolicy<HygienePolicy> {
+  const parsed = HygienePolicySchema.safeParse(parseJson(text, path));
+  if (!parsed.success)
+    throw new PolicyError(
+      `${path} is not a valid ${HYGIENE_POLICY_SCHEMA}`,
+      zodIssues(parsed.error),
+    );
+  const policy = parsed.data;
+  const issues: string[] = [];
+  const regexes: { at: string; source: string; flags?: string }[] = [];
+  for (const [name, entries] of Object.entries(policy.pathSets))
+    entries.forEach((e, i) => {
+      if ("regex" in e)
+        regexes.push({ at: `pathSets.${name}.${i}`, source: e.regex, flags: e.flags });
+    });
+  policy.rules.forEach((rule, i) => {
+    const at = `rules.${i} (${rule.id})`;
+    if (
+      (rule.type === "path-exists" || rule.type === "protected-change") &&
+      !policy.pathSets[rule.set]
+    )
+      issues.push(`${at}: unknown path set "${rule.set}"`);
+    if (rule.type === "reference-integrity")
+      rule.ignoreRegions.forEach((r, j) => {
+        regexes.push({ at: `${at}.ignoreRegions.${j}.start`, source: r.start, flags: "g" });
+        regexes.push({ at: `${at}.ignoreRegions.${j}.end`, source: r.end, flags: "g" });
+      });
+    if (rule.type === "import-restriction" && rule.specifier)
+      regexes.push({
+        at: `${at}.specifier`,
+        source: rule.specifier.regex,
+        flags: rule.specifier.flags,
+      });
+    if (rule.type === "version-pin-consistency") {
+      regexes.push({ at: `${at}.exact`, source: rule.exact });
+      rule.sources.forEach((s, j) => {
+        regexes.push({ at: `${at}.sources.${j}`, source: s.regex, flags: s.flags });
+      });
+    }
+    if (rule.type === "required-pattern")
+      regexes.push({ at, source: rule.regex, flags: rule.flags });
+  });
+  for (const keep of policy.plan?.keep ?? [])
+    if (!policy.pathSets[keep.set]) issues.push(`plan.keep: unknown path set "${keep.set}"`);
+  crossChecks(policy.rules, regexes, issues);
+  if (issues.length > 0)
+    throw new PolicyError(`${path} is not a valid ${HYGIENE_POLICY_SCHEMA}`, issues);
+  return { policy, identity: identityOf(text, path) };
+}
+
+export function parseArchitecturePolicy(
+  text: string,
+  path: string,
+): LoadedPolicy<ArchitecturePolicy> {
+  const parsed = ArchitecturePolicySchema.safeParse(parseJson(text, path));
+  if (!parsed.success)
+    throw new PolicyError(
+      `${path} is not a valid ${ARCHITECTURE_POLICY_SCHEMA}`,
+      zodIssues(parsed.error),
+    );
+  const policy = parsed.data;
+  const issues: string[] = [];
+  crossChecks(policy.rules, [], issues);
+  const tsRules = policy.rules.filter((r) => r.type === "typescript/bundler-ignore-local");
+  if (tsRules.length > 0 && !policy.analyzers.typescript)
+    issues.push("rules: typescript/bundler-ignore-local needs analyzers.typescript");
+  if (issues.length > 0)
+    throw new PolicyError(`${path} is not a valid ${ARCHITECTURE_POLICY_SCHEMA}`, issues);
+  return { policy, identity: identityOf(text, path) };
+}
+
+function identityOf(text: string, path: string): PolicyIdentity {
+  return { path, digest: createHash("sha256").update(text).digest("hex") };
+}

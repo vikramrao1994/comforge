@@ -1,0 +1,8 @@
+{
+  // Path aliases are read by the TypeScript analyzer (`analyzers.typescript.tsconfig`).
+  "compilerOptions": {
+    "strict": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["./web/src/*"] }
+  }
+}
