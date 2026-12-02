@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6
+
+- Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
+- Pin @comforge/cli 0.14.2 and require the optional @comforge/knowledge 0.1.1 peer; documentation-only patch releases, versioned with the CLI.
+
 ## 0.9.5
 
 - Depends on @comforge/cli 0.14.1 (optional @comforge/validation 0.2.0 peer with evidence-manifest reference resolution); one CLI version per consumer install.
