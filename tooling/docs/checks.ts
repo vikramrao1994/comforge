@@ -184,6 +184,14 @@ export async function checkInvented(): Promise<string[]> {
 
 export function checkVersions(): string[] {
   const current = Object.fromEntries(PACKAGES.map((p) => [p, packageVersion(p)]));
+  // The last recorded release, not the workspace version: between a version commit and its
+  // publication the workspace is ahead, and "published" still means the recorded release.
+  const released = Object.fromEntries(
+    PACKAGES.map((p) => [
+      p,
+      (JSON.parse(read(`releases/baseline/${p}/RELEASE.json`)) as { version: string }).version,
+    ]),
+  );
   const cmp = (a: string, b: string) => {
     const [x, y] = [a.split(".").map(Number), b.split(".").map(Number)];
     for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
@@ -209,14 +217,14 @@ export function checkVersions(): string[] {
         // the current release. Historical, example and benchmark pins say so instead.
         if (
           !file.startsWith("docs/reports/") &&
-          version !== current[pkg] &&
+          version !== released[pkg] &&
           /\b(?:published|current|latest)\b/i.test(line) &&
           !/historical|example|benchmark|campaign|measured|recorded|captured|first shipped|since|before|older|rollback|roll back|readback|earlier/i.test(
             line,
           )
         )
           problems.push(
-            `${file}:${i + 1}: @comforge/${pkg} ${version} is labelled published or current, but the current release is ${current[pkg]}`,
+            `${file}:${i + 1}: @comforge/${pkg} ${version} is labelled published or current, but the last recorded release is ${released[pkg]}`,
           );
       }
   // A count of the packages in prose must match the registry.
