@@ -12,6 +12,7 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { isSafeRefPart, MAX_EVIDENCE_BYTES } from "./evidenceManifest.js";
 import { EDGE_KINDS, EDGE_RELATIONS } from "./graph.js";
 import { compileRegex, isSafeRelativePath } from "./paths.js";
 import { specifierPatternProblem } from "./specifiers.js";
@@ -212,6 +213,51 @@ const HygieneRules = [
         /** `repository`: references to paths that must exist. `local-only`: references to local-only output. */
         targets: z.enum(["repository", "local-only"]).default("repository"),
         exceptions: z.array(PathException).max(4096).default([]),
+        /**
+         * Evidence manifests that let a reference to a removed file resolve. A missing target
+         * resolves only through an entry for that exact path whose bytes were verified in Git at the
+         * recorded commit (see `evidenceManifest.ts`); `roots` bounds which paths an entry may name.
+         */
+        archive: z
+            .object({
+            manifests: z.array(RelPath).min(1).max(256),
+            roots: z.array(RelPath).min(1).max(64),
+            /**
+             * Required, so durability is always a stated choice: `"head"` checks reachability from
+             * HEAD only (local); `{ remote, branch }` requires every archived commit to be reachable
+             * from `refs/remotes/<remote>/<branch>` and never falls back to HEAD.
+             */
+            anchor: z.union([
+                z.literal("head"),
+                z
+                    .object({
+                    remote: z.string().refine(isSafeRefPart, "must be a plain remote name"),
+                    branch: z.string().refine(isSafeRefPart, "must be a plain branch name"),
+                })
+                    .strict(),
+            ]),
+            /** Verification resource limits in bytes (defaults: 64 MiB object, 64 MiB batch, 1 GiB total). */
+            limits: z
+                .object({
+                objectBytes: z.number().int().min(1).max(MAX_EVIDENCE_BYTES).optional(),
+                batchBytes: z
+                    .number()
+                    .int()
+                    .min(1)
+                    .max(1024 * 1024 * 1024)
+                    .optional(),
+                totalBytes: z
+                    .number()
+                    .int()
+                    .min(1)
+                    .max(16 * 1024 * 1024 * 1024)
+                    .optional(),
+            })
+                .strict()
+                .optional(),
+        })
+            .strict()
+            .optional(),
     })
         .strict(),
     z

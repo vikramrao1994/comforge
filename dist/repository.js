@@ -13,6 +13,95 @@ import path from "node:path";
 import { compareStrings, isSafeRelativePath } from "./paths.js";
 /** Largest file a rule reads as text; larger files are treated as unreadable. */
 export const MAX_TEXT_BYTES = 16 * 1024 * 1024;
+const specLines = (specs) => specs.map((s) => `${s.commit}:${s.path}\n`).join("");
+export function defaultObjectReader(root) {
+    return {
+        info(specs) {
+            if (specs.length === 0)
+                return [];
+            const r = spawnSync("git", ["cat-file", "--batch-check=%(objecttype) %(objectsize)"], {
+                cwd: root,
+                input: specLines(specs),
+                encoding: "utf8",
+                // One short line per spec: a fixed bound, never content.
+                maxBuffer: 64 * 1024 + specs.length * 4200,
+            });
+            if (r.error || r.status !== 0)
+                return undefined;
+            return parseBatchCheck(r.stdout, specs.length);
+        },
+        digests(specs, maxOutputBytes) {
+            if (specs.length === 0)
+                return [];
+            // spawnSync kills git and reports an error once output passes maxBuffer, so a budget is
+            // enforced against what Git actually writes, whatever the metadata or manifest said.
+            const r = spawnSync("git", ["cat-file", "--batch"], {
+                cwd: root,
+                input: specLines(specs),
+                maxBuffer: maxOutputBytes,
+            });
+            if (r.error || r.status !== 0 || !r.stdout)
+                return undefined;
+            return digestCatFileBatch(r.stdout, specs.length);
+        },
+    };
+}
+/** Parses `--batch-check=%(objecttype) %(objectsize)` output; `<spec> missing` lines are `null`. */
+export function parseBatchCheck(out, count) {
+    const lines = out.split("\n");
+    if (lines.length < count)
+        return undefined;
+    const result = [];
+    for (let i = 0; i < count; i++) {
+        const line = lines[i];
+        if (/ (missing|ambiguous)$/.test(line)) {
+            result.push(null);
+            continue;
+        }
+        const m = /^(\w+) (\d+)$/.exec(line);
+        if (!m)
+            return undefined;
+        result.push({ type: m[1], size: Number(m[2]) });
+    }
+    return result;
+}
+/**
+ * Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`)
+ * without copying contents. Truncated or malformed output is undefined, never a partial answer.
+ */
+export function digestCatFileBatch(out, count) {
+    const result = [];
+    let at = 0;
+    const decoder = new TextDecoder();
+    for (let i = 0; i < count; i++) {
+        const nl = out.indexOf(10, at);
+        if (nl === -1)
+            return undefined;
+        const header = decoder.decode(out.subarray(at, nl));
+        if (/ (missing|ambiguous)$/.test(header)) {
+            result.push(null);
+            at = nl + 1;
+            continue;
+        }
+        const m = /^[0-9a-f]+ (\w+) (\d+)$/.exec(header);
+        if (!m)
+            return undefined;
+        const size = Number(m[2]);
+        if (nl + 1 + size + 1 > out.length || out[nl + 1 + size] !== 10)
+            return undefined;
+        // A tree or commit at that spec is not a file: absent, never content.
+        result.push(m[1] === "blob"
+            ? {
+                size,
+                sha256: createHash("sha256")
+                    .update(out.subarray(nl + 1, nl + 1 + size))
+                    .digest("hex"),
+            }
+            : null);
+        at = nl + 1 + size + 1;
+    }
+    return at === out.length ? result : undefined;
+}
 export function defaultGitRunner(root) {
     return (args) => {
         const r = spawnSync("git", args, {
@@ -55,6 +144,8 @@ export function openRepository(root, options = {}) {
     const absRoot = path.resolve(root);
     const realRoot = realpathSync(absRoot);
     const git = options.git ?? defaultGitRunner(absRoot);
+    const objects = options.objects ?? defaultObjectReader(absRoot);
+    const ancestorsCache = new Map();
     let available;
     let trackedCache;
     let stagedCache = options.staged;
@@ -242,6 +333,37 @@ export function openRepository(root, options = {}) {
         gitAvailable() {
             available ??= git(["rev-parse", "--is-inside-work-tree"]).status === 0;
             return available;
+        },
+        isShallow() {
+            const r = git(["rev-parse", "--is-shallow-repository"]);
+            if (r.status !== 0)
+                return undefined;
+            const answer = r.stdout.trim();
+            return answer === "true" ? true : answer === "false" ? false : undefined;
+        },
+        resolveCommit(ref) {
+            const r = git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);
+            const sha = r.stdout.trim();
+            return r.status === 0 && /^[0-9a-f]{40}$/.test(sha) ? sha : undefined;
+        },
+        ancestorsOf(commit) {
+            if (!/^[0-9a-f]{40}$/.test(commit))
+                return undefined;
+            const cached = ancestorsCache.get(commit);
+            if (cached)
+                return cached;
+            const r = git(["rev-list", commit]);
+            if (r.status !== 0)
+                return undefined;
+            const set = new Set(r.stdout.split("\n").filter((l) => /^[0-9a-f]{40}$/.test(l)));
+            ancestorsCache.set(commit, set);
+            return set;
+        },
+        objectInfo(specs) {
+            return objects.info(specs);
+        },
+        blobDigests(specs, maxOutputBytes) {
+            return objects.digests(specs, maxOutputBytes);
         },
     };
 }

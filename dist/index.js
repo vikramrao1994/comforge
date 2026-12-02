@@ -2,6 +2,7 @@
 export * from "./analyzers.js";
 export { analysisFiles, buildArchitectureGraph, domainOf, exportArchitectureGraph, runArchitecture, } from "./architecture.js";
 export * from "./contracts.js";
+export * from "./evidenceManifest.js";
 export * from "./graph.js";
 export { checkSuppliedGraph, SELF_PRODUCER, withProvenance } from "./graphTrust.js";
 export { classifyForPlan, runHygiene } from "./hygiene.js";

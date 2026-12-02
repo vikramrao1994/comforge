@@ -134,6 +134,19 @@ export declare const HygieneRuleSchema: z.ZodDiscriminatedUnion<readonly [z.ZodO
         target: z.ZodString;
         reason: z.ZodString;
     }, z.core.$strict>>>;
+    archive: z.ZodOptional<z.ZodObject<{
+        manifests: z.ZodArray<z.ZodString>;
+        roots: z.ZodArray<z.ZodString>;
+        anchor: z.ZodUnion<readonly [z.ZodLiteral<"head">, z.ZodObject<{
+            remote: z.ZodString;
+            branch: z.ZodString;
+        }, z.core.$strict>]>;
+        limits: z.ZodOptional<z.ZodObject<{
+            objectBytes: z.ZodOptional<z.ZodNumber>;
+            batchBytes: z.ZodOptional<z.ZodNumber>;
+            totalBytes: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>, z.ZodObject<{
     id: z.ZodString;
     severity: z.ZodEnum<{
@@ -423,6 +436,19 @@ export declare const HygienePolicySchema: z.ZodObject<{
             target: z.ZodString;
             reason: z.ZodString;
         }, z.core.$strict>>>;
+        archive: z.ZodOptional<z.ZodObject<{
+            manifests: z.ZodArray<z.ZodString>;
+            roots: z.ZodArray<z.ZodString>;
+            anchor: z.ZodUnion<readonly [z.ZodLiteral<"head">, z.ZodObject<{
+                remote: z.ZodString;
+                branch: z.ZodString;
+            }, z.core.$strict>]>;
+            limits: z.ZodOptional<z.ZodObject<{
+                objectBytes: z.ZodOptional<z.ZodNumber>;
+                batchBytes: z.ZodOptional<z.ZodNumber>;
+                totalBytes: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.ZodString;
         severity: z.ZodEnum<{

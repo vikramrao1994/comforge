@@ -19,5 +19,11 @@ export interface HygieneRunOptions {
     readonly graph?: DependencyGraph;
     /** Overrides how analyzers are loaded (tests, or a host that provides its own). */
     readonly loadAnalyzer?: AnalyzerLoader;
+    /**
+     * A trusted, immutable retained-base commit (40-hex) for `reference-integrity` archives with a
+     * durable anchor, supplied by a host that resolved its protected base branch itself. It wins
+     * over the policy's remote-tracking ref; it never makes a `"head"` anchor durable.
+     */
+    readonly retainedBase?: string;
 }
 export declare function runHygiene(options: HygieneRunOptions): Promise<Report>;

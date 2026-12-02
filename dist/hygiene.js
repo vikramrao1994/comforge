@@ -1,5 +1,6 @@
 import { buildReport } from "./contracts.js";
 import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isArchived, runAnalyzers, scopedFiles, selectFiles, stagedFiles, unusedAcknowledgementFindings, } from "./engine.js";
+import { verifyEvidenceManifests } from "./evidenceManifest.js";
 import { emptyGraph } from "./graph.js";
 import { checkSuppliedGraph } from "./graphTrust.js";
 import { basenameOf, compareStrings, compileRegex, dirnameOf, matchesAny } from "./paths.js";
@@ -52,6 +53,28 @@ function protectedChange(ctx, rule) {
     }
     return out;
 }
+/**
+ * Verifies a rule's evidence manifests once per run. In `check` mode only when a manifest is
+ * staged or a staged source cites a missing target (resolved lazily by the caller), so an
+ * unrelated commit never pays for a full blob read.
+ */
+function archiveVerification(ctx, rule) {
+    if (!rule.archive)
+        return undefined;
+    const verification = verifyEvidenceManifests(ctx.repo, rule.archive.manifests, rule.archive.roots, {
+        anchor: rule.archive.anchor,
+        ...(ctx.retainedBase !== undefined && { retainedBase: ctx.retainedBase }),
+        ...(rule.archive.limits && { limits: rule.archive.limits }),
+    });
+    for (const r of verification.reasons)
+        ctx.reasons.push(`${rule.id}: ${r}`);
+    const findings = verification.problems.map((p) => finding(rule, {
+        path: p.manifest,
+        code: p.code,
+        message: p.message,
+    }));
+    return { findings, verification };
+}
 function referenceIntegrity(ctx, rule) {
     const pattern = referencePattern(rule.references.prefixes, rule.references.extensions);
     const regions = rule.ignoreRegions.map((r) => regionPattern(r.start, r.end));
@@ -59,6 +82,20 @@ function referenceIntegrity(ctx, rule) {
         ctx.ledger.declare(rule.id, i, `${e.path} → ${e.target}`);
     });
     const out = [];
+    let archive;
+    let archiveRan = false;
+    const runArchive = () => {
+        if (!archiveRan) {
+            archiveRan = true;
+            archive = archiveVerification(ctx, rule);
+            if (archive)
+                out.push(...archive.findings);
+        }
+        return archive;
+    };
+    if (rule.archive &&
+        (ctx.mode === "validate" || ctx.staged.some((c) => rule.archive?.manifests.includes(c.path))))
+        runArchive();
     for (const file of scopedFiles(ctx, rule.sources)) {
         const content = ctx.repo.readText(file);
         if (content === undefined)
@@ -81,10 +118,18 @@ function referenceIntegrity(ctx, rule) {
             }
             if (localOnly || ctx.repo.exists(target))
                 continue;
+            const entry = rule.archive ? runArchive()?.verification.entries.get(target) : undefined;
+            if (entry?.state === "verified")
+                continue;
+            // Unverified (Git could not answer) is reported once as an incomplete reason, not a pass.
+            if (entry?.state === "unverified")
+                continue;
             out.push(finding(rule, {
                 path: file,
-                code: "missing",
-                message: `references "${target}", which does not exist`,
+                code: entry ? "archive-failed" : "missing",
+                message: entry
+                    ? `references "${target}", archived in ${entry.manifest}, but that entry failed verification`
+                    : `references "${target}", which does not exist`,
             }));
         }
     }
@@ -578,6 +623,8 @@ export async function runHygiene(options) {
         ...base,
         policy,
         ledger: new ExceptionLedger(),
+        reasons,
+        ...(options.retainedBase !== undefined && { retainedBase: options.retainedBase }),
         ...(graph && { graph }),
     };
     for (const rule of rules) {

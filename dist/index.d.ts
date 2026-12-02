@@ -4,6 +4,7 @@ export type { ArchitecturePlan, ArchitectureRunOptions } from "./architecture.ts
 export { analysisFiles, buildArchitectureGraph, domainOf, exportArchitectureGraph, runArchitecture, } from "./architecture.ts";
 export * from "./contracts.ts";
 export type { AnalyzerLoader } from "./engine.ts";
+export * from "./evidenceManifest.ts";
 export * from "./graph.ts";
 export type { SuppliedGraphCheck } from "./graphTrust.ts";
 export { checkSuppliedGraph, SELF_PRODUCER, withProvenance } from "./graphTrust.ts";
