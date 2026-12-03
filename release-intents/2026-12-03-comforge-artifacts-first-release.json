@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/artifacts",
+  "bump": "minor",
+  "summary": "First release: bidirectional file exchange on GitHub issues, pull requests and comments with verified manifests; native GitHub storage first (CLI attachments, issue artifacts), draft-release assets and a local store as fallbacks; idempotent publication, byte-exact retrieval, revocation.",
+  "breaking": null,
+  "covers": []
+}

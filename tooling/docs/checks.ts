@@ -186,10 +186,13 @@ export function checkVersions(): string[] {
   const current = Object.fromEntries(PACKAGES.map((p) => [p, packageVersion(p)]));
   // The last recorded release, not the workspace version: between a version commit and its
   // publication the workspace is ahead, and "published" still means the recorded release.
+  // A package with no recorded release yet has no published version (`null`).
   const released = Object.fromEntries(
     PACKAGES.map((p) => [
       p,
-      (JSON.parse(read(`releases/baseline/${p}/RELEASE.json`)) as { version: string }).version,
+      existsSync(`releases/baseline/${p}/RELEASE.json`)
+        ? (JSON.parse(read(`releases/baseline/${p}/RELEASE.json`)) as { version: string }).version
+        : null,
     ]),
   );
   const cmp = (a: string, b: string) => {
