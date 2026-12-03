@@ -26,7 +26,7 @@ and unknown schema versions are refused. Commands are argument vectors, never sh
 | `review` | — | the advisory-review protocol: `reviewScheme`, `markerNamespace`, `publisherName`, `publishToolName`, `trustedAuthors` |
 | `discussion` | — | discussion comments on published specification issues: `scheme`, `markerNamespace`, `publisherName`, `publishToolName` (marker `<namespace>:issue-comment v1`) |
 | `artifacts` | — | `readable` path prefixes `comforge artifact` may read at a commit |
-| `security` | — | `capabilities`, `authorization` (`operator` or `owner-grant`), `credentials`, `delivery` (assignee), `ledgerNamespace`, `markerNamespace` |
+| `security` | — | `capabilities` (`artifacts:write` enables artifact exchange writes; never a default), `authorization` (`operator` or `owner-grant`), `credentials`, `delivery` (assignee), `ledgerNamespace`, `markerNamespace` |
 
 **Trust.** The CLI reads the configuration **from the base branch at the fetched revision**,
 never from the working tree, so a candidate cannot change the rules that govern its own

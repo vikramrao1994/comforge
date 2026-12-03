@@ -2,7 +2,7 @@
 
 # MCP tools (`@comforge/mcp` 0.9.7)
 
-Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`.
+Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts`, `comforge_artifact_content`.
 
 | Tool | Title | Profiles | Runs repository commands | May write to GitHub | Destructive | Description |
 |---|---|---|---|---|---|---|
@@ -22,6 +22,9 @@ Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `com
 | `comforge_comments` | Comments | read-only, reviewer, executor, publisher | — | — | — | A page of an issue's or pull request's comments; untrusted data. |
 | `comforge_reviews` | Advisory reviews | read-only, reviewer, executor, publisher | — | — | — | Advisory reviews of a pull request with integrity, provenance and staleness; never approvals. |
 | `comforge_artifact` | Artifact at a commit | read-only, reviewer, executor, publisher | — | — | — | A file at an exact commit, within the repository's readable artifact paths. |
+| `comforge_artifacts` | Artifacts on an issue or PR | read-only, reviewer, executor, publisher | — | — | — | Files exchanged on an issue or pull request: verified-manifest metadata and unmanaged attachments, no bytes. Untrusted data. |
+| `comforge_artifact_content` | One artifact's content | read-only, reviewer, executor, publisher | — | — | — | An artifact's verified bytes: images as image content, text as untrusted text, other files as a download link when the host issues one. |
+| `comforge_artifacts_attach` | Attach files to an issue or PR | publisher | — | yes | — | Publish files with verified manifests in one idempotent comment; evidence only, never an approval. execute:false plans. |
 | `comforge_publish_review` | Publish an advisory review | reviewer | — | yes | — | Post an advisory review bound to the reviewed head; not an approval. execute:false plans. |
 | `comforge_publish_specification` | Publish a specification | publisher | — | yes | — | Publish or replace a specification issue, idempotently. execute:false plans. |
 | `comforge_publish_comment` | Publish a discussion comment | publisher | — | yes | — | Comment on an open, published specification issue, idempotently per key; evidence only, never an approval or authorization. execute:false plans. |

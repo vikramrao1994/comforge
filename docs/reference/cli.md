@@ -144,6 +144,33 @@ missing or invalid policy. Warnings never fail. `--json` prints the report
 message and remediation, plus coverage per analyzer. It has no timing or host detail, so two runs
 over the same tree and policy are byte-identical.
 
+## Artifact exchange
+
+Exchanges files on issues and pull requests: native GitHub storage first (attachments for images
+and videos through the GitHub CLI, issue artifacts for Markdown and HTML), a draft-release asset for
+any other file, each with a verified `comforge-artifact/v1` manifest in one idempotent comment.
+Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` in the trusted
+`security.capabilities` and operator-mode authorization; reads need only read access. See
+[artifact exchange](../concepts/artifact-exchange.md). Status: in the source, not yet published.
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `artifacts attach --issue N FILE\|DIR...` / `artifacts attach --pr N ...` | plans where each file goes (dry run); `--execute` stores the files and posts the comment. A rerun replays or reconciles, never duplicates | storage and one comment, with `--execute` |
+| `artifacts attach --purpose input\|output\|evidence\|review\|reference` | the manifest's purpose; default `evidence` | — |
+| `artifacts attach --commit REF` | binds every manifest to the commit (resolved to a full SHA) | — |
+| `artifacts attach --note TEXT` | text a person reads above the table; it cannot carry a Comforge marker | — |
+| `artifacts attach --expires ISO-8601` | retention: after it, `get` and `pull` refuse the artifact and `prune` revokes it | — |
+| `artifacts attach --supersedes ID` | names the artifact this revises; `pull` then skips the earlier one | — |
+| `artifacts attach --no-native` | stores every file as a draft-release asset (revocable), never as an attachment or issue artifact | — |
+| `artifacts list --issue N` / `--pr N` | manifests (trusted, superseded, expired, revoked) and unmanaged attachments a person uploaded; nothing is downloaded | nothing |
+| `artifacts pull --issue N [ID...] --dir DIR` | writes verified files as `<id>-<name>`, never overwriting; without ids, every current trusted artifact | files in `DIR` |
+| `artifacts pull --include-unmanaged` | also downloads attachments without a manifest (their SHA-256 is reported, not verified) | files in `DIR` |
+| `artifacts get --issue N ID --output FILE` | one artifact, verified; `--output` writes it | the file, with `--output` |
+| `artifacts verify --issue N ID` | downloads and checks size and SHA-256 against the manifest; refused (exit 1) on a mismatch | nothing |
+| `artifacts revoke --issue N ID --execute` | deletes the stored bytes where GitHub allows it (assets, issue artifacts; never attachments) and records the revocation | deletion and a comment, with `--execute` |
+| `artifacts prune --issue N --execute` | revokes every trusted artifact whose retention has run out | as `revoke` |
+| `artifacts inspect FILE` | local: classification, SHA-256 and, for an archive, its listing with traversal, link and bomb findings, without extracting | nothing |
+
 ## Security policy
 
 Checks a change against a declarative security policy (`comforge.security.json`): agent

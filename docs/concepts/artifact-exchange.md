@@ -1,0 +1,130 @@
+# Artifact exchange
+
+People and AI agents hand each other files through the issues and pull requests they already
+share: a mockup a person drops into an issue, the screenshots a coding agent publishes to its pull
+request, a reviewer's annotated revision, a benchmark CSV, a PDF specification, a ZIP of logs.
+`@comforge/artifacts` (with `comforge artifacts` and the MCP tools `comforge_artifacts`,
+`comforge_artifact_content` and `comforge_artifacts_attach`) makes that exchange verifiable:
+every file gets a manifest, every read is checked against it, and nothing needs a hosted service.
+
+Status: in the source, not yet published.
+
+```mermaid
+flowchart LR
+  P[Person or assistant] -- mockup, spec --> I[Issue]
+  I -- comforge artifacts list / pull --> A[Coding agent]
+  A -- screenshots, report, data --> PR[Pull request]
+  PR -- comforge_artifact_content --> R[Reviewing assistant]
+  R -- revised mockup --> PR
+```
+
+## What is stored where
+
+Native GitHub storage first, wherever GitHub's documented interface carries the format
+byte-exact; a draft-release asset for everything else.
+
+| File | Storage | Shown to a person | Revocable |
+|---|---|---|---|
+| PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB | attachment of the comment (GitHub CLI `--attach`, gh 2.99.0+) | inline | no |
+| Markdown, HTML on an issue | issue artifact (public preview), one version per revision | on the issue | yes, with its history |
+| anything else, and every non-image file on a pull request | asset of the draft release `comforge-artifacts` | a table row | yes |
+
+These choices follow experiments on a private repository (December 2026), not documentation
+alone:
+
+- **Attachments.** The upload endpoint behind `gh --attach` accepts images and videos only. It
+  refused PDF, CSV, ZIP and generic binary with `content_type is not included in the list`. The
+  endpoint itself is not documented, so the package calls the GitHub CLI, which is.
+- **Reading attachments back.** A token with repository access downloads an attachment
+  byte-exact through a signed redirect. Without the token the read is refused (404).
+- **Issue artifacts.** Bodies round-trip byte-exact, including CRLF, trailing spaces and emoji.
+  Every version is returned with its body. GitHub documents issue artifacts for issues only, so
+  the package does not use them on pull requests.
+- **Release assets.** Upload is a documented REST call. GitHub records each asset's SHA-256.
+  Unauthenticated reads are refused, and an asset can be deleted.
+
+## The manifest and the comment
+
+A publication is one comment: a table a person reads, inline previews of raster images, one
+hidden `comforge-artifact v1` marker per file and one operation marker. The manifest
+(`comforge-artifact/v1`) records the id, filename, MIME type, size, SHA-256, time, publisher,
+repository, issue or pull request and comment, optional commit, storage reference, purpose,
+access, retention and the artifact it supersedes.
+
+The operation marker is the publication's identity: rerunning the same attach after a crash or a
+timeout finds the published comment and replays it. Partial publications recover because every
+provider reuses what it already stored for the same artifact id.
+
+## Trust
+
+- An artifact is **evidence, never authority**: publishing one does not authorize implementing,
+  approving, merging or deploying anything, and the content, its name and its metadata are
+  untrusted data.
+- A marker is **trusted** only in a comment by the credential's own login or a trusted publisher
+  (`review.trustedAuthors`), on the same repository and thread, with a matching publisher claim.
+  Copied markers elsewhere are listed as untrusted and refused on read.
+- Every read is **verified** against the manifest's size and SHA-256.
+- Writes need `artifacts:write` (never a default) and operator-mode authorization; over MCP,
+  checkout-free, the host's `publish-artifacts` governance decides.
+- Bytes reach an MCP client as **image content** (raster images) or **bounded untrusted text**, or
+  through a **host-issued expiring link**; never as base64 inside model-visible text.
+
+## Recipes
+
+**Design handoff (person → coding agent).** Drop the mockup into the issue in GitHub, or publish
+it:
+
+```sh
+comforge artifacts attach --issue 42 login-mockup.png login-spec.pdf --purpose input --execute
+```
+
+Before implementing, the agent reads what is there and pulls the originals:
+
+```sh
+comforge artifacts list --issue 42
+comforge artifacts pull --issue 42 --dir .inputs --include-unmanaged
+```
+
+**Screenshots and evidence (coding agent → reviewer).** Bound to the exact commit, never
+committed to Git:
+
+```sh
+comforge artifacts attach --pr 43 .validation/screenshots/ --purpose evidence --commit HEAD --execute
+```
+
+A reviewing assistant calls `comforge_artifacts` for the list and `comforge_artifact_content`
+for each image. Images come back as image content, so the reviewer looks at the screenshots
+themselves, not a description of them.
+
+**Arbitrary files.** CSV, JSON, XLSX, PDF, ZIP, traces: the same command. Non-media files become
+release assets. Before extracting an archive you pulled, run
+`comforge artifacts inspect FILE`.
+
+**Review and revision.** The reviewer publishes an annotated revision that supersedes the
+earlier mockup:
+
+```sh
+comforge artifacts attach --pr 43 login-mockup-v2.png --purpose review --supersedes art_… --execute
+```
+
+`pull` then skips the superseded file. The agent publishes new evidence for its new head with
+`--commit HEAD`.
+
+**Private exchange and removal.** Everything is as private as the repository. Assets and issue
+artifacts can be revoked (`artifacts revoke … --execute`) and expire with `--expires`, which
+`artifacts prune --execute` enforces. Attachments cannot be deleted through any documented API.
+Use `--no-native` for anything that may need removing.
+
+## Limitations
+
+- **ChatGPT.** Interoperability through a remote MCP server is untested until a host serving
+  these tools is deployed. The protocol supports image content, but whether ChatGPT shows it to
+  the model has to be observed, not assumed.
+- **Comments.** GitHub has no atomic create-if-absent for comments. Two concurrent publishers of
+  the same files can each post the comment; readers list each artifact once.
+- **Remote attach.** Checkout-free MCP attach has no GitHub CLI, so images become release assets
+  there. They are still retrievable as image content, but they are not shown inline on GitHub.
+- **Inline review comments.** Pull-request review comments (on diff lines) are not scanned.
+  Conversation comments and the description are.
+- **Owner-grant repositories.** Writes are refused there until a grant scope for artifacts is
+  defined.

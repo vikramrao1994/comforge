@@ -19,7 +19,7 @@ there is the install this repository pins in `harness/` (earlier releases: `@com
 `@comforge/mcp` 0.9.5, `@comforge/knowledge` 0.1.0, `@comforge/validation` 0.2.0 and their
 dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
-`comforge consumer readback --write` for each of the seven packages (last on 2026-12-02). Section 4 is not
+`comforge consumer readback --write` for each of the eight packages (last on 2026-12-02). Section 4 is not
 executed in CI because it needs the network.
 
 ## 1. The policy and the lock record

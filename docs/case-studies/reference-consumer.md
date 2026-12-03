@@ -3,7 +3,7 @@
 Comforge didn't start as a product. It grew inside a private production web application that
 one developer maintains with coding agents, as the tooling that kept those agents honest:
 specifications before work, one checkout per ticket, validation of the exact commit, and a
-record of every GitHub write. In late 2026 that tooling was pulled out into the seven packages
+record of every GitHub write. In late 2026 that tooling was pulled out into the eight packages
 here, and the application started consuming them from npm like any other user.
 
 This page is what that move changed, measured in the application's own repository. The

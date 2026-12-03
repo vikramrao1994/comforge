@@ -539,6 +539,48 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runSecurity` | function | — |
 | `securityExitStatus` | function | — |
 
+## `@comforge/artifacts` 0.1.0
+
+### `@comforge/artifacts`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ARTIFACT_ERROR_CODES` | constant | — |
+| `ARTIFACT_MANIFEST_SCHEMA` | constant | The artifact manifest: what was exchanged, by whom, bound to which issue, pull request, comment and commit, where its bytes live and how long they may be kept. |
+| `ATTACHMENT_MAX_BYTES` | constant | GitHub's documented attachment limit for images (10 MB); videos above it are stored as assets. |
+| `ArtifactError` | class | The artifact transport's only network path. |
+| `DEFAULT_ARCHIVE_LIMITS` | constant | — |
+| `DEFAULT_POLICY` | constant | — |
+| `ISSUE_ARTIFACT_MAX_BYTES` | constant | Undocumented by GitHub; kept well below a comment-sized body until measured otherwise. |
+| `ManifestSchema` | schema | — |
+| `PROVIDERS` | constant | — |
+| `PURPOSES` | constant | — |
+| `artifactId` | function | A stable id scoped to repository, association, purpose and content: the same bytes published twice for the same purpose on the same thread get the same id (d… |
+| `assetName` | function | Release asset names GitHub keeps verbatim: ASCII letters, digits, dot, dash, underscore. |
+| `checkFile` | function | — |
+| `checkFilename` | function | A published filename: a single path segment, no control or bidi characters, no reserved device names, no leading dot, at most 255 UTF-8 bytes. |
+| `chooseProvider` | function | Which provider stores a file. |
+| `classify` | function | Classify bytes for presentation. |
+| `composeComment` | function | — |
+| `createAttachmentProvider` | function | Native attachments, read side. |
+| `createExchange` | function | — |
+| `createGhCommenter` | function | Posts through the GitHub CLI so images and videos become native attachments (`--attach`, the documented interface). |
+| `createGitHubHttp` | function | — |
+| `createGitHubThread` | function | — |
+| `createIssueArtifactProvider` | function | Markdown and HTML documents as GitHub issue artifacts (public preview, REST `/issues/{n}/artifacts`). |
+| `createLocalProvider` | function | A content-addressed directory for local workflows and tests: no network, no account. |
+| `createReleaseAssetProvider` | function | Arbitrary binaries as assets of one draft release. |
+| `discoverUnmanaged` | function | Human-uploaded attachments in a body, outside Comforge comments: discovered so an agent sees a mockup a person dropped into an issue, with no manifest (size … |
+| `extensionOf` | function | — |
+| `inspectArchive` | function | Inspect an archive's directory. |
+| `isExpired` | function | Whether an artifact's retention has run out at `now`. |
+| `operationId` | function | The identity of one publication: the same files to the same place replay, never duplicate. |
+| `parseComment` | function | — |
+| `parseManifest` | function | — |
+| `presentation` | function | Whether a reader may be shown the bytes as model-visible content: raster images as native image content, UTF-8 text and data as text. |
+| `sha256Hex` | function | — |
+| `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
+
 ## `@comforge/cli` 0.15.1
 
 ### `@comforge/cli`
@@ -627,6 +669,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `ARTIFACT_CAPABILITIES` | constant | Artifact exchange writes (`comforge artifacts attach\|revoke\|prune`): storage objects (draft-release assets, issue artifacts, native attachments) and their re… |
 | `CLI_CAPABILITIES` | constant | Capabilities the CLI can use; each maps to exactly one @comforge/github write kind. |
 | `CONFIG_FILE` | constant | `comforge.config.json`: one versioned, strictly validated file at the repository root. |
 | `CONFIG_SCHEMA` | constant | — |

@@ -62,7 +62,8 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
 
 ## Concepts
 
-- [Architecture](concepts/architecture.md): the seven packages and how they fit
+- [Architecture](concepts/architecture.md): the eight packages and how they fit
+- [Artifact exchange](concepts/artifact-exchange.md): files between people and agents on issues and pull requests, verified manifests, native GitHub storage first
 - [Engineering knowledge](concepts/engineering-knowledge.md): the index of committed documents, lexical and hybrid
 - [Repository policy](concepts/repository-policy.md): hygiene and architecture rules as data
 - [Agent security](concepts/agent-security.md): what `comforge security` protects, the threat it assumes, and its limits

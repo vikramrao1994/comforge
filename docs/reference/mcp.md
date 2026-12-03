@@ -20,7 +20,7 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--profile read-only\|reviewer\|executor\|publisher` | grant this profile (repeatable); default `read-only` |
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
-| `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
+| `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `artifacts`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
 | `--offline` | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
@@ -55,6 +55,9 @@ checks the profile again.
 | `comforge_comments` | all | `comments` | nothing |
 | `comforge_reviews` | all | `review list` | nothing |
 | `comforge_artifact` | all | `artifact` | nothing |
+| `comforge_artifacts` | all | `artifacts list` | nothing |
+| `comforge_artifact_content` | all | `artifacts get` | nothing (the host may store the file for an expiring download link) |
+| `comforge_artifacts_attach` | publisher | `artifacts attach` | storage and one comment (`execute: true`) |
 | `comforge_knowledge_search` | all, where served | `knowledge search` | nothing (a local index file may be refreshed) |
 | `comforge_knowledge_get` | all, where served | `knowledge get` | nothing |
 | `comforge_knowledge_status` | all, where served | `knowledge status` | nothing |
@@ -187,7 +190,11 @@ claimed.
 
 A host that has no checkout (a web app that answers MCP over HTTP) can still serve the GitHub
 evidence reads: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`,
-`comforge_comments`, `comforge_reviews` and `comforge_artifact` (`REMOTE_READ_TOOLS`).
+`comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts` and
+`comforge_artifact_content` (`REMOTE_READ_TOOLS`). With host governance it also serves
+`comforge_artifacts_attach` as the `publish-artifacts` command: the host's own write credential,
+identity and `authorize` decision, as for the other publications. A host may implement
+`artifactDownload` to hand out expiring links for files that are neither images nor text.
 
 ```ts
 createHttpHandler({

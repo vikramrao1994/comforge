@@ -37,3 +37,4 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `comments` | `comforge comments <ISSUE\|PR>` | — | nothing | — |
 | `prs` | `comforge prs [--state open\|closed\|all]` | `--state` | nothing | — |
 | `artifact` | `comforge artifact <COMMIT> <PATH>` | — | nothing | — |
+| `artifacts` | `comforge artifacts <attach\|list\|pull\|get\|verify\|revoke\|prune\|inspect> (--issue N \| --pr N) [FILE\|DIR\|ID...]` | `--commit`* `--dir`* `--execute`* `--expires`* `--include-unmanaged`* `--issue` `--no-native`* `--note`* `--output`* `--pr` `--purpose`* `--supersedes`* | attach: storage and one comment; revoke/prune: deletes stored bytes and comments (with --execute and artifacts:write) | yes |
