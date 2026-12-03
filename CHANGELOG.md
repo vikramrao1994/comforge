@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.7
+
+- Depends on @comforge/cli 0.15.1 (comforge security and verification.security, with the @comforge/validation 0.3.0 peer); one CLI version per consumer install.
+
 ## 0.9.6
 
 - Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
