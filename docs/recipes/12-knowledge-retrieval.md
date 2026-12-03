@@ -5,8 +5,8 @@
 An agent searches the Markdown a repository has committed (decisions, reports, architecture
 notes) before it starts work, and cites what it found. Retrieval is lexical by default and
 needs no provider; hybrid retrieval fuses in embeddings from a provider **you** inject, and falls
-back to exactly the lexical ranking when that provider is missing or fails. `@comforge/cli` 0.14.1
-and `@comforge/knowledge` 0.1.0 (published).
+back to exactly the lexical ranking when that provider is missing or fails. `@comforge/cli` 0.14.2
+and `@comforge/knowledge` 0.1.1 (published).
 
 **Prerequisites**
 - A Git repository with committed Markdown, Node.js ≥ 22.18 or Bun ≥ 1.4, and

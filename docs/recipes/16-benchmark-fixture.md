@@ -14,7 +14,7 @@ to measure your own case.
 - This repository's checkout, Bun ≥ 1.4 and Git.
 - `bun install --frozen-lockfile` in `benchmarks/experiments/repository-001`, which installs the
   benchmark's own exact pins: `@comforge/cli` 0.11.0, `@comforge/mcp` 0.9.0 and
-  `@comforge/knowledge` 0.1.0 (published).
+  `@comforge/knowledge` 0.1.0 (published; historical benchmark pins).
 
 **How this page is tested.** CI runs every `sh` block in this repository's checkout. Where the
 benchmark has no install of its own, the first block runs the prerequisite install (the

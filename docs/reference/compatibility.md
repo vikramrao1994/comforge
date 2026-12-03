@@ -25,16 +25,16 @@ its built tarball and run its example under both Node.js and Bun.
 | `@comforge/core` | 0.3.0 | — (`zod` only) |
 | `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
 | `@comforge/ledger` | 0.1.0 | — |
-| `@comforge/knowledge` | 0.1.0 | — (`zod` only) |
-| `@comforge/validation` | 0.2.0 | — (`zod` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
-| `@comforge/cli` | 0.14.1 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peers `@comforge/knowledge` 0.1.0, `@comforge/validation` 0.2.0 |
-| `@comforge/mcp` | 0.9.5 | `@comforge/cli` 0.14.1, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.0 |
+| `@comforge/knowledge` | 0.1.1 | — (`zod` only) |
+| `@comforge/validation` | 0.2.1 | — (`zod` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
+| `@comforge/cli` | 0.14.2 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peers `@comforge/knowledge` 0.1.1, `@comforge/validation` 0.2.1 |
+| `@comforge/mcp` | 0.9.6 | `@comforge/cli` 0.14.2, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peer `@comforge/knowledge` 0.1.1 |
 
 Every package versions independently. Install `@comforge/cli` and `@comforge/mcp` exactly
 (`--save-exact`); they pin their library versions exactly. The harness this repository governs
-itself with pins the same releases of `@comforge/cli`, `@comforge/mcp`, `@comforge/knowledge` and
+itself with pins the releases before the README patches of `@comforge/cli`, `@comforge/mcp`, `@comforge/knowledge` and
 `@comforge/validation`, plus `ts-morph` for the TypeScript analyzer (`harness/package.json`).
-`@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 were published by hand without npm
+`@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 were published by hand, before trusted publishing was set up, without npm
 provenance; every other version above was published with provenance by the release workflow
 ([consumer verification](../recipes/14-consumer-verify-and-update.md)). Pending changes in `main` are
 **candidates** until released: `release-intents/` lists them and `bun run release:plan` shows
