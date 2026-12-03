@@ -11,6 +11,7 @@ import {
   PACKAGE_VERSION,
   sessionAvailability,
 } from "./commands/agent.ts";
+import { ARTIFACT_ACTIONS, type ArtifactAction, artifacts } from "./commands/artifacts.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
@@ -156,6 +157,20 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   comments: [],
   prs: ["--state"],
   artifact: [],
+  artifacts: [
+    "--issue",
+    "--pr",
+    "--purpose",
+    "--commit",
+    "--note",
+    "--expires",
+    "--supersedes",
+    "--no-native",
+    "--dir",
+    "--output",
+    "--include-unmanaged",
+    "--execute",
+  ],
   report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
   consumer: ["--rollback", "--execute", "--write"],
   hygiene: ["--policy", "--graph"],
@@ -560,6 +575,30 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (!["open", "closed", "all"].includes(state))
         fail("usage", "--state is open, closed or all");
       return unwrap(services.pullRequests({ state: state as "open" | "closed" | "all" }));
+    }
+    case "artifacts": {
+      const action = p.positional[0] ?? "";
+      if (!(ARTIFACT_ACTIONS as readonly string[]).includes(action))
+        fail(
+          "usage",
+          `artifacts <${ARTIFACT_ACTIONS.join("|")}> (--issue N | --pr N) [FILE|DIR|ID...]`,
+        );
+      return artifacts(rt, {
+        action: action as ArtifactAction,
+        args: p.positional.slice(1),
+        ...(p.flags.has("--issue") && { issue: intArg(str(p, "--issue"), "--issue") }),
+        ...(p.flags.has("--pr") && { pr: intArg(str(p, "--pr"), "--pr") }),
+        purpose: str(p, "--purpose"),
+        commit: str(p, "--commit"),
+        note: str(p, "--note"),
+        expires: str(p, "--expires"),
+        supersedes: str(p, "--supersedes"),
+        native: !p.flags.has("--no-native"),
+        dir: str(p, "--dir"),
+        output: str(p, "--output"),
+        includeUnmanaged: p.flags.has("--include-unmanaged"),
+        execute,
+      });
     }
     case "artifact":
       if (p.positional.length !== 2) fail("usage", "artifact <COMMIT> <PATH>");
