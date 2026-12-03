@@ -177,6 +177,12 @@ export declare const COMMANDS: readonly [{
     readonly summary: "A file at an exact commit, under the trusted artifacts.readable paths (text, binary or too-large; never raw bytes).";
     readonly writes: "nothing";
     readonly dryRunByDefault: false;
+}, {
+    readonly name: "artifacts";
+    readonly usage: "artifacts <attach|list|pull|get|verify|revoke|prune|inspect> (--issue N | --pr N) [FILE|DIR|ID...]";
+    readonly summary: "Exchange files on issues and pull requests: native GitHub storage first, verified manifests, byte-exact pulls (needs @comforge/artifacts).";
+    readonly writes: "attach: storage and one comment; revoke/prune: deletes stored bytes and comments (with --execute and artifacts:write)";
+    readonly dryRunByDefault: true;
 }];
 export declare function capabilities(): CommandResult;
 /**

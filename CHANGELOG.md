@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+- comforge artifacts attach|list|pull|get|verify|revoke|prune|inspect over the optional @comforge/artifacts peer; the artifacts:write capability (never granted by default); the remote authorization request names publish-artifacts.
+- Artifact exchange: deletion guarantees by routing (expiry or deletable never use native attachments), release-asset audience (writers or readers) recorded per manifest, attachment reads for installation tokens, and metadata-only archive reports.
+- Artifacts follow-up: value flags (--purpose, --note, --expires, --supersedes, --output), unmanaged attachments named by content type, and the installed handover and delivery skills discover inputs and publish commit-bound evidence.
+- Artifact exchange hardening after an adversarial review: stricter trust (whole unedited publications), publisher-only revocation of provably own storage, read-side name checks, signature-checked media types and fail-closed listings.
+
 ## 0.15.1
 
 - Require the optional @comforge/validation 0.3.0 peer: comforge security needs its security engine, and 0.15.0 still named 0.2.1, which has none.

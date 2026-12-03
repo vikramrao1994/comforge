@@ -51,6 +51,12 @@ export const HOST_CAPABILITIES = ["pulls:assign", "pulls:ready", "branches:delet
  */
 export const GOVERNANCE_CAPABILITIES = ["issues:create", "issues:update"];
 /**
+ * Artifact exchange writes (`comforge artifacts attach|revoke|prune`): storage objects (draft-release
+ * assets, issue artifacts, native attachments) and their reference comments. Never granted by
+ * default; reads need only the repository's own read access.
+ */
+export const ARTIFACT_CAPABILITIES = ["artifacts:write"];
+/**
  * Sections added after 0.1.0. Each defaults to 0.1.0 behaviour and is left out of the trusted
  * digest while it equals its default, so initiatives started under 0.1.0 keep their digest.
  */
@@ -324,8 +330,16 @@ export const ConfigSchema = z
     security: z
         .object({
         capabilities: z
-            .array(z.enum([...CLI_CAPABILITIES, ...HOST_CAPABILITIES, ...GOVERNANCE_CAPABILITIES]))
-            .max(CLI_CAPABILITIES.length + HOST_CAPABILITIES.length + GOVERNANCE_CAPABILITIES.length)
+            .array(z.enum([
+            ...CLI_CAPABILITIES,
+            ...HOST_CAPABILITIES,
+            ...GOVERNANCE_CAPABILITIES,
+            ...ARTIFACT_CAPABILITIES,
+        ]))
+            .max(CLI_CAPABILITIES.length +
+            HOST_CAPABILITIES.length +
+            GOVERNANCE_CAPABILITIES.length +
+            ARTIFACT_CAPABILITIES.length)
             .default([...CLI_CAPABILITIES]),
         /**
          * Who authorizes GitHub writes. Absent: every write is refused. `owner-grant`: each

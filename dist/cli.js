@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_CLIENTS, agentInstall } from "./agentAssets.js";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
+import { ARTIFACT_ACTIONS, artifacts } from "./commands/artifacts.js";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.js";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.js";
 import { grantCommand } from "./commands/grant.js";
@@ -73,6 +74,12 @@ const VALUE_FLAGS = new Set([
     "--head",
     "--sarif",
     "--reason",
+    "--purpose",
+    "--note",
+    "--expires",
+    "--supersedes",
+    "--output",
+    "--audience",
 ]);
 export function parseArgs(argv) {
     const positional = [];
@@ -129,6 +136,22 @@ const KNOWN_FLAGS = {
     comments: [],
     prs: ["--state"],
     artifact: [],
+    artifacts: [
+        "--issue",
+        "--pr",
+        "--purpose",
+        "--commit",
+        "--note",
+        "--expires",
+        "--supersedes",
+        "--no-native",
+        "--deletable",
+        "--audience",
+        "--dir",
+        "--output",
+        "--include-unmanaged",
+        "--execute",
+    ],
     report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
     consumer: ["--rollback", "--execute", "--write"],
     hygiene: ["--policy", "--graph"],
@@ -497,6 +520,29 @@ export async function runCommand(p, rt) {
             if (!["open", "closed", "all"].includes(state))
                 fail("usage", "--state is open, closed or all");
             return unwrap(services.pullRequests({ state: state }));
+        }
+        case "artifacts": {
+            const action = p.positional[0] ?? "";
+            if (!ARTIFACT_ACTIONS.includes(action))
+                fail("usage", `artifacts <${ARTIFACT_ACTIONS.join("|")}> (--issue N | --pr N) [FILE|DIR|ID...]`);
+            return artifacts(rt, {
+                action: action,
+                args: p.positional.slice(1),
+                ...(p.flags.has("--issue") && { issue: intArg(str(p, "--issue"), "--issue") }),
+                ...(p.flags.has("--pr") && { pr: intArg(str(p, "--pr"), "--pr") }),
+                purpose: str(p, "--purpose"),
+                commit: str(p, "--commit"),
+                note: str(p, "--note"),
+                expires: str(p, "--expires"),
+                supersedes: str(p, "--supersedes"),
+                native: !p.flags.has("--no-native"),
+                deletable: p.flags.has("--deletable"),
+                audience: str(p, "--audience"),
+                dir: str(p, "--dir"),
+                output: str(p, "--output"),
+                includeUnmanaged: p.flags.has("--include-unmanaged"),
+                execute,
+            });
         }
         case "artifact":
             if (p.positional.length !== 2)

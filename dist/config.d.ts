@@ -30,6 +30,12 @@ export declare const HOST_CAPABILITIES: readonly ["pulls:assign", "pulls:ready",
  */
 export declare const GOVERNANCE_CAPABILITIES: readonly ["issues:create", "issues:update"];
 /**
+ * Artifact exchange writes (`comforge artifacts attach|revoke|prune`): storage objects (draft-release
+ * assets, issue artifacts, native attachments) and their reference comments. Never granted by
+ * default; reads need only the repository's own read access.
+ */
+export declare const ARTIFACT_CAPABILITIES: readonly ["artifacts:write"];
+/**
  * A canonical repository path: `/`-separated, no empty, `.` or `..` segment, no backslash, no
  * control character, no leading or trailing slash. Prefix matching is only sound on paths in
  * this one spelling; anything else is refused rather than normalized.
@@ -203,6 +209,7 @@ export declare const ConfigSchema: z.ZodObject<{
     }, z.core.$strict>>;
     security: z.ZodDefault<z.ZodObject<{
         capabilities: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+            "artifacts:write": "artifacts:write";
             "branches:delete": "branches:delete";
             "issues:comment": "issues:comment";
             "issues:create": "issues:create";
@@ -317,7 +324,7 @@ export declare const trustedPart: (config: ComforgeConfig) => {
         publisherName: string;
         publishToolName: string;
     } | {
-        capabilities: ("branches:delete" | "issues:comment" | "issues:create" | "issues:update" | "pulls:assign" | "pulls:create" | "pulls:ready" | "pulls:update")[];
+        capabilities: ("artifacts:write" | "branches:delete" | "issues:comment" | "issues:create" | "issues:update" | "pulls:assign" | "pulls:create" | "pulls:ready" | "pulls:update")[];
         authorization: {
             mode: "owner-grant";
             grantScheme: string;

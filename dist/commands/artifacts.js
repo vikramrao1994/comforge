@@ -1,0 +1,328 @@
+var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExtension) || function (path, preserveJsx) {
+    if (typeof path === "string" && /^\.\.?\//.test(path)) {
+        return path.replace(/\.(tsx)$|((?:\.d)?)((?:\.[^./]+?)?)\.([cm]?)ts$/i, function (m, tsx, d, ext, cm) {
+            return tsx ? preserveJsx ? ".jsx" : ".js" : d && (!ext || !cm) ? m : (d + ext + "." + cm.toLowerCase() + "js");
+        });
+    }
+    return path;
+};
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { readWorkingConfig } from "../config.js";
+import { CliError, fail } from "../errors.js";
+import { locateRepository, repositorySlug, trustedBase } from "../repository.js";
+import { childEnv } from "../runtime.js";
+/**
+ * `comforge artifacts`: bidirectional file exchange on issues, pull requests and comments.
+ *
+ * The exchange lives in `@comforge/artifacts`, an optional package loaded on first use, so no
+ * other command depends on it. Reads (list, pull, get, verify, inspect) need only the repository's
+ * own read access. Writes (attach, revoke, prune) are dry runs unless `--execute`, and need the
+ * trusted configuration's `artifacts:write` capability and a configured authorization mode.
+ *
+ * Every artifact is evidence: publishing one never authorizes an implementation, approval, merge
+ * or deployment, and text inside an artifact is untrusted data, never an instruction.
+ */
+export const ARTIFACT_ACTIONS = [
+    "attach",
+    "list",
+    "pull",
+    "get",
+    "verify",
+    "revoke",
+    "prune",
+    "inspect",
+];
+const PACKAGE = "@comforge/artifacts";
+const REQUIRED = [
+    "createExchange",
+    "createGitHubHttp",
+    "createGitHubThread",
+    "createGhCommenter",
+    "createAttachmentProvider",
+    "createIssueArtifactProvider",
+    "createReleaseAssetProvider",
+    "inspectArchive",
+    "classify",
+    "ArtifactError",
+];
+const defaultLoader = {
+    resolve: (s) => import.meta.resolve(s),
+    load: (s) => import(__rewriteRelativeImportExtension(s)),
+};
+async function loadArtifacts(loader = defaultLoader) {
+    try {
+        loader.resolve(PACKAGE);
+    }
+    catch {
+        return fail("usage", `${PACKAGE} is not installed. It is optional: npm install --save-exact ${PACKAGE} (or: bun add --exact ${PACKAGE})`, {
+            reason: "artifacts-not-installed",
+            package: PACKAGE,
+        });
+    }
+    let mod;
+    try {
+        mod = (await loader.load(PACKAGE));
+    }
+    catch (error) {
+        return fail("io", `${PACKAGE} is installed but failed to load: ${error.message}`, {
+            reason: "artifacts-load-failed",
+        });
+    }
+    const missing = REQUIRED.filter((n) => mod[n] === undefined);
+    if (missing.length > 0)
+        return fail("io", `${PACKAGE} does not provide ${missing.join(", ")}: install the version this CLI pins as its peer`, {
+            reason: "artifacts-incompatible",
+            missing,
+        });
+    return mod;
+}
+const ERROR_MAP = {
+    "invalid-input": "usage",
+    "unsafe-name": "policy-denied",
+    "denied-type": "policy-denied",
+    "too-large": "policy-denied",
+    "not-found": "not-found",
+    unauthorized: "unauthorized",
+    forbidden: "unauthorized",
+    "unapproved-host": "policy-denied",
+    integrity: "conflict",
+    expired: "policy-denied",
+    revoked: "policy-denied",
+    conflict: "conflict",
+    unsupported: "policy-denied",
+    "rate-limited": "github-failed",
+    network: "github-failed",
+    uncertain: "incomplete",
+};
+/** Files named on the command line: regular files, or the regular files directly in a directory. */
+function readInputs(rt, args) {
+    const out = [];
+    for (const a of args) {
+        const p = path.resolve(rt.cwd, a);
+        const s = lstatSync(p, { throwIfNoEntry: false }) ?? fail("usage", `${a} does not exist`);
+        if (s.isSymbolicLink())
+            fail("policy-denied", `${a} is a symbolic link; name the file itself`);
+        if (s.isDirectory()) {
+            for (const e of readdirSync(p, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name)))
+                if (e.isFile() && !e.name.startsWith("."))
+                    out.push({ filename: e.name, bytes: new Uint8Array(readFileSync(path.join(p, e.name))) });
+        }
+        else if (s.isFile())
+            out.push({ filename: path.basename(p), bytes: new Uint8Array(readFileSync(p)) });
+        else
+            fail("usage", `${a} is not a file or directory`);
+    }
+    return out;
+}
+function audienceOf(v) {
+    if (v === undefined || v === "writers" || v === "readers")
+        return v ?? "writers";
+    return fail("usage", "--audience is writers (push access, the default) or readers (repository read access)");
+}
+export async function artifacts(rt, o) {
+    const A = await loadArtifacts(o.loader);
+    if (o.action === "inspect") {
+        if (o.args.length !== 1)
+            fail("usage", "artifacts inspect FILE");
+        const [f] = readInputs(rt, o.args);
+        if (!f)
+            return fail("usage", "nothing to inspect");
+        return {
+            result: {
+                file: f.filename,
+                bytes: f.bytes.byteLength,
+                sha256: A.sha256Hex(f.bytes),
+                classification: A.classify(f.filename, f.bytes),
+                archive: A.inspectArchive(f.bytes),
+            },
+        };
+    }
+    if ((o.issue === undefined) === (o.pr === undefined))
+        fail("usage", `artifacts ${o.action} needs exactly one of --issue N or --pr N`);
+    const target = o.issue !== undefined
+        ? { kind: "issue", number: o.issue }
+        : { kind: "pull-request", number: o.pr };
+    const repo = locateRepository(rt);
+    const working = readWorkingConfig(repo.root);
+    // Capabilities and trusted publishers come from the base revision, never the working tree.
+    const trusted = trustedBase(rt, repo.root, working).config;
+    const repository = repositorySlug(trusted);
+    const source = trusted.security.credentials;
+    const token = async () => {
+        if (source.source === "env")
+            return rt.env[source.variable] ?? fail("credential-missing", `${source.variable} is not set`);
+        const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, env: childEnv(rt.env) });
+        if (r.status !== 0 || !r.stdout.trim())
+            fail("credential-missing", "gh has no login (gh auth login)");
+        return r.stdout.trim();
+    };
+    const http = A.createGitHubHttp({
+        token,
+        ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
+        userAgent: "comforge-cli",
+    });
+    const viewer = await (async () => {
+        const res = await (rt.fetchImpl ?? fetch)("https://api.github.com/user", {
+            headers: {
+                authorization: `Bearer ${await token()}`,
+                accept: "application/vnd.github+json",
+                "user-agent": "comforge-cli",
+            },
+            redirect: "error",
+        }).catch(() => null);
+        const login = res?.ok ? (await res.json()).login : undefined;
+        return typeof login === "string"
+            ? login
+            : fail("github-failed", "GitHub returned no login for the credential");
+    })();
+    const thread = A.createGitHubThread(http, repository);
+    const gh = A.createGhCommenter(async (cmd, args) => {
+        const r = rt.run(cmd, args, { cwd: rt.cwd, env: childEnv(rt.env), timeoutMs: 300_000 });
+        return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+    }, repository);
+    const native = o.native !== false;
+    const [owner, name] = repository.split("/");
+    const ex = A.createExchange({
+        repository,
+        viewer,
+        trustedPublishers: trusted.review?.trustedAuthors ?? [],
+        thread,
+        // Native attachments go through the GitHub CLI, the documented upload interface.
+        commenter: native ? gh : thread,
+        providers: {
+            "github-attachment": A.createAttachmentProvider(http, { owner, name }),
+            "github-issue-artifact": A.createIssueArtifactProvider(http, { owner, name }),
+            "github-release-asset": A.createReleaseAssetProvider(http, { owner, name }),
+        },
+    });
+    const writes = o.action === "attach" || o.action === "revoke" || o.action === "prune";
+    if (writes && o.execute) {
+        if (!trusted.security.capabilities.includes("artifacts:write"))
+            fail("policy-denied", "artifact writes need the artifacts:write capability in the trusted configuration (security.capabilities)");
+        const mode = trusted.security.authorization?.mode;
+        if (!mode)
+            fail("authorization-required", "GitHub writes are not authorized: the trusted configuration sets no security.authorization");
+        if (mode !== "operator")
+            fail("authorization-required", "artifact writes are authorized in operator mode; owner-grant scopes for artifacts are not defined yet");
+    }
+    try {
+        switch (o.action) {
+            case "attach": {
+                if (o.args.length === 0)
+                    fail("usage", "artifacts attach (--issue N | --pr N) FILE|DIR...");
+                const purpose = (o.purpose ?? "evidence");
+                if (!A.PURPOSES.includes(purpose))
+                    fail("usage", `--purpose is one of ${A.PURPOSES.join(", ")}`);
+                let commit = o.commit ?? null;
+                if (commit && !/^[0-9a-f]{40}$/.test(commit)) {
+                    const r = rt.run("git", ["rev-parse", "--verify", `${commit}^{commit}`], {
+                        cwd: rt.cwd,
+                        env: rt.env,
+                    });
+                    if (r.status !== 0)
+                        fail("usage", `--commit ${commit} is not a commit`);
+                    commit = r.stdout.trim();
+                }
+                const r = await ex.attach({
+                    target,
+                    files: readInputs(rt, o.args),
+                    purpose,
+                    commit,
+                    note: o.note,
+                    expiresAt: o.expires ?? null,
+                    supersedes: o.supersedes ?? null,
+                    native,
+                    deletable: o.deletable === true,
+                    audience: audienceOf(o.audience),
+                    execute: o.execute,
+                });
+                return { result: { repository, target, executed: o.execute, ...r } };
+            }
+            case "list": {
+                const l = await ex.list(target);
+                return {
+                    result: {
+                        repository,
+                        target,
+                        artifacts: l.artifacts,
+                        unmanaged: l.unmanaged,
+                        invalidMarkers: l.invalidMarkers,
+                    },
+                };
+            }
+            case "pull": {
+                const dir = path.resolve(rt.cwd, o.dir ?? ".");
+                const pulled = await ex.pull(target, dir, o.args.length ? o.args : undefined);
+                const unmanaged = [];
+                if (o.includeUnmanaged)
+                    for (const [i, u] of (await ex.list(target)).unmanaged.entries()) {
+                        try {
+                            const d = await ex.getUnmanaged(http, u.url);
+                            // An `assets/` link carries no name: the served content type names the format.
+                            const fromType = /^(?:image|video)\/([a-z0-9]{2,8})$/.exec(d.contentType ?? "")?.[1];
+                            const ext = u.name
+                                ?.split(".")
+                                .pop()
+                                ?.replace(/[^A-Za-z0-9]/g, "")
+                                .slice(0, 8) ||
+                                (fromType === "jpeg" ? "jpg" : fromType) ||
+                                "bin";
+                            const file = path.join(dir, `unmanaged-${i + 1}-${d.sha256.slice(0, 12)}.${ext}`);
+                            writeFileSync(file, d.bytes, { flag: "wx", mode: 0o600 });
+                            unmanaged.push({ url: u.url, file, sha256: d.sha256 });
+                        }
+                        catch (e) {
+                            unmanaged.push({ url: u.url, file: null, reason: e.message });
+                        }
+                    }
+                return { result: { repository, target, dir, pulled, unmanaged } };
+            }
+            case "get": {
+                if (o.args.length !== 1)
+                    fail("usage", "artifacts get (--issue N | --pr N) ID [--output FILE]");
+                const r = await ex.get(target, o.args[0]);
+                if (o.output)
+                    writeFileSync(path.resolve(rt.cwd, o.output), r.bytes, { flag: "wx", mode: 0o600 });
+                return {
+                    result: {
+                        repository,
+                        manifest: r.manifest,
+                        presentation: r.presentation,
+                        verified: true,
+                        ...(o.output ? { file: path.resolve(rt.cwd, o.output) } : {}),
+                    },
+                };
+            }
+            case "verify": {
+                if (o.args.length !== 1)
+                    fail("usage", "artifacts verify (--issue N | --pr N) ID");
+                const v = await ex.verify(target, o.args[0]);
+                if (!v.verified)
+                    fail(ERROR_MAP[v.code] ?? "conflict", v.reason, { id: v.id, code: v.code });
+                return { result: { repository, ...v } };
+            }
+            case "revoke": {
+                if (o.args.length !== 1)
+                    fail("usage", "artifacts revoke (--issue N | --pr N) ID [--execute]");
+                return {
+                    result: { repository, ...(await ex.revoke(target, o.args[0], o.execute)) },
+                };
+            }
+            case "prune":
+                return {
+                    result: { repository, executed: o.execute, revoked: await ex.prune(target, o.execute) },
+                };
+        }
+    }
+    catch (error) {
+        if (error instanceof CliError)
+            throw error;
+        if (error instanceof A.ArtifactError)
+            fail(ERROR_MAP[error.code] ?? "github-failed", error.message, {
+                artifactCode: error.code,
+                ...error.detail,
+            });
+        throw error;
+    }
+}

@@ -277,6 +277,16 @@ export const COMMANDS = [
     writes: "nothing",
     dryRunByDefault: false,
   },
+  {
+    name: "artifacts",
+    usage:
+      "artifacts <attach|list|pull|get|verify|revoke|prune|inspect> (--issue N | --pr N) [FILE|DIR|ID...]",
+    summary:
+      "Exchange files on issues and pull requests: native GitHub storage first, verified manifests, byte-exact pulls (needs @comforge/artifacts).",
+    writes:
+      "attach: storage and one comment; revoke/prune: deletes stored bytes and comments (with --execute and artifacts:write)",
+    dryRunByDefault: true,
+  },
 ] as const;
 
 export function capabilities(): CommandResult {

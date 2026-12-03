@@ -20,7 +20,7 @@ import { type ServiceResult } from "./services.ts";
  *   and the result records `{ mode: "host", authority, principal }`.
  */
 export interface RemoteAuthorizationRequest {
-    command: "publish-specification" | "publish-review" | "publish-comment";
+    command: "publish-specification" | "publish-review" | "publish-comment" | "publish-artifacts";
     repository: string;
     principal: string;
     /** The bindings the write is checked against (ticket, issue, digests, pull request, head). */
