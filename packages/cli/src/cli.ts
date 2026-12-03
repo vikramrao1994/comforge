@@ -104,6 +104,11 @@ const VALUE_FLAGS = new Set([
   "--head",
   "--sarif",
   "--reason",
+  "--purpose",
+  "--note",
+  "--expires",
+  "--supersedes",
+  "--output",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {

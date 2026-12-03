@@ -292,12 +292,16 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
           for (const [i, u] of (await ex.list(target)).unmanaged.entries()) {
             try {
               const d = await ex.getUnmanaged(http, u.url);
+              // An `assets/` link carries no name: the served content type names the format.
+              const fromType = /^(?:image|video)\/([a-z0-9]{2,8})$/.exec(d.contentType ?? "")?.[1];
               const ext =
                 u.name
                   ?.split(".")
                   .pop()
                   ?.replace(/[^A-Za-z0-9]/g, "")
-                  .slice(0, 8) || "bin";
+                  .slice(0, 8) ||
+                (fromType === "jpeg" ? "jpg" : fromType) ||
+                "bin";
               const file = path.join(dir, `unmanaged-${i + 1}-${d.sha256.slice(0, 12)}.${ext}`);
               writeFileSync(file, d.bytes, { flag: "wx", mode: 0o600 });
               unmanaged.push({ url: u.url, file, sha256: d.sha256 });

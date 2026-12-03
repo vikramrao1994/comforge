@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type * as Artifacts from "@comforge/artifacts";
 import type { ComforgeConfig } from "@comforge/cli";
 import type { Principal } from "./contracts.ts";
@@ -71,8 +72,14 @@ function targetOf(t: Target): Artifacts.Target {
     : { kind: "pull-request", number: t.pr as number };
 }
 
+/** Logins by credential digest: one `GET /user` per credential and process, not per call. */
+const logins = new Map<string, string>();
+
 async function viewerOf(a: ArtifactAccess): Promise<string> {
   if (a.identity) return a.identity;
+  const key = createHash("sha256").update(a.token).digest("hex");
+  const known = logins.get(key);
+  if (known) return known;
   const res = await (a.fetchImpl ?? fetch)("https://api.github.com/user", {
     headers: {
       authorization: `Bearer ${a.token}`,
@@ -80,14 +87,27 @@ async function viewerOf(a: ArtifactAccess): Promise<string> {
       "user-agent": "comforge-mcp",
     },
     redirect: "error",
+    signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
-  const login = res?.ok ? ((await res.json()) as { login?: unknown }).login : undefined;
-  if (typeof login !== "string")
+  // No answer is a transient failure to retry, never a verdict on the credential.
+  if (!res)
+    throw new ToolRefusal("github-failed", "GitHub did not answer the login read; retry", 3);
+  if (res.status === 401)
     throw new ToolRefusal(
       "credential-rejected",
-      "GitHub returned no login for the server's credential",
+      "GitHub did not accept the server's credential",
       3,
     );
+  const login = res.ok
+    ? ((await res.json().catch(() => ({}))) as { login?: unknown }).login
+    : undefined;
+  if (typeof login !== "string")
+    throw new ToolRefusal(
+      "github-failed",
+      `GitHub answered ${res.status} to the login read; retry`,
+      3,
+    );
+  logins.set(key, login);
   return login;
 }
 
@@ -279,7 +299,7 @@ export async function artifactContent(
       ...base,
       delivery: "none",
       ...(archive ? { archive } : {}),
-      retrieve: `comforge artifacts pull ${target.kind === "issue" ? "--issue" : "--pr"} ${target.number}${input.id ? ` ${input.id}` : " --include-unmanaged"}`,
+      retrieve: `comforge artifacts pull ${target.kind === "issue" ? "--issue" : "--pr"} ${target.number}${input.id ? ` ${input.id}` : " --include-unmanaged"} --dir DIR`,
     },
   );
 }
