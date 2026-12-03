@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1
+
+- Require the optional @comforge/validation 0.3.0 peer: comforge security needs its security engine, and 0.15.0 still named 0.2.1, which has none.
+
 ## 0.15.0
 
 - comforge security check|validate|explain|doctor|baseline (optional @comforge/validation with the security engine), and verification.security: verify judges the initiative's commits by the base's security policy; a blocking finding is FAIL, an incomplete check UNAVAILABLE.
