@@ -94,7 +94,7 @@ requests: [adopting existing work](existing-repository.md). Exit and error codes
 
 ## What this took on a clean machine
 
-Run on 2026-12-02 in a new repository, with the published `@comforge/cli` 0.14.1,
+Recorded on 2026-12-02 in a new repository, with the published `@comforge/cli` 0.14.1,
 `@comforge/knowledge` 0.1.0 and `@comforge/mcp` 0.9.5, Node.js 26.3 and npm 11.16 with an empty
 cache, on macOS. A local bare repository stood in for GitHub.
 
