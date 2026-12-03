@@ -78,12 +78,12 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.9.6",
+      "version": "0.9.7",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.14.2",
+        "@comforge/cli": "0.15.1",
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
         "@comforge/ledger": "0.1.0",
@@ -558,8 +558,6 @@
     "@comforge/github/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/knowledge/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
-
-    "@comforge/mcp/@comforge/cli": ["@comforge/cli@0.14.2", "", { "dependencies": { "@comforge/core": "0.3.0", "@comforge/github": "0.7.0", "@comforge/ledger": "0.1.0", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/knowledge": "0.1.1", "@comforge/validation": "0.2.1" }, "optionalPeers": ["@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js" } }, "sha512-1vCvFkZc71qlIrQ9KiMtXLlIoMMqrRm0N7J+oxDexkJMvflSUb2EX+VGH70N4c/V+lQIxXCb6FDlbh5w/BNIRA=="],
 
     "@comforge/mcp/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

@@ -5,7 +5,7 @@
 An agent writes the report for its work, but not the facts in it. `comforge report` records what
 Git and the lifecycle know about the candidate commit, generates the report's factual tables from
 those observations, hashes the report and its evidence into a manifest, and verifies all of it
-later. The agent writes only the narrative. `@comforge/cli` 0.15.0 (published). Everything is
+later. The agent writes only the narrative. `@comforge/cli` 0.15.1 (published). Everything is
 local: nothing is published, and a report that verifies is not an approval.
 
 **Prerequisites**
