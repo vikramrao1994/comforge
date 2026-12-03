@@ -1,6 +1,6 @@
 # MCP quickstart
 
-Status: published (`@comforge/mcp` 0.9.6). The server exposes 19 lifecycle and evidence tools in four
+Status: published (`@comforge/mcp` 0.9.7). The server exposes 19 lifecycle and evidence tools in four
 profiles, plus 3 knowledge tools in every profile when `@comforge/knowledge` is installed; a
 principal sees only the tools its profiles permit.
 
