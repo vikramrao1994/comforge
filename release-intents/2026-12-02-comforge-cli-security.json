@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge security check|validate|explain|doctor|baseline (optional @comforge/validation with the security engine), and verification.security: verify judges the initiative's commits by the base's security policy; a blocking finding is FAIL, an incomplete check UNAVAILABLE.",
+  "breaking": null,
+  "covers": []
+}

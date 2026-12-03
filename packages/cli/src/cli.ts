@@ -19,6 +19,12 @@ import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
 import { BRIEF_EXPANSIONS, type BriefExpansion, type CommandResult } from "./commands/lifecycle.ts";
 import { REPORT_ACTIONS } from "./commands/report.ts";
 import {
+  renderSecurity,
+  SECURITY_ACTIONS,
+  type SecurityAction,
+  security,
+} from "./commands/security.ts";
+import {
   ARCHITECTURE_ACTIONS,
   HYGIENE_ACTIONS,
   renderValidation,
@@ -93,6 +99,10 @@ const VALUE_FLAGS = new Set([
   "--max-bytes",
   "--revision",
   "--out",
+  "--base",
+  "--head",
+  "--sarif",
+  "--reason",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -150,6 +160,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   consumer: ["--rollback", "--execute", "--write"],
   hygiene: ["--policy", "--graph"],
   architecture: ["--policy", "--graph"],
+  security: ["--policy", "--base", "--head", "--sarif", "--require-trusted-policy", "--reason"],
   knowledge: [
     "--rebuild",
     "--allow-stale",
@@ -314,6 +325,30 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         action,
         policy: str(p, "--policy"),
         graph: str(p, "--graph"),
+      });
+    }
+    case "security": {
+      const action = p.positional[0] ?? "";
+      if (!(SECURITY_ACTIONS as readonly string[]).includes(action))
+        fail("usage", `security <${SECURITY_ACTIONS.join("|")}> [--base REF] [--policy PATH]`);
+      const explainQuery = action === "explain" ? p.positional[1] : undefined;
+      if (p.positional.length > (action === "explain" ? 2 : 1))
+        fail("usage", `security ${action} takes no further arguments`);
+      if (
+        action !== "check" &&
+        (p.flags.has("--base") || p.flags.has("--head") || p.flags.has("--require-trusted-policy"))
+      )
+        fail("usage", "--base, --head and --require-trusted-policy apply to security check");
+      if (p.flags.has("--head") && !p.flags.has("--base")) fail("usage", "--head needs --base");
+      return security(rt, {
+        action: action as SecurityAction,
+        ...(explainQuery !== undefined && { query: explainQuery }),
+        ...(str(p, "--policy") !== undefined && { policy: str(p, "--policy") }),
+        ...(str(p, "--base") !== undefined && { base: str(p, "--base") }),
+        ...(str(p, "--head") !== undefined && { head: str(p, "--head") }),
+        ...(str(p, "--reason") !== undefined && { reason: str(p, "--reason") }),
+        sarif: str(p, "--sarif")?.split(",").filter(Boolean) ?? [],
+        requireTrustedPolicy: p.flags.has("--require-trusted-policy"),
       });
     }
     case "knowledge": {
@@ -614,6 +649,7 @@ function readText(file: string): string {
 /** Human rendering: the result's scalar fields, one per line; nested values as compact JSON. */
 export function renderHuman(command: string, result: Record<string, unknown>): string {
   if (command === "hygiene" || command === "architecture") return renderValidation(command, result);
+  if (command === "security") return renderSecurity(result);
   const lines = [`comforge ${command}`];
   for (const [key, value] of Object.entries(result)) {
     if (value === undefined) continue;

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "patch",
+  "summary": "Fix: a rule whose glob starts at the repository root (\"**/…\") walked no files and so could never fail; it now sees the whole tree. Hygiene policies with such globs may report findings they silently missed.",
+  "breaking": null,
+  "covers": []
+}

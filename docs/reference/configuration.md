@@ -20,7 +20,7 @@ and unknown schema versions are refused. Commands are argument vectors, never sh
 | `context` | — | the routing `manifest` `comforge context` reads |
 | `state` | — | `writeLedgerDirectory` and `legacy` (an earlier lifecycle to migrate from) |
 | `lifecycle` | — | `remotePreflight` (refuse an existing branch or PR at start), `phaseRequiresCleanParent` |
-| `verification` | — | `snapshot` (verify in a fresh clone), `unavailableExitStatuses`, `summary`, `optional` (`--with`) |
+| `verification` | — | `snapshot` (verify in a fresh clone), `unavailableExitStatuses`, `summary`, `optional` (`--with`), `security` (`{ "policy": PATH }`: run [`security check`](cli.md#security-policy) against the initiative's base after the commands pass; optional, not in the digest when absent) |
 | `publication` | — | `checks` before a push, `bodyCommand`, `marker`, `draftFirst`, `linkMarkerNamespace`, `reportPullRequestReason` |
 | `cleanup` | — | `deleteRemoteBranch`, `deleteLocalBranch`, `fastForwardPrimary`, `after` commands |
 | `review` | — | the advisory-review protocol: `reviewScheme`, `markerNamespace`, `publisherName`, `publishToolName`, `trustedAuthors` |

@@ -7,7 +7,7 @@ import { packDistribution } from "../../tooling/release/pack";
 
 // The polyglot reference repository (examples/validation-consumer) consuming @comforge/validation
 // from its built distribution tarball, as a consumer installs it: a fresh directory whose
-// node_modules holds the tarball's contents, zod, and the optional analyzer peers with their own
+// node_modules holds the tarball's contents, zod, yaml, and the optional analyzer peers with their own
 // dependencies. Offline: dependencies are copied from this workspace, never downloaded.
 // VALIDATION_TEST_RUNTIMES (comma-separated executables) replaces `node,bun`.
 
@@ -50,7 +50,8 @@ beforeAll(() => {
   const untar = spawnSync("tar", ["-xzf", packed.tarball, "-C", installed, "--strip-components=1"], { encoding: "utf8" });
   if (untar.status !== 0) throw new Error(untar.stderr);
   const seen = new Set<string>();
-  for (const dep of ["zod", "ts-morph", "web-tree-sitter", "tree-sitter-rust"]) copyWithDependencies(dep, modules, REPO, seen);
+  for (const dep of ["zod", "yaml", "ts-morph", "web-tree-sitter", "tree-sitter-rust"])
+    copyWithDependencies(dep, modules, path.join(REPO, "packages", "validation"), seen);
   spawnSync("git", ["init", "-q"], { cwd: consumer });
 }, 180_000);
 
@@ -65,9 +66,9 @@ describe("@comforge/validation installed from its distribution tarball", () => {
     expect(files.some((f) => f.startsWith("src/") || f.startsWith("test/"))).toBe(false);
   });
 
-  test("one dependency (zod); the parsers are optional peers", () => {
+  test("two dependencies (yaml, zod); the parsers are optional peers", () => {
     const manifest = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8"));
-    expect(Object.keys(manifest.dependencies)).toEqual(["zod"]);
+    expect(Object.keys(manifest.dependencies)).toEqual(["yaml", "zod"]);
     expect(Object.keys(manifest.peerDependencies).sort()).toEqual(["tree-sitter-rust", "ts-morph", "web-tree-sitter"]);
     for (const peer of Object.keys(manifest.peerDependencies)) expect(manifest.peerDependenciesMeta[peer]).toEqual({ optional: true });
   });

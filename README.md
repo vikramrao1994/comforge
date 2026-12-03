@@ -67,6 +67,15 @@ naming the import and the fix you wrote. TypeScript and Rust are analyzed out of
 other language can hand in its own dependency graph. Missing facts never count as a pass.
 [Guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)
 
+**Changes that weaken the agent's own boundaries are caught.** An agent edits the files that
+decide what it may do: its permissions, its MCP servers, the CI that checks its work.
+`comforge security check` compares a change against a policy read from the base branch, never
+from the change. It reports a widened permission, a repointed endpoint, a removed check or a
+committed credential, with the fix for each, and `verify` refuses to publish until they are fixed.
+It is a check, not a sandbox: it cannot stop an agent that skips it, so the guide shows where to
+enforce it. Not yet released. [Guide](docs/guides/secure-agent-changes.md) ·
+[demo](docs/demos/security-blocked-regression.md)
+
 **Bring the issues and pull requests you already have.** `comforge spec adopt` turns a
 hand-written issue into a checked specification and keeps its title. `comforge adopt` takes an
 open pull request at its exact head, labels the earlier commits as made outside Comforge, and

@@ -18,7 +18,7 @@
 | `context` | — | `manifest` |
 | `state` | — | `legacy`, `writeLedgerDirectory` |
 | `lifecycle` | — | `phaseRequiresCleanParent`, `remotePreflight` |
-| `verification` | — | `optional`, `snapshot`, `summary`, `unavailableExitStatuses` |
+| `verification` | — | `optional`, `security`, `snapshot`, `summary`, `unavailableExitStatuses` |
 | `publication` | — | `bodyCommand`, `checks`, `draftFirst`, `linkMarkerNamespace`, `marker`, `reportPullRequestReason` |
 | `cleanup` | — | `after`, `deleteLocalBranch`, `deleteRemoteBranch`, `fastForwardPrimary` |
 | `review` | — | `markerNamespace`, `publishToolName`, `publisherName`, `reviewScheme`, `trustedAuthors` |

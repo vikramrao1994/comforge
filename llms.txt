@@ -6,7 +6,7 @@
 - [Overview](docs/getting-started/overview.md): what it is and is not
 - [CLI quickstart](docs/getting-started/quickstart-cli.md): install, configure, one initiative end to end
 - [Adopting an existing repository](docs/getting-started/existing-repository.md): spec adopt and adopt, in place
-- [Guides](docs/guides/README.md): find decisions, enforce architecture, govern writes, verify evidence
+- [Guides](docs/guides/README.md): find decisions, enforce architecture, govern writes, verify evidence, secure agent changes
 - [Demos](docs/demos/README.md): recorded terminal output of each workflow against a synthetic GitHub
 - [MCP quickstart](docs/getting-started/quickstart-mcp.md): tool profiles for agent clients
 - [Configuration](docs/reference/configuration.md): comforge.config.json
@@ -28,7 +28,7 @@
 - [@comforge/github](packages/github/README.md): GitHub transport
 - [@comforge/ledger](packages/ledger/README.md): operation ledger
 - [@comforge/knowledge](packages/knowledge/README.md): optional index of committed engineering documents · [llms.txt](packages/knowledge/llms.txt)
-- [@comforge/validation](packages/validation/README.md): optional repository hygiene and architecture policy engines with TypeScript and Rust analyzers · [llms.txt](packages/validation/llms.txt)
+- [@comforge/validation](packages/validation/README.md): optional repository hygiene, architecture and security policy engines with TypeScript and Rust analyzers · [llms.txt](packages/validation/llms.txt)
 
 ## Contribute
 - [Agent instructions](CLAUDE.md) and [context routing](context/routing.json)

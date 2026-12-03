@@ -144,6 +144,38 @@
         "bun test --isolate packages/validation/test tests/validation"
       ]
     },
+    "security": {
+      "label": "@comforge/validation security policy",
+      "triggers": [
+        "security policy",
+        "security check",
+        "agent permissions",
+        "mcp endpoint",
+        "workflow permissions",
+        "secret scanning",
+        "gitleaks",
+        "zizmor",
+        "osv-scanner",
+        "sarif",
+        "baseline"
+      ],
+      "files": [
+        "packages/validation/src/security",
+        "packages/cli/src/commands/security.ts",
+        "docs/concepts/agent-security.md"
+      ],
+      "skills": [
+        "contributor-security-changes",
+        "comforge-security"
+      ],
+      "docs": [
+        "docs/concepts/agent-security.md",
+        "docs/guides/secure-agent-changes.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/validation/test/security.test.ts packages/cli/test/security.test.ts"
+      ]
+    },
     "cli-lifecycle": {
       "label": "@comforge/cli lifecycle",
       "triggers": [

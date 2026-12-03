@@ -144,6 +144,41 @@ missing or invalid policy. Warnings never fail. `--json` prints the report
 message and remediation, plus coverage per analyzer. It has no timing or host detail, so two runs
 over the same tree and policy are byte-identical.
 
+## Security policy
+
+Checks a change against a declarative security policy (`comforge.security.json`): agent
+permissions, MCP endpoints, workflow permissions and required checks, package scripts, JSON
+configuration values, credentials, protected paths, plus optional scanners. Needs the optional
+`@comforge/validation` package (0.3.0 or later). Without it, or with an earlier version, these
+commands exit 2 or 3, as the repository-policy commands do. Status: in the source, not yet
+published. See [agent security](../concepts/agent-security.md) and
+[secure agent changes](../guides/secure-agent-changes.md).
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `security check` | the staged index against HEAD. The policy and baseline are read from HEAD. `skipped` (exit 0) when nothing is staged | nothing |
+| `security check --base REF [--head REF]` | a committed head (default `HEAD`) against `REF`. The comparison starts at their merge base; the policy and baseline are read from `REF` itself | nothing |
+| `security check --require-trusted-policy` | without a policy at the trusted base, `incomplete` (exit 4) instead of judging the change by its own policy | nothing |
+| `security validate` | the working tree's tracked files against the working tree's policy and baseline. Rules that only compare changes (`protected-path`, `json-change`) do not apply | nothing |
+| `security explain TYPE[/CODE]` | what a rule type or finding code means and the usual fix. A bare `CODE` lists every type that has it | nothing |
+| `security doctor` | readiness: whether the policy is valid and committed, whether the baseline is valid, which scanners are found and their versions. Exit 4 when a required scanner is missing or the policy is not committed; exit 2 when the policy is missing or invalid | nothing |
+| `security baseline [--reason TEXT]` | prints a proposed `comforge-security-baseline/v1`: one entry per current finding, keeping existing entries' reasons and expiry. It never writes the file | nothing |
+| `security check --policy PATH` (every action except `explain`) | the policy's repository path, instead of `comforge.security.json`. With `check` it is read from the base, otherwise from the file | — |
+| `security validate --sarif FILE[,FILE]` (`check`, `validate`, `baseline`) | imports SARIF 2.1.0 reports from scanners run elsewhere (Semgrep, Trivy, CodeQL), normalized and redacted. A malformed report makes the run incomplete | — |
+
+Exit statuses: `0` pass or skipped, `1` a blocking finding, `4` incomplete, `2` a missing or invalid
+policy or a bad ref. `--json` prints the report (`comforge-security-report/v1`). It names what was
+evaluated: the base, the head (a commit or `index:<digest>`), the policy path, digest and source,
+the baseline, and the tool versions. It also carries the findings (stable `id`, `status`,
+`severity`, `blocking`, `confidence`, path and line, redacted evidence, remediation), the
+`omitted` count beyond `limits.maxFindings`, the reasons for an incomplete run, and coverage per
+rule and scanner. Matched secret values are never included. The report has no timing or host
+detail, so two runs over the same state are byte-identical.
+
+With `verification.security` in the trusted configuration, `verify` runs `security check` from the
+initiative's base to the candidate's head. A blocking finding makes the validation `FAIL`; an
+incomplete run makes it `UNAVAILABLE`. The result is recorded under `security`.
+
 ## Consumer verification
 
 For a repository that installs Comforge packages from npm. The policy is `comforge.consumer.json`:
