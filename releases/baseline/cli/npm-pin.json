@@ -1,26 +1,26 @@
 {
   "schema": "comforge-npm-pin/v1",
   "package": "@comforge/cli",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "registry": "https://registry.npmjs.org",
-  "integrity": "sha512-jneeEd6FQoazj8xzjwAk2fQc46n182lTaRnD3VUcpYgboSNaMR/Y0Lf1lpSaaSpfq96WvXpVSp+uQ5wtVjyYWQ==",
+  "integrity": "sha512-5Ra9KzeS9Oj32Ov+pu/i0VrqbJL7PRv536pjxEH7EVZsJ7qeNw5SrONcbhtgAeaf+8PVf+ovG/c+NcWkqGq36w==",
   "provenance": "verified",
   "gitRelease": {
     "repository": "vikramrao1994/comforge",
-    "commit": "5c1589459aed686333113f72d0618618f0acde5a",
-    "tag": "cli/v0.15.0",
-    "releaseRecordSha256": "79f5849d9f054176f88f25fec87825056d2ea983ce46efa66998f693c9bb8615",
+    "commit": "cfd25f452d5d470b883b4c93902d83f609eba140",
+    "tag": "cli/v0.15.1",
+    "releaseRecordSha256": "173f99dba9e4871fd8cd86d04166f5ba0321b8929767ea044e299ccc0d1cb5ca",
     "source": {
-      "commit": "0330ca16c58b69eec01a04e657718677f458428c",
-      "packageTree": "f56de67fa2bfbb4f7eef71511a41304e4a991495",
-      "exampleTree": "5d9e315aa1a08279849bc42a14088f110ee3e40d"
+      "commit": "eb89a32c169ef9ea25fe51ce7433dda272fd7d05",
+      "packageTree": "32be0955bd69d4ee3f3dfe0a76fe4860d01265de",
+      "exampleTree": "2e863c955c569a457d6592b01dabb696fdf6e9ad"
     }
   },
   "manifest": {
     "transforms": [
       "remove private"
     ],
-    "sha256": "2e03f7afbeb86c16a8de6b27f3abd3071e744251144c77afb7fcf90c631d1bd9"
+    "sha256": "bf0c059d3f0775f1b9dfb5704eff1c1ad30888602b631bfea2c59106f8aa8481"
   },
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -92,6 +92,6 @@
     "dist/state.d.ts": "ea689a7528b8d4530de439583b9f77cffcaf357a29fdc7e3df0cb1b596cb3bfc",
     "dist/state.js": "71857c6213265b39c2aef62f7d815acf2bc63e37d0f1609687f70f8fbb224575",
     "llms.txt": "3f23e7f4ed3cc54d652d833e2703628089ebc6160df0b42ffc2a217fc0d750c9",
-    "package.json": "2e03f7afbeb86c16a8de6b27f3abd3071e744251144c77afb7fcf90c631d1bd9"
+    "package.json": "bf0c059d3f0775f1b9dfb5704eff1c1ad30888602b631bfea2c59106f8aa8481"
   }
 }
