@@ -351,7 +351,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `runtimeSqlite` | function | — |
 
-## `@comforge/validation` 0.2.1
+## `@comforge/validation` 0.3.0
 
 ### `@comforge/validation`
 
@@ -539,7 +539,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runSecurity` | function | — |
 | `securityExitStatus` | function | — |
 
-## `@comforge/cli` 0.14.2
+## `@comforge/cli` 0.15.0
 
 ### `@comforge/cli`
 
