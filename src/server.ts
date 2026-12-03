@@ -522,6 +522,9 @@ export function registerComforgeTools(
                 ? fromServiceError(toServiceError(error))
                 : internalError();
         }
+        // Media blocks bypass redaction and the result bound: they are bytes, not text.
+        const media = "ok" in outcome && outcome.ok === true ? outcome.media : undefined;
+        if (media) delete (outcome as ToolSuccess).media;
         let shaped = redact(outcome, secrets) as ToolSuccess | McpError;
         if (options.transport === "http" && binding) shaped = hideHostPaths(shaped, binding);
         const ok = "ok" in shaped && shaped.ok === true;
@@ -545,6 +548,7 @@ export function registerComforgeTools(
                   ? `${(shaped as ToolSuccess).summary} (result in structuredContent, ${RESULT_SCHEMA})`
                   : JSON.stringify(shaped),
             },
+            ...(ok && media ? media : []),
           ],
           ...(ok
             ? { structuredContent: shaped as unknown as Record<string, unknown> }

@@ -233,7 +233,8 @@ export interface TrustedConfigSnapshot {
 export type RemoteGovernanceCommand =
   | "publish-specification"
   | "publish-review"
-  | "publish-comment";
+  | "publish-comment"
+  | "publish-artifacts";
 
 /**
  * Checkout-free governed publication for one repository (0.4.0): the host's write credential,
@@ -287,6 +288,17 @@ export interface RemoteHost {
   ): RemoteGovernanceHost | undefined;
   /** Oldest snapshot accepted; default 10 minutes. */
   configMaxAgeMs?: number;
+  /**
+   * 0.10.0: stores verified artifact bytes the host serves as an expiring, authorized download
+   * and returns its link (for files a client cannot take as image or text content). Optional: a
+   * host without it answers with how to retrieve the file instead.
+   */
+  artifactDownload?(file: {
+    repository: string;
+    filename: string;
+    mime: string;
+    bytes: Uint8Array;
+  }): Promise<{ url: string; expiresAt: string }>;
   fetchImpl?: typeof fetch;
   now?(): number;
 }

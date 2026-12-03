@@ -179,6 +179,46 @@ export declare const INPUTS: {
         commit: z.ZodString;
         path: z.ZodString;
     }, z.core.$strict>;
+    readonly comforge_artifacts: z.ZodObject<{
+        repository: z.ZodString;
+        issue: z.ZodOptional<z.ZodNumber>;
+        pr: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>;
+    readonly comforge_artifact_content: z.ZodObject<{
+        repository: z.ZodString;
+        issue: z.ZodOptional<z.ZodNumber>;
+        pr: z.ZodOptional<z.ZodNumber>;
+        id: z.ZodOptional<z.ZodString>;
+        url: z.ZodOptional<z.ZodString>;
+        maxChars: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>;
+    readonly comforge_artifacts_attach: z.ZodObject<{
+        repository: z.ZodString;
+        issue: z.ZodOptional<z.ZodNumber>;
+        pr: z.ZodOptional<z.ZodNumber>;
+        files: z.ZodArray<z.ZodObject<{
+            filename: z.ZodString;
+            text: z.ZodOptional<z.ZodString>;
+            contentBase64: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+        purpose: z.ZodEnum<{
+            evidence: "evidence";
+            input: "input";
+            output: "output";
+            reference: "reference";
+            review: "review";
+        }>;
+        commit: z.ZodOptional<z.ZodString>;
+        note: z.ZodOptional<z.ZodString>;
+        supersedes: z.ZodOptional<z.ZodString>;
+        expiresAt: z.ZodOptional<z.ZodString>;
+        deletable: z.ZodOptional<z.ZodBoolean>;
+        audience: z.ZodOptional<z.ZodEnum<{
+            readers: "readers";
+            writers: "writers";
+        }>>;
+        execute: z.ZodBoolean;
+    }, z.core.$strict>;
     readonly comforge_publish_review: z.ZodObject<{
         repository: z.ZodString;
         review: z.ZodRecord<z.ZodString, z.ZodUnknown>;
@@ -300,8 +340,9 @@ export declare const TOOLS: Readonly<Record<ToolName, ToolContract>>;
 export declare const TOOLSETS: {
     readonly knowledge: readonly ["comforge_capabilities", "comforge_knowledge_search", "comforge_knowledge_get", "comforge_knowledge_status"];
     readonly investigation: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_issue", "comforge_pr", "comforge_prs", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_knowledge_search", "comforge_knowledge_get"];
-    readonly review: readonly ["comforge_capabilities", "comforge_issue", "comforge_pr", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_publish_review", "comforge_knowledge_search", "comforge_knowledge_get"];
+    readonly review: readonly ["comforge_capabilities", "comforge_issue", "comforge_pr", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_artifacts", "comforge_artifact_content", "comforge_publish_review", "comforge_knowledge_search", "comforge_knowledge_get"];
     readonly execution: readonly ["comforge_capabilities", "comforge_context", "comforge_issue", "comforge_start", "comforge_revise", "comforge_verify", "comforge_deliver", "comforge_recover"];
+    readonly artifacts: readonly ["comforge_capabilities", "comforge_artifacts", "comforge_artifact_content", "comforge_artifacts_attach"];
     readonly maintenance: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_pr", "comforge_prs", "comforge_recover", "comforge_cleanup"];
 };
 export type Toolset = keyof typeof TOOLSETS;

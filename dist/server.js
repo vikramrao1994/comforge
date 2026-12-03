@@ -339,6 +339,10 @@ export function registerComforgeTools(server, options) {
                             ? fromServiceError(toServiceError(error))
                             : internalError();
             }
+            // Media blocks bypass redaction and the result bound: they are bytes, not text.
+            const media = "ok" in outcome && outcome.ok === true ? outcome.media : undefined;
+            if (media)
+                delete outcome.media;
             let shaped = redact(outcome, secrets);
             if (options.transport === "http" && binding)
                 shaped = hideHostPaths(shaped, binding);
@@ -362,6 +366,7 @@ export function registerComforgeTools(server, options) {
                             ? `${shaped.summary} (result in structuredContent, ${RESULT_SCHEMA})`
                             : JSON.stringify(shaped),
                     },
+                    ...(ok && media ? media : []),
                 ],
                 ...(ok
                     ? { structuredContent: shaped }

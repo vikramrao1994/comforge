@@ -75,6 +75,20 @@ export interface ToolSuccess {
     summary: string;
     data: Record<string, unknown>;
     page?: Page<unknown>["page"];
+    /**
+     * Content blocks beside the JSON text: an artifact's native image, or a link to a host-issued
+     * download. Never part of `structuredContent`, never base64 inside model-visible text.
+     */
+    media?: ({
+        type: "image";
+        data: string;
+        mimeType: string;
+    } | {
+        type: "resource_link";
+        uri: string;
+        name: string;
+        mimeType: string;
+    })[];
 }
 export declare function success(tool: ToolName, summary: string, data: Record<string, unknown>, page?: Page<unknown>["page"], exit?: number): ToolSuccess;
 /** A delivery the CLI recorded as incomplete: its code, at the stage that failed. */

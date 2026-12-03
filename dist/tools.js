@@ -12,6 +12,7 @@ import path from "node:path";
 import * as cli from "@comforge/cli";
 import { artifactReadable, PACKAGE_VERSION as CLI_VERSION, capabilities as cliCapabilities, context as cliContext, createLifecycleServices, createRemoteGovernance, reviewProtocol, specificationProtocol, toServiceError, } from "@comforge/cli";
 import { GitHubAdapterError, readSpecificationIssue, } from "@comforge/github";
+import { artifactContent, attachArtifacts, listArtifacts, } from "./artifactTools.js";
 import { CAPABILITIES_SCHEMA, DETAIL_PROFILES, KNOWLEDGE_TOOLS, LIMITS, TOOLS, } from "./contracts.js";
 import { withGrantFile } from "./grants.js";
 import { checkSnapshot, repositoryOf, trustedConfig, } from "./host.js";
@@ -27,7 +28,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.9.7";
+export const SERVER_VERSION = "0.10.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -97,6 +98,8 @@ export const REMOTE_READ_TOOLS = [
     "comforge_comments",
     "comforge_reviews",
     "comforge_artifact",
+    "comforge_artifacts",
+    "comforge_artifact_content",
 ];
 /**
  * The governed publications a checkout-free repository serves when its host supplies governance
@@ -107,12 +110,93 @@ export const REMOTE_GOVERNANCE_TOOLS = [
     "comforge_publish_specification",
     "comforge_publish_review",
     "comforge_publish_comment",
+    "comforge_artifacts_attach",
 ];
 const GOVERNANCE_COMMAND = {
     comforge_publish_specification: "publish-specification",
     comforge_publish_review: "publish-review",
     comforge_publish_comment: "publish-comment",
+    comforge_artifacts_attach: "publish-artifacts",
 };
+/**
+ * Credentials and policy for the artifact tools. Reads use the repository's read credential.
+ * A write needs the trusted configuration's `artifacts:write` capability and operator-mode
+ * authorization; checkout-free, it also needs the host's governance for `publish-artifacts`
+ * (its own write credential, identity and decision); with a checkout, images upload natively
+ * through the GitHub CLI.
+ */
+async function artifactAccess(c, write) {
+    const { config } = await evidence(c);
+    const repository = `${config.repository.owner}/${config.repository.name}`;
+    if (write) {
+        if (!config.security.capabilities.includes("artifacts:write"))
+            throw new ToolRefusal("policy-denied", "artifact writes need the artifacts:write capability in the trusted configuration");
+        const mode = config.security.authorization?.mode;
+        if (!mode)
+            throw new ToolRefusal("authorization-required", "the trusted configuration sets no security.authorization");
+        if (mode !== "operator")
+            throw new ToolRefusal("authorization-required", "artifact writes are authorized in operator mode; owner-grant scopes for artifacts are not defined");
+    }
+    if (c.remote) {
+        const binding = c.remote;
+        const host = c.remoteHost;
+        const common = {
+            config,
+            repository,
+            remote: true,
+            ...(host.fetchImpl ? { fetchImpl: host.fetchImpl } : {}),
+            ...(host.artifactDownload ? { download: host.artifactDownload.bind(host) } : {}),
+        };
+        if (!write) {
+            const token = host.credentials(binding, c.principal);
+            if (!token)
+                throw new ToolRefusal("credential-missing", "the server has no GitHub credential for this repository");
+            c.secrets.push(token);
+            return { ...common, token };
+        }
+        const governance = host.governance?.(binding, c.principal);
+        if (!governance)
+            throw new ToolRefusal("checkout-required", `comforge_artifacts_attach needs host governance; ${binding.id} is served for reads only`, 1, {
+                repository: binding.id,
+            });
+        if (governance.commands !== undefined && !governance.commands.includes("publish-artifacts"))
+            throw new ToolRefusal("operation-not-served", `publish-artifacts is not served for ${binding.id}`, 1, { repository: binding.id });
+        const token = governance.credentials("publish-artifacts");
+        if (!token)
+            throw new ToolRefusal("credential-missing", "the server has no write credential for publish-artifacts");
+        c.secrets.push(token);
+        const identity = governance.identity?.("publish-artifacts");
+        return {
+            ...common,
+            token,
+            authorize: governance.authorize.bind(governance),
+            ...(identity ? { identity } : {}),
+        };
+    }
+    const token = readToken(c, config);
+    const rt = c.rt;
+    return {
+        config,
+        repository,
+        token,
+        remote: false,
+        ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
+        runGh: async (cmd, args) => {
+            const r = rt.run(cmd, args, {
+                cwd: rt.cwd,
+                env: { ...rt.env, GH_TOKEN: token },
+                timeoutMs: 300_000,
+            });
+            return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+        },
+    };
+}
+const artifactDeps = (c, repository) => ({
+    access: (write) => artifactAccess(c, write),
+    principal: c.principal,
+    detail: detailFor(c.principal),
+    bindingId: repository,
+});
 const DEFAULT_CONFIG_MAX_AGE_MS = 10 * 60_000;
 /**
  * Evidence for a checkout-free repository. The host's snapshot is checked (revision, age, pin,
@@ -814,6 +898,9 @@ export const HANDLERS = {
         });
         return settle(r, (v) => success("comforge_publish_comment", `discussion on #${String(input.issue)}: ${String(v.action)}`, bound(v)));
     },
+    comforge_artifacts: (c, input) => listArtifacts(artifactDeps(c, input.repository), input),
+    comforge_artifact_content: (c, input) => artifactContent(artifactDeps(c, input.repository), input),
+    comforge_artifacts_attach: (c, input) => attachArtifacts(artifactDeps(c, input.repository), input),
     comforge_knowledge_search: (c, input) => knowledgeSearch(c, input),
     comforge_knowledge_get: (c, input) => knowledgeGet(c, input),
     comforge_knowledge_status: (c) => knowledgeStatus(c),

@@ -126,7 +126,7 @@ export interface TrustedConfigSnapshot {
  * against GitHub (the same bytes at that revision), its pin, its age and its repository.
  */
 /** A governance write a checkout-free host is asked to approve (0.4.0). */
-export type RemoteGovernanceCommand = "publish-specification" | "publish-review" | "publish-comment";
+export type RemoteGovernanceCommand = "publish-specification" | "publish-review" | "publish-comment" | "publish-artifacts";
 /**
  * Checkout-free governed publication for one repository (0.4.0): the host's write credential,
  * durable write ledger and authorization policy. Present only where the host opts in; without it
@@ -171,6 +171,20 @@ export interface RemoteHost {
     governance?(binding: RemoteRepositoryBinding, principal: Principal): RemoteGovernanceHost | undefined;
     /** Oldest snapshot accepted; default 10 minutes. */
     configMaxAgeMs?: number;
+    /**
+     * 0.10.0: stores verified artifact bytes the host serves as an expiring, authorized download
+     * and returns its link (for files a client cannot take as image or text content). Optional: a
+     * host without it answers with how to retrieve the file instead.
+     */
+    artifactDownload?(file: {
+        repository: string;
+        filename: string;
+        mime: string;
+        bytes: Uint8Array;
+    }): Promise<{
+        url: string;
+        expiresAt: string;
+    }>;
     fetchImpl?: typeof fetch;
     now?(): number;
 }

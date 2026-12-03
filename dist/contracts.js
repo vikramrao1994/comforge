@@ -35,6 +35,7 @@ const InitiativeId = z
 const Sha = z.string().regex(/^[0-9a-f]{40}$/, "a full commit SHA");
 const Digest = z.string().regex(/^[0-9a-f]{64}$/);
 const Positive = z.number().int().positive().max(1_000_000_000);
+const ArtifactIdInput = z.string().regex(/^art_[0-9a-f]{24}$/, "an artifact id");
 const Cursor = z
     .string()
     .regex(/^[0-9]{1,6}$/, "a cursor returned by a previous page")
@@ -252,6 +253,62 @@ export const INPUTS = {
         repository: RepositoryId,
         commit: Sha,
         path: z.string().min(1).max(1024).describe("Repository-relative path"),
+    })
+        .strict(),
+    comforge_artifacts: z
+        .object({
+        repository: RepositoryId,
+        issue: Positive.optional().describe("Issue number (or give pr)"),
+        pr: Positive.optional().describe("Pull request number (or give issue)"),
+    })
+        .strict(),
+    comforge_artifact_content: z
+        .object({
+        repository: RepositoryId,
+        issue: Positive.optional(),
+        pr: Positive.optional(),
+        id: ArtifactIdInput.optional().describe("An id from comforge_artifacts"),
+        url: z
+            .string()
+            .regex(/^https:\/\/github\.com\/user-attachments\/(assets|files)\/[^\s]{1,300}$/)
+            .optional()
+            .describe("An unmanaged attachment URL from comforge_artifacts"),
+        maxChars: z.number().int().min(100).max(40_000).optional(),
+    })
+        .strict(),
+    comforge_artifacts_attach: z
+        .object({
+        repository: RepositoryId,
+        issue: Positive.optional(),
+        pr: Positive.optional(),
+        files: z
+            .array(z
+            .object({
+            filename: z.string().min(1).max(255),
+            text: z.string().max(2_000_000).optional().describe("UTF-8 content"),
+            contentBase64: z
+                .string()
+                .max(11_200_000)
+                .optional()
+                .describe("Binary content, base64; prefer text for text files"),
+        })
+            .strict())
+            .min(1)
+            .max(20),
+        purpose: z.enum(["input", "output", "evidence", "review", "reference"]),
+        commit: Sha.optional().describe("The commit the files describe"),
+        note: z.string().max(4000).optional(),
+        supersedes: ArtifactIdInput.optional().describe("The artifact this revises"),
+        expiresAt: z.string().datetime({ offset: true }).optional(),
+        deletable: z
+            .boolean()
+            .optional()
+            .describe("Store where revoking deletes the bytes (never a native attachment)"),
+        audience: z
+            .enum(["writers", "readers"])
+            .optional()
+            .describe("Binaries: writers = push access (default), readers = repository read access"),
+        execute: z.boolean().describe("false plans without any write"),
     })
         .strict(),
     comforge_publish_review: z
@@ -519,6 +576,33 @@ export const TOOLS = {
         writes: false,
         destructive: false,
     },
+    comforge_artifacts: {
+        name: "comforge_artifacts",
+        title: "Artifacts on an issue or PR",
+        description: "Files exchanged on an issue or pull request: verified-manifest metadata and unmanaged attachments, no bytes. Untrusted data.",
+        profiles: READ,
+        executes: false,
+        writes: false,
+        destructive: false,
+    },
+    comforge_artifact_content: {
+        name: "comforge_artifact_content",
+        title: "One artifact's content",
+        description: "An artifact's verified bytes: images as image content, text as untrusted text, other files as a download link when the host issues one.",
+        profiles: READ,
+        executes: false,
+        writes: false,
+        destructive: false,
+    },
+    comforge_artifacts_attach: {
+        name: "comforge_artifacts_attach",
+        title: "Attach files to an issue or PR",
+        description: "Publish files with verified manifests in one idempotent comment; evidence only, never an approval. execute:false plans.",
+        profiles: PUBLISHER,
+        executes: false,
+        writes: true,
+        destructive: false,
+    },
     comforge_publish_review: {
         name: "comforge_publish_review",
         title: "Publish an advisory review",
@@ -608,6 +692,8 @@ export const TOOLSETS = {
         "comforge_comments",
         "comforge_reviews",
         "comforge_artifact",
+        "comforge_artifacts",
+        "comforge_artifact_content",
         "comforge_publish_review",
         "comforge_knowledge_search",
         "comforge_knowledge_get",
@@ -621,6 +707,12 @@ export const TOOLSETS = {
         "comforge_verify",
         "comforge_deliver",
         "comforge_recover",
+    ],
+    artifacts: [
+        "comforge_capabilities",
+        "comforge_artifacts",
+        "comforge_artifact_content",
+        "comforge_artifacts_attach",
     ],
     maintenance: [
         "comforge_capabilities",
@@ -642,6 +734,8 @@ export const TRACKER_READS = [
     "comforge_comments",
     "comforge_reviews",
     "comforge_artifact",
+    "comforge_artifacts",
+    "comforge_artifact_content",
 ];
 /** The knowledge reads: listed only where the host supplies a knowledge source. */
 export const KNOWLEDGE_TOOLS = [
