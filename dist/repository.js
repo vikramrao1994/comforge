@@ -102,6 +102,74 @@ export function digestCatFileBatch(out, count) {
     }
     return at === out.length ? result : undefined;
 }
+const OID = /^[0-9a-f]{40}$/;
+const BLOB_CHUNK_BYTES = 64 * 1024 * 1024;
+export function defaultBlobReader(root) {
+    const run = (args, input, maxBuffer) => spawnSync("git", args, { cwd: root, input, maxBuffer });
+    return {
+        sizes(shas) {
+            if (shas.length === 0)
+                return [];
+            if (!shas.every((s) => OID.test(s)))
+                return undefined;
+            const r = spawnSync("git", ["cat-file", "--batch-check=%(objecttype) %(objectsize)"], {
+                cwd: root,
+                input: shas.map((s) => `${s}\n`).join(""),
+                encoding: "utf8",
+                maxBuffer: 64 * 1024 + shas.length * 128,
+            });
+            if (r.error || r.status !== 0)
+                return undefined;
+            return parseBatchCheck(r.stdout, shas.length)?.map((i) => (i ? i.size : null));
+        },
+        contents(shas) {
+            const out = new Map();
+            if (shas.length === 0)
+                return out;
+            if (!shas.every((s) => OID.test(s)))
+                return undefined;
+            const sizes = this.sizes(shas);
+            if (!sizes)
+                return undefined;
+            // Chunks bounded by the sizes Git reported; maxBuffer enforces the bound on what it writes.
+            let chunk = [];
+            let bytes = 0;
+            const flush = () => {
+                if (chunk.length === 0)
+                    return true;
+                const r = run(["cat-file", "--batch"], chunk.map((s) => `${s}\n`).join(""), bytes + chunk.length * 128 + 1024);
+                if (r.error || r.status !== 0 || !r.stdout)
+                    return false;
+                const buf = r.stdout;
+                let at = 0;
+                for (const sha of chunk) {
+                    const nl = buf.indexOf(10, at);
+                    if (nl === -1)
+                        return false;
+                    const header = buf.subarray(at, nl).toString("utf8").split(" ");
+                    const size = Number(header[2]);
+                    if (header[0] !== sha || header[1] !== "blob" || !Number.isSafeInteger(size))
+                        return false;
+                    out.set(sha, new Uint8Array(buf.subarray(nl + 1, nl + 1 + size)));
+                    at = nl + 1 + size + 1;
+                }
+                chunk = [];
+                bytes = 0;
+                return at === buf.length;
+            };
+            for (const [i, sha] of shas.entries()) {
+                const size = sizes[i];
+                if (size === null || size === undefined)
+                    continue;
+                if (bytes + size > BLOB_CHUNK_BYTES && !flush())
+                    return undefined;
+                chunk.push(sha);
+                bytes += size;
+            }
+            return flush() ? out : undefined;
+        },
+    };
+}
 export function defaultGitRunner(root) {
     return (args) => {
         const r = spawnSync("git", args, {
@@ -176,7 +244,8 @@ export function openRepository(root, options = {}) {
             const archive = new Set(walkOptions.archiveDirectories);
             const out = new Set();
             const visit = (relDir) => {
-                const dir = abs(relDir);
+                // The root itself is "" (not a valid relative path, so `abs` refuses it).
+                const dir = relDir === "" ? absRoot : abs(relDir);
                 if (!dir)
                     return;
                 let entries;

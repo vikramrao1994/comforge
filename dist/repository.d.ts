@@ -87,6 +87,18 @@ export declare function parseBatchCheck(out: string, count: number): (ObjectInfo
  * without copying contents. Truncated or malformed output is undefined, never a partial answer.
  */
 export declare function digestCatFileBatch(out: Uint8Array, count: number): (BlobDigest | null)[] | undefined;
+/**
+ * Blob contents by object id, for the security engine's commit and index snapshots: sizes from
+ * one `git cat-file --batch-check`, contents from `git cat-file --batch` in bounded chunks. One
+ * process per chunk instead of two per file.
+ */
+export interface BlobReader {
+    /** Object sizes; `null` for a missing object; undefined when Git failed. */
+    sizes(shas: readonly string[]): (number | null)[] | undefined;
+    /** Contents of each blob; undefined when Git failed or the output was malformed. */
+    contents(shas: readonly string[]): Map<string, Uint8Array> | undefined;
+}
+export declare function defaultBlobReader(root: string): BlobReader;
 export declare function defaultGitRunner(root: string): GitRunner;
 /** Parses `git diff --cached --name-status -M -z`. */
 export declare function parseStaged(stdout: string): StagedChange[];

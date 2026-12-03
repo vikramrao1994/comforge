@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- A security engine (runSecurity): agent permissions, MCP endpoints, workflow checks, package scripts, secrets and protected paths, judged by the trusted base's policy and baseline; optional gitleaks, zizmor and osv-scanner adapters and SARIF import. Adds the yaml dependency.
+- Fix: a rule whose glob starts at the repository root ("**/…") walked no files and so could never fail; it now sees the whole tree. Hygiene policies with such globs may report findings they silently missed.
+
 ## 0.2.1
 
 - Documentation only: a plain-language README for npm, with current links and facts. No code or API change.

@@ -12,3 +12,4 @@ export type { HygieneRunOptions, PlanClassification, PlanEntry } from "./hygiene
 export { classifyForPlan, runHygiene } from "./hygiene.ts";
 export * from "./policy.ts";
 export * from "./repository.ts";
+export * from "./security/index.ts";

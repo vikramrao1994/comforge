@@ -8,7 +8,7 @@
 import { compareStrings } from "./paths.ts";
 
 /** This package's version; the release version step rewrites it. */
-export const VALIDATION_VERSION = "0.2.1";
+export const VALIDATION_VERSION = "0.3.0";
 
 export const REPORT_SCHEMA = "comforge-validation-report/v1";
 

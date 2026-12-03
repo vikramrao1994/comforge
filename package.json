@@ -1,6 +1,6 @@
 {
   "name": "@comforge/validation",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Language-independent repository hygiene and architecture policy engines: declarative schema-validated policies, a normalized dependency graph, optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers, structured deterministic findings, and explicit incomplete results when facts are missing. Read-only: it never deletes, moves or fixes a file.",
   "license": "Apache-2.0",
@@ -28,9 +28,14 @@
       "types": "./dist/policy.d.ts",
       "default": "./dist/policy.js"
     },
+    "./security": {
+      "types": "./dist/security/index.d.ts",
+      "default": "./dist/security/index.js"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "yaml": "^2.9.1",
     "zod": "^4.6.6"
   },
   "peerDependencies": {
