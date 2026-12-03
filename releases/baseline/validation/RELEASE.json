@@ -1,33 +1,33 @@
 {
   "schema": "comforge-release/v1",
   "package": "@comforge/validation",
-  "version": "0.2.0",
-  "tag": "validation/v0.2.0",
+  "version": "0.2.1",
+  "tag": "validation/v0.2.1",
   "source": {
-    "commit": "1637d70cb61fc5f94f8f1592105bccd9748c36e5",
-    "packageTree": "173149985d3a32d0bc671d62ae036d3c3a4f5ccc",
-    "exampleTree": "2358b0a7fcc8df534a1abd2b15181316f4758384"
+    "commit": "119e44dd5599d710bdccd5523be1c8350f9b90c4",
+    "packageTree": "e7bb256b863c21bade211ad879410fe30ef94103",
+    "exampleTree": "8db4df4f10c8537bd7cb6f47c7a65c8129680dcd"
   },
   "toolchain": {
     "typescript": "7.0.2"
   },
   "tarball": {
-    "file": "comforge-validation-0.2.0.tgz",
-    "sha256": "0abf28939f11edf554c37d536732f680f8c10c5eaff321c5599b5dea68e73000",
-    "integrity": "sha512-o+CKBnc0DOYuxkjQq/1B1nR8YaYZVO6hhDoilTng8EEjiz8713g1n7XbCuGRSnVXCpXMVUqH905/c7gRUoYyiw=="
+    "file": "comforge-validation-0.2.1.tgz",
+    "sha256": "988354bc411ebeb4a3a7b9b3dbc340ef036ccafe69c3067a73e14af1ca785148",
+    "integrity": "sha512-8RWbSoKwO/ciTnPipHHOPZEORNn90wroRWwqkwdreBYA2H8dYpwzSFjqYRhR+fq00mZNUi2jylbl7A5GqXKw2g=="
   },
   "files": {
     ".github/comforge/npm-release.mjs": "43e3948783dc92616663a56d8e7b10104f5ce4e65b62a7b84f6ab331925fcb92",
     ".github/workflows/npm-publish-validation.yml": "1035c70fdf9f5282eb614c76272cb3a13f9b12cc4f94ddb0696f4201016cd11b",
-    "CHANGELOG.md": "9438a93726a0cc4c90df2cf216ba3a017d8643654ac68ae7b41cffaa152b41d9",
+    "CHANGELOG.md": "0cde7a46d7e7c3ea5a201112dbc17d7f4ebb65e73a4a9d3886c374afd326a256",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "README.md": "e5b33403fd81224b0b3ad86728fe1fecda98fb55d2a5ac2c9fa5bd379e3650a1",
+    "README.md": "69ba1603d4b663b5a596b5c8ca04d23a50a8c79ff897d9275221f11adfebe083",
     "dist/analyzers.d.ts": "6e6f2e6aff5aeddd47b947e8d0d1426b4b082a57a990f66eba49edc551f1f343",
     "dist/analyzers.js": "10e07c06ba4eb5502ff0afb45eb36ce712e85622c4d11c45114f55fc7bd38a34",
     "dist/architecture.d.ts": "ac788bd6e768695fedb1f948f1c12bd2d3bb57c8a0dc8f94083e9a8dceffe2d2",
     "dist/architecture.js": "9b754353cf6459ac1270adb223d745e0bef30829e96d12b5c58ab291b4a078d8",
-    "dist/contracts.d.ts": "063aac3f4097128e79b7f6f6aba9e20a69b9daa795bb84d262293900acafbe5e",
-    "dist/contracts.js": "051eb35f0a74c0a277fda086e9ec3e04091fbd5e604119f538546b3eea9d49c0",
+    "dist/contracts.d.ts": "2e5b269802b8551ae07b1aefe9f7a000726607f962e1f3f3f00180a32d23f72c",
+    "dist/contracts.js": "2ca92b3c035c5f5bf4e6fd02d5ec6c6cfdd8307277aa6716dda0f1b608e87d8d",
     "dist/engine.d.ts": "3ec4fd1611ecf37765b161ef6f75ca4367c510aa68867cfe9d6831d33633f312",
     "dist/engine.js": "53d2cbdcb978d611234972de5059c8d86132e66b402c28a26b62c0b47e891dd4",
     "dist/evidenceManifest.d.ts": "b8a00586097972db60b23c4b657b868482fb764565a86fe0c95868f1b5611a29",
@@ -67,7 +67,7 @@
     "examples/validation-consumer/crates/geometry/src/geometry.rs": "2c1da1872bb5543859ad077216c169e4656a8bf4377712040d5faf9757f59cd8",
     "examples/validation-consumer/crates/geometry/src/math/mod.rs": "cc5a5fd285cf35a7ac5f011df0bf25319d0b34717ad4a561154de07aca6dd216",
     "examples/validation-consumer/crates/geometry/src/math/rect.rs": "824daaa42eb951d24522c5ce7c627885266a0a580e85beb687cac94f01c29dd7",
-    "examples/validation-consumer/package.json": "27d44828cf6d855a5ef0a5e65ec4fc8708d191d332037bc78801edf72c50b0a8",
+    "examples/validation-consumer/package.json": "5fba57b5e3302aa1595714093194881b2b8b78e133e749fff87f93287d4c8bba",
     "examples/validation-consumer/tsconfig.json": "4686397177c4996e23b1f6b3c480f03b3be4b1e000e2e16df28326ae319c4b27",
     "examples/validation-consumer/web/src/api/client.ts": "37897eabda810042d0b5f73ab621b65a9fca53341f23fc9db440fca00e26c627",
     "examples/validation-consumer/web/src/shell/main.ts": "8cc9a489193116d05ef4cb858550eb5e661aa65699f67e796bf2dd2f362f6818",
@@ -75,10 +75,10 @@
     "examples/validation-consumer/web/src/ui/types.ts": "f249f22bdbde64dea9bcbbf6248a502effc41272f0c466338f68f1ef7de97054",
     "examples/validation-consumer/web/src/ui/view.ts": "7d41a4289540cfc5d31353523bdb5d991f9d12664cddc6398fb9487c4196cc37",
     "llms.txt": "52149bfa2eb05ab2eeece76c11d1c859ab5732fc576e422237274c2b6138e123",
-    "package.json": "7fba4a782b0b31556544ff9d2accd648e7f72587b74810c8d93590c35bad6e3f",
+    "package.json": "681835056811359287a4eb594746d60050eb413090337d7e0f4e1f768b0d0f63",
     "src/analyzers.ts": "d2e094100169a8cf344416c2ed65ca016a0a3cdb90b3db3cb2b3349a77eb9863",
     "src/architecture.ts": "b0de8d8c60c4686fabad511ae960da5bdf9b63c9cf6b6cf583b62d4b416dffd7",
-    "src/contracts.ts": "8bc695f68cb1df270d77699b85f552f7c1ac321c50794c37b4d91a6c260797c4",
+    "src/contracts.ts": "839895f5cd0489c914586a554142f1640e1e4c56026da6263bfa0e5229554fbf",
     "src/engine.ts": "6e35d1507b97e05ff7041b68ef098a4ee5931f9b3232fac08c5b81e3bc2859d5",
     "src/evidenceManifest.ts": "2e9f6aa07f219441b65b64f8ce41e32a9f42b0828b1792d0c4d838b72dceac6b",
     "src/graph.ts": "3ea05ec7ab4c00c2cee4de6f895c3b861afcbf4bce46eb07a2dea6a9fdce0876",
