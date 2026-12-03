@@ -88,12 +88,12 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.9.7",
+      "version": "0.10.0",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.15.1",
+        "@comforge/cli": "0.16.0",
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
         "@comforge/ledger": "0.1.0",

@@ -539,7 +539,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runSecurity` | function | — |
 | `securityExitStatus` | function | — |
 
-## `@comforge/artifacts` 0.0.0
+## `@comforge/artifacts` 0.1.0
 
 ### `@comforge/artifacts`
 
@@ -582,7 +582,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/cli` 0.15.1
+## `@comforge/cli` 0.16.0
 
 ### `@comforge/cli`
 
@@ -722,7 +722,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ed25519Signer` | function | A signer over a PEM private key held in this process: for the owner's or controller's side. |
 | `keyIdFor` | function | — |
 
-## `@comforge/mcp` 0.9.7
+## `@comforge/mcp` 0.10.0
 
 ### `@comforge/mcp`
 
