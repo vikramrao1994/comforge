@@ -113,6 +113,13 @@ export interface AttachInput {
   supersedes?: string | null;
   /** Native first by default; `false` stores everything as release assets or local objects. */
   native?: boolean;
+  /**
+   * Store every file where deleting it deletes the bytes (never a native attachment, which no
+   * documented API deletes). Implied by `expiresAt`: an expiry must be enforceable.
+   */
+  deletable?: boolean;
+  /** Release assets: `writers` (draft release, push access; default) or `readers` (prerelease, read access). */
+  audience?: "writers" | "readers";
   execute: boolean;
 }
 
@@ -125,6 +132,10 @@ export interface PlannedFile {
   provider: ProviderId;
   presentation: "image" | "text" | "download";
   mismatch: boolean;
+  /** Who can read the bytes on GitHub (see `ArtifactManifest.access`). */
+  access: "repository" | "writers" | "local";
+  /** Whether revoking deletes the bytes, or only withdraws the reference. */
+  deletable: boolean;
 }
 
 export type AttachResult =
@@ -165,6 +176,15 @@ export interface Retrieved {
 /** A revocation is a whole comment of its own, its marker last: never a marker quoted inside other text. */
 const REVOKED_RE =
   /^Revoked artifact `(art_[0-9a-f]{24})` [^\n]*\n\n<!-- comforge-artifact-revoked v1 id=\1 -->\s*$/;
+
+function accessOf(
+  p: ProviderId,
+  audience: "writers" | "readers",
+): "repository" | "writers" | "local" {
+  if (p === "local") return "local";
+  if (p === "github-release-asset") return audience === "readers" ? "repository" : "writers";
+  return "repository";
+}
 
 export function createExchange(options: ExchangeOptions) {
   const policy = options.policy ?? DEFAULT_POLICY;
@@ -209,6 +229,9 @@ export function createExchange(options: ExchangeOptions) {
       avail.delete("github-attachment");
       avail.delete("github-issue-artifact");
     }
+    // An expiry or a deletion guarantee is honoured by routing, not promised afterwards: attachments
+    // cannot be deleted, so such files go where revocation deletes the bytes.
+    if (input.deletable || input.expiresAt != null) avail.delete("github-attachment");
     // Issue artifacts are documented for issues only.
     if (input.target.kind !== "issue") avail.delete("github-issue-artifact");
     if (!options.commenter.supportsAttachments) avail.delete("github-attachment");
@@ -237,6 +260,8 @@ export function createExchange(options: ExchangeOptions) {
         provider: p,
         presentation: presentation(c),
         mismatch: c.mismatch,
+        access: accessOf(p, input.audience ?? "writers"),
+        deletable: p !== "github-attachment",
       };
     });
     return {
@@ -344,6 +369,7 @@ export function createExchange(options: ExchangeOptions) {
           bytes: src.bytes,
           sha256: f.sha256,
           issue: input.target.number,
+          audience: input.audience ?? "writers",
         });
       }
       manifests.push({
@@ -360,7 +386,7 @@ export function createExchange(options: ExchangeOptions) {
         commit: input.commit ?? null,
         purpose: input.purpose,
         storage,
-        access: { visibility: "repository" },
+        access: { visibility: f.access },
         retention: { expiresAt: input.expiresAt ?? null },
         supersedes: input.supersedes ?? null,
       });
@@ -533,6 +559,7 @@ export function createExchange(options: ExchangeOptions) {
     const bytes = await provider(a.manifest.storage.provider).get(
       a.manifest.storage,
       Math.min(opts.maxBytes ?? policy.maxBytes, a.manifest.bytes),
+      { commentId: a.commentId },
     );
     const v = verifyBytes(a.manifest, bytes);
     if (!v.verified)
@@ -630,19 +657,24 @@ export function createExchange(options: ExchangeOptions) {
         `${id} was published by ${a.manifest.publisher}; only its publisher revokes it`,
       );
     if (!execute) return { id, action: "plan" as const, provider: a.manifest.storage.provider };
-    const storage = await provider(a.manifest.storage.provider).revoke(a.manifest.storage, {
+    const outcome = await provider(a.manifest.storage.provider).revoke(a.manifest.storage, {
       id,
       filename: a.manifest.filename,
       sha256: a.manifest.sha256,
       target,
     });
+    // Two different things: the reference is withdrawn (readers refuse it), and the bytes are
+    // deleted only where the storage allows it. A native attachment's bytes stay readable to
+    // anyone with repository read access who holds its URL.
+    const bytes =
+      outcome === "revoked" ? "deleted" : outcome === "already-gone" ? "already-gone" : "retained";
     if (!a.revoked)
       await options.commenter.comment(
         target,
-        `Revoked artifact \`${id}\` (${a.manifest.filename}): storage ${storage}.\n\n<!-- comforge-artifact-revoked v1 id=${id} -->`,
+        `Revoked artifact \`${id}\` (${a.manifest.filename}): reference withdrawn; bytes ${bytes}.\n\n<!-- comforge-artifact-revoked v1 id=${id} -->`,
         [],
       );
-    return { id, action: "revoked" as const, storage };
+    return { id, action: "revoked" as const, reference: "withdrawn" as const, bytes };
   }
 
   /** Revokes every trusted artifact on the thread whose retention has run out. */

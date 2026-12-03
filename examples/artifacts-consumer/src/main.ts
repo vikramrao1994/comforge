@@ -86,11 +86,11 @@ comments.push({ id: 99, author: "mallory", body: comments[0]?.body ?? "", create
 assert.ok((await ex.list(issue)).artifacts.every((a) => a.trusted));
 const elsewhere = await ex.list({ kind: "issue", number: 43 });
 assert.ok(elsewhere.artifacts.length > 0 && elsewhere.artifacts.every((a) => !a.trusted));
-await assert.rejects(ex.get({ kind: "issue", number: 43 }, oldId), /not a trusted publisher/);
+await assert.rejects(ex.get({ kind: "issue", number: 43 }, oldId), /not trusted here/);
 
 // 6. Revocation removes the stored bytes and records it on the thread.
 const csvId = first.manifests.find((m) => m.filename === "bench.csv")?.id as string;
-assert.equal((await ex.revoke(issue, csvId, true)).storage, "revoked");
+assert.equal((await ex.revoke(issue, csvId, true)).bytes, "deleted");
 await assert.rejects(ex.get(issue, csvId), /revoked/);
 
 // 7. Archives are inspected, never extracted.

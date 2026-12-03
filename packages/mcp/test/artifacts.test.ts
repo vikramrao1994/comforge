@@ -147,7 +147,9 @@ describe("artifact exchange over MCP", () => {
     // Everything the publication sets is in front of the host, not only the files.
     expect(Object.keys(w.requests[0]?.context ?? {}).sort()).toEqual(
       [
+        "audience",
         "commit",
+        "deletable",
         "expiresAt",
         "files",
         "note",

@@ -99,6 +99,8 @@ export interface ArtifactsOptions {
   expires?: string;
   supersedes?: string;
   native?: boolean;
+  deletable?: boolean;
+  audience?: string;
   dir?: string;
   output?: string;
   includeUnmanaged?: boolean;
@@ -146,6 +148,14 @@ function readInputs(
     else fail("usage", `${a} is not a file or directory`);
   }
   return out;
+}
+
+function audienceOf(v: string | undefined): "writers" | "readers" {
+  if (v === undefined || v === "writers" || v === "readers") return v ?? "writers";
+  return fail(
+    "usage",
+    "--audience is writers (push access, the default) or readers (repository read access)",
+  );
 }
 
 export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<CommandResult> {
@@ -218,7 +228,7 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
     // Native attachments go through the GitHub CLI, the documented upload interface.
     commenter: native ? gh : thread,
     providers: {
-      "github-attachment": A.createAttachmentProvider(http),
+      "github-attachment": A.createAttachmentProvider(http, { owner, name }),
       "github-issue-artifact": A.createIssueArtifactProvider(http, { owner, name }),
       "github-release-asset": A.createReleaseAssetProvider(http, { owner, name }),
     },
@@ -267,6 +277,8 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
           expiresAt: o.expires ?? null,
           supersedes: o.supersedes ?? null,
           native,
+          deletable: o.deletable === true,
+          audience: audienceOf(o.audience),
           execute: o.execute,
         });
         return { result: { repository, target, executed: o.execute, ...r } };

@@ -161,15 +161,17 @@ Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` 
 | `artifacts attach --note TEXT` | text a person reads above the table; it cannot carry a Comforge marker | — |
 | `artifacts attach --expires ISO-8601` | retention: after it, `get` and `pull` refuse the artifact and `prune` revokes it | — |
 | `artifacts attach --supersedes ID` | names the artifact this revises; `pull` then skips the earlier one | — |
-| `artifacts attach --no-native` | stores every file as a draft-release asset (revocable), never as an attachment or issue artifact | — |
+| `artifacts attach --no-native` | stores every file as a release asset (deletable), never as an attachment or issue artifact | — |
+| `artifacts attach --deletable` | stores every file where revoking deletes the bytes (never a native attachment); implied by `--expires` | — |
+| `artifacts attach --audience writers\|readers` | release assets: `writers` (default) is the draft release, readable with push access only; `readers` is a published prerelease, readable by anyone with repository read access (created once, with its tag) | — |
 | `artifacts list --issue N` / `--pr N` | manifests (trusted, superseded, expired, revoked) and unmanaged attachments a person uploaded; nothing is downloaded | nothing |
 | `artifacts pull --issue N [ID...] --dir DIR` | writes verified files as `<id>-<name>`, never overwriting; without ids, every current trusted artifact | files in `DIR` |
 | `artifacts pull --include-unmanaged` | also downloads attachments without a manifest (their SHA-256 is reported, not verified) | files in `DIR` |
 | `artifacts get --issue N ID --output FILE` | one artifact, verified; `--output` writes it | the file, with `--output` |
 | `artifacts verify --issue N ID` | downloads and checks size and SHA-256 against the manifest; refused (exit 1) on a mismatch | nothing |
-| `artifacts revoke --issue N ID --execute` | deletes the stored bytes where GitHub allows it (assets, issue artifacts; never attachments) and records the revocation | deletion and a comment, with `--execute` |
+| `artifacts revoke --issue N ID --execute` | withdraws the reference and deletes the stored bytes where GitHub allows it (assets, issue artifacts); a native attachment's bytes are retained. Reports `reference` and `bytes` separately. Only the publisher revokes | deletion and a comment, with `--execute` |
 | `artifacts prune --issue N --execute` | revokes every trusted artifact whose retention has run out | as `revoke` |
-| `artifacts inspect FILE` | local: classification, SHA-256 and, for an archive, its listing with traversal, link and bomb findings, without extracting | nothing |
+| `artifacts inspect FILE` | local: classification, SHA-256 and, for an archive, a preliminary metadata inspection (never inflated; `extractionSafe: false`, `coverage`, `limitations`) with traversal, link, special-entry, header and size findings | nothing |
 
 ## Security policy
 

@@ -75,6 +75,8 @@ export const StorageRefSchema = z.discriminatedUnion("provider", [
       provider: z.literal("github-release-asset"),
       releaseId: Positive,
       assetId: Positive,
+      /** `writers`: the draft release (push access); `readers`: the published prerelease. */
+      audience: z.enum(["writers", "readers"]).default("writers"),
       name: z.string().min(1).max(255),
     })
     .strict(),
@@ -97,7 +99,12 @@ export const ManifestSchema = z
     commit: Sha40.nullable(),
     purpose: z.enum(PURPOSES),
     storage: StorageRefSchema,
-    access: z.object({ visibility: z.literal("repository") }).strict(),
+    /**
+     * Who can read the stored bytes on GitHub: `repository` (anyone with read access: attachments,
+     * issue artifacts, assets of the readers' prerelease), `writers` (push access only: assets of
+     * the draft release), `local` (the local store). Set from the storage, never from a request.
+     */
+    access: z.object({ visibility: z.enum(["repository", "writers", "local"]) }).strict(),
     retention: z.object({ expiresAt: Iso.nullable() }).strict(),
     supersedes: ArtifactId.nullable(),
   })

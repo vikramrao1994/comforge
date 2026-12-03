@@ -569,7 +569,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createGitHubThread` | function | — |
 | `createIssueArtifactProvider` | function | Markdown and HTML documents as GitHub issue artifacts (public preview, REST `/issues/{n}/artifacts`). |
 | `createLocalProvider` | function | A content-addressed directory for local workflows and tests: no network, no account. |
-| `createReleaseAssetProvider` | function | Arbitrary binaries as assets of one draft release. |
+| `createReleaseAssetProvider` | function | Arbitrary binaries as release assets, in one of two Comforge releases: - `writers` (default): a **draft** release. |
 | `discoverUnmanaged` | function | Human-uploaded attachments in a body, outside Comforge comments: discovered so an agent sees a mockup a person dropped into an issue, with no manifest (size … |
 | `extensionOf` | function | — |
 | `inspectArchive` | function | Inspect an archive's directory. |

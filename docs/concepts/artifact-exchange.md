@@ -23,11 +23,18 @@ flowchart LR
 Native GitHub storage first, wherever GitHub's documented interface carries the format
 byte-exact; a draft-release asset for everything else.
 
-| File | Storage | Shown to a person | Revocable |
+| File | Storage | Who can read the bytes | Revoking |
 |---|---|---|---|
-| PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB | attachment of the comment (GitHub CLI `--attach`, gh 2.99.0+) | inline | no |
-| Markdown, HTML on an issue | issue artifact (public preview), one per artifact | on the issue | yes |
-| anything else, and every non-image file on a pull request | asset of the draft release `comforge-artifacts` | a table row | yes |
+| PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB, no expiry, no `--deletable` | attachment of the comment (GitHub CLI `--attach`, gh 2.99.0+), shown inline | repository readers | withdraws the reference; the bytes stay |
+| Markdown, HTML on an issue | issue artifact (public preview), one per artifact | repository readers | deletes the bytes |
+| anything else (`--audience writers`, default) | asset of the draft release `comforge-artifacts` | push access only | deletes the bytes |
+| anything else, `--audience readers` | asset of the prerelease `comforge-artifacts-readers` | repository readers | deletes the bytes |
+
+**Reference revocation and deletion are different things.** Revoking always withdraws the
+reference: readers refuse the artifact. It deletes the bytes only where GitHub can delete them,
+and says which (`bytes: "deleted" | "retained" | "already-gone"`). An expiry or `--deletable`
+therefore routes images away from native attachments, so the guarantee is chosen before
+publishing, not hoped for afterwards.
 
 These choices follow experiments on a private repository (December 2026), not documentation
 alone:
@@ -35,8 +42,20 @@ alone:
 - **Attachments.** The upload endpoint behind `gh --attach` accepts images and videos only. It
   refused PDF, CSV, ZIP and generic binary with `content_type is not included in the list`. The
   endpoint itself is not documented, so the package calls the GitHub CLI, which is.
-- **Reading attachments back.** A token with repository access downloads an attachment
-  byte-exact through a signed redirect. Without the token the read is refused (404).
+- **Reading attachments back.** A user token with repository access downloads an attachment
+  byte-exact through a signed redirect. GitHub App installation tokens are refused on the
+  attachment URL whatever their permissions (404). The comment's documented `full+json`
+  rendering carries a short-lived signed image URL that every reader of the comment can fetch,
+  so the package falls back to it (videos are not rendered that way). Without a token the read
+  is refused (404).
+- **Read access by store.** Measured with `contents: read` and `contents: write` installation
+  tokens:
+  - a draft release and its assets are invisible to `contents: read` (403);
+  - a published prerelease's assets, issue artifacts and comments are readable with
+    `contents: read`.
+
+  Hence `--audience`: nothing is broadened to make a download work. A reader without push
+  access who needs a `writers` asset is refused with that reason.
 - **Issue artifacts.** Bodies round-trip byte-exact, including CRLF, trailing spaces and emoji.
   Every version is returned with its body. GitHub documents issue artifacts for issues only, so
   the package does not use them on pull requests.
@@ -101,8 +120,15 @@ for each image. Images come back as image content, so the reviewer looks at the 
 themselves, not a description of them.
 
 **Arbitrary files.** CSV, JSON, XLSX, PDF, ZIP, traces: the same command. Non-media files become
-release assets. Before extracting an archive you pulled, run
-`comforge artifacts inspect FILE`.
+release assets; add `--audience readers` when reviewers or tokens without push access must read
+them.
+
+**Archives.** `comforge artifacts inspect FILE` is a preliminary metadata inspection, not an
+extraction guarantee (`extractionSafe` is always false). It reads a ZIP's central directory and
+local headers, or a plain TAR's headers, never inflating anything. For a gzip it reads only the
+trailer (`coverage: "trailer-only"`): the compressed contents, including a .tar.gz's members,
+are not seen. Refuse anything with findings. Even with none, extract only into a fresh directory
+with links refused and a byte budget, then inspect a decompressed archive again.
 
 **Review and revision.** The reviewer publishes an annotated revision that supersedes the
 earlier mockup:
@@ -114,10 +140,11 @@ comforge artifacts attach --pr 43 login-mockup-v2.png --purpose review --superse
 `pull` then skips the superseded file. The agent publishes new evidence for its new head with
 `--commit HEAD`.
 
-**Private exchange and removal.** Everything is as private as the repository. Assets and issue
-artifacts can be revoked (`artifacts revoke … --execute`) and expire with `--expires`, which
-`artifacts prune --execute` enforces. Attachments cannot be deleted through any documented API.
-Use `--no-native` for anything that may need removing.
+**Private exchange and removal.** Nothing is readable beyond the repository's own readers, and
+draft-release assets are readable only with push access. Publish anything that may need removing
+with `--expires` or `--deletable`. `artifacts revoke … --execute` and `artifacts prune --execute`
+then delete its bytes. Attachments cannot be deleted through any documented API, so revoking one
+only withdraws the reference.
 
 ## Limitations
 
@@ -132,3 +159,8 @@ Use `--no-native` for anything that may need removing.
   Conversation comments and the description are.
 - **Owner-grant repositories.** Writes are refused there until a grant scope for artifacts is
   defined.
+- **Installation tokens.** They cannot read `GET /user`, so a host using one names its login
+  (`identity`). They read native videos only through a user token, because GitHub renders no
+  signed copy of a video.
+- **Codex.** Untested: the Codex CLI available when this was built could not run its account's
+  models.

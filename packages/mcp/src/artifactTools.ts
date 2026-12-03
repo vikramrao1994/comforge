@@ -127,7 +127,7 @@ async function exchangeFor(A: typeof Artifacts, a: ArtifactAccess) {
     thread,
     commenter: a.runGh ? A.createGhCommenter(a.runGh, a.repository) : thread,
     providers: {
-      "github-attachment": A.createAttachmentProvider(http),
+      "github-attachment": A.createAttachmentProvider(http, { owner, name }),
       "github-issue-artifact": A.createIssueArtifactProvider(http, { owner, name }),
       "github-release-asset": A.createReleaseAssetProvider(http, { owner, name }),
     },
@@ -319,6 +319,8 @@ export async function attachArtifacts(
     commit?: string;
     note?: string;
     supersedes?: string;
+    deletable?: boolean;
+    audience?: "writers" | "readers";
     expiresAt?: string;
     execute: boolean;
   },
@@ -357,6 +359,8 @@ export async function attachArtifacts(
     note: input.note,
     supersedes: input.supersedes ?? null,
     expiresAt: input.expiresAt ?? null,
+    deletable: input.deletable === true,
+    audience: input.audience ?? "writers",
   };
   const plan = await ex.attach({ ...attachInput, execute: false }).catch((e) => refusal(A, e));
   if (!input.execute || plan.action !== "plan")
@@ -383,6 +387,8 @@ export async function attachArtifacts(
         note: input.note ?? null,
         supersedes: input.supersedes ?? null,
         expiresAt: input.expiresAt ?? null,
+        deletable: input.deletable === true,
+        audience: input.audience ?? "writers",
         commit: input.commit ?? null,
       },
     });

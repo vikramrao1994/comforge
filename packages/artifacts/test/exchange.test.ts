@@ -189,7 +189,7 @@ describe("association, commit binding and metadata", () => {
       files: [{ filename: "after.png", bytes: png() }],
       purpose: "evidence",
       commit,
-      expiresAt: "2099-01-01T00:00:00.000Z",
+
       execute: true,
     });
     if (r.action === "plan") throw new Error("expected execution");
@@ -201,7 +201,8 @@ describe("association, commit binding and metadata", () => {
     expect(m?.repository).toBe("acme/app");
     expect(m?.publisher).toBe("bot");
     expect(m?.purpose).toBe("evidence");
-    expect(m?.retention.expiresAt).toBe("2099-01-01T00:00:00.000Z");
+    expect(m?.retention.expiresAt).toBeNull();
+    expect(m?.access.visibility).toBe("repository");
     expect(m?.storage.provider).toBe("github-attachment");
     expect(m?.storage.provider === "github-attachment" && m.storage.url).toMatch(
       /^https:\/\/github\.com\/user-attachments\/assets\//,
@@ -403,7 +404,7 @@ describe("revisions, expiry and revocation", () => {
     });
     if (a.action === "plan" || b.action === "plan") throw new Error("x");
     expect(r.issues.get(42)?.artifacts.length).toBe(2);
-    expect((await ex.revoke(issue42, a.manifests[0]?.id as string, true)).storage).toBe("revoked");
+    expect((await ex.revoke(issue42, a.manifests[0]?.id as string, true)).bytes).toBe("deleted");
     expect(
       new TextDecoder().decode((await ex.get(issue42, b.manifests[0]?.id as string)).bytes),
     ).toBe("v2\n");
@@ -426,7 +427,7 @@ describe("revisions, expiry and revocation", () => {
     now = new Date("2030-01-03T00:00:00Z");
     await expect(ex.get(issue42, id)).rejects.toMatchObject({ code: "expired" });
     const pruned = await ex.prune(issue42, true);
-    expect(pruned.map((p) => p.storage)).toEqual(["revoked"]);
+    expect(pruned.map((p) => "bytes" in p && p.bytes)).toEqual(["deleted"]);
     await expect(ex.get(issue42, id)).rejects.toMatchObject({ code: "revoked" });
   });
 
@@ -444,9 +445,9 @@ describe("revisions, expiry and revocation", () => {
     });
     if (res.action === "plan") throw new Error("x");
     const [img, bin] = res.manifests;
-    expect((await ex.revoke(issue42, bin?.id as string, true)).storage).toBe("revoked");
+    expect((await ex.revoke(issue42, bin?.id as string, true)).bytes).toBe("deleted");
     expect(r.release?.assets.length).toBe(0);
-    expect((await ex.revoke(issue42, img?.id as string, true)).storage).toBe("unsupported");
+    expect((await ex.revoke(issue42, img?.id as string, true)).bytes).toBe("retained");
     await expect(ex.get(issue42, img?.id as string)).rejects.toMatchObject({ code: "revoked" });
   });
 });

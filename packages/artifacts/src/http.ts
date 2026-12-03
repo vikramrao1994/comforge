@@ -126,6 +126,8 @@ export interface GitHubHttp {
     path: string,
     body?: unknown,
     apiVersion?: string,
+    /** Default `application/vnd.github+json`; `application/vnd.github.full+json` adds `body_html`. */
+    accept?: string,
   ): Promise<unknown>;
   upload(path: string, bytes: Uint8Array, contentType: string): Promise<unknown>;
   download(url: string, maxBytes: number, accept?: string): Promise<Downloaded>;
@@ -164,7 +166,15 @@ export function createGitHubHttp(options: HttpOptions): GitHubHttp {
     }
   }
   return {
-    async json(method, path, body, apiVersion = "2022-11-28") {
+    async json(
+      method,
+      path,
+      body,
+      apiVersion = "2022-11-28",
+      accept = "application/vnd.github+json",
+    ) {
+      if (!/^application\/vnd\.github(\.full)?\+json$/.test(accept))
+        throw new ArtifactError("invalid-input", "unsupported media type");
       const pathname = path.split("?")[0] as string;
       if (pathname.split("/").some((seg) => seg === "." || seg === ".." || /%2e/i.test(seg)))
         throw new ArtifactError("invalid-input", "a dot segment in an API path");
@@ -178,7 +188,7 @@ export function createGitHubHttp(options: HttpOptions): GitHubHttp {
           method,
           headers: {
             authorization: `Bearer ${await token()}`,
-            accept: "application/vnd.github+json",
+            accept,
             "x-github-api-version": apiVersion,
             "user-agent": ua,
             ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -249,11 +259,21 @@ export function createGitHubHttp(options: HttpOptions): GitHubHttp {
           /^\/user-attachments\/(assets\/[0-9a-f-]{36}|files\/[0-9]{1,20}\/[^/]{1,255})$/.test(
             url.pathname,
           ));
-      if (!first || url.username || url.password || url.port)
+      // A signed URL GitHub rendered for this credential (an image in `body_html`) is fetched as
+      // it is: it authorizes itself, so it never carries the token either.
+      const signed =
+        url.protocol === "https:" &&
+        url.hostname === "private-user-images.githubusercontent.com" &&
+        url.searchParams.has("jwt");
+      if ((!first && !signed) || url.username || url.password || url.port)
         throw new ArtifactError("unapproved-host", `refused to fetch ${url.host}`);
       let res = await send(
         url,
-        { headers: { authorization: `Bearer ${await token()}`, accept, "user-agent": ua } },
+        {
+          headers: signed
+            ? { "user-agent": ua }
+            : { authorization: `Bearer ${await token()}`, accept, "user-agent": ua },
+        },
         false,
       );
       for (let hop = 0; res.status >= 300 && res.status < 400; hop++) {

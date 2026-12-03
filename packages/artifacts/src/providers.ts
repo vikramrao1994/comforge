@@ -9,6 +9,8 @@ import type { Classification } from "./policy.ts";
  * (the repository's own permissions do, for every GitHub provider) and never interprets them.
  */
 export interface StoreInput {
+  /** Release assets only: who may read them (default `writers`). */
+  audience?: ReleaseAudience;
   id: string;
   filename: string;
   mime: string;
@@ -32,7 +34,12 @@ export interface Provider {
   readonly id: ProviderId;
   /** Stores bytes and returns where they are; storing the same bytes again returns the same place. */
   put?(input: StoreInput): Promise<StorageRef>;
-  get(ref: StorageRef, maxBytes: number): Promise<Uint8Array>;
+  /** `commentId`: the comment that references the artifact (attachments read through it). */
+  get(
+    ref: StorageRef,
+    maxBytes: number,
+    context?: { commentId: number | null },
+  ): Promise<Uint8Array>;
   /** Removes the stored bytes. `unsupported` when the provider has no documented delete. */
   revoke(ref: StorageRef, owner: RevokeOwner): Promise<"revoked" | "already-gone" | "unsupported">;
 }
@@ -151,19 +158,32 @@ export function assetName(id: string, filename: string): string {
   return `${id}__${safe || "file"}`;
 }
 
+/** Who may read a release-asset artifact on GitHub. */
+export type ReleaseAudience = "writers" | "readers";
+
 /**
- * Arbitrary binaries as assets of one draft release. A draft release is visible only to people
- * who can push to the repository, so the bytes are as private as the repository (narrower for
- * readers without push access, who cannot read them). Assets are deletable: revocation is real.
+ * Arbitrary binaries as release assets, in one of two Comforge releases:
+ * - `writers` (default): a **draft** release. GitHub shows drafts and their assets only to people
+ *   and tokens with push access (`contents: write`); a read-only collaborator or read-only token is
+ *   refused (measured: 403 on the asset). Narrowest; creates no tag and fires no event.
+ * - `readers`: a **published prerelease** (`make_latest: false`). Readable by anyone who can read
+ *   the repository, with `contents: read`. Creating it once creates its tag and fires GitHub's
+ *   `release` events for repositories that listen to them.
+ * Assets in both are deletable, so revocation deletes the bytes.
  */
 export function createReleaseAssetProvider(
   http: GitHubHttp,
   repo: Repo,
-  tag = "comforge-artifacts",
+  tags: { writers?: string; readers?: string } = {},
 ): Provider {
-  let releaseId: number | null = null;
-  async function drafts(): Promise<number[]> {
+  const tagOf = (a: ReleaseAudience) =>
+    a === "writers"
+      ? (tags.writers ?? "comforge-artifacts")
+      : (tags.readers ?? "comforge-artifacts-readers");
+  const releaseIds: Partial<Record<ReleaseAudience, number>> = {};
+  async function find(audience: ReleaseAudience): Promise<number[]> {
     const ids: number[] = [];
+    const tag = tagOf(audience);
     for (let page = 1; ; page++) {
       // A partial listing is never acted on: a revocation or publication could be past it.
       if (page > 10)
@@ -176,30 +196,59 @@ export function createReleaseAssetProvider(
         tag_name: string;
         draft: boolean;
       }[];
-      for (const r of list) if (r.tag_name === tag && r.draft) ids.push(r.id);
+      for (const r of list)
+        if (r.tag_name === tag && r.draft === (audience === "writers")) ids.push(r.id);
       if (list.length < 100) break;
     }
     return ids.sort((a, b) => a - b);
   }
-  async function release(): Promise<number> {
-    if (releaseId) return releaseId;
-    const existing = await drafts();
-    if (existing[0]) {
-      releaseId = existing[0];
-      return releaseId;
+  async function release(audience: ReleaseAudience, create: boolean): Promise<number | null> {
+    const known = releaseIds[audience];
+    if (known) return known;
+    const existing = (await find(audience))[0];
+    if (existing) {
+      releaseIds[audience] = existing;
+      return existing;
     }
-    const created = (await http.json("POST", `${base(repo)}/releases`, {
-      tag_name: tag,
-      name: "Comforge artifacts",
-      body: "Artifact store for Comforge artifact exchange. A draft release: visible only to people with push access. Do not publish it.",
-      draft: true,
-    })) as { id: number };
+    if (!create) return null;
+    const tag = tagOf(audience);
+    let created: { id: number } | null = null;
+    try {
+      created = (await http.json(
+        "POST",
+        `${base(repo)}/releases`,
+        audience === "writers"
+          ? {
+              tag_name: tag,
+              name: "Comforge artifacts",
+              body: "Artifact store for Comforge artifact exchange. A draft release: visible only to people with push access. Do not publish it.",
+              draft: true,
+            }
+          : {
+              tag_name: tag,
+              name: "Comforge artifacts (repository readers)",
+              body: "Artifact store for Comforge artifact exchange, readable by anyone who can read this repository. A prerelease that is never marked latest.",
+              draft: false,
+              prerelease: true,
+              make_latest: "false",
+            },
+      )) as { id: number };
+    } catch (e) {
+      // A published release claims its tag: a concurrent publisher that lost gets 422 and uses
+      // the winner's release.
+      if (!(audience === "readers" && e instanceof ArtifactError && e.code === "conflict")) throw e;
+    }
     // Two publishers can each create the draft (a draft creates no tag, so GitHub allows both):
     // every publisher converges on the oldest one and removes its own redundant draft.
-    const canonical = (await drafts())[0] ?? created.id;
-    if (canonical !== created.id)
+    const canonical = (await find(audience))[0] ?? created?.id;
+    if (!canonical)
+      throw new ArtifactError(
+        "uncertain",
+        "the Comforge release could not be found after creating it",
+      );
+    if (created && canonical !== created.id)
       await http.json("DELETE", `${base(repo)}/releases/${created.id}`).catch(() => undefined);
-    releaseId = canonical;
+    releaseIds[audience] = canonical;
     return canonical;
   }
   interface Asset {
@@ -230,7 +279,15 @@ export function createReleaseAssetProvider(
   return {
     id: "github-release-asset",
     async put(input) {
-      const rel = await release();
+      const audience = input.audience ?? "writers";
+      const rel = (await release(audience, true)) as number;
+      const ref = (assetId: number) => ({
+        provider: "github-release-asset" as const,
+        releaseId: rel,
+        assetId,
+        name,
+        audience,
+      });
       const name = assetName(input.id, input.filename);
       const existing = (await assets(rel)).find((a) => a.name === name);
       if (existing) {
@@ -238,8 +295,7 @@ export function createReleaseAssetProvider(
           existing.state === "uploaded" &&
           existing.size === input.bytes.byteLength &&
           existing.digest === `sha256:${input.sha256}`;
-        if (same)
-          return { provider: "github-release-asset", releaseId: rel, assetId: existing.id, name };
+        if (same) return ref(existing.id);
         // Without a digest from GitHub the bytes decide, so a good asset is never replaced (and
         // an earlier reference to it never broken) for want of metadata.
         if (
@@ -251,8 +307,7 @@ export function createReleaseAssetProvider(
             `https://api.github.com${base(repo)}/releases/assets/${existing.id}`,
             input.bytes.byteLength,
           );
-          if (held.sha256 === input.sha256)
-            return { provider: "github-release-asset", releaseId: rel, assetId: existing.id, name };
+          if (held.sha256 === input.sha256) return ref(existing.id);
         }
         // A partial upload (GitHub's "starter" state) or foreign bytes under our name: replaced.
         await http.json("DELETE", `${base(repo)}/releases/assets/${existing.id}`);
@@ -274,32 +329,47 @@ export function createReleaseAssetProvider(
           won.size === input.bytes.byteLength &&
           won.digest === `sha256:${input.sha256}`
         )
-          return { provider: "github-release-asset", releaseId: rel, assetId: won.id, name };
+          return ref(won.id);
         throw e;
       }
       if (a.size !== input.bytes.byteLength || (a.digest && a.digest !== `sha256:${input.sha256}`))
         throw new ArtifactError("integrity", "GitHub stored different bytes than were sent", {
           assetId: a.id,
         });
-      return { provider: "github-release-asset", releaseId: rel, assetId: a.id, name };
+      return ref(a.id);
     },
     async get(ref, maxBytes) {
       if (ref.provider !== "github-release-asset")
         throw new ArtifactError("invalid-input", "not a release asset");
-      return (
-        await http.download(
-          `https://api.github.com${base(repo)}/releases/assets/${ref.assetId}`,
-          maxBytes,
+      try {
+        return (
+          await http.download(
+            `https://api.github.com${base(repo)}/releases/assets/${ref.assetId}`,
+            maxBytes,
+          )
+        ).bytes;
+      } catch (e) {
+        // A draft's assets exist only for push access: say so instead of a bare "not found".
+        if (
+          ref.audience === "writers" &&
+          e instanceof ArtifactError &&
+          (e.code === "not-found" || e.code === "forbidden")
         )
-      ).bytes;
+          throw new ArtifactError(
+            "forbidden",
+            "this artifact is stored for writers (a draft release): reading it needs push access; ask the publisher to publish it for repository readers",
+            { audience: "writers" },
+          );
+        throw e;
+      }
     },
     async revoke(ref, owner) {
       if (ref.provider !== "github-release-asset")
         throw new ArtifactError("invalid-input", "not a release asset");
-      // Only this artifact's own asset in the Comforge draft release: a manifest naming any
-      // other asset (a real release binary) is refused before anything is deleted.
+      // Only this artifact's own asset in a Comforge release: a manifest naming any other asset
+      // (a real release binary) is refused before anything is deleted.
       const expected = assetName(owner.id, owner.filename);
-      if (ref.name !== expected || ref.releaseId !== (await release()))
+      if (ref.name !== expected || ref.releaseId !== (await release(ref.audience, false)))
         throw new ArtifactError(
           "forbidden",
           "the storage reference is not this artifact's own asset",
@@ -456,17 +526,51 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
 /**
  * Native attachments, read side. Upload happens when the GitHub CLI creates the comment
  * (`--attach`), because GitHub documents no upload API of its own; this package never calls the
- * CLI's upload endpoint directly. No documented API deletes an attachment, so `revoke` is
- * `unsupported`: deleting the comment hides the link but the bytes stay reachable by URL to
- * people with repository access.
+ * CLI's upload endpoint directly.
+ *
+ * Reading: a user token reads the attachment URL directly. GitHub App installation tokens are
+ * refused there whatever their permissions (measured: 404 with contents read or write), so the
+ * fallback reads the comment that references it as `application/vnd.github.full+json` and follows
+ * the short-lived signed image URL GitHub renders into `body_html`. That needs only read access to
+ * the comment; nothing is broadened. Videos are not rendered that way, so an App-token reader gets
+ * a clear refusal for them.
+ *
+ * No documented API deletes an attachment: `revoke` reports `unsupported`, and the bytes stay
+ * reachable to people with repository read access who hold the URL.
  */
-export function createAttachmentProvider(http: GitHubHttp): Provider {
+export function createAttachmentProvider(http: GitHubHttp, repo?: Repo): Provider {
   return {
     id: "github-attachment",
-    async get(ref, maxBytes) {
+    async get(ref, maxBytes, context) {
       if (ref.provider !== "github-attachment" || !ref.url)
         throw new ArtifactError("not-found", "the attachment URL is not resolved");
-      return (await http.download(ref.url, maxBytes, "*/*")).bytes;
+      try {
+        return (await http.download(ref.url, maxBytes, "*/*")).bytes;
+      } catch (e) {
+        if (!(e instanceof ArtifactError && e.code === "not-found") || !repo || !context?.commentId)
+          throw e;
+      }
+      const uuid = ref.url.split("/").pop() as string;
+      const c = (await http.json(
+        "GET",
+        `${base(repo)}/issues/comments/${context.commentId}`,
+        undefined,
+        undefined,
+        "application/vnd.github.full+json",
+      )) as { body_html?: string };
+      const signed = [
+        ...(c.body_html ?? "").matchAll(
+          /src="(https:\/\/private-user-images\.githubusercontent\.com\/[^"]+)"/g,
+        ),
+      ]
+        .map((m) => (m[1] as string).replace(/&amp;/g, "&"))
+        .find((u) => new URL(u).pathname.includes(uuid));
+      if (!signed)
+        throw new ArtifactError(
+          "forbidden",
+          "this credential cannot read the attachment directly and GitHub rendered no signed copy (videos are not rendered)",
+        );
+      return (await http.download(signed, maxBytes, "*/*")).bytes;
     },
     async revoke() {
       return "unsupported";

@@ -316,6 +316,14 @@ export const INPUTS = {
       note: z.string().max(4000).optional(),
       supersedes: ArtifactIdInput.optional().describe("The artifact this revises"),
       expiresAt: z.string().datetime({ offset: true }).optional(),
+      deletable: z
+        .boolean()
+        .optional()
+        .describe("Store where revoking deletes the bytes (never a native attachment)"),
+      audience: z
+        .enum(["writers", "readers"])
+        .optional()
+        .describe("Binaries: writers = push access (default), readers = repository read access"),
       execute: z.boolean().describe("false plans without any write"),
     })
     .strict(),

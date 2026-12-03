@@ -245,7 +245,7 @@ describe("P8 archives: what an extractor would create is checked, not only the d
         ...new Uint8Array(1024),
       ]);
       const r = inspectArchive(tar);
-      expect(r?.safe).toBe(false);
+      expect(r?.noFindings).toBe(false);
       expect(r?.findings.map((f) => f.finding)).toContain("unsupported-entry");
     }
   });

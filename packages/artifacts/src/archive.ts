@@ -1,8 +1,13 @@
 /**
- * Archive inspection without extraction. The exchange never unpacks an archive: it transfers the
- * archive's bytes unchanged. A reader that wants to know what is inside gets a bounded listing
- * with findings (path traversal, absolute paths, links, decompression-bomb ratios) so its own
- * tooling can refuse before extracting. Nothing here inflates data.
+ * Preliminary metadata inspection of an archive, never extraction. The exchange transfers an
+ * archive's bytes unchanged. This reads only the archive's own directory (a ZIP's central
+ * directory and local headers, a TAR's headers, a gzip trailer) and reports what it declares:
+ * traversal, absolute paths, links, special entries, header disagreement and declared sizes.
+ *
+ * It is NOT an extraction safety guarantee. Declared sizes and names can lie; compressed data is
+ * never inflated, so a gzip's contents (including a .tar.gz's members) are not seen at all. An
+ * extractor must still enforce its own limits: a destination jail, no links, a byte budget while
+ * inflating, and an entry count. `noFindings` means only that this inspection found nothing.
  */
 
 export interface ArchiveEntry {
@@ -34,9 +39,33 @@ export interface ArchiveReport {
   totalEntries: number;
   declaredUncompressedBytes: number;
   findings: { finding: ArchiveFinding; entry: string | null }[];
-  /** Whether a careful extractor could proceed: no finding at all. */
-  safe: boolean;
+  /** This inspection found nothing. Not a statement that extracting is safe. */
+  noFindings: boolean;
+  /**
+   * `metadata`: every entry's declared metadata was read (ZIP, TAR); `trailer-only`: only a gzip
+   * trailer (the compressed contents were not inspected).
+   */
+  coverage: "metadata" | "trailer-only";
+  /** Always false: inspection never establishes that extraction is safe. */
+  extractionSafe: false;
+  /** What this report cannot tell, in words. */
+  limitations: string[];
 }
+
+const LIMITS_TEXT: Record<ArchiveReport["format"], string[]> = {
+  zip: [
+    "declared names and sizes are read, not verified by inflating; an extractor must enforce its own byte budget",
+    "ZIP64 archives and data descriptors are reported as truncated, not parsed",
+  ],
+  tar: [
+    "plain (uncompressed) TAR only; PAX, GNU long-name and special entries are findings, not interpreted",
+    "sizes are declared header values",
+  ],
+  gzip: [
+    "only the trailer's declared size (modulo 4 GiB, writer-controlled) is read; the compressed contents, including a .tar.gz's members, are not inspected",
+    "inspect the decompressed archive again after decompressing it with a byte budget",
+  ],
+};
 
 export interface ArchiveLimits {
   maxEntries: number;
@@ -85,7 +114,10 @@ function finish(
     totalEntries: total,
     declaredUncompressedBytes: declared,
     findings,
-    safe: findings.length === 0,
+    noFindings: findings.length === 0,
+    coverage: format === "gzip" ? "trailer-only" : "metadata",
+    extractionSafe: false,
+    limitations: LIMITS_TEXT[format],
   };
 }
 

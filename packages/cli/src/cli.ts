@@ -109,6 +109,7 @@ const VALUE_FLAGS = new Set([
   "--expires",
   "--supersedes",
   "--output",
+  "--audience",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -171,6 +172,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--expires",
     "--supersedes",
     "--no-native",
+    "--deletable",
+    "--audience",
     "--dir",
     "--output",
     "--include-unmanaged",
@@ -599,6 +602,8 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         expires: str(p, "--expires"),
         supersedes: str(p, "--supersedes"),
         native: !p.flags.has("--no-native"),
+        deletable: p.flags.has("--deletable"),
+        audience: str(p, "--audience"),
         dir: str(p, "--dir"),
         output: str(p, "--output"),
         includeUnmanaged: p.flags.has("--include-unmanaged"),

@@ -39,12 +39,37 @@ Writes need `artifacts:write` in the trusted configuration's `security.capabilit
 
 Native GitHub storage first, wherever its documented interface carries the format byte-exact:
 
-| File | Stored as | Why | Revocable |
+| File | Stored as | Who can read the bytes | Revoking |
 |---|---|---|---|
-| PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB | a native attachment of the comment, uploaded by the GitHub CLI (`--attach`, gh 2.99.0+) | renders inline for everyone with access | **no**: GitHub documents no delete |
-| Markdown and HTML documents on an issue | a native [issue artifact](https://docs.github.com/en/rest/issues/artifacts) (public preview), one per artifact, named by its id | shown on the issue, the exact version pinned | yes |
-| everything else, any file on a pull request that is not an image or video, or with `--no-native` | an asset of one draft release (`comforge-artifacts`) | any format, GitHub records the SHA-256, visible only to people with push access | yes |
-| local workflows and tests | a content-addressed directory | no network | yes |
+| PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB, with no expiry and no `--deletable` | a native attachment of the comment, uploaded by the GitHub CLI (`--attach`, gh 2.99.0+) | repository readers (renders inline) | withdraws the reference; **the bytes stay**: GitHub documents no delete |
+| Markdown and HTML documents on an issue | a native [issue artifact](https://docs.github.com/en/rest/issues/artifacts) (public preview), one per artifact, named by its id | repository readers | deletes the bytes |
+| everything else (default `--audience writers`) | an asset of the draft release `comforge-artifacts` | **push access only** | deletes the bytes |
+| everything else with `--audience readers` | an asset of the published prerelease `comforge-artifacts-readers` | repository readers | deletes the bytes |
+| local workflows and tests | a content-addressed directory | the local user | deletes the bytes |
+
+An expiry (`--expires`) or `--deletable` keeps every file out of native attachments, so revoking or
+pruning it deletes its bytes. `revoke` reports both outcomes: `reference: "withdrawn"` and
+`bytes: "deleted" | "retained" | "already-gone"`.
+
+### Read access, measured
+
+With GitHub Actions installation tokens on a private repository (December 2026):
+
+| Read | `contents: read` | `contents: write` | user token with repo access |
+|---|---|---|---|
+| draft-release asset (`writers`) | refused (403) | yes | yes |
+| prerelease asset (`readers`) | yes | yes | yes |
+| attachment URL | refused (404) | refused (404) | yes |
+| attachment via the comment's signed rendering | yes | yes | yes |
+| issue artifacts, comments | yes | yes | yes |
+
+The attachment provider falls back to the signed image URL GitHub renders into the comment's
+`body_html` (`application/vnd.github.full+json`), which any reader of the comment may fetch.
+Videos are not rendered that way. Nothing is broadened: a reader without push access who needs a
+`writers` asset is refused with that reason, and the publisher chooses `--audience readers`
+instead. Publishing to readers creates the prerelease once, which creates its tag and fires
+GitHub's `release` events for repositories that listen to them. App installation tokens cannot
+read `GET /user`; a host using one names its login (`identity`).
 
 SVG, HTML and scripts are never rendered or attached inline: they are active content, presented as text to read.
 
@@ -80,7 +105,7 @@ const plan = await ex.attach({ target: { kind: "issue", number: 42 }, files, pur
 - **Verified bytes only.** Every read is checked against the manifest's size and SHA-256; a mismatch is refused with both digests.
 - **Transport.** Fixed GitHub origins; redirects only to GitHub's download hosts, by hand, at most three; the token never leaves GitHub's API origin; bounded, streamed reads.
 - **Names and types.** One path segment, no control or bidirectional characters, no reserved names, checked again whenever a manifest is read; executables refused by default; the bytes decide the format, and an image or video type needs its signature.
-- **Archives** are transferred unchanged and never extracted. `inspectArchive` lists a ZIP, TAR or gzip without inflating it and reports traversal, absolute paths, links, special and PAX/long-name entries, ZIP local headers that disagree with the central directory, and bomb ratios.
+- **Archives** are transferred unchanged and never extracted. `inspectArchive` is a preliminary metadata inspection, **not an extraction guarantee**: it reads a ZIP's directory and local headers, a plain TAR's headers or a gzip trailer, never inflating anything, and reports traversal, absolute paths, links, special and PAX/long-name entries, header disagreement and declared-size ratios. Every report has `extractionSafe: false`, a `coverage` (`metadata`, or `trailer-only` for gzip, whose contents and a .tar.gz's members are not seen) and its `limitations`. An extractor still needs its own destination jail, link refusal and byte budget while inflating.
 - **Concurrency.** Two publishers of the same files converge on one draft release and one asset; GitHub has no atomic create-if-absent for comments, so a duplicate comment is possible and readers list each artifact once.
 - **Not documented by GitHub, so not used:** the attachment upload endpoint the GitHub CLI calls (the CLI itself is the documented interface), browser sessions, public links.
 - Tested runtimes: Node 22, 24 and 26 and Bun 1.4, on macOS and Linux.

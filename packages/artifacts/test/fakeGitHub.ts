@@ -33,8 +33,10 @@ export interface FakeRepo {
   token: string;
   login: string;
   issues: Map<number, { author: string; body: string; comments: Comment[]; artifacts: Art[] }>;
-  releases: { id: number; tag: string; assets: Asset[] }[];
-  readonly release: { id: number; tag: string; assets: Asset[] } | null;
+  releases: { id: number; tag: string; draft: boolean; assets: Asset[] }[];
+  readonly release: { id: number; tag: string; draft: boolean; assets: Asset[] } | null;
+  /** A second token with read-only access (a `contents: read` installation token). */
+  readToken: string;
 }
 
 export function createFakeGitHub() {
@@ -50,6 +52,8 @@ export function createFakeGitHub() {
     commentFailsAfterWrite?: boolean;
     /** Asset listings without the `digest` field, as GitHub returned before it recorded digests. */
     noDigest?: boolean;
+    /** Every token is a GitHub App installation token: attachment URLs refuse them. */
+    appTokens?: boolean;
   } = {};
 
   function repo(slug: string, login: string): FakeRepo {
@@ -59,6 +63,7 @@ export function createFakeGitHub() {
       login,
       issues: new Map(),
       releases: [],
+      readToken: `read-${slug}`,
       get release() {
         return this.releases[0] ?? null;
       },
@@ -75,8 +80,11 @@ export function createFakeGitHub() {
       headers: { "content-type": "application/json", ...headers },
     });
   const auth = (req: Request) =>
-    [...repos.values()].find((r) => req.headers.get("authorization") === `Bearer ${r.token}`) ??
-    null;
+    [...repos.values()].find(
+      (r) =>
+        req.headers.get("authorization") === `Bearer ${r.token}` ||
+        req.headers.get("authorization") === `Bearer ${r.readToken}`,
+    ) ?? null;
 
   const fetchImpl = (async (input: URL | string | Request, init?: RequestInit) => {
     const req = new Request(input, init);
@@ -90,7 +98,15 @@ export function createFakeGitHub() {
     ) {
       if (req.headers.get("authorization"))
         return json(400, { message: "a token leaked to a download host" });
-      const key = url.pathname.slice(1);
+      // Release asset ids, or `<n>/<uuid>.<ext>` for rendered attachment images.
+      const key =
+        url.pathname
+          .slice(1)
+          .split("/")
+          .pop()
+          ?.replace(/\.[a-z]+$/, "") ?? "";
+      if (url.host === "private-user-images.githubusercontent.com" && !url.searchParams.has("jwt"))
+        return json(403, {});
       const a = [...repos.values()]
         .flatMap((r) => r.releases.flatMap((y) => y.assets))
         .find((x) => String(x.id) === key);
@@ -109,12 +125,14 @@ export function createFakeGitHub() {
     if (url.host === "github.com") {
       const m = /^\/user-attachments\/assets\/([0-9a-f-]{36})$/.exec(url.pathname);
       const a = m ? attachments.get(m[1] as string) : undefined;
-      if (!a || !who || who.slug !== a.repo) return json(404, {});
+      // Installation tokens are refused on attachment URLs whatever their permissions (measured).
+      if (!a || !who || who.slug !== a.repo || faults.appTokens) return json(404, {});
       return new Response(null, {
         status: 302,
         headers: {
           location:
-            faults.redirectTo ?? `https://private-user-images.githubusercontent.com/${m?.[1]}`,
+            faults.redirectTo ??
+            `https://private-user-images.githubusercontent.com/1/${m?.[1]}.png?jwt=sig`,
         },
       });
     }
@@ -154,6 +172,23 @@ export function createFakeGitHub() {
       const i = r.issues.get(Number(x[1]));
       return i ? json(200, { user: { login: i.author }, body: i.body }) : json(404, {});
     }
+    x = /^\/issues\/comments\/(\d+)$/.exec(p);
+    if (x && req.method === "GET") {
+      const c = [...r.issues.values()]
+        .flatMap((i) => i.comments)
+        .find((y) => y.id === Number(x?.[1]));
+      if (!c) return json(404, {});
+      // `full+json` renders attachment images as short-lived signed URLs (GitHub's body_html).
+      const html = (req.headers.get("accept") ?? "").includes("full+json")
+        ? [...c.body.matchAll(/https:\/\/github\.com\/user-attachments\/assets\/([0-9a-f-]{36})/g)]
+            .map(
+              (m) =>
+                `<img src="https://private-user-images.githubusercontent.com/1/${m[1]}.png?jwt=sig&amp;x=1">`,
+            )
+            .join("")
+        : undefined;
+      return json(200, { ...c, ...(html !== undefined ? { body_html: html } : {}) });
+    }
     x = /^\/issues\/(\d+)\/comments$/.exec(p);
     if (x) {
       const i = r.issues.get(Number(x[1]));
@@ -177,16 +212,24 @@ export function createFakeGitHub() {
       }
       return json(201, c);
     }
+    const readOnly = req.headers.get("authorization") === `Bearer ${r.readToken}`;
+    if (readOnly && req.method !== "GET")
+      return json(403, { message: "Resource not accessible by integration" });
     if (p === "/releases" && req.method === "GET")
       return json(
         200,
-        r.releases.map((y) => ({ id: y.id, tag_name: y.tag, draft: true })),
+        // Drafts are listed only for push access.
+        r.releases
+          .filter((y) => !(readOnly && y.draft))
+          .map((y) => ({ id: y.id, tag_name: y.tag, draft: y.draft })),
       );
     if (p === "/releases" && req.method === "POST") {
-      const b = (await req.json()) as { tag_name: string; draft: boolean };
-      if (!b.draft) return json(422, {});
-      // Like GitHub, drafts with the same tag can coexist (a draft creates no tag).
-      const created = { id: nextId++, tag: b.tag_name, assets: [] as Asset[] };
+      const b = (await req.json()) as { tag_name: string; draft: boolean; prerelease?: boolean };
+      // Like GitHub, drafts with the same tag can coexist (a draft creates no tag); a published
+      // release claims its tag.
+      if (!b.draft && r.releases.some((y) => !y.draft && y.tag === b.tag_name))
+        return json(422, { errors: [{ code: "already_exists", field: "tag_name" }] });
+      const created = { id: nextId++, tag: b.tag_name, draft: b.draft, assets: [] as Asset[] };
       r.releases.push(created);
       return json(201, { id: created.id });
     }
@@ -215,6 +258,8 @@ export function createFakeGitHub() {
     if (x) {
       const a = allAssets().find((y) => y.id === Number(x?.[1]));
       if (!a) return json(404, {});
+      // A draft's assets are refused to read-only tokens (measured: 403).
+      if (readOnly && r.releases.find((y) => y.assets.includes(a))?.draft) return json(403, {});
       if (req.method === "DELETE") {
         for (const y of r.releases)
           if (y.assets.includes(a)) y.assets.splice(y.assets.indexOf(a), 1);

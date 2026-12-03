@@ -66,7 +66,7 @@ function tarWith(entries: { name: string; type?: string; size?: number }[]): Uin
 describe("archives are inspected, never extracted", () => {
   test("zip traversal, absolute paths and symlinks are findings", () => {
     const r = inspectArchive(zipWith(["ok.txt", "../../etc/passwd", "/abs", "C:\\win.ini"]));
-    expect(r?.safe).toBe(false);
+    expect(r?.noFindings).toBe(false);
     expect(r?.findings.map((f) => f.finding).sort()).toEqual([
       "absolute-path",
       "absolute-path",
@@ -78,7 +78,7 @@ describe("archives are inspected, never extracted", () => {
   });
   test("a local header that names another path than the central directory is a finding", () => {
     const r = inspectArchive(zipWith(["safe.txt"], { localNames: ["../../evil.txt"] }));
-    expect(r?.safe).toBe(false);
+    expect(r?.noFindings).toBe(false);
     expect(r?.findings.map((f) => f.finding).sort()).toEqual(["header-mismatch", "path-traversal"]);
   });
   test("a zip bomb ratio is a finding", () => {
@@ -89,7 +89,7 @@ describe("archives are inspected, never extracted", () => {
     ).toContain("bomb-ratio");
   });
   test("tar traversal and links are findings; a clean tar is safe", () => {
-    expect(inspectArchive(tarWith([{ name: "a.txt", size: 3 }]))?.safe).toBe(true);
+    expect(inspectArchive(tarWith([{ name: "a.txt", size: 3 }]))?.noFindings).toBe(true);
     const r = inspectArchive(
       tarWith([
         { name: "../x", size: 1 },
