@@ -35,6 +35,26 @@ export interface Validation {
     reason?: string;
     /** "host": the embedder's trusted validation policy ran instead of the configuration's. */
     policy?: "host";
+    /** The security check of verification.security, bound to the base and head it judged. */
+    security?: {
+        outcome: "pass" | "fail" | "incomplete" | "skipped";
+        base: string;
+        head: string;
+        policy: {
+            path: string;
+            digest: string;
+            source: string;
+        };
+        blocking: number;
+        findings: {
+            id: string;
+            rule: string;
+            code: string;
+            path?: string;
+            status: string;
+        }[];
+        reportSha256: string;
+    };
 }
 /** One provisioning step: a configured command and what it reported (verification evidence). */
 export interface ProvisionStep {

@@ -101,6 +101,16 @@ const VerificationSection = z
         .default(null),
     /** Extra validation commands run only when named with --with NAME (for example end-to-end tests). */
     optional: z.array(NAMED_COMMAND).max(10).default([]),
+    /**
+     * After the commands pass, judge the commit range from the initiative's base with
+     * `comforge security check` (optional @comforge/validation), reading the security policy from
+     * that base. A failing check is FAIL, an incomplete one UNAVAILABLE: never PASS. Optional, with
+     * no default, so configurations without it keep their trusted digest.
+     */
+    security: z
+        .object({ policy: REL_PATH.default("comforge.security.json") })
+        .strict()
+        .optional(),
 })
     .strict();
 const PublicationSection = z

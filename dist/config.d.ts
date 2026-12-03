@@ -63,6 +63,9 @@ export declare const SECTION_DEFAULTS: {
             name: string;
             run: string[];
         }[];
+        security?: {
+            policy: string;
+        } | undefined;
     };
     readonly publication: {
         checks: {
@@ -158,6 +161,9 @@ export declare const ConfigSchema: z.ZodObject<{
             name: z.ZodString;
             run: z.ZodArray<z.ZodString>;
         }, z.core.$strict>>>;
+        security: z.ZodOptional<z.ZodObject<{
+            policy: z.ZodDefault<z.ZodString>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     publication: z.ZodDefault<z.ZodObject<{
         checks: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -261,6 +267,9 @@ export declare const trustedPart: (config: ComforgeConfig) => {
             name: string;
             run: string[];
         }[];
+        security?: {
+            policy: string;
+        } | undefined;
     } | {
         checks: {
             name: string;

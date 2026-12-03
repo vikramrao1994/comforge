@@ -112,6 +112,12 @@ export declare const COMMANDS: readonly [{
     readonly writes: "none";
     readonly dryRunByDefault: false;
 }, {
+    readonly name: "security";
+    readonly usage: "security <check|validate|explain|doctor|baseline> [--base REF [--head REF]] [--policy PATH] [--sarif FILE,…] [--require-trusted-policy] [--reason TEXT]";
+    readonly summary: "Security policy for agent-made changes (optional @comforge/validation): agent permissions, MCP endpoints, workflow permissions and checks, secrets, protected paths, optional scanners. check judges a change by the trusted base's policy; incomplete facts exit 4, never a pass. Never changes a file.";
+    readonly writes: "none";
+    readonly dryRunByDefault: false;
+}, {
     readonly name: "consumer";
     readonly usage: "consumer verify | consumer readback <PACKAGE> <VERSION> [--write] | consumer update <PACKAGE@VERSION>... [--rollback] [--execute]";
     readonly summary: "For a repository that installs Comforge from npm: verify the installed packages against its lock record, read a published version back against its public Git release and provenance, or update pins atomically.";

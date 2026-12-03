@@ -14,6 +14,7 @@ import { checkoutDir, checkoutParent, fetchBase, initiativeFromBranch, parseInit
 import { childEnv, git, gitOk, gitRun } from "../runtime.js";
 import { nowIso } from "../state.js";
 import { legacyUnmigrated } from "./migrate.js";
+import { loadSecurity } from "./security.js";
 // --- start ------------------------------------------------------------------------------
 export async function start(ctx, options) {
     const { rt, repo } = ctx;
@@ -793,6 +794,7 @@ export async function verify(ctx, options) {
     let reason;
     let summary = null;
     let note;
+    let securityResult;
     try {
         if (snapshot) {
             // A fresh clone of exactly this commit: nothing from the working checkout's ignored files.
@@ -851,6 +853,21 @@ export async function verify(ctx, options) {
             if (!summary)
                 throw new Unavailable(`the summary ${trusted.verification.summary.path} was not written`);
         }
+        if (passed && trusted.verification.security) {
+            ctx.checkpoint();
+            const started = rt.now();
+            securityResult = await securityGate(rt, checkout, record.base.sha, head, trusted.verification.security.policy);
+            commands.push({
+                name: "security",
+                exitStatus: securityResult.outcome === "fail" ? 1 : securityResult.outcome === "incomplete" ? 4 : 0,
+                timedOut: false,
+                durationMs: rt.now() - started,
+            });
+            if (securityResult.outcome === "fail")
+                status = "FAIL";
+            else if (securityResult.outcome === "incomplete")
+                throw new Unavailable("the security check is incomplete: required facts were missing (see security)");
+        }
     }
     catch (error) {
         if (!(error instanceof Unavailable))
@@ -880,6 +897,7 @@ export async function verify(ctx, options) {
         ...(trusted.verification.summary ? { summary } : {}),
         ...(reason ? { reason } : {}),
         ...(ctx.host.validation ? { policy: "host" } : {}),
+        ...(securityResult ? { security: securityResult } : {}),
     };
     await ctx.state.update(record.operationId, (r) => {
         r.validations.push(validation);
@@ -896,6 +914,60 @@ export async function verify(ctx, options) {
 }
 /** The environment could not run validation: not a test failure, recorded as UNAVAILABLE. */
 class Unavailable extends Error {
+}
+/**
+ * verification.security: `security check` of base..head in the checkout, from Git objects only
+ * (nothing the candidate's commands wrote is read), with the policy taken from the base. The
+ * initiative's base is the trusted revision it started from, so the candidate cannot choose the
+ * policy it is judged by.
+ */
+async function securityGate(rt, checkout, base, head, policyPath) {
+    let v;
+    try {
+        v = await loadSecurity();
+    }
+    catch (error) {
+        throw new Unavailable(`verification.security needs @comforge/validation with the security engine: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const repo = v.openRepository(checkout, {
+        git: (args) => {
+            const r = rt.run("git", args, { cwd: checkout, env: rt.env });
+            return { status: r.status, stdout: r.stdout };
+        },
+    });
+    let report;
+    try {
+        report = (await v.runSecurity({
+            repo,
+            mode: "check",
+            base,
+            head,
+            policyPath,
+            requireTrustedPolicy: true,
+        }));
+    }
+    catch (error) {
+        if (error instanceof v.PolicyError || error instanceof v.SecurityInputError)
+            throw new Unavailable(`the security check could not run: ${error.message}`);
+        throw error;
+    }
+    const binding = report.binding;
+    const findings = report.findings.filter((f) => f.blocking || f.status === "unknown");
+    return {
+        outcome: report.outcome,
+        base,
+        head,
+        policy: binding.policy,
+        blocking: report.summary.blocking,
+        findings: findings.slice(0, 50).map((f) => ({
+            id: f.id,
+            rule: f.rule,
+            code: f.code,
+            ...(f.path !== undefined && { path: f.path }),
+            status: f.status,
+        })),
+        reportSha256: createHash("sha256").update(canonical(report)).digest("hex"),
+    };
 }
 function readSummary(dir, config) {
     const file = path.join(dir, config.path);

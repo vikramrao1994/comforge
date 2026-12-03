@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- comforge security check|validate|explain|doctor|baseline (optional @comforge/validation with the security engine), and verification.security: verify judges the initiative's commits by the base's security policy; a blocking finding is FAIL, an incomplete check UNAVAILABLE.
+
 ## 0.14.2
 
 - Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
