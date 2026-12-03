@@ -58,6 +58,8 @@ Tools are grouped into four profiles. A principal can hold several, discovers on
 | `executor` | `comforge_start`, `comforge_revise`, `comforge_verify` |
 | `publisher` | `comforge_deliver`, `comforge_recover`, `comforge_cleanup`, `comforge_publish_specification`, `comforge_publish_comment` |
 
+Artifacts (0.10.0 and later): with the optional `@comforge/artifacts` package, `read-only` also gets `comforge_artifacts` and `comforge_artifact_content`, and `publisher` gets `comforge_artifacts_attach` (needs `artifacts:write` in the trusted configuration). `comforge_artifact_content` returns verified bytes as image content by default; `delivery: "resource"` returns them as an embedded resource and `delivery: "link"` as the host's download link, for clients that drop image content (a ChatGPT connector did, in December 2026). Every result also names `web`, the file's durable GitHub browser link, so a client can hand the user the original file.
+
 Knowledge (0.7.0 and later): where the host passes `knowledge`, every profile also gets `comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status` over one repository's committed Markdown, through the optional `@comforge/knowledge` package. `comforge-mcp` serves them automatically when that package is installed (`--no-knowledge` leaves them out). One repository per call; an unserved repository is refused as `repository-not-served` whatever the reason.
 
 Results are versioned and bounded (about 48,000 characters), paginated with `cursor` and `pageSize`, and redacted. Untrusted issue, comment and pull request text is excerpted. `--compact-discovery` leaves output schemas out of `tools/list`, and `--summary-text` reduces each result's text content to one line.

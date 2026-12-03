@@ -54,6 +54,8 @@ export function createFakeGitHub() {
     noDigest?: boolean;
     /** Every token is a GitHub App installation token: attachment URLs refuse them. */
     appTokens?: boolean;
+    /** The `browser_download_url` an asset's metadata reports (a hostile or foreign one). */
+    assetBrowserUrl?: string;
   } = {};
 
   function repo(slug: string, login: string): FakeRepo {
@@ -264,6 +266,19 @@ export function createFakeGitHub() {
         for (const y of r.releases)
           if (y.assets.includes(a)) y.assets.splice(y.assets.indexOf(a), 1);
         return json(204, null);
+      }
+      // Metadata unless the bytes are asked for, as GitHub answers (a draft's URL is `untagged-…`).
+      if (!(req.headers.get("accept") ?? "").includes("octet-stream")) {
+        const owner = r.releases.find((y) => y.assets.includes(a));
+        const tag = owner?.draft ? `untagged-${owner.id}` : owner?.tag;
+        return json(200, {
+          id: a.id,
+          name: a.name,
+          size: a.size,
+          browser_download_url:
+            faults.assetBrowserUrl ??
+            `https://github.com/${r.slug}/releases/download/${tag}/${encodeURIComponent(a.name)}`,
+        });
       }
       return new Response(null, {
         status: 302,

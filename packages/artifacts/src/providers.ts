@@ -42,6 +42,22 @@ export interface Provider {
   ): Promise<Uint8Array>;
   /** Removes the stored bytes. `unsupported` when the provider has no documented delete. */
   revoke(ref: StorageRef, owner: RevokeOwner): Promise<"revoked" | "already-gone" | "unsupported">;
+  /**
+   * Where a person with access opens the stored file in a browser: a durable GitHub URL, never a
+   * signed or expiring one, so a comment can carry it. Null when there is none (local storage).
+   */
+  link?(ref: StorageRef): Promise<string | null>;
+}
+
+/** A browser URL on this repository's GitHub pages, with nothing a Markdown link could break on. */
+export function isSafeRepoLink(href: string, repo: { owner: string; name: string }): boolean {
+  const prefix = `https://github.com/${repo.owner}/${repo.name}/`.toLowerCase();
+  return (
+    href.toLowerCase().startsWith(prefix) &&
+    href.length <= 2048 &&
+    /^[A-Za-z0-9._~:/?#@!$&'*+,;=%-]+$/.test(href) &&
+    !/[()<>"'\s]/.test(href)
+  );
 }
 
 /**
@@ -278,6 +294,16 @@ export function createReleaseAssetProvider(
   }
   return {
     id: "github-release-asset",
+    async link(ref) {
+      if (ref.provider !== "github-release-asset") return null;
+      // GitHub's own browser URL for the asset (a draft's carries its `untagged-…` path): it opens
+      // for people who can read that release, and is never signed or expiring.
+      const a = (await http.json("GET", `${base(repo)}/releases/assets/${ref.assetId}`)) as {
+        browser_download_url?: unknown;
+      };
+      const href = typeof a.browser_download_url === "string" ? a.browser_download_url : "";
+      return isSafeRepoLink(href, repo) ? href : null;
+    },
     async put(input) {
       const audience = input.audience ?? "writers";
       const rel = (await release(audience, true)) as number;
@@ -440,6 +466,10 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
   }
   return {
     id: "github-issue-artifact",
+    async link(ref) {
+      if (ref.provider !== "github-issue-artifact") return null;
+      return `https://github.com/${repo.owner}/${repo.name}/issues/${ref.issue}/artifacts/${ref.artifactNumber}`;
+    },
     async put(input) {
       const body = dec.decode(input.bytes);
       const type = /\.html?$/i.test(input.filename) ? "embedded_html" : "generic";
@@ -541,6 +571,9 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
 export function createAttachmentProvider(http: GitHubHttp, repo?: Repo): Provider {
   return {
     id: "github-attachment",
+    async link(ref) {
+      return ref.provider === "github-attachment" ? ref.url : null;
+    },
     async get(ref, maxBytes, context) {
       if (ref.provider !== "github-attachment" || !ref.url)
         throw new ArtifactError("not-found", "the attachment URL is not resolved");

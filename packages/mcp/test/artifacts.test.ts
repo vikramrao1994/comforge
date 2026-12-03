@@ -290,3 +290,92 @@ describe("artifact exchange over MCP", () => {
     expect(u.code).toBe("not-found");
   });
 });
+
+// Remote clients differ in which content they pass to the model (a ChatGPT connector, measured
+// 2026-12-03, kept the structured result and dropped the image block). The caller can ask for the
+// same verified bytes another way, and every result names a durable browser link as a fallback.
+describe("delivery choices and the browser fallback", () => {
+  async function published(w: ReturnType<typeof world>) {
+    const pub = await w.open(["publisher"]);
+    const r = await pub.call("comforge_artifacts_attach", {
+      repository: "widgets",
+      issue: 3,
+      files,
+      purpose: "input",
+      deletable: true,
+      execute: true,
+    });
+    return Object.fromEntries(
+      (r.data.manifests as { filename: string; id: string }[]).map((m) => [m.filename, m.id]),
+    );
+  }
+
+  test("resource delivery returns the verified bytes as an embedded resource, never in the JSON", async () => {
+    const w = world();
+    const ids = await published(w);
+    const s = await w.open(["read-only"]);
+    const res = await s.raw("comforge_artifact_content", {
+      repository: "widgets",
+      issue: 3,
+      id: ids["mockup.png"],
+      delivery: "resource",
+    });
+    const blocks = res.content as {
+      type: string;
+      text?: string;
+      resource?: { uri: string; mimeType: string; blob: string };
+    }[];
+    expect(blocks.map((b) => b.type)).toEqual(["text", "resource"]);
+    expect(blocks[1]?.resource).toEqual({
+      uri: `comforge-artifact://acme/widgets/${ids["mockup.png"]}`,
+      mimeType: "image/png",
+      blob: Buffer.from(png).toString("base64"),
+    });
+    expect(blocks[0]?.text).not.toContain(Buffer.from(png).toString("base64"));
+    expect(JSON.parse(blocks[0]?.text as string).data.delivery).toBe("resource");
+  });
+
+  test("link delivery hands an image over as a host download link", async () => {
+    const w = world();
+    const ids = await published(w);
+    const s = await w.open(["read-only"], true);
+    const res = await s.raw("comforge_artifact_content", {
+      repository: "widgets",
+      issue: 3,
+      id: ids["mockup.png"],
+      delivery: "link",
+    });
+    expect((res.content as { type: string }[]).map((b) => b.type)).toEqual([
+      "text",
+      "resource_link",
+    ]);
+    expect(w.links).toEqual([{ filename: "mockup.png", bytes: png.byteLength }]);
+  });
+
+  test("every result names the durable browser link of the stored file", async () => {
+    const w = world();
+    const ids = await published(w);
+    const s = await w.open(["read-only"]);
+    const r = await s.call("comforge_artifact_content", {
+      repository: "widgets",
+      issue: 3,
+      id: ids["dump.bin"],
+    });
+    expect(r.data.web).toMatch(
+      /^https:\/\/github\.com\/acme\/widgets\/releases\/download\/untagged-\d+\/art_[0-9a-f]{24}__dump\.bin$/,
+    );
+  });
+
+  test("an unknown delivery is refused by the input contract", async () => {
+    const w = world();
+    const ids = await published(w);
+    const s = await w.open(["read-only"]);
+    const r = await s.raw("comforge_artifact_content", {
+      repository: "widgets",
+      issue: 3,
+      id: ids["mockup.png"],
+      delivery: "inline-html",
+    });
+    expect(r.isError).toBe(true);
+  });
+});

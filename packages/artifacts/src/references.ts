@@ -46,6 +46,16 @@ function cell(s: string): string {
     .replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"));
 }
 
+/** Markdown link text: a filename can never close the link, start another or format the cell. */
+function linkText(s: string): string {
+  return cell(s).replace(/[\\`*_[\]()!#]/g, (c) => `\\${c}`);
+}
+
+/** Raster images GitHub renders in a comment; SVG is active content and never rendered. */
+const PREVIEWABLE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+/** GitHub's own limit for images shown in comments. */
+const PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
+
 export interface ComposeInput {
   manifests: readonly ArtifactManifest[];
   operation: string;
@@ -56,6 +66,12 @@ export interface ComposeInput {
    * the GitHub CLI rewrites to the uploaded asset URL, with the artifact id as alt text.
    */
   attachPaths?: Readonly<Record<string, string>>;
+  /**
+   * Durable browser URLs from each provider's `link()`, keyed by artifact id. The filename links to
+   * it, and a raster image stored as a release asset is also previewed from it (the reader's own
+   * GitHub session loads it, so it shows only to people who can read that release).
+   */
+  links?: Readonly<Record<string, string>>;
 }
 
 export function composeComment(input: ComposeInput): string {
@@ -71,17 +87,39 @@ export function composeComment(input: ComposeInput): string {
     "| File | Type | Size | SHA-256 | Purpose | Commit | Id |",
     "|---|---|---|---|---|---|---|",
   );
+  const writers = (m: ArtifactManifest) =>
+    m.storage.provider === "github-release-asset" && m.storage.audience === "writers";
+  const name = (m: ArtifactManifest) => {
+    const href = input.links?.[m.id];
+    if (!href) return cell(m.filename);
+    return `[${linkText(m.filename)}](${href})${writers(m) ? " (push access)" : ""}`;
+  };
   for (const m of input.manifests)
     lines.push(
-      `| ${cell(m.filename)} | ${cell(m.mime)} | ${humanSize(m.bytes)} | \`${m.sha256.slice(0, 12)}…\` | ${m.purpose} | ${m.commit ? `\`${m.commit.slice(0, 12)}\`` : "—"} | \`${m.id}\` |`,
+      `| ${name(m)} | ${cell(m.mime)} | ${humanSize(m.bytes)} | \`${m.sha256.slice(0, 12)}…\` | ${m.purpose} | ${m.commit ? `\`${m.commit.slice(0, 12)}\`` : "—"} | \`${m.id}\` |`,
     );
-  const previews = input.manifests.filter(
-    (m) => m.storage.provider === "github-attachment" && input.attachPaths?.[m.id],
+  lines.push(
+    "",
+    "Open a file by its name (needs read access to this repository, or push access where marked), or pull and verify it with `comforge artifacts pull`.",
   );
+  const previews: [ArtifactManifest, string][] = [];
+  for (const m of input.manifests) {
+    const attach =
+      m.storage.provider === "github-attachment" ? input.attachPaths?.[m.id] : undefined;
+    const asset =
+      m.storage.provider === "github-release-asset" &&
+      PREVIEWABLE.has(m.mime) &&
+      m.bytes <= PREVIEW_MAX_BYTES
+        ? input.links?.[m.id]
+        : undefined;
+    const src = attach ?? asset;
+    if (src) previews.push([m, src]);
+  }
   if (previews.length > 0) {
     lines.push("");
-    for (const m of previews)
-      lines.push(`![${m.id} ${cell(m.filename)}](${input.attachPaths?.[m.id]})`, "");
+    // Alt text carries no brackets: readers resolve an attachment's URL from `![<id> …](url)`.
+    for (const [m, src] of previews)
+      lines.push(`![${m.id} ${cell(m.filename).replace(/[[\]()]/g, "")}](${src})`, "");
   }
   lines.push("");
   for (const m of input.manifests)

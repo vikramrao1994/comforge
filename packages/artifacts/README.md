@@ -79,6 +79,10 @@ SVG, HTML and scripts are never rendered or attached inline: they are active con
 
 A publication is one comment: a table a person reads, inline previews of raster images, one hidden marker per manifest and one operation marker that makes the publication idempotent.
 
+Each file in the table opens by its name, through the provider's `link()`: the native attachment's URL, the issue artifact's page, or the release asset's GitHub browser URL. Links are durable GitHub URLs, never signed or expiring ones, and they open only for people GitHub lets read that storage: repository readers, or people with push access for the draft release (marked "push access"). Raster images up to 10 MB stored as release assets are also previewed inline; the reader's own GitHub session loads them, so a person without access sees a broken image, never the bytes. A local store has no link: the comment points to `comforge artifacts pull`. Names are escaped in link text and re-checked when a comment is read, so a filename cannot add a link, break the table or reach the markers.
+
+Over a remote MCP server, images cannot be native attachments: the only documented way to create one is the GitHub CLI's `--attach`, which a hosted server does not run. They are stored as release assets and previewed from there instead.
+
 ## Library
 
 ```ts

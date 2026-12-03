@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/artifacts",
+  "bump": "minor",
+  "summary": "Publication comments link every stored file by name (attachment URL, issue artifact page, release asset browser URL) and preview raster release-asset images inline; providers gain an optional link(); names are escaped in link text.",
+  "breaking": null,
+  "covers": []
+}
