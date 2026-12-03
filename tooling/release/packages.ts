@@ -24,6 +24,7 @@ export const PACKAGE_IDS = [
   "ledger",
   "knowledge",
   "validation",
+  "artifacts",
   "cli",
   "mcp",
 ] as const;
@@ -154,6 +155,24 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     consumedDownstream: false,
     // Stamped into exported graphs' provenance (`producerVersion`).
     versionConstant: { file: "src/contracts.ts", name: "VALIDATION_VERSION" },
+  },
+  "@comforge/artifacts": {
+    id: "artifacts",
+    name: "@comforge/artifacts",
+    dir: "packages/artifacts",
+    example: "examples/artifacts-consumer",
+    tagPrefix: "artifacts/v",
+    releaseBranch: "releases/artifacts",
+    assets: {
+      ".github/workflows/npm-publish-artifacts.yml": `${ASSETS_DIR}/npm-publish-artifacts.yml`,
+      ...NPM_HELPER,
+    },
+    npmWorkflow: ".github/workflows/npm-publish-artifacts.yml",
+    pinDir: "releases/baseline/artifacts",
+    dependsOn: [],
+    tests: ["packages/artifacts/test"],
+    // Not installed by a downstream consumer yet; adoption starts after its first release.
+    consumedDownstream: false,
   },
   "@comforge/cli": {
     id: "cli",

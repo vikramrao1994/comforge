@@ -37,10 +37,14 @@
     "bun": ">=1.4"
   },
   "peerDependencies": {
+    "@comforge/artifacts": "0.1.0",
     "@comforge/knowledge": "0.1.1",
     "@comforge/validation": "0.3.0"
   },
   "peerDependenciesMeta": {
+    "@comforge/artifacts": {
+      "optional": true
+    },
     "@comforge/knowledge": {
       "optional": true
     },

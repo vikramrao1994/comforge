@@ -32,9 +32,13 @@
     "zod": "^4.6.6"
   },
   "peerDependencies": {
+    "@comforge/artifacts": "0.1.0",
     "@comforge/knowledge": "0.1.1"
   },
   "peerDependenciesMeta": {
+    "@comforge/artifacts": {
+      "optional": true
+    },
     "@comforge/knowledge": {
       "optional": true
     }

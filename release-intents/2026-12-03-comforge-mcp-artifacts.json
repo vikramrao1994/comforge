@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Artifact exchange over MCP: comforge_artifacts (metadata), comforge_artifact_content (verified bytes as native image content, bounded text or a host download link) and comforge_artifacts_attach (a governed publish-artifacts write); an artifacts toolset.",
+  "breaking": null,
+  "covers": []
+}

@@ -20,8 +20,12 @@ describe("@comforge/cli dependency boundary", () => {
     const bad: string[] = [];
     for (const f of files) {
       const source = readFileSync(path.join(SRC, f), "utf8");
-      for (const m of source.matchAll(/^\s*(?:import|export)\s[^;]*?\sfrom\s+"([^"]+)"/gm))
-        if (!allowed.test(m[1] as string)) bad.push(`${f}: ${m[1]}`);
+      for (const m of source.matchAll(/^\s*((?:import|export)\s[^;]*?)\sfrom\s+"([^"]+)"/gm)) {
+        // An optional peer is loaded at run time; only its types may be imported statically.
+        const typeOnlyPeer =
+          /^import type\b/.test(m[1] as string) && m[2] === "@comforge/artifacts";
+        if (!allowed.test(m[2] as string) && !typeOnlyPeer) bad.push(`${f}: ${m[2]}`);
+      }
       for (const m of source.matchAll(
         /^\s*(?:import|export)\s[^;]*?\sfrom\s+"(\.{1,2}\/[^"]+)"/gm,
       )) {

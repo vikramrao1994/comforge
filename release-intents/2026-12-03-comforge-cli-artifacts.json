@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge artifacts attach|list|pull|get|verify|revoke|prune|inspect over the optional @comforge/artifacts peer; the artifacts:write capability (never granted by default); the remote authorization request names publish-artifacts.",
+  "breaking": null,
+  "covers": []
+}

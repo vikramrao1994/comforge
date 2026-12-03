@@ -146,8 +146,13 @@ export function checkBoundaries(): string[] {
   for (const id of PACKAGES) {
     const manifest = JSON.parse(read(`packages/${id}/package.json`)) as {
       dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
     };
-    const declared = new Set(Object.keys(manifest.dependencies ?? {}));
+    // A peer is declared too: an optional peer is imported for its types and loaded at run time.
+    const declared = new Set([
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}),
+    ]);
     for (const file of walk(`packages/${id}/src`, (f) => f.endsWith(".ts"))) {
       for (const spec of importsOf(read(file))) {
         if (spec.startsWith(".")) {

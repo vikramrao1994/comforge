@@ -109,6 +109,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
   test.each(RUNTIMES)("without the optional packages, only their commands refuse, under %s", (runtime) => {
     const manifest = JSON.parse(readFileSync(path.join(consumer, "node_modules", "@comforge", "cli", "package.json"), "utf8"));
     expect(manifest.peerDependenciesMeta).toEqual({
+      "@comforge/artifacts": { optional: true },
       "@comforge/knowledge": { optional: true },
       "@comforge/validation": { optional: true },
     });
@@ -126,6 +127,9 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     const policy = spawnSync(runtime, [bin, "hygiene", "validate", "--json"], { cwd: repo, env, encoding: "utf8" });
     expect(policy.status).toBe(2);
     expect(JSON.parse(policy.stderr.slice(policy.stderr.indexOf("{"))).detail.reason).toBe("validation-not-installed");
+    const exchange = spawnSync(runtime, [bin, "artifacts", "inspect", "x", "--json"], { cwd: repo, env, encoding: "utf8" });
+    expect(exchange.status).toBe(2);
+    expect(JSON.parse(exchange.stderr.slice(exchange.stderr.indexOf("{"))).detail.reason).toBe("artifacts-not-installed");
     // Every other command still starts: nothing knowledge-related is loaded for it.
     const other = spawnSync(runtime, [bin, "capabilities", "--json"], { cwd: repo, env, encoding: "utf8" });
     expect(other.status).toBe(0);

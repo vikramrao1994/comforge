@@ -272,7 +272,12 @@ describe("checkout-free governed publication", () => {
       [...REMOTE_READ_TOOLS, "comforge_publish_review"].sort(),
     );
     expect(await list(["publisher"])).toEqual(
-      [...REMOTE_READ_TOOLS, "comforge_publish_specification", "comforge_publish_comment"].sort(),
+      [
+        ...REMOTE_READ_TOOLS,
+        "comforge_publish_specification",
+        "comforge_publish_comment",
+        "comforge_artifacts_attach",
+      ].sort(),
     );
   });
 

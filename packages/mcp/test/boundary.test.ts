@@ -21,8 +21,12 @@ describe("@comforge/mcp dependency boundary", () => {
     const bad: string[] = [];
     for (const f of files) {
       const source = readFileSync(path.join(SRC, f), "utf8");
-      for (const m of source.matchAll(/^\s*(?:import|export)\s[^;]*?\sfrom\s+"([^"]+)"/gm))
-        if (!allowed.test(m[1] as string)) bad.push(`${f}: ${m[1]}`);
+      for (const m of source.matchAll(/^\s*((?:import|export)\s[^;]*?)\sfrom\s+"([^"]+)"/gm)) {
+        // An optional peer is loaded at run time; only its types may be imported statically.
+        const typeOnlyPeer =
+          /^import type\b/.test(m[1] as string) && m[2] === "@comforge/artifacts";
+        if (!allowed.test(m[2] as string) && !typeOnlyPeer) bad.push(`${f}: ${m[2]}`);
+      }
     }
     expect(bad).toEqual([]);
   });
@@ -34,15 +38,24 @@ describe("@comforge/mcp dependency boundary", () => {
     }
   });
 
-  test("the optional knowledge package is loaded in one module, by a specifier nothing resolves statically", () => {
+  test("each optional package is loaded in one module, by a specifier nothing resolves statically", () => {
+    const loaders: Record<string, string> = {
+      "knowledge.ts": "knowledge",
+      "artifactTools.ts": "artifacts",
+    };
     for (const f of files) {
       const source = readFileSync(path.join(SRC, f), "utf8");
       expect(`${f}:${/from\s+"@comforge\/knowledge/.test(source)}`).toBe(`${f}:false`);
-      expect(`${f}:${/\bimport\(/.test(code(f))}`).toBe(`${f}:${f === "knowledge.ts"}`);
+      expect(`${f}:${/^import\s+(?!type\b)[^;]*from\s+"@comforge\/artifacts/m.test(source)}`).toBe(
+        `${f}:false`,
+      );
+      expect(`${f}:${/\bimport\(/.test(code(f))}`).toBe(`${f}:${f in loaders}`);
     }
     const manifest = JSON.parse(readFileSync(path.join(SRC, "..", "package.json"), "utf8"));
-    expect(Object.keys(manifest.dependencies)).not.toContain("@comforge/knowledge");
-    expect(manifest.peerDependenciesMeta["@comforge/knowledge"]).toEqual({ optional: true });
+    for (const pkg of ["@comforge/knowledge", "@comforge/artifacts"]) {
+      expect(Object.keys(manifest.dependencies)).not.toContain(pkg);
+      expect(manifest.peerDependenciesMeta[pkg]).toEqual({ optional: true });
+    }
   });
 
   test("the executable is the only module with a shebang", () => {

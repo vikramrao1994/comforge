@@ -17,6 +17,8 @@ const READ = [
   "comforge_comments",
   "comforge_reviews",
   "comforge_artifact",
+  "comforge_artifacts",
+  "comforge_artifact_content",
 ];
 
 describe("discovery is filtered by profile and transport", () => {
@@ -50,6 +52,7 @@ describe("discovery is filtered by profile and transport", () => {
         "comforge_cleanup",
         "comforge_publish_specification",
         "comforge_publish_comment",
+        "comforge_artifacts_attach",
       ].sort(),
     );
     // Knowledge tools exist only where the host supplies a source (knowledge.test.ts).
@@ -60,7 +63,12 @@ describe("discovery is filtered by profile and transport", () => {
     // Remote publication is not remote execution: without isolation HTTP keeps the publication
     // tool that runs no repository command, and drops every executing one.
     expect(await listed(["executor", "publisher"], "http")).toEqual(
-      [...READ, "comforge_publish_specification", "comforge_publish_comment"].sort(),
+      [
+        ...READ,
+        "comforge_publish_specification",
+        "comforge_publish_comment",
+        "comforge_artifacts_attach",
+      ].sort(),
     );
     const isolated = discoverableTools(principal(["executor", "publisher"]), "http", {
       id: "vm",

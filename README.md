@@ -159,6 +159,7 @@ changed there, gross and net.
 | [`@comforge/mcp`](packages/mcp/README.md) | the MCP server, over stdio or Streamable HTTP |
 | [`@comforge/knowledge`](packages/knowledge/README.md) | optional: search committed decisions and reports |
 | [`@comforge/validation`](packages/validation/README.md) | optional: hygiene and architecture policy checks |
+| [`@comforge/artifacts`](packages/artifacts/README.md) | optional: exchange files with people and agents on issues and pull requests |
 | [`@comforge/core`](packages/core/README.md) | the contracts: specifications, grants, reviews, completion records |
 | [`@comforge/github`](packages/github/README.md) | typed GitHub reads and caller-authorized writes |
 | [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable records of every write |

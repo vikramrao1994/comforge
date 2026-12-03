@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Artifacts follow-up: a login read without an answer is a retryable github-failed, logins are cached per credential, and the retrieval hint names --dir.",
+  "breaking": null,
+  "covers": ["db849e1aa3585065ae93c138d40a547069c6c5eb"]
+}

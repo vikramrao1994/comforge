@@ -2,178 +2,64 @@
   "version": 1,
   "description": "Task \u2192 context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
   "categories": {
-    "core-contracts": {
-      "label": "@comforge/core contracts",
+    "architecture": {
+      "label": "Architecture and package boundaries",
       "triggers": [
-        "core",
-        "kernel",
-        "specification digest",
-        "grant",
-        "receipt",
-        "lifecycle decision",
-        "completion record",
-        "review record",
-        "canonical json"
+        "architecture",
+        "package boundary",
+        "where does",
+        "which package",
+        "dependency graph",
+        "refactor across packages"
       ],
       "files": [
-        "packages/core/src",
-        "packages/core/README.md"
+        "docs/concepts/architecture.md",
+        "docs/decisions"
       ],
       "skills": [
-        "contributor-package-development",
-        "contributor-api-compatibility"
-      ],
-      "docs": [
-        "docs/concepts/protocols-and-authority.md"
-      ],
-      "validation": [
-        "bun test --isolate packages/core/test",
-        "bun run typecheck"
-      ]
-    },
-    "github-transport": {
-      "label": "@comforge/github transport",
-      "triggers": [
-        "github transport",
-        "github client",
-        "github package",
-        "fake github",
-        "verified response",
-        "rate limit",
-        "pull request read",
-        "check runs"
-      ],
-      "files": [
-        "packages/github/src",
-        "packages/github/README.md"
-      ],
-      "skills": [
-        "contributor-package-development"
+        "contributor-architecture"
       ],
       "docs": [
         "docs/concepts/architecture.md"
       ],
       "validation": [
-        "bun test --isolate packages/github/test tests/github"
+        "bun tooling/validate.ts boundaries"
       ]
     },
-    "ledger": {
-      "label": "@comforge/ledger persistence",
+    "artifact-exchange": {
+      "label": "@comforge/artifacts: files exchanged on issues and pull requests",
       "triggers": [
-        "ledger",
-        "write ledger",
-        "file adapter",
-        "sqlite adapter",
-        "conformance",
-        "operation store",
-        "compare and set"
+        "artifact exchange",
+        "attachment",
+        "attachments",
+        "attach files",
+        "screenshot evidence",
+        "mockup",
+        "upload file",
+        "issue artifacts",
+        "release asset",
+        "artifacts pull",
+        "screenshot",
+        "screenshots",
+        "attach"
       ],
       "files": [
-        "packages/ledger/src",
-        "packages/ledger/README.md"
+        "packages/artifacts/src",
+        "packages/artifacts/README.md",
+        "packages/cli/src/commands/artifacts.ts",
+        "packages/mcp/src/artifactTools.ts"
       ],
       "skills": [
+        "comforge-evidence-and-reviews",
         "contributor-package-development"
       ],
       "docs": [
-        "docs/concepts/persistence-and-reconciliation.md",
-        "docs/recipes/08-file-and-sqlite-persistence.md"
+        "docs/concepts/artifact-exchange.md",
+        "docs/reference/cli.md",
+        "docs/reference/mcp.md"
       ],
       "validation": [
-        "bun test --isolate packages/ledger/test tests/ledger"
-      ]
-    },
-    "knowledge": {
-      "label": "@comforge/knowledge index and retrieval",
-      "triggers": [
-        "knowledge",
-        "knowledge index",
-        "engineering memory",
-        "document index",
-        "fts5",
-        "retrieval",
-        "search index",
-        "corpus policy",
-        "knowledge bundle",
-        "embedder",
-        "hybrid search"
-      ],
-      "files": [
-        "packages/knowledge/src",
-        "packages/knowledge/README.md"
-      ],
-      "skills": [
-        "contributor-package-development",
-        "comforge-knowledge-and-reports"
-      ],
-      "docs": [
-        "docs/concepts/engineering-knowledge.md"
-      ],
-      "validation": [
-        "bun test --isolate packages/knowledge/test tests/knowledge"
-      ]
-    },
-    "validation": {
-      "label": "@comforge/validation repository policy",
-      "triggers": [
-        "hygiene",
-        "architecture policy",
-        "architecture check",
-        "domain boundary",
-        "analyzer",
-        "ts-morph",
-        "tree-sitter",
-        "cargo metadata",
-        "repository policy",
-        "import cycle"
-      ],
-      "files": [
-        "packages/validation/src",
-        "packages/validation/README.md",
-        "packages/cli/src/commands/validation.ts",
-        "examples/validation-consumer"
-      ],
-      "skills": [
-        "contributor-package-development",
-        "comforge-repository-policy"
-      ],
-      "docs": [
-        "docs/concepts/repository-policy.md"
-      ],
-      "validation": [
-        "bun test --isolate packages/validation/test tests/validation"
-      ]
-    },
-    "security": {
-      "label": "@comforge/validation security policy",
-      "triggers": [
-        "security policy",
-        "security check",
-        "agent permissions",
-        "mcp endpoint",
-        "workflow permissions",
-        "secret scanning",
-        "gitleaks",
-        "zizmor",
-        "osv-scanner",
-        "sarif",
-        "baseline"
-      ],
-      "files": [
-        "packages/validation/src/security",
-        "packages/cli/src/commands/security.ts",
-        "docs/concepts/agent-security.md"
-      ],
-      "skills": [
-        "contributor-security-changes",
-        "comforge-security"
-      ],
-      "docs": [
-        "docs/concepts/agent-security.md",
-        "docs/guides/secure-agent-changes.md"
-      ],
-      "validation": [
-        "bun test --isolate packages/validation/test/security.test.ts packages/cli/test/security.test.ts"
+        "bun test --isolate packages/artifacts/test packages/cli/test/artifacts.test.ts packages/mcp/test/artifacts.test.ts"
       ]
     },
     "cli-lifecycle": {
@@ -215,97 +101,156 @@
         "bun test --isolate packages/cli/test tests/cli"
       ]
     },
-    "mcp-server": {
-      "label": "@comforge/mcp server and host services",
+    "consumer-authorization": {
+      "label": "Authorization in a consumer repository",
       "triggers": [
-        "mcp",
-        "mcp server",
-        "tool profile",
-        "host services",
-        "http handler",
-        "stdio",
-        "engineering host",
-        "mcp tool"
+        "authorization required",
+        "grant required",
+        "grant expired",
+        "sign a grant",
+        "owner signed grant",
+        "which authorization mode"
       ],
       "files": [
-        "packages/mcp/src",
-        "packages/mcp/README.md"
+        "docs/security/authorization-and-trust.md"
       ],
       "skills": [
-        "contributor-package-development"
+        "comforge-authorization"
+      ],
+      "docs": [
+        "docs/security/authorization-and-trust.md",
+        "docs/recipes/05-owner-grants.md"
+      ],
+      "validation": [
+        "npx comforge doctor --json"
+      ]
+    },
+    "consumer-embedding": {
+      "label": "Embedding Comforge in a host",
+      "triggers": [
+        "embed",
+        "embedding",
+        "host integration",
+        "in process",
+        "own server",
+        "protocol services"
+      ],
+      "files": [
+        "docs/concepts/host-services.md"
+      ],
+      "skills": [
+        "comforge-embedded-host"
       ],
       "docs": [
         "docs/concepts/host-services.md",
-        "docs/getting-started/quickstart-mcp.md",
-        "docs/reference/mcp.md"
+        "docs/concepts/protocols-and-authority.md",
+        "docs/recipes/07-embedded-host-services.md",
+        "docs/reference/api.md"
       ],
       "validation": [
-        "bun test --isolate packages/mcp/test tests/mcp"
+        "bun test --isolate tests/mcp/twoPackageConsumer.test.ts"
       ]
     },
-    "security-authorization": {
-      "label": "Authorization, trust and security",
+    "consumer-multi-agent": {
+      "label": "Several agents or phases",
       "triggers": [
-        "authorization",
-        "owner grant",
-        "operator mode",
-        "signed grant",
-        "trust boundary",
-        "security",
-        "credential",
-        "capabilities",
-        "prompt injection",
-        "runtime authority"
+        "multiple agents",
+        "several agents",
+        "parallel agents",
+        "phase of a ticket",
+        "second pull request"
       ],
       "files": [
-        "packages/cli/src/authorization.ts",
-        "packages/cli/src/authority.ts",
-        "packages/core/src/grant.ts"
+        "docs/reference/tool-selection.md"
       ],
       "skills": [
-        "contributor-security-changes"
+        "comforge-multi-agent"
       ],
       "docs": [
-        "docs/security/authorization-and-trust.md"
+        "docs/reference/tool-selection.md",
+        "docs/recipes/03-parallel-initiatives.md"
       ],
       "validation": [
-        "bun test --isolate packages/cli/test/authorization.test.ts packages/mcp/test/adversarial.test.ts tests/release/environmentApproval.test.ts",
-        "bun run disclosure"
+        "npx comforge status --json"
       ]
     },
-    "release": {
-      "label": "Release planning and publication",
+    "consumer-recovery": {
+      "label": "Recovering an initiative",
       "triggers": [
-        "release",
-        "publish a package",
-        "version pr",
-        "release intent",
-        "release plan",
-        "candidate",
-        "npm",
-        "trusted publishing",
-        "provenance",
-        "campaign",
-        "readback",
-        "changelog"
+        "recover",
+        "recovery",
+        "indeterminate",
+        "interrupted",
+        "lost checkout",
+        "partial delivery",
+        "unresolved operations"
       ],
       "files": [
-        "tooling/release",
-        "release-intents",
-        "releases",
-        ".github/workflows/release.yml"
+        "docs/troubleshooting/migration-and-recovery.md"
       ],
       "skills": [
-        "contributor-release"
+        "comforge-recovery"
       ],
       "docs": [
-        "docs/contributing/release-governance.md",
-        "docs/contributing/release-transition.md",
-        "docs/recipes/10-governed-npm-release.md"
+        "docs/concepts/persistence-and-reconciliation.md",
+        "docs/troubleshooting/migration-and-recovery.md",
+        "docs/recipes/04-interrupted-handover-and-recovery.md",
+        "docs/troubleshooting/troubleshooting.md"
       ],
       "validation": [
-        "bun test --isolate tests/release",
-        "bun run release:plan"
+        "npx comforge status --json"
+      ]
+    },
+    "consumer-reviews": {
+      "label": "Evidence and advisory reviews",
+      "triggers": [
+        "advisory review",
+        "review a pull request",
+        "publish a review",
+        "initiative evidence",
+        "what was validated"
+      ],
+      "files": [
+        "docs/concepts/protocols-and-authority.md"
+      ],
+      "skills": [
+        "comforge-evidence-and-reviews"
+      ],
+      "docs": [
+        "docs/concepts/protocols-and-authority.md",
+        "docs/recipes/06-specification-review-revision.md"
+      ],
+      "validation": [
+        "npx comforge review list <PR> --json"
+      ]
+    },
+    "core-contracts": {
+      "label": "@comforge/core contracts",
+      "triggers": [
+        "core",
+        "kernel",
+        "specification digest",
+        "grant",
+        "receipt",
+        "lifecycle decision",
+        "completion record",
+        "review record",
+        "canonical json"
+      ],
+      "files": [
+        "packages/core/src",
+        "packages/core/README.md"
+      ],
+      "skills": [
+        "contributor-package-development",
+        "contributor-api-compatibility"
+      ],
+      "docs": [
+        "docs/concepts/protocols-and-authority.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/core/test",
+        "bun run typecheck"
       ]
     },
     "dependency-migration": {
@@ -375,6 +320,231 @@
         "bun test --isolate tests/docs"
       ]
     },
+    "general": {
+      "label": "Anything else",
+      "triggers": [],
+      "files": [
+        "CLAUDE.md",
+        "docs/README.md"
+      ],
+      "skills": [
+        "contributor-architecture"
+      ],
+      "docs": [
+        "docs/README.md"
+      ],
+      "validation": [
+        "bun run validate",
+        "bun run test"
+      ]
+    },
+    "github-transport": {
+      "label": "@comforge/github transport",
+      "triggers": [
+        "github transport",
+        "github client",
+        "github package",
+        "fake github",
+        "verified response",
+        "rate limit",
+        "pull request read",
+        "check runs"
+      ],
+      "files": [
+        "packages/github/src",
+        "packages/github/README.md"
+      ],
+      "skills": [
+        "contributor-package-development"
+      ],
+      "docs": [
+        "docs/concepts/architecture.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/github/test tests/github"
+      ]
+    },
+    "knowledge": {
+      "label": "@comforge/knowledge index and retrieval",
+      "triggers": [
+        "knowledge",
+        "knowledge index",
+        "engineering memory",
+        "document index",
+        "fts5",
+        "retrieval",
+        "search index",
+        "corpus policy",
+        "knowledge bundle",
+        "embedder",
+        "hybrid search"
+      ],
+      "files": [
+        "packages/knowledge/src",
+        "packages/knowledge/README.md"
+      ],
+      "skills": [
+        "contributor-package-development",
+        "comforge-knowledge-and-reports"
+      ],
+      "docs": [
+        "docs/concepts/engineering-knowledge.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/knowledge/test tests/knowledge"
+      ]
+    },
+    "ledger": {
+      "label": "@comforge/ledger persistence",
+      "triggers": [
+        "ledger",
+        "write ledger",
+        "file adapter",
+        "sqlite adapter",
+        "conformance",
+        "operation store",
+        "compare and set"
+      ],
+      "files": [
+        "packages/ledger/src",
+        "packages/ledger/README.md"
+      ],
+      "skills": [
+        "contributor-package-development"
+      ],
+      "docs": [
+        "docs/concepts/persistence-and-reconciliation.md",
+        "docs/recipes/08-file-and-sqlite-persistence.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/ledger/test tests/ledger"
+      ]
+    },
+    "mcp-server": {
+      "label": "@comforge/mcp server and host services",
+      "triggers": [
+        "mcp",
+        "mcp server",
+        "tool profile",
+        "host services",
+        "http handler",
+        "stdio",
+        "engineering host",
+        "mcp tool"
+      ],
+      "files": [
+        "packages/mcp/src",
+        "packages/mcp/README.md"
+      ],
+      "skills": [
+        "contributor-package-development"
+      ],
+      "docs": [
+        "docs/concepts/host-services.md",
+        "docs/getting-started/quickstart-mcp.md",
+        "docs/reference/mcp.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/mcp/test tests/mcp"
+      ]
+    },
+    "release": {
+      "label": "Release planning and publication",
+      "triggers": [
+        "release",
+        "publish a package",
+        "version pr",
+        "release intent",
+        "release plan",
+        "candidate",
+        "npm",
+        "trusted publishing",
+        "provenance",
+        "campaign",
+        "readback",
+        "changelog"
+      ],
+      "files": [
+        "tooling/release",
+        "release-intents",
+        "releases",
+        ".github/workflows/release.yml"
+      ],
+      "skills": [
+        "contributor-release"
+      ],
+      "docs": [
+        "docs/contributing/release-governance.md",
+        "docs/contributing/release-transition.md",
+        "docs/recipes/10-governed-npm-release.md"
+      ],
+      "validation": [
+        "bun test --isolate tests/release",
+        "bun run release:plan"
+      ]
+    },
+    "security": {
+      "label": "@comforge/validation security policy",
+      "triggers": [
+        "security policy",
+        "security check",
+        "agent permissions",
+        "mcp endpoint",
+        "workflow permissions",
+        "secret scanning",
+        "gitleaks",
+        "zizmor",
+        "osv-scanner",
+        "sarif",
+        "baseline"
+      ],
+      "files": [
+        "packages/validation/src/security",
+        "packages/cli/src/commands/security.ts",
+        "docs/concepts/agent-security.md"
+      ],
+      "skills": [
+        "contributor-security-changes",
+        "comforge-security"
+      ],
+      "docs": [
+        "docs/concepts/agent-security.md",
+        "docs/guides/secure-agent-changes.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/validation/test/security.test.ts packages/cli/test/security.test.ts"
+      ]
+    },
+    "security-authorization": {
+      "label": "Authorization, trust and security",
+      "triggers": [
+        "authorization",
+        "owner grant",
+        "operator mode",
+        "signed grant",
+        "trust boundary",
+        "security",
+        "credential",
+        "capabilities",
+        "prompt injection",
+        "runtime authority"
+      ],
+      "files": [
+        "packages/cli/src/authorization.ts",
+        "packages/cli/src/authority.ts",
+        "packages/core/src/grant.ts"
+      ],
+      "skills": [
+        "contributor-security-changes"
+      ],
+      "docs": [
+        "docs/security/authorization-and-trust.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/cli/test/authorization.test.ts packages/mcp/test/adversarial.test.ts tests/release/environmentApproval.test.ts",
+        "bun run disclosure"
+      ]
+    },
     "testing-ci": {
       "label": "Tests, CI and repository validators",
       "triggers": [
@@ -407,30 +577,6 @@
       "validation": [
         "bun run validate",
         "bun run test"
-      ]
-    },
-    "architecture": {
-      "label": "Architecture and package boundaries",
-      "triggers": [
-        "architecture",
-        "package boundary",
-        "where does",
-        "which package",
-        "dependency graph",
-        "refactor across packages"
-      ],
-      "files": [
-        "docs/concepts/architecture.md",
-        "docs/decisions"
-      ],
-      "skills": [
-        "contributor-architecture"
-      ],
-      "docs": [
-        "docs/concepts/architecture.md"
-      ],
-      "validation": [
-        "bun tooling/validate.ts boundaries"
       ]
     },
     "use-comforge": {
@@ -466,145 +612,35 @@
         "npx comforge doctor --json"
       ]
     },
-    "consumer-authorization": {
-      "label": "Authorization in a consumer repository",
+    "validation": {
+      "label": "@comforge/validation repository policy",
       "triggers": [
-        "authorization required",
-        "grant required",
-        "grant expired",
-        "sign a grant",
-        "owner signed grant",
-        "which authorization mode"
+        "hygiene",
+        "architecture policy",
+        "architecture check",
+        "domain boundary",
+        "analyzer",
+        "ts-morph",
+        "tree-sitter",
+        "cargo metadata",
+        "repository policy",
+        "import cycle"
       ],
       "files": [
-        "docs/security/authorization-and-trust.md"
+        "packages/validation/src",
+        "packages/validation/README.md",
+        "packages/cli/src/commands/validation.ts",
+        "examples/validation-consumer"
       ],
       "skills": [
-        "comforge-authorization"
+        "contributor-package-development",
+        "comforge-repository-policy"
       ],
       "docs": [
-        "docs/security/authorization-and-trust.md",
-        "docs/recipes/05-owner-grants.md"
+        "docs/concepts/repository-policy.md"
       ],
       "validation": [
-        "npx comforge doctor --json"
-      ]
-    },
-    "consumer-recovery": {
-      "label": "Recovering an initiative",
-      "triggers": [
-        "recover",
-        "recovery",
-        "indeterminate",
-        "interrupted",
-        "lost checkout",
-        "partial delivery",
-        "unresolved operations"
-      ],
-      "files": [
-        "docs/troubleshooting/migration-and-recovery.md"
-      ],
-      "skills": [
-        "comforge-recovery"
-      ],
-      "docs": [
-        "docs/concepts/persistence-and-reconciliation.md",
-        "docs/troubleshooting/migration-and-recovery.md",
-        "docs/recipes/04-interrupted-handover-and-recovery.md",
-        "docs/troubleshooting/troubleshooting.md"
-      ],
-      "validation": [
-        "npx comforge status --json"
-      ]
-    },
-    "consumer-reviews": {
-      "label": "Evidence and advisory reviews",
-      "triggers": [
-        "advisory review",
-        "review a pull request",
-        "publish a review",
-        "initiative evidence",
-        "what was validated"
-      ],
-      "files": [
-        "docs/concepts/protocols-and-authority.md"
-      ],
-      "skills": [
-        "comforge-evidence-and-reviews"
-      ],
-      "docs": [
-        "docs/concepts/protocols-and-authority.md",
-        "docs/recipes/06-specification-review-revision.md"
-      ],
-      "validation": [
-        "npx comforge review list <PR> --json"
-      ]
-    },
-    "consumer-multi-agent": {
-      "label": "Several agents or phases",
-      "triggers": [
-        "multiple agents",
-        "several agents",
-        "parallel agents",
-        "phase of a ticket",
-        "second pull request"
-      ],
-      "files": [
-        "docs/reference/tool-selection.md"
-      ],
-      "skills": [
-        "comforge-multi-agent"
-      ],
-      "docs": [
-        "docs/reference/tool-selection.md",
-        "docs/recipes/03-parallel-initiatives.md"
-      ],
-      "validation": [
-        "npx comforge status --json"
-      ]
-    },
-    "consumer-embedding": {
-      "label": "Embedding Comforge in a host",
-      "triggers": [
-        "embed",
-        "embedding",
-        "host integration",
-        "in process",
-        "own server",
-        "protocol services"
-      ],
-      "files": [
-        "docs/concepts/host-services.md"
-      ],
-      "skills": [
-        "comforge-embedded-host"
-      ],
-      "docs": [
-        "docs/concepts/host-services.md",
-        "docs/concepts/protocols-and-authority.md",
-        "docs/recipes/07-embedded-host-services.md",
-        "docs/reference/api.md"
-      ],
-      "validation": [
-        "bun test --isolate tests/mcp/twoPackageConsumer.test.ts"
-      ]
-    },
-    "general": {
-      "label": "Anything else",
-      "triggers": [],
-      "files": [
-        "CLAUDE.md",
-        "docs/README.md"
-      ],
-      "skills": [
-        "contributor-architecture"
-      ],
-      "docs": [
-        "docs/README.md"
-      ],
-      "validation": [
-        "bun run validate",
-        "bun run test"
+        "bun test --isolate packages/validation/test tests/validation"
       ]
     }
   }

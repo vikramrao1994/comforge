@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Artifacts follow-up: value flags (--purpose, --note, --expires, --supersedes, --output), unmanaged attachments named by content type, and the installed handover and delivery skills discover inputs and publish commit-bound evidence.",
+  "breaking": null,
+  "covers": ["db849e1aa3585065ae93c138d40a547069c6c5eb", "57b03f32f0596aabf98a12f9c4b9662a5d390046"]
+}
