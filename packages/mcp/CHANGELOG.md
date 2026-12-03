@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+- Artifact exchange over MCP: comforge_artifacts (metadata), comforge_artifact_content (verified bytes as native image content, bounded text or a host download link) and comforge_artifacts_attach (a governed publish-artifacts write); an artifacts toolset.
+- Artifact exchange: deletion guarantees by routing (expiry or deletable never use native attachments), release-asset audience (writers or readers) recorded per manifest, attachment reads for installation tokens, and metadata-only archive reports.
+- Artifacts follow-up: a login read without an answer is a retryable github-failed, logins are cached per credential, and the retrieval hint names --dir.
+- Artifact exchange hardening after an adversarial review: stricter trust (whole unedited publications), publisher-only revocation of provably own storage, read-side name checks, signature-checked media types and fail-closed listings.
+- Pin @comforge/cli 0.16.0, which carries comforge artifacts and the artifacts:write capability the artifact tools use.
+
 ## 0.9.7
 
 - Depends on @comforge/cli 0.15.1 (comforge security and verification.security, with the @comforge/validation 0.3.0 peer); one CLI version per consumer install.

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pin @comforge/cli 0.16.0, which carries comforge artifacts and the artifacts:write capability the artifact tools use.",
+  "breaking": null,
+  "covers": ["50983462e0948484d7eed39e126ca2fc5162ab75"]
+}
