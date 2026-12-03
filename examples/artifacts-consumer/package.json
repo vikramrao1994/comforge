@@ -1,0 +1,19 @@
+{
+  "name": "acme-artifacts-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Independent example consumer of @comforge/artifacts: a synthetic issue thread with a local store, attached, replayed, listed, pulled byte-exact, superseded, tampered with and revoked, with synthetic files only and no network.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:bun": "bun src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/artifacts": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "typescript": "*"
+  }
+}
