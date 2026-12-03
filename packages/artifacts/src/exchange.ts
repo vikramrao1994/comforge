@@ -15,6 +15,7 @@ import {
 } from "./manifest.ts";
 import {
   checkFile,
+  checkFilename,
   classify,
   DEFAULT_POLICY,
   presentation,
@@ -39,6 +40,8 @@ export interface ThreadComment {
   author: string;
   body: string;
   createdAt: string;
+  /** Set when GitHub reports the comment was edited after it was created. */
+  updatedAt?: string;
 }
 
 /** Reads a thread: the issue or pull request description and its conversation comments. */
@@ -142,6 +145,8 @@ export interface Listed {
   expired: boolean;
   superseded: boolean;
   revoked: boolean;
+  /** Why `trusted` is false: author, edited, thread, publisher or operation; null when trusted. */
+  untrustedReason: string | null;
 }
 
 export interface Listing {
@@ -157,7 +162,9 @@ export interface Retrieved {
   presentation: "image" | "text" | "download";
 }
 
-const REVOKED_RE = /<!-- comforge-artifact-revoked v1 id=(art_[0-9a-f]{24}) -->/g;
+/** A revocation is a whole comment of its own, its marker last: never a marker quoted inside other text. */
+const REVOKED_RE =
+  /^Revoked artifact `(art_[0-9a-f]{24})` [^\n]*\n\n<!-- comforge-artifact-revoked v1 id=\1 -->\s*$/;
 
 export function createExchange(options: ExchangeOptions) {
   const policy = options.policy ?? DEFAULT_POLICY;
@@ -187,6 +194,15 @@ export function createExchange(options: ExchangeOptions) {
       );
     if (input.commit && !/^[0-9a-f]{40}$/.test(input.commit))
       throw new ArtifactError("invalid-input", "a commit is a full 40-character sha");
+    // Checked before anything is stored: a manifest that would not parse back is never posted.
+    if (
+      input.expiresAt != null &&
+      (!/^\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:\d{2})$/.test(input.expiresAt) ||
+        Number.isNaN(Date.parse(input.expiresAt)))
+    )
+      throw new ArtifactError("invalid-input", "expiresAt is an ISO-8601 date-time with a zone");
+    if (input.supersedes != null && !/^art_[0-9a-f]{24}$/.test(input.supersedes))
+      throw new ArtifactError("invalid-input", "supersedes is an artifact id (art_ and 24 hex)");
     const names = new Set<string>();
     const avail = new Set(available);
     if (input.native === false) {
@@ -233,12 +249,38 @@ export function createExchange(options: ExchangeOptions) {
     };
   }
 
+  /**
+   * Whether a comment can carry trusted markers: written by the viewer or a trusted publisher,
+   * never edited since (a collaborator can edit someone else's comment), and ending with the
+   * operation marker that its own manifests hash to (a marker pasted into any other comment of a
+   * trusted identity does not count). Null when it can; the reason otherwise.
+   */
+  function commentDistrust(
+    c: ThreadComment,
+    target: Target,
+    p = parseComment(c.body),
+  ): string | null {
+    if (!trusted.has(c.author.toLowerCase()))
+      return `written by ${c.author}, not a trusted publisher`;
+    if (c.updatedAt && c.updatedAt !== c.createdAt)
+      return "the comment was edited after it was published";
+    const op = operationId(
+      options.repository,
+      targetKey(target),
+      p.manifests.map((m) => m.id),
+    );
+    if (p.manifests.length === 0 || p.operation !== op)
+      return "not a complete Comforge publication";
+    return null;
+  }
+
   async function findPublished(target: Target, op: string): Promise<ThreadComment | null> {
     const comments = await options.thread.comments(target);
     return (
-      comments.find(
-        (c) => trusted.has(c.author.toLowerCase()) && parseComment(c.body).operation === op,
-      ) ?? null
+      comments.find((c) => {
+        const p = parseComment(c.body);
+        return p.operation === op && commentDistrust(c, target, p) === null;
+      }) ?? null
     );
   }
 
@@ -246,6 +288,18 @@ export function createExchange(options: ExchangeOptions) {
     const { files, op } = plan(input);
     if (!input.execute) return { action: "plan", operation: op, files };
     const existing = await findPublished(input.target, op);
+    if (existing) {
+      const revokedIds = (await list(input.target)).artifacts
+        .filter((a) => a.revoked)
+        .map((a) => a.manifest.id);
+      const gone = files.filter((f) => revokedIds.includes(f.id)).map((f) => f.id);
+      if (gone.length > 0)
+        throw new ArtifactError(
+          "revoked",
+          "this publication was revoked; publish it again under another name or purpose, or as a new revision",
+          { ids: gone },
+        );
+    }
     if (existing)
       return {
         action: "replayed",
@@ -340,6 +394,21 @@ export function createExchange(options: ExchangeOptions) {
         { operation: op, commentId: posted?.id ?? null },
       );
     const parsed = parseComment(readBack.body).manifests;
+    const planned = files
+      .map((f) => f.id)
+      .sort()
+      .join(",");
+    if (
+      parsed
+        .map((m) => m.id)
+        .sort()
+        .join(",") !== planned
+    )
+      throw new ArtifactError(
+        "integrity",
+        "the published comment does not carry exactly the planned manifests",
+        { commentId: readBack.id },
+      );
     const unresolved = parsed.filter(
       (m) => m.storage.provider === "github-attachment" && m.storage.url === null,
     );
@@ -381,20 +450,31 @@ export function createExchange(options: ExchangeOptions) {
     for (const u of discoverUnmanaged(description.body))
       unmanaged.push({ ...u, source: "description", author: description.author });
     for (const c of comments) {
-      const isTrusted = trusted.has(c.author.toLowerCase());
-      if (isTrusted) for (const m of c.body.matchAll(REVOKED_RE)) revoked.add(m[1] as string);
+      const editedOrForeign =
+        !trusted.has(c.author.toLowerCase()) ||
+        (c.updatedAt !== undefined && c.updatedAt !== c.createdAt);
+      // A revocation counts only as a whole, unedited comment of a trusted identity.
+      const revocation = editedOrForeign ? null : REVOKED_RE.exec(c.body);
+      if (revocation) revoked.add(revocation[1] as string);
       const p = parseComment(c.body);
       invalid += p.invalidMarkers;
+      const distrust = commentDistrust(c, target, p);
       for (const m of p.manifests) {
-        const bound =
-          m.repository.toLowerCase() === options.repository.toLowerCase() &&
-          m.association.kind === target.kind &&
-          m.association.number === target.number;
+        const reason =
+          distrust ??
+          (m.repository.toLowerCase() !== options.repository.toLowerCase()
+            ? `bound to ${m.repository}, not this repository`
+            : m.association.kind !== target.kind || m.association.number !== target.number
+              ? `bound to ${m.association.kind} #${m.association.number}, not this thread`
+              : m.publisher.toLowerCase() !== c.author.toLowerCase()
+                ? `claims publisher ${m.publisher}, but ${c.author} wrote the comment`
+                : null);
         artifacts.push({
           manifest: { ...m, association: { ...m.association, commentId: c.id } },
           commentId: c.id,
           author: c.author,
-          trusted: isTrusted && bound && m.publisher.toLowerCase() === c.author.toLowerCase(),
+          trusted: reason === null,
+          untrustedReason: reason,
           expired: isExpired(m, clock()),
           superseded: false,
           revoked: false,
@@ -444,11 +524,9 @@ export function createExchange(options: ExchangeOptions) {
   ): Promise<Retrieved> {
     const a = pick(await list(target), id);
     if (!a.trusted && !opts.allowUntrusted)
-      throw new ArtifactError(
-        "forbidden",
-        `${id} was published by ${a.author}, who is not a trusted publisher`,
-        { author: a.author },
-      );
+      throw new ArtifactError("forbidden", `${id} is not trusted here: ${a.untrustedReason}`, {
+        author: a.author,
+      });
     if (a.revoked) throw new ArtifactError("revoked", `${id} was revoked`);
     if (a.expired)
       throw new ArtifactError("expired", `${id} expired at ${a.manifest.retention.expiresAt}`);
@@ -506,9 +584,18 @@ export function createExchange(options: ExchangeOptions) {
     for (const id of wanted) {
       try {
         const r = await get(target, id);
-        const file = path.join(dir, `${id}-${r.manifest.filename}`);
-        if (path.dirname(file) !== path.resolve(dir) && path.dirname(file) !== dir)
-          throw new ArtifactError("unsafe-name", "name escapes the directory");
+        const name = `${id}-${r.manifest.filename}`;
+        const file = path.join(path.resolve(dir), name);
+        // The name was checked when the manifest was read; checked again where it becomes a path.
+        if (
+          !checkFilename(name).ok ||
+          path.basename(file) !== name ||
+          path.dirname(file) !== path.resolve(dir)
+        )
+          throw new ArtifactError(
+            "unsafe-name",
+            "the artifact's name is not a single safe file name",
+          );
         const fh = await open(file, "wx", 0o600);
         try {
           await fh.writeFile(r.bytes);
@@ -535,9 +622,20 @@ export function createExchange(options: ExchangeOptions) {
   async function revoke(target: Target, id: string, execute: boolean) {
     const a = pick(await list(target), id);
     if (!a.trusted)
-      throw new ArtifactError("forbidden", `${id} was not published by a trusted publisher`);
+      throw new ArtifactError("forbidden", `${id} is not trusted here: ${a.untrustedReason}`);
+    // Deleting is the publisher's own act: a trusted reviewer's artifact is not the viewer's to delete.
+    if (a.manifest.publisher.toLowerCase() !== options.viewer.toLowerCase())
+      throw new ArtifactError(
+        "forbidden",
+        `${id} was published by ${a.manifest.publisher}; only its publisher revokes it`,
+      );
     if (!execute) return { id, action: "plan" as const, provider: a.manifest.storage.provider };
-    const storage = await provider(a.manifest.storage.provider).revoke(a.manifest.storage);
+    const storage = await provider(a.manifest.storage.provider).revoke(a.manifest.storage, {
+      id,
+      filename: a.manifest.filename,
+      sha256: a.manifest.sha256,
+      target,
+    });
     if (!a.revoked)
       await options.commenter.comment(
         target,
@@ -550,7 +648,11 @@ export function createExchange(options: ExchangeOptions) {
   /** Revokes every trusted artifact on the thread whose retention has run out. */
   async function prune(target: Target, execute: boolean) {
     const expired = (await list(target)).artifacts.filter(
-      (a) => a.trusted && a.expired && !a.revoked,
+      (a) =>
+        a.trusted &&
+        a.expired &&
+        !a.revoked &&
+        a.manifest.publisher.toLowerCase() === options.viewer.toLowerCase(),
     );
     const done = [];
     for (const a of expired) done.push(await revoke(target, a.manifest.id, execute));
@@ -570,6 +672,7 @@ export function createGitHubThread(http: GitHubHttp, repository: string): Thread
     user: { login: string } | null;
     body: string | null;
     created_at: string;
+    updated_at?: string;
   }
   return {
     supportsAttachments: false,
@@ -582,7 +685,13 @@ export function createGitHubThread(http: GitHubHttp, repository: string): Thread
     },
     async comments(t) {
       const out: ThreadComment[] = [];
-      for (let page = 1; page <= 30; page++) {
+      for (let page = 1; ; page++) {
+        // A partial listing is never acted on: a revocation or publication could be past it.
+        if (page > 30)
+          throw new ArtifactError(
+            "uncertain",
+            "the listing is longer than 30 pages; refusing to act on part of it",
+          );
         const l = (await http.json(
           "GET",
           `${base}/issues/${t.number}/comments?per_page=100&page=${page}`,
@@ -593,6 +702,7 @@ export function createGitHubThread(http: GitHubHttp, repository: string): Thread
             author: c.user?.login ?? "ghost",
             body: c.body ?? "",
             createdAt: c.created_at,
+            ...(c.updated_at ? { updatedAt: c.updated_at } : {}),
           });
         if (l.length < 100) break;
       }

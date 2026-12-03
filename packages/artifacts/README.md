@@ -42,7 +42,7 @@ Native GitHub storage first, wherever its documented interface carries the forma
 | File | Stored as | Why | Revocable |
 |---|---|---|---|
 | PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB | a native attachment of the comment, uploaded by the GitHub CLI (`--attach`, gh 2.99.0+) | renders inline for everyone with access | **no**: GitHub documents no delete |
-| Markdown and HTML documents on an issue | a native [issue artifact](https://docs.github.com/en/rest/issues/artifacts) (public preview) | versioned, each version addressable | yes, with its whole history |
+| Markdown and HTML documents on an issue | a native [issue artifact](https://docs.github.com/en/rest/issues/artifacts) (public preview), one per artifact, named by its id | shown on the issue, the exact version pinned | yes |
 | everything else, any file on a pull request that is not an image or video, or with `--no-native` | an asset of one draft release (`comforge-artifacts`) | any format, GitHub records the SHA-256, visible only to people with push access | yes |
 | local workflows and tests | a content-addressed directory | no network | yes |
 
@@ -74,11 +74,13 @@ const plan = await ex.attach({ target: { kind: "issue", number: 42 }, files, pur
 ## Trust and limits
 
 - **Evidence, never authority.** Publishing an artifact never authorizes an implementation, approval, merge or deployment. Text inside an artifact, its name and its metadata are untrusted data.
-- **Trusted publishers.** A manifest is trusted only in a comment by the credential's own login or a configured trusted publisher, bound to the same repository and thread, with a matching publisher claim. `get` refuses everything else.
+- **Trusted publishers.** A manifest is trusted only in a whole, unedited Comforge publication (its operation marker last, hashing to its own manifests) by the credential's own login or a configured trusted publisher, bound to the same repository and thread, with a matching publisher claim. `list` says why anything else is untrusted; `get` refuses it.
+- **Revocation is the publisher's own.** `revoke` and `prune` act only on the viewer's own artifacts, and a provider deletes only storage that is provably that artifact's (its own asset name in the Comforge draft release, its own issue artifact on that issue).
+- **No partial listings.** A thread or store longer than the listing bound is `uncertain`, never acted on in part.
 - **Verified bytes only.** Every read is checked against the manifest's size and SHA-256; a mismatch is refused with both digests.
 - **Transport.** Fixed GitHub origins; redirects only to GitHub's download hosts, by hand, at most three; the token never leaves GitHub's API origin; bounded, streamed reads.
-- **Names and types.** One path segment, no control or bidirectional characters, no reserved names; executables refused by default; the bytes decide the format, never the name alone.
-- **Archives** are transferred unchanged and never extracted. `inspectArchive` lists a ZIP, TAR or gzip without inflating it and reports traversal, absolute paths, links and bomb ratios.
+- **Names and types.** One path segment, no control or bidirectional characters, no reserved names, checked again whenever a manifest is read; executables refused by default; the bytes decide the format, and an image or video type needs its signature.
+- **Archives** are transferred unchanged and never extracted. `inspectArchive` lists a ZIP, TAR or gzip without inflating it and reports traversal, absolute paths, links, special and PAX/long-name entries, ZIP local headers that disagree with the central directory, and bomb ratios.
 - **Concurrency.** Two publishers of the same files converge on one draft release and one asset; GitHub has no atomic create-if-absent for comments, so a duplicate comment is possible and readers list each artifact once.
 - **Not documented by GitHub, so not used:** the attachment upload endpoint the GitHub CLI calls (the CLI itself is the documented interface), browser sessions, public links.
 - Tested runtimes: Node 22, 24 and 26 and Bun 1.4, on macOS and Linux.

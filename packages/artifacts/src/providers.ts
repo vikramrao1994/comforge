@@ -17,13 +17,24 @@ export interface StoreInput {
   issue: number;
 }
 
+/**
+ * The artifact a revocation is for. A provider deletes only storage that is provably this
+ * artifact's own (its own name in its own place), never whatever a manifest happens to point at.
+ */
+export interface RevokeOwner {
+  id: string;
+  filename: string;
+  sha256: string;
+  target: { kind: "issue" | "pull-request"; number: number };
+}
+
 export interface Provider {
   readonly id: ProviderId;
   /** Stores bytes and returns where they are; storing the same bytes again returns the same place. */
   put?(input: StoreInput): Promise<StorageRef>;
   get(ref: StorageRef, maxBytes: number): Promise<Uint8Array>;
   /** Removes the stored bytes. `unsupported` when the provider has no documented delete. */
-  revoke(ref: StorageRef): Promise<"revoked" | "already-gone" | "unsupported">;
+  revoke(ref: StorageRef, owner: RevokeOwner): Promise<"revoked" | "already-gone" | "unsupported">;
 }
 
 /**
@@ -100,9 +111,11 @@ export function createLocalProvider(root: string): Provider {
         throw new ArtifactError("too-large", `${s.size} bytes exceeds ${maxBytes}`);
       return new Uint8Array(await readFile(target));
     },
-    async revoke(ref) {
+    async revoke(ref, owner) {
       if (ref.provider !== "local")
         throw new ArtifactError("invalid-input", "not a local reference");
+      if (ref.key !== owner.sha256)
+        throw new ArtifactError("forbidden", "the local object is not this artifact's content");
       const target = file(ref.key);
       const had = await stat(target).then(
         () => true,
@@ -124,6 +137,11 @@ interface Repo {
 const base = (r: Repo) => `/repos/${r.owner}/${r.name}`;
 
 /** Release asset names GitHub keeps verbatim: ASCII letters, digits, dot, dash, underscore. */
+/** An issue artifact's name: the artifact id, then the filename without characters GitHub refuses. */
+export function issueArtifactName(id: string, filename: string): string {
+  return `${id} ${filename.replace(/[()[\]{}]/g, "")}`.slice(0, 200);
+}
+
 export function assetName(id: string, filename: string): string {
   const safe = filename
     .normalize("NFKD")
@@ -146,7 +164,13 @@ export function createReleaseAssetProvider(
   let releaseId: number | null = null;
   async function drafts(): Promise<number[]> {
     const ids: number[] = [];
-    for (let page = 1; page <= 10; page++) {
+    for (let page = 1; ; page++) {
+      // A partial listing is never acted on: a revocation or publication could be past it.
+      if (page > 10)
+        throw new ArtifactError(
+          "uncertain",
+          "the listing is longer than 10 pages; refusing to act on part of it",
+        );
       const list = (await http.json("GET", `${base(repo)}/releases?per_page=100&page=${page}`)) as {
         id: number;
         tag_name: string;
@@ -187,7 +211,13 @@ export function createReleaseAssetProvider(
   }
   async function assets(rel: number): Promise<Asset[]> {
     const out: Asset[] = [];
-    for (let page = 1; page <= 50; page++) {
+    for (let page = 1; ; page++) {
+      // A partial listing is never acted on: a revocation or publication could be past it.
+      if (page > 50)
+        throw new ArtifactError(
+          "uncertain",
+          "the listing is longer than 50 pages; refusing to act on part of it",
+        );
       const list = (await http.json(
         "GET",
         `${base(repo)}/releases/${rel}/assets?per_page=100&page=${page}`,
@@ -210,6 +240,20 @@ export function createReleaseAssetProvider(
           existing.digest === `sha256:${input.sha256}`;
         if (same)
           return { provider: "github-release-asset", releaseId: rel, assetId: existing.id, name };
+        // Without a digest from GitHub the bytes decide, so a good asset is never replaced (and
+        // an earlier reference to it never broken) for want of metadata.
+        if (
+          existing.state === "uploaded" &&
+          !existing.digest &&
+          existing.size === input.bytes.byteLength
+        ) {
+          const held = await http.download(
+            `https://api.github.com${base(repo)}/releases/assets/${existing.id}`,
+            input.bytes.byteLength,
+          );
+          if (held.sha256 === input.sha256)
+            return { provider: "github-release-asset", releaseId: rel, assetId: existing.id, name };
+        }
         // A partial upload (GitHub's "starter" state) or foreign bytes under our name: replaced.
         await http.json("DELETE", `${base(repo)}/releases/assets/${existing.id}`);
       }
@@ -249,9 +293,21 @@ export function createReleaseAssetProvider(
         )
       ).bytes;
     },
-    async revoke(ref) {
+    async revoke(ref, owner) {
       if (ref.provider !== "github-release-asset")
         throw new ArtifactError("invalid-input", "not a release asset");
+      // Only this artifact's own asset in the Comforge draft release: a manifest naming any
+      // other asset (a real release binary) is refused before anything is deleted.
+      const expected = assetName(owner.id, owner.filename);
+      if (ref.name !== expected || ref.releaseId !== (await release()))
+        throw new ArtifactError(
+          "forbidden",
+          "the storage reference is not this artifact's own asset",
+        );
+      const held = (await assets(ref.releaseId)).find((a) => a.id === ref.assetId);
+      if (!held) return "already-gone";
+      if (held.name !== expected)
+        throw new ArtifactError("forbidden", "the asset under that id is another file");
       try {
         await http.json("DELETE", `${base(repo)}/releases/assets/${ref.assetId}`);
         return "revoked";
@@ -282,7 +338,13 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
   const dec = new TextDecoder("utf-8", { fatal: true });
   async function list(issue: number): Promise<IssueArtifact[]> {
     const out: IssueArtifact[] = [];
-    for (let page = 1; page <= 20; page++) {
+    for (let page = 1; ; page++) {
+      // A partial listing is never acted on: a revocation or publication could be past it.
+      if (page > 20)
+        throw new ArtifactError(
+          "uncertain",
+          "the listing is longer than 20 pages; refusing to act on part of it",
+        );
       const l = (await http.json(
         "GET",
         `${base(repo)}/issues/${issue}/artifacts?per_page=100&page=${page}`,
@@ -311,10 +373,13 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
     async put(input) {
       const body = dec.decode(input.bytes);
       const type = /\.html?$/i.test(input.filename) ? "embedded_html" : "generic";
-      // Parentheses and similar characters are refused in artifact names.
-      const name = input.filename.replace(/[()[\]{}]/g, "").slice(0, 200);
+      const name = issueArtifactName(input.id, input.filename);
       const same = (await list(input.issue)).find((a) => a.name === name);
-      if (same && sha256Hex(same.body) === input.sha256) {
+      // One GitHub artifact per Comforge artifact, named by its id: two documents with the same
+      // filename never share a history, and revoking one never deletes the other.
+      if (same && sha256Hex(same.body) !== input.sha256)
+        throw new ArtifactError("conflict", `an issue artifact named ${name} holds other content`);
+      if (same) {
         const v = await one(input.issue, same.number);
         return {
           provider: "github-issue-artifact",
@@ -323,22 +388,12 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
           version: v.versions[0]?.version ?? null,
         };
       }
-      // A document of the same name is revised in place: GitHub keeps the earlier version.
-      const written = (
-        same
-          ? await http.json(
-              "PATCH",
-              `${base(repo)}/issues/${input.issue}/artifacts/${same.number}`,
-              { body },
-              ISSUE_ARTIFACTS_API,
-            )
-          : await http.json(
-              "POST",
-              `${base(repo)}/issues/${input.issue}/artifacts`,
-              { type, name, body },
-              ISSUE_ARTIFACTS_API,
-            )
-      ) as IssueArtifact;
+      const written = (await http.json(
+        "POST",
+        `${base(repo)}/issues/${input.issue}/artifacts`,
+        { type, name, body },
+        ISSUE_ARTIFACTS_API,
+      )) as IssueArtifact;
       const v = await one(input.issue, written.number);
       const mine = v.versions.find((x) => sha256Hex(x.body) === input.sha256);
       return {
@@ -366,9 +421,21 @@ export function createIssueArtifactProvider(http: GitHubHttp, repo: Repo): Provi
         throw new ArtifactError("too-large", `${bytes.byteLength} bytes exceeds ${maxBytes}`);
       return bytes;
     },
-    async revoke(ref) {
+    async revoke(ref, owner) {
       if (ref.provider !== "github-issue-artifact")
         throw new ArtifactError("invalid-input", "not an issue artifact");
+      if (owner.target.kind !== "issue" || ref.issue !== owner.target.number)
+        throw new ArtifactError("forbidden", "the issue artifact is not on this issue");
+      const held = await one(ref.issue, ref.artifactNumber).catch((e) => {
+        if (e instanceof ArtifactError && e.code === "not-found") return null;
+        throw e;
+      });
+      if (!held) return "already-gone";
+      if (held.artifact.name !== issueArtifactName(owner.id, owner.filename))
+        throw new ArtifactError(
+          "forbidden",
+          "the issue artifact under that number is another document",
+        );
       try {
         // Deletes the artifact with its whole version history: GitHub has no per-version delete.
         await http.json(

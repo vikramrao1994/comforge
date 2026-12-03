@@ -380,6 +380,9 @@ export async function attachArtifacts(
           provider: f.provider,
         })),
         purpose: input.purpose,
+        note: input.note ?? null,
+        supersedes: input.supersedes ?? null,
+        expiresAt: input.expiresAt ?? null,
         commit: input.commit ?? null,
       },
     });

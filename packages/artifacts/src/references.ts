@@ -101,8 +101,9 @@ export interface ParsedComment {
 export function parseComment(body: string): ParsedComment {
   const op = OPERATION_RE.exec(body)?.[1] ?? null;
   const urls = new Map<string, string>();
-  for (const m of body.matchAll(IMAGE_ALT_RE))
-    if (m[1] && m[2] && !urls.has(m[1])) urls.set(m[1], m[2]);
+  // The preview block follows the note and the table, so the last image for an id is the one
+  // Comforge wrote: an earlier match (in a note) can never choose the URL.
+  for (const m of body.matchAll(IMAGE_ALT_RE)) if (m[1] && m[2]) urls.set(m[1], m[2]);
   const manifests: ArtifactManifest[] = [];
   let invalid = 0;
   for (const m of body.matchAll(ARTIFACT_RE)) {

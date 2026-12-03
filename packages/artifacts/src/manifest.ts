@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { checkFilename } from "./policy.ts";
 
 /**
  * The artifact manifest: what was exchanged, by whom, bound to which issue, pull request, comment
@@ -134,9 +135,16 @@ export function artifactId(input: {
   return `art_${sha256Hex(key).slice(0, 24)}`;
 }
 
+/**
+ * A manifest read back from text. The filename is checked again here, not only on attach: a
+ * reader writes files under it, and a marker may have been written by anyone.
+ */
 export function parseManifest(value: unknown): ArtifactManifest | null {
   const r = ManifestSchema.safeParse(value);
-  return r.success ? r.data : null;
+  if (!r.success) return null;
+  return checkFilename(r.data.filename).ok && r.data.filename === r.data.filename.normalize("NFC")
+    ? r.data
+    : null;
 }
 
 export type ByteVerdict =

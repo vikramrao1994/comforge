@@ -165,6 +165,9 @@ export function createGitHubHttp(options: HttpOptions): GitHubHttp {
   }
   return {
     async json(method, path, body, apiVersion = "2022-11-28") {
+      const pathname = path.split("?")[0] as string;
+      if (pathname.split("/").some((seg) => seg === "." || seg === ".." || /%2e/i.test(seg)))
+        throw new ArtifactError("invalid-input", "a dot segment in an API path");
       if (!PATH_RE.test(path.split("#")[0] as string))
         throw new ArtifactError("invalid-input", "not a supported API path");
       const url = new URL(`${API}${path}`);

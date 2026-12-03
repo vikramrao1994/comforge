@@ -20,7 +20,12 @@ export type ArchiveFinding =
   | "bomb-ratio"
   | "too-many-entries"
   | "truncated"
-  | "encrypted";
+  | "encrypted"
+  /** A PAX or GNU long-name header, a device, FIFO or other special entry: the listing may not
+   * be what an extractor creates. */
+  | "unsupported-entry"
+  /** A ZIP entry whose local header names another path than the central directory. */
+  | "header-mismatch";
 
 export interface ArchiveReport {
   format: "zip" | "tar" | "gzip";
@@ -119,6 +124,19 @@ function zip(bytes: Uint8Array, limits: ArchiveLimits): ArchiveReport {
     }
     const name = dec.decode(bytes.subarray(off + 46, off + 46 + nlen));
     if (flags & 1) findings.push({ finding: "encrypted", entry: name });
+    // Streaming extractors read the local header, not the central directory: both must agree.
+    const local = dv.getUint32(off + 42, true);
+    if (local + 30 <= bytes.byteLength && dv.getUint32(local, true) === 0x04034b50) {
+      const lnlen = dv.getUint16(local + 26, true);
+      const localName = dec.decode(
+        bytes.subarray(local + 30, Math.min(bytes.byteLength, local + 30 + lnlen)),
+      );
+      if (localName !== name) {
+        findings.push({ finding: "header-mismatch", entry: name });
+        const p = unsafePath(localName);
+        if (p) findings.push({ finding: p, entry: localName });
+      }
+    } else findings.push({ finding: "header-mismatch", entry: name });
     const mode = extAttr >>> 16;
     const type: ArchiveEntry["type"] =
       (mode & 0o170000) === 0o120000 ? "symlink" : name.endsWith("/") ? "directory" : "file";
@@ -158,6 +176,8 @@ function tar(bytes: Uint8Array, limits: ArchiveLimits, compressed: number): Arch
               ? "hardlink"
               : "other";
     total++;
+    // PAX (x, g) and GNU long-name (L, K) headers rename the next entry; others are special files.
+    if (type === "other") findings.push({ finding: "unsupported-entry", entry: name });
     if (entries.length < limits.maxEntries)
       entries.push({ name, size: type === "file" ? size : 0, compressedSize: null, type });
     off += 512 + Math.ceil(size / 512) * 512;

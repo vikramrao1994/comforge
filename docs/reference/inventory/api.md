@@ -556,7 +556,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `PROVIDERS` | constant | — |
 | `PURPOSES` | constant | — |
 | `artifactId` | function | A stable id scoped to repository, association, purpose and content: the same bytes published twice for the same purpose on the same thread get the same id (d… |
-| `assetName` | function | Release asset names GitHub keeps verbatim: ASCII letters, digits, dot, dash, underscore. |
+| `assetName` | function | — |
 | `checkFile` | function | — |
 | `checkFilename` | function | A published filename: a single path segment, no control or bidi characters, no reserved device names, no leading dot, at most 255 UTF-8 bytes. |
 | `chooseProvider` | function | Which provider stores a file. |
@@ -574,9 +574,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `extensionOf` | function | — |
 | `inspectArchive` | function | Inspect an archive's directory. |
 | `isExpired` | function | Whether an artifact's retention has run out at `now`. |
+| `issueArtifactName` | function | An issue artifact's name: the artifact id, then the filename without characters GitHub refuses. |
 | `operationId` | function | The identity of one publication: the same files to the same place replay, never duplicate. |
 | `parseComment` | function | — |
-| `parseManifest` | function | — |
+| `parseManifest` | function | A manifest read back from text. |
 | `presentation` | function | Whether a reader may be shown the bytes as model-visible content: raster images as native image content, UTF-8 text and data as text. |
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |

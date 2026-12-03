@@ -184,6 +184,9 @@ export function classify(filename: string, bytes: Uint8Array): Classification {
     const textual = byName.cls === "text" || byName.cls === "data" || byName.cls === "active";
     if (textual && !utf8)
       return { mime: "application/octet-stream", cls: "binary", utf8, mismatch: true };
+    // A media type is believed only from its signature: a name alone never makes bytes an image.
+    if (byName.cls === "image" || byName.cls === "video")
+      return { mime: "application/octet-stream", cls: "binary", utf8, mismatch: true };
     return { mime: byName.mime, cls: byName.cls, utf8, mismatch: false };
   }
   return utf8
@@ -219,7 +222,8 @@ export function checkFilename(raw: string): NameVerdict {
     )
       return { ok: false, reason: "control or bidirectional characters" };
   }
-  if (/[<>:"|?*`]/.test(name)) return { ok: false, reason: "reserved characters" };
+  // `[` and `]` would break the Markdown image link that carries a native attachment's URL.
+  if (/[<>:"|?*`[\]]/.test(name)) return { ok: false, reason: "reserved characters" };
   if (/[ .]$/.test(name)) return { ok: false, reason: "trailing dot or space" };
   if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(name))
     return { ok: false, reason: "reserved device name" };

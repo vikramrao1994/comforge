@@ -144,6 +144,19 @@ describe("artifact exchange over MCP", () => {
     const ctx = w.requests[0]?.context as { files: { filename: string; sha256: string }[] };
     expect(ctx.files.map((f) => f.filename)).toEqual(["mockup.png", "bench.json", "dump.bin"]);
     expect(ctx.files[0]?.sha256).toBe(createHash("sha256").update(png).digest("hex"));
+    // Everything the publication sets is in front of the host, not only the files.
+    expect(Object.keys(w.requests[0]?.context ?? {}).sort()).toEqual(
+      [
+        "commit",
+        "expiresAt",
+        "files",
+        "note",
+        "operation",
+        "purpose",
+        "supersedes",
+        "target",
+      ].sort(),
+    );
     const again = await s.call("comforge_artifacts_attach", { ...args, execute: true });
     expect(again.data.action).toBe("replayed");
     expect(w.repo.issues.get(3)?.comments).toHaveLength(1);

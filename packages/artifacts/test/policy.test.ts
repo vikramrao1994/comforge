@@ -16,10 +16,21 @@ const enc = new TextEncoder();
 
 function zipWith(
   names: string[],
-  opts: { symlink?: boolean; usize?: number; csize?: number } = {},
+  opts: { symlink?: boolean; usize?: number; csize?: number; localNames?: string[] } = {},
 ): Uint8Array {
+  const locals: number[] = [];
+  const offsets: number[] = [];
+  for (const [k, n] of names.entries()) {
+    const nb = [...enc.encode(opts.localNames?.[k] ?? n)];
+    const h = new Uint8Array(30);
+    const dv = new DataView(h.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(26, nb.length, true);
+    offsets.push(locals.length);
+    locals.push(...h, ...nb);
+  }
   const cd: number[] = [];
-  for (const n of names) {
+  for (const [k, n] of names.entries()) {
     const nb = [...enc.encode(n)];
     const h = new Uint8Array(46);
     const dv = new DataView(h.buffer);
@@ -28,14 +39,15 @@ function zipWith(
     dv.setUint32(24, opts.usize ?? 10, true);
     dv.setUint16(28, nb.length, true);
     if (opts.symlink) dv.setUint32(38, (0o120777 << 16) >>> 0, true);
+    dv.setUint32(42, offsets[k] as number, true);
     cd.push(...h, ...nb);
   }
   const eocd = new Uint8Array(22);
   const dv = new DataView(eocd.buffer);
   dv.setUint32(0, 0x06054b50, true);
   dv.setUint16(10, names.length, true);
-  dv.setUint32(16, 4, true);
-  return new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...cd, ...eocd]);
+  dv.setUint32(16, locals.length, true);
+  return new Uint8Array([...locals, ...cd, ...eocd]);
 }
 
 function tarWith(entries: { name: string; type?: string; size?: number }[]): Uint8Array {
@@ -63,6 +75,11 @@ describe("archives are inspected, never extracted", () => {
     expect(inspectArchive(zipWith(["link"], { symlink: true }))?.findings[0]?.finding).toBe(
       "link-entry",
     );
+  });
+  test("a local header that names another path than the central directory is a finding", () => {
+    const r = inspectArchive(zipWith(["safe.txt"], { localNames: ["../../evil.txt"] }));
+    expect(r?.safe).toBe(false);
+    expect(r?.findings.map((f) => f.finding).sort()).toEqual(["header-mismatch", "path-traversal"]);
   });
   test("a zip bomb ratio is a finding", () => {
     expect(
@@ -175,8 +192,17 @@ describe("local provider", () => {
     });
     expect(ref).toEqual(again);
     expect(new TextDecoder().decode(await p.get(ref as never, 100))).toBe("hello");
-    expect(await p.revoke(ref as never)).toBe("revoked");
-    expect(await p.revoke(ref as never)).toBe("already-gone");
+    const owner = {
+      id: "art_x",
+      filename: "a.txt",
+      sha256: sha,
+      target: { kind: "issue" as const, number: 1 },
+    };
+    await expect(
+      p.revoke(ref as never, { ...owner, sha256: "0".repeat(64) }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(await p.revoke(ref as never, owner)).toBe("revoked");
+    expect(await p.revoke(ref as never, owner)).toBe("already-gone");
     await expect(p.get(ref as never, 100)).rejects.toMatchObject({ code: "not-found" });
   });
 });

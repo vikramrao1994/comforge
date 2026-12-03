@@ -48,6 +48,8 @@ export function createFakeGitHub() {
     corruptDownload?: string;
     redirectTo?: string;
     commentFailsAfterWrite?: boolean;
+    /** Asset listings without the `digest` field, as GitHub returned before it recorded digests. */
+    noDigest?: boolean;
   } = {};
 
   function repo(slug: string, login: string): FakeRepo {
@@ -200,7 +202,14 @@ export function createFakeGitHub() {
       const target = rel(Number(x[1]));
       if (!target) return json(404, {});
       const page = Number(url.searchParams.get("page") ?? 1);
-      return json(200, page === 1 ? target.assets.map(({ bytes: _b, ...a }) => a) : []);
+      return json(
+        200,
+        page === 1
+          ? target.assets.map(({ bytes: _b, digest, ...a }) =>
+              faults.noDigest ? a : { ...a, digest },
+            )
+          : [],
+      );
     }
     x = /^\/releases\/assets\/(\d+)$/.exec(p);
     if (x) {

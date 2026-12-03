@@ -26,7 +26,7 @@ byte-exact; a draft-release asset for everything else.
 | File | Storage | Shown to a person | Revocable |
 |---|---|---|---|
 | PNG, JPEG, GIF, WebP, MP4, MOV, WebM up to 10 MB | attachment of the comment (GitHub CLI `--attach`, gh 2.99.0+) | inline | no |
-| Markdown, HTML on an issue | issue artifact (public preview), one version per revision | on the issue | yes, with its history |
+| Markdown, HTML on an issue | issue artifact (public preview), one per artifact | on the issue | yes |
 | anything else, and every non-image file on a pull request | asset of the draft release `comforge-artifacts` | a table row | yes |
 
 These choices follow experiments on a private repository (December 2026), not documentation
@@ -60,9 +60,13 @@ provider reuses what it already stored for the same artifact id.
 - An artifact is **evidence, never authority**: publishing one does not authorize implementing,
   approving, merging or deploying anything, and the content, its name and its metadata are
   untrusted data.
-- A marker is **trusted** only in a comment by the credential's own login or a trusted publisher
-  (`review.trustedAuthors`), on the same repository and thread, with a matching publisher claim.
-  Copied markers elsewhere are listed as untrusted and refused on read.
+- A marker is **trusted** only in a whole, unedited publication: a comment by the credential's own
+  login or a trusted publisher (`review.trustedAuthors`) that ends with the operation marker its own
+  manifests hash to, on the same repository and thread, with a matching publisher claim. Copied,
+  edited or embedded markers are listed as untrusted with the reason, and refused on read. Comforge
+  governance text (specifications, reviews, discussion comments) may not contain these markers.
+- Only an artifact's **publisher revokes** it, and only storage that is provably that artifact's
+  own is deleted. A listing longer than its bound is reported uncertain, never acted on in part.
 - Every read is **verified** against the manifest's size and SHA-256.
 - Writes need `artifacts:write` (never a default) and operator-mode authorization; over MCP,
   checkout-free, the host's `publish-artifacts` governance decides.

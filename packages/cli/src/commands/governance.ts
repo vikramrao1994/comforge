@@ -123,6 +123,8 @@ function reservedPrefixes(trusted: ComforgeConfig): string[] {
     ...(trusted.completion ? [`${trusted.completion.markerNamespace}:`] : []),
     ...(trusted.review ? [`${trusted.review.markerNamespace}:`] : []),
     ...(trusted.discussion ? [`${trusted.discussion.markerNamespace}:`] : []),
+    // Artifact exchange markers (@comforge/artifacts): never published inside governance text.
+    "<!-- comforge-artifact",
   ];
 }
 

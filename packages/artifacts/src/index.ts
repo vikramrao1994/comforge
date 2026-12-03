@@ -74,7 +74,9 @@ export {
   createLocalProvider,
   createReleaseAssetProvider,
   ISSUE_ARTIFACT_MAX_BYTES,
+  issueArtifactName,
   type Provider,
+  type RevokeOwner,
   type StoreInput,
 } from "./providers.ts";
 export {

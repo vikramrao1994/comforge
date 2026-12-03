@@ -386,7 +386,7 @@ describe("revisions, expiry and revocation", () => {
     expect(pulled.map((p) => p.id)).toEqual([v2.manifests[0]?.id as string]);
   });
 
-  test("a revised Markdown document becomes a new version of the same issue artifact, and both versions stay retrievable", async () => {
+  test("two documents with the same filename are separate issue artifacts; revoking one leaves the other", async () => {
     const { make, r } = setup();
     const ex = make();
     const a = await ex.attach({
@@ -402,10 +402,8 @@ describe("revisions, expiry and revocation", () => {
       execute: true,
     });
     if (a.action === "plan" || b.action === "plan") throw new Error("x");
-    expect(r.issues.get(42)?.artifacts.length).toBe(1);
-    expect(
-      new TextDecoder().decode((await ex.get(issue42, a.manifests[0]?.id as string)).bytes),
-    ).toBe("v1\n");
+    expect(r.issues.get(42)?.artifacts.length).toBe(2);
+    expect((await ex.revoke(issue42, a.manifests[0]?.id as string, true)).storage).toBe("revoked");
     expect(
       new TextDecoder().decode((await ex.get(issue42, b.manifests[0]?.id as string)).bytes),
     ).toBe("v2\n");
