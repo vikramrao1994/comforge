@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderSecurity } from "../src/commands/security.ts";
 import { parseConfig, trustedPart } from "../src/config.ts";
@@ -180,5 +180,18 @@ describe("verification.security", () => {
     const parsed = parseConfig(text, "comforge.config.json");
     expect("security" in parsed.verification).toBe(false);
     expect(JSON.stringify(trustedPart(parsed))).not.toContain('"security":{"policy"');
+  });
+});
+
+describe("the @comforge/validation peer", () => {
+  // `comforge security` tells a user to install the validation version this CLI pins as its
+  // peer, so that version must ship the security engine (first released in 0.3.0).
+  test("pins a version that has the security engine", () => {
+    const manifest = JSON.parse(
+      readFileSync(path.join(import.meta.dir, "../package.json"), "utf8"),
+    );
+    const peer: string = manifest.peerDependencies["@comforge/validation"];
+    const [major, minor] = peer.split(".").map(Number) as [number, number];
+    expect(major > 0 || minor >= 3).toBe(true);
   });
 });

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Require the optional @comforge/validation 0.3.0 peer: comforge security needs its security engine, and 0.15.0 still named 0.2.1, which has none.",
+  "breaking": null,
+  "covers": []
+}

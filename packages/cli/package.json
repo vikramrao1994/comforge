@@ -38,7 +38,7 @@
   },
   "peerDependencies": {
     "@comforge/knowledge": "0.1.1",
-    "@comforge/validation": "0.2.1"
+    "@comforge/validation": "0.3.0"
   },
   "peerDependenciesMeta": {
     "@comforge/knowledge": {
