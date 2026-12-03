@@ -539,7 +539,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runSecurity` | function | — |
 | `securityExitStatus` | function | — |
 
-## `@comforge/cli` 0.15.0
+## `@comforge/cli` 0.15.1
 
 ### `@comforge/cli`
 
