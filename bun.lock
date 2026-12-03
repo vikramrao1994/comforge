@@ -78,7 +78,7 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.9.6",
+      "version": "0.9.7",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
