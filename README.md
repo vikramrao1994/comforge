@@ -9,12 +9,12 @@
 
 # @comforge/knowledge
 
-Repository-scoped engineering memory: a derived, rebuildable index over the Markdown a repository commits (reports, decisions, architecture notes, agent instructions), so an agent can find prior decisions and evidence before starting work. Git stays the source of truth; the index is a projection that can be deleted and rebuilt. No provider, no network call, and no SQLite dependency: it uses the runtime's built-in driver through a connection you open.
+Search over the Markdown a repository commits: decision records, reports, design notes, agent instructions. An agent finds why something was decided, and the exact section to cite, before it changes code. The index is derived from Git and can be deleted and rebuilt at any time. It needs no provider and no network: ranking is lexical, or hybrid when your program injects an embedder.
 
 [![npm](https://img.shields.io/npm/v/@comforge/knowledge?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/knowledge)
-[![CI](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/@comforge/knowledge?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
-[![Node](https://img.shields.io/node/v/@comforge/knowledge?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md)
+
+Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Optional: with it installed next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), `comforge knowledge` and the MCP knowledge tools search committed decisions and reports. It is not a code index: for what the code does now, use your own search and the current source. [Recipe: knowledge retrieval](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/12-knowledge-retrieval.md) · [concept](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/engineering-knowledge.md)
 
 ## Install
 
@@ -70,7 +70,13 @@ Based on [examples/knowledge-consumer](https://github.com/vikramrao1994/comforge
 
 ## Hybrid retrieval
 
-Optional. Pass an `embedder` and embed sections with `service.embed()`; searches then fuse the lexical ranking with section embeddings. Without an embedder, without vectors, or when the embedder fails or times out, the result is exactly the lexical ranking. The package contacts no provider itself and never chooses one for you.
+Optional, through `@comforge/knowledge/semantic`. Pass an `embedder` (`{ model, dimensions, embed(inputs, { timeoutMs }) }`, your adapter for the provider you choose) and run `service.embed({ budgetUsd })`; `searchHybrid()` then keeps exact ticket and path matches first and fuses the lexical and semantic rankings by reciprocal rank (k = 10, top 100 of each). Without an embedder, without vectors, on a provider error, a short vector, the per-process rate cap or the kill switch, the answer is exactly the lexical ranking, and `lastSearchMode()` says which one answered. The adapter must enforce the `timeoutMs` it is given (2,500 ms for queries).
+
+- Vectors are a local SQLite file beside the index (1536 dimensions, int8, labelled `text-embedding-3-small`); there is no external vector-database adapter in 0.1.0.
+- Section text goes to your provider at `embed()` time and queries at search time; the package bundles no provider and has no hosted embedding service.
+- The stock `comforge knowledge` CLI and `comforge-mcp` are lexical; hybrid runs in your own program or MCP host.
+
+Walk-through with a provider adapter, the fallback cases and when to choose which: [recipe 12](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/12-knowledge-retrieval.md). Contracts: [engineering knowledge](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/engineering-knowledge.md#hybrid-retrieval).
 
 ## Compatibility
 
