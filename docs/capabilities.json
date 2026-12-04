@@ -1,0 +1,95 @@
+{
+  "schema": "comforge-capabilities/v1",
+  "note": "The public capabilities and where a reader finds each one. Checked by `bun run validate capabilities` (tooling/docs/capabilities.ts): every CLI command and MCP tool belongs to exactly one capability, every guide is linked from the root README, every limits anchor exists, every demo is re-recorded in CI, and every package is in the README catalogue, the architecture page and its diagram.",
+  "capabilities": [
+    {
+      "id": "knowledge",
+      "label": "Recall committed decisions",
+      "packages": ["@comforge/knowledge"],
+      "cli": ["knowledge"],
+      "mcp": ["comforge_knowledge_search", "comforge_knowledge_get", "comforge_knowledge_status"],
+      "guide": "docs/guides/find-decisions.md",
+      "demos": ["decision-search", "hybrid-sdk"],
+      "recipes": ["docs/recipes/12-knowledge-retrieval.md"],
+      "limits": "docs/concepts/engineering-knowledge.md"
+    },
+    {
+      "id": "repository-policy",
+      "label": "Check architecture and hygiene rules",
+      "packages": ["@comforge/validation"],
+      "cli": ["hygiene", "architecture"],
+      "mcp": [],
+      "guide": "docs/guides/enforce-architecture.md",
+      "demos": ["architecture-check"],
+      "recipes": [],
+      "limits": "docs/concepts/repository-policy.md"
+    },
+    {
+      "id": "security",
+      "label": "Block changes that weaken an agent's guardrails",
+      "packages": ["@comforge/validation"],
+      "cli": ["security"],
+      "mcp": [],
+      "guide": "docs/guides/secure-agent-changes.md",
+      "demos": ["security-blocked-regression"],
+      "recipes": ["docs/recipes/19-secure-agent-changes.md"],
+      "limits": "docs/concepts/agent-security.md#what-this-does-not-do"
+    },
+    {
+      "id": "artifacts",
+      "label": "Exchange verified files between agents",
+      "packages": ["@comforge/artifacts"],
+      "cli": ["artifacts"],
+      "mcp": ["comforge_artifacts", "comforge_artifact_content", "comforge_artifacts_attach"],
+      "guide": "docs/guides/exchange-artifacts.md",
+      "demos": ["artifact-exchange"],
+      "recipes": ["docs/recipes/20-artifact-exchange.md"],
+      "limits": "docs/guides/exchange-artifacts.md#what-each-client-receives"
+    },
+    {
+      "id": "governed-writes",
+      "label": "Governed writes and reconciliation",
+      "packages": ["@comforge/cli", "@comforge/core", "@comforge/github", "@comforge/ledger"],
+      "cli": ["spec", "start", "revise", "status", "verify", "publish", "complete", "deliver", "grant", "recover", "cleanup", "migrate"],
+      "mcp": ["comforge_issue", "comforge_status", "comforge_start", "comforge_revise", "comforge_verify", "comforge_deliver", "comforge_recover", "comforge_cleanup", "comforge_publish_specification", "comforge_publish_comment"],
+      "guide": "docs/guides/govern-writes.md",
+      "demos": ["first-workflow", "parallel-agents", "interrupted-recovery"],
+      "recipes": ["docs/recipes/01-first-governed-initiative.md", "docs/recipes/04-interrupted-handover-and-recovery.md", "docs/recipes/05-owner-grants.md"],
+      "limits": "docs/concepts/persistence-and-reconciliation.md"
+    },
+    {
+      "id": "evidence",
+      "label": "Commit-bound review evidence",
+      "packages": ["@comforge/cli", "@comforge/core"],
+      "cli": ["report", "review", "comments", "prs", "artifact"],
+      "mcp": ["comforge_evidence", "comforge_pr", "comforge_prs", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_publish_review"],
+      "guide": "docs/guides/verify-evidence.md",
+      "demos": ["evidence-history"],
+      "recipes": ["docs/recipes/06-specification-review-revision.md", "docs/recipes/13-evidence-report.md"],
+      "limits": "docs/troubleshooting/known-limitations.md"
+    },
+    {
+      "id": "adoption",
+      "label": "Adopt existing issues and pull requests",
+      "packages": ["@comforge/cli"],
+      "cli": ["adopt"],
+      "mcp": [],
+      "guide": "docs/getting-started/existing-repository.md",
+      "demos": ["adopt-existing-work"],
+      "recipes": ["docs/recipes/18-brownfield-adoption.md"],
+      "limits": "docs/troubleshooting/known-limitations.md"
+    },
+    {
+      "id": "setup",
+      "label": "Install, connect and verify",
+      "packages": ["@comforge/cli", "@comforge/mcp"],
+      "cli": ["init", "agent", "doctor", "capabilities", "context", "schema", "consumer"],
+      "mcp": ["comforge_capabilities", "comforge_context"],
+      "guide": "docs/getting-started/quickstart-cli.md",
+      "demos": [],
+      "recipes": ["docs/recipes/02-mcp-for-coding-agents.md", "docs/recipes/14-consumer-verify-and-update.md", "docs/recipes/15-agent-setup-and-compact-reads.md", "docs/recipes/17-remote-http-mcp.md"],
+      "limits": "docs/troubleshooting/known-limitations.md"
+    }
+  ],
+  "exceptions": []
+}

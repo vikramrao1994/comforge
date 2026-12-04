@@ -1,5 +1,5 @@
 /**
- * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|benchmarks|links|excerpts|brand|demos ...]`
+ * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|benchmarks|capabilities|links|excerpts|brand|demos ...]`
  * — the repository validators (all of them without arguments). Exit 0 only when every selected
  * check is clean.
  */
@@ -9,6 +9,7 @@ import { checkDiagrams } from "./brand/diagrams";
 import { checkBoundaries, checkDocs, checkHarness, checkRouting, checkSkills } from "./checks";
 import { checkDemos, checkExcerpts } from "./demos/demos";
 import { scan } from "./disclosure";
+import { checkCapabilities } from "./docs/capabilities";
 import {
   checkBenchmarks,
   checkInvented,
@@ -36,6 +37,7 @@ const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
   versions: checkVersions,
   recipes: checkRecipes,
   benchmarks: checkBenchmarks,
+  capabilities: checkCapabilities,
   links: checkLinks,
   excerpts: checkExcerpts,
   brand: () => [...checkBrand(), ...checkDiagrams()],

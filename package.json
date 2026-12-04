@@ -23,7 +23,7 @@
     "validate": "bun tooling/validate.ts",
     "disclosure": "bun tooling/disclosure.ts",
     "docs:generate": "bun tooling/docs/generate.ts",
-    "docs:check": "bun tooling/docs/generate.ts --check && bun tooling/validate.ts reference invented versions recipes benchmarks",
+    "docs:check": "bun tooling/docs/generate.ts --check && bun tooling/validate.ts reference invented versions recipes benchmarks capabilities",
     "docs:recipes": "bun tooling/docs/recipes.ts",
     "benchmarks:measure": "bun tooling/benchmarks/measure.ts",
     "benchmarks:summary": "bun tooling/benchmarks/summary.ts",
