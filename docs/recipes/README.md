@@ -5,7 +5,8 @@ Task-sized walk-throughs you can run. CI runs every `sh recipe` block on these p
 packages pinned in [`harness/package.json`](../../harness/package.json), never the unreleased
 workspace sources. GitHub is a local synthetic server and no recipe needs a credential. Two
 reach the network: recipe 14's captured section 4 (not executed in CI), and recipe 16, which
-installs the benchmark's own pins from npm when they are missing.
+installs the benchmark's own pins from npm when they are missing. Recipe 20's command-line section
+needs real GitHub and is not executed; its SDK section is.
 
 ## By task
 
@@ -14,6 +15,8 @@ installs the benchmark's own pins from npm when they are missing.
 | find why something was decided, what was rejected, and the section to cite | [12](12-knowledge-retrieval.md) |
 | add hybrid retrieval with your own embedding provider, and know when it falls back | [12](12-knowledge-retrieval.md) |
 | bring existing issues and pull requests under the lifecycle | [18](18-brownfield-adoption.md) |
+| block a change that widens an agent's permissions or drops a CI check | [19](19-secure-agent-changes.md) |
+| hand a specification and mockups to a coding agent, and get screenshots back bound to a commit | [20](20-artifact-exchange.md) |
 | run a governed change from specification to pull request | [1](01-first-governed-initiative.md), then [5](05-owner-grants.md) |
 | resume an initiative, and tell recorded history from live state | [4](04-interrupted-handover-and-recovery.md) |
 | recover an interrupted write without duplicating it (reconciliation, not exactly-once) | [4](04-interrupted-handover-and-recovery.md) |
@@ -52,6 +55,8 @@ and [`examples/validation-consumer`](../../examples/validation-consumer/).
 | [16 · Benchmark fixture](16-benchmark-fixture.md) | build the public fixture, run the harness readiness gates with no model | this repository | — |
 | [17 · Remote HTTP MCP](17-remote-http-mcp.md) | `createHttpHandler` behind your authentication: two principals, a checkout-free repository, a remote client | synthetic GitHub, a real HTTP listener | JavaScript |
 | [18 · Brownfield adoption](18-brownfield-adoption.md) | bootstrap order; carry existing work over with `cherry-pick -x`; adopt a hand-written issue (`spec adopt`) and an open pull request (`adopt`) in place | synthetic GitHub | Makefile |
+| [19 · Secure agent changes](19-secure-agent-changes.md) | a policy on the base branch; a weakening change blocked with its fixes; a relaxed policy in the same change still blocked; the fix passes | local bare remote | Makefile, GitHub Actions |
+| [20 · Artifact exchange](20-artifact-exchange.md) | attach, discover, pull verified, supersede, commit-bound evidence, a tampered file refused; the same through the CLI | a fetch-level GitHub stand-in (section 2: GitHub, not executed) | JavaScript |
 
 Writing a recipe: a page `NN-name.md` here. Declare its world on the line after the title
 (`<!-- recipe: {"world": "github"} -->` or `"repository"`), fence executable blocks as

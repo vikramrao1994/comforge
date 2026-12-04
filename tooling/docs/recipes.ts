@@ -18,6 +18,10 @@
  * printed on stdout, else stderr), `stdout` / `stderr` (substrings). A block without an
  * expectation must exit 0.
  *
+ * `$WORK/github-stand-in.mjs` is the artifacts package's fetch-level GitHub fake (its tests'
+ * fixture), for SDK programs: `@comforge/artifacts` calls api.github.com directly and takes an
+ * injected `fetch`, so it cannot be pointed at the synthetic server.
+ *
  * No real credential is read; the synthetic token never appears in a recipe.
  */
 import { spawnSync } from "node:child_process";
@@ -166,6 +170,12 @@ export async function createWorld(
   const work = path.join(root, "work");
   mkdirSync(work);
   symlinkSync(modules, path.join(work, "node_modules"));
+  writeFileSync(
+    path.join(work, "github-stand-in.mjs"),
+    new Bun.Transpiler({ loader: "ts" }).transformSync(
+      readFileSync(path.join(REPO_ROOT, "packages/artifacts/test/fakeGitHub.ts"), "utf8"),
+    ),
+  );
   const remote = path.join(root, "remote.git");
   writeFileSync(
     path.join(home, "gitconfig"),

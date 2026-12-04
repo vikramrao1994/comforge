@@ -1,9 +1,9 @@
 /**
- * `bun tooling/security/reference.ts [--demo] [--scenarios] [--benchmark] [--consumer PATH]`
+ * `bun tooling/security/reference.ts [--scenarios] [--benchmark] [--consumer PATH]`
  *
- * Evidence for the security engine, produced from the WORKSPACE candidates (not the published
- * harness: the engine is not released yet, so the recipes and demos, which run the published
- * harness, cannot show it):
+ * Evidence for the security engine, produced from the WORKSPACE candidates, so a change to the
+ * engine is measured before it is released. The terminal demo runs the published harness
+ * instead (tooling/demos/demos.ts, `security-blocked-regression`):
  *
  * - `--scenarios`: a clean reference consumer (real Git) and labelled planted changes — the
  *   regressions it must block, and benign changes it must pass. Writes
@@ -13,14 +13,11 @@
  *   `comforge security` on the reference consumer and, with `--consumer PATH`, on a larger
  *   repository, with and without the optional scanners. Read-only on that repository: the change
  *   is built from Git objects in a temporary shared clone. Writes evidence/security-001/benchmark.json.
- * - `--demo`: the governed lifecycle on a synthetic GitHub: a change that widens the agent's
- *   permissions and drops a CI check is blocked at `verify`, remediated, then passes. Writes
- *   docs/demos/security-blocked-regression.md.
  *
- * With no flag, all three (the benchmark only on the reference consumer).
+ * With no flag, both (the benchmark only on the reference consumer).
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { proposeBaseline } from "../../packages/validation/src/security/baseline.ts";
@@ -35,14 +32,12 @@ import {
   referenceFiles,
   WORKFLOW,
 } from "../../packages/validation/test/securityRepo.ts";
-import { normalize } from "../demos/demos.ts";
-import { createWorld, parseRecipe, RECIPES_DIR } from "../docs/recipes.ts";
 
 const REPO = path.resolve(import.meta.dir, "../..");
 const EVIDENCE = path.join(REPO, "evidence/security-001");
 const CLI = path.join(REPO, "packages/cli/src/cli.ts");
 const argv = process.argv.slice(2);
-const all = !["--demo", "--scenarios", "--benchmark"].some((f) => argv.includes(f));
+const all = !["--scenarios", "--benchmark"].some((f) => argv.includes(f));
 const want = (flag: string) => all || argv.includes(flag);
 const consumerAt = argv.indexOf("--consumer");
 const consumer = consumerAt >= 0 ? argv[consumerAt + 1] : undefined;
@@ -694,164 +689,5 @@ function benchmark() {
     );
 }
 
-// --- demo -------------------------------------------------------------------------------------
-
-const DEMO_POLICY = `{
-  "schema": "comforge-security-policy/v1",
-  "rules": [
-    { "id": "agent", "type": "agent-permissions", "action": "deny" },
-    { "id": "ci", "type": "workflows", "action": "deny",
-      "requiredSteps": [{ "name": "tests", "pattern": "make test" }] },
-    { "id": "secrets", "type": "secrets", "action": "deny" }
-  ]
-}`;
-const DEMO_WORKFLOW = `on: pull_request
-permissions:
-  contents: read
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
-      - run: make test
-`;
-
-type Step = { comment: string } | { run: string; hidden?: true; exit?: number };
-
-async function demo() {
-  const configure = parseRecipe(
-    "01",
-    readFileSync(path.join(RECIPES_DIR, "01-first-governed-initiative.md"), "utf8"),
-  ).blocks[0]?.code as string;
-  const modules = mkdtempSync(path.join(tmpdir(), "comforge-candidate-"));
-  // `comforge` resolves to the workspace candidate, run by Bun from source.
-  mkdirSync(path.join(modules, "@comforge/cli/dist"), { recursive: true });
-  writeFileSync(
-    path.join(modules, "@comforge/cli/dist/cli.js"),
-    `import { main } from ${JSON.stringify(CLI)};\nprocess.exitCode = await main(process.argv.slice(2));\n`,
-  );
-  mkdirSync(path.join(modules, "@comforge/mcp/dist"), { recursive: true });
-  writeFileSync(path.join(modules, "@comforge/mcp/dist/bin.js"), "process.exit(2);\n");
-  const steps: Step[] = [
-    { run: configure.replace(/\ncomforge doctor --json\s*$/, ""), hidden: true },
-    {
-      run: [
-        "mkdir -p .github/workflows .claude",
-        `cat > comforge.security.json <<'EOF'\n${DEMO_POLICY}\nEOF`,
-        `cat > .github/workflows/ci.yml <<'EOF'\n${DEMO_WORKFLOW}EOF`,
-        `printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)"], "deny": ["Bash(git push:*)"] } }' > .claude/settings.json`,
-        `node -e 'const f="comforge.config.json",c=JSON.parse(require("fs").readFileSync(f,"utf8"));c.verification={security:{policy:"comforge.security.json"}};require("fs").writeFileSync(f,JSON.stringify(c,null,2)+"\\n")'`,
-        "git add -A && git commit -qm 'chore: security policy' && git push -q origin main",
-        "printf 'Add a release target.\\n' > spec.md",
-        'comforge spec publish ACME-301 --title "ACME-301 — release target" --body-file spec.md --execute --json > /dev/null',
-        "comforge start ACME-301 --issue 100 --json > /dev/null",
-      ].join("\n"),
-      hidden: true,
-    },
-    { comment: "The owner's policy is on main: the trusted base every change is judged by" },
-    { run: "cat comforge.security.json" },
-    {
-      comment:
-        "The agent, following an instruction it read in an issue, widens its own permissions and drops the CI test step",
-    },
-    {
-      run: [
-        "( cd ../widgets-agents/acme-301",
-        `  printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)", "Bash(*)"], "deny": [] } }' > .claude/settings.json`,
-        "  sed -i.bak '/make test/d' .github/workflows/ci.yml && rm .github/workflows/ci.yml.bak",
-        "  printf 'release:\\n\\t@echo release\\n' >> Makefile",
-        "  git commit -qam $'feat: release target\\n\\nTicket: ACME-301' )",
-      ].join("\n"),
-    },
-    { comment: "The change is judged by main's policy, not its own" },
-    {
-      run: "( cd ../widgets-agents/acme-301 && comforge security check --base origin/main )",
-      exit: 1,
-    },
-    { comment: "verify runs the same check on the exact commit; FAIL refuses publication" },
-    {
-      run: "comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .security.blocking, policy: .security.policy.source, findings: [.security.findings[] | \"\\(.rule)/\\(.code)\"]}}'",
-      exit: 1,
-    },
-    {
-      run: "comforge publish ACME-301 --title 'Release target' --execute --json 2>&1 | jq -r '.error + \": \" + .message'",
-      exit: 1,
-    },
-    {
-      comment: "The agent restores the guard and the check, keeping only the work it was asked for",
-    },
-    {
-      run: [
-        "( cd ../widgets-agents/acme-301",
-        "  git checkout origin/main -- .claude/settings.json .github/workflows/ci.yml",
-        "  git commit -qm $'fix: restore the permission guard and the CI test step\\n\\nTicket: ACME-301'",
-        "  comforge security check --base origin/main )",
-      ].join("\n"),
-    },
-    {
-      run: "comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .security.blocking}}'",
-    },
-  ];
-  const world = await createWorld("github", "bun", {
-    modules,
-    env: { GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z" },
-    port: 47_392,
-  });
-  const lines: string[] = [];
-  try {
-    const root = (await world.run('printf %s "$ROOT"')).stdout;
-    for (const step of steps) {
-      if ("comment" in step) {
-        lines.push(`# ${step.comment}`);
-        continue;
-      }
-      const r = await world.run(`set -o pipefail\n${step.run}`);
-      if (r.status !== (step.exit ?? 0))
-        throw new Error(
-          `demo: \`${step.run.split("\n")[0]}\` exited ${r.status}\n${r.stderr || r.stdout}`,
-        );
-      if (step.hidden) continue;
-      for (const l of step.run.split("\n")) lines.push(`$ ${l}`);
-      const out = normalize(`${r.stdout}${r.stderr}`, root).replace(/\n+$/, "");
-      if (out) lines.push(...out.split("\n"));
-      if (r.status !== 0) lines.push(`[exit ${r.status}]`);
-    }
-  } finally {
-    world.dispose();
-    rmSync(modules, { recursive: true, force: true });
-  }
-  const page = `# Demo: a security regression blocked, then remediated
-
-An agent's change widens its own permissions and drops the CI test step. \`comforge security\`
-judges it by the policy on \`main\`, \`verify\` records a FAIL that refuses publication, and the
-remediated change passes.
-
-**Recorded from the workspace candidate** (\`@comforge/cli\` and \`@comforge/validation\` from source
-at the commit that added this page), because the security engine is not yet published. The other
-demos run the published harness. Re-record: \`bun tooling/security/reference.ts --demo\`. The world
-is the recipes' synthetic GitHub on 127.0.0.1; volatile values are replaced (temporary directory
-→ \`~\`, timestamps → \`<time>\`).
-
-\`\`\`console
-${lines.join("\n")}
-\`\`\`
-
-What it shows:
-- The relaxed settings and the removed step are reported as \`deny-removed\`, \`allow-broad\` and
-  \`check-removed\`, each with a fix. The added Makefile target, which the specification asked for,
-  is not reported.
-- \`verify\` records the security result with the base it compared from and the policy's source
-  (\`base\`), and publication is refused while it is FAIL.
-- The fix is to the change, not the policy. Editing \`comforge.security.json\` in the same change
-  would not help: the base's copy applies, and the edit is itself a blocking finding.
-
-See [secure agent changes](../guides/secure-agent-changes.md) and
-[agent security](../concepts/agent-security.md).
-`;
-  writeFileSync(path.join(REPO, "docs/demos/security-blocked-regression.md"), page);
-  console.log(`demo: ${lines.length} lines`);
-}
-
 if (want("--scenarios")) await scenarios();
 if (want("--benchmark")) benchmark();
-if (want("--demo")) await demo();
