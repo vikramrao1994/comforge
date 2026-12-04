@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pin @comforge/cli 0.16.1, which peers @comforge/artifacts 0.2.0.",
+  "breaking": null,
+  "covers": ["08c80ba51f842e24dc13dd320f15fbb369a3c1d3"]
+}

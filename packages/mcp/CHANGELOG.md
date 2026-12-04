@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- Peer @comforge/artifacts 0.2.0, which links and previews published artifacts and gives providers link().
+- Pin @comforge/cli 0.16.1, which peers @comforge/artifacts 0.2.0.
+
 ## 0.11.0
 
 - comforge_artifact_content takes delivery image|resource|link (embedded resource or download link for clients that drop image content) and every result names the file's durable GitHub browser link (web).
