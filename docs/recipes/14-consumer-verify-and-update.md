@@ -6,7 +6,7 @@ A repository that installs Comforge from npm proves what it installed: each pack
 recorded version and files, resolved by the lockfile with the recorded integrity, and published
 with provenance (or covered by a named exception for that exact version). A new version is read
 back against its public Git release **by the CLI you already verified** before it is installed,
-so a release never verifies itself. `@comforge/cli` 0.16.0 (published).
+so a release never verifies itself. `@comforge/cli` 0.16.1 (published).
 
 **Prerequisites**
 - A project that installs `@comforge/cli` (and, if you use them, `@comforge/mcp`,

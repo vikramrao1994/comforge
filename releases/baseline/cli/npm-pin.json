@@ -1,26 +1,26 @@
 {
   "schema": "comforge-npm-pin/v1",
   "package": "@comforge/cli",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "registry": "https://registry.npmjs.org",
-  "integrity": "sha512-ODXQyAWVwUK03cHbDbMQT2KPoVHZe4Rso2YEBpUAowN9gYh9xBIodyGNTr4anyGh6SWTqqthJFup3+7BbjEk+Q==",
+  "integrity": "sha512-AtO7eMA3nbdbWhK7jBXwc4HYJ1dj9Gs1bHH6aRD77EigV7iBCgINQK9ZrdcZewIY7+BmjFU1oaoqpZ4knE1ycg==",
   "provenance": "verified",
   "gitRelease": {
     "repository": "vikramrao1994/comforge",
-    "commit": "c52822f23e25a76415341c2b01cde7239ed97d8b",
-    "tag": "cli/v0.16.0",
-    "releaseRecordSha256": "1ae011b34e617acb41b4d4647ad557ddd021d44923b87f7b6ad46e4f2ad4e6cc",
+    "commit": "d14bbeb1f3cc8ecb6cf37fc406620eb16e2309b4",
+    "tag": "cli/v0.16.1",
+    "releaseRecordSha256": "354d1dd1db4d1c6b611e84180462f11c31f0f81a59fcdd2a85d4b79bb6f9cc97",
     "source": {
-      "commit": "2298cb66914c65e13fa547c09d8d7ee00af2f72e",
-      "packageTree": "8464804c2698d86232a2ebab5d2e701232c25bec",
-      "exampleTree": "9799795bf2a312b8a25140a8a382ed59e5057f7e"
+      "commit": "d14bd2d592f8c12c2ba8d0108aed5ab1b6876f11",
+      "packageTree": "efa45d60f622a606eb3690614c6cabbdfdfa30bc",
+      "exampleTree": "ceb88146e4f2be04b70a38d00cc3865f677600e0"
     }
   },
   "manifest": {
     "transforms": [
       "remove private"
     ],
-    "sha256": "8b7d52c8f3e9b474aea7ec1e17699b4a97c8a4eb456ccdb9dec238237b252693"
+    "sha256": "c8e7bce9b20b08e9659e1a69277db726d7db9648477764a6e2e1735cbd544019"
   },
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -94,6 +94,6 @@
     "dist/state.d.ts": "ea689a7528b8d4530de439583b9f77cffcaf357a29fdc7e3df0cb1b596cb3bfc",
     "dist/state.js": "71857c6213265b39c2aef62f7d815acf2bc63e37d0f1609687f70f8fbb224575",
     "llms.txt": "3f23e7f4ed3cc54d652d833e2703628089ebc6160df0b42ffc2a217fc0d750c9",
-    "package.json": "8b7d52c8f3e9b474aea7ec1e17699b4a97c8a4eb456ccdb9dec238237b252693"
+    "package.json": "c8e7bce9b20b08e9659e1a69277db726d7db9648477764a6e2e1735cbd544019"
   }
 }

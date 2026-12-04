@@ -4,7 +4,7 @@
 
 A delivery is interrupted after GitHub applied a write but before its answer arrived. A second
 agent takes over from the recorded state, reconciles, and finishes, without creating a second
-pull request. `@comforge/cli` 0.16.0 (published).
+pull request. `@comforge/cli` 0.16.1 (published).
 
 **What Comforge guarantees, and what it does not.** Every GitHub write is recorded in a
 write-ahead ledger before it is sent. A write whose answer was lost is `indeterminate` and is
