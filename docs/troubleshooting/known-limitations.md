@@ -32,7 +32,18 @@
   `@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 have no npm provenance and need a
   named exception.
 - **Agent-client interoperability** is validated with synthetic process-level clients in tests;
-  no real agent client runs in CI.
+  no real agent client runs in CI. Outside CI: Claude Code and Codex registration; Claude Code
+  reading artifact images over stdio; ChatGPT through a deployed remote host, where image
+  content is dropped, embedded resources are read and download links are not fetched
+  ([what each client receives](../guides/exchange-artifacts.md#what-each-client-receives)).
+- **The security check is a check.** It judges committed changes against the base's policy and
+  models Claude Code settings, MCP JSON, GitHub Actions and `package.json`; other formats need
+  `protected-path` rules. Local hooks can be skipped: enforce it in CI and `verification.security`
+  ([limits](../concepts/agent-security.md#what-this-does-not-do)).
+- **Artifact exchange needs GitHub's storage rules.** Native image attachments cannot be deleted
+  (revoking withdraws the reference only); draft-release assets need push access to read; issue
+  artifacts are a GitHub preview, for issues only; owner-grant repositories refuse artifact
+  writes ([limitations](../concepts/artifact-exchange.md#limitations)).
 - **Releases are attended.** This repository's `release.yml` is the single publisher; every
   release needs an owner-signed authorization and an npm approval
   ([release governance](../contributing/release-governance.md)).

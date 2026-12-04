@@ -89,8 +89,9 @@ provider reuses what it already stored for the same artifact id.
 - Every read is **verified** against the manifest's size and SHA-256.
 - Writes need `artifacts:write` (never a default) and operator-mode authorization; over MCP,
   checkout-free, the host's `publish-artifacts` governance decides.
-- Bytes reach an MCP client as **image content** (raster images) or **bounded untrusted text**, or
-  through a **host-issued expiring link**; never as base64 inside model-visible text.
+- Bytes reach an MCP client as **image content** (raster images), an **embedded resource**
+  (`delivery: "resource"`), **bounded untrusted text**, or through a **host-issued expiring link**
+  (`delivery: "link"`); never as base64 inside model-visible text.
 
 ## Recipes
 
@@ -148,9 +149,11 @@ only withdraws the reference.
 
 ## Limitations
 
-- **ChatGPT.** Interoperability through a remote MCP server is untested until a host serving
-  these tools is deployed. The protocol supports image content, but whether ChatGPT shows it to
-  the model has to be observed, not assumed.
+- **ChatGPT.** Observed through a deployed remote MCP host (December 2026): ChatGPT's connector
+  drops image content before the model, so a host for ChatGPT uses `delivery: "resource"`, which
+  worked; ChatGPT could not fetch `delivery: "link"` URLs. Files ChatGPT published were pulled
+  locally byte-exact. PDFs, spreadsheets and archives were not exercised through ChatGPT. Per
+  client: [what each client receives](../guides/exchange-artifacts.md#what-each-client-receives).
 - **Comments.** GitHub has no atomic create-if-absent for comments. Two concurrent publishers of
   the same files can each post the comment; readers list each artifact once.
 - **Remote attach.** Checkout-free MCP attach has no GitHub CLI, so images become release assets

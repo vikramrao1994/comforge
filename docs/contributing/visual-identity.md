@@ -10,7 +10,8 @@ repository and checked in CI, so none of them can drift from its source.
 |---|---|---|
 | Mark | an accent tile with a prompt chevron and cursor bar | Comforge is used from a terminal and by agents that run commands; the mark says "developer tool" without borrowing any product's symbol |
 | Wordmark | lowercase `comforge`, geometric monoline strokes drawn as paths | renders identically with no font installed (on GitHub, npm and in the social card) |
-| Tagline | *Build with agents. Govern with code.* | the two halves of the product: agents do the work, deterministic code decides every permission |
+| Headline | *Give your coding agents more than a codebase.* | the outcome a developer gets: the agents they already use also get the history, rules and shared files around the code |
+| Category | *An open-source engineering harness for the agents you already use* | says what kind of thing it is, and that it is not itself an agent |
 | Palette | ink `#0f1720` / `#e6edf3`, muted `#4b5563` / `#9aa4b2`, accent `#0b7285` / `#3bc9db` (light / dark) | one accent only; every text pairing has a contrast ratio of at least 4.5:1 |
 | Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving |
 
@@ -50,11 +51,12 @@ release, and published releases are never rewritten.
 
 Repository settings are changed by the owner, not by a pull request. Prepared values:
 
-- **About:** Your coding agent, with your repository's decisions, your architecture rules and a
-  governed path to a pull request. CLI, MCP server and TypeScript SDK.
+- **About:** Give your coding agents more than a codebase: an open-source engineering harness
+  for recorded decisions, agent-security checks, verified file exchange and governed pull
+  requests. CLI, MCP server and TypeScript SDK.
 - **Website:** `https://github.com/vikramrao1994/comforge/tree/main/docs`
-- **Topics:** `ai-agents`, `coding-agents`, `mcp`, `model-context-protocol`, `github`,
-  `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`
-- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 49 KB;
+- **Topics:** `ai-agents`, `coding-agents`, `agent-harness`, `mcp`, `model-context-protocol`,
+  `github`, `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`
+- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 54 KB;
   Settings → General → Social preview). Regenerate it from `social-preview.svg` with
-  `bun tooling/brand/social.ts` if the tagline changes.
+  `bun tooling/brand/social.ts` if the headline changes.

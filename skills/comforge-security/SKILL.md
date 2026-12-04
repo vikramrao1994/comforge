@@ -16,7 +16,7 @@ Check a change against the repository's security policy before committing and be
 
 ## Prerequisites
 
-- The optional `@comforge/validation` package with the security engine (0.3.0 or later). It is in the source and not yet published; check that `comforge capabilities` lists `security` first.
+- The optional `@comforge/validation` package with the security engine (0.3.0 or later, with `@comforge/cli` 0.15.1 or later). Check that `comforge capabilities` lists `security` first.
 - A committed `comforge.security.json`. Run `comforge security doctor` to confirm it, and to see which optional scanners are installed.
 
 ## Examples

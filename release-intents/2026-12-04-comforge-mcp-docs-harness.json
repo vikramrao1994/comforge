@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "README and llms.txt: the introduction names the observed ChatGPT use of a deployed HTTP host, and llms.txt documents the artifact tools and their delivery forms; the stale version line is removed.",
+  "breaking": null,
+  "covers": []
+}

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Task \u2192 context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
+  "description": "Task → context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
   "categories": {
     "architecture": {
       "label": "Architecture and package boundaries",
@@ -50,13 +50,16 @@
         "packages/mcp/src/artifactTools.ts"
       ],
       "skills": [
+        "comforge-artifacts",
         "comforge-evidence-and-reviews",
         "contributor-package-development"
       ],
       "docs": [
         "docs/concepts/artifact-exchange.md",
         "docs/reference/cli.md",
-        "docs/reference/mcp.md"
+        "docs/reference/mcp.md",
+        "docs/guides/exchange-artifacts.md",
+        "docs/recipes/20-artifact-exchange.md"
       ],
       "validation": [
         "bun test --isolate packages/artifacts/test packages/cli/test/artifacts.test.ts packages/mcp/test/artifacts.test.ts"
@@ -509,7 +512,8 @@
       ],
       "docs": [
         "docs/concepts/agent-security.md",
-        "docs/guides/secure-agent-changes.md"
+        "docs/guides/secure-agent-changes.md",
+        "docs/recipes/19-secure-agent-changes.md"
       ],
       "validation": [
         "bun test --isolate packages/validation/test/security.test.ts packages/cli/test/security.test.ts"

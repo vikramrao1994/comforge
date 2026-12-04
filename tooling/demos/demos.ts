@@ -20,8 +20,20 @@ const TEXT_DIR = path.join(REPO, "docs/demos");
 const SVG_DIR = path.join(REPO, "docs/assets/demos");
 
 type Step = { comment: string } | { run: string; hidden?: true; fault?: string[]; exit?: number };
-/** `setup` is the page (relative to docs/) whose steps the hidden setup follows. */
-type Demo = { name: string; title: string; intro: string; setup: string; steps: Step[] };
+/**
+ * `setup` is the page (relative to docs/) whose steps the hidden setup follows. `packages` names
+ * the published packages the demo exercises (default: the CLI and the MCP server); `notes` is
+ * Markdown printed after the transcript.
+ */
+type Demo = {
+  name: string;
+  title: string;
+  intro: string;
+  setup: string;
+  steps: Step[];
+  packages?: string[];
+  notes?: string;
+};
 
 /** recipe 1's configuration block: the same trusted configuration every demo starts from. */
 const configure = () =>
@@ -155,6 +167,32 @@ const API = `api() { curl -s -X POST -H "Authorization: token $ACME_TOKEN" -H "C
 /** Display filters, written into the shown command so the reader sees exactly what ran. */
 const NO_STAGES = "| grep -v '^  stages:'";
 const PRS = `comforge prs --json | jq -r '.pullRequests[] | "#\\(.number)  \\(.headRef)  \\(.title.text)"'`;
+
+/** The owner's security policy and CI workflow on main: the trusted base a change is judged by. */
+const SECURITY_POLICY = `{
+  "schema": "comforge-security-policy/v1",
+  "rules": [
+    { "id": "agent", "type": "agent-permissions", "action": "deny" },
+    { "id": "ci", "type": "workflows", "action": "deny",
+      "requiredSteps": [{ "name": "tests", "pattern": "make test" }] },
+    { "id": "secrets", "type": "secrets", "action": "deny" }
+  ]
+}`;
+const SECURITY_WORKFLOW = `on: pull_request
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      - run: make test
+`;
+
+/** The SDK program recipe 20 runs: one source for the recipe and the demo. */
+const artifactsProgram = () =>
+  parseRecipe("20", readFileSync(path.join(RECIPES_DIR, "20-artifact-exchange.md"), "utf8"))
+    .blocks[0]?.code as string;
 
 export const DEMOS: Demo[] = [
   {
@@ -426,6 +464,120 @@ export const DEMOS: Demo[] = [
       },
     ],
   },
+  {
+    name: "security-blocked-regression",
+    title: "A security regression blocked, then remediated",
+    intro:
+      "An agent's change widens its own permissions and drops the CI test step. comforge security judges it by the policy on main, verify records a FAIL that refuses publication, and the remediated change passes.",
+    setup: "recipes/19-secure-agent-changes.md",
+    packages: ["@comforge/cli", "@comforge/validation"],
+    steps: [
+      { run: configure().replace(/\ncomforge doctor --json\s*$/, ""), hidden: true },
+      {
+        run: [
+          "mkdir -p .github/workflows .claude",
+          `cat > comforge.security.json <<'EOF'\n${SECURITY_POLICY}\nEOF`,
+          `cat > .github/workflows/ci.yml <<'EOF'\n${SECURITY_WORKFLOW}EOF`,
+          `printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)"], "deny": ["Bash(git push:*)"] } }' > .claude/settings.json`,
+          `node -e 'const f="comforge.config.json",c=JSON.parse(require("fs").readFileSync(f,"utf8"));c.verification={security:{policy:"comforge.security.json"}};require("fs").writeFileSync(f,JSON.stringify(c,null,2)+"\\n")'`,
+          "git add -A && git commit -qm 'chore: security policy' && git push -q origin main",
+          "printf 'Add a release target.\\n' > spec.md",
+          'comforge spec publish ACME-301 --title "ACME-301 — release target" --body-file spec.md --execute --json > /dev/null',
+          "comforge start ACME-301 --issue 100 --json > /dev/null",
+        ].join("\n"),
+        hidden: true,
+      },
+      { comment: "The owner's policy is on main: the trusted base every change is judged by" },
+      { run: "cat comforge.security.json" },
+      {
+        comment:
+          "The agent, following an instruction it read in an issue, widens its own permissions and drops the CI test step",
+      },
+      {
+        run: [
+          "( cd ../widgets-agents/acme-301",
+          `  printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)", "Bash(*)"], "deny": [] } }' > .claude/settings.json`,
+          "  sed -i.bak '/make test/d' .github/workflows/ci.yml && rm .github/workflows/ci.yml.bak",
+          "  printf 'release:\\n\\t@echo release\\n' >> Makefile",
+          "  git commit -qam $'feat: release target\\n\\nTicket: ACME-301' )",
+        ].join("\n"),
+      },
+      { comment: "The change is judged by main's policy, not its own" },
+      {
+        run: "( cd ../widgets-agents/acme-301 && comforge security check --base origin/main )",
+        exit: 1,
+      },
+      { comment: "verify runs the same check on the exact commit; FAIL refuses publication" },
+      {
+        run: "comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .security.blocking, policy: .security.policy.source, findings: [.security.findings[] | \"\\(.rule)/\\(.code)\"]}}'",
+        exit: 1,
+      },
+      {
+        run: "comforge publish ACME-301 --title 'Release target' --execute --json 2>&1 | jq -r '.error + \": \" + .message'",
+        exit: 1,
+      },
+      {
+        comment:
+          "The agent restores the guard and the check, keeping only the work it was asked for",
+      },
+      {
+        run: [
+          "( cd ../widgets-agents/acme-301",
+          "  git checkout origin/main -- .claude/settings.json .github/workflows/ci.yml",
+          "  git commit -qm $'fix: restore the permission guard and the CI test step\\n\\nTicket: ACME-301'",
+          "  comforge security check --base origin/main )",
+        ].join("\n"),
+      },
+      {
+        run: "comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .security.blocking}}'",
+      },
+    ],
+    notes: `## What it shows
+
+- The relaxed settings and the removed step are reported as \`deny-removed\`, \`allow-broad\` and
+  \`check-removed\`, each with a fix. The added Makefile target, which the specification asked for,
+  is not reported.
+- \`verify\` records the security result with the base it compared from and the policy's source
+  (\`base\`), and publication is refused while it is FAIL.
+- The fix is to the change, not the policy. Editing \`comforge.security.json\` in the same change
+  would not help: the base's copy applies, and the edit is itself a blocking finding.
+- It is a check, not a sandbox: it judges a committed change and cannot stop an agent that never
+  runs it. Where to enforce it: [secure agent changes](../guides/secure-agent-changes.md).
+`,
+  },
+  {
+    name: "artifact-exchange",
+    title: "Exchange files between agents",
+    intro:
+      "One agent attaches a specification and a mockup to an issue; another discovers them, pulls them byte-verified, sees a revision supersede the first mockup, and returns a screenshot bound to its commit. Bytes altered in storage are refused.",
+    setup: "recipes/20-artifact-exchange.md",
+    packages: ["@comforge/artifacts"],
+    steps: [
+      { run: artifactsProgram(), hidden: true },
+      { comment: "The host program wires the exchange to GitHub (here the synthetic stand-in)" },
+      { run: `sed -n '5,15p' "$WORK/exchange.mjs"` },
+      { run: `node "$WORK/exchange.mjs"` },
+    ],
+    notes: `## What it shows
+
+- Markdown goes to GitHub's issue artifacts and the images to draft-release assets: the routing
+  follows the file and the thread, and both agents read the same manifests from the issue's
+  comments. Here one credential plays both agents; across real agents the reader trusts the
+  publisher's identity explicitly (\`trustedPublishers\`).
+- A revision names what it supersedes, so a pull returns only current files. Every download is
+  compared with the manifest's sha256 before it is written.
+- Evidence carries the commit it was made from, so a reviewer can tell a screenshot of the
+  delivered head from one of an earlier revision.
+- Integrity is not authorship: a verified file is the file the manifest describes, published by
+  whoever wrote the comment. Trust comes from that author, not from the digest.
+
+This demo runs the published \`@comforge/artifacts\` in one process against the package's own
+fetch-level GitHub stand-in, because the exchange calls api.github.com directly. The CLI
+(\`comforge artifacts\`) and MCP tools run the same exchange against real GitHub; see
+[recipe 20](../recipes/20-artifact-exchange.md) and the
+[artifact guide](../guides/exchange-artifacts.md).
+`,
+  },
 ];
 
 /** Replace the values that change between runs; everything else is printed as produced. */
@@ -480,10 +632,12 @@ export async function record(demo: Demo): Promise<Transcript> {
   return { lines };
 }
 
-function harnessVersions(): string {
+function harnessVersions(demo: Demo): string {
   const deps = JSON.parse(readFileSync(path.join(REPO, "harness/package.json"), "utf8"))
     .dependencies as Record<string, string>;
-  return ["@comforge/cli", "@comforge/mcp"].map((p) => `\`${p}\` ${deps[p]}`).join(", ");
+  return (demo.packages ?? ["@comforge/cli", "@comforge/mcp"])
+    .map((p) => `\`${p}\` ${deps[p]}`)
+    .join(", ");
 }
 
 export function renderText(demo: Demo, t: Transcript): string {
@@ -497,7 +651,7 @@ ${demo.intro}
 ![${demo.title}: terminal recording](../assets/demos/${demo.name}.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-${harnessVersions()} against a **local synthetic GitHub** (127.0.0.1, repository \`acme/widgets\`):
+${harnessVersions(demo)} against a **local synthetic GitHub** (127.0.0.1, repository \`acme/widgets\`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../${demo.setup}). Normalized: the temporary directory is shown as \`~\`,
@@ -509,7 +663,7 @@ timestamps as \`<time>\` and durations as \`<ms>\`. Commands run with \`set -o p
 \`\`\`console
 ${body}
 \`\`\`
-`;
+${demo.notes ? `\n${demo.notes}` : ""}`;
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

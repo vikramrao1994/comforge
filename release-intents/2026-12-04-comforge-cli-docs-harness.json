@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "README and llms.txt: the security and artifacts commands are no longer labelled unreleased, and the introduction and llms.txt name agent-security checks and file exchange.",
+  "breaking": null,
+  "covers": []
+}

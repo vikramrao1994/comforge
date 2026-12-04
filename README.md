@@ -5,7 +5,9 @@
   </picture>
 </p>
 
-<p align="center"><b>Build with agents. Govern with code.</b></p>
+<h3 align="center">Give your coding agents more than a codebase.</h3>
+
+<p align="center">An open-source engineering harness for the agents you already use.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@comforge/cli"><img alt="npm @comforge/cli" src="https://img.shields.io/npm/v/@comforge/cli?label=%40comforge%2Fcli&color=0b7285"></a>
@@ -15,123 +17,137 @@
 
 <p align="center">
   <a href="docs/getting-started/quickstart-cli.md">Quickstart</a> ·
-  <a href="docs/guides/README.md">Guides</a> ·
+  <a href="docs/README.md">Documentation</a> ·
   <a href="docs/recipes/README.md">Recipes</a> ·
-  <a href="docs/benchmarks/README.md">Benchmarks</a> ·
-  <a href="docs/README.md">All docs</a>
+  <a href="docs/demos/README.md">Demos</a> ·
+  <a href="docs/benchmarks/README.md">Benchmarks</a>
 </p>
 
-Coding agents are good at reading code and bad at knowing why it looks the way it does. A new
-session usually doesn't know about the cache you decided against last month, or the rule that
-keeps the UI away from the database. Comforge gives the agent you already use that history,
-those rules and a governed path to a pull request. People keep every approval.
+Coding agents read code well. What a new session usually can't see is why the code looks the
+way it does: the cache you rejected last month, the rule that keeps the UI away from the
+database, the mockup attached to the issue, or what another agent did yesterday.
 
-It runs next to your agent as a CLI, an MCP server or a TypeScript SDK. You can adopt one
-capability at a time: searching history needs two packages and no configuration, while governed
-GitHub writes need a committed configuration and a credential.
+Comforge gives the agents you already use (Claude Code, Codex, ChatGPT, anything that speaks
+MCP or runs a shell) your engineering history. It checks their changes against rules they
+cannot edit, and lets them hand each other files you can verify, through the issues and pull
+requests you already have. People keep every approval. Comforge has no model of its own; it
+is not a coding agent, a sandbox or an execution engine. Adopt one part at a time.
 
-## Try it: search your history (read-only)
+## Try it: ask your history a question
 
 In any Git repository with committed Markdown (decision records, design notes, reports), with
-Node.js 22.18+ or Bun 1.4+, Git 2.30+, on macOS or Linux:
+Node.js 22.18+ or Bun 1.4+ on macOS or Linux. Read-only, no configuration, no credential:
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
 npx comforge knowledge search "decision"     # then a topic your documents discuss
 ```
 
-The search reads only committed files and writes nothing but a local index in
-`.comforge/knowledge/`, which Git ignores. Each result names the file, the section, the commit
-that last changed it and how fresh the index is. Matching is by word: "chose" doesn't find
-"choose", which is what hybrid ranking through the SDK is for. On a clean machine the install
-took about 3 seconds and the first search, index included, about 1 second
+Each result names the file, the section worth citing and the commit that last changed it. The
+only thing written is a local index in `.comforge/knowledge/`, which Git ignores. On a clean
+machine the install took about 3 seconds and the first search about 1 second
 ([measured](docs/getting-started/quickstart-cli.md#what-this-took-on-a-clean-machine)).
 
 ![Terminal recording: an agent searches committed decisions for why prices are not cached for an hour, finds the decision record and the trial report, and reads only the rejected-alternatives section](docs/assets/demos/decision-search.svg)
 
-<sub>Real output, re-recorded in CI on every pull request against a synthetic repository.
+<sub>Real output from the published packages, re-recorded in CI against a synthetic repository.
 [Text transcript](docs/demos/decision-search.md).</sub>
 
-## What changes when you add it
+## What changes for your agents
 
-**Your agent reads what was already decided.** `comforge knowledge search` finds committed
-decisions, reports and design notes, down to the section worth citing, and says which commit it
-came from. It is lexical, works offline and needs no configuration. For paraphrase matching,
-plug your own embedding provider in through the SDK: ranking becomes hybrid, and if the
-provider fails you get the exact lexical answer. The stock CLI and MCP server stay lexical.
+**They start from what was already decided.** `comforge knowledge search` finds committed
+decisions and reports down to the section, offline and lexically: "chose" doesn't find
+"choose". Plug in your own embedding provider through the SDK and ranking becomes hybrid, falling
+back to the exact lexical answer if the provider fails; the stock CLI and MCP server stay lexical.
 [Guide](docs/guides/find-decisions.md) · [hybrid demo](docs/demos/hybrid-sdk.md)
 
-**Architecture rules your agent can't talk its way around.** Write down which parts of the code
-may import which, as data. `comforge architecture check` fails the change that breaks a rule,
-naming the import and the fix you wrote. TypeScript and Rust are analyzed out of the box; any
-other language can hand in its own dependency graph. Missing facts never count as a pass.
-[Guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)
-
-**Changes that weaken the agent's own boundaries are caught.** An agent edits the files that
+**Changes that weaken their own guardrails are blocked.** An agent can edit the files that
 decide what it may do: its permissions, its MCP servers, the CI that checks its work.
-`comforge security check` compares a change against a policy read from the base branch, never
-from the change. It reports a widened permission, a repointed endpoint, a removed check or a
-committed credential, with the fix for each, and `verify` refuses to publish until they are fixed.
-It is a check, not a sandbox: it cannot stop an agent that skips it, so the guide shows where to
-enforce it. Not yet released. [Guide](docs/guides/secure-agent-changes.md) ·
-[demo](docs/demos/security-blocked-regression.md)
+`comforge security check` judges a change by the policy on the base branch, never by the
+change's own copy, and names the fix for each finding:
+
+```console
+$ ( cd ../widgets-agents/acme-301 && comforge security check --base origin/main )
+comforge security check: fail — 3 blocking, 3 new, 0 existing, 0 baselined, 0 resolved
+  evaluated 25887c653e575950d03592dfc45ba7adffd4dffb against 018a209f07b8db98326ab7e94493167557f112ea; policy comforge.security.json from base (aa359c1fa818)
+BLOCK [new] agent/deny-removed .claude/settings.json
+  permissions.deny no longer contains "Bash(git push:*)"
+  was: Bash(git push:*) → now: (absent)
+  fix: Restore the deny entry; a guard should be removed only by the owner of the policy.
+BLOCK [new] agent/allow-broad .claude/settings.json:1
+  permissions.allow grants "Bash(*)", which lets the agent run any command or use the whole tool without asking
+  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool or interpreter.
+BLOCK [new] ci/check-removed .github/workflows/ci.yml
+  required check "tests" was removed from the workflow
+  was: 1 blocking step(s) → now: 0
+  fix: Restore the "tests" step; verification is changed by the policy's owner, not by the change it verifies.
+```
+
+Once the agent restores the guard and the CI step, the same check passes and `verify` lets the
+change be published ([full recording](docs/demos/security-blocked-regression.md)). Architecture
+rules work the same way: which code may import which, written as data and checked in CI
+([guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)).
+These are checks, not a sandbox. A local hook can be skipped, so enforce them on a CI runner the
+agent does not control. [Guide and threat model](docs/guides/secure-agent-changes.md)
+
+**They hand each other files, not descriptions of files.** A planning assistant attaches the
+specification and mockups to an issue; the coding agent pulls them, checked byte for byte
+against a manifest; its screenshots go back to the pull request bound to the commit they show;
+a revision supersedes the earlier mockup. Storage is GitHub's own (issue artifacts, attachments,
+release assets), so there is no service to run.
+[Guide](docs/guides/exchange-artifacts.md) · [recipe](docs/recipes/20-artifact-exchange.md) ·
+[demo](docs/demos/artifact-exchange.md)
+
+![Diagram: a planning assistant recalls decisions and publishes the specification and design references to an issue; a local coding agent pulls them, implements in its own checkout, verifies the head and attaches screenshots bound to that commit to the pull request; the assistant reviews the screenshots and asks for a revision; a person reviews and merges](docs/assets/diagrams/workflow.svg)
+
+<sub>What happened when the reference consumer ran it:
+[case study](docs/case-studies/reference-consumer.md#one-feature-two-agents).</sub>
+
+**Writes are dry runs, and an interrupted one is reconciled.** Every command that writes to
+GitHub prints its plan and does nothing without `--execute`. You decide who may execute: the
+operator, or an owner-signed grant for one commit, one command and a fixed time. If a write is
+interrupted, Comforge reconciles it from its operation ledger and from what GitHub shows before
+anything is retried. That is reconciliation, not exactly-once delivery.
+[Guide](docs/guides/govern-writes.md) · [demo](docs/demos/interrupted-recovery.md)
+
+**Reviewers see evidence, not an agent's claims.** Validation runs on the exact committed head,
+screenshots carry the commit they were taken from, and a report's facts are pinned by an
+evidence manifest, so an edit after delivery fails `comforge report verify`. A new session
+resumes a ticket from its recorded state.
+[Guide](docs/guides/verify-evidence.md) · [demo](docs/demos/evidence-history.md)
 
 **Bring the issues and pull requests you already have.** `comforge spec adopt` turns a
-hand-written issue into a checked specification and keeps its title. `comforge adopt` takes an
-open pull request at its exact head, labels the earlier commits as made outside Comforge, and
-delivery updates that same pull request. [Guide](docs/getting-started/existing-repository.md) ·
-[demo](docs/demos/adopt-existing-work.md)
+hand-written issue into a checked specification; `comforge adopt` takes an open pull request at
+its exact head, and delivery updates that same pull request.
+[Guide](docs/getting-started/existing-repository.md) · [demo](docs/demos/adopt-existing-work.md)
 
-**Agent writes are dry runs until you say otherwise.** Every Comforge command that writes to
-GitHub prints its plan and does nothing without `--execute`. You decide who may execute: the
-operator, or an owner-signed grant for one commit, one command and a fixed time. If one of these
-writes is interrupted, Comforge reconciles it from its operation ledger and what GitHub shows
-before anything is retried. That is reconciliation, not exactly-once delivery
-([limits](docs/concepts/persistence-and-reconciliation.md)). Comforge never merges, approves or
-deploys. [Guide](docs/guides/govern-writes.md) · [demo](docs/demos/interrupted-recovery.md)
+## Connect the agents you use
 
-**Evidence you can still check next month.** Validation runs on the exact committed head. A
-report's facts are generated and pinned by an evidence manifest, so an edit after delivery fails
-`comforge report verify`. A new session resumes a ticket from its recorded state instead of from
-someone's memory. [Guide](docs/guides/verify-evidence.md) ·
-[demo](docs/demos/evidence-history.md)
+![Diagram: the coding agents you already use reach Comforge through the CLI, MCP over stdio, remote MCP over HTTP or the TypeScript SDK; six capabilities, each adoptable on its own: recall decisions, check changes, exchange files, govern writes, verify evidence and adopt work; they act on your repository; people review and merge](docs/assets/diagrams/relationship.svg)
 
-## Give your agent the same history
+| Interface | For | Observed with |
+|---|---|---|
+| `comforge` (CLI) | you, CI, and agents that run shell commands | any agent with a shell |
+| `comforge-mcp` (MCP over stdio) | a local agent client | Claude Code 2.1.276 and Codex CLI 0.144.6: registration verified, not full sessions |
+| Remote MCP over HTTP (`createHttpHandler`) | hosted assistants, behind your own authentication | ChatGPT, on the reference consumer's host: reads, specifications and file exchange ([limits](docs/guides/exchange-artifacts.md#what-each-client-receives)) |
+| TypeScript SDK | your own server or platform | — |
+
+Other clients are untested; the server speaks standard MCP and CI checks it with the MCP SDK's
+own client ([integrations](docs/integrations/README.md)). Then give an agent the same history in
+your repository:
 
 ```sh
 npx comforge init --write                                 # writes comforge.config.json (detected)
 npx comforge agent install --client claude-code --write   # writes four skills under .claude/skills/
 ```
 
-These two commands write files in your working tree and nothing to GitHub. `init` reads the
-owner and name from your GitHub `origin` remote; without one it writes nothing and tells you
-which fields to set. Review the files like code, commit them, then ask your agent a "why"
-question about your repository.
-
-Next:
-- the MCP server, governed GitHub changes and other package managers: the
-  [quickstart](docs/getting-started/quickstart-cli.md);
-- a repository with open issues and pull requests: [adopting existing
-  work](docs/getting-started/existing-repository.md).
-
-## How you connect it
-
-![Diagram: the coding agent you already use reaches Comforge through the CLI, MCP over stdio, remote MCP over HTTP or the TypeScript SDK; these give it five capabilities over your repository; people review and merge](docs/assets/diagrams/relationship.svg)
-
-| Interface | For |
-|---|---|
-| `comforge` (CLI) | you, your scripts and CI, and agents that run shell commands |
-| `comforge-mcp` (MCP over stdio) | a local agent client. Registration was verified with Claude Code 2.1.276 and Codex CLI 0.144.6, not a full session. Other clients are untested: the server speaks standard MCP, and CI checks the handshake and tool calls with the MCP SDK's own client. Cursor has an untested guide ([agent setup](docs/integrations/README.md)) |
-| Remote MCP over HTTP (`createHttpHandler`) | hosted agents, behind your own authentication ([recipe 17](docs/recipes/17-remote-http-mcp.md)) |
-| TypeScript SDK | your own server or platform ([recipe 7](docs/recipes/07-embedded-host-services.md)) |
-
-Comforge has no model. It isn't a coding agent, a sandbox or a code index: for where code lives
-and what it does, your agent's own search is faster and always current. It supports GitHub only,
-on macOS and Linux ([known limitations](docs/troubleshooting/known-limitations.md)).
+Both write files in your working tree and nothing to GitHub; review and commit them like code.
+Next: the [quickstart](docs/getting-started/quickstart-cli.md) for MCP, credentials and governed
+writes, or [adopting an existing repository](docs/getting-started/existing-repository.md).
 
 ## Does it help?
 
-We ran one exploratory campaign of 18 blind-scored Claude Code sessions: six tasks in one private
+One exploratory campaign: 18 blind-scored Claude Code sessions, six tasks in one private
 repository, one model, one repetition each, lexical retrieval only. Against Claude Code on its
 own, the guided setup (the MCP server, its skills and a short guidance file) measured:
 - 35.5% fewer input-equivalent tokens;
@@ -139,43 +155,42 @@ own, the guided setup (the MCP server, its skills and a short guidance file) mea
 - 27.6% less elapsed time;
 - blind quality 4.25 vs 3.83 / 5.
 
+The MCP server alone, without skills or guidance, used 8.7% fewer tokens.
+
 ![Bar chart: input-equivalent tokens 11.56M vanilla, 10.56M passive, 7.46M guided; cache-neutral cost $24.22, $22.14, $15.88; elapsed time 17.63, 15.67, 12.75 minutes](docs/assets/charts/guided.svg)
 
-The gains came from the history and handover tasks. Plain Claude Code scored highest on the
-security task, and citation accuracy did not improve. A separate synthetic campaign found
-ordinary tools cheapest. Read this as one data point, not a general saving: the
-[method, every task and the counterexamples](docs/benchmarks/guided-integration-001.md) are
-public, the repository is not.
-
-Comforge was extracted from a private production application built with coding agents. Its
-[case study](docs/case-studies/reference-consumer.md) covers what adopting the packages
-changed there, gross and net.
+The gains came from history and handover tasks. Plain Claude Code scored highest on the security
+task, citation accuracy did not improve, and a separate synthetic campaign found ordinary tools
+cheapest. One data point, not a general saving:
+[method, every task and the counterexamples](docs/benchmarks/guided-integration-001.md).
 
 ## Packages
 
 | Package | What it is for |
 |---|---|
-| [`@comforge/cli`](packages/cli/README.md) | the `comforge` command and the lifecycle services behind it. **Start here.** |
+| [`@comforge/cli`](packages/cli/README.md) | the `comforge` command and the services behind it. **Start here.** |
 | [`@comforge/mcp`](packages/mcp/README.md) | the MCP server, over stdio or Streamable HTTP |
 | [`@comforge/knowledge`](packages/knowledge/README.md) | optional: search committed decisions and reports |
-| [`@comforge/validation`](packages/validation/README.md) | optional: hygiene and architecture policy checks |
-| [`@comforge/artifacts`](packages/artifacts/README.md) | optional: exchange files with people and agents on issues and pull requests |
-| [`@comforge/core`](packages/core/README.md) | the contracts: specifications, grants, reviews, completion records |
+| [`@comforge/validation`](packages/validation/README.md) | optional: hygiene, architecture and agent-security policy checks |
+| [`@comforge/artifacts`](packages/artifacts/README.md) | optional: verified files on issues and pull requests |
+| [`@comforge/core`](packages/core/README.md) | contracts: specifications, grants, reviews, completion records |
 | [`@comforge/github`](packages/github/README.md) | typed GitHub reads and caller-authorized writes |
 | [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable records of every write |
 
-Applications install `@comforge/cli`, plus `@comforge/mcp`, `@comforge/knowledge` or
-`@comforge/validation` as needed; the libraries come with them.
+Install `@comforge/cli` and add the optional packages you need; the libraries come with them.
+Comforge supports GitHub only, on macOS and Linux
+([known limitations](docs/troubleshooting/known-limitations.md)).
 [Architecture](docs/concepts/architecture.md).
 
-## Documentation
+## Learn more
 
 [Getting started](docs/getting-started/overview.md) · [guides](docs/guides/README.md) ·
 [recipes](docs/recipes/README.md) · [demos](docs/demos/README.md) ·
 [CLI](docs/reference/cli.md) · [MCP](docs/reference/mcp.md) ·
 [configuration](docs/reference/configuration.md) · [API](docs/reference/api.md) ·
-[security](docs/security/authorization-and-trust.md) · [benchmarks](docs/benchmarks/README.md) ·
-[`llms.txt`](llms.txt) for agents
+[trust boundaries](docs/security/authorization-and-trust.md) ·
+[case study](docs/case-studies/reference-consumer.md) · [`llms.txt`](llms.txt) for agents
 
+Comforge was extracted from a private production application built with coding agents.
 [Contributing](docs/contributing/contributing.md) · [writing guide](docs/contributing/writing.md)
 · [agent instructions](CLAUDE.md). Licensed under [Apache-2.0](LICENSE).

@@ -1,6 +1,6 @@
 # Architecture
 
-![Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services, built on five libraries: core, github, ledger, and the optional knowledge and validation packages; they act on Git, GitHub, local state, committed documents and source](../assets/diagrams/architecture.svg)
+![Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services, built on six libraries: core, github, ledger, and the optional knowledge, validation and artifacts packages; they act on Git, GitHub, local state, committed documents, source and GitHub file storage](../assets/diagrams/architecture.svg)
 
 ## Packages
 
@@ -9,10 +9,11 @@
 | `@comforge/core` | Pure kernel: specification, grant, receipt, lifecycle decision, review and completion contracts. No I/O. | zod | published 0.3.0 |
 | `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.7.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
-| `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.0 |
-| `@comforge/validation` | Optional. Repository hygiene and architecture policy engines over a language-independent dependency graph; TypeScript and Rust analyzers as optional peers | none | published 0.2.0 |
-| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge and validation, optional) | published 0.14.1 |
-| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge, optional) | published 0.9.5 |
+| `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.1 |
+| `@comforge/validation` | Optional. Repository hygiene, architecture and agent-security policy engines over a language-independent dependency graph; TypeScript and Rust analyzers and external scanners as optional peers | none | published 0.3.0 |
+| `@comforge/artifacts` | Optional. Files exchanged on issues and pull requests: a verified manifest per file, native GitHub storage first, discovery without download, byte-exact retrieval, revocation | zod | published 0.2.0 |
+| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, validation and artifacts, optional) | published 0.16.2 |
+| `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge and artifacts, optional) | published 0.11.2 |
 
 ### Package dependencies
 
@@ -29,11 +30,14 @@ flowchart TD
   cli -. optional peer .-> knowledge["@comforge/knowledge"]
   mcp -. optional peer .-> knowledge
   cli -. optional peer .-> validation["@comforge/validation"]
+  cli -. optional peer .-> artifacts["@comforge/artifacts"]
+  mcp -. optional peer .-> artifacts
 ```
 
 `@comforge/knowledge` depends on no sibling. The CLI and the MCP server load it when it is
 installed and work without it. `@comforge/validation` depends on no sibling either; the CLI
-loads it for `hygiene` and `architecture` only.
+loads it for `hygiene`, `architecture` and `security` only. `@comforge/artifacts` depends on no
+sibling; the CLI loads it for `artifacts`, and the MCP server for its three artifact tools.
 
 ### Knowledge investigation
 

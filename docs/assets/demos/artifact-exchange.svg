@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="602" viewBox="0 0 820 602" role="img" aria-labelledby="t d"><title id="t">Exchange files between agents — Comforge terminal demo</title><desc id="d">One agent attaches a specification and a mockup to an issue; another discovers them, pulls them byte-verified, sees a revision supersede the first mockup, and returns a screenshot bound to its commit. Bytes altered in storage are refused. Text transcript: docs/demos/artifact-exchange.md</desc>
+<rect width="820" height="602" rx="10" fill="#0d1117" stroke="#30363d"/>
+<circle cx="20" cy="16" r="5" fill="#484f58"/><circle cx="36" cy="16" r="5" fill="#484f58"/><circle cx="52" cy="16" r="5" fill="#484f58"/>
+<text x="410" y="20" fill="#9aa4b2" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Exchange files between agents · synthetic GitHub</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
+<text x="16" y="44" fill="#9aa4b2" xml:space="preserve"># The host program wires the exchange to GitHub (here the synthetic stand-in)</text>
+<text x="16" y="62" fill="#3bc9db" font-weight="600" xml:space="preserve">$ sed -n '5,15p' "$WORK/exchange.mjs"</text>
+<text x="16" y="80" fill="#e6edf3" xml:space="preserve">const gh = createFakeGitHub(); // the synthetic GitHub; a real host passes no fetchImpl</text>
+<text x="16" y="98" fill="#e6edf3" xml:space="preserve">const repo = gh.repo("acme/widgets", "acme-bot");</text>
+<text x="16" y="116" fill="#e6edf3" xml:space="preserve">gh.issue(repo, 42, "owner", "Price table: specification and mockup attached.");</text>
+<text x="16" y="134" fill="#e6edf3" xml:space="preserve">gh.issue(repo, 43, "acme-bot", "Pull request: price table.");</text>
+<text x="16" y="152" fill="#e6edf3" xml:space="preserve">const http = createGitHubHttp({ token: async () =&gt; repo.token, fetchImpl: gh.fetchImpl });</text>
+<text x="16" y="170" fill="#e6edf3" xml:space="preserve">const thread = createGitHubThread(http, "acme/widgets");</text>
+<text x="16" y="188" fill="#e6edf3" xml:space="preserve">const at = { owner: "acme", name: "widgets" };</text>
+<text x="16" y="206" fill="#e6edf3" xml:space="preserve">const exchange = createExchange({ repository: "acme/widgets", viewer: "acme-bot", thread,</text>
+<text x="16" y="224" fill="#e6edf3" xml:space="preserve">  commenter: thread, providers: {</text>
+<text x="16" y="242" fill="#e6edf3" xml:space="preserve">    "github-issue-artifact": createIssueArtifactProvider(http, at),</text>
+<text x="16" y="260" fill="#e6edf3" xml:space="preserve">    "github-release-asset": createReleaseAssetProvider(http, at) } });</text>
+<text x="16" y="278" fill="#3bc9db" font-weight="600" xml:space="preserve">$ node "$WORK/exchange.mjs"</text>
+<text x="16" y="296" fill="#e6edf3" xml:space="preserve"># 1. The design agent attaches the specification and a mockup to issue #42</text>
+<text x="16" y="314" fill="#e6edf3" xml:space="preserve">  art_a796945d614e77b84e03d9bf  spec.md         reference github-issue-artifact sha256 55583ce97475</text>
+<text x="16" y="332" fill="#e6edf3" xml:space="preserve">  art_f65e919235d13803bc3e8bff  mockup.png      reference github-release-asset  sha256 275f1bcbbb58</text>
+<text x="16" y="350" fill="#e6edf3" xml:space="preserve"># 2. The coding agent discovers them without downloading anything</text>
+<text x="16" y="368" fill="#e6edf3" xml:space="preserve">  spec.md: 63 bytes, trusted=true, superseded=false</text>
+<text x="16" y="386" fill="#e6edf3" xml:space="preserve">  mockup.png: 9 bytes, trusted=true, superseded=false</text>
+<text x="16" y="404" fill="#e6edf3" xml:space="preserve"># 3. The mockup is revised: the new revision supersedes the first</text>
+<text x="16" y="422" fill="#e6edf3" xml:space="preserve">  art_f713e0240068fdb736a21d1c  mockup.png      reference github-release-asset  sha256 379aa60c5861</text>
+<text x="16" y="440" fill="#e6edf3" xml:space="preserve"># 4. A pull takes only current revisions, each verified against its manifest's sha256</text>
+<text x="16" y="458" fill="#e6edf3" xml:space="preserve">  verified  ~/pulled/art_a796945d614e77b84e03d9bf-spec.md</text>
+<text x="16" y="476" fill="#e6edf3" xml:space="preserve">  verified  ~/pulled/art_f713e0240068fdb736a21d1c-mockup.png</text>
+<text x="16" y="494" fill="#e6edf3" xml:space="preserve"># 5. The coding agent returns a screenshot as evidence, bound to the commit it shows</text>
+<text x="16" y="512" fill="#e6edf3" xml:space="preserve">  art_f392906e3984f6b98c4c086e  price-table.png evidence  github-release-asset  sha256 a72382d260eb </text>
+<text x="16" y="530" fill="#e6edf3" xml:space="preserve">  commit 3f1c2b9</text>
+<text x="16" y="548" fill="#e6edf3" xml:space="preserve"># 6. Bytes changed in storage after publication are refused, not returned</text>
+<text x="16" y="566" fill="#e6edf3" xml:space="preserve">  price-table.png: verified=false (integrity: art_f392906e3984f6b98c4c086e: digest-mismatch)</text>
+</g>
+</svg>

@@ -17,6 +17,7 @@ Portable agent skills (`SKILL.md` with `name` and `description` frontmatter). Ag
 | [`comforge-security`](comforge-security/SKILL.md) | Check a change against the repository's security policy before committing and before reporting work done. |
 | [`comforge-recovery`](comforge-recovery/SKILL.md) | Recover from interrupted writes, lost checkouts and partial deliveries without repeating a write. |
 | [`comforge-multi-agent`](comforge-multi-agent/SKILL.md) | Coordinate several agents or phases on one repository without collisions. |
+| [`comforge-artifacts`](comforge-artifacts/SKILL.md) | Hand specifications, mockups, screenshots and other files between people and agents on issues and pull requests, verified on read. |
 | [`comforge-embedded-host`](comforge-embedded-host/SKILL.md) | Embed Comforge services in your own server: host services, protocol services, runtime authority. |
 
 ## Contributor skills — developing Comforge
