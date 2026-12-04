@@ -10,7 +10,7 @@ import { githubError } from "../github.js";
 import { canonical } from "../json.js";
 import { specificationProtocol } from "../protocols.js";
 import { provision } from "../provision.js";
-import { checkoutDir, checkoutParent, fetchBase, initiativeFromBranch, parseInitiative, trustedBase, } from "../repository.js";
+import { checkoutDir, checkoutParent, fetchBase, initiativeFromBranch, noLocalState, PRIMARY_CHECKOUT_KEY, parseInitiative, trustedBase, } from "../repository.js";
 import { childEnv, git, gitOk, gitRun } from "../runtime.js";
 import { nowIso } from "../state.js";
 import { legacyUnmigrated } from "./migrate.js";
@@ -158,6 +158,7 @@ function createCheckout(ctx, trusted, checkout, options) {
     ]);
     try {
         git(rt, checkout, ["remote", "set-url", remote, remoteUrl]);
+        git(rt, checkout, ["config", "--local", PRIMARY_CHECKOUT_KEY, repo.root]);
         for (const branch of options.fetch)
             git(rt, checkout, [
                 "fetch",
@@ -578,7 +579,7 @@ export async function status(ctx, options) {
     if (options.id) {
         const record = await ctx.state.get(options.id);
         if (!record)
-            fail("not-found", `${options.id} has no local state`, { initiative: options.id });
+            noLocalState(ctx.rt, ctx.repo.root, options.id, "");
         const r = record;
         return {
             result: {

@@ -7,6 +7,17 @@ export interface Repository {
     commonDir: string;
 }
 export declare function locateRepository(rt: Runtime, cwd?: string): Repository;
+/**
+ * The local Git setting an isolated checkout carries back to the primary checkout that created
+ * it. Lifecycle state and the write ledger live in the primary's Git directory, so a command run
+ * in the checkout finds neither; this lets it say where to run instead of only "not found". It is
+ * a pointer for the message, never a place state is read from: one state store, one ledger.
+ */
+export declare const PRIMARY_CHECKOUT_KEY = "comforge.primaryCheckout";
+/** The primary checkout this repository was created from by `start`/`revise`, or null. */
+export declare function primaryCheckoutOf(rt: Runtime, root: string): string | null;
+/** "No local state" for an initiative, naming the primary checkout when this is a clone of one. */
+export declare function noLocalState(rt: Runtime, root: string, id: string, hint: string): never;
 export declare const sha256: (text: string) => string;
 /** The trusted configuration: the committed file at `revision`, never the working tree. */
 export declare function trustedConfigAt(rt: Runtime, root: string, revision: string): {

@@ -34,6 +34,8 @@ export const ARTIFACT_ACTIONS = [
     "inspect",
 ];
 const PACKAGE = "@comforge/artifacts";
+/** `ArtifactId` in @comforge/artifacts (manifest.ts); the package is optional, so not imported. */
+const ARTIFACT_ID = /^art_[0-9a-f]{24}$/;
 const REQUIRED = [
     "createExchange",
     "createGitHubHttp",
@@ -140,6 +142,13 @@ export async function artifacts(rt, o) {
     }
     if ((o.issue === undefined) === (o.pr === undefined))
         fail("usage", `artifacts ${o.action} needs exactly one of --issue N or --pr N`);
+    if (o.action === "pull") {
+        // Positional arguments are artifact ids. A path here is the likely mistake (where the files
+        // go is `--dir`), and it would otherwise come back as a per-id `not-found`.
+        const notIds = o.args.filter((a) => !ARTIFACT_ID.test(a));
+        if (notIds.length > 0)
+            fail("usage", `${notIds.join(", ")} ${notIds.length === 1 ? "is not an artifact id" : "are not artifact ids"} (art_ followed by 24 hex digits); to choose where pulled files are written, pass --dir DIR`, { reason: "not-artifact-id", arguments: notIds });
+    }
     const target = o.issue !== undefined
         ? { kind: "issue", number: o.issue }
         : { kind: "pull-request", number: o.pr };

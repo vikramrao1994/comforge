@@ -3,7 +3,7 @@ import { readWorkingConfig } from "./config.js";
 import { fail } from "./errors.js";
 import { openGitHub } from "./github.js";
 import { resolveHost } from "./host.js";
-import { locateRepository, trustedConfigAt } from "./repository.js";
+import { locateRepository, noLocalState, trustedConfigAt } from "./repository.js";
 import { openState } from "./state.js";
 export function openContext(rt, options = {}) {
     const repo = options.repository ?? locateRepository(rt);
@@ -42,9 +42,7 @@ export function openContext(rt, options = {}) {
 export async function loadInitiative(ctx, id) {
     const record = await ctx.state.get(id);
     if (!record)
-        return fail("not-found", `${id} has no local state; run comforge start ${id}`, {
-            initiative: id,
-        });
+        return noLocalState(ctx.rt, ctx.repo.root, id, `; run comforge start ${id}`);
     if (record.cleanedAt)
         fail("stale", `${id} was cleaned up at ${record.cleanedAt}`, { initiative: id });
     const { config, digest } = trustedConfigAt(ctx.rt, ctx.repo.root, record.trustedConfigRevision ?? record.base.sha);
