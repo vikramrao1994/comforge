@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- comforge_artifact_content takes delivery image|resource|link (embedded resource or download link for clients that drop image content) and every result names the file's durable GitHub browser link (web).
+
 ## 0.10.0
 
 - Artifact exchange over MCP: comforge_artifacts (metadata), comforge_artifact_content (verified bytes as native image content, bounded text or a host download link) and comforge_artifacts_attach (a governed publish-artifacts write); an artifacts toolset.

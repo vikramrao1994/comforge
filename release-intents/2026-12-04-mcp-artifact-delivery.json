@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_artifact_content takes delivery image|resource|link (embedded resource or download link for clients that drop image content) and every result names the file's durable GitHub browser link (web).",
+  "breaking": null,
+  "covers": []
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Publication comments link every stored file by name (attachment URL, issue artifact page, release asset browser URL) and preview raster release-asset images inline; providers gain an optional link(); names are escaped in link text.
+
 ## 0.1.0
 
 - First release: bidirectional file exchange on GitHub issues, pull requests and comments with verified manifests; native GitHub storage first (CLI attachments, issue artifacts), draft-release assets and a local store as fallbacks; idempotent publication, byte-exact retrieval, revocation.
