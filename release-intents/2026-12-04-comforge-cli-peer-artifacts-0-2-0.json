@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Peer @comforge/artifacts 0.2.0, which links and previews published artifacts and gives providers link().",
+  "breaking": null,
+  "covers": ["f3be81e631aa42980cac64ed73608aee5218d694"]
+}
