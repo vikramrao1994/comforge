@@ -38,7 +38,17 @@ export interface Provider {
     }): Promise<Uint8Array>;
     /** Removes the stored bytes. `unsupported` when the provider has no documented delete. */
     revoke(ref: StorageRef, owner: RevokeOwner): Promise<"revoked" | "already-gone" | "unsupported">;
+    /**
+     * Where a person with access opens the stored file in a browser: a durable GitHub URL, never a
+     * signed or expiring one, so a comment can carry it. Null when there is none (local storage).
+     */
+    link?(ref: StorageRef): Promise<string | null>;
 }
+/** A browser URL on this repository's GitHub pages, with nothing a Markdown link could break on. */
+export declare function isSafeRepoLink(href: string, repo: {
+    owner: string;
+    name: string;
+}): boolean;
 /**
  * Which provider stores a file. Native GitHub storage first, where its documented interface
  * carries the format byte-exact; a draft-release asset for everything else.

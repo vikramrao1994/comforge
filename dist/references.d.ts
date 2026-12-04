@@ -11,6 +11,12 @@ export interface ComposeInput {
      * the GitHub CLI rewrites to the uploaded asset URL, with the artifact id as alt text.
      */
     attachPaths?: Readonly<Record<string, string>>;
+    /**
+     * Durable browser URLs from each provider's `link()`, keyed by artifact id. The filename links to
+     * it, and a raster image stored as a release asset is also previewed from it (the reader's own
+     * GitHub session loads it, so it shows only to people who can read that release).
+     */
+    links?: Readonly<Record<string, string>>;
 }
 export declare function composeComment(input: ComposeInput): string;
 export interface ParsedComment {

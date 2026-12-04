@@ -404,7 +404,20 @@ export function createExchange(options: ExchangeOptions) {
         commentId: raced.id,
         manifests: parseComment(raced.body).manifests,
       };
-    const body = composeComment({ manifests, operation: op, note: input.note, attachPaths });
+    // Browser links are presentation only: a provider that cannot name one leaves the file
+    // unlinked, and a failed lookup never fails the publication.
+    const links: Record<string, string> = {};
+    for (const m of manifests) {
+      const href = await options.providers[m.storage.provider]?.link?.(m.storage).catch(() => null);
+      if (href) links[m.id] = href;
+    }
+    const body = composeComment({
+      manifests,
+      operation: op,
+      note: input.note,
+      attachPaths,
+      links,
+    });
     let posted: { id: number } | null;
     try {
       posted = await options.commenter.comment(input.target, body, attachFiles);

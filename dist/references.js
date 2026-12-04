@@ -33,6 +33,14 @@ function cell(s) {
         .replace(/<!--/g, "&lt;!--")
         .replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"));
 }
+/** Markdown link text: a filename can never close the link, start another or format the cell. */
+function linkText(s) {
+    return cell(s).replace(/[\\`*_[\]()!#]/g, (c) => `\\${c}`);
+}
+/** Raster images GitHub renders in a comment; SVG is active content and never rendered. */
+const PREVIEWABLE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+/** GitHub's own limit for images shown in comments. */
+const PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
 export function composeComment(input) {
     if (input.note?.includes("<!-- comforge-artifact"))
         throw new Error("the note cannot carry a Comforge marker");
@@ -41,13 +49,33 @@ export function composeComment(input) {
         lines.push(input.note.trim(), "");
     lines.push("**Artifacts** (published with Comforge; evidence only, not an approval or authorization)", "");
     lines.push("| File | Type | Size | SHA-256 | Purpose | Commit | Id |", "|---|---|---|---|---|---|---|");
+    const writers = (m) => m.storage.provider === "github-release-asset" && m.storage.audience === "writers";
+    const name = (m) => {
+        const href = input.links?.[m.id];
+        if (!href)
+            return cell(m.filename);
+        return `[${linkText(m.filename)}](${href})${writers(m) ? " (push access)" : ""}`;
+    };
     for (const m of input.manifests)
-        lines.push(`| ${cell(m.filename)} | ${cell(m.mime)} | ${humanSize(m.bytes)} | \`${m.sha256.slice(0, 12)}…\` | ${m.purpose} | ${m.commit ? `\`${m.commit.slice(0, 12)}\`` : "—"} | \`${m.id}\` |`);
-    const previews = input.manifests.filter((m) => m.storage.provider === "github-attachment" && input.attachPaths?.[m.id]);
+        lines.push(`| ${name(m)} | ${cell(m.mime)} | ${humanSize(m.bytes)} | \`${m.sha256.slice(0, 12)}…\` | ${m.purpose} | ${m.commit ? `\`${m.commit.slice(0, 12)}\`` : "—"} | \`${m.id}\` |`);
+    lines.push("", "Open a file by its name (needs read access to this repository, or push access where marked), or pull and verify it with `comforge artifacts pull`.");
+    const previews = [];
+    for (const m of input.manifests) {
+        const attach = m.storage.provider === "github-attachment" ? input.attachPaths?.[m.id] : undefined;
+        const asset = m.storage.provider === "github-release-asset" &&
+            PREVIEWABLE.has(m.mime) &&
+            m.bytes <= PREVIEW_MAX_BYTES
+            ? input.links?.[m.id]
+            : undefined;
+        const src = attach ?? asset;
+        if (src)
+            previews.push([m, src]);
+    }
     if (previews.length > 0) {
         lines.push("");
-        for (const m of previews)
-            lines.push(`![${m.id} ${cell(m.filename)}](${input.attachPaths?.[m.id]})`, "");
+        // Alt text carries no brackets: readers resolve an attachment's URL from `![<id> …](url)`.
+        for (const [m, src] of previews)
+            lines.push(`![${m.id} ${cell(m.filename).replace(/[[\]()]/g, "")}](${src})`, "");
     }
     lines.push("");
     for (const m of input.manifests)
