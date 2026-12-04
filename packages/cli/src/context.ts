@@ -5,7 +5,7 @@ import { type ComforgeConfig, readWorkingConfig } from "./config.ts";
 import { fail } from "./errors.ts";
 import { type GitHubAccess, openGitHub } from "./github.ts";
 import { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
-import { locateRepository, type Repository, trustedConfigAt } from "./repository.ts";
+import { locateRepository, noLocalState, type Repository, trustedConfigAt } from "./repository.ts";
 import type { Runtime } from "./runtime.ts";
 import { type InitiativeRecord, openState, type StateStore } from "./state.ts";
 
@@ -83,10 +83,7 @@ export async function loadInitiative(
   id: string,
 ): Promise<{ record: InitiativeRecord; trusted: ComforgeConfig }> {
   const record = await ctx.state.get(id);
-  if (!record)
-    return fail("not-found", `${id} has no local state; run comforge start ${id}`, {
-      initiative: id,
-    });
+  if (!record) return noLocalState(ctx.rt, ctx.repo.root, id, `; run comforge start ${id}`);
   if (record.cleanedAt)
     fail("stale", `${id} was cleaned up at ${record.cleanedAt}`, { initiative: id });
   const { config, digest } = trustedConfigAt(

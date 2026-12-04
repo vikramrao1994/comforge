@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { createWorld, TOKEN, type World } from "./harness.ts";
 
@@ -331,6 +338,25 @@ describe("C2: publish, complete, deliver, cleanup", () => {
   });
 });
 
+describe("an isolated checkout points back to its primary", () => {
+  test("a lifecycle command run in the checkout names the primary instead of only 'not found'", async () => {
+    world = createWorld();
+    const { checkout } = await started(world);
+    // Git reports the primary by its real path (macOS temp directories sit behind /private).
+    const primary = realpathSync(world.primary);
+    expect(
+      world.sh(checkout, "git", "config", "--local", "--get", "comforge.primaryCheckout"),
+    ).toBe(primary);
+    const r = await world.cli(["status", TICKET], checkout);
+    expect(r.code).not.toBe(0);
+    expect(r.json.error).toBe("not-found");
+    expect(r.json.message).toContain(`run this command from ${primary}`);
+    expect(r.json.detail).toMatchObject({ initiative: TICKET, primaryCheckout: primary });
+    // From the primary the same command finds the state: the pointer never moves it.
+    expect((await world.cli(["status", TICKET])).code).toBe(0);
+  });
+});
+
 describe("complete --template and --status (0.12.0)", () => {
   test("the template follows the issue type and outcome under the trusted contract", async () => {
     world = createWorld();
@@ -349,6 +375,7 @@ describe("complete --template and --status (0.12.0)", () => {
       outcome: "completed",
       pullRequest: { number: 0 },
       validation: [{ status: "PASS" }],
+      evidence: [{ path: "<repository-relative path>", commit: "<40-hex commit>" }],
     });
     expect(impl.json.blocker).toBeUndefined();
     const blocked = await world.cli([

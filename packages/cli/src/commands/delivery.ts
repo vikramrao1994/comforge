@@ -1696,7 +1696,9 @@ export function completionTemplate(
       ...(options.outcome === "blocked" || options.outcome === "failed" ? { blocker: "" } : {}),
       findings: [],
       changedArtifacts: [],
-      evidence: [],
+      // One placeholder entry, so the shape is visible: an evidence item is an object naming a
+      // committed file, not free text. Replace it or remove it before `complete`.
+      evidence: [{ path: "<repository-relative path>", commit: "<40-hex commit>" }],
       validation: [{ gate: "", command: "", status: "PASS" }],
       limitations: [],
       nextSteps: [],

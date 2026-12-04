@@ -91,6 +91,15 @@ describe("comforge artifacts", () => {
     expect(r.json.message).toContain("artifacts:write");
   });
 
+  test("pull takes artifact ids, and names --dir when given a path instead", async () => {
+    world = createWorld({ config: withCaps([]) });
+    const r = await world.cli(["artifacts", "pull", "--issue", "1", "./mockups"]);
+    expect(r.code).toBe(2);
+    expect(r.json.error).toBe("usage");
+    expect(r.json.message).toContain("--dir DIR");
+    expect(r.json.detail).toMatchObject({ reason: "not-artifact-id", arguments: ["./mockups"] });
+  });
+
   test("exactly one target, and a known purpose", async () => {
     world = createWorld({ config: withCaps(["artifacts:write"]) });
     writeFileSync(path.join(world.primary, "r.json"), "{}");
