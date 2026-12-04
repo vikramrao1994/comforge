@@ -44,6 +44,7 @@ export declare function artifactContent(d: ArtifactDeps, input: Target & {
     id?: string;
     url?: string;
     maxChars?: number;
+    delivery?: "image" | "resource" | "link";
 }): Promise<ToolSuccess>;
 export interface AttachFileInput {
     filename: string;

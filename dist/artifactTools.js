@@ -87,19 +87,20 @@ async function exchangeFor(A, a) {
     const [owner, name] = a.repository.split("/");
     const thread = A.createGitHubThread(http, a.repository);
     const viewer = await viewerOf(a);
+    const providers = {
+        "github-attachment": A.createAttachmentProvider(http, { owner, name }),
+        "github-issue-artifact": A.createIssueArtifactProvider(http, { owner, name }),
+        "github-release-asset": A.createReleaseAssetProvider(http, { owner, name }),
+    };
     const ex = A.createExchange({
         repository: a.repository,
         viewer,
         trustedPublishers: a.config.review?.trustedAuthors ?? [],
         thread,
         commenter: a.runGh ? A.createGhCommenter(a.runGh, a.repository) : thread,
-        providers: {
-            "github-attachment": A.createAttachmentProvider(http, { owner, name }),
-            "github-issue-artifact": A.createIssueArtifactProvider(http, { owner, name }),
-            "github-release-asset": A.createReleaseAssetProvider(http, { owner, name }),
-        },
+        providers,
     });
-    return { ex, http, viewer };
+    return { ex, http, viewer, providers };
 }
 function refusal(A, e) {
     if (e instanceof A.ArtifactError) {
@@ -160,8 +161,11 @@ export async function artifactContent(d, input) {
     if ((input.id === undefined) === (input.url === undefined))
         throw new ToolRefusal("usage", "name exactly one of id or url");
     const access = await d.access(false);
-    const { ex, http } = await exchangeFor(A, access);
+    const { ex, http, providers } = await exchangeFor(A, access);
     let manifest;
+    // Where a person with repository access opens the file in a browser: durable, never signed. A
+    // client that drops image or resource content can still hand the user this link.
+    let web = null;
     let bytes;
     let filename;
     if (input.id) {
@@ -169,6 +173,8 @@ export async function artifactContent(d, input) {
         bytes = r.bytes;
         filename = r.manifest.filename;
         manifest = { ...r.manifest, verified: true };
+        const p = providers[r.manifest.storage.provider];
+        web = p ? ((await p.link?.(r.manifest.storage).catch(() => null)) ?? null) : null;
     }
     else {
         // An attachment a person uploaded: only a URL that appears on this thread is fetched.
@@ -188,6 +194,7 @@ export async function artifactContent(d, input) {
             verified: false,
             author: known.author,
         };
+        web = known.url;
     }
     const c = A.classify(filename, bytes);
     const how = A.presentation(c);
@@ -195,13 +202,34 @@ export async function artifactContent(d, input) {
         manifest,
         classification: { mime: c.mime, class: c.cls, mismatch: c.mismatch },
         trust: "untrusted",
+        web,
     };
-    if (how === "image" && bytes.byteLength <= MAX_IMAGE_BYTES)
+    const delivery = input.delivery ?? "image";
+    // The same verified bytes as an embedded MCP resource, for clients that pass resources to the
+    // model but drop image content. Active content (SVG, HTML, scripts) is never offered this way.
+    if (delivery === "resource" &&
+        c.cls !== "active" &&
+        c.mime !== "image/svg+xml" &&
+        bytes.byteLength <= MAX_IMAGE_BYTES)
+        return {
+            ...success("comforge_artifact_content", `${filename}: ${bytes.byteLength} bytes, returned as an embedded resource`, { ...base, delivery: "resource" }),
+            media: [
+                {
+                    type: "resource",
+                    resource: {
+                        uri: `comforge-artifact://${access.repository}/${input.id ?? "unmanaged"}`,
+                        mimeType: c.mime,
+                        blob: Buffer.from(bytes).toString("base64"),
+                    },
+                },
+            ],
+        };
+    if (delivery === "image" && how === "image" && bytes.byteLength <= MAX_IMAGE_BYTES)
         return {
             ...success("comforge_artifact_content", `${filename}: image (${bytes.byteLength} bytes), returned as image content`, { ...base, delivery: "image" }),
             media: [{ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: c.mime }],
         };
-    if (how === "text") {
+    if (delivery !== "link" && how === "text") {
         const max = Math.min(input.maxChars ?? MAX_TEXT_CHARS, MAX_TEXT_CHARS);
         const text = new TextDecoder().decode(bytes);
         return success("comforge_artifact_content", `${filename}: text (${bytes.byteLength} bytes)`, {

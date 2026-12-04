@@ -274,6 +274,10 @@ export const INPUTS = {
             .optional()
             .describe("An unmanaged attachment URL from comforge_artifacts"),
         maxChars: z.number().int().min(100).max(40_000).optional(),
+        delivery: z
+            .enum(["image", "resource", "link"])
+            .optional()
+            .describe("image (default): images as image content; resource: the bytes as an embedded resource; link: a host download link"),
     })
         .strict(),
     comforge_artifacts_attach: z

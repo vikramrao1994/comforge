@@ -191,6 +191,11 @@ export declare const INPUTS: {
         id: z.ZodOptional<z.ZodString>;
         url: z.ZodOptional<z.ZodString>;
         maxChars: z.ZodOptional<z.ZodNumber>;
+        delivery: z.ZodOptional<z.ZodEnum<{
+            image: "image";
+            link: "link";
+            resource: "resource";
+        }>>;
     }, z.core.$strict>;
     readonly comforge_artifacts_attach: z.ZodObject<{
         repository: z.ZodString;
