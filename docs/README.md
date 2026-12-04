@@ -82,7 +82,8 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
 Exact and complete. [Index](reference/README.md) · [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
 [configuration](reference/configuration.md) · [API](reference/api.md) ·
 [core walkthrough](reference/core.md) · [errors](reference/errors.md) ·
-[which interface to use](reference/tool-selection.md) · [compatibility](reference/compatibility.md)
+[which interface to use](reference/tool-selection.md) · [compatibility](reference/compatibility.md) ·
+[capability registry](capabilities.json) (every command and tool, mapped to its guide, demo and limits)
 
 Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md) ·
 [CLI errors](reference/inventory/cli-errors.md) · [MCP tools](reference/inventory/mcp-tools.md) ·
