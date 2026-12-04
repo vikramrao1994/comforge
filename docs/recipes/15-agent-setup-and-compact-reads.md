@@ -31,7 +31,7 @@ cat > package.json <<'EOF'
 {
   "name": "widgets",
   "private": true,
-  "devDependencies": { "@comforge/cli": "0.14.1", "@comforge/knowledge": "0.1.0", "@comforge/mcp": "0.9.5" }
+  "devDependencies": { "@comforge/cli": "0.16.2", "@comforge/knowledge": "0.1.1", "@comforge/mcp": "0.11.2" }
 }
 EOF
 ln -s "$(readlink "$WORK/node_modules")" node_modules

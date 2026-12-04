@@ -78,24 +78,27 @@ await client.close();
 EOF
 node "$WORK/probe.mjs" read-only
 ```
-<!-- recipe-expect: {"json": {"tools.length": 13, "status.ok": true}} -->
+<!-- recipe-expect: {"json": {"tools.length": 15, "status.ok": true}} -->
 
-`read-only` lists thirteen tools: capabilities, context, status, evidence, issue, pr, prs,
-comments, reviews and artifact, and, because `@comforge/knowledge` is installed,
+`read-only` lists fifteen tools: capabilities, context, status, evidence, issue, pr, prs,
+comments, reviews and artifact; because `@comforge/artifacts` is installed,
+`comforge_artifacts` and `comforge_artifact_content` (files exchanged on issues and pull requests;
+[recipe 20](20-artifact-exchange.md)); and because `@comforge/knowledge` is installed,
 `comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status`
 (lexical retrieval over the repository's committed documents; [recipe 12](12-knowledge-retrieval.md)).
-`--no-knowledge` leaves them out. Every result is a versioned envelope
+`--no-knowledge` leaves the knowledge tools out. Every result is a versioned envelope
 (`{"schema": "comforge-mcp/v1", "ok": true, "summary", "data"}`), bounded and redacted.
 
 ```sh recipe
 node "$WORK/probe.mjs" read-only executor publisher
 ```
-<!-- recipe-expect: {"json": {"tools.length": 21}} -->
+<!-- recipe-expect: {"json": {"tools.length": 24}} -->
 
 With `executor` and `publisher` the agent also sees `comforge_start`, `comforge_revise`,
 `comforge_verify`, `comforge_deliver`, `comforge_recover`, `comforge_cleanup`,
-`comforge_publish_specification` and `comforge_publish_comment` (the reviewer's
-`comforge_publish_review` needs `reviewer`).
+`comforge_publish_specification`, `comforge_publish_comment` and `comforge_artifacts_attach`,
+which plans an upload and stores nothing unless called with `execute`. The reviewer's
+`comforge_publish_review` needs `reviewer`.
 
 ## Errors
 

@@ -10,16 +10,16 @@ so a release never verifies itself. `@comforge/cli` 0.16.2 (published).
 
 **Prerequisites**
 - A project that installs `@comforge/cli` (and, if you use them, `@comforge/mcp`,
-  `@comforge/knowledge` and `@comforge/validation`) at exact versions, with `bun.lock` or `package-lock.json`.
+  `@comforge/knowledge`, `@comforge/validation` and `@comforge/artifacts`) at exact versions, with `bun.lock` or `package-lock.json`.
 - `comforge consumer verify` is offline. `readback` and `update` read the npm registry and
   `github.com` anonymously (no credential); they are shown in section 4 with captured output.
 
 **How this page is tested.** CI runs sections 1–3 offline in a throwaway directory. The project
-there is the install this repository pins in `harness/` (earlier releases: `@comforge/cli` 0.14.1,
-`@comforge/mcp` 0.9.5, `@comforge/knowledge` 0.1.0, `@comforge/validation` 0.2.0 and their
-dependencies), and its lock record
+there is the install this repository pins in `harness/` (`@comforge/cli` 0.16.2,
+`@comforge/mcp` 0.11.2, `@comforge/knowledge` 0.1.1, `@comforge/validation` 0.3.0,
+`@comforge/artifacts` 0.2.0 and their dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
-`comforge consumer readback --write` for each of the eight packages (last on 2026-12-02). Section 4 is not
+`comforge consumer readback --write` for each of the eight packages (last on 2026-12-04). Section 4 is not
 executed in CI because it needs the network.
 
 ## 1. The policy and the lock record
@@ -36,12 +36,11 @@ version you accepted without provenance ([this page's copy](fixtures/comforge.co
   "install": { "frozen": ["bun", "install", "--frozen-lockfile"], "update": ["bun", "install"] },
   "packages": {
     "@comforge/cli": { "direct": true }, "@comforge/mcp": { "direct": true },
-    "@comforge/knowledge": { "direct": true }, "@comforge/core": { "direct": false },
-    "@comforge/github": { "direct": false }, "@comforge/ledger": { "direct": false },
-    "@comforge/validation": { "direct": true }
+    "@comforge/knowledge": { "direct": true }, "@comforge/validation": { "direct": true },
+    "@comforge/artifacts": { "direct": true }, "@comforge/core": { "direct": false },
+    "@comforge/github": { "direct": false }, "@comforge/ledger": { "direct": false }
   },
   "provenanceExceptions": [
-    { "package": "@comforge/knowledge", "version": "0.1.0", "reason": "first release, published by hand without provenance" },
     { "package": "@comforge/ledger", "version": "0.1.0", "reason": "first release, published by hand without provenance" }
   ],
   "tests": []
@@ -81,12 +80,12 @@ node -e 'const f="comforge.consumer.json"; const p=require("./"+f); p.provenance
 comforge consumer verify --json > noexceptions.json; echo "exit $?"
 node -e 'const v=require("./noexceptions.json"); console.log(JSON.stringify({ pass: v.pass, failed: v.checks.filter((c) => !c.pass).map((c) => `${c.package} ${c.check}`) }))'
 ```
-<!-- recipe-expect: {"stdout": "exit 1", "json": {"pass": false, "failed": ["@comforge/knowledge provenance", "@comforge/ledger provenance"]}} -->
+<!-- recipe-expect: {"stdout": "exit 1", "json": {"pass": false, "failed": ["@comforge/ledger provenance"]}} -->
 
-`@comforge/knowledge` 0.1.0 and `@comforge/ledger` 0.1.0 were the first releases of their
-packages and were published by hand, without provenance; every later release is published by
-the release workflow with provenance. An exception names one exact version: a new version of
-either package must have provenance, or a new, deliberate exception.
+`@comforge/ledger` 0.1.0 was the first release of its package and was published by hand,
+without provenance; every later release is published by the release workflow with provenance.
+An exception names one exact version: a new version of the package must have provenance, or a
+new, deliberate exception.
 
 ## 4. Read back and update (network; captured output)
 

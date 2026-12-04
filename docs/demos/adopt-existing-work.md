@@ -7,7 +7,7 @@ An issue and a pull request were written by hand before Comforge was installed. 
 ![Adopt an existing issue and pull request: terminal recording](../assets/demos/adopt-existing-work.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.14.1, `@comforge/mcp` 0.9.5 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.16.2, `@comforge/mcp` 0.11.2 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/18-brownfield-adoption.md). Normalized: the temporary directory is shown as `~`,
