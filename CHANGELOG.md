@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1
+
+- Peer @comforge/artifacts 0.2.0, which links and previews published artifacts and gives providers link().
+
 ## 0.16.0
 
 - comforge artifacts attach|list|pull|get|verify|revoke|prune|inspect over the optional @comforge/artifacts peer; the artifacts:write capability (never granted by default); the remote authorization request names publish-artifacts.
