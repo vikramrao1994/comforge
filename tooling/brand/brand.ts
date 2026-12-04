@@ -86,12 +86,13 @@ const MONO = `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
 function social() {
   const s = PALETTE.dark;
   const scale = 3;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t"><title id="t">Comforge — Build with agents. Govern with code.</title>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t"><title id="t">Comforge — Give your coding agents more than a codebase.</title>
 <rect width="1280" height="640" fill="${s.canvas}"/>
 <rect x="0" y="0" width="1280" height="6" fill="${s.accent}"/>
-<g transform="translate(120 150) scale(${scale})">${mark(0, 0, s)}${wordmark(56, 0, s.ink)}</g>
-<text x="120" y="370" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Build with agents. Govern with code.</text>
-<text x="120" y="440" fill="${s.muted}" font-family="${SANS}" font-size="28">Decisions your agent can cite · architecture rules · governed pull requests</text>
+<g transform="translate(120 104) scale(${scale})">${mark(0, 0, s)}${wordmark(56, 0, s.ink)}</g>
+<text x="120" y="332" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Give your coding agents</text>
+<text x="120" y="400" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">more than a codebase.</text>
+<text x="120" y="462" fill="${s.muted}" font-family="${SANS}" font-size="28">An open-source engineering harness for the agents you already use</text>
 <text x="120" y="560" fill="${s.accent}" font-family="${MONO}" font-size="26">npm install --save-dev @comforge/cli @comforge/knowledge</text>
 </svg>
 `;

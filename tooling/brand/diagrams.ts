@@ -60,15 +60,15 @@ ${body.join("\n")}
 }
 
 function architecture(): string {
-  const W = 900;
-  const three = (i: number) => 24 + i * 288;
-  const five = (i: number) => 24 + i * 172;
+  const W = 1020;
+  const three = (i: number) => 24 + i * 328;
+  const six = (i: number) => 24 + i * 163;
   const body = [
     `<text x="24" y="30" class="label">WHO CALLS IT</text>`,
     box({
       x: three(0),
       y: 40,
-      w: 260,
+      w: 300,
       h: 46,
       title: "People, scripts, CI, agents with a shell",
       kind: "people",
@@ -76,7 +76,7 @@ function architecture(): string {
     box({
       x: three(1),
       y: 40,
-      w: 260,
+      w: 300,
       h: 46,
       title: "MCP clients",
       lines: ["Claude Code · Codex · other MCP clients"],
@@ -85,19 +85,19 @@ function architecture(): string {
     box({
       x: three(2),
       y: 40,
-      w: 260,
+      w: 300,
       h: 46,
       title: "Your own server or platform",
       kind: "people",
     }),
-    arrow(three(0) + 138, 86, three(0) + 138, 112),
-    arrow(three(1) + 138, 86, three(1) + 138, 112),
-    arrow(three(2) + 138, 86, three(2) + 138, 112),
+    arrow(three(0) + 150, 86, three(0) + 150, 112),
+    arrow(three(1) + 150, 86, three(1) + 150, 112),
+    arrow(three(2) + 150, 86, three(2) + 150, 112),
     `<text x="24" y="108" class="label">INTERFACES</text>`,
     box({
       x: three(0),
       y: 114,
-      w: 260,
+      w: 300,
       h: 52,
       title: "comforge",
       lines: ["@comforge/cli"],
@@ -107,7 +107,7 @@ function architecture(): string {
     box({
       x: three(1),
       y: 114,
-      w: 260,
+      w: 300,
       h: 52,
       title: "comforge-mcp",
       lines: ["@comforge/mcp · stdio, Streamable HTTP"],
@@ -117,15 +117,15 @@ function architecture(): string {
     box({
       x: three(2),
       y: 114,
-      w: 260,
+      w: 300,
       h: 52,
       title: "TypeScript SDK",
       lines: ["lifecycle services · MCP host services"],
       kind: "accent",
     }),
-    arrow(three(0) + 138, 166, three(0) + 138, 196),
-    arrow(three(1) + 138, 166, three(1) + 138, 196),
-    arrow(three(2) + 138, 166, three(2) + 138, 196),
+    arrow(three(0) + 150, 166, three(0) + 150, 196),
+    arrow(three(1) + 150, 166, three(1) + 150, 196),
+    arrow(three(2) + 150, 166, three(2) + 150, 196),
     box({
       x: 24,
       y: 198,
@@ -133,12 +133,12 @@ function architecture(): string {
       h: 52,
       title: "One set of services behind every interface",
       lines: [
-        "lifecycle: specification · start · adopt · verify · deliver · recover · cleanup   |   knowledge · repository policy",
+        "lifecycle: specification · start · adopt · verify · deliver · recover · cleanup   |   knowledge · repository and security policy · artifacts",
       ],
     }),
     `<text x="24" y="278" class="label">LIBRARIES (BUILT ON)</text>`,
     box({
-      x: five(0),
+      x: six(0),
       y: 288,
       w: 155,
       h: 62,
@@ -147,7 +147,7 @@ function architecture(): string {
       mono: true,
     }),
     box({
-      x: five(1),
+      x: six(1),
       y: 288,
       w: 155,
       h: 62,
@@ -156,7 +156,7 @@ function architecture(): string {
       mono: true,
     }),
     box({
-      x: five(2),
+      x: six(2),
       y: 288,
       w: 155,
       h: 62,
@@ -165,7 +165,7 @@ function architecture(): string {
       mono: true,
     }),
     box({
-      x: five(3),
+      x: six(3),
       y: 288,
       w: 155,
       h: 62,
@@ -174,17 +174,26 @@ function architecture(): string {
       mono: true,
     }),
     box({
-      x: five(4),
+      x: six(4),
       y: 288,
       w: 155,
       h: 62,
       title: "@comforge/validation",
-      lines: ["optional: hygiene and", "architecture policy"],
+      lines: ["optional: hygiene,", "architecture, security"],
+      mono: true,
+    }),
+    box({
+      x: six(5),
+      y: 288,
+      w: 155,
+      h: 62,
+      title: "@comforge/artifacts",
+      lines: ["optional: verified files", "on issues and PRs"],
       mono: true,
     }),
     `<text x="24" y="380" class="label">WHAT IT TOUCHES</text>`,
     box({
-      x: five(0),
+      x: six(0),
       y: 386,
       w: 155,
       h: 46,
@@ -193,7 +202,7 @@ function architecture(): string {
       kind: "outer",
     }),
     box({
-      x: five(1),
+      x: six(1),
       y: 386,
       w: 155,
       h: 46,
@@ -202,7 +211,7 @@ function architecture(): string {
       kind: "outer",
     }),
     box({
-      x: five(2),
+      x: six(2),
       y: 386,
       w: 155,
       h: 46,
@@ -211,7 +220,7 @@ function architecture(): string {
       kind: "outer",
     }),
     box({
-      x: five(3),
+      x: six(3),
       y: 386,
       w: 155,
       h: 46,
@@ -220,7 +229,7 @@ function architecture(): string {
       kind: "outer",
     }),
     box({
-      x: five(4),
+      x: six(4),
       y: 386,
       w: 155,
       h: 46,
@@ -228,28 +237,38 @@ function architecture(): string {
       lines: ["TS and Rust analyzers"],
       kind: "outer",
     }),
+    box({
+      x: six(5),
+      y: 386,
+      w: 155,
+      h: 46,
+      title: "GitHub file storage",
+      lines: ["issue and release assets"],
+      kind: "outer",
+    }),
     `<text x="24" y="458" class="t-sub">Never merges, approves, deploys or closes an issue: every approval stays with people.</text>`,
   ];
   return frame(
     W,
     476,
-    "Comforge architecture: seven packages",
-    "Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge and repository policy. They are built on five libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK) and the optional @comforge/validation (hygiene and architecture policy with TypeScript and Rust analyzers). They act on Git checkouts, GitHub, local state, committed documents and source. Comforge never merges, approves, deploys or closes an issue.",
+    "Comforge architecture: eight packages",
+    "Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, and artifacts. They are built on six libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript and Rust analyzers) and the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests). They act on Git checkouts, GitHub, local state, committed documents, source and GitHub file storage. Comforge never merges, approves, deploys or closes an issue.",
     body,
   );
 }
 
 /** The product in one picture: the agent you have, Comforge's interfaces and what they give it. */
 function relationship(): string {
-  const W = 760;
-  const four = (i: number) => 40 + i * 172;
-  const five = (i: number) => 40 + i * 137;
-  const caps: Array<[string, string]> = [
-    ["Find decisions", "committed, cited"],
-    ["Enforce rules", "architecture in CI"],
-    ["Adopt work", "issues and PRs"],
-    ["Govern writes", "dry run first"],
-    ["Verify evidence", "exact commits"],
+  const W = 800;
+  const four = (i: number) => 40 + i * 182;
+  const six = (i: number) => 40 + i * 122;
+  const caps: Array<[string, string, string]> = [
+    ["Recall decisions", "committed docs,", "cited by commit"],
+    ["Check changes", "architecture and", "agent security"],
+    ["Exchange files", "verified artifacts", "on issues and PRs"],
+    ["Govern writes", "dry run first,", "reconciled"],
+    ["Verify evidence", "exact commits,", "review records"],
+    ["Adopt work", "existing issues", "and PRs"],
   ];
   const body = [
     box({
@@ -257,18 +276,18 @@ function relationship(): string {
       y: 24,
       w: W - 48,
       h: 46,
-      title: "The coding agent you already use",
-      lines: ["Claude Code · Codex · other MCP clients · agents that run shell commands"],
+      title: "The coding agents you already use",
+      lines: ["Claude Code · Codex · ChatGPT through remote MCP · agents that run shell commands"],
       kind: "people",
     }),
     arrow(W / 2, 70, W / 2, 96),
-    `<rect x="24" y="98" width="${W - 48}" height="166" rx="10" class="box outer"/>`,
-    `<text x="40" y="120" class="label">COMFORGE · USE ANY PART</text>`,
-    box({ x: four(0), y: 132, w: 160, h: 46, title: "CLI", lines: ["comforge"], kind: "accent" }),
+    `<rect x="24" y="98" width="${W - 48}" height="176" rx="10" class="box outer"/>`,
+    `<text x="40" y="120" class="label">COMFORGE · ADOPT ANY PART</text>`,
+    box({ x: four(0), y: 132, w: 172, h: 46, title: "CLI", lines: ["comforge"], kind: "accent" }),
     box({
       x: four(1),
       y: 132,
-      w: 160,
+      w: 172,
       h: 46,
       title: "MCP over stdio",
       lines: ["comforge-mcp"],
@@ -277,7 +296,7 @@ function relationship(): string {
     box({
       x: four(2),
       y: 132,
-      w: 160,
+      w: 172,
       h: 46,
       title: "Remote MCP",
       lines: ["HTTP, behind your auth"],
@@ -286,32 +305,120 @@ function relationship(): string {
     box({
       x: four(3),
       y: 132,
-      w: 160,
+      w: 172,
       h: 46,
       title: "TypeScript SDK",
       lines: ["in your own server"],
       kind: "accent",
     }),
-    ...caps.map(([t, l], i) => box({ x: five(i), y: 196, w: 129, h: 52, title: t, lines: [l] })),
-    arrow(W / 2, 264, W / 2, 290),
+    ...caps.map(([t, a, b], i) =>
+      box({ x: six(i), y: 196, w: 116, h: 62, title: t, lines: [a, b] }),
+    ),
+    arrow(W / 2, 274, W / 2, 300),
     box({
       x: 24,
-      y: 292,
+      y: 302,
       w: W - 48,
       h: 46,
       title: "Your repository",
       lines: [
-        "committed docs and decisions · policy files · Git · GitHub issues and pull requests",
+        "code · committed decisions · policy files · issues · pull requests · exchanged files",
       ],
       kind: "outer",
     }),
-    `<text x="24" y="364" class="t-sub">People review and merge. Comforge has no model and never merges, approves or deploys.</text>`,
+    `<text x="24" y="374" class="t-sub">People review and merge. Comforge has no model and never merges, approves or deploys.</text>`,
   ];
   return frame(
     W,
-    380,
-    "How Comforge fits around your coding agent",
-    "The coding agent you already use (Claude Code, Codex, other MCP clients, or an agent that runs shell commands) reaches Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give it five capabilities: find past decisions in committed documents, enforce architecture rules in CI, adopt existing issues and pull requests, govern GitHub writes (a dry run until --execute), and verify evidence at exact commits. They act on your repository: committed docs, policy files, Git, and GitHub issues and pull requests. People review and merge; Comforge has no model and never merges, approves or deploys.",
+    390,
+    "How Comforge fits around your coding agents",
+    "The coding agents you already use (Claude Code, Codex, ChatGPT through remote MCP, or an agent that runs shell commands) reach Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give them six capabilities, each adoptable on its own: recall decisions from committed documents, cited by commit; check changes against architecture and agent-security policy; exchange verified files on issues and pull requests; govern GitHub writes, a dry run first and reconciled when interrupted; verify evidence at exact commits; and adopt existing issues and pull requests. They act on your repository: code, committed decisions, policy files, issues, pull requests and exchanged files. People review and merge; Comforge has no model and never merges, approves or deploys.",
+    body,
+  );
+}
+
+/** The flagship workflow: two agents and a person around one issue and pull request. Conceptual. */
+function workflow(): string {
+  const W = 800;
+  const body = [
+    `<text x="24" y="32" class="label">PLANNING ASSISTANT</text>`,
+    box({ x: 24, y: 42, w: 166, h: 52, title: "Recall decisions", lines: ["knowledge search"] }),
+    arrow(190, 68, 208, 68),
+    box({
+      x: 210,
+      y: 42,
+      w: 186,
+      h: 52,
+      title: "Publish the specification",
+      lines: ["and design references"],
+    }),
+    box({
+      x: 560,
+      y: 42,
+      w: 216,
+      h: 52,
+      title: "Review the evidence",
+      lines: ["look at the screenshots, revise"],
+    }),
+    arrow(303, 94, 303, 130),
+    `<text x="24" y="122" class="label">GITHUB, THROUGH COMFORGE</text>`,
+    box({
+      x: 210,
+      y: 132,
+      w: 186,
+      h: 52,
+      title: "Issue",
+      lines: ["specification · mockups"],
+      kind: "accent",
+    }),
+    box({
+      x: 420,
+      y: 132,
+      w: 210,
+      h: 52,
+      title: "Pull request",
+      lines: ["screenshots bound to a commit"],
+      kind: "accent",
+    }),
+    box({
+      x: 654,
+      y: 132,
+      w: 122,
+      h: 52,
+      title: "A person",
+      lines: ["reviews and merges"],
+      kind: "people",
+    }),
+    arrow(630, 158, 652, 158),
+    arrow(600, 132, 600, 96),
+    arrow(303, 184, 303, 220),
+    `<text x="24" y="212" class="label">LOCAL CODING AGENT</text>`,
+    box({
+      x: 210,
+      y: 222,
+      w: 186,
+      h: 52,
+      title: "Pull the inputs, implement",
+      lines: ["in its own checkout"],
+    }),
+    arrow(396, 248, 418, 248),
+    box({
+      x: 420,
+      y: 222,
+      w: 210,
+      h: 52,
+      title: "Verify, attach evidence",
+      lines: ["at the exact head"],
+    }),
+    arrow(525, 222, 525, 186),
+    `<text x="24" y="302" class="t-sub">For example ChatGPT over remote MCP as the assistant, Claude Code or Codex as the coding agent.</text>`,
+    `<text x="24" y="320" class="t-sub">A conceptual sequence drawn from an observed workflow, not a trace. Every file is verified on read.</text>`,
+  ];
+  return frame(
+    W,
+    338,
+    "One feature, two agents, one person",
+    "A conceptual sequence drawn from an observed workflow, not a trace. A planning assistant (for example ChatGPT over remote MCP) recalls committed decisions and publishes the specification and design references to an issue. A local coding agent (for example Claude Code or Codex) pulls those files verified, implements in its own checkout, verifies the exact head and attaches screenshots bound to that commit to the pull request. The assistant reviews the screenshots and asks for a revision; a person reviews and merges. Every exchanged file carries a manifest and is verified on read.",
     body,
   );
 }
@@ -465,6 +572,7 @@ function lifecycle(): string {
 
 export const DIAGRAMS: Record<string, () => string> = {
   [`${OUT}/relationship.svg`]: relationship,
+  [`${OUT}/workflow.svg`]: workflow,
   [`${OUT}/adoption.svg`]: adoption,
   [`${OUT}/architecture.svg`]: architecture,
   [`${OUT}/lifecycle.svg`]: lifecycle,

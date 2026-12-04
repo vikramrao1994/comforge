@@ -4,9 +4,16 @@ Catch a change that widens an agent's permissions, repoints an MCP server, weake
 a credential before it is merged, using the trusted base's policy. Read
 [agent security](../concepts/agent-security.md) first for what this does and does not protect.
 
-**Status:** in the source, not yet released: the next minor releases of `@comforge/validation`
-and `@comforge/cli` carry it. Check that `npx comforge capabilities` lists `security` before you
-rely on it.
+**Status:** published in `@comforge/validation` 0.3.0 with `@comforge/cli` 0.16.2 (first usable
+in cli 0.15.1). `npx comforge capabilities` lists `security` when the package is installed:
+
+```sh
+npm install --save-dev --save-exact @comforge/cli @comforge/validation
+```
+
+See it work first: the [recorded demo](../demos/security-blocked-regression.md) (blocked, then
+remediated) and [recipe 19](../recipes/19-secure-agent-changes.md), which CI runs against the
+published packages.
 
 ## 1. Write the policy
 
@@ -174,6 +181,19 @@ its own finding is refused (`baseline/addition`). Accepting a finding is a separ
 If the change is a deliberate widening (a new MCP server you reviewed, a new permission the work
 needs), make the policy change first, in its own change, through the repository's normal review.
 
-## Limits
+## Evidence and limits
 
-See [what this does not do](../concepts/agent-security.md#what-this-does-not-do).
+Measured on the source that became `@comforge/validation` 0.3.0
+([scenarios](../../evidence/security-001/scenarios.json),
+[timings](../../evidence/security-001/benchmark.json)):
+- 29 labelled, planted changes on a synthetic consumer (21 regressions, 8 benign) were all
+  classified as labelled, and no benign change was blocked. That measures these fixtures, not
+  security in general.
+- On a private application of 6,334 tracked files, `check --base` over 20 commits took a median
+  0.77 s with the built-in rules and 3.2 s with gitleaks and zizmor (Apple silicon, Bun 1.4.1).
+
+What it does not do: it is not a sandbox and cannot stop an agent that never runs it. It models
+Claude Code settings, MCP JSON configuration, GitHub Actions and `package.json`; other agents'
+settings, TOML configuration and other CI systems are covered only by `protected-path` rules.
+Instruction signals are heuristics and warn by default. The full threat model:
+[what this does not do](../concepts/agent-security.md#what-this-does-not-do).

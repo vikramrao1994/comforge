@@ -42,6 +42,33 @@ less to check out. `@comforge/validation` 0.2.0 verifies that every removed file
 committed manifest and is recoverable from Git, so old reports' references still resolve. A
 clone and the Git history are no smaller.
 
+## One feature, two agents
+
+In December 2026 the application shipped a homepage feature, then a visual refinement of it with
+one round of revision, without anyone copying files between tools:
+
+1. **Planning, in ChatGPT.** Through the application's remote MCP host (`createHttpHandler`
+   behind its own OAuth), ChatGPT published each specification as an issue and attached its
+   design references to it: 13 files in all, 11 SVG mockups and 2 Markdown notes.
+2. **Implementation, in Claude Code.** In its own checkout per ticket, the coding agent pulled
+   those references verified, built the feature, validated the exact head and attached its
+   screenshots to the issue as evidence: 69 WebP screenshots, 25 for the first feature and 44
+   for the refinement and its revision, the latter bound to the two commits they show.
+3. **Review and merge, by a person.** Both pull requests were reviewed and merged by the owner.
+
+![Diagram: a planning assistant recalls decisions and publishes the specification and design references to an issue; a local coding agent pulls them, implements in its own checkout, verifies the head and attaches screenshots bound to that commit to the pull request; the assistant reviews the screenshots and asks for a revision; a person reviews and merges](../assets/diagrams/workflow.svg)
+
+What it showed about the clients, not about the code: ChatGPT's connector drops MCP image
+content before the model, so the host returns files to it as embedded resources, which it did
+read; it could not fetch download links. Details per client are in the
+[artifact guide](../guides/exchange-artifacts.md#what-each-client-receives).
+
+These are counts of what was published
+([evidence](../../evidence/case-study/reference-consumer.json), `workflows`), not a benchmark or
+an adoption figure. They do not mean every screenshot was looked at by a model or a person, and
+the two agents were run by the same maintainer. A reproducible version of the exchange is
+[recipe 20](../recipes/20-artifact-exchange.md).
+
 ## What it measured on agents
 
 The application's repository is where the [guided

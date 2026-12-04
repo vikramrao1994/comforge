@@ -1,7 +1,7 @@
 # Comforge documentation
 
-Comforge gives the coding agent you already use your repository's history, your architecture
-rules and a governed path to a pull request. Start with the
+Comforge gives the coding agents you already use your repository's history, rules they can't
+edit, verified files to hand each other, and a governed path to a pull request. Start with the
 [quickstart](getting-started/quickstart-cli.md); if you're deciding whether it fits, read the
 [overview](getting-started/overview.md).
 
@@ -18,7 +18,8 @@ rules and a governed path to a pull request. Start with the
 
 [All guides](guides/README.md) · [find past decisions](guides/find-decisions.md) ·
 [enforce architecture](guides/enforce-architecture.md) · [govern agent writes](guides/govern-writes.md) ·
-[verify evidence](guides/verify-evidence.md) · [secure agent changes](guides/secure-agent-changes.md)
+[verify evidence](guides/verify-evidence.md) · [secure agent changes](guides/secure-agent-changes.md) ·
+[exchange files between agents](guides/exchange-artifacts.md)
 
 ## Demos
 
@@ -27,7 +28,7 @@ Real output, re-recorded in CI against a synthetic GitHub. [Index](demos/README.
 [architecture check](demos/architecture-check.md) · [adopt existing work](demos/adopt-existing-work.md) ·
 [evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
 [parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
-[security regression blocked](demos/security-blocked-regression.md) (recorded from the unreleased candidate)
+[security regression blocked](demos/security-blocked-regression.md) · [artifact exchange](demos/artifact-exchange.md)
 
 ## Recipes
 
@@ -49,7 +50,9 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
 [15 agent setup and compact reads](recipes/15-agent-setup-and-compact-reads.md) ·
 [16 benchmark fixture](recipes/16-benchmark-fixture.md) ·
 [17 remote HTTP MCP](recipes/17-remote-http-mcp.md) ·
-[18 brownfield adoption](recipes/18-brownfield-adoption.md)
+[18 brownfield adoption](recipes/18-brownfield-adoption.md) ·
+[19 secure agent changes](recipes/19-secure-agent-changes.md) ·
+[20 artifact exchange](recipes/20-artifact-exchange.md)
 
 ## Evidence
 
@@ -58,7 +61,10 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
   - [synthetic campaign diagnosis](benchmarks/e2e-001-diagnosis.md) (negative)
   - [context and round trips](benchmarks/efficiency-001.md) · [agent integration](benchmarks/agent-integration-001.md) (offline components)
   - [generated summary](benchmarks/summary.md) · [methodology](benchmarks/methodology.md)
-- [Case study: the reference consumer](case-studies/reference-consumer.md)
+- [Case study: the reference consumer](case-studies/reference-consumer.md), including one feature
+  built by two agents through exchanged files
+- [Security scenarios and timings](../evidence/security-001/) (synthetic fixtures; one private
+  repository for timing)
 
 ## Concepts
 
@@ -85,7 +91,8 @@ Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md
 
 Per-package references are the package READMEs: [cli](../packages/cli/README.md),
 [mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md),
-[validation](../packages/validation/README.md), [core](../packages/core/README.md),
+[validation](../packages/validation/README.md), [artifacts](../packages/artifacts/README.md),
+[core](../packages/core/README.md),
 [github](../packages/github/README.md), [ledger](../packages/ledger/README.md).
 
 ## Security and limits

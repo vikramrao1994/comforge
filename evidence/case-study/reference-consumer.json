@@ -1,7 +1,7 @@
 {
   "schema": "comforge-case-study/v1",
   "subject": "The reference consumer: a private production web application maintained with coding agents, which adopted Comforge from npm.",
-  "provenance": "Figures copied from the consumer's own engineering reports, each measured at a recorded commit there. The consumer is private: these figures cannot be reproduced from this repository. Reconciled 2026-12-02.",
+  "provenance": "Figures copied from the consumer's own engineering reports, each measured at a recorded commit there. The consumer is private: these figures cannot be reproduced from this repository. Reconciled 2026-12-02; the workflow counts on 2026-12-04.",
   "measurements": [
     {
       "id": "integration-surface",
@@ -11,7 +11,10 @@
       "unit": "physical lines",
       "before": 38322,
       "after": 28649,
-      "files": { "before": 193, "after": 136 },
+      "files": {
+        "before": 193,
+        "after": 136
+      },
       "how": "Comforge's lifecycle, governed GitHub client and consumer verification replaced the consumer's own copies of them."
     },
     {
@@ -22,9 +25,18 @@
       "unit": "lines",
       "before": 2078786,
       "after": 1772618,
-      "files": { "before": 7458, "after": 6326 },
-      "bytes": { "before": 96660288, "after": 84498520 },
-      "gross": { "files": 1145, "lines": 318706 },
+      "files": {
+        "before": 7458,
+        "after": 6326
+      },
+      "bytes": {
+        "before": 96660288,
+        "after": 84498520
+      },
+      "gross": {
+        "files": 1145,
+        "lines": 318706
+      },
       "how": "The consumer's own archive tool removed the files. @comforge/validation 0.2.0 verifies every evidence manifest and keeps old reports' references resolvable. A clone and the Git history do not shrink."
     },
     {
@@ -45,6 +57,38 @@
       "unit": "lines removed",
       "removed": 13374,
       "how": "A deliberate retirement. Nothing was extracted into Comforge, which has no execution runtime."
+    }
+  ],
+  "workflows": [
+    {
+      "id": "two-agent-feature",
+      "label": "One feature, then a visual refinement with one revision, built by two agents through exchanged files",
+      "scope": "two consecutive specification issues and their two pull requests on the consumer's repository, December 2026; counts of published artifacts read back with comforge artifacts list on 2026-12-04",
+      "kind": "count",
+      "agents": {
+        "planning": "ChatGPT, through the consumer's remote MCP host",
+        "coding": "Claude Code, one checkout per ticket"
+      },
+      "referenceFiles": {
+        "total": 13,
+        "svgMockups": 11,
+        "markdownNotes": 2,
+        "publishedBy": "the planning assistant's identity"
+      },
+      "screenshots": {
+        "total": 69,
+        "format": "WebP",
+        "firstFeature": 25,
+        "refinementAndRevision": 44,
+        "boundToCommits": 44,
+        "distinctCommits": 2,
+        "publishedBy": "the coding agent's identity"
+      },
+      "pullRequests": {
+        "total": 2,
+        "mergedByAPerson": 2
+      },
+      "notMeasured": "Not a benchmark or an adoption figure: one application and one maintainer. It does not claim that every screenshot was inspected by a model or a person, and no model-reviewed pixel comparison is counted here."
     }
   ]
 }

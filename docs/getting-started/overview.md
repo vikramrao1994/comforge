@@ -1,20 +1,24 @@
 # Overview
 
-Comforge is a set of npm packages that sit next to the coding agent you already use. It gives
-the agent your repository's recorded decisions, checks the rules you've written down, and puts
-the agent's GitHub writes behind a lifecycle you control. It has no model and writes no code.
+Comforge is a set of npm packages that sit next to the coding agents you already use. It gives
+them your repository's recorded decisions, checks their changes against rules they can't edit,
+lets them hand each other files you can verify, and puts their GitHub writes behind a lifecycle
+you control. It has no model and writes no code.
 
 | You want | Comforge gives you | Start here |
 |---|---|---|
 | an agent that knows why the code looks the way it does | search over committed decisions and reports, with the section to cite | [find past decisions](../guides/find-decisions.md) |
 | rules an agent can't quietly break | architecture and hygiene policy as data, checked in hooks and CI | [enforce architecture](../guides/enforce-architecture.md) |
+| to catch an agent weakening its own guardrails | a security check of permissions, MCP servers, CI and secrets, judged by the base branch's policy | [secure agent changes](../guides/secure-agent-changes.md) |
+| agents that hand each other real files | specifications, mockups and screenshots on issues and pull requests, verified on read | [exchange files](../guides/exchange-artifacts.md) |
 | to keep the issues and pull requests you have | adoption of both, in place | [existing repository](existing-repository.md) |
 | agent writes you can stop, scope and recover | dry runs, operator or owner-signed authorization, a write ledger | [govern agent writes](../guides/govern-writes.md) |
 | work you can check and resume later | validation of the exact commit, verifiable reports, recorded state | [verify evidence](../guides/verify-evidence.md) |
 
 You can start with any row. Most people start with the first: it is read-only and needs two
-packages, no configuration and no GitHub credential. Policy checks add `@comforge/validation`;
-governed writes need a committed configuration, an authorization mode and a credential.
+packages, no configuration and no GitHub credential. Policy and security checks add
+`@comforge/validation`; file exchange adds `@comforge/artifacts` and a credential; governed
+writes need a committed configuration, an authorization mode and a credential.
 
 ## The lifecycle, if you use it
 
@@ -35,7 +39,8 @@ Every write is recorded first, so an interrupted one is **recovered**, not repea
 - **Not a coding agent.** It plans nothing and runs no model.
 - **Not a code index.** For where code is and what it does, your agent's own search and code
   graph are faster and current. Comforge indexes committed documents only.
-- **Not a sandbox.** Validation runs your code as you. Isolation is the host's job.
+- **Not a sandbox.** Validation runs your code as you, and the security check judges changes; it
+  cannot stop an agent that never runs it. Isolation is the host's job.
 - **Not an approval system.** It never merges, approves or deploys; its reviews are comments.
 - **Not a token-saving product.** One live campaign on one repository measured lower resource
   use with the guided setup; a synthetic one found ordinary tools cheapest
@@ -56,8 +61,9 @@ These describe scope; no other tool was run on the same workloads. The full list
 
 Applications install [`@comforge/cli`](../../packages/cli/README.md), and add
 [`@comforge/mcp`](../../packages/mcp/README.md),
-[`@comforge/knowledge`](../../packages/knowledge/README.md) or
-[`@comforge/validation`](../../packages/validation/README.md) as needed. The libraries
+[`@comforge/knowledge`](../../packages/knowledge/README.md),
+[`@comforge/validation`](../../packages/validation/README.md) or
+[`@comforge/artifacts`](../../packages/artifacts/README.md) as needed. The libraries
 `@comforge/core`, `@comforge/github` and `@comforge/ledger` come with them
 ([architecture](../concepts/architecture.md)). All of them run on Node.js 22.18+ and Bun 1.4+,
 on macOS and Linux.

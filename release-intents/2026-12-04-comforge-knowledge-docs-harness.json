@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "none",
+  "summary": "llms.txt: Comforge is described as an open-source engineering harness for coding agents.",
+  "breaking": null,
+  "covers": []
+}

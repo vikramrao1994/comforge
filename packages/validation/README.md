@@ -9,7 +9,7 @@
 
 # @comforge/validation
 
-Hygiene and architecture rules for a repository, written as data and checked deterministically. Say which directories may import which, who owns a resource, which files must never be deleted; `comforge architecture check` and `comforge hygiene check` fail the change that breaks them. TypeScript/JavaScript and (bounded) Rust are analyzed out of the box; any other language can supply its own dependency graph. No model, no network, and it never changes a file.
+Hygiene, architecture and agent-security rules for a repository, written as data and checked deterministically. Say which directories may import which, who owns a resource, which files must never be deleted, and which changes to an agent's own permissions, MCP servers and CI must never pass; `comforge architecture check`, `comforge hygiene check` and `comforge security check` fail the change that breaks them, the last judged by the policy on the base branch. TypeScript/JavaScript and (bounded) Rust are analyzed out of the box; any other language can supply its own dependency graph. No model, no network, and it never changes a file.
 
 [![npm](https://img.shields.io/npm/v/@comforge/validation?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/validation)
 [![License](https://img.shields.io/npm/l/@comforge/validation?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
