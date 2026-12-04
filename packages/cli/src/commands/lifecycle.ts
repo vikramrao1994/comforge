@@ -25,6 +25,8 @@ import {
   checkoutParent,
   fetchBase,
   initiativeFromBranch,
+  noLocalState,
+  PRIMARY_CHECKOUT_KEY,
   parseInitiative,
   trustedBase,
 } from "../repository.ts";
@@ -223,6 +225,7 @@ function createCheckout(
   ]);
   try {
     git(rt, checkout, ["remote", "set-url", remote, remoteUrl]);
+    git(rt, checkout, ["config", "--local", PRIMARY_CHECKOUT_KEY, repo.root]);
     for (const branch of options.fetch)
       git(rt, checkout, [
         "fetch",
@@ -717,7 +720,7 @@ export async function status(
 ): Promise<CommandResult> {
   if (options.id) {
     const record = await ctx.state.get(options.id);
-    if (!record) fail("not-found", `${options.id} has no local state`, { initiative: options.id });
+    if (!record) noLocalState(ctx.rt, ctx.repo.root, options.id, "");
     const r = record as InitiativeRecord;
     return {
       result: {

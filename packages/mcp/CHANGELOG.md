@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.2
+
+- Pin @comforge/cli 0.16.2: lifecycle commands in an isolated checkout name the primary, artifacts pull names --dir, complete --template shows the evidence shape.
+
 ## 0.11.1
 
 - Peer @comforge/artifacts 0.2.0, which links and previews published artifacts and gives providers link().

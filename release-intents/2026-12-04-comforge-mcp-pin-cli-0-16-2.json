@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pin @comforge/cli 0.16.2: lifecycle commands in an isolated checkout name the primary, artifacts pull names --dir, complete --template shows the evidence shape.",
+  "breaking": null,
+  "covers": ["be16ffbc8d30a4196182bc0d052b947e8d072507"]
+}

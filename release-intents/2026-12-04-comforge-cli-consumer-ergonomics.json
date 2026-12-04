@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "A lifecycle command run in an isolated checkout names the primary checkout to run it from; artifacts pull refuses a non-id argument and names --dir; complete --template shows the evidence entry shape.",
+  "breaking": null,
+  "covers": ["9e7e0e15b216c821623bf49fb5fbcb7105916870"]
+}
