@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "Pins @comforge/cli 0.18.0.",
+  "breaking": null,
+  "covers": ["32519c4435d99f206c8c4f10e0b97c700b8fcf0c"]
+}
