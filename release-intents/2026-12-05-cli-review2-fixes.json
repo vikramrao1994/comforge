@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "OpenCode: every GitHub reading of an MCP tool name is judged, so no configured name hides a GitHub server; the plugin registers its hook before anything can fail. Resume brief: only an unreachable GitHub falls back to the kept specification; the copy is private and never written through a symlink.",
+  "breaking": null,
+  "covers": []
+}

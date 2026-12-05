@@ -77,76 +77,60 @@ export function openCodeIdentities(servers: HookOptions["servers"]): HookOptions
   return { github, other };
 }
 
-type Reading = "github" | "other" | "comforge";
-
 /**
- * Which server an OpenCode MCP tool name (`<server>_<tool>`) belongs to. A server name may hold
- * `_`, so every `_` is a candidate boundary, resolved deterministically:
+ * How an OpenCode MCP tool name (`<server>_<tool>`) is judged. A server name may hold `_`, so
+ * every `_` is a candidate boundary. The candidates are the prefixes that can be a server: with
+ * the configured server names (the plugin reads them from OpenCode), only those; without them,
+ * every prefix. Then:
  *
- * 1. With the configured server names (the plugin reads them from OpenCode), the longest one
- *    whose OpenCode form prefixes the tool name is the server. Configured names that collide in
- *    OpenCode's form resolve to the governed reading when any of them is GitHub's.
- * 2. Without them: the longest declared (or Comforge's own) name, unless a GitHub-by-name
- *    prefix is longer, in which case the governed reading wins: a shorter pass-through name
- *    never hides a longer GitHub one, and a longer declared name is not overridden by a shorter
- *    name that merely looks like GitHub's.
- * 3. Otherwise the server is unidentified (only a pull request write is then denied).
+ * - `github`: every candidate that reads as GitHub's (declared with `githubServers`, or GitHub's
+ *   by name), each with the tool name that remains. The call is judged under every such reading
+ *   and the most severe answer wins, so no other name, longer or shorter, can hide a GitHub
+ *   server. Without configured names, only the shortest GitHub-by-name prefix counts (longer
+ *   ones also contain it), and not when it lies inside a longer declared other server (`gh` in
+ *   `gh_docs`): the owner's declaration names the server.
+ * - otherwise `pass` when a candidate is a declared other server or Comforge's own;
+ * - otherwise neither: an unidentified server (only a pull request write is then denied).
  */
 export function resolveOpenCodeServer(
   tool: string,
   ids: HookOptions["servers"],
   configured?: readonly string[],
-): { server: string; rest: string; reading: Reading | null } {
-  const readingOf = (name: string): Reading | null => {
-    const n = name.toLowerCase();
-    if (ids.github.includes(n)) return "github";
-    if (ids.other.includes(n)) return "other";
-    if (isGithubServer(n, ids)) return "github";
-    if (n === "comforge") return "comforge";
-    return null;
-  };
+): { github: { server: string; rest: string }[]; pass: boolean } {
   const lower = tool.toLowerCase();
-  if (configured && configured.length > 0) {
-    const byForm = new Map<string, string[]>();
-    for (const c of configured) {
-      const form = asOpenCodeName(c);
-      byForm.set(form, [...(byForm.get(form) ?? []), c]);
-    }
-    const match = [...byForm.keys()]
-      .filter((f) => lower.startsWith(`${f}_`))
-      .sort((a, b) => b.length - a.length)[0];
-    if (match !== undefined) {
-      const names = byForm.get(match) as string[];
-      const readings = names.map((n) => readingOf(n) ?? readingOf(match));
-      const reading = readings.includes("github")
-        ? "github"
-        : readings.every((r) => r === readings[0])
-          ? (readings[0] ?? null)
-          : null;
-      return { server: tool.slice(0, match.length), rest: tool.slice(match.length + 1), reading };
-    }
-  }
-  // D: the longest exact identity (declared, or Comforge's own). G: the shortest prefix that is
-  // GitHub's by name (every longer prefix also contains it). D wins when it is at least as long
-  // as G; otherwise the governed reading does.
-  const exact = (n: string): Reading | null => {
-    const l = n.toLowerCase();
-    if (ids.github.includes(l)) return "github";
-    if (ids.other.includes(l)) return "other";
-    return l === "comforge" ? "comforge" : null;
+  const prefixes: number[] = [];
+  for (let i = tool.indexOf("_"); i > 0; i = tool.indexOf("_", i + 1)) prefixes.push(i);
+  const forms = new Set((configured ?? []).map(asOpenCodeName));
+  const configuredHere = prefixes.filter((i) => forms.has(lower.slice(0, i)));
+  // Configured names narrow the candidates only when the tool belongs to one of them.
+  const known = configuredHere.length > 0;
+  const candidates = known ? configuredHere : prefixes;
+  const declaredOther = (n: string) => ids.other.includes(n);
+  const byName = (i: number) => {
+    const n = lower.slice(0, i);
+    return !declaredOther(n) && isGithubServer(n);
   };
-  let d: { at: number; reading: Reading } | null = null;
-  let g: number | null = null;
-  for (let i = tool.indexOf("_"); i > 0; i = tool.indexOf("_", i + 1)) {
-    const prefix = tool.slice(0, i);
-    const reading = exact(prefix);
-    if (reading) d = { at: i, reading };
-    if (g === null && isGithubServer(prefix.toLowerCase())) g = i;
-  }
-  if (d && (g === null || d.at >= g))
-    return { server: tool.slice(0, d.at), rest: tool.slice(d.at + 1), reading: d.reading };
-  if (g !== null) return { server: tool.slice(0, g), rest: tool.slice(g + 1), reading: "github" };
-  return { server: "", rest: tool, reading: null };
+  // Declared GitHub servers always count. Configured: every configured server that is GitHub's
+  // by name. Otherwise only the shortest GitHub-by-name prefix (every longer one also contains
+  // it, and its tool words would be read as a server name), unless a longer declared other
+  // server holds it.
+  const shortest = prefixes.find(byName);
+  const github = candidates.filter((i) => {
+    const n = lower.slice(0, i);
+    if (ids.github.includes(n)) return true;
+    if (known) return byName(i);
+    return i === shortest && !prefixes.some((j) => j > i && declaredOther(lower.slice(0, j)));
+  });
+  if (github.length > 0)
+    return {
+      github: github.map((i) => ({ server: lower.slice(0, i), rest: tool.slice(i + 1) })),
+      pass: false,
+    };
+  const pass = candidates.some((i) => {
+    const n = lower.slice(0, i);
+    return declaredOther(n) || n === "comforge";
+  });
+  return { github: [], pass };
 }
 
 /** The policy calls one OpenCode tool event holds; null when the event cannot be checked. */
@@ -190,19 +174,17 @@ export function openCodeCalls(
   }
   if (PASSING_TOOLS.has(tool)) return null;
   const r = resolveOpenCodeServer(tool, options.servers, configured);
-  if (r.reading === "other" || r.reading === "comforge") return null;
-  if (r.reading === "github") {
-    // Judged as GitHub whatever the name: the policy sees it as a declared GitHub server.
-    const servers = {
-      ...options.servers,
-      github: [...options.servers.github, r.server.toLowerCase()],
-    };
+  if (r.github.length > 0)
+    // Judged as GitHub under every reading; the policy sees each server as a declared GitHub one.
     return {
       tool,
-      calls: [{ kind: "mcp", server: r.server.toLowerCase(), tool: r.rest }],
-      servers,
+      calls: r.github.map((g) => ({ kind: "mcp" as const, server: g.server, tool: g.rest })),
+      servers: {
+        ...options.servers,
+        github: [...options.servers.github, ...r.github.map((g) => g.server)],
+      },
     };
-  }
+  if (r.pass) return null;
   return { tool, calls: [{ kind: "mcp", server: "", tool }] };
 }
 

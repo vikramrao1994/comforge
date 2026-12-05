@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { stripJsonc } from "../src/agentAssets.ts";
 import { joinArgv, readCodexEvent, runCodexHook } from "../src/hooks/codex.ts";
 import { hooksStatus, OPENCODE_PLUGIN, openCodePluginSource } from "../src/hooks/install.ts";
@@ -699,62 +707,94 @@ describe("adversarial review regressions (installers)", () => {
   });
 });
 
-// M4: an OpenCode MCP tool name resolves to one server deterministically, and a shorter
-// pass-through name never hides a governed GitHub identity.
+// M4: an OpenCode MCP tool name resolves deterministically, and no other name, shorter or
+// longer, hides a governed GitHub identity.
 describe("OpenCode MCP identity resolution", () => {
   const ids = (github: string[] = [], other: string[] = []) =>
     openCodeIdentities({ github, other });
   const resolve = (tool: string, i = ids(), configured?: string[]) =>
     resolveOpenCodeServer(tool, i, configured);
+  const servers = (r: ReturnType<typeof resolveOpenCodeServer>) => r.github.map((g) => g.server);
 
-  test("without configured names: longest exact identity, unless a GitHub name is longer", () => {
+  test("without configured names: the shortest GitHub name, declared names, no tool words", () => {
     expect(resolve("github_create_pull_request")).toEqual({
-      server: "github",
-      rest: "create_pull_request",
-      reading: "github",
+      github: [{ server: "github", rest: "create_pull_request" }],
+      pass: false,
     });
-    // A shorter declared pass-through name does not hide a longer GitHub one.
-    expect(resolve("acme_github_create_pull_request", ids([], ["acme"])).reading).toBe("github");
-    expect(resolve("comforge_github_merge_pull_request").reading).toBe("github");
-    // A longer declared name is not overridden by a shorter name that merely looks like GitHub's.
-    expect(resolve("gh_docs_create_pull_request", ids([], ["gh_docs"]))).toMatchObject({
-      server: "gh_docs",
-      reading: "other",
+    expect(servers(resolve("acme_github_create_pull_request", ids([], ["acme"])))).toEqual([
+      "acme_github",
+    ]);
+    expect(servers(resolve("comforge_github_merge_pull_request"))).toEqual(["comforge_github"]);
+    expect(resolve("gh_docs_create_pull_request", ids([], ["gh_docs"]))).toEqual({
+      github: [],
+      pass: true,
     });
-    expect(resolve("hub_create_issue", ids(["hub"]))).toMatchObject({
-      server: "hub",
-      reading: "github",
-    });
-    expect(resolve("comforge_comforge_publish")).toMatchObject({
-      server: "comforge",
-      reading: "comforge",
-    });
-    expect(resolve("tracker_create_pull_request")).toEqual({
-      server: "",
-      rest: "tracker_create_pull_request",
-      reading: null,
-    });
+    expect(servers(resolve("hub_create_issue", ids(["hub"])))).toEqual(["hub"]);
+    expect(resolve("comforge_comforge_publish")).toEqual({ github: [], pass: true });
+    expect(resolve("tracker_create_pull_request")).toEqual({ github: [], pass: false });
   });
 
-  test("with configured names: the longest configured server whose OpenCode form prefixes the tool", () => {
-    expect(resolve("my_gh_create_issue", ids(["my.gh"]), ["my.gh", "my"])).toMatchObject({
-      server: "my_gh",
-      rest: "create_issue",
-      reading: "github",
+  test("with configured names: only configured servers are candidates", () => {
+    expect(servers(resolve("my_gh_create_issue", ids(["my.gh"]), ["my.gh", "my"]))).toEqual([
+      "my_gh",
+    ]);
+    expect(resolve("docs_v2_search", ids([], ["docs"]), ["docs", "docs_v2"])).toEqual({
+      github: [],
+      pass: true,
     });
-    expect(resolve("docs_v2_search", ids([], ["docs"]), ["docs", "docs_v2"])).toMatchObject({
-      server: "docs_v2",
-      reading: null,
+    expect(resolve("notes_github_sync", ids([], ["notes"]), ["notes"])).toEqual({
+      github: [],
+      pass: true,
     });
-    // Two configured servers that collide in OpenCode's form resolve to the governed reading.
-    expect(resolve("a_b_create_issue", ids(), ["a.b", "a_b-github".slice(0, 3)]).reading).toBe(
-      null,
-    );
-    expect(resolve("x_github_list", ids([], ["x.github"]), ["x.github", "x_github"]).reading).toBe(
-      "github",
-    );
-    // Case and punctuation follow OpenCode's naming.
-    expect(resolve("My_GH_merge_pr", ids(["my.gh"]), ["My.GH"]).reading).toBe("github");
+    expect(servers(resolve("My_GH_merge_pr", ids(["my.gh"]), ["My.GH"]))).toEqual(["my_gh"]);
+  });
+
+  // Second adversarial review, F1: a longer configured server named after a declared GitHub
+  // server's tools hid it; every GitHub reading is now judged.
+  test("a longer configured name never hides a declared or by-name GitHub server", () => {
+    expect(servers(resolve("mygit_push_files", ids(["mygit"]), ["mygit", "mygit_push"]))).toEqual([
+      "mygit",
+    ]);
+    expect(
+      servers(
+        resolve("github_mark_all_notifications_read", ids(), [
+          "github",
+          "github_mark_all_notifications",
+        ]),
+      ),
+    ).toEqual(["github", "github_mark_all_notifications"]);
+    const hook = createOpenCodeHook({ mode: "enforce", githubServers: ["mygit"] }, "/tmp");
+    for (const t of [
+      "push_files",
+      "create_or_update_file",
+      "create_branch",
+      "add_issue_comment",
+      "delete_file",
+    ])
+      expect(() =>
+        hook({ tool: `mygit_${t}`, input: {} }, [
+          "mygit",
+          "mygit_push",
+          "mygit_create",
+          "mygit_add",
+          "mygit_delete",
+        ]),
+      ).toThrow(ComforgeToolDenied);
+    expect(() =>
+      createOpenCodeHook({ mode: "enforce" }, "/tmp")(
+        { tool: "github_mark_all_notifications_read", input: {} },
+        ["github", "github_mark_all_notifications"],
+      ),
+    ).toThrow(ComforgeToolDenied);
+    // Reads on a GitHub server still pass, with or without configured names.
+    expect(() =>
+      createOpenCodeHook({ mode: "enforce" }, "/tmp")({ tool: "github_get_issue", input: {} }),
+    ).not.toThrow();
+    expect(() =>
+      createOpenCodeHook({ mode: "enforce" }, "/tmp")({ tool: "github_get_issue", input: {} }, [
+        "github",
+      ]),
+    ).not.toThrow();
   });
 
   test("declarations that collide in OpenCode's form are refused at load", () => {
@@ -777,5 +817,43 @@ describe("OpenCode MCP identity resolution", () => {
     expect(() => hook({ tool: "x_create_pull_request", input: {} }, ["x"])).toThrow(
       /mcp-unidentified-write/,
     );
+  });
+});
+
+// Second adversarial review, F2: a context whose MCP listing throws synchronously must not make
+// OpenCode skip the plugin; the hook registers first and still decides.
+describe("the generated OpenCode plugin", () => {
+  test("survives an MCP listing that throws and still blocks when fail-closed", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-plugin-"));
+    const adapter = pathToFileURL(
+      path.resolve(import.meta.dir, "..", "src", "hooks", "opencode.ts"),
+    ).href;
+    const source = openCodePluginSource("enforce", true)
+      .replace('import { Plugin } from "@opencode/plugin"', "const Plugin = { define: (x) => x }")
+      .replace('import("@comforge/cli/hooks/opencode")', `import(${JSON.stringify(adapter)})`);
+    writeFileSync(path.join(dir, "plugin.ts"), source);
+    const plugin = (await import(path.join(dir, "plugin.ts"))).default;
+    for (const mcp of [
+      {
+        list: () => {
+          throw new Error("listing failed");
+        },
+      },
+      Object.defineProperty({}, "list", {
+        get: () => {
+          throw new Error("getter");
+        },
+      }),
+      undefined,
+    ]) {
+      const hooks: ((event: unknown) => void)[] = [];
+      await plugin.setup({
+        mcp,
+        tool: { hook: (_: string, fn: (e: unknown) => void) => hooks.push(fn) },
+      });
+      expect(hooks).toHaveLength(1);
+      expect(() => hooks[0]?.({ tool: "github_merge_pull_request", input: {} })).toThrow();
+      expect(() => hooks[0]?.({ tool: "shell", input: { command: "git status" } })).not.toThrow();
+    }
   });
 });

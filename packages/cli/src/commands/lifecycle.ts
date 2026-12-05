@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -306,17 +307,36 @@ const keptSpecificationFile = (ctx: CommandContext, digest: string) =>
 
 function keepSpecification(
   ctx: CommandContext,
+  trusted: ComforgeConfig,
   digest: string,
   copy: { ticketId: string; title: string; body: string },
 ): void {
   try {
     const file = keptSpecificationFile(ctx, digest);
-    mkdirSync(path.dirname(file), { recursive: true });
-    if (!existsSync(file)) writeFileSync(file, `${JSON.stringify(copy)}\n`, { mode: 0o644 });
+    const dir = path.dirname(file);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // Never through a symlink: the copy stays inside the repository's Git directory.
+    if (lstatSync(dir).isSymbolicLink()) return;
+    if (existsSync(file) || isSymlink(file)) {
+      if (isSymlink(file)) return;
+      // A copy that verifies stays; one that does not is replaced by the verified text.
+      if (keptSpecification(ctx, trusted, digest) !== null) return;
+    }
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(copy)}\n`, { flag: "wx", mode: 0o600 });
+    renameSync(tmp, file);
   } catch {
     // A copy that cannot be kept only means a later brief needs GitHub to show the text.
   }
 }
+
+const isSymlink = (p: string) => {
+  try {
+    return lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
 
 function keptSpecification(
   ctx: CommandContext,
@@ -326,7 +346,9 @@ function keptSpecification(
   const protocol = specificationProtocol(trusted);
   if (!protocol) return null;
   try {
-    const copy = JSON.parse(readFileSync(keptSpecificationFile(ctx, digest), "utf8")) as {
+    const file = keptSpecificationFile(ctx, digest);
+    if (isSymlink(file)) return null;
+    const copy = JSON.parse(readFileSync(file, "utf8")) as {
       ticketId: string;
       title: string;
       body: string;
@@ -343,6 +365,7 @@ async function verifiedSpecification(
   ticket: string,
   options: { issue?: number; expectDigest?: string },
   parent: InitiativeRecord | null,
+  keep = true,
 ): Promise<{ issueNumber: number; digest: string } | null> {
   const protocol = specificationProtocol(trusted);
   if (options.issue === undefined) {
@@ -390,8 +413,8 @@ async function verifiedSpecification(
       parent.specification.digest !== verification.digest)
   )
     fail("conflict", `${ticket} started from another specification; a phase keeps it`);
-  if (read.specification !== null)
-    keepSpecification(ctx, verification.digest, {
+  if (keep && read.specification !== null)
+    keepSpecification(ctx, trusted, verification.digest, {
       ticketId: ticket,
       title: read.issue.title.text,
       body: read.specification,
@@ -482,7 +505,15 @@ export async function adopt(
   const users = (await ctx.state.list()).filter((r) => r.branch === pull.head.ref && !r.cleanedAt);
   if (users.length > 0)
     fail("conflict", `${pull.head.ref} is already governed by ${users[0]?.operationId}`);
-  const specification = await verifiedSpecification(ctx, trusted, initiative.ticket, options, null);
+  // A dry run writes nothing, not even the kept copy of the specification.
+  const specification = await verifiedSpecification(
+    ctx,
+    trusted,
+    initiative.ticket,
+    options,
+    null,
+    (options as { execute?: boolean }).execute === true,
+  );
   // The remote branch is where GitHub says, and the adopted work forks from the trusted base.
   const remoteSha =
     git(rt, repo.root, ["ls-remote", remote, `refs/heads/${pull.head.ref}`]).split(/\s/)[0] ?? "";
@@ -910,20 +941,35 @@ export async function brief(
       );
       const v = read.verification;
       const body = read.specification;
-      if (!v || !v.digestMatches || v.digest !== record.specification.digest || body === null)
+      if (read.issue.state !== "open")
+        blockers.push({
+          code: "stale",
+          message: `#${record.specification.issueNumber} is ${read.issue.state}; its text is withheld`,
+        });
+      else if (!v || !v.digestMatches || v.digest !== record.specification.digest || body === null)
         blockers.push({
           code: "stale",
           message: `#${record.specification.issueNumber} no longer matches the specification digest this initiative started from; its text is withheld`,
         });
       else specificationText = fromText(body, "github");
     } catch (error) {
-      // GitHub out of reach (a sandbox without network): the copy verified at start, checked
-      // against its digest, labelled as not re-checked now.
-      const kept = keptSpecification(ctx, trusted, record.specification.digest);
+      // Only GitHub out of reach (no network, a sandbox, rate limits, a server error) falls back
+      // to the copy verified at start; an answer from GitHub (too large, not found, forbidden,
+      // not an issue) is a blocker, never hidden behind the copy.
+      const code = (error as { code?: unknown })?.code;
+      const status = (error as { detail?: { status?: unknown } })?.detail?.status;
+      const unreachable =
+        typeof code !== "string" ||
+        code === "network" ||
+        code === "rate-limited" ||
+        (code === "http-error" && (typeof status !== "number" || status >= 500));
+      const kept = unreachable
+        ? keptSpecification(ctx, trusted, record.specification.digest)
+        : null;
       if (kept !== null) specificationText = fromText(kept, "kept-copy");
       else
         blockers.push({
-          code: "unavailable",
+          code: unreachable ? "unavailable" : code === "not-found" ? "not-found" : "stale",
           message: `the specification could not be read: ${String((error as Error)?.message ?? error).slice(0, 160)}`,
         });
     }
@@ -980,6 +1026,7 @@ export async function brief(
       : null,
     progress: {
       reported,
+      trust: "untrusted",
       requirements: "unknown: compare the specification with the code and tests",
     },
     ...(record.adoption ? { adoption: summarizeAdoption(record) } : {}),

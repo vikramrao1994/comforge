@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
-import { createWorld, type World } from "./harness.ts";
+import { baseConfig, createWorld, type World } from "./harness.ts";
 
 // `context --initiative`: one read of an initiative's resume essentials. It reports; the
 // lifecycle commands still run every check themselves.
@@ -138,6 +147,7 @@ describe("the resume brief: specification and progress", () => {
     expect(compact.specification.text).toBeUndefined();
     expect(compact.progress).toEqual({
       reported: [expect.stringContaining("feat: criteria 1-3 done")],
+      trust: "untrusted",
       requirements: expect.stringContaining("unknown"),
     });
     const full = await brief(world, "--expand", "specification");
@@ -229,4 +239,83 @@ describe("the resume brief without GitHub", () => {
     expect(full.specification.text).toBeUndefined();
     expect(full.blockers.map((b: { code: string }) => b.code)).toContain("unavailable");
   });
+});
+
+// Second adversarial review of the resume path; each case failed before its fix.
+describe("the resume brief: review regressions", () => {
+  test("an answer from GitHub is a blocker, never hidden behind the kept copy (F3, F4)", async () => {
+    world = createWorld();
+    const { issue } = await started(world);
+    const stored = world.gh.issues.get(issue) as { body: string; state: string };
+    // Not found: a blocker, no kept copy.
+    world.gh.readOverrides.push((p: string) =>
+      p.endsWith(`/issues/${issue}`) ? new Response("{}", { status: 404 }) : undefined,
+    );
+    let b = await brief(world, "--expand", "specification");
+    expect(b.specification.text).toBeUndefined();
+    expect(b.blockers.map((x: { code: string }) => x.code)).toContain("not-found");
+    world.gh.readOverrides.pop();
+    // Edited and padded past the read limit: stale, not the copy.
+    stored.body = `${stored.body.replace(`Build ${TICKET}.`, `Build ${TICKET} differently.`)}${"x".repeat(70_000)}`;
+    b = await brief(world, "--expand", "specification");
+    expect(b.specification.text).toBeUndefined();
+    expect(b.blockers.map((x: { code: string }) => x.code)).toContain("stale");
+    // Closed: stale.
+    world.dispose();
+    world = createWorld();
+    const second = await started(world);
+    (world.gh.issues.get(second.issue) as { state: string }).state = "closed";
+    b = await brief(world, "--expand", "specification");
+    expect(b.specification.text).toBeUndefined();
+    expect(b.blockers.map((x: { code: string }) => x.code)).toContain("stale");
+    expect(b.progress.trust).toBe("untrusted");
+  });
+
+  test("the kept copy is private and never written through a symlink (F6)", async () => {
+    world = createWorld();
+    await started(world);
+    const dir = path.join(world.primary, ".git", "comforge", "specifications");
+    const name = readdirSync(dir)[0] as string;
+    expect(statSync(path.join(dir, name)).mode & 0o777).toBe(0o600);
+    world.dispose();
+    // The same specification has the same digest, so the copy's name is known in advance.
+    world = createWorld();
+    const outside = path.join(world.root, "outside.json");
+    const planted = path.join(world.primary, ".git", "comforge", "specifications");
+    mkdirSync(planted, { recursive: true });
+    symlinkSync(outside, path.join(planted, name));
+    await started(world);
+    expect(existsSync(outside)).toBe(false);
+  });
+});
+
+test("an adopt dry run writes nothing, not even the kept specification (F5)", async () => {
+  world = createWorld({
+    config: baseConfig({
+      security: {
+        capabilities: ["pulls:create", "pulls:update", "issues:comment"],
+        credentials: { source: "env", variable: "ACME_TOKEN" },
+        authorization: { mode: "operator" },
+      },
+    }),
+  });
+  const w = world;
+  w.sh(w.primary, "git", "checkout", "--quiet", "-b", "feat/widget");
+  const head = w.commitFile(w.primary, "widget.txt", "w\n", "feat: widget");
+  w.sh(w.primary, "git", "push", "--quiet", "origin", "feat/widget");
+  w.sh(w.primary, "git", "checkout", "--quiet", "main");
+  const pull = w.gh.seedPull("feat/widget", head, { title: "Widget", body: "b" });
+  const issue = w.specIssue(TICKET);
+  const r = await w.cli([
+    "adopt",
+    TICKET,
+    "--issue",
+    String(issue),
+    "--pr",
+    String(pull.number),
+    "--expect-head",
+    head,
+  ]);
+  expect(r.json.executed).not.toBe(true);
+  expect(existsSync(path.join(w.primary, ".git", "comforge", "specifications"))).toBe(false);
 });

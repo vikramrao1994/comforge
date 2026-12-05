@@ -387,28 +387,31 @@ export default Plugin.define({
     let check = null
     let unavailable = null
     // The configured MCP server names, so a tool name resolves to its real server. Refreshed in
-    // the background (the handler stays synchronous); until the first list, the adapter resolves
-    // by the longest known name.
+    // the background (the handler stays synchronous); until the first list, names resolve by
+    // name alone. Nothing here may throw out of setup or the handler: OpenCode skips a plugin
+    // whose setup fails, which would leave every call unchecked; so the hook registers first.
     let configured
     let listing = false
     const refresh = () => {
-      if (listing || !ctx.mcp?.list) return
+      if (listing) return
       listing = true
-      Promise.resolve(ctx.mcp.list())
+      new Promise((resolve) => resolve(ctx.mcp.list()))
         .then((out) => {
-          const list = Array.isArray(out) ? out : (out?.servers ?? out?.data ?? [])
-          configured = list.map((s) => (typeof s === "string" ? s : s?.name)).filter((n) => typeof n === "string")
+          const list = Array.isArray(out) ? out : (out?.servers ?? out?.data)
+          configured = Array.isArray(list)
+            ? list.map((s) => (typeof s === "string" ? s : s?.name)).filter((n) => typeof n === "string")
+            : undefined
         })
         .catch(() => {})
         .finally(() => { listing = false })
     }
-    refresh()
     ctx.tool.hook("execute.before", (event) => {
-      refresh()
+      try { refresh() } catch {}
       if (check) return check(event, configured)
       if (options.failClosed && !UNCHECKED.has(event.tool))
         throw new Error(\`Comforge tool-call policy is unavailable (\${unavailable ?? "not loaded"}); blocked because the plugin is fail-closed.\`)
     })
+    try { refresh() } catch {}
     try {
       const adapter = await import(${JSON.stringify(ADAPTER_MODULE)})
       check = adapter.createOpenCodeHook(options, projectDir)

@@ -732,7 +732,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createOpenCodeHook` | function | Builds the `execute.before` handler. |
 | `openCodeCalls` | function | The policy calls one OpenCode tool event holds; null when the event cannot be checked. |
 | `openCodeIdentities` | function | Declared server names in OpenCode's form. |
-| `resolveOpenCodeServer` | function | Which server an OpenCode MCP tool name (`<server>_<tool>`) belongs to. |
+| `resolveOpenCodeServer` | function | How an OpenCode MCP tool name (`<server>_<tool>`) is judged. |
 
 ## `@comforge/mcp` 0.11.4
 
