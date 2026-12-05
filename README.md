@@ -90,6 +90,11 @@ rules work the same way: which code may import which, written as data and checke
 These are checks, not a sandbox. A local hook can be skipped, so enforce them on a CI runner the
 agent does not control. [Guide and threat model](docs/guides/secure-agent-changes.md)
 
+Before a change exists, `comforge agent install --client claude-code --hooks` adds an opt-in
+Claude Code hook that denies a direct `git push`, a GitHub write or a package publish before it
+runs, and names the Comforge command to use instead. It complements the native permissions and
+never grants anything ([tool-call enforcement](docs/concepts/tool-call-enforcement.md)).
+
 **They hand each other files, not descriptions of files.** A planning assistant attaches the
 specification and mockups to an issue; the coding agent pulls them, checked byte for byte
 against a manifest; its screenshots go back to the pull request bound to the commit they show;

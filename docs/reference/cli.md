@@ -1,6 +1,6 @@
 # CLI reference — `comforge`
 
-Status: published (`@comforge/cli` 0.16.2). The generated
+Status: published (`@comforge/cli` 0.17.0). The generated
 [command inventory](inventory/cli-commands.md) is the authoritative list of commands and of the
 flags the parser accepts; this page explains them. `comforge capabilities --json` prints the
 same at runtime, and `comforge <command> --help` prints one command's usage.
@@ -32,9 +32,9 @@ work happens in the initiative's checkout.
 | `context [--task TEXT]` · `context check` | the one routing category a task matches (files, guidance, validation), and its `intent`: the task class, where to start, when that entry point is the wrong tool, and what to verify. Without a manifest a task still gets its intent. `check` validates the manifest, including its optional `intents` section | nothing |
 | `context --initiative ID [--expand LIST] [--known DIGEST]` | one initiative's resume brief in one read: stage, checkout head, whether validation, publication and completion are of that head, every blocker, the commit trailer and completion literals, and the next step. `--expand` adds `validation`, `delivery` or `provisioning` in full; `--known` returns only `{unchanged, digest}` while the brief's digest is the same. It reports only: `verify` and `deliver` check again | nothing |
 | `agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write] [--force]` | the agent integration for a client: four task-shaped skills under `.claude/skills/` (history, handover, task routing, delivery), and with `--mcp` a `comforge` server entry in `.mcp.json` (read-only profile, compact discovery, the given `--toolset`, `--offline`). A dry run until `--write`; a file that differs is replaced only with `--force`; another server entry is never touched | repository files, only with `--write` |
-| `agent install --client claude-code --hooks [--mode off\|observe\|enforce] [--fail-closed] [--scope project\|local] [--write] [--force]` | (unreleased) also a Claude Code `PreToolUse` hook entry in `.claude/settings.json` (`--scope local`: `settings.local.json`) that runs the project's own pinned `comforge-hook`. `--mode` defaults to `observe` (decisions logged, nothing denied); `enforce` denies direct pushes, GitHub writes, package publication and edits of its own settings before they run; `--fail-closed` (enforce only) also blocks calls the hook could not check and sets `onFailure: "block"`. Refused on a malformed settings file; another hook or key is never touched; changing Comforge's own entry needs `--force` | repository files, only with `--write` |
-| `agent hooks <status\|check\|uninstall> [--scope project\|local] [--write]` | (unreleased) `status`: the installed entries, their mode, the evaluator and the local decision counts; `check`: runs the installed evaluator on fixed probe events and exits 1 when an answer does not match its mode; `uninstall`: removes only Comforge's entry (a plan until `--write`) | settings file, only `uninstall --write` |
-| `agent hooks evaluate [--client claude-code] --mode MODE [--fail-closed] [--event FILE]` | (unreleased) the decision the hook would give for one Claude Code event (`--event FILE`, or stdin). A diagnostic: the installed hook runs `comforge-hook`, not this | none |
+| `agent install --client claude-code --hooks [--mode off\|observe\|enforce] [--fail-closed] [--scope project\|local] [--write] [--force]` | (cli 0.17.0+) also a Claude Code `PreToolUse` hook entry in `.claude/settings.json` (`--scope local`: `settings.local.json`) that runs the project's own pinned `comforge-hook`. `--mode` defaults to `observe` (decisions logged, nothing denied); `enforce` denies direct pushes, GitHub writes, package publication and edits of its own settings before they run; `--fail-closed` (enforce only) also blocks calls the hook could not check and sets `onFailure: "block"`. Refused on a malformed settings file; another hook or key is never touched; changing Comforge's own entry needs `--force` | repository files, only with `--write` |
+| `agent hooks <status\|check\|uninstall> [--scope project\|local] [--write]` | (cli 0.17.0+) `status`: the installed entries, their mode, the evaluator and the local decision counts; `check`: runs the installed evaluator on fixed probe events and exits 1 when an answer does not match its mode; `uninstall`: removes only Comforge's entry (a plan until `--write`) | settings file, only `uninstall --write` |
+| `agent hooks evaluate [--client claude-code] --mode MODE [--fail-closed] [--event FILE]` | (cli 0.17.0+) the decision the hook would give for one Claude Code event (`--event FILE`, or stdin). A diagnostic: the installed hook runs `comforge-hook`, not this | none |
 | `knowledge get --known DIGEST` | `knowledge get` returns a `digest` of its answer without the freshness; with `--known`, an identical answer returns only `{unchanged, digest, freshness}` with the current freshness. The document is read in full first; a different document, options or digest returns the full answer | nothing |
 | `schema <config\|capabilities>` | a versioned JSON Schema | nothing |
 
@@ -154,7 +154,7 @@ and videos through the GitHub CLI, issue artifacts for Markdown and HTML), a dra
 any other file, each with a verified `comforge-artifact/v1` manifest in one idempotent comment.
 Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` in the trusted
 `security.capabilities` and operator-mode authorization; reads need only read access. See
-[artifact exchange](../concepts/artifact-exchange.md). Status: published in `@comforge/cli` 0.16.2 with `@comforge/artifacts` 0.2.0.
+[artifact exchange](../concepts/artifact-exchange.md). Status: published in `@comforge/cli` 0.17.0 with `@comforge/artifacts` 0.2.0.
 
 | Command and flags | Does | Writes |
 |---|---|---|
