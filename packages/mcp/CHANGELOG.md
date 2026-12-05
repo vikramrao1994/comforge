@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+
+- Depends on @comforge/cli 0.17.0 (agent install --hooks: the opt-in Claude Code tool-call hook); one CLI version per consumer install.
+
 ## 0.11.2
 
 - Pin @comforge/cli 0.16.2: lifecycle commands in an isolated checkout name the primary, artifacts pull names --dir, complete --template shows the evidence shape.
