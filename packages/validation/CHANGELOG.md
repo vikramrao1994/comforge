@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- agent-permissions and mcp-servers read Codex (.codex/config.toml with a strict TOML reader, .codex/hooks.json) and OpenCode (opencode.json(c), plugin files) by default; new code hook-changed reports a guard's onFailure or timeout change.
+
 ## 0.3.0
 
 - A security engine (runSecurity): agent permissions, MCP endpoints, workflow checks, package scripts, secrets and protected paths, judged by the trusted base's policy and baseline; optional gitleaks, zizmor and osv-scanner adapters and SARIF import. Adds the yaml dependency.
