@@ -311,6 +311,8 @@ function keepSpecification(
   digest: string,
   copy: { ticketId: string; title: string; body: string },
 ): void {
+  // An embedder that keeps state in its own store gets nothing under .git/comforge.
+  if (ctx.embeddedState) return;
   try {
     const file = keptSpecificationFile(ctx, digest);
     const dir = path.dirname(file);
@@ -344,7 +346,7 @@ function keptSpecification(
   digest: string,
 ): string | null {
   const protocol = specificationProtocol(trusted);
-  if (!protocol) return null;
+  if (!protocol || ctx.embeddedState) return null;
   try {
     const file = keptSpecificationFile(ctx, digest);
     if (isSymlink(file)) return null;
