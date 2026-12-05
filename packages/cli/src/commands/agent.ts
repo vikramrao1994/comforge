@@ -55,9 +55,9 @@ export const COMMANDS = [
   {
     name: "agent",
     usage:
-      "agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--fail-closed] [--scope project|local]] [--write] [--force] | agent hooks <status|check|uninstall> [--scope project|local] [--write] | agent hooks evaluate [--client claude-code] --mode MODE [--fail-closed] [--event FILE]",
+      "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
     summary:
-      "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in Claude Code PreToolUse hook that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event.",
+      "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event.",
     writes: "repository files, only with --write",
     dryRunByDefault: true,
   },

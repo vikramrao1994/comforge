@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "agent-permissions and mcp-servers read Codex (.codex/config.toml with a strict TOML reader, .codex/hooks.json) and OpenCode (opencode.json(c), plugin files) by default; new code hook-changed reports a guard's onFailure or timeout change.",
+  "breaking": null,
+  "covers": []
+}

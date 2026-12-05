@@ -34,7 +34,7 @@ import {
 import { configJsonSchema } from "./config.ts";
 import { openContext } from "./context.ts";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.ts";
-import { runClaudeCodeHook } from "./hooks/claudeCode.ts";
+import { evaluateHookEvent, HOOK_CLIENTS, type HookClient } from "./hooks/clients.ts";
 import {
   applyHookInstall,
   HOOK_SCOPES,
@@ -125,6 +125,8 @@ const VALUE_FLAGS = new Set([
   "--mode",
   "--scope",
   "--event",
+  "--github-servers",
+  "--other-servers",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -163,6 +165,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--fail-closed",
     "--scope",
     "--event",
+    "--github-servers",
+    "--other-servers",
   ],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
@@ -275,6 +279,12 @@ const str = (p: Parsed, name: string): string | undefined => {
   const v = p.flags.get(name);
   return typeof v === "string" ? v : undefined;
 };
+/** A comma-separated value flag as a list. */
+const strs = (p: Parsed, name: string): string[] =>
+  (str(p, name) ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 const grantFile = (p: Parsed, rt: Runtime): string | undefined => {
   const f = str(p, "--grant");
   return f ? path.resolve(rt.cwd, f) : undefined;
@@ -328,18 +338,33 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         const action = p.positional[1];
         if (p.positional.length !== 2 || !HOOK_ACTIONS.includes(action as HookAction))
           fail("usage", `agent hooks <${HOOK_ACTIONS.join("|")}>`);
-        if (action === "status") return { result: hooksStatus(root()) };
+        const hookClient = (): HookClient => {
+          const c = str(p, "--client") ?? "claude-code";
+          if (!(HOOK_CLIENTS as readonly string[]).includes(c))
+            fail("usage", `--client takes ${HOOK_CLIENTS.join(", ")}`);
+          return c as HookClient;
+        };
+        if (action === "status") return { result: hooksStatus(root(), { client: hookClient() }) };
         if (action === "check") {
-          const r = hooksCheck(root(), p.flags.has("--scope") ? { scope: scope() } : {});
+          const r = hooksCheck(root(), {
+            client: hookClient(),
+            ...(p.flags.has("--scope") ? { scope: scope() } : {}),
+          });
           return { result: r, exit: r.ok ? EXIT.ok : EXIT.refused };
         }
         if (action === "uninstall")
           return {
-            result: hooksUninstall(root(), { scope: scope(), write: p.flags.has("--write") }),
+            result: hooksUninstall(root(), {
+              client: hookClient(),
+              scope: scope(),
+              write: p.flags.has("--write"),
+              force: p.flags.has("--force"),
+            }),
           };
         // evaluate: a diagnostic of what the hook would answer for one event; never the hook itself.
         const client = str(p, "--client") ?? "claude-code";
-        if (client !== "claude-code") fail("usage", "--client takes claude-code");
+        if (!(HOOK_CLIENTS as readonly string[]).includes(client))
+          fail("usage", `--client takes ${HOOK_CLIENTS.join(", ")}`);
         const file = str(p, "--event");
         let text: string;
         try {
@@ -348,13 +373,12 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           return fail("usage", file ? `${file} is not readable` : "no event on stdin");
         }
         const m = mode();
-        const r = runClaudeCodeHook(
-          text,
-          { mode: m, failClosed: p.flags.has("--fail-closed") },
-          {
-            CLAUDE_PROJECT_DIR: rt.cwd,
-          },
-        );
+        const hookOptions = {
+          mode: m,
+          failClosed: p.flags.has("--fail-closed"),
+          servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
+        };
+        const r = evaluateHookEvent(client as HookClient, text, hookOptions, rt.cwd);
         return {
           result: {
             schema: "comforge-agent-hooks-evaluate/v1",
@@ -371,7 +395,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (p.positional[0] !== "install" || p.positional.length !== 1)
         fail(
           "usage",
-          "agent install --client claude-code [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local]] [--write] | agent hooks <status|check|evaluate|uninstall>",
+          "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]",
         );
       const client = str(p, "--client");
       if (!(AGENT_CLIENTS as readonly string[]).includes(client ?? ""))
@@ -383,12 +407,14 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       )
         fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
       const hooks = p.flags.has("--hooks");
-      for (const f of ["--mode", "--fail-closed", "--scope"])
+      for (const f of ["--mode", "--fail-closed", "--scope", "--github-servers", "--other-servers"])
         if (!hooks && p.flags.has(f)) fail("usage", `${f} belongs to --hooks`);
       const dir = root();
       // Every refusal happens before anything is written: the hook plan first, then the skills.
       const hookPlan = hooks
         ? planHookInstall(dir, {
+            client: client as HookClient,
+            servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
             scope: scope(),
             mode: mode("observe"),
             failClosed: p.flags.has("--fail-closed"),
@@ -413,7 +439,10 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           next: [
             ...plan.next,
             ...(p.flags.has("--write")
-              ? ["comforge agent hooks check, then review and commit the settings file like code"]
+              ? [
+                  `comforge agent hooks check --client ${client}, then review and commit ${hookPlan.path} like code`,
+                  ...hookPlan.activation,
+                ]
               : []),
           ],
         } as unknown as Record<string, unknown>,

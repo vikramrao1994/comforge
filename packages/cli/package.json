@@ -25,6 +25,7 @@
     "./routing": "./src/routing.ts",
     "./protocols": "./src/protocolProfile.ts",
     "./authority": "./src/authority.ts",
+    "./hooks/opencode": "./src/hooks/opencode.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
