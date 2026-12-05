@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.4
+
+- Depends on @comforge/cli with Codex and OpenCode support, so one install carries one cli version.
+
 ## 0.11.3
 
 - Depends on @comforge/cli 0.17.0 (agent install --hooks: the opt-in Claude Code tool-call hook); one CLI version per consumer install.
