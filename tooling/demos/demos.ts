@@ -546,6 +546,80 @@ export const DEMOS: Demo[] = [
 `,
   },
   {
+    name: "tool-call-hook",
+    title: "Stop accidental pushes before they run",
+    intro:
+      "The opt-in Claude Code hook from the published CLI: installed in observe mode, probed, fed the event Claude Code sends for a direct git push (logged, not denied), then switched to enforce, where the same push is denied with guidance and local work passes through, and finally removed.",
+    setup: "concepts/tool-call-enforcement.md",
+    packages: ["@comforge/cli"],
+    steps: [
+      {
+        run: [
+          configure().replace(/\ncomforge doctor --json\s*$/, ""),
+          // The project's own exact pin, installed: the only evaluator the hook may run.
+          `printf '%s\\n' '{ "name": "widgets", "private": true, "devDependencies": { "@comforge/cli": "0.17.0" } }' > package.json`,
+          'ln -s "$WORK/node_modules" node_modules',
+          "printf 'node_modules\\n' >> .gitignore",
+          `push_event='{"hook_event_name":"PreToolUse","cwd":".","tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}'`,
+          `local_event='{"hook_event_name":"PreToolUse","cwd":".","tool_name":"Bash","tool_input":{"command":"make test && git commit -qam wip"}}'`,
+        ].join("\n"),
+        hidden: true,
+      },
+      { comment: "Install the hook in observe mode first: it decides, logs, and denies nothing" },
+      {
+        run: "comforge agent install --client claude-code --hooks --write --json | jq '{written, hook: {action: .hooks.action, mode: .hooks.mode, path: .hooks.path, command: .hooks.entry.hooks[0].command, evaluator: .hooks.executable.version}}'",
+      },
+      { comment: "Probe the installed evaluator with fixed events; nothing a probe names is run" },
+      {
+        run: "comforge agent hooks check --json | jq -c '.results[] | {probe, expected, got}'",
+      },
+      {
+        comment:
+          "Claude Code sends each call as JSON on stdin. Observe mode lets a direct push through and logs it",
+      },
+      {
+        run: `printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode observe; echo "exit $?, no output: the call proceeds"`,
+      },
+      {
+        comment:
+          "The local log records the decision it would have made (rule, tool, a hash; never the command)",
+      },
+      {
+        run: "comforge agent hooks status --json | jq '.telemetry | {entries, byDecision, byCode}'",
+      },
+      { comment: "Switch to enforce (an owner decision, after reading the log)" },
+      {
+        run: "comforge agent install --client claude-code --hooks --mode enforce --force --write --json | jq -c '{action: .hooks.action, mode: .hooks.mode}'",
+      },
+      {
+        comment:
+          "The same push is denied before it runs, with the governed way; local work passes through",
+      },
+      {
+        run: `printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode enforce | jq -r '.hookSpecificOutput | .permissionDecision + ": " + .permissionDecisionReason'`,
+      },
+      {
+        run: `printf '%s' "$local_event" | node_modules/.bin/comforge-hook claude-code --mode enforce; echo "exit $?, no output: on to Claude Code's own permission checks"`,
+      },
+      { comment: "Rollback removes only Comforge's entry" },
+      { run: "comforge agent hooks uninstall --write --json | jq -c '{action, removed}'" },
+    ],
+    notes: `## What it shows
+
+- The hook runs the project's own exactly pinned \`@comforge/cli\` (here 0.17.0), never \`npx\`
+  or a download. The entry it writes is the only one \`uninstall\` removes.
+- Observe mode is the safe first step: the push above is logged as \`would-deny\` (rule, tool
+  and a hash of the call, never its text) and still runs.
+- In enforce mode a denial names the rule (\`git-push\`) and the governed command to use
+  instead. The hook never answers \`allow\`: everything it does not deny still goes through
+  Claude Code's own permission rules.
+- These are the hook's real answers to the events Claude Code sends. A real Claude Code
+  session receiving the denial is recorded in
+  [evidence/agent-enforcement-001](../../evidence/agent-enforcement-001/sessions.json).
+  What the hook cannot see is listed in [tool-call enforcement](../concepts/tool-call-enforcement.md#threat-model).
+`,
+  },
+  {
     name: "artifact-exchange",
     title: "Exchange files between agents",
     intro:
