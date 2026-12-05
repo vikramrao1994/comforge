@@ -9,8 +9,14 @@ codex-cli 0.173.0-alpha.4.1 on macOS, in throwaway repositories with a local bar
 - **Comforge's MCP tools:** the knowledge tools answered a decision question with a citation.
 - **Fail-closed:** with the evaluator removed, `onFailure: "block"` blocked every call.
 - **Handover:** Codex continued an initiative from Comforge's records alone.
-- **Not exercised:** Codex's interactive hook review (see [Trust and review](#trust-and-review)),
-  artifact exchange, and hosts other than macOS.
+- **Normal trust and review:** in a project the owner trusted and whose hook the owner reviewed in
+  Codex, a session without any bypass flag ran `git status` and had `git push` denied; the remote
+  stayed untouched.
+- **Artifact exchange:** Codex read an OpenCode-published text file and PNG through the MCP
+  tools and `artifacts pull` (SHA-256 matching the manifests), then attached a reply and a
+  superseding reply.
+- **Linux:** the generated hook was invoked the way Codex invokes it, in a Linux container; Codex's
+  own trust and review screens were exercised on macOS only.
 
 Evidence: `evidence/agent-interop-001/`.
 

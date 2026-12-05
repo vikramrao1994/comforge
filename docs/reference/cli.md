@@ -168,7 +168,7 @@ Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` 
 | `artifacts attach --deletable` | stores every file where revoking deletes the bytes (never a native attachment); implied by `--expires` | — |
 | `artifacts attach --audience writers\|readers` | release assets: `writers` (default) is the draft release, readable with push access only; `readers` is a published prerelease, readable by anyone with repository read access (created once, with its tag) | — |
 | `artifacts list --issue N` / `--pr N` | manifests (trusted, superseded, expired, revoked) and unmanaged attachments a person uploaded; nothing is downloaded | nothing |
-| `artifacts pull --issue N [ID...] --dir DIR` | writes verified files as `<id>-<name>`, never overwriting; without ids, every current trusted artifact | files in `DIR` |
+| `artifacts pull --issue N [ID...] --dir DIR` | writes verified files as `<id>-<name>`, never overwriting, creating `DIR` if needed; without ids, every current trusted artifact, and `withheld` names each one left out with its reason (untrusted, revoked, expired, superseded) | files in `DIR` |
 | `artifacts pull --include-unmanaged` | also downloads attachments without a manifest (their SHA-256 is reported, not verified) | files in `DIR` |
 | `artifacts get --issue N ID --output FILE` | one artifact, verified; `--output` writes it | the file, with `--output` |
 | `artifacts verify --issue N ID` | downloads and checks size and SHA-256 against the manifest; refused (exit 1) on a mismatch | nothing |
