@@ -1,16 +1,23 @@
 # Tool-call enforcement
 
-**Status: published in `@comforge/cli` 0.17.0** (`comforge agent install --hooks`, `comforge-hook`).
+**Status:** Claude Code published in `@comforge/cli` 0.17.0 (`comforge agent install --hooks`,
+`comforge-hook`); Codex and OpenCode in the 0.18.0 candidate (`--client codex|opencode`).
 
 Instructions tell an agent to publish through Comforge. They do not stop the agent from typing
 `git push` or `gh pr create` in its shell. Comforge's own authorization governs Comforge's
 writes, not the shell beside it. The tool-call hook closes the common accidental path: an opt-in
-Claude Code `PreToolUse` hook that looks at each shell command, file edit and MCP tool call
-**before it runs** and denies the governed ones, with guidance to the Comforge command that does
-the same work.
+hook that looks at each shell command, file edit and MCP tool call **before it runs** and denies
+the governed ones, with guidance to the Comforge command that does the same work. One policy
+serves three clients through thin adapters:
 
-It complements the native harness. It does not replace Claude Code's permission rules, a sandbox,
-CI or restricted credentials, and it never grants anything.
+| Client | Where the hook lives | How it runs |
+|---|---|---|
+| Claude Code | `PreToolUse` entry in `.claude/settings.json` | `comforge-hook claude-code`, one process per call |
+| Codex | `PreToolUse` entry in `.codex/hooks.json` ([guide](../integrations/codex.md)) | `comforge-hook codex`, one process per call |
+| OpenCode 2 | generated plugin `.opencode/plugins/comforge/index.ts` ([guide](../integrations/opencode.md)) | the `@comforge/cli/hooks/opencode` adapter, in OpenCode's process |
+
+It complements the native harness. It does not replace a client's permission rules, sandbox or
+trust decisions, CI or restricted credentials, and it never grants anything.
 
 ## What it decides
 
@@ -106,15 +113,32 @@ reads `git` global options (`-C`, `-c`, `--git-dir`, …), `gh` flag placement (
 `api.github.com`. Inline interpreter code (`python -c`, `node -e`, a script on stdin) is not
 parsed: it is denied as `opaque-governed` only when its text names a governed operation.
 
-MCP tools are judged by name on servers whose name contains `github` or `octokit`, or is `gh`.
-Read verbs pass, write verbs are denied, and a GitHub tool whose name says neither is denied as
-unclassified. Comforge's own MCP tools pass to its own authorization.
+MCP tools are judged by name on servers whose name contains `github` or `octokit`, or is `gh`,
+and on servers the owner declares with `--github-servers` (cli 0.18.0). Read verbs pass, write
+verbs are denied, and a GitHub tool whose name says neither is denied as unclassified. A server
+declared with `--other-servers` is never judged as GitHub. On a server of unknown identity only
+a pull request write (`create_pull_request`, `merge_pr`, …) is denied, as
+`mcp-unidentified-write`, so unrelated servers keep working. Comforge's own MCP tools pass to
+its own authorization.
 
-Edits of `.claude/settings.json` and `.claude/settings.local.json` (Write, Edit, MultiEdit, shell
-redirection, `sed -i`, `mv`, `cp` onto, `rm`, `git checkout/restore`, and
-`comforge agent hooks … --write`) are denied as `hook-config-write`. Claude Code reloads settings
-during a session, so this pre-call denial is what keeps the hook in place for the rest of the
-session.
+Edits of every client's hook configuration are denied as `hook-config-write`:
+
+- Claude Code: `.claude/settings.json` and `settings.local.json`
+- Codex: `.codex/hooks.json` and `.codex/config.toml`
+- OpenCode: `opencode.json(c)`, `.opencode/opencode.json(c)` and Comforge's plugin directory
+
+The covered paths:
+
+- **file tools:** Write, Edit, MultiEdit, Codex `apply_patch` and OpenCode `edit`, `write` and
+  `patch`
+- **shell writes:** redirection, `sed -i`, `mv`, `cp` onto, `rm` (including the whole directory),
+  `git checkout/restore`, and `apply_patch` run as a shell command
+- **Comforge's own command:** `comforge agent hooks … --write`
+
+Paths are normalized (`./`, `//`, `..`) and matched case-insensitively. A shell command whose
+working directory is inside one of these directories is read as if it ran with `cd DIR &&`.
+Claude Code reloads settings during a session; this pre-call denial is what keeps the hook in
+place for the rest of the session.
 
 ## Threat model
 
@@ -128,9 +152,14 @@ credential can always find another path. These are residual bypasses the hook do
 - a script file (`./push.sh`), a Makefile target or a package script (`npm run publish`)
 - shell or Git aliases and functions, and a command held in a variable without a governed word nearby
 - other network clients and languages that do not name the operation in their text
-- a GitHub MCP server under an unrelated name, and non-GitHub MCP servers that write to GitHub
-- editing `node_modules/.bin/comforge-hook` itself, or settings in another scope (user, managed)
+- a GitHub MCP server under an unrelated name that is not declared, writing anything but pull
+  requests, and non-GitHub MCP servers that write to GitHub
+- editing `node_modules/.bin/comforge-hook` or the installed adapter itself, or configuration in
+  another scope (user, system, managed)
 - `--dangerously-skip-permissions`, `disableAllHooks`, or a managed `allowManagedHooksOnly`
+- Codex: an untrusted project or an unreviewed hook (Codex does not run it), Codex's own hooks
+  feature switched off in user configuration, and hosted tools no hook sees
+- OpenCode: a user-level plugin or configuration loaded outside the repository, and OpenCode 1
 
 **Independent controls remain the boundary.** These are restricted credentials (the agent's
 token cannot push to protected branches or merge), branch protection and rulesets, CI, and
@@ -150,20 +179,23 @@ Comforge's own authorization of its writes.
 
 ## Host behaviour, verified
 
-Verified in real headless sessions on an isolated repository with a local bare remote and a
-synthetic GitHub. Evidence: `evidence/agent-enforcement-001/`.
+Verified in real headless sessions on isolated repositories with a local bare remote, with a
+synthetic GitHub where one was needed. Evidence: `evidence/agent-enforcement-001/` (Claude Code)
+and `evidence/agent-interop-001/` (Codex, OpenCode, and the Claude Code regression check).
 
-| Behaviour | Claude Code 2.1.276 | Claude Code 2.1.332 |
-|---|---|---|
-| Structured deny blocks the call before it runs; the agent sees the reason | yes | yes |
-| Deny applies with `--allowedTools Bash` (allow rules do not override a hook deny) | yes | yes |
-| `onFailure: "block"` blocks when the hook executable is missing | **no**: the call ran (field not supported) | yes |
-| Hook exit 1 (an unchecked event) lets the call proceed | yes (documented) | yes (documented) |
+| Behaviour | Claude Code 2.1.276 | Claude Code 2.1.332 | Codex 0.173 | OpenCode 2.4.5 |
+|---|---|---|---|---|
+| Denial blocks the call before it runs; the agent sees the reason | yes | yes | yes | yes |
+| A native allow does not override the denial | yes (`--allowedTools`) | yes | not tested | not tested |
+| Missing evaluator blocks under `--fail-closed` | **no**: the call ran | yes | yes (`onFailure`) | yes (plugin registers first) |
+| Native denials still apply after a pass-through | yes | yes | yes: sandbox, approval policy | yes: permissions |
+| The hook runs without a user decision | yes (project settings) | yes | **no**: trusted project and a reviewed hook | yes: plugins load at startup |
 
 `--fail-closed` is therefore real only on Claude Code 2.1.295 or later (the documented
 introduction of `onFailure`). On earlier versions it still blocks events the evaluator itself
 cannot check, but not a missing or crashed evaluator. `agent hooks status` warns about enforce
-without `--fail-closed`. Not verified: behaviour under `bypassPermissions`.
+without `--fail-closed`. Not verified: behaviour under `bypassPermissions` and Codex's
+`--yolo`.
 
 ## Cost
 
@@ -182,9 +214,23 @@ The hook is a separate executable that loads only the policy, which is why it is
 the CLI. What remains is Node's own script start-up. The first run was no slower than the warm
 runs (64.1 ms).
 
-## Other agents
+An in-process adapter avoids that start-up: the OpenCode adapter loads once (about 70 ms) and
+then decides a call in about 0.02 ms. Codex's command hook costs the same as Claude Code's
+(about 78 ms p50, about 53 MiB peak RSS per call).
 
-The policy (`hooks/policy.ts`) is agent-neutral. Only `hooks/claudeCode.ts` knows Claude Code's
-event and answer. Codex CLI 0.144.6 lists a stable `hooks` feature, so an adapter looks feasible,
-but its contract is unverified and no adapter ships. OpenCode was not available to test. Neither
-is claimed as compatible.
+## Configuration changes
+
+A hook a session cannot edit can still be changed in a commit. `comforge security check`
+(`@comforge/validation`) compares every client's agent configuration with the trusted base.
+It reports:
+
+- hooks and plugins added, removed or with changed handling (`hook-changed`: `onFailure`,
+  timeout)
+- hooks switched off (`disableAllHooks`, Codex `features.hooks = false`)
+- a sandbox or approval policy widened (Codex `sandbox_mode`, `approval_policy`, including
+  profiles)
+- broad allow rules and removed deny rules (OpenCode `permissions`, `policies`)
+- new MCP servers and endpoints
+
+The checker reads Codex's TOML with a strict reader: a file it cannot read exactly is reported,
+never passed ([agent security](agent-security.md)).

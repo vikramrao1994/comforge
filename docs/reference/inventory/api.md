@@ -722,6 +722,16 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ed25519Signer` | function | A signer over a PEM private key held in this process: for the owner's or controller's side. |
 | `keyIdFor` | function | — |
 
+### `@comforge/cli/hooks/opencode`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ComforgeToolDenied` | class | Thrown to OpenCode so the call fails before it runs; the message is what the agent reads. |
+| `OPENCODE_CLIENT` | constant | — |
+| `createOpenCodeHook` | function | Builds the `execute.before` handler. |
+| `openCodeCalls` | function | The policy calls one OpenCode tool event holds; null when the event cannot be checked. |
+| `openCodeIdentities` | function | Declared server names in the form OpenCode gives them in tool names. |
+
 ## `@comforge/mcp` 0.11.3
 
 ### `@comforge/mcp`
