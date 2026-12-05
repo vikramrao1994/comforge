@@ -31,7 +31,7 @@
       "cli": ["security"],
       "mcp": [],
       "guide": "docs/guides/secure-agent-changes.md",
-      "demos": ["security-blocked-regression"],
+      "demos": ["security-blocked-regression", "tool-call-hook"],
       "recipes": ["docs/recipes/19-secure-agent-changes.md"],
       "limits": "docs/concepts/agent-security.md#what-this-does-not-do"
     },

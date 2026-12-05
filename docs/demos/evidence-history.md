@@ -7,7 +7,7 @@ Weeks later, a new session resumes a delivered ticket, checks its committed repo
 ![Verify and find historical evidence: terminal recording](../assets/demos/evidence-history.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.16.2, `@comforge/mcp` 0.11.2 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.17.0, `@comforge/mcp` 0.11.3 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/13-evidence-report.md). Normalized: the temporary directory is shown as `~`,

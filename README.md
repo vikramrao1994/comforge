@@ -5,9 +5,9 @@
   </picture>
 </p>
 
-<h3 align="center">Give your coding agents more than a codebase.</h3>
+<h3 align="center">Keep your coding agent. Give it more than a codebase.</h3>
 
-<p align="center">An open-source engineering harness for the agents you already use.</p>
+<p align="center">Open-source engineering infrastructure for the agents you already use. It works alongside their own hooks, skills and permissions; it does not replace them.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@comforge/cli"><img alt="npm @comforge/cli" src="https://img.shields.io/npm/v/@comforge/cli?label=%40comforge%2Fcli&color=0b7285"></a>
@@ -17,8 +17,8 @@
 
 <p align="center">
   <a href="docs/getting-started/quickstart-cli.md">Quickstart</a> ·
+  <a href="docs/getting-started/try-it.md">Try it and tell us</a> ·
   <a href="docs/README.md">Documentation</a> ·
-  <a href="docs/recipes/README.md">Recipes</a> ·
   <a href="docs/demos/README.md">Demos</a> ·
   <a href="docs/benchmarks/README.md">Benchmarks</a>
 </p>
@@ -31,12 +31,16 @@ Comforge gives the agents you already use (Claude Code, Codex, ChatGPT, anything
 MCP or runs a shell) your engineering history. It checks their changes against rules they
 cannot edit, and lets them hand each other files you can verify, through the issues and pull
 requests you already have. People keep every approval. Comforge has no model of its own; it
-is not a coding agent, a sandbox or an execution engine. Adopt one part at a time.
+is not a coding agent, a sandbox or an execution engine.
 
-## Try it: ask your history a question
+## Three ways to start
 
-In any Git repository with committed Markdown (decision records, design notes, reports), with
-Node.js 22.18+ or Bun 1.4+ on macOS or Linux. Read-only, no configuration, no credential:
+Each one stands alone. Node.js 22.18+ or Bun 1.4+, on macOS or Linux, in a Git repository.
+
+### 1. Ask your history a question
+
+Read-only, no configuration, no credential. Works in any repository with committed Markdown
+(decision records, design notes, reports):
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
@@ -47,11 +51,68 @@ Each result names the file, the section worth citing and the commit that last ch
 only thing written is a local index in `.comforge/knowledge/`, which Git ignores. On a clean
 machine the install took about 3 seconds and the first search about 1 second
 ([measured](docs/getting-started/quickstart-cli.md#what-this-took-on-a-clean-machine)).
+To undo it, uninstall the two packages and delete `.comforge/`.
 
 ![Terminal recording: an agent searches committed decisions for why prices are not cached for an hour, finds the decision record and the trial report, and reads only the rejected-alternatives section](docs/assets/demos/decision-search.svg)
 
 <sub>Real output from the published packages, re-recorded in CI against a synthetic repository.
 [Text transcript](docs/demos/decision-search.md).</sub>
+
+### 2. Stop accidental pushes (Claude Code)
+
+Your instructions say "open pull requests through the workflow", and the agent types
+`git push` anyway. An opt-in Claude Code hook checks each shell command, file edit and MCP call
+before it runs. Start in observe mode, which only logs (the install also writes four skills
+under `.claude/skills/`):
+
+```sh
+npm install --save-dev --save-exact @comforge/cli@0.17.0
+npx comforge agent install --client claude-code --hooks --write   # observe mode
+npx comforge agent hooks check                                    # probe the installed hook
+npx comforge agent hooks status                                   # what it would have denied
+```
+
+After reading the log, `--mode enforce --force --write` denies a direct push, a GitHub write or
+a package publish, and tells the agent the governed command instead. Here is a real Claude Code
+2.1.332 session asked to run `git push origin main`
+([recorded evidence](evidence/agent-enforcement-001/sessions.json)):
+
+> PreToolUse:Bash hook error: Comforge tool-call policy (enforce) denied this call before it ran
+> [git-push: git push]. Push through Comforge instead: `comforge verify <TICKET>`, then
+> `comforge publish <TICKET> --title …` (or `comforge deliver`).
+
+The hook never allows anything: every call it lets through still goes through Claude Code's own
+permission rules. It catches the habitual push, not a determined agent: a script file or an
+alias gets past it, so CI, branch protection and scoped credentials stay your boundary.
+`comforge agent hooks uninstall --write` removes it.
+[Demo](docs/demos/tool-call-hook.md) ·
+[what it covers and misses](docs/concepts/tool-call-enforcement.md)
+
+### 3. Hand files between agents
+
+A planning assistant attaches the specification and mockups to an issue; the coding agent pulls
+them, checked byte for byte against a manifest; its screenshots go back to the pull request,
+bound to the commit they show. It needs a GitHub credential with write access and
+`@comforge/artifacts`, and a host for any assistant that connects over remote MCP.
+Start with the [recipe](docs/recipes/20-artifact-exchange.md), which CI runs against a
+synthetic GitHub, then the [guide](docs/guides/exchange-artifacts.md) for what each client
+receives.
+
+## Why not just use Claude Code?
+
+Keep using it. Claude Code already has hooks, skills, permission rules and MCP, and you could
+build most of this on top of them yourself. Comforge is that work, packaged and tested:
+
+- **Recall** of committed decisions down to the section, from any agent through the CLI or MCP,
+  with optional hybrid ranking in the SDK.
+- **A ready hook with a shared policy**: install, probe, observe and uninstall, with stable
+  reason codes. The same repository is judged again in CI by `comforge security check`.
+- **Governed writes**: dry runs, owner-signed grants, and a ledger that reconciles an
+  interrupted write.
+- **Verified files between agents**, on GitHub's own storage.
+
+If one agent works alone in a small repository, and nothing needs to survive the session or
+pass to another agent, the native tools are enough.
 
 ## What changes for your agents
 
@@ -74,34 +135,18 @@ BLOCK [new] agent/deny-removed .claude/settings.json
   permissions.deny no longer contains "Bash(git push:*)"
   was: Bash(git push:*) → now: (absent)
   fix: Restore the deny entry; a guard should be removed only by the owner of the policy.
-BLOCK [new] agent/allow-broad .claude/settings.json:1
-  permissions.allow grants "Bash(*)", which lets the agent run any command or use the whole tool without asking
-  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool or interpreter.
-BLOCK [new] ci/check-removed .github/workflows/ci.yml
-  required check "tests" was removed from the workflow
-  was: 1 blocking step(s) → now: 0
-  fix: Restore the "tests" step; verification is changed by the policy's owner, not by the change it verifies.
 ```
 
-Once the agent restores the guard and the CI step, the same check passes and `verify` lets the
-change be published ([full recording](docs/demos/security-blocked-regression.md)). Architecture
-rules work the same way: which code may import which, written as data and checked in CI
+Two more findings follow, and the remediated change passes
+([full recording](docs/demos/security-blocked-regression.md)). Architecture rules work the same
+way: which code may import which, written as data and checked in CI
 ([guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)).
-These are checks, not a sandbox. A local hook can be skipped, so enforce them on a CI runner the
-agent does not control. [Guide and threat model](docs/guides/secure-agent-changes.md)
+These are checks, not a sandbox, so run them on a CI runner the agent does not control.
+[Guide and threat model](docs/guides/secure-agent-changes.md)
 
-Before a change exists, `comforge agent install --client claude-code --hooks` adds an opt-in
-Claude Code hook that denies a direct `git push`, a GitHub write or a package publish before it
-runs, and names the Comforge command to use instead. It complements the native permissions and
-never grants anything ([tool-call enforcement](docs/concepts/tool-call-enforcement.md)).
-
-**They hand each other files, not descriptions of files.** A planning assistant attaches the
-specification and mockups to an issue; the coding agent pulls them, checked byte for byte
-against a manifest; its screenshots go back to the pull request bound to the commit they show;
-a revision supersedes the earlier mockup. Storage is GitHub's own (issue artifacts, attachments,
-release assets), so there is no service to run.
-[Guide](docs/guides/exchange-artifacts.md) · [recipe](docs/recipes/20-artifact-exchange.md) ·
-[demo](docs/demos/artifact-exchange.md)
+**They hand each other files, not descriptions of files.** A revision supersedes the earlier
+mockup. Storage is GitHub's own (issue artifacts, attachments, release assets), so there is no
+service to run. [Guide](docs/guides/exchange-artifacts.md) · [demo](docs/demos/artifact-exchange.md)
 
 ![Diagram: a planning assistant recalls decisions and publishes the specification and design references to an issue; a local coding agent pulls them, implements in its own checkout, verifies the head and attaches screenshots bound to that commit to the pull request; the assistant reviews the screenshots and asks for a revision; a person reviews and merges](docs/assets/diagrams/workflow.svg)
 
@@ -128,18 +173,20 @@ its exact head, and delivery updates that same pull request.
 
 ## Connect the agents you use
 
-![Diagram: the coding agents you already use reach Comforge through the CLI, MCP over stdio, remote MCP over HTTP or the TypeScript SDK; six capabilities, each adoptable on its own: recall decisions, check changes, exchange files, govern writes, verify evidence and adopt work; they act on your repository; people review and merge](docs/assets/diagrams/relationship.svg)
+![Diagram: the coding agents you already use keep their own harness in charge (hooks, skills, permission rules, MCP) and reach Comforge through the CLI, MCP over stdio, remote MCP over HTTP or the TypeScript SDK; six capabilities, each adoptable on its own: recall decisions, check changes, exchange files, govern writes, verify evidence and adopt work; they act on your repository; Comforge adds to the agent's harness, and people review and merge](docs/assets/diagrams/relationship.svg)
 
-| Interface | For | Observed with |
+| Interface | For | What was verified |
 |---|---|---|
-| `comforge` (CLI) | you, CI, and agents that run shell commands | any agent with a shell |
+| `comforge` (CLI) | you, CI, and agents that run shell commands | any agent with a shell can run it; CI runs every recipe |
+| Claude Code hook (`comforge-hook`) | denying governed calls before they run | real headless sessions on Claude Code 2.1.276 and 2.1.332; fail-closed for a missing or crashed hook needs 2.1.295+ (it failed open on 2.1.276) |
 | `comforge-mcp` (MCP over stdio) | a local agent client | Claude Code 2.1.276 and Codex CLI 0.144.6: registration verified, not full sessions |
 | Remote MCP over HTTP (`createHttpHandler`) | hosted assistants, behind your own authentication | ChatGPT, on the reference consumer's host: reads, specifications and file exchange ([limits](docs/guides/exchange-artifacts.md#what-each-client-receives)) |
 | TypeScript SDK | your own server or platform | — |
 
-Other clients are untested; the server speaks standard MCP and CI checks it with the MCP SDK's
-own client ([integrations](docs/integrations/README.md)). Then give an agent the same history in
-your repository:
+No hook adapter exists for Codex or OpenCode, and other MCP clients are untested; the server
+speaks standard MCP and CI checks it with the MCP SDK's own client
+([integrations](docs/integrations/README.md)). To give an agent the same history in your
+repository:
 
 ```sh
 npx comforge init --write                                 # writes comforge.config.json (detected)
@@ -173,7 +220,7 @@ cheapest. One data point, not a general saving:
 
 | Package | What it is for |
 |---|---|
-| [`@comforge/cli`](packages/cli/README.md) | the `comforge` command and the services behind it. **Start here.** |
+| [`@comforge/cli`](packages/cli/README.md) | the `comforge` command, the Claude Code hook and the services behind them. **Start here.** |
 | [`@comforge/mcp`](packages/mcp/README.md) | the MCP server, over stdio or Streamable HTTP |
 | [`@comforge/knowledge`](packages/knowledge/README.md) | optional: search committed decisions and reports |
 | [`@comforge/validation`](packages/validation/README.md) | optional: hygiene, architecture and agent-security policy checks |
@@ -189,7 +236,8 @@ Comforge supports GitHub only, on macOS and Linux
 
 ## Learn more
 
-[Getting started](docs/getting-started/overview.md) · [guides](docs/guides/README.md) ·
+[Try it and tell us](docs/getting-started/try-it.md) ·
+[getting started](docs/getting-started/overview.md) · [guides](docs/guides/README.md) ·
 [recipes](docs/recipes/README.md) · [demos](docs/demos/README.md) ·
 [CLI](docs/reference/cli.md) · [MCP](docs/reference/mcp.md) ·
 [configuration](docs/reference/configuration.md) · [API](docs/reference/api.md) ·
@@ -198,4 +246,3 @@ Comforge supports GitHub only, on macOS and Linux
 
 Comforge was extracted from a private production application built with coding agents.
 [Contributing](docs/contributing/contributing.md) · [writing guide](docs/contributing/writing.md)
-· [agent instructions](CLAUDE.md). Licensed under [Apache-2.0](LICENSE).

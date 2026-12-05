@@ -17,6 +17,7 @@ setup steps are not shown, and lists the values it normalizes.
 | [Parallel agent development](parallel-agents.md) | two tickets, two checkouts, two pull requests |
 | [Interrupted-agent recovery](interrupted-recovery.md) | a lost write reconciled, with no duplicate pull request |
 | [A security regression blocked, then remediated](security-blocked-regression.md) | an agent's change that widens its permissions and drops a CI check is blocked at `verify`, judged by `main`'s policy, and passes once fixed |
+| [Stop accidental pushes before they run](tool-call-hook.md) | the Claude Code hook from the published CLI: installed in observe mode, a direct push logged and allowed, then denied with guidance in enforce mode while local work passes through, and removed |
 | [Exchange files between agents](artifact-exchange.md) | attach, discover, pull verified, supersede, commit-bound evidence and a tampered file refused, through the published `@comforge/artifacts` SDK against the package's own GitHub stand-in |
 
 Sources: `tooling/demos/demos.ts`. Regenerate with `bun tooling/demos/demos.ts`.

@@ -9,16 +9,19 @@ you control. It has no model and writes no code.
 |---|---|---|
 | an agent that knows why the code looks the way it does | search over committed decisions and reports, with the section to cite | [find past decisions](../guides/find-decisions.md) |
 | rules an agent can't quietly break | architecture and hygiene policy as data, checked in hooks and CI | [enforce architecture](../guides/enforce-architecture.md) |
+| to stop an agent pushing or opening pull requests around your workflow | an opt-in Claude Code hook that denies those calls before they run, observe mode first; it never grants anything | [tool-call enforcement](../concepts/tool-call-enforcement.md) |
 | to catch an agent weakening its own guardrails | a security check of permissions, MCP servers, CI and secrets, judged by the base branch's policy | [secure agent changes](../guides/secure-agent-changes.md) |
 | agents that hand each other real files | specifications, mockups and screenshots on issues and pull requests, verified on read | [exchange files](../guides/exchange-artifacts.md) |
 | to keep the issues and pull requests you have | adoption of both, in place | [existing repository](existing-repository.md) |
 | agent writes you can stop, scope and recover | dry runs, operator or owner-signed authorization, a write ledger | [govern agent writes](../guides/govern-writes.md) |
 | work you can check and resume later | validation of the exact commit, verifiable reports, recorded state | [verify evidence](../guides/verify-evidence.md) |
 
+Comforge keeps your agent's own hooks, skills and permission rules in charge; it adds to them.
 You can start with any row. Most people start with the first: it is read-only and needs two
 packages, no configuration and no GitHub credential. Policy and security checks add
 `@comforge/validation`; file exchange adds `@comforge/artifacts` and a credential; governed
-writes need a committed configuration, an authorization mode and a credential.
+writes need a committed configuration, an authorization mode and a credential. To try one
+part and send feedback, see [try it and tell us](try-it.md).
 
 ## The lifecycle, if you use it
 

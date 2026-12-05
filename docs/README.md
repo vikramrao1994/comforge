@@ -10,6 +10,7 @@ edit, verified files to hand each other, and a governed path to a pull request. 
 - [Overview](getting-started/overview.md): what it is, what it isn't, when to use it
 - [Quickstart](getting-started/quickstart-cli.md): read-only search first, then governed changes
 - [Adopting an existing repository](getting-started/existing-repository.md): open issues and pull requests, in place
+- [Try it and tell us](getting-started/try-it.md): one starting point in a throwaway repository, and the questions we want answered
 - [MCP quickstart](getting-started/quickstart-mcp.md): the server and its profiles
 - Agent setup: [overview](integrations/README.md) · [Claude Code](integrations/claude-code.md) ·
   [Codex](integrations/codex.md) · [Cursor](integrations/cursor.md) · [other MCP clients](integrations/generic.md)
@@ -28,7 +29,8 @@ Real output, re-recorded in CI against a synthetic GitHub. [Index](demos/README.
 [architecture check](demos/architecture-check.md) · [adopt existing work](demos/adopt-existing-work.md) ·
 [evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
 [parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
-[security regression blocked](demos/security-blocked-regression.md) · [artifact exchange](demos/artifact-exchange.md)
+[security regression blocked](demos/security-blocked-regression.md) · [accidental push stopped](demos/tool-call-hook.md) ·
+[artifact exchange](demos/artifact-exchange.md)
 
 ## Recipes
 
