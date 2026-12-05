@@ -50,6 +50,7 @@ export declare const INPUTS: {
         expand: z.ZodOptional<z.ZodArray<z.ZodEnum<{
             delivery: "delivery";
             provisioning: "provisioning";
+            specification: "specification";
             validation: "validation";
         }>>>;
         known: z.ZodOptional<z.ZodString>;
