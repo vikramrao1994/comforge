@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "start keeps the verified specification beside the initiative state; the resume brief serves it, checked against its digest, when GitHub is out of reach (a sandbox without network). The handover skill reads review comments of a published pull request before delivering.",
+  "breaking": null,
+  "covers": []
+}

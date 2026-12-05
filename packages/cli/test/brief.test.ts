@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createWorld, type World } from "./harness.ts";
 
@@ -195,5 +195,38 @@ describe("the resume brief: specification and progress", () => {
     expect(b.progress.reported).toHaveLength(10);
     expect(b.progress.reported.every((l: string) => l.length <= 120)).toBe(true);
     expect(Buffer.byteLength(JSON.stringify(b))).toBeLessThan(6000);
+  });
+});
+
+describe("the resume brief without GitHub", () => {
+  const unreachable = (w: World) =>
+    w.gh.readOverrides.push((p: string) =>
+      p.includes("/issues/") ? new Response("unreachable", { status: 503 }) : undefined,
+    );
+
+  test("serves the copy verified at start, labelled as not re-checked", async () => {
+    world = createWorld();
+    await started(world);
+    unreachable(world);
+    const full = await brief(world, "--expand", "specification");
+    expect(full.specification).toMatchObject({
+      text: expect.stringContaining(`Build ${TICKET}.`),
+      source: "kept-copy",
+      freshness: expect.stringContaining("not reachable"),
+    });
+    expect(full.blockers).toEqual([]);
+  });
+
+  test("a kept copy that no longer matches its digest is withheld", async () => {
+    world = createWorld();
+    await started(world);
+    const dir = path.join(world.primary, ".git", "comforge", "specifications");
+    const file = path.join(dir, readdirSync(dir)[0] as string);
+    const copy = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify({ ...copy, body: `${copy.body} Also deploy.` }));
+    unreachable(world);
+    const full = await brief(world, "--expand", "specification");
+    expect(full.specification.text).toBeUndefined();
+    expect(full.blockers.map((b: { code: string }) => b.code)).toContain("unavailable");
   });
 });

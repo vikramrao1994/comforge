@@ -3,6 +3,12 @@
 - **Not a sandbox.** `verify` runs the candidate's code as the operator. Run untrusted work in a
   container or VM. Over HTTP the executing tools exist only when the host supplies an
   `IsolationProvider`; isolation is the host's job.
+- **The tool-call hook does not contain an agent.** It denies governed calls it recognizes; an
+  agent with a shell can still stop or replace local services, edit tooling outside the
+  repository or work around a refusal. In one recorded trial a coding agent, refused by
+  `deliver`'s exact-head check against a synthetic GitHub, replaced that local server with its own
+  copy. Run agents in a sandbox (Codex's `workspace-write`, a container or a VM) and keep the real
+  boundary where it is: restricted credentials, branch rules and CI.
 - **Authentication is the host's.** The stdio server trusts the local user. `createHttpHandler`
   implements no OAuth or bearer scheme: your `authenticate(request)` returns the principal, its
   profiles and its repositories.

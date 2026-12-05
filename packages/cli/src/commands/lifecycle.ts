@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -31,7 +32,13 @@ import {
   trustedBase,
 } from "../repository.ts";
 import { childEnv, git, gitOk, gitRun } from "../runtime.ts";
-import { type InitiativeRecord, nowIso, type ProvisionStep, type Validation } from "../state.ts";
+import {
+  type InitiativeRecord,
+  nowIso,
+  type ProvisionStep,
+  stateDir,
+  type Validation,
+} from "../state.ts";
 import { legacyUnmigrated } from "./migrate.ts";
 import { loadSecurity } from "./security.ts";
 
@@ -288,6 +295,48 @@ async function remotePreflight(ctx: CommandContext, trusted: ComforgeConfig, bra
 export const credentialVariables = (config: ComforgeConfig): string[] =>
   config.security.credentials.source === "env" ? [config.security.credentials.variable] : [];
 
+/**
+ * The verified specification kept beside the initiative state, addressed by its digest: the
+ * exact ticket, title and text `start` verified, so a session without GitHub access (a sandbox
+ * with no network) can still read the requirement. It is a copy, never the authority: every
+ * read checks it against its digest, and the brief re-checks GitHub whenever it can reach it.
+ */
+const keptSpecificationFile = (ctx: CommandContext, digest: string) =>
+  path.join(stateDir(ctx.repo.commonDir), "specifications", `${digest}.json`);
+
+function keepSpecification(
+  ctx: CommandContext,
+  digest: string,
+  copy: { ticketId: string; title: string; body: string },
+): void {
+  try {
+    const file = keptSpecificationFile(ctx, digest);
+    mkdirSync(path.dirname(file), { recursive: true });
+    if (!existsSync(file)) writeFileSync(file, `${JSON.stringify(copy)}\n`, { mode: 0o644 });
+  } catch {
+    // A copy that cannot be kept only means a later brief needs GitHub to show the text.
+  }
+}
+
+function keptSpecification(
+  ctx: CommandContext,
+  trusted: ComforgeConfig,
+  digest: string,
+): string | null {
+  const protocol = specificationProtocol(trusted);
+  if (!protocol) return null;
+  try {
+    const copy = JSON.parse(readFileSync(keptSpecificationFile(ctx, digest), "utf8")) as {
+      ticketId: string;
+      title: string;
+      body: string;
+    };
+    return protocol.specificationDigest(copy) === digest ? copy.body : null;
+  } catch {
+    return null;
+  }
+}
+
 async function verifiedSpecification(
   ctx: CommandContext,
   trusted: ComforgeConfig,
@@ -341,6 +390,12 @@ async function verifiedSpecification(
       parent.specification.digest !== verification.digest)
   )
     fail("conflict", `${ticket} started from another specification; a phase keeps it`);
+  if (read.specification !== null)
+    keepSpecification(ctx, verification.digest, {
+      ticketId: ticket,
+      title: read.issue.title.text,
+      body: read.specification,
+    });
   return { issueNumber: options.issue, digest: verification.digest };
 }
 
@@ -834,7 +889,16 @@ export async function brief(
         .filter(Boolean)
         .map((l) => l.slice(0, 120))
     : [];
-  let specificationText: { text: string; truncated: boolean } | null = null;
+  let specificationText: {
+    text: string;
+    truncated: boolean;
+    source: "github" | "kept-copy";
+  } | null = null;
+  const fromText = (text: string, source: "github" | "kept-copy") => ({
+    text: text.slice(0, BRIEF_SPEC_CHARS),
+    truncated: text.length > BRIEF_SPEC_CHARS,
+    source,
+  });
   if (expand.has("specification") && record.specification) {
     const protocol = specificationProtocol(trusted);
     try {
@@ -851,16 +915,17 @@ export async function brief(
           code: "stale",
           message: `#${record.specification.issueNumber} no longer matches the specification digest this initiative started from; its text is withheld`,
         });
-      else
-        specificationText = {
-          text: body.slice(0, BRIEF_SPEC_CHARS),
-          truncated: body.length > BRIEF_SPEC_CHARS,
-        };
+      else specificationText = fromText(body, "github");
     } catch (error) {
-      blockers.push({
-        code: "unavailable",
-        message: `the specification could not be read: ${String((error as Error)?.message ?? error).slice(0, 160)}`,
-      });
+      // GitHub out of reach (a sandbox without network): the copy verified at start, checked
+      // against its digest, labelled as not re-checked now.
+      const kept = keptSpecification(ctx, trusted, record.specification.digest);
+      if (kept !== null) specificationText = fromText(kept, "kept-copy");
+      else
+        blockers.push({
+          code: "unavailable",
+          message: `the specification could not be read: ${String((error as Error)?.message ?? error).slice(0, 160)}`,
+        });
     }
   }
 
@@ -900,7 +965,14 @@ export async function brief(
       ? {
           ...record.specification,
           ...(specificationText
-            ? { ...specificationText, trust: "untrusted" }
+            ? {
+                ...specificationText,
+                freshness:
+                  specificationText.source === "github"
+                    ? "checked against GitHub now"
+                    : "as verified at start; GitHub not reachable now",
+                trust: "untrusted",
+              }
             : expand.has("specification")
               ? {}
               : { read: "expand specification (CLI --expand specification)" }),
