@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "README and llms.txt: the tool-call hook is labelled as available from 0.17.0 instead of unreleased.",
+  "breaking": null,
+  "covers": []
+}

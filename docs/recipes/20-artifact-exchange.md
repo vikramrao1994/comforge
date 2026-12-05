@@ -5,7 +5,7 @@
 A design agent attaches a specification and a mockup to an issue. A coding agent discovers them,
 pulls them verified, picks up a revised mockup, and returns a screenshot bound to the commit it
 shows. A file altered in storage is refused. `@comforge/artifacts` 0.2.0, with `@comforge/cli`
-0.16.2 and `@comforge/mcp` 0.11.2 for the command line and agent tools (published).
+0.17.0 and `@comforge/mcp` 0.11.3 for the command line and agent tools (published).
 
 **Prerequisites**
 - For section 1: Node.js ≥ 22.18 and `npm install --save-exact @comforge/artifacts`.

@@ -1,7 +1,6 @@
 # Tool-call enforcement
 
-**Status: unreleased.** This page describes `comforge agent install --hooks` and `comforge-hook`,
-which are in the workspace and not yet in a published `@comforge/cli`.
+**Status: published in `@comforge/cli` 0.17.0** (`comforge agent install --hooks`, `comforge-hook`).
 
 Instructions tell an agent to publish through Comforge. They do not stop the agent from typing
 `git push` or `gh pr create` in its shell. Comforge's own authorization governs Comforge's
@@ -52,7 +51,7 @@ event, the environment and the repository cannot change it.
 ## Setup
 
 ```sh
-npm install --save-dev --save-exact @comforge/cli@<version with hooks>
+npm install --save-dev --save-exact @comforge/cli@0.17.0
 npx comforge agent install --client claude-code --hooks                       # plan, observe
 npx comforge agent install --client claude-code --hooks --write               # write
 npx comforge agent hooks check                                                # probe the evaluator

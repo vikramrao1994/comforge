@@ -73,7 +73,7 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
 - [Engineering knowledge](concepts/engineering-knowledge.md): the index of committed documents, lexical and hybrid
 - [Repository policy](concepts/repository-policy.md): hygiene and architecture rules as data
 - [Agent security](concepts/agent-security.md): what `comforge security` protects, the threat it assumes, and its limits
-- [Tool-call enforcement](concepts/tool-call-enforcement.md) (unreleased): the opt-in Claude Code hook that denies direct pushes and GitHub writes before they run, its threat model and residual bypasses
+- [Tool-call enforcement](concepts/tool-call-enforcement.md) (cli 0.17.0+): the opt-in Claude Code hook that denies direct pushes and GitHub writes before they run, its threat model and residual bypasses
 - [Protocols and runtime authority](concepts/protocols-and-authority.md): specifications, grants, receipts, reviews, completion records
 - [Persistence and reconciliation](concepts/persistence-and-reconciliation.md): the write ledger and `recover`
 - [Host services](concepts/host-services.md): embedding the services in your own server

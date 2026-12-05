@@ -30,7 +30,7 @@ the agent's own search, read and git are the better tool. Review the files like 
 them. Add `--offline` where the session has no GitHub access: the server then leaves out the
 GitHub reads instead of letting them fail.
 
-## Tool-call hook (unreleased)
+## Tool-call hook (cli 0.17.0+)
 
 Instructions do not stop an agent from typing `git push` in its own shell. With `--hooks`,
 `agent install` adds an opt-in `PreToolUse` hook that denies direct pushes, GitHub writes,

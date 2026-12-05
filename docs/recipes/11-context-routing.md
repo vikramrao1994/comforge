@@ -4,7 +4,7 @@
 
 An agent asks which files, skill, documents and validation a task needs, instead of loading the
 whole repository. Routing is guidance only: no command reads it to decide a permission.
-`@comforge/cli` 0.16.2 (published) over this repository's own manifest
+`@comforge/cli` 0.17.0 (published) over this repository's own manifest
 ([`context/routing.json`](../../context/routing.json)).
 
 **How this page is tested.** CI runs the blocks in a checkout of this repository.
