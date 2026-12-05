@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0
+
+- agent install --hooks: an opt-in Claude Code PreToolUse hook (comforge-hook; modes off, observe, enforce) that denies direct git push, GitHub writes and package publication before they run; agent hooks status|check|evaluate|uninstall.
+
 ## 0.16.2
 
 - A lifecycle command run in an isolated checkout names the primary checkout to run it from; artifacts pull refuses a non-id argument and names --dir; complete --template shows the evidence entry shape.
