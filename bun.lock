@@ -39,7 +39,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.16.2",
+      "version": "0.17.0",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
@@ -89,7 +89,7 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.11.2",
+      "version": "0.11.3",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
