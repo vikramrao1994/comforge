@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.18.0
-
-- agent install --client codex|opencode: skills, MCP and the tool-call hook for Codex (.codex/hooks.json) and OpenCode (a generated plugin and the @comforge/cli/hooks/opencode adapter); --github-servers/--other-servers; protects every client's hook configuration.
-
 ## 0.17.0
 
 - agent install --hooks: an opt-in Claude Code PreToolUse hook (comforge-hook; modes off, observe, enforce) that denies direct git push, GitHub writes and package publication before they run; agent hooks status|check|evaluate|uninstall.
