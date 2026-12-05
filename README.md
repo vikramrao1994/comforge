@@ -62,12 +62,13 @@ To undo it, uninstall the two packages and delete `.comforge/`.
 
 Your instructions say "open pull requests through the workflow", and the agent types
 `git push` anyway. An opt-in Claude Code hook checks each shell command, file edit and MCP call
-before it runs. Start in observe mode, which only logs:
+before it runs. Start in observe mode, which only logs (the install also writes four skills
+under `.claude/skills/`):
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli@0.17.0
-npx comforge agent install --client claude-code --hooks --write   # observe; also writes four skills
-npx comforge agent hooks check                                    # probes the installed hook
+npx comforge agent install --client claude-code --hooks --write   # observe mode
+npx comforge agent hooks check                                    # probe the installed hook
 npx comforge agent hooks status                                   # what it would have denied
 ```
 
@@ -78,7 +79,7 @@ a package publish, and tells the agent the governed command instead. Here is a r
 
 > PreToolUse:Bash hook error: Comforge tool-call policy (enforce) denied this call before it ran
 > [git-push: git push]. Push through Comforge instead: `comforge verify <TICKET>`, then
-> `comforge publish <TICKET> --title …` …
+> `comforge publish <TICKET> --title …` (or `comforge deliver`).
 
 The hook never allows anything: every call it lets through still goes through Claude Code's own
 permission rules. It catches the habitual push, not a determined agent: a script file or an
