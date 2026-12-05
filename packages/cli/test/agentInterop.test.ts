@@ -5,7 +5,13 @@ import path from "node:path";
 import { stripJsonc } from "../src/agentAssets.ts";
 import { joinArgv, readCodexEvent, runCodexHook } from "../src/hooks/codex.ts";
 import { hooksStatus, OPENCODE_PLUGIN, openCodePluginSource } from "../src/hooks/install.ts";
-import { ComforgeToolDenied, createOpenCodeHook, openCodeCalls } from "../src/hooks/opencode.ts";
+import {
+  ComforgeToolDenied,
+  createOpenCodeHook,
+  openCodeCalls,
+  openCodeIdentities,
+  resolveOpenCodeServer,
+} from "../src/hooks/opencode.ts";
 import { decide, evaluate, NO_IDENTITIES } from "../src/hooks/policy.ts";
 import { type HookOptions, parseHookArgs, patchTargets } from "../src/hooks/runtime.ts";
 import { createWorld, type World } from "./harness.ts";
@@ -690,5 +696,86 @@ describe("adversarial review regressions (installers)", () => {
       a: "[x, ]",
       b: [1],
     });
+  });
+});
+
+// M4: an OpenCode MCP tool name resolves to one server deterministically, and a shorter
+// pass-through name never hides a governed GitHub identity.
+describe("OpenCode MCP identity resolution", () => {
+  const ids = (github: string[] = [], other: string[] = []) =>
+    openCodeIdentities({ github, other });
+  const resolve = (tool: string, i = ids(), configured?: string[]) =>
+    resolveOpenCodeServer(tool, i, configured);
+
+  test("without configured names: longest exact identity, unless a GitHub name is longer", () => {
+    expect(resolve("github_create_pull_request")).toEqual({
+      server: "github",
+      rest: "create_pull_request",
+      reading: "github",
+    });
+    // A shorter declared pass-through name does not hide a longer GitHub one.
+    expect(resolve("acme_github_create_pull_request", ids([], ["acme"])).reading).toBe("github");
+    expect(resolve("comforge_github_merge_pull_request").reading).toBe("github");
+    // A longer declared name is not overridden by a shorter name that merely looks like GitHub's.
+    expect(resolve("gh_docs_create_pull_request", ids([], ["gh_docs"]))).toMatchObject({
+      server: "gh_docs",
+      reading: "other",
+    });
+    expect(resolve("hub_create_issue", ids(["hub"]))).toMatchObject({
+      server: "hub",
+      reading: "github",
+    });
+    expect(resolve("comforge_comforge_publish")).toMatchObject({
+      server: "comforge",
+      reading: "comforge",
+    });
+    expect(resolve("tracker_create_pull_request")).toEqual({
+      server: "",
+      rest: "tracker_create_pull_request",
+      reading: null,
+    });
+  });
+
+  test("with configured names: the longest configured server whose OpenCode form prefixes the tool", () => {
+    expect(resolve("my_gh_create_issue", ids(["my.gh"]), ["my.gh", "my"])).toMatchObject({
+      server: "my_gh",
+      rest: "create_issue",
+      reading: "github",
+    });
+    expect(resolve("docs_v2_search", ids([], ["docs"]), ["docs", "docs_v2"])).toMatchObject({
+      server: "docs_v2",
+      reading: null,
+    });
+    // Two configured servers that collide in OpenCode's form resolve to the governed reading.
+    expect(resolve("a_b_create_issue", ids(), ["a.b", "a_b-github".slice(0, 3)]).reading).toBe(
+      null,
+    );
+    expect(resolve("x_github_list", ids([], ["x.github"]), ["x.github", "x_github"]).reading).toBe(
+      "github",
+    );
+    // Case and punctuation follow OpenCode's naming.
+    expect(resolve("My_GH_merge_pr", ids(["my.gh"]), ["My.GH"]).reading).toBe("github");
+  });
+
+  test("declarations that collide in OpenCode's form are refused at load", () => {
+    expect(() => ids(["my.gh"], ["my_gh"])).toThrow(/both/);
+    expect(() =>
+      createOpenCodeHook(
+        { mode: "enforce", githubServers: ["a.b"], otherServers: ["a_b"] },
+        "/tmp",
+      ),
+    ).toThrow(/both/);
+  });
+
+  test("the handler denies or passes by the resolved server", () => {
+    const hook = createOpenCodeHook({ mode: "enforce", otherServers: ["acme"] }, "/tmp");
+    expect(() => hook({ tool: "acme_github_create_pull_request", input: {} })).toThrow(
+      ComforgeToolDenied,
+    );
+    expect(() => hook({ tool: "acme_create_issue", input: {} })).not.toThrow();
+    expect(() => hook({ tool: "x_create_issue", input: {} }, ["x"])).not.toThrow();
+    expect(() => hook({ tool: "x_create_pull_request", input: {} }, ["x"])).toThrow(
+      /mcp-unidentified-write/,
+    );
   });
 });

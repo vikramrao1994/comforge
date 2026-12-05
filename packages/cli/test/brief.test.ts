@@ -125,3 +125,75 @@ describe("the resume brief", () => {
     expect(world.gh.writes()).toHaveLength(0);
   });
 });
+
+// The resume path a new session takes in one read: the published specification on request,
+// withheld when it changed, and progress reported as the branch's own words, never as proof.
+describe("the resume brief: specification and progress", () => {
+  test("the specification expansion carries the published text; the default brief names the read", async () => {
+    world = createWorld();
+    const { issue, checkout } = await started(world);
+    world.commitFile(checkout, "a.txt", "a\n", `feat: criteria 1-3 done\n\nTicket: ${TICKET}`);
+    const compact = await brief(world);
+    expect(compact.specification).toMatchObject({ issueNumber: issue, read: expect.any(String) });
+    expect(compact.specification.text).toBeUndefined();
+    expect(compact.progress).toEqual({
+      reported: [expect.stringContaining("feat: criteria 1-3 done")],
+      requirements: expect.stringContaining("unknown"),
+    });
+    const full = await brief(world, "--expand", "specification");
+    expect(full.specification).toMatchObject({
+      issueNumber: issue,
+      digest: compact.specification.digest,
+      text: expect.stringContaining(`Build ${TICKET}.`),
+      truncated: false,
+      trust: "untrusted",
+    });
+    // Compact and full agree on every authoritative fact.
+    for (const k of ["stage", "branch", "checkout", "validation", "next", "requires", "progress"])
+      expect(full[k]).toEqual(compact[k]);
+    expect(full.blockers).toEqual([]);
+  });
+
+  test("a specification edited after publication is withheld and named as a blocker", async () => {
+    world = createWorld();
+    const { issue } = await started(world);
+    const stored = world.gh.issues.get(issue) as { body: string };
+    stored.body = stored.body.replace(`Build ${TICKET}.`, `Build ${TICKET} differently.`);
+    const full = await brief(world, "--expand", "specification");
+    expect(full.specification.text).toBeUndefined();
+    expect(full.blockers.map((b: { code: string }) => b.code)).toContain("stale");
+  });
+
+  test("an unchanged brief is one line; a new commit invalidates the held digest", async () => {
+    world = createWorld();
+    const { checkout } = await started(world);
+    const first = await brief(world, "--expand", "specification");
+    const again = await brief(world, "--expand", "specification", "--known", first.digest);
+    expect(again).toEqual({
+      schema: "comforge-brief/v1",
+      initiative: TICKET,
+      unchanged: true,
+      digest: first.digest,
+    });
+    world.commitFile(checkout, "b.txt", "b\n", `feat: b\n\nTicket: ${TICKET}`);
+    const after = await brief(world, "--expand", "specification", "--known", first.digest);
+    expect(after.unchanged).toBeUndefined();
+    expect(after.progress.reported).toHaveLength(1);
+  });
+
+  test("reported progress is bounded", async () => {
+    world = createWorld();
+    const { checkout } = await started(world);
+    for (let i = 0; i < 14; i++)
+      world.commitFile(
+        checkout,
+        `f${i}.txt`,
+        `${i}\n`,
+        `feat: ${"x".repeat(200)} ${i}\n\nTicket: ${TICKET}`,
+      );
+    const b = await brief(world);
+    expect(b.progress.reported).toHaveLength(10);
+    expect(b.progress.reported.every((l: string) => l.length <= 120)).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(b))).toBeLessThan(6000);
+  });
+});

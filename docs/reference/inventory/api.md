@@ -728,9 +728,11 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `ComforgeToolDenied` | class | Thrown to OpenCode so the call fails before it runs; the message is what the agent reads. |
 | `OPENCODE_CLIENT` | constant | — |
+| `asOpenCodeName` | function | A server name in the form OpenCode gives it in tool names (`my.gh` → `my_gh`), lower case. |
 | `createOpenCodeHook` | function | Builds the `execute.before` handler. |
 | `openCodeCalls` | function | The policy calls one OpenCode tool event holds; null when the event cannot be checked. |
-| `openCodeIdentities` | function | Declared server names in the form OpenCode gives them in tool names. |
+| `openCodeIdentities` | function | Declared server names in OpenCode's form. |
+| `resolveOpenCodeServer` | function | Which server an OpenCode MCP tool name (`<server>_<tool>`) belongs to. |
 
 ## `@comforge/mcp` 0.11.4
 

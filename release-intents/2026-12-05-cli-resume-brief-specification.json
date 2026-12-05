@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "context --initiative --expand specification returns the published specification while its digest matches; the brief lists reported commit subjects; the handover skill resumes in one read; OpenCode MCP names resolve to the configured or longest known server.",
+  "breaking": null,
+  "covers": []
+}

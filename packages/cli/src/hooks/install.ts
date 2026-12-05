@@ -386,8 +386,26 @@ export default Plugin.define({
   async setup(ctx) {
     let check = null
     let unavailable = null
+    // The configured MCP server names, so a tool name resolves to its real server. Refreshed in
+    // the background (the handler stays synchronous); until the first list, the adapter resolves
+    // by the longest known name.
+    let configured
+    let listing = false
+    const refresh = () => {
+      if (listing || !ctx.mcp?.list) return
+      listing = true
+      Promise.resolve(ctx.mcp.list())
+        .then((out) => {
+          const list = Array.isArray(out) ? out : (out?.servers ?? out?.data ?? [])
+          configured = list.map((s) => (typeof s === "string" ? s : s?.name)).filter((n) => typeof n === "string")
+        })
+        .catch(() => {})
+        .finally(() => { listing = false })
+    }
+    refresh()
     ctx.tool.hook("execute.before", (event) => {
-      if (check) return check(event)
+      refresh()
+      if (check) return check(event, configured)
       if (options.failClosed && !UNCHECKED.has(event.tool))
         throw new Error(\`Comforge tool-call policy is unavailable (\${unavailable ?? "not loaded"}); blocked because the plugin is fail-closed.\`)
     })

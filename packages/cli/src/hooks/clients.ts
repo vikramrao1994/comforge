@@ -33,7 +33,7 @@ function runOpenCodeEvent(text: string, given: HookOptions, projectDir: string):
     mapped.tool,
     mapped.calls,
     projectDir,
-    options,
+    mapped.servers ? { ...options, servers: mapped.servers } : options,
     started,
     () => performance.now(),
   );

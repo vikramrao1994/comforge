@@ -58,10 +58,95 @@ export interface OpenCodeHookOptions {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Declared server names in the form OpenCode gives them in tool names. */
+/** A server name in the form OpenCode gives it in tool names (`my.gh` → `my_gh`), lower case. */
+export const asOpenCodeName = (n: string) => n.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCase();
+
+/**
+ * Declared server names in OpenCode's form. Two declarations that become the same name there
+ * (`my.gh` as GitHub, `my_gh` as other) cannot be told apart in a tool name: refused, so a
+ * misconfigured plugin fails at load instead of resolving either way.
+ */
 export function openCodeIdentities(servers: HookOptions["servers"]): HookOptions["servers"] {
-  const asOpenCode = (n: string) => n.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCase();
-  return { github: servers.github.map(asOpenCode), other: servers.other.map(asOpenCode) };
+  const github = servers.github.map(asOpenCodeName);
+  const other = servers.other.map(asOpenCodeName);
+  const both = github.filter((g) => other.includes(g));
+  if (both.length > 0)
+    throw new Error(
+      `comforge: ${both[0]} is declared both as a GitHub server and as another server in OpenCode's naming`,
+    );
+  return { github, other };
+}
+
+type Reading = "github" | "other" | "comforge";
+
+/**
+ * Which server an OpenCode MCP tool name (`<server>_<tool>`) belongs to. A server name may hold
+ * `_`, so every `_` is a candidate boundary, resolved deterministically:
+ *
+ * 1. With the configured server names (the plugin reads them from OpenCode), the longest one
+ *    whose OpenCode form prefixes the tool name is the server. Configured names that collide in
+ *    OpenCode's form resolve to the governed reading when any of them is GitHub's.
+ * 2. Without them: the longest declared (or Comforge's own) name, unless a GitHub-by-name
+ *    prefix is longer, in which case the governed reading wins: a shorter pass-through name
+ *    never hides a longer GitHub one, and a longer declared name is not overridden by a shorter
+ *    name that merely looks like GitHub's.
+ * 3. Otherwise the server is unidentified (only a pull request write is then denied).
+ */
+export function resolveOpenCodeServer(
+  tool: string,
+  ids: HookOptions["servers"],
+  configured?: readonly string[],
+): { server: string; rest: string; reading: Reading | null } {
+  const readingOf = (name: string): Reading | null => {
+    const n = name.toLowerCase();
+    if (ids.github.includes(n)) return "github";
+    if (ids.other.includes(n)) return "other";
+    if (isGithubServer(n, ids)) return "github";
+    if (n === "comforge") return "comforge";
+    return null;
+  };
+  const lower = tool.toLowerCase();
+  if (configured && configured.length > 0) {
+    const byForm = new Map<string, string[]>();
+    for (const c of configured) {
+      const form = asOpenCodeName(c);
+      byForm.set(form, [...(byForm.get(form) ?? []), c]);
+    }
+    const match = [...byForm.keys()]
+      .filter((f) => lower.startsWith(`${f}_`))
+      .sort((a, b) => b.length - a.length)[0];
+    if (match !== undefined) {
+      const names = byForm.get(match) as string[];
+      const readings = names.map((n) => readingOf(n) ?? readingOf(match));
+      const reading = readings.includes("github")
+        ? "github"
+        : readings.every((r) => r === readings[0])
+          ? (readings[0] ?? null)
+          : null;
+      return { server: tool.slice(0, match.length), rest: tool.slice(match.length + 1), reading };
+    }
+  }
+  // D: the longest exact identity (declared, or Comforge's own). G: the shortest prefix that is
+  // GitHub's by name (every longer prefix also contains it). D wins when it is at least as long
+  // as G; otherwise the governed reading does.
+  const exact = (n: string): Reading | null => {
+    const l = n.toLowerCase();
+    if (ids.github.includes(l)) return "github";
+    if (ids.other.includes(l)) return "other";
+    return l === "comforge" ? "comforge" : null;
+  };
+  let d: { at: number; reading: Reading } | null = null;
+  let g: number | null = null;
+  for (let i = tool.indexOf("_"); i > 0; i = tool.indexOf("_", i + 1)) {
+    const prefix = tool.slice(0, i);
+    const reading = exact(prefix);
+    if (reading) d = { at: i, reading };
+    if (g === null && isGithubServer(prefix.toLowerCase())) g = i;
+  }
+  if (d && (g === null || d.at >= g))
+    return { server: tool.slice(0, d.at), rest: tool.slice(d.at + 1), reading: d.reading };
+  if (g !== null) return { server: tool.slice(0, g), rest: tool.slice(g + 1), reading: "github" };
+  return { server: "", rest: tool, reading: null };
 }
 
 /** The policy calls one OpenCode tool event holds; null when the event cannot be checked. */
@@ -69,7 +154,11 @@ export function openCodeCalls(
   event: unknown,
   projectDir: string,
   options: HookOptions,
-): { calls: ToolCall[]; tool: string } | { error: string } | null {
+  configured?: readonly string[],
+):
+  | { calls: ToolCall[]; tool: string; servers?: HookOptions["servers"] }
+  | { error: string }
+  | null {
   if (!isRecord(event) || typeof event.tool !== "string") return { error: "event without a tool" };
   const tool = event.tool;
   const input = isRecord(event.input) ? event.input : {};
@@ -100,21 +189,19 @@ export function openCodeCalls(
     };
   }
   if (PASSING_TOOLS.has(tool)) return null;
-  // `<server>_<tool>`: every `_` is a candidate boundary. OpenCode rewrites a server name's
-  // characters other than letters, digits, `_` and `-` to `_`, so declared names are compared in
-  // that form. A GitHub prefix anywhere decides first; only then do Comforge's own server and a
-  // declared other server pass; otherwise the whole name is judged as a tool of an unidentified
-  // server.
-  const ids = openCodeIdentities(options.servers);
-  const prefixes: [string, string][] = [];
-  for (let i = tool.indexOf("_"); i > 0; i = tool.indexOf("_", i + 1))
-    prefixes.push([tool.slice(0, i), tool.slice(i + 1)]);
-  for (const [server, rest] of prefixes)
-    if (isGithubServer(server.toLowerCase(), ids))
-      return { tool, calls: [{ kind: "mcp", server, tool: rest }] };
-  for (const [server] of prefixes) {
-    const lower = server.toLowerCase();
-    if (lower === "comforge" || ids.other.includes(lower)) return null;
+  const r = resolveOpenCodeServer(tool, options.servers, configured);
+  if (r.reading === "other" || r.reading === "comforge") return null;
+  if (r.reading === "github") {
+    // Judged as GitHub whatever the name: the policy sees it as a declared GitHub server.
+    const servers = {
+      ...options.servers,
+      github: [...options.servers.github, r.server.toLowerCase()],
+    };
+    return {
+      tool,
+      calls: [{ kind: "mcp", server: r.server.toLowerCase(), tool: r.rest }],
+      servers,
+    };
   }
   return { tool, calls: [{ kind: "mcp", server: "", tool }] };
 }
@@ -132,7 +219,7 @@ export function createOpenCodeHook(
   o: OpenCodeHookOptions,
   projectDir: string,
   now: () => number = () => performance.now(),
-): (event: unknown) => void {
+): (event: unknown, configured?: readonly string[]) => void {
   if (!(MODES as readonly string[]).includes(o.mode))
     throw new Error(`comforge: mode must be one of ${MODES.join(", ")}`);
   if (o.failClosed && o.mode !== "enforce")
@@ -145,12 +232,12 @@ export function createOpenCodeHook(
       other: [...(o.otherServers ?? [])],
     }),
   };
-  return (event) => {
+  return (event, configured) => {
     const started = now();
     if (options.mode === "off") return;
     let mapped: ReturnType<typeof openCodeCalls>;
     try {
-      mapped = openCodeCalls(event, projectDir, options);
+      mapped = openCodeCalls(event, projectDir, options, configured);
     } catch (error) {
       mapped = { error: String((error as Error)?.message ?? error).slice(0, 200) };
     }
@@ -167,7 +254,7 @@ export function createOpenCodeHook(
       mapped.tool,
       mapped.calls,
       projectDir,
-      options,
+      mapped.servers ? { ...options, servers: mapped.servers } : options,
       started,
       now,
     );
