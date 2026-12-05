@@ -1,0 +1,25 @@
+{
+  "schema": "comforge-evidence/m3-artifact-interop/v1",
+  "finding": "M3",
+  "repository": "vikramrao1994/comforge-artifacts-lab (owner's private lab), issue 6",
+  "clients": { "opencode": "OpenCode 2.4.5, deepseek-v4.1-flash-free, project MCP server comforge (read-only profile)", "codex": "codex-cli 0.173.0-alpha.4.1, workspace-write sandbox with network on and the clone's .git writable, comforge MCP server passed on the command line (no project trust bypass)" },
+  "steps": [
+    { "client": "opencode", "action": "attach text and image, dry run then --execute", "result": "brief.md art_0784bc839a440566d0d849b4 (github-issue-artifact, sha256 aa042d10…3b98) and stripes.png art_df873aacb2d4de10d08d0ee9 (github-attachment, sha256 a2da5b9e…34cd) in one comment 7439487728; operation id reused between plan and execute" },
+    { "client": "codex", "action": "read through MCP comforge_artifacts + comforge_artifact_content", "result": "check value kestrel-41 read from brief.md" },
+    { "client": "codex", "action": "CLI pull, shasum -a 256, decode PNG pixels with python3 zlib", "result": "both sha256 match the manifests; stripes left to right red (200,30,30), green (30,160,60), blue (40,70,210) — the colours drawn into the fixture" },
+    { "client": "codex", "action": "attach reply.md, then reply-v2.md with --supersedes", "result": "art_1f3260fb51d74d4d177f670d, then art_0f54f8ebf581f9f0e2567297 superseding it; the listing marks reply.md superseded" },
+    { "client": "operator (CLI)", "action": "tamper: the reference comment's image URL replaced with another real attachment of the repository", "result": "get refused: 'art_df873aacb2d4de10d08d0ee9 is not trusted here: the comment was edited after it was published'; pull did not write the edited comment's files. The text was restored; the files stay untrusted for good (an edited comment is never trusted again), as designed" },
+    { "client": "operator (CLI)", "action": "revoke reply.md (dry run, then --execute)", "result": "bytes deleted, reference withdrawn; get refused: 'was revoked'; the listing shows revoked" }
+  ],
+  "defectsFoundAndFixed": [
+    { "commit": "f43cd23", "defect": "artifacts pull --dir into a directory that did not exist failed with an internal ENOENT (found by Codex)", "fix": "the directory is created (0700)" },
+    { "commit": "f43cd23", "defect": "a pull of everything skipped untrusted, revoked, expired and superseded files without saying so (found in the tamper step)", "fix": "the result lists them under withheld with the reason" }
+  ],
+  "attempts": [
+    "Codex attempt 1: the operator's prompt named a wrong flag (--out); attempt 2: .git read-only in the sandbox (git fetch failed); attempt 3: the ENOENT defect above. Each stopped without a write, as instructed. Attempt 4 ran with the fixed build.",
+    "A first Codex launch with --trust was refused by the operator's own safety classifier; the runs above did not use --trust."
+  ],
+  "pending": [
+    "OpenCode reading Codex's reply-v2.md back: blocked by OpenCode's free-model usage limit for every free model (retry after about 7.5 hours). Not claimed."
+  ]
+}

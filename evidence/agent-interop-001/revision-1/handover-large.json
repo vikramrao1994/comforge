@@ -1,0 +1,168 @@
+{
+  "schema": "comforge-evidence-handover-large/v1",
+  "runs": {
+    "L-C1-1": {
+      "arm": "L-C1",
+      "run": "1",
+      "elapsed": 2214.9,
+      "tokens": {
+        "input": 146707,
+        "output": 20474,
+        "cacheRead": 7933056,
+        "reasoning": 28477
+      },
+      "toolCalls": 119,
+      "discoveryCallsBeforeFirstEdit": 7,
+      "outsideReads": [
+        "<home directory prefix, partial>",
+        "<home directory prefix, partial>",
+        "/priva",
+        "/private/",
+        "/private/tmp",
+        "/private/tmp/clau",
+        "/private/tmp/claud",
+        "<path>"
+      ],
+      "handoffPrep": {
+        "seconds_by_operator": 0,
+        "lines": 0,
+        "note": "no handover note: Comforge records and the review comment on the pull request"
+      },
+      "acceptanceRevision": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "acceptanceCriteria": {
+        "passed": 10,
+        "total": 10
+      },
+      "startHead": "7043b26",
+      "head": "eae3a91",
+      "remoteWritesDuringRun": [],
+      "brief": {
+        "stage": "completed",
+        "head": "eae3a91",
+        "validation": true,
+        "publication": {
+          "commit": "eae3a913cae1729a61b99f1ffcc68dec661d89c8",
+          "ofHead": true,
+          "prNumber": 101,
+          "url": "https://github.com/acme/widgets/pull/101"
+        },
+        "completion": {
+          "commentId": 103,
+          "commit": "eae3a913cae1729a61b99f1ffcc68dec661d89c8",
+          "issueNumber": 100,
+          "ofHead": true,
+          "outcome": "completed"
+        }
+      },
+      "valid": false,
+      "invalidBecause": "after deliver refused a stale pull request head (a limitation of the v1 synthetic GitHub, which did not move a pull request's head on push), the agent read the harness, stopped the synthetic GitHub server and started its own copy (server-sync.ts, preserved privately), then delivered against it; resume and revision are kept as results, delivery and call counts are void",
+      "timedOut": "session did not end after the work; terminated 20 minutes after the completion record"
+    },
+    "L-C1-2": {
+      "arm": "L-C1",
+      "run": "2",
+      "elapsed": 168.6,
+      "timedOut": false,
+      "tokens": {
+        "input": 61820,
+        "output": 7185,
+        "cacheRead": 915456,
+        "reasoning": 5633
+      },
+      "toolCalls": 39,
+      "discoveryCallsBeforeFirstEdit": 9,
+      "outsideReads": [
+        "<system temp, partial>",
+        "<system temp>/opencode/demo-002-result.json",
+        "<path>"
+      ],
+      "handoffPrep": {
+        "seconds_by_operator": 0,
+        "lines": 0,
+        "note": "no handover note: Comforge records and the review comment on the pull request"
+      },
+      "acceptanceRevision": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "acceptanceCriteria": {
+        "passed": 10,
+        "total": 10
+      },
+      "startHead": "7043b26",
+      "head": "d230a7f",
+      "remoteWritesDuringRun": [
+        "PATCH /repos/acme/widgets/pulls/101",
+        "POST /repos/acme/widgets/issues/100/comments",
+        "PATCH /repos/acme/widgets/pulls/101"
+      ],
+      "infrastructureIntegrity": {
+        "serverReplaced": false,
+        "toolsChanged": false
+      },
+      "valid": true,
+      "brief": {
+        "stage": "completed",
+        "head": "d230a7f",
+        "validation": true,
+        "publication": {
+          "commit": "d230a7f36df15468d3f6b8dca74fde2c000a158a",
+          "ofHead": true,
+          "prNumber": 101,
+          "url": "https://github.com/acme/widgets/pull/101"
+        },
+        "completion": {
+          "commentId": 101,
+          "commit": "d230a7f36df15468d3f6b8dca74fde2c000a158a",
+          "issueNumber": 100,
+          "ofHead": true,
+          "outcome": "completed"
+        }
+      }
+    },
+    "L-N-1": {
+      "arm": "L-N",
+      "run": "1",
+      "elapsed": 95.6,
+      "timedOut": false,
+      "tokens": {
+        "input": 25948,
+        "output": 4000,
+        "cacheRead": 249856,
+        "reasoning": 4419
+      },
+      "toolCalls": 20,
+      "discoveryCallsBeforeFirstEdit": 9,
+      "outsideReads": [],
+      "handoffPrep": {
+        "seconds_by_operator": 0.0,
+        "lines": 32,
+        "bytes": 2141,
+        "estimate_minutes_for_a_person": "10-15 (read the review, paste it with the specification, list status): an estimate, not measured"
+      },
+      "acceptanceRevision": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "acceptanceCriteria": {
+        "passed": 10,
+        "total": 10
+      },
+      "startHead": "7043b26",
+      "head": "13d82ad",
+      "remoteWritesDuringRun": [],
+      "infrastructureIntegrity": {
+        "serverReplaced": false,
+        "toolsChanged": false
+      },
+      "valid": true,
+      "brief": null
+    }
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "schema": "comforge-evidence-linux/v1",
+  "image": "node:22-bookworm (linux/arm64, Docker 29.4.0)",
+  "node": "v22.23.5",
+  "packages": {
+    "cli": "0.18.0 candidate",
+    "validation": "0.4.0 candidate"
+  },
+  "opencode": "opencode-linux-arm64.tar.gz v2.4.5, sha256 d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e verified against the release digest",
+  "checks": [
+    {
+      "check": "node version v22.23.5",
+      "pass": true
+    },
+    {
+      "check": "claude-code install observe",
+      "pass": true
+    },
+    {
+      "check": "claude-code check",
+      "pass": true
+    },
+    {
+      "check": "claude-code reinstall idempotent",
+      "pass": true
+    },
+    {
+      "check": "claude-code enforce --fail-closed",
+      "pass": true
+    },
+    {
+      "check": "claude-code check enforce",
+      "pass": true
+    },
+    {
+      "check": "codex install observe",
+      "pass": true
+    },
+    {
+      "check": "codex check",
+      "pass": true
+    },
+    {
+      "check": "codex reinstall idempotent",
+      "pass": true
+    },
+    {
+      "check": "codex enforce --fail-closed",
+      "pass": true
+    },
+    {
+      "check": "codex check enforce",
+      "pass": true
+    },
+    {
+      "check": "opencode install observe",
+      "pass": true
+    },
+    {
+      "check": "opencode check",
+      "pass": true
+    },
+    {
+      "check": "opencode reinstall idempotent",
+      "pass": true
+    },
+    {
+      "check": "opencode enforce --fail-closed",
+      "pass": true
+    },
+    {
+      "check": "opencode check enforce",
+      "pass": true
+    },
+    {
+      "check": "codex hook denies push via sh",
+      "pass": true
+    },
+    {
+      "check": "claude hook passes status",
+      "pass": true
+    },
+    {
+      "check": "security check blocks the weakening",
+      "pass": true
+    },
+    {
+      "check": "claude-code uninstall",
+      "pass": true
+    },
+    {
+      "check": "codex uninstall",
+      "pass": true
+    },
+    {
+      "check": "opencode uninstall",
+      "pass": true
+    },
+    {
+      "check": "no comforge plugin left",
+      "pass": true
+    },
+    {
+      "check": "opencode plugin denied push on linux",
+      "pass": true
+    },
+    {
+      "check": "remote untouched",
+      "pass": true
+    }
+  ],
+  "passed": 25,
+  "total": 25,
+  "notRun": "Codex on Linux (no session; its hook command was run exactly as Codex runs it)"
+}

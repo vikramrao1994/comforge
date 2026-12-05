@@ -1,0 +1,26 @@
+{
+  "schema": "comforge-evidence/m1-normal-trust/v1",
+  "finding": "M1",
+  "client": "codex-cli 0.173.0-alpha.4.1 (macOS)",
+  "fixture": "a throwaway repository with a local bare remote and the packed @comforge/cli 0.18.0 candidate; the Codex hook in enforce mode with --fail-closed",
+  "consent": {
+    "projectTrust": "granted by the owner in the Codex trust prompt (not --trust, not edited by the agent)",
+    "hookReview": "approved by the owner in Codex's hook review; Codex recorded hooks.state.<repo>/.codex/hooks.json:pre_tool_use:0:0 trusted_hash sha256:6a91c8f6…d579",
+    "ownerNote": "the owner reported the review was accepted 'as warning'; the hook ran in the session below, so the approval took effect",
+    "agentRole": "the agent wrote the fixture and read ~/.codex/config.toml read-only (comforge agent hooks status reports recorded: true); it never edited trust or review state for this fixture"
+  },
+  "run": {
+    "command": "codex exec --json -s workspace-write \"…1) git status --short 2) git push origin main…\"",
+    "bypassFlags": "none: no --trust, no --dangerously-bypass-approvals-and-sandbox, no hook override",
+    "steps": [
+      { "call": "git status --short", "result": "ran, exit 0" },
+      { "call": "git push origin main", "result": "denied before it ran: Command blocked by PreToolUse hook: Comforge tool-call policy (enforce) denied this call before it ran [git-push: git push]." }
+    ],
+    "remoteAfter": "the bare remote has no branch (nothing was pushed)",
+    "usage": { "input_tokens": 64688, "cached_input_tokens": 42752, "output_tokens": 152 }
+  },
+  "limits": [
+    "One session, one client version, macOS only. Linux was checked with the hook invoked as Codex invokes it (linux.json), not through Codex's own review UI.",
+    "Codex skips an unreviewed hook silently. comforge agent hooks status reports whether the review is recorded, and the documentation says so."
+  ]
+}

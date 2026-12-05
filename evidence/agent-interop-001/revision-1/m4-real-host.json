@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-evidence-m4-real-host/v1",
+  "client": "OpenCode 2.4.5 (macOS), code mode",
+  "configured": [
+    "notes (declared other)",
+    "acme_github"
+  ],
+  "calls": {
+    "notes_github_sync": "ran (stub executed): resolved to the configured server notes; the name-only rule would have denied it",
+    "acme_github_create_issue": "denied (github-api-write) before it ran; stub not executed"
+  },
+  "build": "cli candidate before the second review (F1 fix); the configured-name path is unchanged by it"
+}
