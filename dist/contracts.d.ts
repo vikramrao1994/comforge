@@ -1,5 +1,5 @@
 /** This package's version; the release version step rewrites it. */
-export declare const VALIDATION_VERSION = "0.3.0";
+export declare const VALIDATION_VERSION = "0.4.0";
 export declare const REPORT_SCHEMA = "comforge-validation-report/v1";
 export type Engine = "hygiene" | "architecture";
 /** `check` = staged changes only, `validate` = the whole tree, `plan` = read-only inventory. */

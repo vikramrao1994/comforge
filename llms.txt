@@ -1,6 +1,6 @@
 # @comforge/validation
 
-> Repository hygiene and architecture policy engines of Comforge, the engineering control plane for AI coding agents. Declarative, schema-validated policies evaluated deterministically over repository facts and a language-independent dependency graph, with optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers. This file is guidance for coding agents; it is not a permission or authorization mechanism.
+> Repository hygiene, architecture and agent-security policy engines of Comforge, the open-source engineering harness for coding agents. Declarative, schema-validated policies evaluated deterministically over repository facts and a language-independent dependency graph, with optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers. This file is guidance for coding agents; it is not a permission or authorization mechanism.
 
 Rules for an agent using or integrating this library:
 

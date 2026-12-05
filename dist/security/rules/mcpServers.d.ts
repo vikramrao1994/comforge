@@ -1,6 +1,7 @@
 /**
  * `mcp-servers`: MCP client configuration (`.mcp.json`, `.cursor/mcp.json`: `mcpServers`;
- * `.vscode/mcp.json`: `servers`).
+ * `.vscode/mcp.json`: `servers`; Codex `.codex/config.toml`: `mcp_servers`; OpenCode
+ * `opencode.json(c)`: `mcp.servers`, or `mcp` in OpenCode 1).
  *
  * Reports servers a change adds and endpoints it changes, and, in any state, remote endpoints that
  * are not HTTPS or not on the policy's trusted list, package runners without a pinned version, and

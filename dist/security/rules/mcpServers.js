@@ -1,4 +1,5 @@
 import { detectSecrets, safeValue } from "../redact.js";
+import { agentMcpEntries } from "./agentFormats.js";
 import { isRecord, lineOf, parseJsonObject, strings, } from "./types.js";
 function canonical(value) {
     if (Array.isArray(value))
@@ -15,8 +16,9 @@ function canonical(value) {
  * a client loads is the client's choice, not the file's. A name in both is reported from both.
  */
 function read(path, text) {
-    const doc = parseJsonObject(text, path);
-    const entries = [];
+    const agent = agentMcpEntries(path, text);
+    const doc = agent ? {} : parseJsonObject(text, path);
+    const entries = agent ? agent.map((e) => [e.name, e.entry]) : [];
     for (const table of ["mcpServers", "servers"])
         if (isRecord(doc[table]))
             for (const [name, v] of Object.entries(doc[table]))

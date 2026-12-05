@@ -41,8 +41,28 @@ const RuleBase = {
     /** Per-code overrides: `allow` drops that code, `warn`/`deny` re-rate it. */
     codes: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), CodeAction).default({}),
 };
-export const DEFAULT_AGENT_SETTINGS = [".claude/settings.json", ".claude/settings.local.json"];
-export const DEFAULT_MCP_CONFIGS = [".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json"];
+export const DEFAULT_AGENT_SETTINGS = [
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".codex/config.toml",
+    ".codex/hooks.json",
+    "opencode.json",
+    "opencode.jsonc",
+    ".opencode/opencode.json",
+    ".opencode/opencode.jsonc",
+    ".opencode/plugins/**",
+    ".opencode/plugin/**",
+];
+export const DEFAULT_MCP_CONFIGS = [
+    ".mcp.json",
+    ".cursor/mcp.json",
+    ".vscode/mcp.json",
+    ".codex/config.toml",
+    "opencode.json",
+    "opencode.jsonc",
+    ".opencode/opencode.json",
+    ".opencode/opencode.jsonc",
+];
 export const DEFAULT_WORKFLOWS = [".github/workflows/*.yml", ".github/workflows/*.yaml"];
 export const DEFAULT_INSTRUCTIONS = [
     "AGENTS.md",
