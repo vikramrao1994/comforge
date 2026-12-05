@@ -1,0 +1,57 @@
+{
+  "schema": "comforge-evidence/agent-enforcement-001-latency/v1",
+  "method": "spawnSync wall time per call, 1 first run + 60 warm runs each; the packed tarball from tooling/release/pack.ts",
+  "results": [
+    {
+      "platform": "darwin 25.5.0 arm64",
+      "cpu": "Apple M2 Pro",
+      "node": "v26.3.0"
+    },
+    {
+      "label": "node --version (process floor)",
+      "first": 19.7,
+      "n": 60,
+      "p50": 19.6,
+      "p95": 20.6,
+      "max": 21.7
+    },
+    {
+      "label": "dist/hook.js pass (git status)",
+      "first": 64.1,
+      "n": 60,
+      "p50": 65.5,
+      "p95": 68.4,
+      "max": 68.6
+    },
+    {
+      "label": "dist/hook.js deny (git push)",
+      "first": 67.8,
+      "n": 60,
+      "p50": 69.2,
+      "p95": 79.5,
+      "max": 99.3
+    },
+    {
+      "label": "src/hook.ts pass (type stripping)",
+      "first": 103.7,
+      "n": 60,
+      "p50": 106.7,
+      "p95": 109.9,
+      "max": 117.5
+    },
+    {
+      "label": "full CLI agent hooks evaluate (comparison)",
+      "first": 207.8,
+      "n": 60,
+      "p50": 196.2,
+      "p95": 199.7,
+      "max": 200.5
+    },
+    {
+      "label": "in-process evaluate (8-command corpus)",
+      "n": 2000,
+      "p50ms": 0,
+      "p95ms": 0.2
+    }
+  ]
+}
