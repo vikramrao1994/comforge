@@ -6,6 +6,7 @@
 - start keeps the verified specification beside the initiative state; the resume brief serves it, checked against its digest, when GitHub is out of reach (a sandbox without network). The handover skill reads review comments of a published pull request before delivering.
 - context --initiative --expand specification returns the published specification while its digest matches; the brief lists reported commit subjects; the handover skill resumes in one read; OpenCode MCP names resolve to the configured or longest known server.
 - artifacts pull creates the --dir it is given when that directory does not exist yet, instead of failing with an internal error, and a pull of everything lists what it withheld and why (untrusted, revoked, expired or superseded).
+- An embedder that keeps initiative state in its own store gets no kept specification copy under .git/comforge.
 - OpenCode: every GitHub reading of an MCP tool name is judged, so no configured name hides a GitHub server; the plugin registers its hook before anything can fail. Resume brief: only an unreachable GitHub falls back to the kept specification; the copy is private and never written through a symlink.
 
 ## 0.17.0
