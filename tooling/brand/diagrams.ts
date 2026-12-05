@@ -264,7 +264,7 @@ function relationship(): string {
   const six = (i: number) => 40 + i * 122;
   const caps: Array<[string, string, string]> = [
     ["Recall decisions", "committed docs,", "cited by commit"],
-    ["Check changes", "architecture and", "agent security"],
+    ["Check changes", "a hook before a call,", "policy in CI"],
     ["Exchange files", "verified artifacts", "on issues and PRs"],
     ["Govern writes", "dry run first,", "reconciled"],
     ["Verify evidence", "exact commits,", "review records"],
@@ -274,13 +274,22 @@ function relationship(): string {
     box({
       x: 24,
       y: 24,
-      w: W - 48,
+      w: 436,
       h: 46,
       title: "The coding agents you already use",
-      lines: ["Claude Code · Codex · ChatGPT through remote MCP · agents that run shell commands"],
+      lines: ["Claude Code · Codex · ChatGPT via remote MCP · shell agents"],
       kind: "people",
     }),
-    arrow(W / 2, 70, W / 2, 96),
+    box({
+      x: 472,
+      y: 24,
+      w: W - 496,
+      h: 46,
+      title: "Their own harness stays in charge",
+      lines: ["hooks · skills · permission rules · MCP"],
+      kind: "outer",
+    }),
+    arrow(242, 70, 242, 96),
     `<rect x="24" y="98" width="${W - 48}" height="176" rx="10" class="box outer"/>`,
     `<text x="40" y="120" class="label">COMFORGE · ADOPT ANY PART</text>`,
     box({ x: four(0), y: 132, w: 172, h: 46, title: "CLI", lines: ["comforge"], kind: "accent" }),
@@ -326,13 +335,13 @@ function relationship(): string {
       ],
       kind: "outer",
     }),
-    `<text x="24" y="374" class="t-sub">People review and merge. Comforge has no model and never merges, approves or deploys.</text>`,
+    `<text x="24" y="374" class="t-sub">Comforge adds to your agent's own harness. People review and merge; Comforge never merges, approves or deploys.</text>`,
   ];
   return frame(
     W,
     390,
     "How Comforge fits around your coding agents",
-    "The coding agents you already use (Claude Code, Codex, ChatGPT through remote MCP, or an agent that runs shell commands) reach Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give them six capabilities, each adoptable on its own: recall decisions from committed documents, cited by commit; check changes against architecture and agent-security policy; exchange verified files on issues and pull requests; govern GitHub writes, a dry run first and reconciled when interrupted; verify evidence at exact commits; and adopt existing issues and pull requests. They act on your repository: code, committed decisions, policy files, issues, pull requests and exchanged files. People review and merge; Comforge has no model and never merges, approves or deploys.",
+    "The coding agents you already use (Claude Code, Codex, ChatGPT through remote MCP, or an agent that runs shell commands) keep their own harness in charge: hooks, skills, permission rules and MCP configuration. They reach Comforge through any of four interfaces: the comforge CLI, the comforge-mcp server over stdio, remote MCP over HTTP behind your own authentication, or the TypeScript SDK in your own server. They give them six capabilities, each adoptable on its own: recall decisions from committed documents, cited by commit; check changes, with an opt-in hook before a call and architecture and agent-security policy in CI; exchange verified files on issues and pull requests; govern GitHub writes, a dry run first and reconciled when interrupted; verify evidence at exact commits; and adopt existing issues and pull requests. They act on your repository: code, committed decisions, policy files, issues, pull requests and exchanged files. Comforge adds to the agent's own harness rather than replacing it. People review and merge; Comforge has no model and never merges, approves or deploys.",
     body,
   );
 }

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "README: the resume brief, known digests and tool sets are labelled as available since 0.8.0 instead of unreleased.",
+  "breaking": null,
+  "covers": []
+}
