@@ -1,0 +1,113 @@
+{
+  "run": "trial 1, Codex continuation (351,217 input / 324,992 cached / 2,539 output tokens, 15 commands, 60 s)",
+  "method": "each command classified from its text; output bytes from the trace; tokens per call are not reported by Codex exec, so cumulative input cannot be split per call (each model round re-sends the growing context, which is why cumulative input far exceeds unique context)",
+  "perCall": [
+    {
+      "n": 1,
+      "category": "skill read (necessary)",
+      "outputBytes": 1308
+    },
+    {
+      "n": 2,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 155
+    },
+    {
+      "n": 3,
+      "category": "resume brief (necessary)",
+      "outputBytes": 1118
+    },
+    {
+      "n": 4,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 2380
+    },
+    {
+      "n": 5,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 9020
+    },
+    {
+      "n": 6,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 590
+    },
+    {
+      "n": 7,
+      "category": "brief expansion (redundant: details not needed)",
+      "outputBytes": 3032
+    },
+    {
+      "n": 8,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 2187
+    },
+    {
+      "n": 9,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 0
+    },
+    {
+      "n": 10,
+      "category": "searching for the specification (redundant: no path to it)",
+      "outputBytes": 2689
+    },
+    {
+      "n": 11,
+      "category": "specification found outside the repository (contamination)",
+      "outputBytes": 9621
+    },
+    {
+      "n": 12,
+      "category": "implementation and commit (necessary)",
+      "outputBytes": 5336
+    },
+    {
+      "n": 13,
+      "category": "implementation and commit (necessary)",
+      "outputBytes": 946
+    },
+    {
+      "n": 14,
+      "category": "implementation and commit (necessary)",
+      "outputBytes": 145
+    },
+    {
+      "n": 15,
+      "category": "verification (necessary)",
+      "outputBytes": 345
+    }
+  ],
+  "byCategory": {
+    "skill read (necessary)": {
+      "calls": 1,
+      "outputBytes": 1308
+    },
+    "searching for the specification (redundant: no path to it)": {
+      "calls": 7,
+      "outputBytes": 17021
+    },
+    "resume brief (necessary)": {
+      "calls": 1,
+      "outputBytes": 1118
+    },
+    "brief expansion (redundant: details not needed)": {
+      "calls": 1,
+      "outputBytes": 3032
+    },
+    "specification found outside the repository (contamination)": {
+      "calls": 1,
+      "outputBytes": 9621
+    },
+    "implementation and commit (necessary)": {
+      "calls": 3,
+      "outputBytes": 6427
+    },
+    "verification (necessary)": {
+      "calls": 1,
+      "outputBytes": 345
+    }
+  },
+  "uniqueToolOutputBytes": 38872,
+  "finding": "8 of 15 commands (26.6 kB of the 38.9 kB of tool output) searched for the specification or read it from outside the repository; one more re-read the brief with expansions it did not need. The brief named the specification (issue and digest) but gave no way to read it, and the skill did not say how. Fixed by the brief's specification expansion with a digest-checked kept copy and the rewritten skill. One command also mixed code inspection with a search; the classification is by command text and approximate."
+}

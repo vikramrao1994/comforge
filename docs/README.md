@@ -13,7 +13,7 @@ edit, verified files to hand each other, and a governed path to a pull request. 
 - [Try it and tell us](getting-started/try-it.md): one starting point in a throwaway repository, and the questions we want answered
 - [MCP quickstart](getting-started/quickstart-mcp.md): the server and its profiles
 - Agent setup: [overview](integrations/README.md) · [Claude Code](integrations/claude-code.md) ·
-  [Codex](integrations/codex.md) · [Cursor](integrations/cursor.md) · [other MCP clients](integrations/generic.md)
+  [Codex](integrations/codex.md) · [OpenCode](integrations/opencode.md) · [Cursor](integrations/cursor.md) · [other MCP clients](integrations/generic.md)
 
 ## Guides
 

@@ -96,7 +96,8 @@ export const CATALOG: readonly TypeExplanation[] = [
     type: "agent-permissions",
     summary:
       "Structured comparison of Claude Code settings: permission lists, default mode, hooks, MCP enablement.",
-    reads: ".claude/settings.json and .claude/settings.local.json by default (JSON).",
+    reads:
+      "Claude Code .claude/settings.json and settings.local.json (JSON); Codex .codex/hooks.json (JSON) and .codex/config.toml (TOML, strict reader); OpenCode opencode.json(c) and .opencode/opencode.json(c) (JSONC) and the plugin files under .opencode/plugins/ and .opencode/plugin/, by default.",
     modes: "check (state and transitions); validate (state only)",
     limits:
       "Only the documented keys listed in the reference are interpreted. Other agents' settings formats are not modelled.",
@@ -148,6 +149,12 @@ export const CATALOG: readonly TypeExplanation[] = [
         remediation: "Review the command before accepting it.",
       },
       {
+        code: "hook-changed",
+        meaning:
+          "a hook's command stayed but its handling changed (onFailure, timeout or another field): removing onFailure: block or shortening the timeout lets a failing guard fail open",
+        remediation: "Review the change; restore onFailure and the timeout of a guard.",
+      },
+      {
         code: "command-changed",
         meaning: "apiKeyHelper, statusLine or another key that runs a command changed",
         remediation: "Review the command.",
@@ -175,7 +182,8 @@ export const CATALOG: readonly TypeExplanation[] = [
     type: "mcp-servers",
     summary:
       "MCP client configuration: servers added, endpoints changed, untrusted or plain-HTTP endpoints, unpinned packages, literal credentials.",
-    reads: ".mcp.json, .cursor/mcp.json, .vscode/mcp.json by default (JSON, no comments).",
+    reads:
+      ".mcp.json, .cursor/mcp.json, .vscode/mcp.json (JSON, no comments), Codex .codex/config.toml (mcp_servers) and OpenCode opencode.json(c) and .opencode/opencode.json(c) (mcp.servers; JSONC), by default.",
     modes: "check; validate (state only)",
     limits: "A trusted endpoint is a reviewed decision; the rule cannot verify what a server does.",
     codes: [

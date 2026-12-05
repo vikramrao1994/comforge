@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "../src/cli.ts";
 import { baseConfig, createWorld, type World } from "./harness.ts";
@@ -98,6 +98,23 @@ describe("comforge artifacts", () => {
     expect(r.json.error).toBe("usage");
     expect(r.json.message).toContain("--dir DIR");
     expect(r.json.detail).toMatchObject({ reason: "not-artifact-id", arguments: ["./mockups"] });
+  });
+
+  test("pull creates a --dir that does not exist yet", async () => {
+    world = createWorld({ config: withCaps([]) });
+    const issue = world.gh.seedIssue({ title: "No artifacts yet", body: "" }).number;
+    const r = await world.cli([
+      "artifacts",
+      "pull",
+      "--issue",
+      String(issue),
+      "--dir",
+      "pulled/nested",
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.json.pulled).toEqual([]);
+    expect(r.json.withheld).toEqual([]);
+    expect(existsSync(path.join(world.primary, "pulled", "nested"))).toBe(true);
   });
 
   test("exactly one target, and a known purpose", async () => {

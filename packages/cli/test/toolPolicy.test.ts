@@ -370,7 +370,10 @@ describe("the hook executable stays small", () => {
     const allowed = new Set([
       "hook.ts",
       "hooks/claudeCode.ts",
+      "hooks/codex.ts",
+      "hooks/opencode.ts",
       "hooks/policy.ts",
+      "hooks/runtime.ts",
       "hooks/shell.ts",
     ]);
     for (const f of allowed) {

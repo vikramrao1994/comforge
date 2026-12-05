@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type * as Artifacts from "@comforge/artifacts";
 import { readWorkingConfig } from "../config.ts";
@@ -310,11 +310,31 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
       }
       case "pull": {
         const dir = path.resolve(rt.cwd, o.dir ?? ".");
+        // A named --dir that does not exist yet is created, as `--dir pulled` reads.
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
         const pulled = await ex.pull(target, dir, o.args.length ? o.args : undefined);
         const unmanaged: { url: string; file: string | null; sha256?: string; reason?: string }[] =
           [];
+        const after = !o.args.length || o.includeUnmanaged ? await ex.list(target) : null;
+        // A pull of everything names what it left out: an edited comment's files are untrusted for
+        // good, and a pull that skipped them without a word would read as "nothing else here".
+        const withheld = o.args.length
+          ? []
+          : (after?.artifacts ?? [])
+              .filter((a) => !a.trusted || a.revoked || a.expired || a.superseded)
+              .map((a) => ({
+                id: a.manifest.id,
+                filename: a.manifest.filename,
+                reason: !a.trusted
+                  ? `untrusted: ${a.untrustedReason ?? "unknown"}`
+                  : a.revoked
+                    ? "revoked"
+                    : a.expired
+                      ? "expired"
+                      : "superseded",
+              }));
         if (o.includeUnmanaged)
-          for (const [i, u] of (await ex.list(target)).unmanaged.entries()) {
+          for (const [i, u] of (after?.unmanaged ?? []).entries()) {
             try {
               const d = await ex.getUnmanaged(http, u.url);
               // An `assets/` link carries no name: the served content type names the format.
@@ -334,7 +354,7 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
               unmanaged.push({ url: u.url, file: null, reason: (e as Error).message });
             }
           }
-        return { result: { repository, target, dir, pulled, unmanaged } };
+        return { result: { repository, target, dir, pulled, withheld, unmanaged } };
       }
       case "get": {
         if (o.args.length !== 1)

@@ -23,6 +23,11 @@ By symptom. Every error code with its cause and fix: [errors](../reference/error
 | `ledger` / `unsafe-path` | `.git/comforge` is a symlink, foreign-owned or world-writable | fix ownership and permissions; never delete it |
 | hard-link probe fails | the filesystem has no hard links (FAT, exFAT, some network mounts) | move the repository, or give the host a SQLite ledger |
 | `unsupported-platform` | Windows | macOS or Linux (WSL) |
+| a Codex project hook never denies anything | the project is not trusted in Codex, or the hook was not reviewed there: Codex then skips it without a warning | `comforge agent hooks status --client codex` (`review.recorded`); start `codex` in the repository, trust it and approve the hook. A changed hook needs a new review |
+| Codex blocks every call with "PreToolUse hook failed" | `--fail-closed` and the hook could not run (no `node_modules`, a nested repository, a submodule) | install dependencies at the working tree's root, or reinstall without `--fail-closed` |
+| the resume brief's specification blocker says `unavailable` | the session has no GitHub access (Codex's default sandbox has no network) and no verified copy was kept (an initiative started before cli 0.18.0) | allow network for that session, or read the specification where GitHub is reachable; initiatives started with 0.18.0 keep a digest-checked copy |
+| OpenCode runs calls unchecked after installing the plugin | the plugin could not load its adapter (the installed `@comforge/cli` has none, or dependencies are missing) and is not fail-closed | `comforge agent hooks check --client opencode`; reinstall with `--fail-closed` to block instead |
+| `mcp-unidentified-write` denies an MCP tool that is not GitHub's | a pull-request-shaped write on a server of unknown identity | reinstall the hook with `--other-servers NAME` for that server (or `--github-servers` if it is GitHub) |
 
 Recovery procedures: [migration and recovery](migration-and-recovery.md) and
 [recipe 4](../recipes/04-interrupted-handover-and-recovery.md). What Comforge does not do:

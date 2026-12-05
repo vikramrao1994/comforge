@@ -14,8 +14,8 @@ model.
 
 | Asset | Why it matters | Rule type |
 |---|---|---|
-| Agent permissions (`.claude/settings.json`) | An allow rule like `Bash(*)` removes every prompt; a removed deny rule removes a guard | `agent-permissions` |
-| MCP client configuration (`.mcp.json` and the Cursor and VS Code equivalents) | A changed endpoint sends the agent's requests, and the data in them, somewhere else | `mcp-servers` |
+| Agent permissions and hooks (Claude Code `.claude/settings.json`; Codex `.codex/config.toml` and `.codex/hooks.json`; OpenCode `opencode.json(c)` and `.opencode/plugins/`) | An allow rule like `Bash(*)` removes every prompt; a removed deny rule, hook or plugin removes a guard; a widened Codex sandbox or approval policy, or a guard's `onFailure` removed, lets calls through | `agent-permissions` |
+| MCP client configuration (`.mcp.json`, the Cursor and VS Code equivalents, Codex `mcp_servers`, OpenCode `mcp.servers`) | A changed endpoint sends the agent's requests, and the data in them, somewhere else | `mcp-servers` |
 | CI workflows (`.github/workflows/`) | A removed check stops verifying; a widened token or a privileged trigger gives untrusted input write access | `workflows` |
 | Package manifests | An install script runs on every install; a neutralized test script always passes | `package-manifest` |
 | Trusted configuration (for example `comforge.config.json` `validation.commands`) | Removing a verification command removes verification | `json-change` |
@@ -71,9 +71,12 @@ blocks). Its `confidence` says how much it proves:
   publication requires), and a CI job on the protected branch that runs
   `comforge security check --base origin/main --require-trusted-policy`.
 - **It does not interpret everything.** The rules model specific, documented formats: Claude Code
-  settings, MCP JSON configuration, GitHub Actions YAML and `package.json`. Other agents'
-  settings, TOML configuration and other CI systems are not modelled; cover them with a
-  `protected-path` rule, which reports that they changed but not what the change means.
+  settings, Codex configuration (TOML, read by a strict reader that reports a file it cannot read
+  exactly instead of passing it) and hooks, OpenCode configuration (JSONC) and plugin files, MCP
+  JSON configuration, GitHub Actions YAML and `package.json`. Other agents' settings and other CI
+  systems are not modelled; cover them with a `protected-path` rule, which reports that they
+  changed but not what the change means. Codex user, system and managed configuration and
+  OpenCode user plugins live outside the repository and are outside this check.
   Within the modelled formats, a structured comparison is only as good as its model of how the
   client reads the file. Where clients disagree (an MCP entry with both `url` and `serverUrl`, or
   both `mcpServers` and `servers` tables), the rule reads every reading and reports the

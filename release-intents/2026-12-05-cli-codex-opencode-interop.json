@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "agent install --client codex|opencode: skills, MCP and the tool-call hook for Codex (.codex/hooks.json) and OpenCode (a generated plugin and the @comforge/cli/hooks/opencode adapter); --github-servers/--other-servers; protects every client's hook configuration.",
+  "breaking": null,
+  "covers": []
+}

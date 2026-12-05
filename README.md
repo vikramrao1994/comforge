@@ -179,11 +179,12 @@ its exact head, and delivery updates that same pull request.
 |---|---|---|
 | `comforge` (CLI) | you, CI, and agents that run shell commands | any agent with a shell can run it; CI runs every recipe |
 | Claude Code hook (`comforge-hook`) | denying governed calls before they run | real headless sessions on Claude Code 2.1.276 and 2.1.332; fail-closed for a missing or crashed hook needs 2.1.295+ (it failed open on 2.1.276) |
-| `comforge-mcp` (MCP over stdio) | a local agent client | Claude Code 2.1.276 and Codex CLI 0.144.6: registration verified, not full sessions |
+| Codex hook and OpenCode plugin (not yet released) | the same policy in Codex and OpenCode | real sessions on Codex 0.173 and OpenCode 2.4.5 (macOS): denials before the call, observe, fail-closed; Codex runs a project hook only after you review it ([Codex](docs/integrations/codex.md), [OpenCode](docs/integrations/opencode.md)) |
+| `comforge-mcp` (MCP over stdio) | a local agent client | Claude Code 2.1.276: registration; Codex 0.173 and OpenCode 2.4.5: sessions used the knowledge tools with citations |
 | Remote MCP over HTTP (`createHttpHandler`) | hosted assistants, behind your own authentication | ChatGPT, on the reference consumer's host: reads, specifications and file exchange ([limits](docs/guides/exchange-artifacts.md#what-each-client-receives)) |
 | TypeScript SDK | your own server or platform | — |
 
-No hook adapter exists for Codex or OpenCode, and other MCP clients are untested; the server
+Other MCP clients are untested; the server
 speaks standard MCP and CI checks it with the MCP SDK's own client
 ([integrations](docs/integrations/README.md)). To give an agent the same history in your
 repository:

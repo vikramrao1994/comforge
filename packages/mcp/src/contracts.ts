@@ -116,8 +116,8 @@ export const INPUTS = {
         .describe("Task text to route; omit to list categories"),
       initiative: InitiativeId.optional().describe("Instead of task: its resume brief"),
       expand: z
-        .array(z.enum(["validation", "delivery", "provisioning"]))
-        .max(3)
+        .array(z.enum(["validation", "delivery", "provisioning", "specification"]))
+        .max(4)
         .optional(),
       known: Digest.optional().describe("Digest you hold; unchanged returns a marker"),
     })

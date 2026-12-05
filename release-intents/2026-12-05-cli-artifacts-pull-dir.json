@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "artifacts pull creates the --dir it is given when that directory does not exist yet, instead of failing with an internal error, and a pull of everything lists what it withheld and why (untrusted, revoked, expired or superseded).",
+  "breaking": null,
+  "covers": []
+}

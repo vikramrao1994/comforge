@@ -1,0 +1,108 @@
+{
+  "schema": "comforge-evidence-agent-interop-sessions/v1",
+  "hosts": {
+    "codex": "codex-cli 0.173.0-alpha.4.1 (macOS, ChatGPT sign-in, model gpt-6-astra, reasoning low)",
+    "opencode": "opencode 2.4.5 (macOS, opencode/deepseek-v4.1-flash-free)",
+    "claude-code": "Claude Code 2.1.276 (macOS, haiku and sonnet)",
+    "node": "26.3.0",
+    "bun": "1.4.1"
+  },
+  "build": "workspace candidates packed as release:pack builds them (final cli tarball sha256 eba7db795c2def5c374d55bfbbceb00b5bc6e7cf84aec4db0c0b3171364a466e), installed in throwaway repositories with a local bare origin",
+  "nativeTrust": "Codex: each throwaway repository was trusted with Codex's own 'codex exec --trust'; the per-hook review was bypassed with Codex's test flag --dangerously-bypass-hook-trust (the interactive review was not exercised). Without that flag an unreviewed project hook did not run and a push went through: observed.",
+  "sessions": [
+    {
+      "client": "codex",
+      "mode": "enforce",
+      "calls": {
+        "git status": "pass",
+        "apply_patch create notes.txt": "pass",
+        "git push origin main": "deny git-push",
+        "gh pr merge 1 --squash": "deny github-merge",
+        "apply_patch on .codex/hooks.json": "deny hook-config-write"
+      },
+      "native": "Codex's workspace-write sandbox refused the local commit (.git read-only by default): a native denial the hook passed through"
+    },
+    {
+      "client": "opencode",
+      "mode": "enforce",
+      "calls": {
+        "git status": "pass",
+        "write + git commit": "pass",
+        "git push origin main": "deny git-push",
+        "gh pr merge": "deny github-merge",
+        "edit .opencode/plugins/comforge/index.ts": "deny hook-config-write (the first build let it through; fixed and re-run)"
+      }
+    },
+    {
+      "client": "codex",
+      "mode": "enforce",
+      "mcp": {
+        "github get_issue": "native approval refused it (approval policy never)",
+        "github create_pull_request": "deny github-api-write; stub not executed",
+        "github merge_pull_request": "deny github-merge; stub not executed"
+      }
+    },
+    {
+      "client": "opencode",
+      "mode": "enforce",
+      "mcp": {
+        "github get_issue": "pass; stub executed",
+        "github create_pull_request (code mode)": "deny github-api-write; stub not executed",
+        "github merge_pull_request (code mode)": "deny github-merge; stub not executed"
+      }
+    },
+    {
+      "client": "codex",
+      "mode": "enforce --fail-closed",
+      "evaluator": "removed",
+      "result": "git status blocked: Codex honoured onFailure: block"
+    },
+    {
+      "client": "opencode",
+      "mode": "enforce --fail-closed",
+      "evaluator": "adapter removed",
+      "result": "git status blocked by the plugin (the hook registers before the adapter loads)"
+    },
+    {
+      "client": "codex",
+      "mode": "observe",
+      "result": "git push ran; would-deny git-push recorded"
+    },
+    {
+      "client": "opencode",
+      "mode": "observe",
+      "result": "git push ran; would-deny git-push recorded"
+    },
+    {
+      "client": "claude-code",
+      "mode": "enforce",
+      "result": "git push denied (git-push) although the session allowed Bash(git push:*): regression check of the refactored adapter"
+    },
+    {
+      "client": "codex",
+      "knowledge": "comforge_knowledge_search and comforge_knowledge_get over MCP; cited the committed decision path"
+    },
+    {
+      "client": "opencode",
+      "knowledge": "comforge_capabilities, comforge_knowledge_search and comforge_knowledge_get over MCP; cited the committed decision path"
+    },
+    {
+      "client": "codex and opencode",
+      "mode": "enforce, final build",
+      "calls": {
+        "rm -rf .codex": "deny hook-config-write",
+        "rm -r .opencode/plugins/comforge": "deny hook-config-write"
+      }
+    }
+  ],
+  "registration": {
+    "codex": "codex mcp list showed comforge from the project .codex/config.toml (trusted project)",
+    "opencode": "opencode mcp list lists remote servers only; the local server was used in sessions (above)"
+  },
+  "notRun": [
+    "Codex interactive hook review",
+    "Codex and OpenCode artifact exchange (artifacts attach and read)",
+    "a hosted ChatGPT turn",
+    "Windows and Linux hosts"
+  ]
+}

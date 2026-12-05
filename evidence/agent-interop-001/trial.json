@@ -1,0 +1,51 @@
+{
+  "schema": "comforge-evidence-agent-interop-trial/v1",
+  "world": "synthetic GitHub: Comforge's test fake on 127.0.0.1 with a fake token; local bare origin; nothing reached github.com",
+  "steps": [
+    {
+      "role": "planning assistant",
+      "by": "synthetic: comforge spec publish run by the operator; no hosted model turn",
+      "result": "specification issue #100"
+    },
+    {
+      "role": "start and criteria 1-3",
+      "by": "Claude Code (sonnet, headless)",
+      "result": "comforge start, commit 1564755, verify PASS",
+      "turns": 32,
+      "costUsd": 0.74
+    },
+    {
+      "role": "continue",
+      "by": "Codex",
+      "context": "only 'continue DEMO-001'; used the handover skill and comforge context --initiative",
+      "result": "criteria 4-6, commit 06caccb, verify PASS",
+      "tokens": {
+        "input": 351217,
+        "cachedInput": 324992,
+        "output": 2539
+      },
+      "toolCalls": 15,
+      "contamination": "also read a local copy of the specification draft left in the parent directory of the repository (a setup mistake, removed before the next step)"
+    },
+    {
+      "role": "review, verify, publish",
+      "by": "OpenCode",
+      "result": "reviewed all 6 criteria against the specification read through comforge issue 100; no deviation, no fix commit; verify PASS on 06caccb; comforge publish (dry run, then --execute) opened PR #101"
+    },
+    {
+      "role": "review assistant",
+      "by": "synthetic MCP client (comforge_context, comforge_pr)",
+      "result": "stage published, validation PASS ofHead true, PR #101 head 06caccb"
+    }
+  ],
+  "remoteWrites": [
+    "POST issues (specification)",
+    "POST pulls (PR #101)"
+  ],
+  "duplicateWrites": 0,
+  "independentAcceptance": "8/8 checks (specification mockups, limits, separators, NFKD, TypeError) on the published head; CHANGELOG Unreleased present; both commits carry Ticket: DEMO-001",
+  "notExercised": [
+    "a revision by the reviewer (none was needed)",
+    "completion record and deliver"
+  ]
+}

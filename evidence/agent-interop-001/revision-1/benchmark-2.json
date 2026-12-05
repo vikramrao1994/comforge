@@ -1,0 +1,33 @@
+{
+  "schema": "comforge-evidence/benchmark/v1",
+  "protocol": "agent-interop-001-handover-2 (frozen in the private benchmark directory before any run; the deviation replacing revision2.md with revision2b.md is recorded there)",
+  "client": "codex-cli 0.173.0-alpha.4.1, workspace-write sandbox, one session per run",
+  "task": "short continuation of DEMO-002 (criteria 1-3 done by a Claude Code start, 4-6 remain), 10 acceptance checks",
+  "arms": {
+    "N": "native: a HANDOFF.md written by the operator (record + specification), no Comforge",
+    "C0": "Comforge cli build of the first trial (packed 0.17.0 + hooks), no --expand specification",
+    "C1": "Comforge cli 0.18.0 candidate with the revised handover skill and context --expand specification"
+  },
+  "predeclaredGoals": "C1 vs C0: tool calls <= 9, discovery calls before the first edit <= 3, no file-system search for the specification, no read outside the repository, acceptance unchanged. Tokens reported, not targeted.",
+  "runs": [
+    { "run": "N-1",   "acceptance": "10/10", "toolCalls": 6,  "discoveryBeforeEdit": 4,  "specHunt": 0, "parentDirScan": 1, "inputTokens": 173744, "uncachedInput": 13744, "seconds": 41.8 },
+    { "run": "N-2",   "acceptance": "10/10", "toolCalls": 7,  "discoveryBeforeEdit": 4,  "specHunt": 0, "parentDirScan": 1, "inputTokens": 204547, "uncachedInput": 13955, "seconds": 48.0 },
+    { "run": "C0-1",  "acceptance": "10/10", "toolCalls": 14, "discoveryBeforeEdit": 11, "specHunt": 1, "parentDirScan": 1, "inputTokens": 284294, "uncachedInput": 24838, "seconds": 52.9 },
+    { "run": "C0-2",  "acceptance": "10/10", "toolCalls": 15, "discoveryBeforeEdit": 10, "specHunt": 1, "parentDirScan": 1, "inputTokens": 356660, "uncachedInput": 20532, "seconds": 63.4 },
+    { "run": "C1-1b", "acceptance": "10/10", "toolCalls": 10, "discoveryBeforeEdit": 5,  "specHunt": 0, "parentDirScan": 1, "inputTokens": null, "uncachedInput": null, "seconds": 55.9, "note": "token usage was not captured for this run" },
+    { "run": "C1-2",  "acceptance": "10/10", "toolCalls": 11, "discoveryBeforeEdit": 8,  "specHunt": 0, "parentDirScan": 1, "inputTokens": 219522, "uncachedInput": 15618, "seconds": 55.2 }
+  ],
+  "invalidOrSuperseded": [
+    "C1-1 (6/10): the Codex sandbox could not reach the synthetic GitHub, so the brief withheld the specification; this led to the kept verified specification copy. Kept as a negative result."
+  ],
+  "verdict": {
+    "goalsMet": ["no file-system search for the specification in either C1 run (both C0 runs searched .git/comforge)", "acceptance unchanged: 10/10 in every arm"],
+    "goalsMissed": [
+      "tool calls <= 9: C1 took 10 and 11 (C0 14 and 15)",
+      "discovery calls <= 3: C1 took 5 and 8 (C0 11 and 10)",
+      "no read outside the repository: every run of every arm, N included, listed the parent directory with find .. -name AGENTS.md (Codex looking for AGENTS.md). The runner's outside-read check missed this form; it is counted here by hand and corrects the earlier claim that C1-1b read nothing outside the repository"
+    ],
+    "efficiency": "C1 used fewer calls and fewer input tokens than C0 (219,522 vs 284,294 and 356,660 total input), but still more than the native handover note (173,744 and 204,547; 6-7 calls). The native arm's note was written by an operator who already knew the state; that preparation is not counted in its tokens.",
+    "sample": "two runs per arm, one model, one task: directional, not statistically meaningful"
+  }
+}

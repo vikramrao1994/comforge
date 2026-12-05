@@ -1,6 +1,7 @@
 /**
  * `mcp-servers`: MCP client configuration (`.mcp.json`, `.cursor/mcp.json`: `mcpServers`;
- * `.vscode/mcp.json`: `servers`).
+ * `.vscode/mcp.json`: `servers`; Codex `.codex/config.toml`: `mcp_servers`; OpenCode
+ * `opencode.json(c)`: `mcp.servers`, or `mcp` in OpenCode 1).
  *
  * Reports servers a change adds and endpoints it changes, and, in any state, remote endpoints that
  * are not HTTPS or not on the policy's trusted list, package runners without a pinned version, and
@@ -9,6 +10,7 @@
  */
 import type { SecurityRule } from "../policy.ts";
 import { detectSecrets, safeValue } from "../redact.ts";
+import { agentMcpEntries } from "./agentFormats.ts";
 import {
   isRecord,
   lineOf,
@@ -47,8 +49,9 @@ function canonical(value: unknown): string {
  * a client loads is the client's choice, not the file's. A name in both is reported from both.
  */
 function read(path: string, text: string): Server[] {
-  const doc = parseJsonObject(text, path);
-  const entries: [string, unknown][] = [];
+  const agent = agentMcpEntries(path, text);
+  const doc = agent ? {} : parseJsonObject(text, path);
+  const entries: [string, unknown][] = agent ? agent.map((e) => [e.name, e.entry]) : [];
   for (const table of ["mcpServers", "servers"] as const)
     if (isRecord(doc[table]))
       for (const [name, v] of Object.entries(doc[table] as Record<string, unknown>))
