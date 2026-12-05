@@ -16,7 +16,8 @@
   "type": "module",
   "sideEffects": false,
   "bin": {
-    "comforge": "./src/cli.ts"
+    "comforge": "./src/cli.ts",
+    "comforge-hook": "./src/hook.ts"
   },
   "exports": {
     ".": "./src/index.ts",

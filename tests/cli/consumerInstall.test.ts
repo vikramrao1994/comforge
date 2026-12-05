@@ -67,7 +67,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
 
   test("manifest: an executable, typed exports and exact published Comforge dependencies", () => {
     const manifest = JSON.parse(readFileSync(path.join(consumer, "node_modules", "@comforge", "cli", "package.json"), "utf8"));
-    expect(manifest.bin).toEqual({ comforge: "./dist/cli.js" });
+    expect(manifest.bin).toEqual({ comforge: "./dist/cli.js", "comforge-hook": "./dist/hook.js" });
     expect(manifest.exports["."]).toEqual({ types: "./dist/index.d.ts", default: "./dist/index.js" });
     // Exactly the source manifest's dependencies; every Comforge sibling is an exact version.
     const source = JSON.parse(readFileSync(path.join(REPO, "packages", "cli", "package.json"), "utf8"));
@@ -78,6 +78,20 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     expect(lstatSync(bin).isSymbolicLink()).toBe(true);
     expect(readFileSync(bin, "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
     expect(statSync(bin).mode & 0o111).not.toBe(0);
+  });
+
+  test("the installed comforge-hook runs from node_modules and denies a direct push", () => {
+    const hook = path.join(consumer, "node_modules", ".bin", "comforge-hook");
+    expect(readFileSync(hook, "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
+    const event = (command: string) => JSON.stringify({ hook_event_name: "PreToolUse", cwd: consumer, tool_name: "Bash", tool_input: { command } });
+    const run = (command: string) =>
+      spawnSync(hook, ["claude-code", "--mode", "enforce"], { input: event(command), encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: consumer } });
+    const deny = run("git push origin main");
+    expect(deny.status).toBe(0);
+    expect(JSON.parse(deny.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
+    const pass = run("git status");
+    expect(pass.status).toBe(0);
+    expect(pass.stdout).toBe("");
   });
 
   test("nothing private ships: no portfolio identifiers, application imports, paths or credentials", () => {

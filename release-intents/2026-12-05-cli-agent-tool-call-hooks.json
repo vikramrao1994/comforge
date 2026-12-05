@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "agent install --hooks: an opt-in Claude Code PreToolUse hook (comforge-hook; modes off, observe, enforce) that denies direct git push, GitHub writes and package publication before they run; agent hooks status|check|evaluate|uninstall.",
+  "breaking": null,
+  "covers": []
+}
