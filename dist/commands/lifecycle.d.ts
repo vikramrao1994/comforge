@@ -58,13 +58,19 @@ export declare function status(ctx: CommandContext, options: {
 }): Promise<CommandResult>;
 export declare const BRIEF_SCHEMA = "comforge-brief/v1";
 /** Sections `brief` leaves out unless named in `expand`; each is one `status` call away. */
-export declare const BRIEF_EXPANSIONS: readonly ["validation", "delivery", "provisioning"];
+export declare const BRIEF_EXPANSIONS: readonly ["validation", "delivery", "provisioning", "specification"];
 export type BriefExpansion = (typeof BRIEF_EXPANSIONS)[number];
 /**
  * The resume essentials of one initiative in one read: where it is, what its checkout holds,
  * whether the recorded validation, publication and completion are of the current head, what
  * blocks the next lifecycle step and which step that is. Everything comes from the local
- * record, the trusted configuration and local git; nothing is fetched and nothing is written.
+ * record, the trusted configuration and local git; nothing is written, and nothing is fetched
+ * unless `specification` is expanded: then the published specification is read from GitHub and
+ * returned only when its digest still matches the one the initiative started from.
+ *
+ * Progress is what the branch's commit subjects report (their authors' words, untrusted), and
+ * whether each requirement is done stays `unknown`: a commit or a passing validation never
+ * proves a requirement. The specification is the authority; compare it with the code.
  *
  * It decides nothing: `verify` and `deliver` run their own checks again on every call, so a
  * blocker missed or misreported here can never let a write through. History (every validation,

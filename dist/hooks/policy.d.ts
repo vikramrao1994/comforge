@@ -89,6 +89,10 @@ export declare const RULES: {
         readonly class: "prohibited";
         readonly guidance: "The agent settings that hold this policy are the owner's to change (`comforge agent hooks uninstall` is an owner command). Ask the owner.";
     };
+    readonly "mcp-unidentified-write": {
+        readonly class: "opaque";
+        readonly guidance: "This MCP tool looks like a pull request write on a server the policy does not know. If the server is GitHub, use the Comforge command for the write; the owner declares the server's identity in the hook configuration (`--github-server NAME`, or `--other-server NAME` for a server that is not GitHub).";
+    };
     readonly "opaque-governed": {
         readonly class: "opaque";
         readonly guidance: "This command hides a Git or GitHub operation from the check (an inline script, a here-document, a variable used as a command, or quoting the checker cannot follow). Run the git or gh command directly so it can be checked, or use the Comforge command for it.";
@@ -127,11 +131,30 @@ export type Outcome = {
 };
 /** The largest command line the adapter hands to the policy. */
 export declare const MAX_COMMAND_BYTES: number;
-export declare function evaluate(call: ToolCall): Decision;
+/**
+ * A shell command as the policy should read it when it runs in `dir`: a working directory inside
+ * an agent configuration directory makes bare file names (`echo {} > hooks.json`) its files, so
+ * the directory is made explicit, exactly as `cd DIR && command` would read.
+ */
+export declare function inDirectory(command: string, dir: string | undefined, projectDir: string): string;
+/** The files an apply_patch-format patch adds, updates, deletes or moves to. */
+export declare function patchTargets(patch: string): string[];
+/**
+ * MCP server identities the owner declares in the hook's own configuration: `github` servers are
+ * judged as GitHub whatever their name; `other` servers are never judged as GitHub.
+ */
+export interface McpIdentities {
+    github: readonly string[];
+    other: readonly string[];
+}
+export declare const NO_IDENTITIES: McpIdentities;
+/** Whether a server is judged as GitHub: declared other servers never, declared GitHub ones always. */
+export declare function isGithubServer(server: string, ids?: McpIdentities): boolean;
+export declare function evaluate(call: ToolCall, ids?: McpIdentities): Decision;
 export declare function denialMessage(d: Extract<Decision, {
     action: "deny";
 }>, mode: Mode): string;
-export declare function decide(call: ToolCall, mode: Mode): Outcome;
+export declare function decide(call: ToolCall, mode: Mode, ids?: McpIdentities): Outcome;
 /** A short, non-reversible fingerprint of a call for local telemetry; never its text. */
 export declare function fingerprint(call: ToolCall): {
     sha256: string;

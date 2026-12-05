@@ -15,6 +15,7 @@ export function openContext(rt, options = {}) {
         repo,
         host,
         state: options.state ?? openState(repo.commonDir),
+        embeddedState: options.state !== undefined,
         working: () => {
             working ??= readWorkingConfig(repo.root);
             return working;

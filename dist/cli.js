@@ -17,7 +17,7 @@ import { ARCHITECTURE_ACTIONS, HYGIENE_ACTIONS, renderValidation, validation, } 
 import { configJsonSchema } from "./config.js";
 import { openContext } from "./context.js";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.js";
-import { runClaudeCodeHook } from "./hooks/claudeCode.js";
+import { evaluateHookEvent, HOOK_CLIENTS } from "./hooks/clients.js";
 import { applyHookInstall, HOOK_SCOPES, hooksCheck, hooksStatus, hooksUninstall, MODE_NOTES, planHookInstall, } from "./hooks/install.js";
 import { MODES, POLICY_VERSION } from "./hooks/policy.js";
 import { compactJson, stableJson, summarize } from "./json.js";
@@ -86,6 +86,8 @@ const VALUE_FLAGS = new Set([
     "--mode",
     "--scope",
     "--event",
+    "--github-servers",
+    "--other-servers",
 ]);
 export function parseArgs(argv) {
     const positional = [];
@@ -127,6 +129,8 @@ const KNOWN_FLAGS = {
         "--fail-closed",
         "--scope",
         "--event",
+        "--github-servers",
+        "--other-servers",
     ],
     schema: [],
     start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
@@ -236,6 +240,11 @@ const str = (p, name) => {
     const v = p.flags.get(name);
     return typeof v === "string" ? v : undefined;
 };
+/** A comma-separated value flag as a list. */
+const strs = (p, name) => (str(p, name) ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 const grantFile = (p, rt) => {
     const f = str(p, "--grant");
     return f ? path.resolve(rt.cwd, f) : undefined;
@@ -286,20 +295,34 @@ export async function runCommand(p, rt) {
                 const action = p.positional[1];
                 if (p.positional.length !== 2 || !HOOK_ACTIONS.includes(action))
                     fail("usage", `agent hooks <${HOOK_ACTIONS.join("|")}>`);
+                const hookClient = () => {
+                    const c = str(p, "--client") ?? "claude-code";
+                    if (!HOOK_CLIENTS.includes(c))
+                        fail("usage", `--client takes ${HOOK_CLIENTS.join(", ")}`);
+                    return c;
+                };
                 if (action === "status")
-                    return { result: hooksStatus(root()) };
+                    return { result: hooksStatus(root(), { client: hookClient() }) };
                 if (action === "check") {
-                    const r = hooksCheck(root(), p.flags.has("--scope") ? { scope: scope() } : {});
+                    const r = hooksCheck(root(), {
+                        client: hookClient(),
+                        ...(p.flags.has("--scope") ? { scope: scope() } : {}),
+                    });
                     return { result: r, exit: r.ok ? EXIT.ok : EXIT.refused };
                 }
                 if (action === "uninstall")
                     return {
-                        result: hooksUninstall(root(), { scope: scope(), write: p.flags.has("--write") }),
+                        result: hooksUninstall(root(), {
+                            client: hookClient(),
+                            scope: scope(),
+                            write: p.flags.has("--write"),
+                            force: p.flags.has("--force"),
+                        }),
                     };
                 // evaluate: a diagnostic of what the hook would answer for one event; never the hook itself.
                 const client = str(p, "--client") ?? "claude-code";
-                if (client !== "claude-code")
-                    fail("usage", "--client takes claude-code");
+                if (!HOOK_CLIENTS.includes(client))
+                    fail("usage", `--client takes ${HOOK_CLIENTS.join(", ")}`);
                 const file = str(p, "--event");
                 let text;
                 try {
@@ -309,9 +332,12 @@ export async function runCommand(p, rt) {
                     return fail("usage", file ? `${file} is not readable` : "no event on stdin");
                 }
                 const m = mode();
-                const r = runClaudeCodeHook(text, { mode: m, failClosed: p.flags.has("--fail-closed") }, {
-                    CLAUDE_PROJECT_DIR: rt.cwd,
-                });
+                const hookOptions = {
+                    mode: m,
+                    failClosed: p.flags.has("--fail-closed"),
+                    servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
+                };
+                const r = evaluateHookEvent(client, text, hookOptions, rt.cwd);
                 return {
                     result: {
                         schema: "comforge-agent-hooks-evaluate/v1",
@@ -326,7 +352,7 @@ export async function runCommand(p, rt) {
                 };
             }
             if (p.positional[0] !== "install" || p.positional.length !== 1)
-                fail("usage", "agent install --client claude-code [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local]] [--write] | agent hooks <status|check|evaluate|uninstall>");
+                fail("usage", "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]");
             const client = str(p, "--client");
             if (!AGENT_CLIENTS.includes(client ?? ""))
                 fail("usage", `--client takes ${AGENT_CLIENTS.join(", ")}`);
@@ -335,13 +361,15 @@ export async function runCommand(p, rt) {
                 !["knowledge", "investigation", "review", "execution", "maintenance"].includes(toolset))
                 fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
             const hooks = p.flags.has("--hooks");
-            for (const f of ["--mode", "--fail-closed", "--scope"])
+            for (const f of ["--mode", "--fail-closed", "--scope", "--github-servers", "--other-servers"])
                 if (!hooks && p.flags.has(f))
                     fail("usage", `${f} belongs to --hooks`);
             const dir = root();
             // Every refusal happens before anything is written: the hook plan first, then the skills.
             const hookPlan = hooks
                 ? planHookInstall(dir, {
+                    client: client,
+                    servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
                     scope: scope(),
                     mode: mode("observe"),
                     failClosed: p.flags.has("--fail-closed"),
@@ -368,7 +396,10 @@ export async function runCommand(p, rt) {
                     next: [
                         ...plan.next,
                         ...(p.flags.has("--write")
-                            ? ["comforge agent hooks check, then review and commit the settings file like code"]
+                            ? [
+                                `comforge agent hooks check --client ${client}, then review and commit ${hookPlan.path} like code`,
+                                ...hookPlan.activation,
+                            ]
                             : []),
                     ],
                 },

@@ -14,38 +14,28 @@
  * The mode comes only from this process's arguments, which the settings file fixes; nothing in
  * the event, the environment or the repository can change it.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
-import { decide, fingerprint, MAX_COMMAND_BYTES, MODES, POLICY_VERSION, } from "./policy.js";
+import { MAX_COMMAND_BYTES } from "./policy.js";
+import { decideEvent, MAX_EVENT_BYTES } from "./runtime.js";
+export { gitCommonDir, MAX_EVENT_BYTES, parseHookArgs, telemetryFile, } from "./runtime.js";
 export const HOOK_CLIENT = "claude-code";
-export const MAX_EVENT_BYTES = 1024 * 1024;
-const TELEMETRY_CAP_BYTES = 1024 * 1024;
-export function parseHookArgs(argv) {
-    let mode;
-    let failClosed = false;
-    for (let i = 0; i < argv.length; i++) {
-        const a = argv[i];
-        if (a === "--mode")
-            mode = argv[++i];
-        else if (a.startsWith("--mode="))
-            mode = a.slice(7);
-        else if (a === "--fail-closed")
-            failClosed = true;
-        else
-            return { error: `unknown argument ${JSON.stringify(a.slice(0, 40))}` };
-    }
-    if (!MODES.includes(mode ?? ""))
-        return { error: `--mode takes ${MODES.join(", ")}` };
-    return { mode: mode, failClosed };
-}
-const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const FILE_TOOLS = {
     Write: "file_path",
     Edit: "file_path",
     MultiEdit: "file_path",
     NotebookEdit: "notebook_path",
 };
-export function readEvent(stdin, env) {
+/** `mcp__<server>__<tool>`, the MCP tool name Claude Code and Codex share. */
+export function mcpCall(tool, declaredServer) {
+    const rest = tool.slice(5);
+    const cut = rest.indexOf("__");
+    const server = declaredServer ?? (cut > 0 ? rest.slice(0, cut) : rest);
+    const name = cut > 0 ? rest.slice(cut + 2) : "";
+    return { kind: "mcp", server, tool: name };
+}
+/** The parsed hook event document, or why it is not one. */
+export function parseEventDocument(stdin) {
     if (Buffer.byteLength(stdin) > MAX_EVENT_BYTES)
         return { ok: false, reason: "event too large" };
     let doc;
@@ -57,6 +47,13 @@ export function readEvent(stdin, env) {
     }
     if (!isRecord(doc))
         return { ok: false, reason: "event is not an object" };
+    return { ok: true, doc };
+}
+export function readEvent(stdin, env) {
+    const parsed = parseEventDocument(stdin);
+    if (!parsed.ok)
+        return parsed;
+    const doc = parsed.doc;
     if (doc.hook_event_name !== "PreToolUse")
         return { ok: true, relevant: false };
     const tool = doc.tool_name;
@@ -79,20 +76,10 @@ export function readEvent(stdin, env) {
         };
     }
     if (tool.startsWith("mcp__")) {
-        const rest = tool.slice(5);
-        const cut = rest.indexOf("__");
         const declared = isRecord(doc.mcp_server) && typeof doc.mcp_server.name === "string"
             ? doc.mcp_server.name
             : null;
-        const server = declared ?? (cut > 0 ? rest.slice(0, cut) : rest);
-        const name = cut > 0 ? rest.slice(cut + 2) : "";
-        return {
-            ok: true,
-            relevant: true,
-            tool,
-            projectDir,
-            call: { kind: "mcp", server, tool: name },
-        };
+        return { ok: true, relevant: true, tool, projectDir, call: mcpCall(tool, declared) };
     }
     const key = FILE_TOOLS[tool];
     if (key) {
@@ -110,89 +97,20 @@ export function readEvent(stdin, env) {
     }
     return { ok: true, relevant: false };
 }
-/** The repository's Git directory shared by its worktrees, found without running git. */
-export function gitCommonDir(start) {
-    let dir = path.resolve(start || ".");
-    for (let i = 0; i < 64; i++) {
-        const dotgit = path.join(dir, ".git");
-        if (existsSync(dotgit)) {
-            try {
-                if (statSync(dotgit).isDirectory())
-                    return dotgit;
-                const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotgit, "utf8"));
-                if (!m)
-                    return null;
-                const gitdir = path.resolve(dir, m[1].trim());
-                const common = path.join(gitdir, "commondir");
-                return existsSync(common)
-                    ? path.resolve(gitdir, readFileSync(common, "utf8").trim())
-                    : gitdir;
-            }
-            catch {
-                return null;
-            }
+/** The answer to an event the hook could not check: reported, and blocking only when fail-closed. */
+export function uncheckedResult(reason, options) {
+    const message = `comforge-hook: this call was not checked (${reason})`;
+    return options.failClosed
+        ? {
+            exit: 2,
+            stdout: "",
+            stderr: `${message}; blocked because the hook is fail-closed`,
+            outcome: null,
         }
-        const parent = path.dirname(dir);
-        if (parent === dir)
-            return null;
-        dir = parent;
-    }
-    return null;
+        : { exit: 1, stdout: "", stderr: message, outcome: null };
 }
-export const telemetryFile = (commonDir) => path.join(commonDir, "comforge", "hook-decisions.jsonl");
-/**
- * One redacted line per decision in the repository's Git directory: never the command, the
- * file path or an argument, only a short hash and length of the call. Local only; nothing is
- * sent anywhere. Bounded: past 1 MiB the file is rotated once.
- */
-function record(projectDir, entry) {
-    try {
-        const common = gitCommonDir(projectDir);
-        if (!common)
-            return;
-        const file = telemetryFile(common);
-        mkdirSync(path.dirname(file), { recursive: true });
-        if (existsSync(file) && statSync(file).size > TELEMETRY_CAP_BYTES)
-            renameSync(file, `${file}.1`);
-        appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
-    }
-    catch {
-        // Telemetry never changes a decision.
-    }
-}
-export function runClaudeCodeHook(stdin, options, env, now = () => performance.now()) {
-    const started = now();
-    if (options.mode === "off")
-        return { exit: 0, stdout: "", stderr: "", outcome: null };
-    const event = readEvent(stdin, env);
-    if (!event.ok) {
-        const message = `comforge-hook: this call was not checked (${event.reason})`;
-        return options.failClosed
-            ? {
-                exit: 2,
-                stdout: "",
-                stderr: `${message}; blocked because the hook is fail-closed`,
-                outcome: null,
-            }
-            : { exit: 1, stdout: "", stderr: message, outcome: null };
-    }
-    if (!event.relevant)
-        return { exit: 0, stdout: "", stderr: "", outcome: null };
-    const outcome = decide(event.call, options.mode);
-    const d = outcome.decision;
-    if (options.mode === "observe" || d.action === "deny")
-        record(event.projectDir, {
-            schema: "comforge-hook-decision/v1",
-            policy: POLICY_VERSION,
-            at: new Date().toISOString(),
-            client: HOOK_CLIENT,
-            mode: options.mode,
-            tool: event.call.kind === "mcp" ? `mcp:${event.call.server}` : event.tool,
-            decision: outcome.effect === "deny" ? "deny" : d.action === "deny" ? "would-deny" : "pass",
-            ...(d.action === "deny" ? { code: d.code, class: d.class, matched: d.matched } : {}),
-            call: fingerprint(event.call),
-            ms: Math.round((now() - started) * 100) / 100,
-        });
+/** The PreToolUse deny answer, which Claude Code and Codex both read. */
+export function denyResult(outcome) {
     if (outcome.effect !== "deny")
         return { exit: 0, stdout: "", stderr: "", outcome };
     return {
@@ -207,4 +125,15 @@ export function runClaudeCodeHook(stdin, options, env, now = () => performance.n
         stderr: "",
         outcome,
     };
+}
+export function runClaudeCodeHook(stdin, options, env, now = () => performance.now()) {
+    const started = now();
+    if (options.mode === "off")
+        return { exit: 0, stdout: "", stderr: "", outcome: null };
+    const event = readEvent(stdin, env);
+    if (!event.ok)
+        return uncheckedResult(event.reason, options);
+    if (!event.relevant)
+        return { exit: 0, stdout: "", stderr: "", outcome: null };
+    return denyResult(decideEvent(HOOK_CLIENT, event.tool, [event.call], event.projectDir, options, started, now));
 }

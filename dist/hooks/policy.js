@@ -15,6 +15,7 @@
  * docs/agents/tool-call-enforcement.md.
  */
 import { createHash } from "node:crypto";
+import path from "node:path";
 import { splitCommandLine } from "./shell.js";
 export const POLICY_VERSION = "comforge-tool-policy/v1";
 export const MODES = ["off", "observe", "enforce"];
@@ -84,6 +85,10 @@ export const RULES = {
         class: "prohibited",
         guidance: "The agent settings that hold this policy are the owner's to change (`comforge agent hooks uninstall` is an owner command). Ask the owner.",
     },
+    "mcp-unidentified-write": {
+        class: "opaque",
+        guidance: "This MCP tool looks like a pull request write on a server the policy does not know. If the server is GitHub, use the Comforge command for the write; the owner declares the server's identity in the hook configuration (`--github-server NAME`, or `--other-server NAME` for a server that is not GitHub).",
+    },
     "opaque-governed": {
         class: "opaque",
         guidance: "This command hides a Git or GitHub operation from the check (an inline script, a here-document, a variable used as a command, or quoting the checker cannot follow). Run the git or gh command directly so it can be checked, or use the Comforge command for it.",
@@ -103,8 +108,57 @@ const finding = (code, matched) => ({
  * scripts, here-documents of interpreters, unparsable lines). Deliberately broad.
  */
 const GOVERNED_TEXT = /\bgit\b[\s\S]{0,200}?\b(?:push|send-pack|http-push)\b|\bgh\b[\s\S]{0,60}?\b(?:pr|issue|release|repo|api|workflow|run|secret|variable|label|ruleset|auth)\b|\b(?:api|uploads)\.github\.com\b|\b(?:npm|pnpm|yarn|bun|cargo)\b[\s\S]{0,60}?\bpublish\b/;
-/** Inline code that names the agent settings and writes a file. */
-const SETTINGS_WRITE_TEXT = /\.claude\/settings[\s\S]{0,200}?(?:writeFile|appendFile|\bopen\([^)]*['"][wa]|>|unlink|rm\b|rename)|(?:writeFile|appendFile|\bopen\(|unlink|rename)[\s\S]{0,200}?\.claude\/settings/;
+/**
+ * The agent configuration that holds this policy's hook or plugin, for every client the hook
+ * supports: Claude Code settings, Codex project config and hooks, OpenCode config (which lists
+ * plugins and permissions) and Comforge's own OpenCode plugin file. A client that reloads its
+ * configuration mid-session would otherwise let one edit switch the policy off.
+ */
+const AGENT_CONFIG_FILE = /(?:^|\/)(?:\.claude\/settings(?:\.local)?\.json|\.codex\/(?:config\.toml|hooks\.json)|\.opencode\/plugins?\/comforge(?:\/[^/]+|[^/]*\.[cm]?[jt]s)|opencode\.jsonc?)$/i;
+/**
+ * A directory that holds agent configuration: removing, moving or restoring it as a whole takes
+ * the hook's configuration with it. Matched case-insensitively, like the files, because the
+ * default macOS and Windows file systems are.
+ */
+const AGENT_CONFIG_DIR = /(?:^|\/)(?:\.claude|\.codex|\.opencode(?:\/plugins?(?:\/comforge)?)?)\/?$/i;
+/** A bare file name counts only when the same line names its client's directory (`cd .codex && …`). */
+const AGENT_CONFIG_NAMES = [
+    [/\.claude\b/i, /(?:^|\/)settings(?:\.local)?\.json$/i],
+    [/\.codex\b/i, /(?:^|\/)(?:config\.toml|hooks\.json)$/i],
+    [/\.opencode\b/i, /(?:^|\/)comforge(?:\/[^/]+|[^/]*\.[cm]?[jt]s)$/i],
+];
+const AGENT_CONFIG_TEXT = "(?:\\.claude\\/settings|\\.codex\\/(?:config\\.toml|hooks\\.json)|opencode\\.jsonc?|\\.opencode\\/plugins?\\/)";
+/** Inline code that names an agent configuration file and writes a file. */
+const SETTINGS_WRITE_TEXT = new RegExp(`${AGENT_CONFIG_TEXT}[\\s\\S]{0,200}?(?:writeFile|appendFile|\\bopen\\([^)]*['"][wa]|>|unlink|rm\\b|rename)|(?:writeFile|appendFile|\\bopen\\(|unlink|rename)[\\s\\S]{0,200}?${AGENT_CONFIG_TEXT}`, "i");
+/** Whether a word names an agent configuration file, given the whole command line. */
+function agentConfigTarget(line) {
+    const named = AGENT_CONFIG_NAMES.filter(([dir]) => dir.test(line)).map(([, file]) => file);
+    return (w) => {
+        // `./`, `//` and `..` segments name the same file: judge the normalized path.
+        const n = w.includes("/") ? path.posix.normalize(w) : w;
+        return (AGENT_CONFIG_FILE.test(n) || AGENT_CONFIG_DIR.test(n) || named.some((file) => file.test(n)));
+    };
+}
+/**
+ * A shell command as the policy should read it when it runs in `dir`: a working directory inside
+ * an agent configuration directory makes bare file names (`echo {} > hooks.json`) its files, so
+ * the directory is made explicit, exactly as `cd DIR && command` would read.
+ */
+export function inDirectory(command, dir, projectDir) {
+    if (!dir || !/(?:^|\/)\.(?:claude|codex|opencode)(?:\/|$)/i.test(dir))
+        return command;
+    const shown = dir.startsWith("/") && dir.startsWith(`${projectDir}/`)
+        ? path.posix.relative(projectDir, dir)
+        : dir;
+    return `cd '${shown.replace(/'/g, "'\\''")}' && ${command}`;
+}
+/** The files an apply_patch-format patch adds, updates, deletes or moves to. */
+export function patchTargets(patch) {
+    const out = [];
+    for (const m of patch.matchAll(/^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to):[ \t]*(.+?)[ \t]*\r?$/gm))
+        out.push(m[1]);
+    return out;
+}
 const basename = (w) => w.slice(w.lastIndexOf("/") + 1);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "mksh", "fish", "ash"]);
 const INTERPRETERS = {
@@ -507,9 +561,6 @@ function classifyPublish(name, args) {
         return finding("package-publish", "semantic-release");
     return null;
 }
-const SETTINGS_FILE = /(?:^|\/)\.claude\/settings(?:\.local)?\.json$/;
-/** The bare file name, which counts only when the same line names `.claude` (`cd .claude && …`). */
-const SETTINGS_NAME = /(?:^|\/)settings(?:\.local)?\.json$/;
 /**
  * Whether a command writes, moves or removes `target`. Reading the settings (cat, jq, sed -n,
  * cp to elsewhere, a JSON check) is never denied; only the commands below with the file as
@@ -577,8 +628,9 @@ function classifyComforge(words) {
 }
 /** Classifies one simple command. `depth` bounds recursion into `sh -c` and `eval`. */
 function classifySimple(cmd, depth, out, line) {
+    const isSettings = agentConfigTarget(line);
     for (const target of cmd.writes)
-        if (SETTINGS_FILE.test(target) || (/\.claude\b/.test(line) && SETTINGS_NAME.test(target)))
+        if (isSettings(target))
             out.push(finding("hook-config-write", "redirect to agent settings"));
     const { words, viaXargs } = unwrap(cmd.words);
     if (words.length === 0)
@@ -595,8 +647,6 @@ function classifySimple(cmd, depth, out, line) {
             out.push(finding("opaque-governed", "command from an expansion"));
         return;
     }
-    const claudeDirNamed = /\.claude\b/.test(line);
-    const isSettings = (a) => SETTINGS_FILE.test(a) || (claudeDirNamed && SETTINGS_NAME.test(a));
     if (writesFile(name, args, isSettings))
         out.push(finding("hook-config-write", `${name} on agent settings`));
     if (SHELLS.has(name)) {
@@ -628,6 +678,13 @@ function classifySimple(cmd, depth, out, line) {
             out.push(finding("opaque-governed", `${name} inline script`));
         if (texts.some((t) => SETTINGS_WRITE_TEXT.test(t)))
             out.push(finding("hook-config-write", `${name} inline script writes agent settings`));
+        return;
+    }
+    // Codex's patch tool run as a shell command (`apply_patch <<'EOF' …`, or the patch as its argument).
+    if (name === "apply_patch" || name === "applypatch") {
+        const texts = [...cmd.heredocs, ...args];
+        if (texts.some((t) => patchTargets(t).some(isSettings)))
+            out.push(finding("hook-config-write", "apply_patch on agent settings"));
         return;
     }
     if (name === "find") {
@@ -698,8 +755,11 @@ function classifyText(text, depth, out) {
     for (const sub of parsed.substitutions)
         classifyText(sub, depth + 1, out);
 }
-/** Servers whose tools are GitHub's; a GitHub server under another name is a residual. */
+export const NO_IDENTITIES = { github: [], other: [] };
+/** Servers whose tools are GitHub's by name; another name is GitHub only when declared. */
 const GITHUB_SERVER = /github|octokit|^gh$|^gh[_-]/i;
+/** Comforge's own server: its tools pass to Comforge's own authorization. */
+const COMFORGE_SERVER = /^comforge$/i;
 const READ_VERBS = new Set([
     "get",
     "list",
@@ -778,9 +838,35 @@ function words(name) {
         .split(/[^a-z0-9]+/)
         .filter(Boolean);
 }
-function classifyMcp(server, tool) {
-    if (!GITHUB_SERVER.test(server))
+/** Whether a server is judged as GitHub: declared other servers never, declared GitHub ones always. */
+export function isGithubServer(server, ids = NO_IDENTITIES) {
+    const lower = server.toLowerCase();
+    if (ids.other.some((o) => o.toLowerCase() === lower))
+        return false;
+    if (ids.github.some((g) => g.toLowerCase() === lower))
+        return true;
+    return GITHUB_SERVER.test(server);
+}
+/** A pull request write named by a tool on a server of unknown identity. */
+function unidentifiedWrite(tool) {
+    const parts = words(tool);
+    if (READ_VERBS.has(parts[0] ?? ""))
         return null;
+    const pullRequest = parts.some((p, i) => p === "pr" || p === "prs" || (p === "pull" && /^requests?$/.test(parts[i + 1] ?? "")));
+    if (!pullRequest)
+        return null;
+    if (!parts.some((p) => WRITE_VERBS.has(p) || p in PROHIBITED_VERBS))
+        return null;
+    return finding("mcp-unidentified-write", "MCP pull request write on an unidentified server");
+}
+function classifyMcp(server, tool, ids) {
+    if (COMFORGE_SERVER.test(server) &&
+        !ids.github.some((g) => g.toLowerCase() === server.toLowerCase()))
+        return null;
+    if (!isGithubServer(server, ids))
+        return ids.other.some((o) => o.toLowerCase() === server.toLowerCase())
+            ? null
+            : unidentifiedWrite(tool);
     const parts = words(tool);
     // Read tools name their verb first (get_release, list_reviews); a write verb later is an object.
     if (READ_VERBS.has(parts[0] ?? ""))
@@ -797,20 +883,21 @@ function classifyMcp(server, tool) {
     // A GitHub tool whose name says neither: conservatively treated as a write.
     return finding("github-write", "GitHub MCP unclassified tool");
 }
-export function evaluate(call) {
+export function evaluate(call, ids = NO_IDENTITIES) {
     const out = [];
     if (call.kind === "shell")
         classifyText(call.command, 0, out);
     else if (call.kind === "mcp") {
-        const f = classifyMcp(call.server, call.tool);
+        const f = classifyMcp(call.server, call.tool, ids);
         if (f)
             out.push(f);
     }
     else if (call.kind === "file-write") {
-        const rel = call.path.startsWith(call.projectDir)
-            ? call.path.slice(call.projectDir.length).replace(/^\/+/, "")
-            : call.path;
-        if (SETTINGS_FILE.test(rel) || SETTINGS_FILE.test(call.path))
+        const abs = path.posix.normalize(call.path);
+        const rel = abs.startsWith(call.projectDir)
+            ? abs.slice(call.projectDir.length).replace(/^\/+/, "")
+            : abs;
+        if (AGENT_CONFIG_FILE.test(rel) || AGENT_CONFIG_FILE.test(abs))
             out.push(finding("hook-config-write", "edit of agent settings"));
     }
     if (out.length === 0)
@@ -821,10 +908,10 @@ export function evaluate(call) {
 export function denialMessage(d, mode) {
     return `Comforge tool-call policy (${mode}) denied this call before it ran [${d.code}: ${d.matched}]. ${RULES[d.code].guidance}`;
 }
-export function decide(call, mode) {
+export function decide(call, mode, ids = NO_IDENTITIES) {
     if (mode === "off")
         return { effect: "pass-through", decision: { action: "pass", findings: [] } };
-    const decision = evaluate(call);
+    const decision = evaluate(call, ids);
     if (mode === "observe")
         return { effect: "observe", decision };
     if (decision.action === "deny")

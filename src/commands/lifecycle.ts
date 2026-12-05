@@ -7,7 +7,9 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -31,7 +33,13 @@ import {
   trustedBase,
 } from "../repository.ts";
 import { childEnv, git, gitOk, gitRun } from "../runtime.ts";
-import { type InitiativeRecord, nowIso, type ProvisionStep, type Validation } from "../state.ts";
+import {
+  type InitiativeRecord,
+  nowIso,
+  type ProvisionStep,
+  stateDir,
+  type Validation,
+} from "../state.ts";
 import { legacyUnmigrated } from "./migrate.ts";
 import { loadSecurity } from "./security.ts";
 
@@ -288,12 +296,78 @@ async function remotePreflight(ctx: CommandContext, trusted: ComforgeConfig, bra
 export const credentialVariables = (config: ComforgeConfig): string[] =>
   config.security.credentials.source === "env" ? [config.security.credentials.variable] : [];
 
+/**
+ * The verified specification kept beside the initiative state, addressed by its digest: the
+ * exact ticket, title and text `start` verified, so a session without GitHub access (a sandbox
+ * with no network) can still read the requirement. It is a copy, never the authority: every
+ * read checks it against its digest, and the brief re-checks GitHub whenever it can reach it.
+ */
+const keptSpecificationFile = (ctx: CommandContext, digest: string) =>
+  path.join(stateDir(ctx.repo.commonDir), "specifications", `${digest}.json`);
+
+function keepSpecification(
+  ctx: CommandContext,
+  trusted: ComforgeConfig,
+  digest: string,
+  copy: { ticketId: string; title: string; body: string },
+): void {
+  // An embedder that keeps state in its own store gets nothing under .git/comforge.
+  if (ctx.embeddedState) return;
+  try {
+    const file = keptSpecificationFile(ctx, digest);
+    const dir = path.dirname(file);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // Never through a symlink: the copy stays inside the repository's Git directory.
+    if (lstatSync(dir).isSymbolicLink()) return;
+    if (existsSync(file) || isSymlink(file)) {
+      if (isSymlink(file)) return;
+      // A copy that verifies stays; one that does not is replaced by the verified text.
+      if (keptSpecification(ctx, trusted, digest) !== null) return;
+    }
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(copy)}\n`, { flag: "wx", mode: 0o600 });
+    renameSync(tmp, file);
+  } catch {
+    // A copy that cannot be kept only means a later brief needs GitHub to show the text.
+  }
+}
+
+const isSymlink = (p: string) => {
+  try {
+    return lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+function keptSpecification(
+  ctx: CommandContext,
+  trusted: ComforgeConfig,
+  digest: string,
+): string | null {
+  const protocol = specificationProtocol(trusted);
+  if (!protocol || ctx.embeddedState) return null;
+  try {
+    const file = keptSpecificationFile(ctx, digest);
+    if (isSymlink(file)) return null;
+    const copy = JSON.parse(readFileSync(file, "utf8")) as {
+      ticketId: string;
+      title: string;
+      body: string;
+    };
+    return protocol.specificationDigest(copy) === digest ? copy.body : null;
+  } catch {
+    return null;
+  }
+}
+
 async function verifiedSpecification(
   ctx: CommandContext,
   trusted: ComforgeConfig,
   ticket: string,
   options: { issue?: number; expectDigest?: string },
   parent: InitiativeRecord | null,
+  keep = true,
 ): Promise<{ issueNumber: number; digest: string } | null> {
   const protocol = specificationProtocol(trusted);
   if (options.issue === undefined) {
@@ -341,6 +415,12 @@ async function verifiedSpecification(
       parent.specification.digest !== verification.digest)
   )
     fail("conflict", `${ticket} started from another specification; a phase keeps it`);
+  if (keep && read.specification !== null)
+    keepSpecification(ctx, trusted, verification.digest, {
+      ticketId: ticket,
+      title: read.issue.title.text,
+      body: read.specification,
+    });
   return { issueNumber: options.issue, digest: verification.digest };
 }
 
@@ -427,7 +507,15 @@ export async function adopt(
   const users = (await ctx.state.list()).filter((r) => r.branch === pull.head.ref && !r.cleanedAt);
   if (users.length > 0)
     fail("conflict", `${pull.head.ref} is already governed by ${users[0]?.operationId}`);
-  const specification = await verifiedSpecification(ctx, trusted, initiative.ticket, options, null);
+  // A dry run writes nothing, not even the kept copy of the specification.
+  const specification = await verifiedSpecification(
+    ctx,
+    trusted,
+    initiative.ticket,
+    options,
+    null,
+    (options as { execute?: boolean }).execute === true,
+  );
   // The remote branch is where GitHub says, and the adopted work forks from the trusted base.
   const remoteSha =
     git(rt, repo.root, ["ls-remote", remote, `refs/heads/${pull.head.ref}`]).split(/\s/)[0] ?? "";
@@ -743,14 +831,29 @@ export async function status(
 export const BRIEF_SCHEMA = "comforge-brief/v1";
 
 /** Sections `brief` leaves out unless named in `expand`; each is one `status` call away. */
-export const BRIEF_EXPANSIONS = ["validation", "delivery", "provisioning"] as const;
+export const BRIEF_EXPANSIONS = [
+  "validation",
+  "delivery",
+  "provisioning",
+  "specification",
+] as const;
+/** The largest specification text a brief carries; a longer one is cut and says so. */
+const BRIEF_SPEC_CHARS = 16_000;
+/** The branch's newest commit subjects a brief lists, as their authors reported them. */
+const BRIEF_COMMITS = 10;
 export type BriefExpansion = (typeof BRIEF_EXPANSIONS)[number];
 
 /**
  * The resume essentials of one initiative in one read: where it is, what its checkout holds,
  * whether the recorded validation, publication and completion are of the current head, what
  * blocks the next lifecycle step and which step that is. Everything comes from the local
- * record, the trusted configuration and local git; nothing is fetched and nothing is written.
+ * record, the trusted configuration and local git; nothing is written, and nothing is fetched
+ * unless `specification` is expanded: then the published specification is read from GitHub and
+ * returned only when its digest still matches the one the initiative started from.
+ *
+ * Progress is what the branch's commit subjects report (their authors' words, untrusted), and
+ * whether each requirement is done stays `unknown`: a commit or a passing validation never
+ * proves a requirement. The specification is the authority; compare it with the code.
  *
  * It decides nothing: `verify` and `deliver` run their own checks again on every call, so a
  * blocker missed or misreported here can never let a write through. History (every validation,
@@ -806,6 +909,74 @@ export async function brief(
       message: "a delivery stopped where a write may have happened; recover settles it",
     });
 
+  // The branch's newest commit subjects: what their authors report, never evidence that a
+  // requirement is met.
+  const reported = present
+    ? git(rt, record.checkout, [
+        "log",
+        `--max-count=${BRIEF_COMMITS}`,
+        "--format=%h %s",
+        `${record.base.sha}..HEAD`,
+      ])
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => l.slice(0, 120))
+    : [];
+  let specificationText: {
+    text: string;
+    truncated: boolean;
+    source: "github" | "kept-copy";
+  } | null = null;
+  const fromText = (text: string, source: "github" | "kept-copy") => ({
+    text: text.slice(0, BRIEF_SPEC_CHARS),
+    truncated: text.length > BRIEF_SPEC_CHARS,
+    source,
+  });
+  if (expand.has("specification") && record.specification) {
+    const protocol = specificationProtocol(trusted);
+    try {
+      if (!protocol) throw new Error("the configuration has no specification section");
+      const read = await readSpecificationIssue(
+        ctx.github(trusted).evidence,
+        protocol,
+        record.specification.issueNumber,
+      );
+      const v = read.verification;
+      const body = read.specification;
+      if (read.issue.state !== "open")
+        blockers.push({
+          code: "stale",
+          message: `#${record.specification.issueNumber} is ${read.issue.state}; its text is withheld`,
+        });
+      else if (!v || !v.digestMatches || v.digest !== record.specification.digest || body === null)
+        blockers.push({
+          code: "stale",
+          message: `#${record.specification.issueNumber} no longer matches the specification digest this initiative started from; its text is withheld`,
+        });
+      else specificationText = fromText(body, "github");
+    } catch (error) {
+      // Only GitHub out of reach (no network, a sandbox, rate limits, a server error) falls back
+      // to the copy verified at start; an answer from GitHub (too large, not found, forbidden,
+      // not an issue) is a blocker, never hidden behind the copy.
+      const code = (error as { code?: unknown })?.code;
+      const status = (error as { detail?: { status?: unknown } })?.detail?.status;
+      const unreachable =
+        typeof code !== "string" ||
+        code === "network" ||
+        code === "rate-limited" ||
+        (code === "http-error" && (typeof status !== "number" || status >= 500));
+      const kept = unreachable
+        ? keptSpecification(ctx, trusted, record.specification.digest)
+        : null;
+      if (kept !== null) specificationText = fromText(kept, "kept-copy");
+      else
+        blockers.push({
+          code: unreachable ? "unavailable" : code === "not-found" ? "not-found" : "stale",
+          message: `the specification could not be read: ${String((error as Error)?.message ?? error).slice(0, 160)}`,
+        });
+    }
+  }
+
   const stage = stageOf(record);
   const completedHere = completion !== null && completion.commit === head;
   const next: { action: string; why: string } = !present
@@ -838,7 +1009,28 @@ export async function brief(
     branch: record.branch,
     base: { branch: record.base.branch, sha: record.base.sha },
     checkout: { path: record.checkout, present, head, uncommittedChanges: changes, commits },
-    specification: record.specification,
+    specification: record.specification
+      ? {
+          ...record.specification,
+          ...(specificationText
+            ? {
+                ...specificationText,
+                freshness:
+                  specificationText.source === "github"
+                    ? "checked against GitHub now"
+                    : "as verified at start; GitHub not reachable now",
+                trust: "untrusted",
+              }
+            : expand.has("specification")
+              ? {}
+              : { read: "expand specification (CLI --expand specification)" }),
+        }
+      : null,
+    progress: {
+      reported,
+      trust: "untrusted",
+      requirements: "unknown: compare the specification with the code and tests",
+    },
     ...(record.adoption ? { adoption: summarizeAdoption(record) } : {}),
     validation: last
       ? {

@@ -4,7 +4,7 @@
  * session start and loads the body when the task matches. Every skill says when NOT to use
  * Comforge, and none of them grants, authorizes or requires anything.
  */
-export declare const AGENT_CLIENTS: readonly ["claude-code"];
+export declare const AGENT_CLIENTS: readonly ["claude-code", "codex", "opencode"];
 export type AgentClient = (typeof AGENT_CLIENTS)[number];
 export interface Skill {
     name: string;
@@ -47,10 +47,19 @@ export interface AgentInstallPlan {
     };
     next: string[];
 }
+/** Where each client discovers project skills (the one directory Comforge writes). */
+export declare const SKILL_DIRS: Record<AgentClient, string>;
+/** JSON with comments and trailing commas, as OpenCode reads it, reduced to JSON. */
+export declare function stripJsonc(text: string): {
+    json: string;
+    comments: boolean;
+};
 /**
- * Plans, and with `write` performs, the Claude Code integration: the skills under
- * `.claude/skills/`, and with `mcp` a `comforge` entry in the project `.mcp.json`. An existing
- * file that differs is replaced only with `force`; another server entry is never touched.
+ * Plans, and with `write` performs, a client's integration: the task-shaped skills in the
+ * client's skill directory, and with `mcp` a `comforge` server entry in its project MCP
+ * configuration (`.mcp.json`, `.codex/config.toml`, or OpenCode's `opencode.json`). An existing
+ * file that differs is replaced only with `force`; another server entry is never touched, and
+ * nothing outside the repository is written.
  */
 export declare function agentInstall(root: string, o: {
     client: AgentClient;

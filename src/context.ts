@@ -14,6 +14,8 @@ export interface CommandContext {
   rt: Runtime;
   repo: Repository;
   state: StateStore;
+  /** True when the embedder keeps initiative state in its own store: nothing is kept under `.git/comforge/`. */
+  embeddedState?: boolean;
   /** The primary checkout's working configuration: only for locating things before a base is known. */
   working(): ComforgeConfig;
   /** GitHub access under a trusted configuration. */
@@ -52,6 +54,7 @@ export function openContext(rt: Runtime, options: ContextOptions = {}): CommandC
     repo,
     host,
     state: options.state ?? openState(repo.commonDir),
+    embeddedState: options.state !== undefined,
     working: () => {
       working ??= readWorkingConfig(repo.root);
       return working;
