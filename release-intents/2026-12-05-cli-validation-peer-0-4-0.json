@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "The optional @comforge/validation peer is 0.4.0, which reads Codex and OpenCode configuration.",
+  "breaking": null,
+  "covers": ["32519c4435d99f206c8c4f10e0b97c700b8fcf0c"]
+}
