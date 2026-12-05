@@ -9,7 +9,7 @@
 
 # @comforge/mcp
 
-The `comforge-mcp` server: Comforge's tools over the Model Context Protocol, on stdio or Streamable HTTP. Registration is verified with Claude Code and Codex; other clients are untested beyond the protocol tests CI runs with the MCP SDK's own client. It calls the lifecycle in `@comforge/cli` in process, so authorization and state are exactly what they are on the command line. It never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
+The `comforge-mcp` server: Comforge's tools over the Model Context Protocol, on stdio or Streamable HTTP. Registration is verified with Claude Code and Codex, and a ChatGPT connector has used a deployed HTTP host for specifications and file exchange; other clients are untested beyond the protocol tests CI runs with the MCP SDK's own client. It calls the lifecycle in `@comforge/cli` in process, so authorization and state are exactly what they are on the command line. It never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
 
 [![npm](https://img.shields.io/npm/v/@comforge/mcp?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/mcp)
 [![License](https://img.shields.io/npm/l/@comforge/mcp?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)

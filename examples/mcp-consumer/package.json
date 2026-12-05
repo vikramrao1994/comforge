@@ -9,7 +9,7 @@
     "start:bun": "bun demo.mjs"
   },
   "dependencies": {
-    "@comforge/mcp": "0.11.2",
+    "@comforge/mcp": "0.11.3",
     "@modelcontextprotocol/sdk": "1.32.2"
   }
 }
