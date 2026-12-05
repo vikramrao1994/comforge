@@ -34,6 +34,18 @@ import {
 import { configJsonSchema } from "./config.ts";
 import { openContext } from "./context.ts";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.ts";
+import { runClaudeCodeHook } from "./hooks/claudeCode.ts";
+import {
+  applyHookInstall,
+  HOOK_SCOPES,
+  type HookScope,
+  hooksCheck,
+  hooksStatus,
+  hooksUninstall,
+  MODE_NOTES,
+  planHookInstall,
+} from "./hooks/install.ts";
+import { MODES, type Mode, POLICY_VERSION } from "./hooks/policy.ts";
 import { compactJson, stableJson, summarize } from "./json.ts";
 import { locateRepository } from "./repository.ts";
 import { defaultRuntime, type Runtime } from "./runtime.ts";
@@ -110,6 +122,9 @@ const VALUE_FLAGS = new Set([
   "--supersedes",
   "--output",
   "--audience",
+  "--mode",
+  "--scope",
+  "--event",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -136,7 +151,19 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   doctor: [],
   capabilities: [],
   context: ["--task", "--initiative", "--expand", "--known"],
-  agent: ["--client", "--mcp", "--toolset", "--offline", "--write", "--force"],
+  agent: [
+    "--client",
+    "--mcp",
+    "--toolset",
+    "--offline",
+    "--write",
+    "--force",
+    "--hooks",
+    "--mode",
+    "--fail-closed",
+    "--scope",
+    "--event",
+  ],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
   adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
@@ -231,6 +258,9 @@ function help(command?: string): string {
   ].join("\n");
 }
 
+const HOOK_ACTIONS = ["status", "check", "evaluate", "uninstall"] as const;
+type HookAction = (typeof HOOK_ACTIONS)[number];
+
 const intArg = (value: string | undefined, what: string): number => {
   const n = Number(value);
   if (!value || !Number.isSafeInteger(n) || n < 1)
@@ -281,10 +311,67 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       return fail("usage", `unknown schema ${which}`);
     }
     case "agent": {
+      const root = () => locateRepository(rt).root;
+      const scope = (): HookScope => {
+        const v = str(p, "--scope") ?? "project";
+        if (!(HOOK_SCOPES as readonly string[]).includes(v))
+          fail("usage", `--scope takes ${HOOK_SCOPES.join(" or ")}`);
+        return v as HookScope;
+      };
+      const mode = (fallback?: Mode): Mode => {
+        const v = str(p, "--mode") ?? fallback;
+        if (!(MODES as readonly string[]).includes(v ?? ""))
+          fail("usage", `--mode takes ${MODES.join(", ")}`);
+        return v as Mode;
+      };
+      if (p.positional[0] === "hooks") {
+        const action = p.positional[1];
+        if (p.positional.length !== 2 || !HOOK_ACTIONS.includes(action as HookAction))
+          fail("usage", `agent hooks <${HOOK_ACTIONS.join("|")}>`);
+        if (action === "status") return { result: hooksStatus(root()) };
+        if (action === "check") {
+          const r = hooksCheck(root(), p.flags.has("--scope") ? { scope: scope() } : {});
+          return { result: r, exit: r.ok ? EXIT.ok : EXIT.refused };
+        }
+        if (action === "uninstall")
+          return {
+            result: hooksUninstall(root(), { scope: scope(), write: p.flags.has("--write") }),
+          };
+        // evaluate: a diagnostic of what the hook would answer for one event; never the hook itself.
+        const client = str(p, "--client") ?? "claude-code";
+        if (client !== "claude-code") fail("usage", "--client takes claude-code");
+        const file = str(p, "--event");
+        let text: string;
+        try {
+          text = readFileSync(file ? path.resolve(rt.cwd, file) : 0, "utf8");
+        } catch {
+          return fail("usage", file ? `${file} is not readable` : "no event on stdin");
+        }
+        const m = mode();
+        const r = runClaudeCodeHook(
+          text,
+          { mode: m, failClosed: p.flags.has("--fail-closed") },
+          {
+            CLAUDE_PROJECT_DIR: rt.cwd,
+          },
+        );
+        return {
+          result: {
+            schema: "comforge-agent-hooks-evaluate/v1",
+            policy: POLICY_VERSION,
+            mode: m,
+            hookExit: r.exit,
+            effect: r.outcome?.effect ?? (r.exit === 0 ? "not-applicable" : "not-checked"),
+            decision: r.outcome?.decision ?? null,
+            ...(r.stdout ? { hookOutput: JSON.parse(r.stdout) } : {}),
+            ...(r.stderr ? { hookError: r.stderr } : {}),
+          },
+        };
+      }
       if (p.positional[0] !== "install" || p.positional.length !== 1)
         fail(
           "usage",
-          "agent install --client claude-code [--mcp] [--toolset NAME] [--offline] [--write]",
+          "agent install --client claude-code [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local]] [--write] | agent hooks <status|check|evaluate|uninstall>",
         );
       const client = str(p, "--client");
       if (!(AGENT_CLIENTS as readonly string[]).includes(client ?? ""))
@@ -295,15 +382,41 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         !["knowledge", "investigation", "review", "execution", "maintenance"].includes(toolset)
       )
         fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
+      const hooks = p.flags.has("--hooks");
+      for (const f of ["--mode", "--fail-closed", "--scope"])
+        if (!hooks && p.flags.has(f)) fail("usage", `${f} belongs to --hooks`);
+      const dir = root();
+      // Every refusal happens before anything is written: the hook plan first, then the skills.
+      const hookPlan = hooks
+        ? planHookInstall(dir, {
+            scope: scope(),
+            mode: mode("observe"),
+            failClosed: p.flags.has("--fail-closed"),
+            force: p.flags.has("--force"),
+          })
+        : null;
+      const plan = agentInstall(dir, {
+        client: client as AgentClient,
+        write: p.flags.has("--write"),
+        force: p.flags.has("--force"),
+        mcp: p.flags.has("--mcp"),
+        ...(toolset ? { toolset } : {}),
+        offline: p.flags.has("--offline"),
+      });
+      if (hookPlan && p.flags.has("--write")) applyHookInstall(dir, hookPlan);
+      if (!hookPlan) return { result: plan as unknown as Record<string, unknown> };
+      const { text: _text, ...shown } = hookPlan;
       return {
-        result: agentInstall(locateRepository(rt).root, {
-          client: client as AgentClient,
-          write: p.flags.has("--write"),
-          force: p.flags.has("--force"),
-          mcp: p.flags.has("--mcp"),
-          ...(toolset ? { toolset } : {}),
-          offline: p.flags.has("--offline"),
-        }) as unknown as Record<string, unknown>,
+        result: {
+          ...plan,
+          hooks: { ...shown, modeNote: MODE_NOTES[hookPlan.mode] },
+          next: [
+            ...plan.next,
+            ...(p.flags.has("--write")
+              ? ["comforge agent hooks check, then review and commit the settings file like code"]
+              : []),
+          ],
+        } as unknown as Record<string, unknown>,
       };
     }
     case "context":

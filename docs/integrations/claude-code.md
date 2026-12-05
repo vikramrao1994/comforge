@@ -30,6 +30,26 @@ the agent's own search, read and git are the better tool. Review the files like 
 them. Add `--offline` where the session has no GitHub access: the server then leaves out the
 GitHub reads instead of letting them fail.
 
+## Tool-call hook (unreleased)
+
+Instructions do not stop an agent from typing `git push` in its own shell. With `--hooks`,
+`agent install` adds an opt-in `PreToolUse` hook that denies direct pushes, GitHub writes,
+package publication and edits of its own settings before they run, and points the agent to the
+Comforge command instead:
+
+```sh
+npx comforge agent install --client claude-code --hooks --write              # observe: logs only
+npx comforge agent hooks check && npx comforge agent hooks status
+npx comforge agent install --client claude-code --hooks --mode enforce --fail-closed --force --write
+npx comforge agent hooks uninstall --write                                   # rollback
+```
+
+It never answers `allow`, so Claude Code's own permission rules still apply to every call it
+lets through. Native `permissions.deny` rules such as `Bash(git push *)` remain useful, but they
+miss `git -C . push`, `bash -c 'git push'` and `gh api -X POST`. The hook reads those. It is not
+a sandbox: [tool-call enforcement](../concepts/tool-call-enforcement.md) covers the threat model,
+the coverage, the residual bypasses, the verified host behaviour and the cost.
+
 ## MCP (stdio)
 
 ```sh

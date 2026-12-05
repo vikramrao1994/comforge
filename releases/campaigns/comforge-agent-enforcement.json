@@ -1,0 +1,52 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-agent-enforcement",
+  "packages": [
+    {
+      "package": "@comforge/cli",
+      "version": "0.17.0"
+    },
+    {
+      "package": "@comforge/mcp",
+      "version": "0.11.3"
+    }
+  ],
+  "hold": [
+    {
+      "package": "@comforge/core",
+      "version": "0.3.0"
+    },
+    {
+      "package": "@comforge/github",
+      "version": "0.7.0"
+    },
+    {
+      "package": "@comforge/ledger",
+      "version": "0.1.0"
+    },
+    {
+      "package": "@comforge/knowledge",
+      "version": "0.1.1"
+    },
+    {
+      "package": "@comforge/validation",
+      "version": "0.3.0"
+    },
+    {
+      "package": "@comforge/artifacts",
+      "version": "0.2.0"
+    }
+  ],
+  "adopt": [
+    [
+      "@comforge/cli",
+      "@comforge/mcp"
+    ]
+  ],
+  "versionTogether": [
+    [
+      "@comforge/cli",
+      "@comforge/mcp"
+    ]
+  ]
+}

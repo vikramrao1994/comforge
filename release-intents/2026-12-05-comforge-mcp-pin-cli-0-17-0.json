@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.17.0 (agent install --hooks: the opt-in Claude Code tool-call hook); one CLI version per consumer install.",
+  "breaking": null,
+  "covers": []
+}

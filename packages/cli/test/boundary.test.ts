@@ -43,11 +43,14 @@ describe("@comforge/cli dependency boundary", () => {
     }
   });
 
-  test("the executable is the only module with a shebang and side effects at load", () => {
-    expect(readFileSync(path.join(SRC, "cli.ts"), "utf8").startsWith("#!/usr/bin/env node\n")).toBe(
-      true,
-    );
-    for (const f of files.filter((x) => x !== "cli.ts"))
+  test("the executables are the only modules with a shebang and side effects at load", () => {
+    // cli.ts is `comforge`; hook.ts is `comforge-hook`, kept apart so a hook loads only the policy.
+    const EXECUTABLES = ["cli.ts", "hook.ts"];
+    for (const f of EXECUTABLES)
+      expect(readFileSync(path.join(SRC, f), "utf8").startsWith("#!/usr/bin/env node\n")).toBe(
+        true,
+      );
+    for (const f of files.filter((x) => !EXECUTABLES.includes(x)))
       expect(readFileSync(path.join(SRC, f), "utf8").startsWith("#!")).toBe(false);
   });
 });

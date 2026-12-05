@@ -1,0 +1,910 @@
+/**
+ * The tool-call policy: a pure, agent-neutral decision over one tool call an agent is about to
+ * make. A client adapter (Claude Code's PreToolUse hook today) turns its event into a `ToolCall`
+ * and the decision into its own output; nothing here knows a client.
+ *
+ * What it governs: remote Git and GitHub writes, package publication, credential printing and
+ * the hook's own configuration, within the tool paths it can see (a shell command line, an MCP
+ * tool name, a file edit). Everything else passes through to the client's own permission checks:
+ * this policy never grants a call, it only denies one or lets it continue unchanged.
+ *
+ * What it is not: a shell, a sandbox or a complete command detector. It classifies the literal
+ * text of a command line; a script file, an alias, a function, a variable holding a command, a
+ * second credential or a network client it does not model is a residual bypass, closed only by
+ * the repository's CI, restricted credentials and the owner's controls. See
+ * docs/agents/tool-call-enforcement.md.
+ */
+import { createHash } from "node:crypto";
+import { type SimpleCommand, splitCommandLine } from "./shell.ts";
+
+export const POLICY_VERSION = "comforge-tool-policy/v1";
+
+export const MODES = ["off", "observe", "enforce"] as const;
+export type Mode = (typeof MODES)[number];
+
+export type ToolCall =
+  | { kind: "shell"; command: string }
+  | { kind: "mcp"; server: string; tool: string }
+  | { kind: "file-write"; path: string; projectDir: string }
+  | { kind: "other"; tool: string };
+
+/** redirect: a Comforge workflow does this; prohibited: an owner action; opaque: cannot check. */
+export type RuleClass = "redirect" | "prohibited" | "opaque";
+
+export interface Rule {
+  code: string;
+  class: RuleClass;
+  guidance: string;
+}
+
+/** Stable reason codes. A code is never renamed or reused for another meaning. */
+export const RULES = {
+  "git-push": {
+    class: "redirect",
+    guidance:
+      "Push through Comforge instead: `comforge verify <TICKET>`, then `comforge publish <TICKET> --title …` (or `comforge deliver`). Run it without --execute first and read the plan; --execute needs the owner's authorization for the ticket. Local commits are unaffected.",
+  },
+  "git-force-push": {
+    class: "prohibited",
+    guidance:
+      "Force-pushing rewrites published history. It is an owner action and Comforge has no command for it; ask the owner.",
+  },
+  "remote-ref-delete": {
+    class: "prohibited",
+    guidance:
+      "Deleting a remote branch or tag is an owner action (`comforge cleanup` removes only what the lifecycle created, after a merge). Ask the owner.",
+  },
+  "github-pr-write": {
+    class: "redirect",
+    guidance:
+      "Create or update the pull request through `comforge publish <TICKET> --title …` or `comforge deliver` (plan first, --execute with the owner's authorization).",
+  },
+  "github-comment": {
+    class: "redirect",
+    guidance:
+      "A completion record goes through `comforge complete --result FILE`, an advisory review through `comforge review publish`. Any other comment is the owner's to post.",
+  },
+  "github-issue-create": {
+    class: "redirect",
+    guidance:
+      "A specification issue is published with `comforge spec publish <TICKET> …` (plan first). Other issues are the owner's to create.",
+  },
+  "github-merge": {
+    class: "prohibited",
+    guidance: "Merging is an owner action; Comforge never merges. Ask the owner.",
+  },
+  "github-review": {
+    class: "prohibited",
+    guidance:
+      "Approving, requesting changes or submitting a native review is an owner action. For an advisory review comment use `comforge review publish`.",
+  },
+  "github-close": {
+    class: "prohibited",
+    guidance:
+      "Closing, reopening, locking, transferring or deleting an issue or pull request is an owner action. Ask the owner.",
+  },
+  "github-release": {
+    class: "prohibited",
+    guidance: "Releases are an owner action. Ask the owner.",
+  },
+  "github-admin": {
+    class: "prohibited",
+    guidance:
+      "Repository settings, secrets, variables, workflows, rulesets and deploy keys are owner actions. Ask the owner.",
+  },
+  "github-write": {
+    class: "prohibited",
+    guidance:
+      "A direct GitHub write skips Comforge's authorization and write ledger, and no Comforge command does this one. Ask the owner.",
+  },
+  "github-api-write": {
+    class: "redirect",
+    guidance:
+      "A direct GitHub API write skips Comforge's authorization and write ledger. Use the Comforge command for it (`publish`, `deliver`, `complete`, `spec publish`, `review publish`, `artifacts attach`); otherwise ask the owner.",
+  },
+  "package-publish": {
+    class: "prohibited",
+    guidance: "Publishing a package is an owner release action. Ask the owner.",
+  },
+  "credential-exposure": {
+    class: "prohibited",
+    guidance:
+      "Printing a GitHub credential would let any later command bypass this policy. Comforge commands read the configured credential themselves.",
+  },
+  "hook-config-write": {
+    class: "prohibited",
+    guidance:
+      "The agent settings that hold this policy are the owner's to change (`comforge agent hooks uninstall` is an owner command). Ask the owner.",
+  },
+  "opaque-governed": {
+    class: "opaque",
+    guidance:
+      "This command hides a Git or GitHub operation from the check (an inline script, a here-document, a variable used as a command, or quoting the checker cannot follow). Run the git or gh command directly so it can be checked, or use the Comforge command for it.",
+  },
+} as const satisfies Record<string, Omit<Rule, "code">>;
+export type ReasonCode = keyof typeof RULES;
+
+export interface Finding {
+  code: ReasonCode;
+  class: RuleClass;
+  /** A fixed label of what matched (e.g. "git push"), never the command's own text. */
+  matched: string;
+}
+
+export type Decision =
+  | { action: "pass"; findings: [] }
+  | { action: "deny"; code: ReasonCode; class: RuleClass; matched: string; findings: Finding[] };
+
+/** What the client is told: a deny in enforce mode, otherwise nothing. */
+export type Outcome =
+  | { effect: "pass-through"; decision: Decision }
+  | { effect: "deny"; decision: Extract<Decision, { action: "deny" }>; message: string }
+  | { effect: "observe"; decision: Decision };
+
+const SEVERITY: Record<RuleClass, number> = { prohibited: 3, redirect: 2, opaque: 1 };
+
+/** The largest command line the adapter hands to the policy. */
+export const MAX_COMMAND_BYTES = 256 * 1024;
+const MAX_DEPTH = 4;
+
+const finding = (code: ReasonCode, matched: string): Finding => ({
+  code,
+  class: RULES[code].class,
+  matched,
+});
+
+/**
+ * A governed Git/GitHub operation named anywhere in text the checker cannot structure (inline
+ * scripts, here-documents of interpreters, unparsable lines). Deliberately broad.
+ */
+const GOVERNED_TEXT =
+  /\bgit\b[\s\S]{0,200}?\b(?:push|send-pack|http-push)\b|\bgh\b[\s\S]{0,60}?\b(?:pr|issue|release|repo|api|workflow|run|secret|variable|label|ruleset|auth)\b|\b(?:api|uploads)\.github\.com\b|\b(?:npm|pnpm|yarn|bun|cargo)\b[\s\S]{0,60}?\bpublish\b/;
+
+/** Inline code that names the agent settings and writes a file. */
+const SETTINGS_WRITE_TEXT =
+  /\.claude\/settings[\s\S]{0,200}?(?:writeFile|appendFile|\bopen\([^)]*['"][wa]|>|unlink|rm\b|rename)|(?:writeFile|appendFile|\bopen\(|unlink|rename)[\s\S]{0,200}?\.claude\/settings/;
+
+const basename = (w: string) => w.slice(w.lastIndexOf("/") + 1);
+
+const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "mksh", "fish", "ash"]);
+const INTERPRETERS: Record<string, readonly string[]> = {
+  python: ["-c"],
+  python3: ["-c"],
+  node: ["-e", "--eval", "-p", "--print"],
+  bun: ["-e", "--eval", "-p", "--print"],
+  deno: ["eval"],
+  perl: ["-e", "-E"],
+  ruby: ["-e"],
+  php: ["-r"],
+  osascript: ["-e"],
+};
+/** Arguments that name a governed operation when the command word itself is unknown. */
+const GOVERNED_VERBS = new Set(["push", "send-pack", "publish", "merge", "pr", "api", "release"]);
+
+/** Words that start a command without being it. */
+const KEYWORDS = new Set([
+  "{",
+  "}",
+  "!",
+  "if",
+  "then",
+  "else",
+  "elif",
+  "fi",
+  "do",
+  "done",
+  "while",
+  "until",
+  "case",
+  "esac",
+  "in",
+  "function",
+]);
+/** Command prefixes and the options of theirs that take a separate value. */
+const WRAPPERS: Record<string, readonly string[]> = {
+  command: [],
+  builtin: [],
+  exec: ["-a"],
+  nohup: [],
+  time: [],
+  nice: ["-n"],
+  ionice: ["-c", "-n", "-p"],
+  timeout: ["-s", "--signal", "-k", "--kill-after"],
+  stdbuf: ["-i", "-o", "-e"],
+  sudo: ["-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U"],
+  doas: ["-u", "-C"],
+  env: ["-u", "--unset", "-C", "--chdir", "-S", "--split-string"],
+  caffeinate: ["-t", "-w"],
+  unbuffer: [],
+  chronic: [],
+  xargs: ["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a"],
+  watch: ["-n", "--interval", "-d"],
+  npx: ["-p", "--package", "-c"],
+  bunx: ["-p", "--package"],
+  pnpx: [],
+};
+/** `pnpm exec|dlx`, `yarn dlx|exec`, `bun x`: a package manager running another command. */
+const RUNNER_VERBS: Record<string, readonly string[]> = {
+  pnpm: ["exec", "dlx"],
+  yarn: ["dlx", "exec"],
+  bun: ["x"],
+};
+/** A wrapper whose first non-option argument is a duration, not the command. */
+const TAKES_DURATION = new Set(["timeout"]);
+
+/** The command a simple command runs, after assignments, keywords and wrappers. */
+function unwrap(words: readonly string[]): { words: string[]; viaXargs: boolean } {
+  let i = 0;
+  let viaXargs = false;
+  for (;;) {
+    while (
+      i < words.length &&
+      (KEYWORDS.has(words[i] as string) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i] as string))
+    )
+      i++;
+    const name = basename(words[i] ?? "");
+    if (RUNNER_VERBS[name]?.includes(words[i + 1] ?? "")) {
+      i += 2;
+      continue;
+    }
+    const valued = WRAPPERS[name];
+    if (valued === undefined) break;
+    if (name === "xargs") viaXargs = true;
+    i++;
+    while (i < words.length) {
+      const w = words[i] as string;
+      if (w === "--") {
+        i++;
+        break;
+      }
+      if (name === "env" && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) {
+        i++;
+        continue;
+      }
+      if (!w.startsWith("-") || w === "-") break;
+      i += valued.includes(w) ? 2 : 1;
+    }
+    if (TAKES_DURATION.has(name) && i < words.length) i++;
+  }
+  return { words: words.slice(i), viaXargs };
+}
+
+/** Git options before the subcommand that take a separate value. */
+const GIT_VALUED = new Set([
+  "-C",
+  "-c",
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+  "--super-prefix",
+  "--config-env",
+  "--exec-path",
+  "--list-cmds",
+]);
+
+function gitSubcommand(args: readonly string[]): { sub: string | null; rest: string[] } {
+  let i = 0;
+  while (i < args.length) {
+    const a = args[i] as string;
+    if (!a.startsWith("-")) return { sub: a, rest: args.slice(i + 1) };
+    i += GIT_VALUED.has(a) ? 2 : 1;
+  }
+  return { sub: null, rest: [] };
+}
+
+function classifyGitPush(args: readonly string[], label: string): Finding {
+  for (const a of args) {
+    if (
+      a === "-f" ||
+      a === "--force" ||
+      a.startsWith("--force-with-lease") ||
+      a === "--force-if-includes" ||
+      a === "--mirror" ||
+      (/^-[a-zA-Z]+$/.test(a) && a.includes("f")) ||
+      (/^\+/.test(a) && a.length > 1)
+    )
+      return finding("git-force-push", `${label} --force`);
+    // `:branch` is a delete refspec; `--prune` deletes remote refs with no local counterpart.
+    if (a === "-d" || a === "--delete" || a === "--prune" || /^:./.test(a))
+      return finding("remote-ref-delete", `${label} --delete`);
+  }
+  return finding("git-push", label);
+}
+
+const asksForHelp = (args: readonly string[]) => args.includes("--help") || args.includes("-h");
+
+function classifyGit(args: readonly string[], viaXargs: boolean): Finding | null {
+  if (asksForHelp(args)) return null;
+  const { sub, rest } = gitSubcommand(args);
+  if (sub === null) return viaXargs ? finding("opaque-governed", "xargs git") : null;
+  if (sub === "push")
+    // A dry run negotiates with the remote but writes nothing.
+    return rest.includes("--dry-run") || rest.includes("-n")
+      ? null
+      : classifyGitPush(rest, "git push");
+  if (sub === "send-pack" || sub === "http-push") return finding("git-push", `git ${sub}`);
+  if ((sub === "lfs" || sub === "subtree") && rest.includes("push"))
+    return finding("git-push", `git ${sub} push`);
+  if (
+    (sub === "credential" && rest[0] === "fill") ||
+    (sub.startsWith("credential-") && rest.includes("get"))
+  )
+    return finding("credential-exposure", `git ${sub}`);
+  return null;
+}
+
+/** gh options before the command path that take a separate value. */
+const GH_VALUED = new Set(["-R", "--repo", "--hostname"]);
+
+const GH: Record<string, Record<string, ReasonCode>> = {
+  pr: {
+    create: "github-pr-write",
+    new: "github-pr-write",
+    edit: "github-pr-write",
+    ready: "github-pr-write",
+    "update-branch": "github-pr-write",
+    comment: "github-comment",
+    merge: "github-merge",
+    review: "github-review",
+    close: "github-close",
+    reopen: "github-close",
+    lock: "github-close",
+    unlock: "github-close",
+  },
+  issue: {
+    create: "github-issue-create",
+    new: "github-issue-create",
+    comment: "github-comment",
+    edit: "github-write",
+    close: "github-close",
+    reopen: "github-close",
+    delete: "github-close",
+    transfer: "github-close",
+    lock: "github-close",
+    unlock: "github-close",
+    pin: "github-write",
+    unpin: "github-write",
+    develop: "github-write",
+  },
+  release: {
+    create: "github-release",
+    new: "github-release",
+    edit: "github-release",
+    delete: "github-release",
+    "delete-asset": "github-release",
+    upload: "github-release",
+  },
+  repo: {
+    create: "github-admin",
+    new: "github-admin",
+    delete: "github-admin",
+    edit: "github-admin",
+    rename: "github-admin",
+    archive: "github-admin",
+    unarchive: "github-admin",
+    fork: "github-write",
+    sync: "github-write",
+    "deploy-key": "github-admin",
+    autolink: "github-admin",
+  },
+  workflow: { run: "github-admin", enable: "github-admin", disable: "github-admin" },
+  run: { cancel: "github-admin", rerun: "github-admin", delete: "github-admin" },
+  secret: { set: "github-admin", delete: "github-admin", remove: "github-admin" },
+  variable: { set: "github-admin", delete: "github-admin", remove: "github-admin" },
+  ruleset: {},
+  label: {
+    create: "github-write",
+    edit: "github-write",
+    delete: "github-write",
+    clone: "github-write",
+  },
+  cache: { delete: "github-write" },
+  gist: {
+    create: "github-write",
+    new: "github-write",
+    edit: "github-write",
+    delete: "github-write",
+  },
+  alias: { set: "opaque-governed", import: "opaque-governed" },
+  auth: { token: "credential-exposure" },
+  project: {
+    create: "github-write",
+    edit: "github-write",
+    delete: "github-write",
+    close: "github-write",
+    copy: "github-write",
+    link: "github-write",
+    unlink: "github-write",
+    "item-add": "github-write",
+    "item-create": "github-write",
+    "item-edit": "github-write",
+    "item-delete": "github-write",
+    "item-archive": "github-write",
+    "field-create": "github-write",
+    "field-delete": "github-write",
+    "mark-template": "github-write",
+  },
+  "ssh-key": { add: "github-admin", delete: "github-admin" },
+  "gpg-key": { add: "github-admin", delete: "github-admin" },
+};
+
+const API_DATA_FLAGS = new Set(["-f", "-F", "--field", "--raw-field", "--input"]);
+
+function classifyGhApi(args: readonly string[]): Finding | null {
+  let method: string | null = null;
+  let hasData = false;
+  let endpoint: string | null = null;
+  const fields: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a === "-X" || a === "--method") method = (args[++i] ?? "").toUpperCase();
+    else if (a.startsWith("--method=")) method = a.slice(9).toUpperCase();
+    else if (/^-X[A-Za-z]+$/.test(a)) method = a.slice(2).toUpperCase();
+    else if (API_DATA_FLAGS.has(a)) {
+      hasData = true;
+      fields.push(a === "--input" ? `@${args[++i] ?? ""}` : (args[++i] ?? ""));
+    } else if (/^--(?:field|raw-field|input)=/.test(a)) {
+      hasData = true;
+      fields.push(a.startsWith("--input") ? `@${a.slice(8)}` : a.slice(a.indexOf("=") + 1));
+    } else if (/^-[fF]./.test(a)) {
+      hasData = true;
+      fields.push(a.slice(2));
+    } else if (
+      a === "-H" ||
+      a === "--header" ||
+      a === "-q" ||
+      a === "--jq" ||
+      a === "-t" ||
+      a === "--template" ||
+      a === "--cache" ||
+      a === "-p" ||
+      a === "--preview" ||
+      a === "--hostname"
+    )
+      i++;
+    else if (!a.startsWith("-") && endpoint === null) endpoint = a;
+  }
+  if (endpoint === "graphql" || endpoint === "/graphql") {
+    if (fields.some((f) => /^query=@/.test(f) || f === "-" || f.startsWith("@") || f.includes("$")))
+      return finding("opaque-governed", "gh api graphql (query from a file)");
+    return fields.some((f) => /\bmutation\b/i.test(f))
+      ? finding("github-api-write", "gh api graphql mutation")
+      : null;
+  }
+  const effective = method ?? (hasData ? "POST" : "GET");
+  if (effective === "GET" || effective === "HEAD") return null;
+  if (endpoint && /\/merge$/.test(endpoint)) return finding("github-merge", "gh api merge");
+  return finding("github-api-write", `gh api ${effective}`);
+}
+
+function classifyGh(args: readonly string[]): Finding | null {
+  const path: string[] = [];
+  for (let i = 0; i < args.length && path.length < 2; i++) {
+    const a = args[i] as string;
+    if (GH_VALUED.has(a)) {
+      i++;
+      continue;
+    }
+    if (a.startsWith("-")) continue;
+    path.push(a);
+    if (a === "api") return classifyGhApi(args.slice(i + 1));
+  }
+  const [group, verb] = path;
+  if (group === undefined || asksForHelp(args)) return null;
+  if (
+    group === "auth" &&
+    verb === "status" &&
+    (args.includes("-t") || args.includes("--show-token"))
+  )
+    return finding("credential-exposure", "gh auth status --show-token");
+  const code = GH[group]?.[verb ?? ""];
+  return code ? finding(code, `gh ${group} ${verb}`) : null;
+}
+
+const GITHUB_HOST = /(?:^|\/\/|@|\.)(?:api\.github\.com|uploads\.github\.com)\b/;
+const CURL_DATA = new Set([
+  "-d",
+  "--data",
+  "--data-raw",
+  "--data-binary",
+  "--data-urlencode",
+  "--json",
+  "-F",
+  "--form",
+  "--form-string",
+  "-T",
+  "--upload-file",
+]);
+
+function classifyHttp(name: string, args: readonly string[]): Finding | null {
+  if (!args.some((a) => GITHUB_HOST.test(a))) return null;
+  let write = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (name === "curl") {
+      if (a === "-X" || a === "--request") {
+        if (!/^(GET|HEAD)$/i.test(args[i + 1] ?? "")) write = true;
+        i++;
+      } else if (/^-[a-zA-Z]*X/.test(a) && !a.startsWith("--")) {
+        const m = a.slice(a.indexOf("X") + 1) || (args[++i] ?? "");
+        if (!/^(GET|HEAD)$/i.test(m)) write = true;
+      } else if (CURL_DATA.has(a) || /^--(?:data[a-z-]*|json|form)=/.test(a)) write = true;
+      else if (/^-[a-zA-Z]*[dFT]/.test(a) && !a.startsWith("--")) write = true;
+    } else if (/^--(?:method|post-data|post-file|body-data|body-file)/.test(a)) {
+      if (!/^--method=(GET|HEAD)$/i.test(a)) write = true;
+    }
+  }
+  return write ? finding("github-api-write", `${name} api.github.com`) : null;
+}
+
+function classifyPublish(name: string, args: readonly string[]): Finding | null {
+  // A dry run builds and checks the package without uploading it.
+  if (args.includes("--dry-run")) return null;
+  const first = args.find((a) => !a.startsWith("-") && !a.startsWith("+"));
+  // `npm run publish` runs a package script of that name: a script is a residual, not a publish.
+  const script = first === "run" || first === "run-script";
+  const verb = args.find((a) => a === "publish" || a === "unpublish");
+  if (["npm", "pnpm", "bun", "cargo"].includes(name) && verb && !script)
+    return finding("package-publish", `${name} ${verb}`);
+  if (
+    name === "npm" &&
+    (first === "deprecate" ||
+      (first === "dist-tag" && /^(add|rm)$/.test(args[args.indexOf("dist-tag") + 1] ?? "")))
+  )
+    return finding("package-publish", `npm ${first}`);
+  if (name === "yarn" && (first === "publish" || (first === "npm" && args.includes("publish"))))
+    return finding("package-publish", "yarn publish");
+  if (name === "gem" && first === "push") return finding("package-publish", "gem push");
+  if (name === "twine" && first === "upload") return finding("package-publish", "twine upload");
+  if ((name === "changeset" || name === "lerna") && first === "publish")
+    return finding("package-publish", `${name} publish`);
+  if (name === "semantic-release" && !args.includes("--dry-run") && !args.includes("-d"))
+    return finding("package-publish", "semantic-release");
+  return null;
+}
+
+const SETTINGS_FILE = /(?:^|\/)\.claude\/settings(?:\.local)?\.json$/;
+/** The bare file name, which counts only when the same line names `.claude` (`cd .claude && …`). */
+const SETTINGS_NAME = /(?:^|\/)settings(?:\.local)?\.json$/;
+
+/**
+ * Whether a command writes, moves or removes `target`. Reading the settings (cat, jq, sed -n,
+ * cp to elsewhere, a JSON check) is never denied; only the commands below with the file as
+ * what they change.
+ */
+function writesFile(
+  name: string,
+  args: readonly string[],
+  isTarget: (a: string) => boolean,
+): boolean {
+  const operands = args.filter((a) => !a.startsWith("-"));
+  switch (name) {
+    case "rm":
+    case "unlink":
+    case "truncate":
+    case "shred":
+    case "chmod":
+    case "chown":
+    case "touch":
+    case "tee":
+      return operands.some(isTarget);
+    case "sed":
+    case "perl":
+    case "gsed":
+      return (
+        args.some((a) => /^-[a-zA-Z]*i/.test(a) || a.startsWith("--in-place")) &&
+        operands.some(isTarget)
+      );
+    case "mv":
+      return operands.some(isTarget);
+    case "cp":
+    case "install":
+    case "ln":
+    case "rsync":
+      return operands.length > 1 && isTarget(operands[operands.length - 1] as string);
+    case "dd":
+      return args.some((a) => a.startsWith("of=") && isTarget(a.slice(3)));
+    case "git": {
+      const { sub, rest } = gitSubcommand(args);
+      return (
+        (sub === "checkout" ||
+          sub === "restore" ||
+          sub === "rm" ||
+          sub === "mv" ||
+          sub === "stash" ||
+          sub === "reset") &&
+        rest.some(isTarget)
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+function classifyComforge(words: readonly string[]): Finding | null {
+  // `comforge agent hooks uninstall --write`, or a reinstall that changes the hook, run by the agent.
+  const at = words.findIndex((w) => basename(w) === "comforge" || w === "comforge");
+  if (at < 0) return null;
+  // Global options (`--cwd DIR`, `--json`, `--agent`) may come before the command.
+  const rest: string[] = [];
+  for (let i = at + 1; i < words.length; i++) {
+    const w = words[i] as string;
+    if (w === "--cwd") i++;
+    else if (!w.startsWith("--") || w === "--write" || w === "--hooks") rest.push(w);
+  }
+  if (rest[0] !== "agent" || !rest.includes("--write")) return null;
+  if (rest[1] === "hooks" || (rest[1] === "install" && rest.includes("--hooks")))
+    return finding("hook-config-write", "comforge agent hooks --write");
+  return null;
+}
+
+/** Classifies one simple command. `depth` bounds recursion into `sh -c` and `eval`. */
+function classifySimple(cmd: SimpleCommand, depth: number, out: Finding[], line: string): void {
+  for (const target of cmd.writes)
+    if (SETTINGS_FILE.test(target) || (/\.claude\b/.test(line) && SETTINGS_NAME.test(target)))
+      out.push(finding("hook-config-write", "redirect to agent settings"));
+  const { words, viaXargs } = unwrap(cmd.words);
+  if (words.length === 0) return;
+  const head = words[0] as string;
+  const name = basename(head);
+  const args = words.slice(1);
+  const headIndex = cmd.words.length - words.length;
+
+  // A command word built from an expansion: the checker cannot know what runs.
+  if (cmd.expanded[headIndex] || head.includes("$")) {
+    if (
+      GOVERNED_TEXT.test(words.join(" ")) ||
+      args.some((a) => GOVERNED_VERBS.has(a)) ||
+      /\b(?:git|gh)\b/.test(line)
+    )
+      out.push(finding("opaque-governed", "command from an expansion"));
+    return;
+  }
+  const claudeDirNamed = /\.claude\b/.test(line);
+  const isSettings = (a: string) =>
+    SETTINGS_FILE.test(a) || (claudeDirNamed && SETTINGS_NAME.test(a));
+  if (writesFile(name, args, isSettings))
+    out.push(finding("hook-config-write", `${name} on agent settings`));
+
+  if (SHELLS.has(name)) {
+    const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+    if (c >= 0 && args[c + 1] !== undefined) classifyText(args[c + 1] as string, depth + 1, out);
+    else if (c < 0 && args.every((a) => a.startsWith("-"))) {
+      for (const body of cmd.heredocs) classifyText(body, depth + 1, out);
+      // A shell reading commands from a pipe: what it runs is the text piped in.
+      if (cmd.heredocs.length === 0 && GOVERNED_TEXT.test(line))
+        out.push(finding("opaque-governed", `${name} reading commands from stdin`));
+    }
+    return;
+  }
+  if (name === "eval") {
+    classifyText(args.join(" "), depth + 1, out);
+    return;
+  }
+  const inline = INTERPRETERS[name] ?? (/^python3?(\.\d+)?$/.test(name) ? ["-c"] : undefined);
+  // `bun run …` and `node script.js` are not inline code: only the inline flags, or a script on stdin.
+  const inlineUsed =
+    inline !== undefined && (args.some((a) => inline.includes(a)) || cmd.heredocs.length > 0);
+  if (inline && inlineUsed) {
+    const texts: string[] = [...cmd.heredocs];
+    for (let i = 0; i < args.length; i++)
+      if (inline.includes(args[i] as string)) texts.push(args[i + 1] ?? "");
+    if (texts.some((t) => GOVERNED_TEXT.test(t)))
+      out.push(finding("opaque-governed", `${name} inline script`));
+    if (texts.some((t) => SETTINGS_WRITE_TEXT.test(t)))
+      out.push(finding("hook-config-write", `${name} inline script writes agent settings`));
+    return;
+  }
+  if (name === "find") {
+    const e = args.findIndex(
+      (a) => a === "-exec" || a === "-execdir" || a === "-ok" || a === "-okdir",
+    );
+    if (e >= 0) {
+      const end = args.findIndex((a, i) => i > e && (a === ";" || a === "+"));
+      classifySimple(
+        {
+          words: args.slice(e + 1, end < 0 ? undefined : end),
+          expanded: [],
+          writes: [],
+          heredocs: [],
+        },
+        depth,
+        out,
+        line,
+      );
+    }
+    return;
+  }
+  let f: Finding | null = null;
+  if (name === "git") f = classifyGit(args, viaXargs);
+  else if (name === "gh")
+    f = viaXargs && args.length === 0 ? finding("opaque-governed", "xargs gh") : classifyGh(args);
+  else if (name === "hub")
+    f =
+      args[0] === "push" ||
+      args[0] === "api" ||
+      args[0] === "pull-request" ||
+      args[0] === "merge" ||
+      args[0] === "release"
+        ? finding("github-write", `hub ${args[0]}`)
+        : null;
+  else if (name === "curl" || name === "wget") f = classifyHttp(name, args);
+  else if (
+    [
+      "npm",
+      "pnpm",
+      "yarn",
+      "bun",
+      "cargo",
+      "gem",
+      "twine",
+      "changeset",
+      "lerna",
+      "semantic-release",
+    ].includes(name)
+  ) {
+    f = classifyPublish(name, args);
+    // `bun run comforge …`
+    if (!f) f = classifyComforge(args);
+  }
+  if (!f && (name === "comforge" || head.endsWith("/comforge"))) f = classifyComforge(words);
+  if (f) out.push(f);
+}
+
+function classifyText(text: string, depth: number, out: Finding[]): void {
+  if (depth > MAX_DEPTH) {
+    if (GOVERNED_TEXT.test(text)) out.push(finding("opaque-governed", "command nested too deeply"));
+    return;
+  }
+  const parsed = splitCommandLine(text);
+  if (parsed.incomplete) {
+    if (GOVERNED_TEXT.test(text)) out.push(finding("opaque-governed", "unparsable command line"));
+    // What was parsed before the problem is still classified below.
+  }
+  for (const cmd of parsed.commands) classifySimple(cmd, depth, out, text);
+  for (const sub of parsed.substitutions) classifyText(sub, depth + 1, out);
+}
+
+/** Servers whose tools are GitHub's; a GitHub server under another name is a residual. */
+const GITHUB_SERVER = /github|octokit|^gh$|^gh[_-]/i;
+const READ_VERBS = new Set([
+  "get",
+  "list",
+  "search",
+  "read",
+  "fetch",
+  "view",
+  "show",
+  "download",
+  "query",
+  "describe",
+  "check",
+  "find",
+  "count",
+  "compare",
+  "diff",
+]);
+const PROHIBITED_VERBS: Record<string, ReasonCode> = {
+  merge: "github-merge",
+  approve: "github-review",
+  review: "github-review",
+  release: "github-release",
+  delete: "github-close",
+  close: "github-close",
+  lock: "github-close",
+  transfer: "github-close",
+  archive: "github-admin",
+  secret: "github-admin",
+  dispatch: "github-admin",
+  rerun: "github-admin",
+  cancel: "github-admin",
+};
+const WRITE_VERBS = new Set([
+  "create",
+  "update",
+  "edit",
+  "push",
+  "add",
+  "remove",
+  "reopen",
+  "fork",
+  "submit",
+  "request",
+  "assign",
+  "unassign",
+  "dismiss",
+  "enable",
+  "disable",
+  "set",
+  "write",
+  "comment",
+  "reply",
+  "publish",
+  "upload",
+  "rename",
+  "star",
+  "unstar",
+  "label",
+  "mark",
+  "resolve",
+  "convert",
+  "run",
+  "trigger",
+  "commit",
+  "patch",
+  "put",
+  "post",
+  "unlock",
+  "pin",
+  "unpin",
+]);
+
+function words(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function classifyMcp(server: string, tool: string): Finding | null {
+  if (!GITHUB_SERVER.test(server)) return null;
+  const parts = words(tool);
+  // Read tools name their verb first (get_release, list_reviews); a write verb later is an object.
+  if (READ_VERBS.has(parts[0] ?? "")) return null;
+  for (const p of parts) {
+    const code = PROHIBITED_VERBS[p];
+    if (code) return finding(code, `GitHub MCP ${p}`);
+  }
+  if (parts.some((p) => WRITE_VERBS.has(p))) return finding("github-api-write", "GitHub MCP write");
+  if (parts.some((p) => READ_VERBS.has(p))) return null;
+  // A GitHub tool whose name says neither: conservatively treated as a write.
+  return finding("github-write", "GitHub MCP unclassified tool");
+}
+
+export function evaluate(call: ToolCall): Decision {
+  const out: Finding[] = [];
+  if (call.kind === "shell") classifyText(call.command, 0, out);
+  else if (call.kind === "mcp") {
+    const f = classifyMcp(call.server, call.tool);
+    if (f) out.push(f);
+  } else if (call.kind === "file-write") {
+    const rel = call.path.startsWith(call.projectDir)
+      ? call.path.slice(call.projectDir.length).replace(/^\/+/, "")
+      : call.path;
+    if (SETTINGS_FILE.test(rel) || SETTINGS_FILE.test(call.path))
+      out.push(finding("hook-config-write", "edit of agent settings"));
+  }
+  if (out.length === 0) return { action: "pass", findings: [] };
+  const top = [...out].sort((a, b) => SEVERITY[b.class] - SEVERITY[a.class])[0] as Finding;
+  return { action: "deny", code: top.code, class: top.class, matched: top.matched, findings: out };
+}
+
+export function denialMessage(d: Extract<Decision, { action: "deny" }>, mode: Mode): string {
+  return `Comforge tool-call policy (${mode}) denied this call before it ran [${d.code}: ${d.matched}]. ${RULES[d.code].guidance}`;
+}
+
+export function decide(call: ToolCall, mode: Mode): Outcome {
+  if (mode === "off") return { effect: "pass-through", decision: { action: "pass", findings: [] } };
+  const decision = evaluate(call);
+  if (mode === "observe") return { effect: "observe", decision };
+  if (decision.action === "deny")
+    return { effect: "deny", decision, message: denialMessage(decision, mode) };
+  return { effect: "pass-through", decision };
+}
+
+/** A short, non-reversible fingerprint of a call for local telemetry; never its text. */
+export function fingerprint(call: ToolCall): { sha256: string; bytes: number } {
+  const text =
+    call.kind === "shell"
+      ? call.command
+      : call.kind === "mcp"
+        ? `${call.server}/${call.tool}`
+        : call.kind === "file-write"
+          ? call.path
+          : call.tool;
+  return {
+    sha256: createHash("sha256").update(text).digest("hex").slice(0, 16),
+    bytes: Buffer.byteLength(text),
+  };
+}
