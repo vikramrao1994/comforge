@@ -55,7 +55,7 @@ Repository settings are changed by the owner, not by a pull request. Prepared va
 - **About:** Give your coding agents more than a codebase: an open-source engineering harness
   for recorded decisions, agent-security checks, verified file exchange and governed pull
   requests. CLI, MCP server and TypeScript SDK.
-- **Website:** `https://github.com/vikramrao1994/comforge/tree/main/docs`
+- **Website:** `https://comforge.dev`
 - **Topics:** `ai-agents`, `coding-agents`, `agent-harness`, `mcp`, `model-context-protocol`,
   `github`, `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`
 - **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 54 KB;

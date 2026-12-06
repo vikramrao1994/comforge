@@ -64,7 +64,7 @@ feature is missing. Update `accessed` when you re-check a tool.
 The build is plain static files in `apps/website/.output/public`; any static host serves it.
 
 ```sh
-SITE_URL=https://<host> bun run generate   # canonical URLs and sitemap use SITE_URL
+bun run generate                           # canonical URLs, sitemap and robots.txt use https://comforge.dev (SITE_URL overrides)
 bun scripts/serve.ts 4173                  # local preview of the static output
 ```
 
@@ -80,17 +80,29 @@ configuration without an account: `bun run hosting:check` in `apps/website` (a W
 from the repository root, including the build; CI runs it too).
 
 The owner connects the repository in the Cloudflare dashboard (Workers & Pages → `comforge` →
-Settings → Build). The defaults are what this configuration expects:
+Settings → Builds).
+
+Only `main` builds on Cloudflare: non-production branch builds are off (Settings → Builds →
+Branch control), so a pull request gets no Cloudflare build; its GitHub checks (the website
+workflow, including the Wrangler dry run) test it before merge.
 
 | Setting | Value |
 |---|---|
-| Root directory | empty or `apps/website`: both work (Wrangler finds `wrangler.jsonc` from either, and the build changes into `apps/website` from the Git root) |
-| Build command | empty (the custom build in `wrangler.jsonc` runs it; a build command that also generates the site is harmless) |
-| Deploy command (production branch `main`) | the default, `npx wrangler deploy` |
-| Non-production branch deploy command | the default, `npx wrangler preview` (needs the `previews` block, which is present) |
-| Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |
+| Production branch | `main` |
+| Non-production branch builds | off |
+| Root directory | `apps/website` (an empty root also works: Wrangler finds `wrangler.jsonc` from either, and its custom build enters `apps/website` from the Git root) |
+| Build command | `bun install --frozen-lockfile && bun run generate` |
+| Deploy command | `bunx wrangler deploy` |
+
+If branch previews are wanted later, their deploy command must be `bunx wrangler preview`: with
+Cloudflare previews, `wrangler deploy` and `wrangler versions upload` on a branch fail with "The
+name in your wrangler.jsonc file … must match the name of your Worker".
+
+| Setting | Value |
+|---|---|
 | Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
-| Build variables | `SITE_URL` = the production origin (canonical URLs and the sitemap; `http://localhost:3000` without it); optionally `WRANGLER_SEND_METRICS` = `false` |
+| Custom domain | `comforge.dev` (Settings → Domains & Routes → Custom domain); optionally `www.comforge.dev` with a Redirect Rule from www to the bare domain |
+| Build variables | none required: the site's origin is `https://comforge.dev` (`apps/website/lib/site.ts`); `SITE_URL` overrides it for another host; optionally `WRANGLER_SEND_METRICS` = `false` |
 
 To check a deployed preview with the same browser suite (routes, no third-party requests, search,
 demos, motion, accessibility, response headers): `LIVE_URL=<preview URL> bun run test:e2e:live`
@@ -112,6 +124,7 @@ broken build never reaches a host by itself.
 
 - **Focus colour.** The source design system's exact focus colour was not available; the site's
   focus ring uses the primary action colour, which meets 3:1 against every surface in both themes.
-- **Domain.** No domain is bought; the Worker serves on its `workers.dev` address until the
-  owner adds a custom domain in Cloudflare.
+- **Domain.** `comforge.dev`, registered with Cloudflare and attached to the Worker as a custom
+  domain by the owner. Previews keep their `workers.dev` addresses; their canonical links point at
+  `https://comforge.dev`.
 - **Analytics.** None. Any analytics needs an explicit privacy decision.

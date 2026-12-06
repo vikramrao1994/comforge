@@ -29,6 +29,7 @@ import {
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
 import { docRoute, type LinkContext, resolveDocLink } from "../lib/routes";
+import { siteUrl } from "../lib/site";
 
 export const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = path.resolve(SITE, "../..");
@@ -532,7 +533,7 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
 }
 
 function sitemap(routes: string[]): string {
-  const base = (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const base = siteUrl();
   const urls = [...new Set(routes)].sort().map((r) => `  <url><loc>${base}${r}</loc></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
@@ -655,6 +656,7 @@ export function generate(): {
       : []),
   ];
   files.set("public/search-index.json", JSON.stringify(searchIndex(docs, pages)));
+  files.set("public/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl()}/sitemap.xml\n`);
   files.set(
     "public/sitemap.xml",
     sitemap([...pages.map((p) => p.route), ...docs.map((d) => d.route)]),

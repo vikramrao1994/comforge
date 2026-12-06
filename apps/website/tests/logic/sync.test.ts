@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aggregate } from "../../../../tooling/benchmarks/guided";
 import { compareRegisterSchema, DIMENSIONS } from "../../lib/compare";
+import { siteUrl } from "../../lib/site";
 import { generate, parseChangelog, rewriteLinks, snippetUnder } from "../../scripts/sync";
 
 const { files, problems } = generate();
@@ -77,6 +78,8 @@ describe("generated site data", () => {
     const ids = new Set(index.map((d) => d.id));
     for (const d of nav.docs) expect(ids.has(d.route), d.route).toBe(true);
     expect(files.get("public/sitemap.xml")).toContain("/compare/serena");
+    expect(files.get("public/sitemap.xml")).toContain(`<loc>${siteUrl()}/</loc>`);
+    expect(files.get("public/robots.txt")).toContain(`Sitemap: ${siteUrl()}/sitemap.xml`);
   });
 });
 
@@ -130,5 +133,13 @@ describe("helpers", () => {
   });
   it("fails loudly when a quickstart heading disappears", () => {
     expect(() => snippetUnder("# x\n", "## missing")).toThrow();
+  });
+});
+
+describe("site origin", () => {
+  it("defaults to comforge.dev and honours SITE_URL without a trailing slash", () => {
+    expect(siteUrl({})).toBe("https://comforge.dev");
+    expect(siteUrl({ SITE_URL: "" })).toBe("https://comforge.dev");
+    expect(siteUrl({ SITE_URL: "https://preview.example/" })).toBe("https://preview.example");
   });
 });
