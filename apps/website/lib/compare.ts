@@ -16,7 +16,7 @@ export const DIMENSIONS = [
 export const DIMENSION_LABELS: Record<(typeof DIMENSIONS)[number], string> = {
   "context-retrieval": "Context retrieval",
   "repository-operations": "Repository operations",
-  governance: "Governance",
+  governance: "Permission controls",
   "artifact-exchange": "Artifact exchange",
   "operation-ledger": "Operation ledger",
   "agent-interfaces": "Agent interfaces",

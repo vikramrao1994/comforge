@@ -96,3 +96,5 @@
 .prose-content th { background: var(--ui-bg-elevated); font-weight: 600; }
 .prose-content img { max-width: 100%; height: auto; margin: 1rem 0; }
 .prose-content hr { border-color: var(--ui-border); margin: 2rem 0; }
+/* Commands stay on one line and scroll, so a trailing comment never wraps into the next command. */
+.prose-content pre { white-space: pre !important; overflow-wrap: normal !important; word-break: normal !important; }

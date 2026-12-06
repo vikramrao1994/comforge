@@ -18,6 +18,18 @@ useSeoMeta({
 });
 
 const toc = computed(() => page.value?.body?.toc?.links ?? []);
+// Code blocks scroll horizontally instead of wrapping, so keyboard users must be able to focus them.
+function focusableCode() {
+  for (const pre of document.querySelectorAll<HTMLElement>(".prose-content pre")) {
+    if (pre.scrollWidth > pre.clientWidth) {
+      pre.tabIndex = 0;
+      pre.setAttribute("role", "region");
+      pre.setAttribute("aria-label", "Code (scrollable)");
+    }
+  }
+}
+onMounted(focusableCode);
+watch(() => route.path, () => nextTick(focusableCode));
 const versionContext = computed(() => site.packages.filter((p) => p.released).map((p) => `${p.id} ${p.released}`).join(" · "));
 </script>
 

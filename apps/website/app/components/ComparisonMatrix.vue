@@ -24,13 +24,14 @@ const cell = (toolId: string, dim: string) => tools.find((t) => t.id === toolId)
           <th scope="row" class="sticky left-0 bg-default px-3 py-3 text-left font-medium">{{ DIMENSION_LABELS[dim] }}</th>
           <td v-for="t in tools" :key="t.id" class="px-3 py-3">
             <template v-if="cell(t.id, dim)">
-              <a :href="cell(t.id, dim)!.source" target="_blank" rel="noopener" class="inline-block rounded focus-visible:outline-2 focus-visible:outline-(--ui-primary)" :title="cell(t.id, dim)!.scope" :aria-label="`${t.name}, ${DIMENSION_LABELS[dim]}: ${cell(t.id, dim)!.status.replace('-', ' ')}. Source`">
-                <StatusBadge :status="cell(t.id, dim)!.status as never" />
+              <a :href="cell(t.id, dim)!.source" target="_blank" rel="noopener" class="inline-block rounded focus-visible:outline-2 focus-visible:outline-(--ui-primary)" :title="cell(t.id, dim)!.scope" :aria-label="`${t.name}, ${DIMENSION_LABELS[dim]}: ${cell(t.id, dim)!.status.replace('-', ' ')}${cell(t.id, dim)!.caveat ? ', with a caveat' : ''}. Source`">
+                <StatusBadge :status="cell(t.id, dim)!.status as never" :caveat="Boolean(cell(t.id, dim)!.caveat)" />
               </a>
             </template>
           </td>
         </tr>
       </tbody>
     </table>
+    <p class="border-t border-default px-3 py-2 text-xs text-muted">† The source documents a limit on this capability (for example, a control that guides rather than blocks). Open the tool's page for the caveat.</p>
   </div>
 </template>

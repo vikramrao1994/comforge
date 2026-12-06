@@ -59,7 +59,7 @@ const pct = (s: string) => s.replace("-", "−");
           </ul>
           <UButton to="/docs/getting-started/quickstart-cli" class="mt-6" variant="link" trailing-icon="i-lucide-arrow-right" :padded="false">Read the quickstart</UButton>
         </div>
-        <CodeCopy :tabs="tabs" source="/docs/getting-started/quickstart-cli" />
+        <CodeCopy :tabs="tabs" source="/docs/getting-started/quickstart-cli" class="self-start" />
       </div>
     </section>
 
