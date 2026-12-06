@@ -80,14 +80,22 @@ configuration without an account: `bun run hosting:check` in `apps/website` (a W
 from the repository root, including the build; CI runs it too).
 
 The owner connects the repository in the Cloudflare dashboard (Workers & Pages → `comforge` →
-Settings → Build). The defaults are what this configuration expects:
+Settings → Builds).
+
+Cloudflare keeps two sets of build settings (Settings → Builds), and they differ:
+
+| Tab | Root directory | Build command | Deploy / Preview command |
+|---|---|---|---|
+| Production (`main`) | `apps/website` | `bun install --frozen-lockfile && bun run generate` | `bunx wrangler deploy` |
+| Previews (every other branch) | empty | empty | `npx wrangler preview` |
+
+Both work because Wrangler finds `wrangler.jsonc` from the repository root or from
+`apps/website`, and its custom build enters `apps/website` from the Git root. A branch build must
+never run `wrangler deploy`: Cloudflare refuses it with "The name in your wrangler.jsonc file …
+must match the name of your Worker".
 
 | Setting | Value |
 |---|---|
-| Root directory | empty or `apps/website`: both work (Wrangler finds `wrangler.jsonc` from either, and the build changes into `apps/website` from the Git root) |
-| Build command | empty (the custom build in `wrangler.jsonc` runs it; a build command that also generates the site is harmless) |
-| Deploy command (production branch `main`) | the default, `npx wrangler deploy` |
-| Non-production branch deploy command | the default, `npx wrangler preview` (needs the `previews` block, which is present) |
 | Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |
 | Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
 | Custom domain | `comforge.dev` (Settings → Domains & Routes → Custom domain); optionally `www.comforge.dev` with a Redirect Rule from www to the bare domain |
