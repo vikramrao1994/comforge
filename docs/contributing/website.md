@@ -82,16 +82,18 @@ from the repository root, including the build; CI runs it too).
 The owner connects the repository in the Cloudflare dashboard (Workers & Pages → `comforge` →
 Settings → Builds).
 
-Cloudflare keeps two sets of build settings (Settings → Builds), and they differ:
+Cloudflare's build settings (Settings → Builds → build configuration) apply to every branch;
+only the deploy step differs:
 
-| Tab | Root directory | Build command | Deploy / Preview command |
-|---|---|---|---|
-| Production (`main`) | `apps/website` | `bun install --frozen-lockfile && bun run generate` | `bunx wrangler deploy` |
-| Previews (every other branch) | empty | empty | `npx wrangler preview` |
+| Setting | Value |
+|---|---|
+| Root directory | `apps/website` (an empty root also works: Wrangler finds `wrangler.jsonc` from either, and its custom build enters `apps/website` from the Git root) |
+| Build command | `bun install --frozen-lockfile && bun run generate` |
+| Deploy command (production branch `main`) | `bunx wrangler deploy` |
+| Non-production branch deploy command | `bunx wrangler preview` (a preview per branch; uses the `previews` block) |
 
-Both work because Wrangler finds `wrangler.jsonc` from the repository root or from
-`apps/website`, and its custom build enters `apps/website` from the Git root. A branch build must
-never run `wrangler deploy`: Cloudflare refuses it with "The name in your wrangler.jsonc file …
+A branch build must run `wrangler preview`. With Cloudflare previews enabled, `wrangler deploy`
+and `wrangler versions upload` on a branch both fail with "The name in your wrangler.jsonc file …
 must match the name of your Worker".
 
 | Setting | Value |
