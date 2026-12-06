@@ -545,7 +545,8 @@ export function generate(): {
 } {
   const files = new Map<string, string>();
   const problems: string[] = [];
-  const commit = git("rev-parse", "HEAD");
+  // Cloudflare's builds name the commit in WORKERS_CI_COMMIT_SHA; used when git cannot answer.
+  const commit = git("rev-parse", "HEAD") || (process.env.WORKERS_CI_COMMIT_SHA ?? "");
   const commitDate = git("log", "-1", "--format=%cs");
 
   const docs = buildDocs(files);
