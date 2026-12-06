@@ -19,7 +19,7 @@
     "test": "bun run test:packages && bun run test:repo",
     "test:stdio": "bun test --isolate --timeout 30000 packages/mcp/test/stdio.test.ts",
     "test:packages": "bun test --isolate --timeout 30000 packages/cli && bun test --isolate --timeout 30000 --path-ignore-patterns='**/stdio.test.ts' packages/mcp && bun test --isolate --timeout 30000 packages/core packages/github packages/ledger packages/knowledge packages/validation packages/artifacts && bun run test:stdio",
-    "test:repo": "bun test --isolate --timeout 30000 --path-ignore-patterns='tests/benchmarks/**' tests && bun test --isolate --timeout 30000 tests/benchmarks",
+    "test:repo": "bun test --isolate --timeout 30000 --path-ignore-patterns='tests/benchmarks/**' --path-ignore-patterns='apps/**' tests && bun test --isolate --timeout 30000 --path-ignore-patterns='apps/**' tests/benchmarks",
     "validate": "bun tooling/validate.ts",
     "disclosure": "bun tooling/disclosure.ts",
     "docs:generate": "bun tooling/docs/generate.ts",
