@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "none",
+  "summary": "README: badge colours follow the slate palette of the website and generated assets; no API change.",
+  "breaking": null,
+  "covers": []
+}

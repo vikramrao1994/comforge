@@ -6,6 +6,10 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PALETTE } from "./brand";
+
+const L = PALETTE.light;
+const D = PALETTE.dark;
 
 const OUT = "docs/assets/diagrams";
 const REPO = path.resolve(import.meta.dir, "../..");
@@ -44,13 +48,13 @@ const arrow = (x1: number, y1: number, x2: number, y2: number, dashed = false) =
 function frame(width: number, height: number, title: string, desc: string, body: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="t d"><title id="t">${esc(title)}</title><desc id="d">${esc(desc)}</desc>
 <style>
-.bg{fill:#ffffff;stroke:#d0d7de}.box{stroke-width:1.2}.plain{fill:#f6f8fa;stroke:#d0d7de}.accent{fill:#0b7285;stroke:#0b7285}
-.outer{fill:none;stroke:#8c959f;stroke-dasharray:4 4}.people{fill:#fff8e6;stroke:#d4a72c}
-.t-title{fill:#0f1720;font:600 13px ${SANS}}.t-accent{fill:#ffffff;font:600 13px ${SANS}}.t-sub{fill:#4b5563;font:11.5px ${SANS}}
-.label{fill:#4b5563;font:600 11px ${SANS};letter-spacing:.04em}.edge{stroke:#6e7781;stroke-width:1.4;fill:none}.dashed{stroke-dasharray:5 4}.head{fill:#6e7781}
-.t-on{fill:#e6fcff;font:11.5px ${SANS}}
-@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.plain{fill:#161b22;stroke:#30363d}.accent{fill:#3bc9db;stroke:#3bc9db}.outer{stroke:#6e7681}.people{fill:#2b2111;stroke:#9e6a03}
-.t-title{fill:#e6edf3}.t-accent{fill:#0d1117}.t-sub{fill:#9aa4b2}.label{fill:#9aa4b2}.edge{stroke:#8b949e}.head{fill:#8b949e}.t-on{fill:#0d1117}}
+.bg{fill:${L.canvas};stroke:${L.border}}.box{stroke-width:1.2}.plain{fill:${L.surface};stroke:${L.border}}.accent{fill:${L.accent};stroke:${L.accent}}
+.outer{fill:none;stroke:${L.line};stroke-dasharray:4 4}.people{fill:${L.people.fill};stroke:${L.people.stroke}}
+.t-title{fill:${L.ink};font:600 13px ${SANS}}.t-accent{fill:${L.onAccent};font:600 13px ${SANS}}.t-sub{fill:${L.muted};font:11.5px ${SANS}}
+.label{fill:${L.muted};font:600 11px ${SANS};letter-spacing:.04em}.edge{stroke:${L.line};stroke-width:1.4;fill:none}.dashed{stroke-dasharray:5 4}.head{fill:${L.line}}
+.t-on{fill:${L.onAccent};font:11.5px ${SANS}}
+@media (prefers-color-scheme: dark){.bg{fill:${D.canvas};stroke:${D.border}}.plain{fill:${D.surface};stroke:${D.border}}.accent{fill:${D.accent};stroke:${D.accent}}.outer{stroke:${D.line}}.people{fill:${D.people.fill};stroke:${D.people.stroke}}
+.t-title{fill:${D.ink}}.t-accent{fill:${D.onAccent}}.t-sub{fill:${D.muted}}.label{fill:${D.muted}}.edge{stroke:${D.line}}.head{fill:${D.line}}.t-on{fill:${D.onAccent}}}
 </style>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="head"/></marker></defs>
 <rect class="bg" x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="10"/>

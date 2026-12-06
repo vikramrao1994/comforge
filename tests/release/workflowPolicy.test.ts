@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { WEBSITE_SOURCES } from "../../apps/website/lib/sources";
 
 type Job = {
   if?: string;
@@ -44,7 +45,7 @@ describe("release.yml", () => {
     expect(first).toBeGreaterThan(0);
   });
   test("every action is pinned to a full commit SHA", () => {
-    for (const f of ["release.yml", "ci.yml"])
+    for (const f of ["release.yml", "ci.yml", "website.yml"])
       for (const job of Object.values(load(f).jobs)) for (const s of job.steps) if (s.uses) expect(s.uses).toMatch(/@[0-9a-f]{40}$/);
   });
 });
@@ -59,5 +60,27 @@ describe("ci.yml", () => {
     const matrix = (wf.jobs.test as unknown as { strategy: { matrix: { os: string[]; node: number[] } } }).strategy.matrix;
     expect(matrix.os).toEqual(["ubuntu-latest", "macos-latest"]);
     expect(matrix.node).toEqual([22, 24, 26]);
+  });
+});
+
+describe("website.yml", () => {
+  const wf = load("website.yml");
+  const on = wf.on as { pull_request: { paths: string[] }; push: { branches: string[]; paths: string[] } };
+  test("holds no credential, writes nothing and deploys nothing", () => {
+    const text = JSON.stringify(wf);
+    expect(text).not.toContain("secrets.");
+    expect(wf.permissions).toEqual({ contents: "read" });
+    for (const word of ["deploy", "publish", "vercel", "npm publish", "gh release"]) expect(text.toLowerCase()).not.toContain(word);
+  });
+  test("runs for every source the site is generated from, on pull requests and on main", () => {
+    expect([...on.pull_request.paths].sort()).toEqual([...WEBSITE_SOURCES].sort());
+    expect([...on.push.paths].sort()).toEqual([...WEBSITE_SOURCES].sort());
+    expect(on.push.branches).toEqual(["main"]);
+  });
+  test("installs only the website's own lockfile, never the package workspace", () => {
+    const runs = wf.jobs.website?.steps.map((s) => s.run ?? "") ?? [];
+    expect(runs).toContain("bun install --frozen-lockfile");
+    expect(runs.join("\n")).not.toContain("harness:install");
+    expect((wf.jobs.website as unknown as { defaults: { run: { "working-directory": string } } }).defaults.run["working-directory"]).toBe("apps/website");
   });
 });

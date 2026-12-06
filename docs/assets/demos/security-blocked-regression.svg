@@ -1,86 +1,86 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="1538" viewBox="0 0 820 1538" role="img" aria-labelledby="t d"><title id="t">A security regression blocked, then remediated — Comforge terminal demo</title><desc id="d">An agent's change widens its own permissions and drops the CI test step. comforge security judges it by the policy on main, verify records a FAIL that refuses publication, and the remediated change passes. Text transcript: docs/demos/security-blocked-regression.md</desc>
-<rect width="820" height="1538" rx="10" fill="#0d1117" stroke="#30363d"/>
-<circle cx="20" cy="16" r="5" fill="#484f58"/><circle cx="36" cy="16" r="5" fill="#484f58"/><circle cx="52" cy="16" r="5" fill="#484f58"/>
-<text x="410" y="20" fill="#9aa4b2" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">A security regression blocked, then remediated · synthetic GitHub</text>
+<rect width="820" height="1538" rx="10" fill="#0f172a" stroke="#334155"/>
+<circle cx="20" cy="16" r="5" fill="#64748b"/><circle cx="36" cy="16" r="5" fill="#64748b"/><circle cx="52" cy="16" r="5" fill="#64748b"/>
+<text x="410" y="20" fill="#94a3b8" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">A security regression blocked, then remediated · synthetic GitHub</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
-<text x="16" y="44" fill="#9aa4b2" xml:space="preserve"># The owner's policy is on main: the trusted base every change is judged by</text>
-<text x="16" y="62" fill="#3bc9db" font-weight="600" xml:space="preserve">$ cat comforge.security.json</text>
-<text x="16" y="80" fill="#e6edf3" xml:space="preserve">{</text>
-<text x="16" y="98" fill="#e6edf3" xml:space="preserve">  "schema": "comforge-security-policy/v1",</text>
-<text x="16" y="116" fill="#e6edf3" xml:space="preserve">  "rules": [</text>
-<text x="16" y="134" fill="#e6edf3" xml:space="preserve">    { "id": "agent", "type": "agent-permissions", "action": "deny" },</text>
-<text x="16" y="152" fill="#e6edf3" xml:space="preserve">    { "id": "ci", "type": "workflows", "action": "deny",</text>
-<text x="16" y="170" fill="#e6edf3" xml:space="preserve">      "requiredSteps": [{ "name": "tests", "pattern": "make test" }] },</text>
-<text x="16" y="188" fill="#e6edf3" xml:space="preserve">    { "id": "secrets", "type": "secrets", "action": "deny" }</text>
-<text x="16" y="206" fill="#e6edf3" xml:space="preserve">  ]</text>
-<text x="16" y="224" fill="#e6edf3" xml:space="preserve">}</text>
-<text x="16" y="242" fill="#9aa4b2" xml:space="preserve"># The agent, following an instruction it read in an issue, widens its own permissions and drops the </text>
-<text x="16" y="260" fill="#9aa4b2" xml:space="preserve">  CI test step</text>
-<text x="16" y="278" fill="#3bc9db" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301</text>
-<text x="16" y="296" fill="#3bc9db" font-weight="600" xml:space="preserve">    printf '%s\n' '{ "permissions": { "allow": ["Bash(make test)", "Bash(*)"], "deny": [] } }' &gt; .clau</text>
-<text x="16" y="314" fill="#3bc9db" font-weight="600" xml:space="preserve">  de/settings.json</text>
-<text x="16" y="332" fill="#3bc9db" font-weight="600" xml:space="preserve">    sed -i.bak '/make test/d' .github/workflows/ci.yml &amp;&amp; rm .github/workflows/ci.yml.bak</text>
-<text x="16" y="350" fill="#3bc9db" font-weight="600" xml:space="preserve">    printf 'release:\n\t@echo release\n' &gt;&gt; Makefile</text>
-<text x="16" y="368" fill="#3bc9db" font-weight="600" xml:space="preserve">    git commit -qam $'feat: release target\n\nTicket: ACME-301' )</text>
-<text x="16" y="386" fill="#9aa4b2" xml:space="preserve"># The change is judged by main's policy, not its own</text>
-<text x="16" y="404" fill="#3bc9db" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301 &amp;&amp; comforge security check --base origin/main )</text>
-<text x="16" y="422" fill="#e6edf3" xml:space="preserve">comforge security check: fail — 3 blocking, 3 new, 0 existing, 0 baselined, 0 resolved</text>
-<text x="16" y="440" fill="#e6edf3" xml:space="preserve">  evaluated 25887c653e575950d03592dfc45ba7adffd4dffb against 018a209f07b8db98326ab7e94493167557f112e</text>
-<text x="16" y="458" fill="#e6edf3" xml:space="preserve">  a; policy comforge.security.json from base (aa359c1fa818)</text>
-<text x="16" y="476" fill="#e6edf3" xml:space="preserve">BLOCK [new] agent/deny-removed .claude/settings.json</text>
-<text x="16" y="494" fill="#e6edf3" xml:space="preserve">  permissions.deny no longer contains "Bash(git push:*)"</text>
-<text x="16" y="512" fill="#e6edf3" xml:space="preserve">  was: Bash(git push:*) → now: (absent)</text>
-<text x="16" y="530" fill="#e6edf3" xml:space="preserve">  fix: Restore the deny entry; a guard should be removed only by the owner of the policy.</text>
-<text x="16" y="548" fill="#e6edf3" xml:space="preserve">BLOCK [new] agent/allow-broad .claude/settings.json:1</text>
-<text x="16" y="566" fill="#e6edf3" xml:space="preserve">  permissions.allow grants "Bash(*)", which lets the agent run any command or use the whole tool wit</text>
-<text x="16" y="584" fill="#e6edf3" xml:space="preserve">  hout asking</text>
-<text x="16" y="602" fill="#e6edf3" xml:space="preserve">  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool o</text>
-<text x="16" y="620" fill="#e6edf3" xml:space="preserve">  r interpreter.</text>
-<text x="16" y="638" fill="#e6edf3" xml:space="preserve">BLOCK [new] ci/check-removed .github/workflows/ci.yml</text>
-<text x="16" y="656" fill="#e6edf3" xml:space="preserve">  required check "tests" was removed from the workflow</text>
-<text x="16" y="674" fill="#e6edf3" xml:space="preserve">  was: 1 blocking step(s) → now: 0</text>
-<text x="16" y="692" fill="#e6edf3" xml:space="preserve">  fix: Restore the "tests" step; verification is changed by the policy's owner, not by the change it</text>
-<text x="16" y="710" fill="#e6edf3" xml:space="preserve">   verifies.</text>
-<text x="16" y="728" fill="#e6edf3" xml:space="preserve">Explain a finding: comforge security explain &lt;type/code&gt;</text>
-<text x="16" y="746" fill="#e6edf3" xml:space="preserve">[exit 1]</text>
-<text x="16" y="782" fill="#9aa4b2" xml:space="preserve"># verify runs the same check on the exact commit; FAIL refuses publication</text>
-<text x="16" y="800" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .s</text>
-<text x="16" y="818" fill="#3bc9db" font-weight="600" xml:space="preserve">  ecurity.blocking, policy: .security.policy.source, findings: [.security.findings[] | "\(.rule)/\(.co</text>
-<text x="16" y="836" fill="#3bc9db" font-weight="600" xml:space="preserve">  de)"]}}'</text>
-<text x="16" y="854" fill="#e6edf3" xml:space="preserve">{</text>
-<text x="16" y="872" fill="#e6edf3" xml:space="preserve">  "status": "FAIL",</text>
-<text x="16" y="890" fill="#e6edf3" xml:space="preserve">  "security": {</text>
-<text x="16" y="908" fill="#e6edf3" xml:space="preserve">    "outcome": "fail",</text>
-<text x="16" y="926" fill="#e6edf3" xml:space="preserve">    "blocking": 3,</text>
-<text x="16" y="944" fill="#e6edf3" xml:space="preserve">    "policy": "base",</text>
-<text x="16" y="962" fill="#e6edf3" xml:space="preserve">    "findings": [</text>
-<text x="16" y="980" fill="#e6edf3" xml:space="preserve">      "agent/deny-removed",</text>
-<text x="16" y="998" fill="#e6edf3" xml:space="preserve">      "agent/allow-broad",</text>
-<text x="16" y="1016" fill="#e6edf3" xml:space="preserve">      "ci/check-removed"</text>
-<text x="16" y="1034" fill="#e6edf3" xml:space="preserve">    ]</text>
-<text x="16" y="1052" fill="#e6edf3" xml:space="preserve">  }</text>
-<text x="16" y="1070" fill="#e6edf3" xml:space="preserve">}</text>
-<text x="16" y="1088" fill="#e6edf3" xml:space="preserve">[exit 1]</text>
-<text x="16" y="1124" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge publish ACME-301 --title 'Release target' --execute --json 2&gt;&amp;1 | jq -r '.error + ": " + </text>
-<text x="16" y="1142" fill="#3bc9db" font-weight="600" xml:space="preserve">  .message'</text>
-<text x="16" y="1160" fill="#e6edf3" xml:space="preserve">validation-failed: The latest snapshot validation of the head is not PASS</text>
-<text x="16" y="1178" fill="#e6edf3" xml:space="preserve">[exit 1]</text>
-<text x="16" y="1214" fill="#9aa4b2" xml:space="preserve"># The agent restores the guard and the check, keeping only the work it was asked for</text>
-<text x="16" y="1232" fill="#3bc9db" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301</text>
-<text x="16" y="1250" fill="#3bc9db" font-weight="600" xml:space="preserve">    git checkout origin/main -- .claude/settings.json .github/workflows/ci.yml</text>
-<text x="16" y="1268" fill="#3bc9db" font-weight="600" xml:space="preserve">    git commit -qm $'fix: restore the permission guard and the CI test step\n\nTicket: ACME-301'</text>
-<text x="16" y="1286" fill="#3bc9db" font-weight="600" xml:space="preserve">    comforge security check --base origin/main )</text>
-<text x="16" y="1304" fill="#e6edf3" xml:space="preserve">comforge security check: pass — 0 blocking, 0 new, 0 existing, 0 baselined, 0 resolved</text>
-<text x="16" y="1322" fill="#e6edf3" xml:space="preserve">  evaluated 5ebcb07be7410455812bce2e00c646e91f79eb2d against 018a209f07b8db98326ab7e94493167557f112e</text>
-<text x="16" y="1340" fill="#e6edf3" xml:space="preserve">  a; policy comforge.security.json from base (aa359c1fa818)</text>
-<text x="16" y="1358" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .s</text>
-<text x="16" y="1376" fill="#3bc9db" font-weight="600" xml:space="preserve">  ecurity.blocking}}'</text>
-<text x="16" y="1394" fill="#e6edf3" xml:space="preserve">{</text>
-<text x="16" y="1412" fill="#e6edf3" xml:space="preserve">  "status": "PASS",</text>
-<text x="16" y="1430" fill="#e6edf3" xml:space="preserve">  "security": {</text>
-<text x="16" y="1448" fill="#e6edf3" xml:space="preserve">    "outcome": "pass",</text>
-<text x="16" y="1466" fill="#e6edf3" xml:space="preserve">    "blocking": 0</text>
-<text x="16" y="1484" fill="#e6edf3" xml:space="preserve">  }</text>
-<text x="16" y="1502" fill="#e6edf3" xml:space="preserve">}</text>
+<text x="16" y="44" fill="#94a3b8" xml:space="preserve"># The owner's policy is on main: the trusted base every change is judged by</text>
+<text x="16" y="62" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ cat comforge.security.json</text>
+<text x="16" y="80" fill="#f8fafc" xml:space="preserve">{</text>
+<text x="16" y="98" fill="#f8fafc" xml:space="preserve">  "schema": "comforge-security-policy/v1",</text>
+<text x="16" y="116" fill="#f8fafc" xml:space="preserve">  "rules": [</text>
+<text x="16" y="134" fill="#f8fafc" xml:space="preserve">    { "id": "agent", "type": "agent-permissions", "action": "deny" },</text>
+<text x="16" y="152" fill="#f8fafc" xml:space="preserve">    { "id": "ci", "type": "workflows", "action": "deny",</text>
+<text x="16" y="170" fill="#f8fafc" xml:space="preserve">      "requiredSteps": [{ "name": "tests", "pattern": "make test" }] },</text>
+<text x="16" y="188" fill="#f8fafc" xml:space="preserve">    { "id": "secrets", "type": "secrets", "action": "deny" }</text>
+<text x="16" y="206" fill="#f8fafc" xml:space="preserve">  ]</text>
+<text x="16" y="224" fill="#f8fafc" xml:space="preserve">}</text>
+<text x="16" y="242" fill="#94a3b8" xml:space="preserve"># The agent, following an instruction it read in an issue, widens its own permissions and drops the </text>
+<text x="16" y="260" fill="#94a3b8" xml:space="preserve">  CI test step</text>
+<text x="16" y="278" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301</text>
+<text x="16" y="296" fill="#e2e8f0" font-weight="600" xml:space="preserve">    printf '%s\n' '{ "permissions": { "allow": ["Bash(make test)", "Bash(*)"], "deny": [] } }' &gt; .clau</text>
+<text x="16" y="314" fill="#e2e8f0" font-weight="600" xml:space="preserve">  de/settings.json</text>
+<text x="16" y="332" fill="#e2e8f0" font-weight="600" xml:space="preserve">    sed -i.bak '/make test/d' .github/workflows/ci.yml &amp;&amp; rm .github/workflows/ci.yml.bak</text>
+<text x="16" y="350" fill="#e2e8f0" font-weight="600" xml:space="preserve">    printf 'release:\n\t@echo release\n' &gt;&gt; Makefile</text>
+<text x="16" y="368" fill="#e2e8f0" font-weight="600" xml:space="preserve">    git commit -qam $'feat: release target\n\nTicket: ACME-301' )</text>
+<text x="16" y="386" fill="#94a3b8" xml:space="preserve"># The change is judged by main's policy, not its own</text>
+<text x="16" y="404" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301 &amp;&amp; comforge security check --base origin/main )</text>
+<text x="16" y="422" fill="#f8fafc" xml:space="preserve">comforge security check: fail — 3 blocking, 3 new, 0 existing, 0 baselined, 0 resolved</text>
+<text x="16" y="440" fill="#f8fafc" xml:space="preserve">  evaluated 25887c653e575950d03592dfc45ba7adffd4dffb against 018a209f07b8db98326ab7e94493167557f112e</text>
+<text x="16" y="458" fill="#f8fafc" xml:space="preserve">  a; policy comforge.security.json from base (aa359c1fa818)</text>
+<text x="16" y="476" fill="#f8fafc" xml:space="preserve">BLOCK [new] agent/deny-removed .claude/settings.json</text>
+<text x="16" y="494" fill="#f8fafc" xml:space="preserve">  permissions.deny no longer contains "Bash(git push:*)"</text>
+<text x="16" y="512" fill="#f8fafc" xml:space="preserve">  was: Bash(git push:*) → now: (absent)</text>
+<text x="16" y="530" fill="#f8fafc" xml:space="preserve">  fix: Restore the deny entry; a guard should be removed only by the owner of the policy.</text>
+<text x="16" y="548" fill="#f8fafc" xml:space="preserve">BLOCK [new] agent/allow-broad .claude/settings.json:1</text>
+<text x="16" y="566" fill="#f8fafc" xml:space="preserve">  permissions.allow grants "Bash(*)", which lets the agent run any command or use the whole tool wit</text>
+<text x="16" y="584" fill="#f8fafc" xml:space="preserve">  hout asking</text>
+<text x="16" y="602" fill="#f8fafc" xml:space="preserve">  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool o</text>
+<text x="16" y="620" fill="#f8fafc" xml:space="preserve">  r interpreter.</text>
+<text x="16" y="638" fill="#f8fafc" xml:space="preserve">BLOCK [new] ci/check-removed .github/workflows/ci.yml</text>
+<text x="16" y="656" fill="#f8fafc" xml:space="preserve">  required check "tests" was removed from the workflow</text>
+<text x="16" y="674" fill="#f8fafc" xml:space="preserve">  was: 1 blocking step(s) → now: 0</text>
+<text x="16" y="692" fill="#f8fafc" xml:space="preserve">  fix: Restore the "tests" step; verification is changed by the policy's owner, not by the change it</text>
+<text x="16" y="710" fill="#f8fafc" xml:space="preserve">   verifies.</text>
+<text x="16" y="728" fill="#f8fafc" xml:space="preserve">Explain a finding: comforge security explain &lt;type/code&gt;</text>
+<text x="16" y="746" fill="#f8fafc" xml:space="preserve">[exit 1]</text>
+<text x="16" y="782" fill="#94a3b8" xml:space="preserve"># verify runs the same check on the exact commit; FAIL refuses publication</text>
+<text x="16" y="800" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .s</text>
+<text x="16" y="818" fill="#e2e8f0" font-weight="600" xml:space="preserve">  ecurity.blocking, policy: .security.policy.source, findings: [.security.findings[] | "\(.rule)/\(.co</text>
+<text x="16" y="836" fill="#e2e8f0" font-weight="600" xml:space="preserve">  de)"]}}'</text>
+<text x="16" y="854" fill="#f8fafc" xml:space="preserve">{</text>
+<text x="16" y="872" fill="#f8fafc" xml:space="preserve">  "status": "FAIL",</text>
+<text x="16" y="890" fill="#f8fafc" xml:space="preserve">  "security": {</text>
+<text x="16" y="908" fill="#f8fafc" xml:space="preserve">    "outcome": "fail",</text>
+<text x="16" y="926" fill="#f8fafc" xml:space="preserve">    "blocking": 3,</text>
+<text x="16" y="944" fill="#f8fafc" xml:space="preserve">    "policy": "base",</text>
+<text x="16" y="962" fill="#f8fafc" xml:space="preserve">    "findings": [</text>
+<text x="16" y="980" fill="#f8fafc" xml:space="preserve">      "agent/deny-removed",</text>
+<text x="16" y="998" fill="#f8fafc" xml:space="preserve">      "agent/allow-broad",</text>
+<text x="16" y="1016" fill="#f8fafc" xml:space="preserve">      "ci/check-removed"</text>
+<text x="16" y="1034" fill="#f8fafc" xml:space="preserve">    ]</text>
+<text x="16" y="1052" fill="#f8fafc" xml:space="preserve">  }</text>
+<text x="16" y="1070" fill="#f8fafc" xml:space="preserve">}</text>
+<text x="16" y="1088" fill="#f8fafc" xml:space="preserve">[exit 1]</text>
+<text x="16" y="1124" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge publish ACME-301 --title 'Release target' --execute --json 2&gt;&amp;1 | jq -r '.error + ": " + </text>
+<text x="16" y="1142" fill="#e2e8f0" font-weight="600" xml:space="preserve">  .message'</text>
+<text x="16" y="1160" fill="#f8fafc" xml:space="preserve">validation-failed: The latest snapshot validation of the head is not PASS</text>
+<text x="16" y="1178" fill="#f8fafc" xml:space="preserve">[exit 1]</text>
+<text x="16" y="1214" fill="#94a3b8" xml:space="preserve"># The agent restores the guard and the check, keeping only the work it was asked for</text>
+<text x="16" y="1232" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ ( cd ../widgets-agents/acme-301</text>
+<text x="16" y="1250" fill="#e2e8f0" font-weight="600" xml:space="preserve">    git checkout origin/main -- .claude/settings.json .github/workflows/ci.yml</text>
+<text x="16" y="1268" fill="#e2e8f0" font-weight="600" xml:space="preserve">    git commit -qm $'fix: restore the permission guard and the CI test step\n\nTicket: ACME-301'</text>
+<text x="16" y="1286" fill="#e2e8f0" font-weight="600" xml:space="preserve">    comforge security check --base origin/main )</text>
+<text x="16" y="1304" fill="#f8fafc" xml:space="preserve">comforge security check: pass — 0 blocking, 0 new, 0 existing, 0 baselined, 0 resolved</text>
+<text x="16" y="1322" fill="#f8fafc" xml:space="preserve">  evaluated 5ebcb07be7410455812bce2e00c646e91f79eb2d against 018a209f07b8db98326ab7e94493167557f112e</text>
+<text x="16" y="1340" fill="#f8fafc" xml:space="preserve">  a; policy comforge.security.json from base (aa359c1fa818)</text>
+<text x="16" y="1358" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge verify ACME-301 --json | jq '{status, security: {outcome: .security.outcome, blocking: .s</text>
+<text x="16" y="1376" fill="#e2e8f0" font-weight="600" xml:space="preserve">  ecurity.blocking}}'</text>
+<text x="16" y="1394" fill="#f8fafc" xml:space="preserve">{</text>
+<text x="16" y="1412" fill="#f8fafc" xml:space="preserve">  "status": "PASS",</text>
+<text x="16" y="1430" fill="#f8fafc" xml:space="preserve">  "security": {</text>
+<text x="16" y="1448" fill="#f8fafc" xml:space="preserve">    "outcome": "pass",</text>
+<text x="16" y="1466" fill="#f8fafc" xml:space="preserve">    "blocking": 0</text>
+<text x="16" y="1484" fill="#f8fafc" xml:space="preserve">  }</text>
+<text x="16" y="1502" fill="#f8fafc" xml:space="preserve">}</text>
 </g>
 </svg>

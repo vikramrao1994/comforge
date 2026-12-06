@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "comforge": {
+        "type": "local",
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$(git rev-parse --show-toplevel)\"/harness/node_modules/.bin/comforge-mcp --repository \"$(git rev-parse --show-toplevel)\" --profile read-only --compact-discovery --toolset knowledge --offline"
+        ]
+      }
+    }
+  }
+}

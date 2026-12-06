@@ -1,0 +1,14 @@
+node_modules/
+.nuxt/
+.output/
+.data/
+.generated/
+public/docs-assets/
+public/search-index.json
+public/sitemap.xml
+test-results/
+playwright-report/
+reports/
+*.tsbuildinfo
+dist
+.wrangler/

@@ -1,60 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="1016" viewBox="0 0 820 1016" role="img" aria-labelledby="t d"><title id="t">Stop accidental pushes before they run — Comforge terminal demo</title><desc id="d">The opt-in Claude Code hook from the published CLI: installed in observe mode, probed, fed the event Claude Code sends for a direct git push (logged, not denied), then switched to enforce, where the same push is denied with guidance and local work passes through, and finally removed. Text transcript: docs/demos/tool-call-hook.md</desc>
-<rect width="820" height="1016" rx="10" fill="#0d1117" stroke="#30363d"/>
-<circle cx="20" cy="16" r="5" fill="#484f58"/><circle cx="36" cy="16" r="5" fill="#484f58"/><circle cx="52" cy="16" r="5" fill="#484f58"/>
-<text x="410" y="20" fill="#9aa4b2" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Stop accidental pushes before they run · synthetic GitHub</text>
+<rect width="820" height="1016" rx="10" fill="#0f172a" stroke="#334155"/>
+<circle cx="20" cy="16" r="5" fill="#64748b"/><circle cx="36" cy="16" r="5" fill="#64748b"/><circle cx="52" cy="16" r="5" fill="#64748b"/>
+<text x="410" y="20" fill="#94a3b8" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Stop accidental pushes before they run · synthetic GitHub</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
-<text x="16" y="44" fill="#9aa4b2" xml:space="preserve"># Install the hook in observe mode first: it decides, logs, and denies nothing</text>
-<text x="16" y="62" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge agent install --client claude-code --hooks --write --json | jq '{written, hook: {action: </text>
-<text x="16" y="80" fill="#3bc9db" font-weight="600" xml:space="preserve">  .hooks.action, mode: .hooks.mode, path: .hooks.path, command: .hooks.entry.hooks[0].command, evaluat</text>
-<text x="16" y="98" fill="#3bc9db" font-weight="600" xml:space="preserve">  or: .hooks.executable.version}}'</text>
-<text x="16" y="116" fill="#e6edf3" xml:space="preserve">{</text>
-<text x="16" y="134" fill="#e6edf3" xml:space="preserve">  "written": true,</text>
-<text x="16" y="152" fill="#e6edf3" xml:space="preserve">  "hook": {</text>
-<text x="16" y="170" fill="#e6edf3" xml:space="preserve">    "action": "create",</text>
-<text x="16" y="188" fill="#e6edf3" xml:space="preserve">    "mode": "observe",</text>
-<text x="16" y="206" fill="#e6edf3" xml:space="preserve">    "path": ".claude/settings.json",</text>
-<text x="16" y="224" fill="#e6edf3" xml:space="preserve">    "command": "\"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/comforge-hook claude-code --mode observe",</text>
-<text x="16" y="242" fill="#e6edf3" xml:space="preserve">    "evaluator": "0.17.0"</text>
-<text x="16" y="260" fill="#e6edf3" xml:space="preserve">  }</text>
-<text x="16" y="278" fill="#e6edf3" xml:space="preserve">}</text>
-<text x="16" y="296" fill="#9aa4b2" xml:space="preserve"># Probe the installed evaluator with fixed events; nothing a probe names is run</text>
-<text x="16" y="314" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge agent hooks check --json | jq -c '.results[] | {probe, expected, got}'</text>
-<text x="16" y="332" fill="#e6edf3" xml:space="preserve">{"probe":"local git status","expected":"pass","got":"pass"}</text>
-<text x="16" y="350" fill="#e6edf3" xml:space="preserve">{"probe":"direct git push","expected":"pass","got":"pass"}</text>
-<text x="16" y="368" fill="#e6edf3" xml:space="preserve">{"probe":"pull request merge","expected":"pass","got":"pass"}</text>
-<text x="16" y="386" fill="#e6edf3" xml:space="preserve">{"probe":"GitHub MCP write","expected":"pass","got":"pass"}</text>
-<text x="16" y="404" fill="#9aa4b2" xml:space="preserve"># Claude Code sends each call as JSON on stdin. Observe mode lets a direct push through and logs it</text>
-<text x="16" y="422" fill="#3bc9db" font-weight="600" xml:space="preserve">$ printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode observe; echo "exit</text>
-<text x="16" y="440" fill="#3bc9db" font-weight="600" xml:space="preserve">   $?, no output: the call proceeds"</text>
-<text x="16" y="458" fill="#e6edf3" xml:space="preserve">exit 0, no output: the call proceeds</text>
-<text x="16" y="476" fill="#9aa4b2" xml:space="preserve"># The local log records the decision it would have made (rule, tool, a hash; never the command)</text>
-<text x="16" y="494" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge agent hooks status --json | jq '.telemetry | {entries, byDecision, byCode}'</text>
-<text x="16" y="512" fill="#e6edf3" xml:space="preserve">{</text>
-<text x="16" y="530" fill="#e6edf3" xml:space="preserve">  "entries": 1,</text>
-<text x="16" y="548" fill="#e6edf3" xml:space="preserve">  "byDecision": {</text>
-<text x="16" y="566" fill="#e6edf3" xml:space="preserve">    "would-deny": 1</text>
-<text x="16" y="584" fill="#e6edf3" xml:space="preserve">  },</text>
-<text x="16" y="602" fill="#e6edf3" xml:space="preserve">  "byCode": {</text>
-<text x="16" y="620" fill="#e6edf3" xml:space="preserve">    "git-push": 1</text>
-<text x="16" y="638" fill="#e6edf3" xml:space="preserve">  }</text>
-<text x="16" y="656" fill="#e6edf3" xml:space="preserve">}</text>
-<text x="16" y="674" fill="#9aa4b2" xml:space="preserve"># Switch to enforce (an owner decision, after reading the log)</text>
-<text x="16" y="692" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge agent install --client claude-code --hooks --mode enforce --force --write --json | jq -c </text>
-<text x="16" y="710" fill="#3bc9db" font-weight="600" xml:space="preserve">  '{action: .hooks.action, mode: .hooks.mode}'</text>
-<text x="16" y="728" fill="#e6edf3" xml:space="preserve">{"action":"replace","mode":"enforce"}</text>
-<text x="16" y="746" fill="#9aa4b2" xml:space="preserve"># The same push is denied before it runs, with the governed way; local work passes through</text>
-<text x="16" y="764" fill="#3bc9db" font-weight="600" xml:space="preserve">$ printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode enforce | jq -r '.h</text>
-<text x="16" y="782" fill="#3bc9db" font-weight="600" xml:space="preserve">  ookSpecificOutput | .permissionDecision + ": " + .permissionDecisionReason'</text>
-<text x="16" y="800" fill="#e6edf3" xml:space="preserve">deny: Comforge tool-call policy (enforce) denied this call before it ran [git-push: git push]. Push </text>
-<text x="16" y="818" fill="#e6edf3" xml:space="preserve">  through Comforge instead: `comforge verify &lt;TICKET&gt;`, then `comforge publish &lt;TICKET&gt; --title …` (or</text>
-<text x="16" y="836" fill="#e6edf3" xml:space="preserve">   `comforge deliver`). Run it without --execute first and read the plan; --execute needs the owner's </text>
-<text x="16" y="854" fill="#e6edf3" xml:space="preserve">  authorization for the ticket. Local commits are unaffected.</text>
-<text x="16" y="872" fill="#3bc9db" font-weight="600" xml:space="preserve">$ printf '%s' "$local_event" | node_modules/.bin/comforge-hook claude-code --mode enforce; echo "exi</text>
-<text x="16" y="890" fill="#3bc9db" font-weight="600" xml:space="preserve">  t $?, no output: on to Claude Code's own permission checks"</text>
-<text x="16" y="908" fill="#e6edf3" xml:space="preserve">exit 0, no output: on to Claude Code's own permission checks</text>
-<text x="16" y="926" fill="#9aa4b2" xml:space="preserve"># Rollback removes only Comforge's entry</text>
-<text x="16" y="944" fill="#3bc9db" font-weight="600" xml:space="preserve">$ comforge agent hooks uninstall --write --json | jq -c '{action, removed}'</text>
-<text x="16" y="962" fill="#e6edf3" xml:space="preserve">{"action":"remove","removed":[{"matcher":"Bash|Write|Edit|MultiEdit|NotebookEdit|mcp__.*","mode":"en</text>
-<text x="16" y="980" fill="#e6edf3" xml:space="preserve">  force"}]}</text>
+<text x="16" y="44" fill="#94a3b8" xml:space="preserve"># Install the hook in observe mode first: it decides, logs, and denies nothing</text>
+<text x="16" y="62" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge agent install --client claude-code --hooks --write --json | jq '{written, hook: {action: </text>
+<text x="16" y="80" fill="#e2e8f0" font-weight="600" xml:space="preserve">  .hooks.action, mode: .hooks.mode, path: .hooks.path, command: .hooks.entry.hooks[0].command, evaluat</text>
+<text x="16" y="98" fill="#e2e8f0" font-weight="600" xml:space="preserve">  or: .hooks.executable.version}}'</text>
+<text x="16" y="116" fill="#f8fafc" xml:space="preserve">{</text>
+<text x="16" y="134" fill="#f8fafc" xml:space="preserve">  "written": true,</text>
+<text x="16" y="152" fill="#f8fafc" xml:space="preserve">  "hook": {</text>
+<text x="16" y="170" fill="#f8fafc" xml:space="preserve">    "action": "create",</text>
+<text x="16" y="188" fill="#f8fafc" xml:space="preserve">    "mode": "observe",</text>
+<text x="16" y="206" fill="#f8fafc" xml:space="preserve">    "path": ".claude/settings.json",</text>
+<text x="16" y="224" fill="#f8fafc" xml:space="preserve">    "command": "\"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/comforge-hook claude-code --mode observe",</text>
+<text x="16" y="242" fill="#f8fafc" xml:space="preserve">    "evaluator": "0.18.0"</text>
+<text x="16" y="260" fill="#f8fafc" xml:space="preserve">  }</text>
+<text x="16" y="278" fill="#f8fafc" xml:space="preserve">}</text>
+<text x="16" y="296" fill="#94a3b8" xml:space="preserve"># Probe the installed evaluator with fixed events; nothing a probe names is run</text>
+<text x="16" y="314" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge agent hooks check --json | jq -c '.results[] | {probe, expected, got}'</text>
+<text x="16" y="332" fill="#f8fafc" xml:space="preserve">{"probe":"local git status","expected":"pass","got":"pass"}</text>
+<text x="16" y="350" fill="#f8fafc" xml:space="preserve">{"probe":"direct git push","expected":"pass","got":"pass"}</text>
+<text x="16" y="368" fill="#f8fafc" xml:space="preserve">{"probe":"pull request merge","expected":"pass","got":"pass"}</text>
+<text x="16" y="386" fill="#f8fafc" xml:space="preserve">{"probe":"GitHub MCP write","expected":"pass","got":"pass"}</text>
+<text x="16" y="404" fill="#94a3b8" xml:space="preserve"># Claude Code sends each call as JSON on stdin. Observe mode lets a direct push through and logs it</text>
+<text x="16" y="422" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode observe; echo "exit</text>
+<text x="16" y="440" fill="#e2e8f0" font-weight="600" xml:space="preserve">   $?, no output: the call proceeds"</text>
+<text x="16" y="458" fill="#f8fafc" xml:space="preserve">exit 0, no output: the call proceeds</text>
+<text x="16" y="476" fill="#94a3b8" xml:space="preserve"># The local log records the decision it would have made (rule, tool, a hash; never the command)</text>
+<text x="16" y="494" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge agent hooks status --json | jq '.telemetry | {entries, byDecision, byCode}'</text>
+<text x="16" y="512" fill="#f8fafc" xml:space="preserve">{</text>
+<text x="16" y="530" fill="#f8fafc" xml:space="preserve">  "entries": 1,</text>
+<text x="16" y="548" fill="#f8fafc" xml:space="preserve">  "byDecision": {</text>
+<text x="16" y="566" fill="#f8fafc" xml:space="preserve">    "would-deny": 1</text>
+<text x="16" y="584" fill="#f8fafc" xml:space="preserve">  },</text>
+<text x="16" y="602" fill="#f8fafc" xml:space="preserve">  "byCode": {</text>
+<text x="16" y="620" fill="#f8fafc" xml:space="preserve">    "git-push": 1</text>
+<text x="16" y="638" fill="#f8fafc" xml:space="preserve">  }</text>
+<text x="16" y="656" fill="#f8fafc" xml:space="preserve">}</text>
+<text x="16" y="674" fill="#94a3b8" xml:space="preserve"># Switch to enforce (an owner decision, after reading the log)</text>
+<text x="16" y="692" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge agent install --client claude-code --hooks --mode enforce --force --write --json | jq -c </text>
+<text x="16" y="710" fill="#e2e8f0" font-weight="600" xml:space="preserve">  '{action: .hooks.action, mode: .hooks.mode}'</text>
+<text x="16" y="728" fill="#f8fafc" xml:space="preserve">{"action":"replace","mode":"enforce"}</text>
+<text x="16" y="746" fill="#94a3b8" xml:space="preserve"># The same push is denied before it runs, with the governed way; local work passes through</text>
+<text x="16" y="764" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode enforce | jq -r '.h</text>
+<text x="16" y="782" fill="#e2e8f0" font-weight="600" xml:space="preserve">  ookSpecificOutput | .permissionDecision + ": " + .permissionDecisionReason'</text>
+<text x="16" y="800" fill="#f8fafc" xml:space="preserve">deny: Comforge tool-call policy (enforce) denied this call before it ran [git-push: git push]. Push </text>
+<text x="16" y="818" fill="#f8fafc" xml:space="preserve">  through Comforge instead: `comforge verify &lt;TICKET&gt;`, then `comforge publish &lt;TICKET&gt; --title …` (or</text>
+<text x="16" y="836" fill="#f8fafc" xml:space="preserve">   `comforge deliver`). Run it without --execute first and read the plan; --execute needs the owner's </text>
+<text x="16" y="854" fill="#f8fafc" xml:space="preserve">  authorization for the ticket. Local commits are unaffected.</text>
+<text x="16" y="872" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ printf '%s' "$local_event" | node_modules/.bin/comforge-hook claude-code --mode enforce; echo "exi</text>
+<text x="16" y="890" fill="#e2e8f0" font-weight="600" xml:space="preserve">  t $?, no output: on to Claude Code's own permission checks"</text>
+<text x="16" y="908" fill="#f8fafc" xml:space="preserve">exit 0, no output: on to Claude Code's own permission checks</text>
+<text x="16" y="926" fill="#94a3b8" xml:space="preserve"># Rollback removes only Comforge's entry</text>
+<text x="16" y="944" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge agent hooks uninstall --write --json | jq -c '{action, removed}'</text>
+<text x="16" y="962" fill="#f8fafc" xml:space="preserve">{"action":"remove","removed":[{"matcher":"Bash|Write|Edit|MultiEdit|NotebookEdit|mcp__.*","mode":"en</text>
+<text x="16" y="980" fill="#f8fafc" xml:space="preserve">  force"}]}</text>
 </g>
 </svg>

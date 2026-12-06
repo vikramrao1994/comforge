@@ -19,7 +19,7 @@
     "test": "bun run test:packages && bun run test:repo",
     "test:stdio": "bun test --isolate --timeout 30000 packages/mcp/test/stdio.test.ts",
     "test:packages": "bun test --isolate --timeout 30000 packages/cli && bun test --isolate --timeout 30000 --path-ignore-patterns='**/stdio.test.ts' packages/mcp && bun test --isolate --timeout 30000 packages/core packages/github packages/ledger packages/knowledge packages/validation packages/artifacts && bun run test:stdio",
-    "test:repo": "bun test --isolate --timeout 30000 --path-ignore-patterns='tests/benchmarks/**' tests && bun test --isolate --timeout 30000 tests/benchmarks",
+    "test:repo": "bun test --isolate --timeout 30000 --path-ignore-patterns='tests/benchmarks/**' --path-ignore-patterns='apps/**' tests && bun test --isolate --timeout 30000 --path-ignore-patterns='apps/**' tests/benchmarks",
     "validate": "bun tooling/validate.ts",
     "disclosure": "bun tooling/disclosure.ts",
     "docs:generate": "bun tooling/docs/generate.ts",
@@ -58,8 +58,8 @@
     "@comforge/github": "workspace:*",
     "@comforge/knowledge": "workspace:*",
     "@comforge/ledger": "workspace:*",
-    "@comforge/validation": "workspace:*",
     "@comforge/mcp": "workspace:*",
+    "@comforge/validation": "workspace:*",
     "@commitlint/cli": "21.0.2",
     "@commitlint/config-conventional": "21.0.2",
     "@commitlint/types": "21.0.1",
@@ -72,6 +72,7 @@
     "typescript": "7.0.2",
     "undici-types": "6.21.0",
     "web-tree-sitter": "0.27.2",
+    "wrangler": "4.171.0",
     "yaml": "2.9.1",
     "zod": "4.6.6"
   }
