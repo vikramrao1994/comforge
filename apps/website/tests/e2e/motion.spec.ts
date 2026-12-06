@@ -305,6 +305,29 @@ test("the play control changes its label without moving the other controls", asy
   expect([...seen]).toHaveLength(1);
 });
 
+test("a status line that wraps does not move the controls (narrow viewport)", async ({ page }) => {
+  // At 320 px the ready status takes two lines and a stage status one; CI's fonts wrap it at
+  // phone width too. Every status reserves its height, so the controls stay where they are.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await ready(page);
+  const line = page.getByTestId("workflow-status").locator("p[aria-live]");
+  const lineHeight = await line.evaluate((e) => Number.parseFloat(getComputedStyle(e).lineHeight));
+  expect((await line.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5); // it wraps here
+  const top = () =>
+    page
+      .getByTestId("workflow-next")
+      .evaluate((e) => Math.round(e.getBoundingClientRect().y + window.scrollY));
+  const seen = new Set<number>([await top()]);
+  for (let i = 0; i < 5; i++) {
+    await page.getByTestId("workflow-next").click();
+    seen.add(await top());
+  }
+  await page.getByTestId("workflow-reset").click();
+  seen.add(await top());
+  expect([...seen]).toHaveLength(1);
+});
+
 test("the status names the playback state: ready, playing, paused, complete", async ({ page }) => {
   await page.clock.install();
   await page.goto("/");

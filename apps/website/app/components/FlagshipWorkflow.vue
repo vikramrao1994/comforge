@@ -82,9 +82,11 @@ const activeLayers = computed(() => MODULES.flatMap((n, i) => (isActive(n.id) ? 
 const mode = computed(() =>
   playing.value ? "Playing" : stage.value < 0 ? "Ready" : stage.value >= STAGES.length - 1 ? "Complete" : "Paused",
 );
-const status = computed(() =>
-  stage.value < 0 ? "Ready: five stages, from specification to verification." : `State ${stage.value + 1} of ${STAGES.length}: ${current.value?.title}`,
-);
+const READY_STATUS = "Ready: five stages, from specification to verification.";
+const stageStatus = (i: number) => `State ${i + 1} of ${STAGES.length}: ${STAGES[i]?.title}`;
+const status = computed(() => (stage.value < 0 ? READY_STATUS : stageStatus(stage.value)));
+/** The longest status the line can show. It reserves the line's height, so a status that wraps never moves the controls. */
+const LONGEST_STATUS = [READY_STATUS, ...STAGES.map((_, i) => stageStatus(i))].reduce((a, b) => (b.length > a.length ? b : a));
 
 function clearTimer() {
   if (timer) clearTimeout(timer);
@@ -236,7 +238,12 @@ const retrieval = [
     </div>
 
     <div class="mt-2" data-testid="workflow-status">
-      <p class="text-sm font-semibold text-highlighted" aria-live="polite">{{ status }}</p>
+      <!-- The line shares one grid cell with an invisible copy of the longest status (drawn from
+           an attribute, so it is not text), so a status that wraps never moves the controls. -->
+      <div class="status-line text-sm font-semibold text-highlighted">
+        <span class="status-sizer" :data-text="LONGEST_STATUS" aria-hidden="true" />
+        <p aria-live="polite">{{ status }}</p>
+      </div>
       <!-- Every panel shares one grid cell: the area is as tall as the tallest panel at any width,
            so stages change without moving the controls, and no space is reserved by guesswork. -->
       <div class="panels mt-1 text-sm text-muted">
@@ -347,6 +354,10 @@ const retrieval = [
 .panels { display: grid; grid-template-columns: minmax(0, 1fr); }
 .panel { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; transition: opacity var(--motion-base) var(--motion-ease-standard), visibility 0s linear var(--motion-base); } /* motion-exception: visibility switches instantly once the fade ends; a zero duration is not motion */
 .panel.shown { visibility: visible; opacity: 1; transition: opacity var(--motion-base) var(--motion-ease-standard); }
+.status-line { display: grid; grid-template-columns: minmax(0, 1fr); }
+.status-line > * { grid-area: 1 / 1; min-width: 0; }
+.status-sizer { visibility: hidden; }
+.status-sizer::before { content: attr(data-text); }
 .ready-list { display: grid; gap: 0.3rem; padding-top: 0.25rem; }
 .decision { display: inline-block; min-width: 4.5rem; border-radius: 0.25rem; padding: 0 0.35rem; font-family: var(--font-mono); font-size: 0.7rem; text-align: center; }
 .decision.allow { color: var(--ui-success); background: color-mix(in oklab, var(--ui-success) 12%, transparent); }

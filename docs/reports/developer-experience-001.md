@@ -48,9 +48,9 @@ decorative and uses palette tokens only.
 | Check | Result |
 |---|---|
 | Unit tests | 26 passed |
-| End-to-end (Chromium) | 115 passed, 12 skipped, 0 failed. Includes axe WCAG 2.2 A/AA on 11 routes in both themes, no-JS, reduced motion, CLS under 0.02, theme persistence |
+| End-to-end (Chromium) | 117 passed, 12 skipped, 0 failed. Includes axe WCAG 2.2 A/AA on 11 routes in both themes, no-JS, reduced motion, CLS under 0.02, theme persistence |
 | Contrast | 78 pairs in both themes, 0 below their threshold |
-| Output check | 125 pages, 18,229 internal links, JS 550,372 B gzip (548,333 before), homepage document 14,187 B gzip |
+| Output check | 126 pages, 18,505 internal links, JS 550,582 B gzip (548,333 before), homepage document 14,268 B gzip |
 
 Lighthouse 12.8.2, mobile preset with simulated throttling, both builds served locally with gzip:
 
@@ -66,6 +66,12 @@ Showcase and the quickstart were below the 95 target before this change and stil
 change did not move them and did not fix them. A new budget (`homeDocumentGzip`) keeps the
 homepage document inside the first round trip; an intermediate build that exceeded it scored
 92 to 94.
+
+The first CI run of this change failed one browser test on Linux and was right to: with the
+runner's fonts the ready status wrapped to two lines at phone width, so the controls moved 20 px
+when the status changed. The local run on macOS did not wrap and passed. The status line now
+reserves the height of its longest text, and a test at 320 px reproduces the wrap on any
+platform.
 
 ### Deviations from the design inputs
 
