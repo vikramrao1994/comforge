@@ -94,7 +94,7 @@
     "markerNamespace": "comforge-review",
     "publisherName": "Comforge MCP host",
     "publishToolName": "comforge_publish_review",
-    "trustedAuthors": []
+    "trustedAuthors": ["vikram-portfolio-reviewer[bot]", "vikram-portfolio-bot[bot]"]
   },
   "discussion": {
     "scheme": "comforge-engineering-issue-comment/v1",
