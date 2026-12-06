@@ -11,7 +11,7 @@ const href = (s: string) => (s.startsWith("https://") ? s : `${repository}/blob/
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">Follow the work. Verify the evidence.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">Deterministic simulations with public fixtures. Nothing on this page calls a server or touches a repository.</p>
 
-    <section class="mt-12" aria-labelledby="workflow"><h2 id="workflow" class="mb-4 text-2xl font-bold text-highlighted">Agent workflow</h2><WorkflowSimulator /></section>
+    <section class="mt-12 max-w-3xl" aria-label="Agent workflow"><FlagshipWorkflow variant="full" /></section>
     <section class="mt-16" aria-labelledby="policy"><h2 id="policy" class="mb-2 text-2xl font-bold text-highlighted">Security explorer</h2>
       <p class="mb-6 max-w-3xl text-sm text-muted">Comforge's lifecycle decisions have exactly three outcomes — allow, deny, and insufficient evidence (never treated as an allow). Pick a situation to see what the real policy decides and why.</p>
       <PolicyExplorer />

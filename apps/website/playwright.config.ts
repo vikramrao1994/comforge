@@ -13,7 +13,7 @@ export default defineConfig({
       name: "desktop",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive|routes/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive|routes|motion/ },
   ],
   webServer: {
     command: `bun scripts/serve.ts ${port}`,

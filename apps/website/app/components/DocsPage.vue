@@ -2,6 +2,8 @@
 const route = useRoute();
 const { site, repository, shortCommit, commit } = useSite();
 const { sections } = useDocsNav();
+const menuOpen = ref(false);
+watch(() => route.path, () => (menuOpen.value = false));
 const path = computed(() => route.path.replace(/\/$/, "") || "/");
 
 const { data: page } = await useAsyncData(`doc:${path.value}`, () => queryCollection("docs").path(path.value).first());
@@ -54,8 +56,25 @@ const versionContext = computed(() => site.packages.filter((p) => p.released).ma
     </aside>
 
     <article class="min-w-0">
+      <UCollapsible v-model:open="menuOpen" class="mb-6 lg:hidden" data-testid="docs-menu">
+        <UButton color="neutral" variant="outline" block trailing-icon="i-lucide-chevron-down" :ui="{ trailingIcon: 'transition-transform duration-(--motion-base) group-data-[state=open]:rotate-180' }" class="group justify-between">
+          Documentation menu
+        </UButton>
+        <template #content>
+          <nav aria-label="Documentation (menu)" class="mt-2 max-h-[60vh] overflow-y-auto rounded-md border border-default p-2 text-sm">
+            <div v-for="s in sections" :key="s.id" class="mb-3">
+              <h2 class="px-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ s.title }}</h2>
+              <ul>
+                <li v-for="d in s.docs" :key="d.route">
+                  <NuxtLink :to="d.route" class="block rounded px-2 py-1.5 hover:bg-elevated" :aria-current="d.route === path ? 'page' : undefined">{{ d.title }}</NuxtLink>
+                </li>
+              </ul>
+            </div>
+          </nav>
+        </template>
+      </UCollapsible>
       <p class="mb-2 text-sm font-medium text-primary">{{ page.section }}</p>
-      <div class="prose-content">
+      <div class="prose-content max-w-[75ch]">
         <ContentRenderer :value="page" />
       </div>
       <nav v-if="around" aria-label="Previous and next page" class="mt-12 grid gap-4 border-t border-default pt-6 sm:grid-cols-2">

@@ -1,6 +1,6 @@
 {
   "accessed": "2026-12-06",
-  "method": "Each cell cites an official page or repository read on the access date. Statuses: native (documented built-in), integration (documented via another tool or plugin), not documented (no documentation found; never a claim of absence), not applicable (outside the tool's purpose). Release versions were read from each project's GitHub releases. Comforge's own rows cite this repository's documentation. No ranking or benchmark comparison is implied.",
+  "method": "Each cell cites an official page or repository read on the access date. Statuses: native (documented built-in), integration (documented via another tool or plugin), not documented (no documentation found; never a claim of absence), not applicable (outside the tool's purpose). Release versions were read from each project's GitHub releases. Comforge's own rows cite this repository's documentation. No ranking or benchmark comparison is implied. Every source is a permalink at a release tag or commit, so a later change on a project's main branch cannot alter what a cell cites; Comforge's own rows are pinned to the commit the site is built from.",
   "tools": [
     {
       "id": "comforge",
@@ -85,50 +85,50 @@
         {
           "dimension": "context-retrieval",
           "status": "integration",
-          "scope": "The SDK documents built-in bash, file-editing and browsing tools plus MCP tool integration; its MCP guide example attaches an external context packer's pack_codebase tool.",
-          "caveat": "No dedicated repository or knowledge retrieval index is described on the pages read; the context condenser manages conversation length, not retrieval.",
-          "source": "https://docs.openhands.dev/sdk/guides/mcp.md",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "The MCP guide configures MCP servers from a dictionary and uses filter_tools_regex to expose a subset of their tools; its example agent combines terminal and file-editor tools with a context packer's (Repomix) pack_codebase tool.",
+          "caveat": "No dedicated repository or knowledge retrieval index is described on this page; retrieval depends on the tools and MCP servers attached.",
+          "source": "https://github.com/OpenHands/docs/blob/e290eda9c0b9f335e085b3169e18b225af3c8669/sdk/guides/mcp.mdx",
+          "sourceVersion": "OpenHands/docs@e290eda (commit of 2026-12-05)"
         },
         {
           "dimension": "repository-operations",
           "status": "native",
-          "scope": "SDK GitHub workflow guides include a GitHub Action that reviews a pull request when it is labelled or the agent is requested as a reviewer, and posts comments to the PR with the workflow token.",
-          "caveat": "The documented scope is workflow examples (PR review, assign reviews, TODO management); the guide does not list the individual GitHub API calls.",
-          "source": "https://docs.openhands.dev/sdk/guides/github-workflows/pr-review.md",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "SDK GitHub workflow guides include a reference GitHub Actions workflow that reviews a pull request when the review-this label is added or openhands-agent is requested as a reviewer, and posts comments to the PR using the workflow's GITHUB_TOKEN.",
+          "caveat": "The documented scope is workflow examples (PR review, assign reviews, TODO management); requesting openhands-agent as a reviewer works in other repositories only if that account has access; the guide does not list individual GitHub API calls.",
+          "source": "https://github.com/OpenHands/docs/blob/e290eda9c0b9f335e085b3169e18b225af3c8669/sdk/guides/github-workflows/pr-review.mdx",
+          "sourceVersion": "OpenHands/docs@e290eda (commit of 2026-12-05)"
         },
         {
           "dimension": "governance",
           "status": "native",
-          "scope": "Confirmation policies (AlwaysConfirm, NeverConfirm, ConfirmRisky) gate actions on a risk level from a security analyzer, which can be LLM-based (LLMSecurityAnalyzer) or deterministic (PatternSecurityAnalyzer, PolicyRailSecurityAnalyzer, EnsembleSecurityAnalyzer); Docker workspaces isolate execution.",
-          "caveat": "Analyzers only rate risk and do not block; conversation.execute_tool() bypasses both analyzer and policy; pattern scanning caps content at 30k characters, and the docs say it is not a complete prompt-injection defense.",
-          "source": "https://docs.openhands.dev/sdk/guides/security.md",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "Confirmation policies (AlwaysConfirm, NeverConfirm, ConfirmRisky) gate actions on a risk level from a security analyzer, which can be LLM-based (LLMSecurityAnalyzer) or deterministic (PatternSecurityAnalyzer, PolicyRailSecurityAnalyzer, combined by EnsembleSecurityAnalyzer).",
+          "caveat": "Analyzers only rate risk and do not block; conversation.execute_tool() bypasses both analyzer and policy; pattern scanning ignores content past a 30k-character cap; the page says this is not a complete prompt-injection solution or a sandbox replacement and recommends pairing with Docker isolation.",
+          "source": "https://github.com/OpenHands/docs/blob/e290eda9c0b9f335e085b3169e18b225af3c8669/sdk/guides/security.mdx",
+          "sourceVersion": "OpenHands/docs@e290eda (commit of 2026-12-05)"
         },
         {
           "dimension": "artifact-exchange",
-          "status": "not-documented",
-          "scope": "No documentation was found for exchanging integrity-verified files between people and agents.",
-          "caveat": "Not a claim of absence; only the SDK index, persistence, security, MCP, workspace and PR-review pages were read.",
-          "source": "https://docs.openhands.dev/llms.txt",
-          "sourceVersion": "accessed 2026-12-06"
+          "status": "native",
+          "scope": "In Agent Canvas Projects, the project page lists the files the project shares and who made each one; users can upload, preview, download and delete files and attach a file to a message.",
+          "caveat": "Projects is documented as experimental and off unless enabled in Settings > Experimental; integrity verification of shared files is not described on this page.",
+          "source": "https://github.com/OpenHands/docs/blob/e290eda9c0b9f335e085b3169e18b225af3c8669/openhands/usage/agent-canvas/projects.mdx",
+          "sourceVersion": "OpenHands/docs@e290eda (commit of 2026-12-05)"
         },
         {
           "dimension": "operation-ledger",
           "status": "native",
-          "scope": "Conversation persistence saves each event as its own JSON file plus a base_state.json per conversation under persistence_dir, and recreating a Conversation with the same conversation_id resumes from saved state.",
+          "scope": "Conversation persistence saves a base_state.json plus each event as its own JSON file per conversation under persistence_dir, and recreating a Conversation with the same conversation_id and persistence_dir continues from saved state.",
           "caveat": "Documented as conversation/event persistence and resume; idempotency of the tool side effects is not described on this page.",
-          "source": "https://docs.openhands.dev/sdk/guides/convo-persistence.md",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/OpenHands/docs/blob/e290eda9c0b9f335e085b3169e18b225af3c8669/sdk/guides/convo-persistence.mdx",
+          "sourceVersion": "OpenHands/docs@e290eda (commit of 2026-12-05)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
-          "scope": "Python SDK, REST agent server (with an OpenAI-compatible endpoint), TypeScript client, and the agent-canvas CLI/local web UI, plus OpenHands Cloud and Enterprise.",
-          "caveat": "The SDK acts as an MCP client; no OpenHands MCP server was documented on the pages read.",
-          "source": "https://docs.openhands.dev/sdk",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "Python API, a REST-based agent server (runnable in Docker and Kubernetes), and OpenAI-compatible Chat Completions and Responses endpoints; the SDK is described as the engine behind Agent Canvas and OpenHands Cloud.",
+          "caveat": "The SDK acts as an MCP client (MCP guide); no OpenHands MCP server was documented on the pages read.",
+          "source": "https://github.com/OpenHands/docs/blob/e290eda9c0b9f335e085b3169e18b225af3c8669/sdk/index.mdx",
+          "sourceVersion": "OpenHands/docs@e290eda (commit of 2026-12-05)"
         }
       ]
     },
@@ -150,50 +150,50 @@
         {
           "dimension": "context-retrieval",
           "status": "native",
-          "scope": "Symbol-level retrieval tools (find symbol, symbol overview, find referencing symbols, find declaration/implementations, diagnostics) backed by language servers or a JetBrains plugin, plus search_for_pattern.",
-          "caveat": "Some retrieval tools (type hierarchy, dependency search) are JetBrains-only.",
-          "source": "https://github.com/oraios/serena",
-          "sourceVersion": "v2.1.0 (README accessed 2026-12-06)"
+          "scope": "Symbol-level retrieval tools (find symbol, symbol overview, find referencing symbols, find declaration/implementations, query external projects, diagnostics) backed by language servers or a JetBrains plugin, plus search_for_pattern.",
+          "caveat": "Type hierarchy and dependency search are JetBrains-only; find declaration and find implementations are limited with language servers, per the README.",
+          "source": "https://github.com/oraios/serena/blob/v2.1.0/README.md",
+          "sourceVersion": "v2.1.0 (5e4f5cd)"
         },
         {
           "dimension": "repository-operations",
           "status": "not-documented",
           "scope": "The README lists code-level tools only; no git or GitHub branch, commit, PR or issue operations are described.",
           "caveat": "An execute_shell_command tool exists, but git/GitHub operations are not documented as a feature.",
-          "source": "https://github.com/oraios/serena",
-          "sourceVersion": "v2.1.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/oraios/serena/blob/v2.1.0/README.md",
+          "sourceVersion": "v2.1.0 (5e4f5cd)"
         },
         {
           "dimension": "governance",
           "status": "native",
-          "scope": "excluded_tools, included_optional_tools and fixed_tools plus contexts (--context) and composable modes (--mode/--add-mode) determine the exposed tool set; the security page states an unexposed tool cannot be invoked.",
-          "caveat": "In the REPL interface, included_apis/excluded_apis and read-only only steer the agent and do not prevent submitted code from modifying files; the docs name sandboxing (e.g. Docker) as the effective mitigation.",
-          "source": "https://oraios.github.io/serena/02-usage/070_security.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "The allowed tool set can be restricted via configuration, and with the tool interface a tool that is not exposed cannot be invoked; trusted-project path patterns gate repository-supplied input; network services accept localhost connections by default; auto-downloaded language servers use pinned versions and SHA256 verification.",
+          "caveat": "With the REPL interface, included_apis/excluded_apis and the read_only setting only steer the agent and do not prevent submitted code from modifying files; trust is a functionality boundary, not containment; the page names sandboxing (e.g. Docker) as the only way to fully protect.",
+          "source": "https://github.com/oraios/serena/blob/v2.1.0/docs/02-usage/070_security.md",
+          "sourceVersion": "v2.1.0 (5e4f5cd)"
         },
         {
           "dimension": "artifact-exchange",
           "status": "not-documented",
           "scope": "No documentation was found for exchanging integrity-verified files between people and agents.",
-          "caveat": "Not a claim of absence.",
-          "source": "https://oraios.github.io/serena/",
-          "sourceVersion": "accessed 2026-12-06"
+          "caveat": "Not a claim of absence; the v2.1.0 README and the security and memories docs pages were read.",
+          "source": "https://github.com/oraios/serena/blob/v2.1.0/README.md",
+          "sourceVersion": "v2.1.0 (5e4f5cd)"
         },
         {
           "dimension": "operation-ledger",
           "status": "not-documented",
           "scope": "No durable, replayable record of operations is documented; Serena does document persistent Markdown memories in .serena/memories/ (project) and ~/.serena/memories/global/.",
           "caveat": "Memories are human-readable knowledge notes, not an operation record.",
-          "source": "https://oraios.github.io/serena/02-usage/045_memories.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/oraios/serena/blob/v2.1.0/docs/02-usage/045_memories.md",
+          "sourceVersion": "v2.1.0 (5e4f5cd)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
           "scope": "MCP server (launched by command or run in HTTP mode), a CLI installed with uv (serena init), a REPL-based agent interface in v2, and a JetBrains plugin backend.",
           "caveat": "No standalone library API was described in the README.",
-          "source": "https://github.com/oraios/serena",
-          "sourceVersion": "v2.1.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/oraios/serena/blob/v2.1.0/README.md",
+          "sourceVersion": "v2.1.0 (5e4f5cd)"
         }
       ]
     },
@@ -217,48 +217,48 @@
           "status": "native",
           "scope": "Packs a local or remote repository into one XML, Markdown, JSON or plain-text file with include/ignore globs, token counts, optional Tree-sitter compression (--compress), and optional git logs (--include-logs) and diffs (--include-diffs).",
           "caveat": "It packages files rather than ranking passages for a query; the MCP server adds grep_repomix_output over packed output.",
-          "source": "https://github.com/yamadashy/repomix",
-          "sourceVersion": "v1.19.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/yamadashy/repomix/blob/v1.19.0/README.md",
+          "sourceVersion": "v1.19.0 (20cc783)"
         },
         {
           "dimension": "repository-operations",
           "status": "not-applicable",
           "scope": "Repomix reads repositories (including remote refs and git history) to build packed output; branch, commit, PR and issue writes are outside its purpose.",
           "caveat": "",
-          "source": "https://github.com/yamadashy/repomix",
-          "sourceVersion": "v1.19.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/yamadashy/repomix/blob/v1.19.0/README.md",
+          "sourceVersion": "v1.19.0 (20cc783)"
         },
         {
           "dimension": "governance",
           "status": "native",
-          "scope": "The MCP server's --sandbox flag registers only read-only, workspace-root-confined tools, rejects absolute/~/../symlink-escaping paths, disables remote packing and ignores repomix.config.* files; Secretlint excludes files matching credential formats by default.",
-          "caveat": "The docs state sandboxing is application-level, not an OS sandbox; without --sandbox, pack_codebase trusts the target directory's config file; the secret check is heuristic and can be disabled with --no-security-check.",
-          "source": "https://repomix.com/guide/mcp-server",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "The MCP server's --sandbox flag registers only read-only, workspace-root-confined tools, refuses absolute, ~, .. and symlink-escaping paths, disables remote packing, skill generation and attaching external outputs, and does not load repomix.config.* files.",
+          "caveat": "The guide states sandbox mode is application-level confinement, not an OS-level sandbox; without --sandbox, pack_codebase loads and trusts the packed directory's config file, which can run code; the Secretlint check on sandbox file reads is described as a heuristic safeguard.",
+          "source": "https://github.com/yamadashy/repomix/blob/v1.19.0/website/client/src/en/guide/mcp-server.md",
+          "sourceVersion": "v1.19.0 (20cc783)"
         },
         {
           "dimension": "artifact-exchange",
           "status": "not-documented",
           "scope": "No documentation was found for exchanging integrity-verified files between people and agents; Repomix produces a packed output file.",
           "caveat": "Not a claim of absence.",
-          "source": "https://github.com/yamadashy/repomix",
-          "sourceVersion": "v1.19.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/yamadashy/repomix/blob/v1.19.0/README.md",
+          "sourceVersion": "v1.19.0 (20cc783)"
         },
         {
           "dimension": "operation-ledger",
           "status": "not-applicable",
           "scope": "Repomix is a stateless packing tool; a durable record of agent operations is outside its purpose.",
           "caveat": "",
-          "source": "https://github.com/yamadashy/repomix",
-          "sourceVersion": "v1.19.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/yamadashy/repomix/blob/v1.19.0/README.md",
+          "sourceVersion": "v1.19.0 (20cc783)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
-          "scope": "CLI (npx/npm/Homebrew), MCP server (--mcp) with six tools (pack_codebase, pack_remote_repository, read_repomix_output, grep_repomix_output, and two sandbox-only file tools), a library API, a GitHub Action, a Docker image, a website and browser extensions.",
-          "caveat": "The VS Code extension listed in the README is community-maintained.",
-          "source": "https://repomix.com/guide/mcp-server",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "CLI (npx/npm/Homebrew), MCP server (--mcp) whose tools include pack_codebase, attach_packed_output, pack_remote_repository, read_repomix_output, grep_repomix_output and two sandbox-only file tools, a Node.js library API, a GitHub Action, a Docker image, a website and Chrome/Firefox browser extensions.",
+          "caveat": "The VS Code extension listed in the README is community-maintained; the MCP server guide page does not list attach_packed_output, while the README does.",
+          "source": "https://github.com/yamadashy/repomix/blob/v1.19.0/README.md",
+          "sourceVersion": "v1.19.0 (20cc783)"
         }
       ]
     },
@@ -280,50 +280,50 @@
         {
           "dimension": "context-retrieval",
           "status": "native",
-          "scope": "Agent mode uses built-in tools to read files, search patterns, inspect project structure and read git commit history, plus Markdown rules in .continue/rules; external or private sources are connected via MCP servers.",
+          "scope": "Agent mode uses built-in tools to read files, search patterns, inspect project structure and access git commit history, plus Markdown rules in .continue/rules; other codebases and documentation are connected via MCP servers (e.g. DeepWiki, Context7) or a custom code RAG.",
           "caveat": "The older @Codebase and @Docs context providers are marked deprecated; the README states the repository is no longer actively maintained and is read-only.",
-          "source": "https://docs.continue.dev/guides/codebase-documentation-awareness",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/continuedev/continue/blob/v2.0.0-vscode/docs/guides/codebase-documentation-awareness.mdx",
+          "sourceVersion": "v2.0.0-vscode (03b05ef)"
         },
         {
           "dimension": "repository-operations",
-          "status": "not-documented",
-          "scope": "The pages read document reading git history but no branch, commit, PR or issue operations.",
-          "caveat": "Not a claim of absence; a Bash tool exists, but GitHub operations are not documented as a feature on the pages read.",
-          "source": "https://docs.continue.dev/cli/quickstart",
-          "sourceVersion": "accessed 2026-12-06"
+          "status": "integration",
+          "scope": "The codebase-awareness guide suggests enabling gh or glab CLI access, with rules guiding the agent to list issues, list pull requests and clone repositories.",
+          "caveat": "The documented examples are read operations through external CLIs; branch, commit, PR or issue writes are not documented on this page.",
+          "source": "https://github.com/continuedev/continue/blob/v2.0.0-vscode/docs/guides/codebase-documentation-awareness.mdx",
+          "sourceVersion": "v2.0.0-vscode (03b05ef)"
         },
         {
           "dimension": "governance",
           "status": "native",
-          "scope": "The CLI assigns each tool allow, ask or exclude (flags --allow/--ask/--exclude with patterns, persisted in ~/.continue/permissions.yaml), with modes --readonly (plan: write tools excluded) and --auto; in headless mode ask tools are excluded.",
-          "caveat": "Plan mode still allows Bash; --auto allows all tools; project is no longer actively maintained per the README.",
-          "source": "https://docs.continue.dev/cli/tool-permissions",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "The CLI assigns each tool allow, ask or exclude (flags --allow/--ask/--exclude with glob patterns, persisted in ~/.continue/permissions.yaml), with modes --readonly (plan: write tools excluded) and --auto; in headless mode ask tools are excluded.",
+          "caveat": "Plan mode still allows Bash; --auto allows all tools; the README states the repository is no longer actively maintained.",
+          "source": "https://github.com/continuedev/continue/blob/v2.0.0-vscode/docs/cli/tool-permissions.mdx",
+          "sourceVersion": "v2.0.0-vscode (03b05ef)"
         },
         {
           "dimension": "artifact-exchange",
-          "status": "not-documented",
-          "scope": "No documentation was found for exchanging integrity-verified files between people and agents.",
-          "caveat": "Not a claim of absence.",
-          "source": "https://docs.continue.dev/",
-          "sourceVersion": "accessed 2026-12-06"
+          "status": "native",
+          "scope": "The CLI's built-in UploadArtifact tool (default allow) uploads files such as screenshots, videos and logs from agents to agent session storage through presigned URLs, after backend validation of filename, type and size; the frontend can list and download them.",
+          "caveat": "Documented in an in-repository architecture note; it requires CONTINUE_API_KEY and AGENT_SESSION_ID (provided in Continue's devbox environment) and Continue's hosted backend; integrity verification such as hashes is not described.",
+          "source": "https://github.com/continuedev/continue/blob/v2.0.0-vscode/extensions/cli/docs/artifact-uploads.md",
+          "sourceVersion": "v2.0.0-vscode (03b05ef)"
         },
         {
           "dimension": "operation-ledger",
           "status": "not-documented",
-          "scope": "No durable, replayable operation record was found in the pages read.",
-          "caveat": "Not a claim of absence.",
-          "source": "https://docs.continue.dev/",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "No durable, replayable operation record was found in the pages read; the CLI quickstart documents --resume to resume the most recent session.",
+          "caveat": "Not a claim of absence; session resume is not described as an operation record.",
+          "source": "https://github.com/continuedev/continue/blob/v2.0.0-vscode/docs/cli/quickstart.mdx",
+          "sourceVersion": "v2.0.0-vscode (03b05ef)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
-          "scope": "VS Code extension, JetBrains plugin and the CLI (cn, npm @continuedev/cli) including headless single-shot mode (cn -p); consumes MCP servers.",
-          "caveat": "README says the repository is no longer actively maintained and recommends the CLI over the JetBrains plugin.",
-          "source": "https://github.com/continuedev/continue",
-          "sourceVersion": "v2.0.0 (README accessed 2026-12-06)"
+          "scope": "VS Code extension, JetBrains plugin and CLI (npm @continuedev/cli), each with a final 2.0.0 release per the README.",
+          "caveat": "The README says the repository is no longer actively maintained and is read-only, and recommends the CLI over the JetBrains plugin; headless mode (cn -p) and adding MCP servers (--mcp) are documented on the CLI quickstart.",
+          "source": "https://github.com/continuedev/continue/blob/v2.0.0-vscode/README.md",
+          "sourceVersion": "v2.0.0-vscode (03b05ef)"
         }
       ]
     },
@@ -345,50 +345,50 @@
         {
           "dimension": "context-retrieval",
           "status": "native",
-          "scope": "A repo map lists the most relevant classes and functions with signatures, ranked on a file-dependency graph and sized by --map-tokens (default 1k tokens), sent with each request.",
-          "caveat": "The map can grow well beyond the budget when no files are in the chat.",
-          "source": "https://aider.chat/docs/repomap.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "A repo map lists the files in the repository with key symbols and their definitions, selected by a graph ranking algorithm to fit a token budget set by --map-tokens (default 1k tokens), and is sent with each change request.",
+          "caveat": "The page says the map can expand significantly beyond that setting, especially when no files have been added to the chat.",
+          "source": "https://github.com/Aider-AI/aider/blob/v0.86.0/aider/website/docs/repomap.md",
+          "sourceVersion": "v0.86.0 (a4be6cc)"
         },
         {
           "dimension": "repository-operations",
           "status": "native",
-          "scope": "Local git: auto-commits each edit with a generated message, commits dirty files first, /undo, /commit, /diff and /git, with author/committer attribution options.",
-          "caveat": "The git page does not describe creating branches, pushing, or opening PRs or issues.",
-          "source": "https://aider.chat/docs/git.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "Local git: commits each edit with a generated message, commits dirty files first, /undo, /commit, /diff and /git, with author/committer attribution options.",
+          "caveat": "The git page does not describe creating branches, pushing, or opening PRs or issues; /git runs raw git commands.",
+          "source": "https://github.com/Aider-AI/aider/blob/v0.86.0/aider/website/docs/git.md",
+          "sourceVersion": "v0.86.0 (a4be6cc)"
         },
         {
           "dimension": "governance",
           "status": "native",
           "scope": "Options include --read (read-only files), --dry-run, confirmations that --yes-always bypasses, --no-auto-commits and --no-suggest-shell-commands.",
           "caveat": "These are session options, not a sandbox or tool allowlist; no sandboxing was documented on the pages read.",
-          "source": "https://aider.chat/docs/config/options.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/Aider-AI/aider/blob/v0.86.0/aider/website/docs/config/options.md",
+          "sourceVersion": "v0.86.0 (a4be6cc)"
         },
         {
           "dimension": "artifact-exchange",
           "status": "not-documented",
           "scope": "No documentation was found for exchanging integrity-verified files between people and agents.",
           "caveat": "Not a claim of absence.",
-          "source": "https://github.com/Aider-AI/aider",
-          "sourceVersion": "v0.86.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/Aider-AI/aider/blob/v0.86.0/README.md",
+          "sourceVersion": "v0.86.0 (a4be6cc)"
         },
         {
           "dimension": "operation-ledger",
           "status": "not-documented",
           "scope": "No durable, replayable operation ledger is documented; edits are recorded as ordinary git commits that /undo can revert.",
           "caveat": "Not a claim of absence.",
-          "source": "https://aider.chat/docs/git.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/Aider-AI/aider/blob/v0.86.0/aider/website/docs/git.md",
+          "sourceVersion": "v0.86.0 (a4be6cc)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
-          "scope": "Interactive CLI, single-shot scripting with --message, IDE use via code comments (--watch-files), and a Python Coder.create() API.",
-          "caveat": "The docs say the Python API is not officially supported and may change without backwards compatibility; no MCP server is documented on the pages read.",
-          "source": "https://aider.chat/docs/scripting.html",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "Command-line use, single-shot scripting with --message or --message-file, and a Python Coder.create() API.",
+          "caveat": "The page says the Python scripting API is not officially supported or documented and may change without backwards compatibility; IDE use via AI comments (--watch-files) is documented on a separate page; no MCP server is documented on the pages read.",
+          "source": "https://github.com/Aider-AI/aider/blob/v0.86.0/aider/website/docs/scripting.md",
+          "sourceVersion": "v0.86.0 (a4be6cc)"
         }
       ]
     },
@@ -410,50 +410,50 @@
         {
           "dimension": "context-retrieval",
           "status": "not-applicable",
-          "scope": "The overview describes graph orchestration, persistence, human-in-the-loop, memory and streaming; repository/code retrieval is not part of the documented core.",
-          "caveat": "The overview notes examples often use LangChain integrations; retrieval would be a node or tool the developer supplies.",
-          "source": "https://docs.langchain.com/oss/python/langgraph/overview",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "The overview describes LangGraph as an orchestration framework and runtime focused on durable execution, streaming and human-in-the-loop; repository or code retrieval is not part of the documented core.",
+          "caveat": "The overview notes docs examples often use LangChain for model and tool integrations; retrieval would be a node or tool the developer supplies.",
+          "source": "https://github.com/langchain-ai/docs/blob/020f134e2c299cda7a57dcf0b65ccce2f5c91a8e/src/oss/langgraph/overview.mdx",
+          "sourceVersion": "langchain-ai/docs@020f134 (commit of 2026-12-04)"
         },
         {
           "dimension": "repository-operations",
           "status": "not-applicable",
           "scope": "Repository and GitHub operations are outside a general-purpose orchestration framework.",
           "caveat": "",
-          "source": "https://docs.langchain.com/oss/python/langgraph/overview",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/langchain-ai/docs/blob/020f134e2c299cda7a57dcf0b65ccce2f5c91a8e/src/oss/langgraph/overview.mdx",
+          "sourceVersion": "langchain-ai/docs@020f134 (commit of 2026-12-04)"
         },
         {
           "dimension": "governance",
           "status": "native",
           "scope": "interrupt() pauses a graph at any point for external input and resumes with Command(resume=...) on the same thread, which developers can use as an approval gate.",
-          "caveat": "This is a primitive developers build approvals with, not a tool allowlist or sandbox; it requires a checkpointer, and code before interrupt() re-runs on resume.",
-          "source": "https://docs.langchain.com/oss/python/langgraph/interrupts",
-          "sourceVersion": "accessed 2026-12-06"
+          "caveat": "This is a primitive developers build approvals with, not a tool allowlist or sandbox; it requires a checkpointer, code before interrupt() re-runs on resume, and the page says side effects before interrupt() should ideally be idempotent.",
+          "source": "https://github.com/langchain-ai/docs/blob/020f134e2c299cda7a57dcf0b65ccce2f5c91a8e/src/oss/langgraph/interrupts.mdx",
+          "sourceVersion": "langchain-ai/docs@020f134 (commit of 2026-12-04)"
         },
         {
           "dimension": "artifact-exchange",
           "status": "not-applicable",
           "scope": "Exchanging integrity-verified files between people and agents is outside a general-purpose orchestration framework.",
           "caveat": "",
-          "source": "https://docs.langchain.com/oss/python/langgraph/overview",
-          "sourceVersion": "accessed 2026-12-06"
+          "source": "https://github.com/langchain-ai/docs/blob/020f134e2c299cda7a57dcf0b65ccce2f5c91a8e/src/oss/langgraph/overview.mdx",
+          "sourceVersion": "langchain-ai/docs@020f134 (commit of 2026-12-04)"
         },
         {
           "dimension": "operation-ledger",
           "status": "native",
-          "scope": "Checkpointers persist each thread's graph state as checkpoints keyed by thread_id (durable backends such as PostgresSaver/SqliteSaver), supporting resume, human-in-the-loop, time travel and fault tolerance.",
-          "caveat": "In-memory savers lose checkpoints on restart; the docs say side effects before an interrupt should ideally be idempotent because the node restarts from the beginning. The durable-execution URL redirected to the persistence page on 2026-12-06.",
-          "source": "https://docs.langchain.com/oss/python/langgraph/persistence",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "Checkpointers persist each thread's graph state as checkpoints keyed by thread_id (persistent options such as PostgresSaver and SqliteSaver), used for conversation continuity, human-in-the-loop, time travel and fault tolerance.",
+          "caveat": "MemorySaver/InMemorySaver lose checkpoints on restart; checkpoints accumulate unless pruned; the overview links durable execution to this persistence page.",
+          "source": "https://github.com/langchain-ai/docs/blob/020f134e2c299cda7a57dcf0b65ccce2f5c91a8e/src/oss/langgraph/persistence.mdx",
+          "sourceVersion": "langchain-ai/docs@020f134 (commit of 2026-12-04)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
-          "scope": "Python library (pip/uv), a JS library (LangGraph.js, linked from the README), and the LangGraph CLI (langgraph dev/build/up) that runs an Agent Server exposing an API for runs, threads and assistants.",
-          "caveat": "langgraph up requires a LangSmith API key for local testing and a license key for production, per the CLI page.",
-          "source": "https://docs.langchain.com/langsmith/cli",
-          "sourceVersion": "accessed 2026-12-06"
+          "scope": "The LangGraph CLI (pip langgraph-cli or npx @langchain/langgraph-cli) runs langgraph dev/build/up/deploy for an Agent Server that exposes API endpoints for runs, threads and assistants; its configuration documents optional /mcp and /a2a endpoints.",
+          "caveat": "langgraph up requires Docker, a LangSmith API key for local development and a license for production, per the CLI page; the Python and JavaScript libraries are installed as shown on the overview page.",
+          "source": "https://github.com/langchain-ai/docs/blob/020f134e2c299cda7a57dcf0b65ccce2f5c91a8e/src/langsmith/cli.mdx",
+          "sourceVersion": "langchain-ai/docs@020f134 (commit of 2026-12-04)"
         }
       ]
     },
@@ -477,48 +477,48 @@
           "status": "native",
           "scope": "Tools such as get_file_contents, search_code, search_issues and pull_request_read retrieve repository files, code search results, issues and PR data through the GitHub API.",
           "caveat": "Retrieval is GitHub API search and reads, not an index over committed documentation.",
-          "source": "https://github.com/github/github-mcp-server",
-          "sourceVersion": "v2.3.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/github/github-mcp-server/blob/v2.3.0/README.md",
+          "sourceVersion": "v2.3.0 (c6b6295)"
         },
         {
           "dimension": "repository-operations",
           "status": "native",
           "scope": "Write tools include create_branch, push_files, create_or_update_file, create_pull_request and merge_pull_request (optional expectedHeadSha), plus issue, label, Actions and other toolsets.",
           "caveat": "Effective permissions also depend on the OAuth/PAT scopes granted.",
-          "source": "https://github.com/github/github-mcp-server",
-          "sourceVersion": "v2.3.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/github/github-mcp-server/blob/v2.3.0/README.md",
+          "sourceVersion": "v2.3.0 (c6b6295)"
         },
         {
           "dimension": "governance",
           "status": "native",
-          "scope": "--toolsets/GITHUB_TOOLSETS and --tools/GITHUB_TOOLS allowlist tools, --read-only/GITHUB_READ_ONLY skips write tools even if requested, and --lockdown-mode filters content from users without push access.",
-          "caveat": "The README calls lockdown mode a best-effort content filter and not an authorization boundary.",
-          "source": "https://github.com/github/github-mcp-server",
-          "sourceVersion": "v2.3.0 (README accessed 2026-12-06)"
+          "scope": "--toolsets/GITHUB_TOOLSETS and --tools/GITHUB_TOOLS select tools, --read-only/GITHUB_READ_ONLY skips write tools even if requested, and --lockdown-mode filters public-repository content from authors without push access.",
+          "caveat": "The README calls lockdown mode a best-effort content filter and not an authorization boundary; it does not change what the credential can read or write.",
+          "source": "https://github.com/github/github-mcp-server/blob/v2.3.0/README.md",
+          "sourceVersion": "v2.3.0 (c6b6295)"
         },
         {
           "dimension": "artifact-exchange",
           "status": "not-documented",
           "scope": "No file upload/attachment tool or integrity verification was found; the nearest tools write repository files (create_or_update_file, push_files) or gists.",
           "caveat": "Not a claim of absence.",
-          "source": "https://github.com/github/github-mcp-server",
-          "sourceVersion": "v2.3.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/github/github-mcp-server/blob/v2.3.0/README.md",
+          "sourceVersion": "v2.3.0 (c6b6295)"
         },
         {
           "dimension": "operation-ledger",
           "status": "not-documented",
           "scope": "No durable or idempotent record of operations is documented; tools are request/response calls to the GitHub API.",
           "caveat": "Not a claim of absence.",
-          "source": "https://github.com/github/github-mcp-server",
-          "sourceVersion": "v2.3.0 (README accessed 2026-12-06)"
+          "source": "https://github.com/github/github-mcp-server/blob/v2.3.0/README.md",
+          "sourceVersion": "v2.3.0 (c6b6295)"
         },
         {
           "dimension": "agent-interfaces",
           "status": "native",
-          "scope": "MCP server only: remote hosted endpoint (https://api.githubcopilot.com/mcp/) or local stdio via Docker image or source build, with OAuth or PAT authentication.",
-          "caveat": "GitHub Enterprise Server is supported only by the local server.",
-          "source": "https://github.com/github/github-mcp-server",
-          "sourceVersion": "v2.3.0 (README accessed 2026-12-06)"
+          "scope": "MCP server: remote hosted endpoint (https://api.githubcopilot.com/mcp/) or local server via Docker image or source build, with OAuth or PAT authentication; the Go module can be imported as a library.",
+          "caveat": "The README says the exported Go API is unstable; GitHub Enterprise Server is supported only by the local server; bundled MCP skills are off by default (--features=skills).",
+          "source": "https://github.com/github/github-mcp-server/blob/v2.3.0/README.md",
+          "sourceVersion": "v2.3.0 (c6b6295)"
         }
       ]
     }

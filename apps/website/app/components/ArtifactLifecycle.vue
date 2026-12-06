@@ -1,28 +1,67 @@
 <script setup lang="ts">
 import artifact from "../../.generated/data/artifact.json";
 
+type Result =
+  | { kind: "verified" | "mismatch"; actual: string; bytes: number }
+  | { kind: "error"; message: string }
+  | { kind: "unsupported" };
+
 const content = ref(artifact.content);
-const result = ref<null | { ok: boolean; actual: string; bytes: number }>(null);
+const result = ref<Result | null>(null);
 const busy = ref(false);
 const tampered = computed(() => content.value !== artifact.content);
+/** Incremented whenever the bytes change: a digest computed for older bytes is discarded. */
+let generation = 0;
+
+function hex(buffer: ArrayBuffer): string {
+  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 async function verify() {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle || typeof subtle.digest !== "function") {
+    result.value = { kind: "unsupported" };
+    return;
+  }
+  const run = ++generation;
   busy.value = true;
-  const bytes = new TextEncoder().encode(content.value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const actual = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  result.value = { ok: actual === artifact.sha256 && bytes.length === artifact.bytes, actual, bytes: bytes.length };
+  result.value = null;
+  try {
+    const bytes = new TextEncoder().encode(content.value);
+    const actual = hex(await subtle.digest("SHA-256", bytes));
+    if (run !== generation) return; // the bytes changed while hashing: a stale answer
+    const ok = actual === artifact.sha256 && bytes.length === artifact.bytes;
+    result.value = { kind: ok ? "verified" : "mismatch", actual, bytes: bytes.length };
+  } catch (err) {
+    if (run !== generation) return;
+    result.value = { kind: "error", message: err instanceof Error ? err.message : String(err) };
+  } finally {
+    if (run === generation) busy.value = false;
+  }
+}
+function invalidate() {
+  generation += 1;
   busy.value = false;
+  result.value = null;
 }
 function tamper() {
   content.value = artifact.content.replace("empty password", "empty passw0rd");
-  result.value = null;
+  invalidate();
 }
 function reset() {
   content.value = artifact.content;
-  result.value = null;
+  invalidate();
 }
 const stages = ["Publish", "Manifest", "Pull", "Verify", "Use or refuse"];
+const alert = computed(() => {
+  const r = result.value;
+  if (!r) return null;
+  if (r.kind === "verified") return { color: "success" as const, icon: "i-lucide-circle-check", title: "Verified: size and SHA-256 match the manifest", description: `Computed in your browser with WebCrypto: ${r.bytes} bytes, SHA-256 ${r.actual}` };
+  if (r.kind === "mismatch") return { color: "error" as const, icon: "i-lucide-circle-x", title: "Integrity failure: do not use this file", description: `Computed in your browser with WebCrypto: ${r.bytes} bytes, SHA-256 ${r.actual}` };
+  if (r.kind === "unsupported") return { color: "warning" as const, icon: "i-lucide-circle-help", title: "This browser cannot compute SHA-256 here", description: "WebCrypto is unavailable (it needs a secure context). The manifest above is unchanged; verify with comforge artifacts verify." };
+  if (r.kind === "error") return { color: "error" as const, icon: "i-lucide-triangle-alert", title: "The digest could not be computed", description: `${r.message}. Nothing was verified; try again.` };
+  return null;
+});
 </script>
 
 <template>
@@ -48,18 +87,18 @@ const stages = ["Publish", "Manifest", "Pull", "Verify", "Use or refuse"];
       </div>
       <div>
         <label for="artifact-bytes" class="text-sm font-semibold">Bytes as pulled (edit them to tamper)</label>
-        <textarea id="artifact-bytes" v-model="content" rows="6" class="mt-2 w-full rounded-md border border-default bg-graphite-950 p-3 font-mono text-xs text-graphite-100 focus-visible:outline-2 focus-visible:outline-(--ui-primary)" @input="result = null" />
+        <textarea id="artifact-bytes" v-model="content" rows="6" class="mt-2 w-full rounded-md border border-default bg-graphite-950 p-3 font-mono text-xs text-graphite-100 focus-visible:outline-2 focus-visible:outline-(--ui-primary)" @input="invalidate" />
         <div class="mt-3 flex flex-wrap gap-2">
-          <UButton :loading="busy" icon="i-lucide-shield-check" data-testid="artifact-verify" @click="verify">Verify integrity</UButton>
+          <UButton :loading="busy" icon="i-lucide-shield-check" data-testid="artifact-verify" @click="verify">{{ result?.kind === "error" ? "Retry" : "Verify integrity" }}</UButton>
           <UButton color="neutral" variant="outline" :disabled="tampered" @click="tamper">Tamper one byte</UButton>
           <UButton color="neutral" variant="ghost" :disabled="!tampered" @click="reset">Restore</UButton>
         </div>
       </div>
     </div>
-    <div aria-live="polite">
-      <UAlert v-if="result" :color="result.ok ? 'success' : 'error'" variant="subtle" :icon="result.ok ? 'i-lucide-circle-check' : 'i-lucide-circle-x'"
-        :title="result.ok ? 'Verified: size and SHA-256 match the manifest' : 'Integrity failure: do not use this file'"
-        :description="`Computed in your browser with WebCrypto: ${result.bytes} bytes, SHA-256 ${result.actual}`" data-testid="artifact-result" />
+    <div aria-live="polite" class="min-h-[4.5rem]">
+      <Transition name="state" mode="out-in">
+        <UAlert v-if="alert" :key="result?.kind" :color="alert.color" variant="subtle" :icon="alert.icon" :title="alert.title" :description="alert.description" data-testid="artifact-result" />
+      </Transition>
     </div>
     <p class="text-xs text-muted">A synthetic public fixture; the manifest fields follow the <code>comforge-artifact/v1</code> schema. A verified file proves integrity, not trust: trust comes from the publisher's identity. In the CLI: <code>comforge artifacts verify</code> exits 1 on a size or SHA-256 mismatch.</p>
   </div>

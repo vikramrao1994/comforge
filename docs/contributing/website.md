@@ -12,7 +12,8 @@ bun install --frozen-lockfile
 bun run dev            # sync the content, then a dev server on http://localhost:3000
 ```
 
-Edit the docs in `docs/`, not in the site: the site re-reads them on every build. Pages, layouts
+Before changing a page or component, read [the frontend rules](website-frontend.md) and its
+reuse inventory. Edit the docs in `docs/`, not in the site: the site re-reads them on every build. Pages, layouts
 and interactive components live in `apps/website/app/`; the content adapter in
 `apps/website/scripts/sync.ts`.
 
@@ -27,11 +28,12 @@ and interactive components live in `apps/website/app/`; the content adapter in
 
 ```sh
 bun run sync:check     # claims equal their sources; the comparison register validates
+bun run check:design   # motion tokens, reduced-motion pairs, timers, orphan global rules
 bun run test           # unit tests (Vitest)
 bun run generate       # static build into .output/public
 bun run typecheck
 bun run check:output   # secrets, internal links, bundle budgets
-bun run test:e2e       # Playwright: routes, search, demos, keyboard, axe (light and dark)
+bun run test:e2e       # Playwright: routes, search, demos, motion lifecycle, no-JS, axe (light and dark)
 ```
 
 The same steps run in `.github/workflows/website.yml` on any change to the site or its sources.

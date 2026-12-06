@@ -132,6 +132,10 @@
     {
       "task": "the benchmark explorer on the website shows the wrong metric",
       "expect": "website"
+    },
+    {
+      "task": "add a motion to the website hero workflow",
+      "expect": "website"
     }
   ]
 }

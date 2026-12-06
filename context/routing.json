@@ -656,22 +656,28 @@
         "landing page",
         "comparison page",
         "benchmark explorer",
-        "site search"
+        "site search",
+        "animation",
+        "motion",
+        "styling",
+        "frontend"
       ],
       "files": [
         "apps/website",
         "docs/contributing/website.md",
         "docs/decisions/0007-website.md",
-        ".github/workflows/website.yml"
+        ".github/workflows/website.yml",
+        "docs/contributing/website-frontend.md"
       ],
       "skills": [
-        "contributor-documentation"
+        "contributor-website"
       ],
       "docs": [
+        "docs/contributing/website-frontend.md",
         "docs/contributing/website.md"
       ],
       "validation": [
-        "cd apps/website && bun run sync:check && bun run test && bun run generate && bun run check:output && bun run test:e2e"
+        "cd apps/website && bun run sync:check && bun run check:design && bun run test && bun run generate && bun run check:output && bun run test:e2e"
       ]
     }
   }

@@ -37,7 +37,7 @@ const rows = tool.dimensions.map((d) => ({ dim: d, ours: comforge.dimensions.fin
             <p class="flex items-center gap-2 text-sm font-medium">Comforge <StatusBadge :status="r.ours.status as never" /></p>
             <p class="mt-2 text-sm">{{ r.ours.scope }}</p>
             <p v-if="r.ours.caveat" class="mt-2 text-sm text-muted"><span class="font-medium">Caveat:</span> {{ r.ours.caveat }}</p>
-            <p class="mt-2 text-xs text-muted">Source: <a :href="r.ours.source" class="break-all underline underline-offset-2">{{ r.ours.source.replace(/^https:\/\/github.com\/[^/]+\/[^/]+\/blob\/main\//, "") }}</a> ({{ r.ours.sourceVersion }})</p>
+            <p class="mt-2 text-xs text-muted">Source: <a :href="r.ours.source" class="break-all underline underline-offset-2">{{ r.ours.source.replace(/^https:\/\/github.com\/[^/]+\/[^/]+\/blob\/[^/]+\//, "") }}</a> ({{ r.ours.sourceVersion }})</p>
           </div>
         </div>
       </section>

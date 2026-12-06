@@ -30,6 +30,7 @@ Portable agent skills (`SKILL.md` with `name` and `description` frontmatter). Ag
 | [`contributor-security-changes`](contributor-security-changes/SKILL.md) | Change authorization, trust boundaries, credentials handling or disclosure rules safely. |
 | [`contributor-testing`](contributor-testing/SKILL.md) | Choose and run the right tests; add tests that are credential-free and model-free. |
 | [`contributor-documentation`](contributor-documentation/SKILL.md) | Keep docs, package READMEs, llms.txt and skills accurate and consistent. |
+| [`contributor-website`](contributor-website/SKILL.md) | Change the developer website (apps/website): audit the reuse inventory first, keep styling ownership and the motion vocabulary, and run the website checks. |
 | [`contributor-release`](contributor-release/SKILL.md) | Plan, prepare and publish a package release under owner authorization, with as few PRs as possible: one version PR per release round, one records PR after publication. |
 | [`contributor-dependency-migration`](contributor-dependency-migration/SKILL.md) | Move a consumer (or this repository's harness) to a new Comforge release. |
 

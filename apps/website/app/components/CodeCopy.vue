@@ -3,20 +3,30 @@ const props = defineProps<{ tabs: { label: string; code: string }[]; source?: st
 const current = ref(0);
 const copied = ref(false);
 const status = ref("");
+/** How long the confirmation stays: a reading time for the feedback, not a motion duration. */
+const FEEDBACK_MS = 2000;
+let clearTimer: ReturnType<typeof setTimeout> | null = null;
 async function copy() {
   const code = props.tabs[current.value]?.code ?? "";
+  if (clearTimer) clearTimeout(clearTimer);
   try {
+    if (!navigator.clipboard) throw new Error("clipboard unavailable");
     await navigator.clipboard.writeText(code);
     copied.value = true;
     status.value = "Copied to clipboard";
   } catch {
+    copied.value = false;
     status.value = "Copy failed: select the text and copy it manually";
   }
-  setTimeout(() => {
+  clearTimer = setTimeout(() => {
     copied.value = false;
     status.value = "";
-  }, 2000);
+    clearTimer = null;
+  }, FEEDBACK_MS);
 }
+onBeforeUnmount(() => {
+  if (clearTimer) clearTimeout(clearTimer);
+});
 function onKey(e: KeyboardEvent, i: number) {
   const n = props.tabs.length;
   const next = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : -1;
@@ -47,8 +57,12 @@ function onKey(e: KeyboardEvent, i: number) {
         >{{ t.label }}</button>
       </div>
       <button type="button" class="ml-auto mr-2 inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-graphite-200 hover:bg-graphite-800 focus-visible:outline-2 focus-visible:outline-ember-400" data-testid="copy-button" @click="copy">
-        <UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" aria-hidden="true" />
-        {{ copied ? "Copied" : "Copy" }}
+        <Transition name="state" mode="out-in">
+          <span :key="copied ? 'done' : status ? 'failed' : 'idle'" class="inline-flex items-center gap-1">
+            <UIcon :name="copied ? 'i-lucide-check' : status ? 'i-lucide-x' : 'i-lucide-copy'" aria-hidden="true" />
+            {{ copied ? "Copied" : status ? "Copy failed" : "Copy" }}
+          </span>
+        </Transition>
       </button>
     </div>
     <pre id="codecopy-panel" role="tabpanel" :aria-labelledby="`codecopy-tab-${current}`" tabindex="0" class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"><code>{{ tabs[current]?.code }}</code></pre>

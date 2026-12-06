@@ -59,14 +59,32 @@
   --ui-border: var(--color-graphite-800);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* Motion: a closed vocabulary (docs/contributing/website-frontend.md#motion). Every transition
+   uses these tokens; reduced motion collapses them here, once, for the whole site. */
+:root {
+  --motion-fast: 160ms; /* feedback: copy, press, toggle */
+  --motion-base: 240ms; /* state change: decision, metric, stage */
+  --motion-slow: 520ms; /* entrance: one-shot reveal, progress */
+  --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
 }
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; }
+}
+
+/* One-shot reading-focus reveal (useReveal): armed only on content that was wholly unseen at
+   mount, so server HTML is never hidden and nothing visible flashes. */
+.reveal-armed { opacity: 0; transform: translateY(12px); }
+.reveal-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--motion-slow) var(--motion-ease-entrance), transform var(--motion-slow) var(--motion-ease-entrance);
+}
+
+/* Shared Vue <Transition name="state"> for a value that changes in place (decision, result). */
+.state-enter-active, .state-leave-active { transition: opacity var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard); }
+.state-enter-from { opacity: 0; transform: translateY(4px); }
+.state-leave-to { opacity: 0; }
 
 .skip-link {
   position: absolute;

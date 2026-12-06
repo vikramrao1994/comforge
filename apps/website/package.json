@@ -18,7 +18,8 @@
     "typecheck": "nuxt typecheck && tsc -p tsconfig.tools.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check:output": "bun scripts/check-output.ts"
+    "check:output": "bun scripts/check-output.ts",
+    "check:design": "bun scripts/check-design.ts"
   },
   "dependencies": {
     "@nuxt/content": "3.17.0",

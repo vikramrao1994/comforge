@@ -619,7 +619,24 @@ export function generate(): {
   );
   files.set("data/artifact.json", `${JSON.stringify(buildArtifact(), null, 2)}\n`);
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
-  if (compare.success) files.set("data/compare.json", `${JSON.stringify(compare.data, null, 2)}\n`);
+  if (compare.success) {
+    // Comforge's own rows cite this repository: pin them to the commit the site is built from.
+    const pinned = {
+      ...compare.data,
+      tools: compare.data.tools.map((t) =>
+        t.id !== "comforge" || !commit
+          ? t
+          : {
+              ...t,
+              dimensions: t.dimensions.map((d) => ({
+                ...d,
+                source: d.source.replace(`${GITHUB}/blob/main/`, `${GITHUB}/blob/${commit}/`),
+              })),
+            },
+      ),
+    };
+    files.set("data/compare.json", `${JSON.stringify(pinned, null, 2)}\n`);
+  }
 
   const copies: [string, string][] = [
     [path.join(REPO, "docs", "assets"), path.join(SITE, "public", "docs-assets")],

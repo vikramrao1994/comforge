@@ -69,7 +69,7 @@ const armColor: Record<Arm, string> = { A: "bg-graphite-400 dark:bg-graphite-500
         <div v-for="b in grp.bars" :key="b.arm" class="flex items-center gap-3 py-0.5">
           <span class="w-16 shrink-0 text-xs text-muted">{{ ARM_LABELS[b.arm] }}</span>
           <div class="h-5 flex-1 rounded-sm bg-elevated">
-            <div class="h-5 rounded-sm transition-[width] duration-300" :class="armColor[b.arm]" :style="{ width: `${Math.max(1, (b.value / max) * 100)}%` }" />
+            <div class="bar h-5 rounded-sm" :class="armColor[b.arm]" :style="{ width: `${Math.max(1, (b.value / max) * 100)}%` }" />
           </div>
           <span class="w-20 shrink-0 text-right font-mono text-xs tabular-nums">{{ fmt(metric, b.value) }}</span>
         </div>
@@ -95,3 +95,8 @@ const armColor: Record<Arm, string> = { A: "bg-graphite-400 dark:bg-graphite-500
     <p class="text-xs text-muted">Changes are computed from unrounded totals by the repository's own aggregation (<code>tooling/benchmarks/guided.ts</code>). {{ g.status }}.</p>
   </div>
 </template>
+
+<style scoped>
+/* A metric change re-scales the bars: a state change, so the base token. */
+.bar { transition: width var(--motion-base) var(--motion-ease-standard); }
+</style>

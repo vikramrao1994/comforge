@@ -1,0 +1,266 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const workflow = (page: Page) => page.getByTestId("flagship-workflow");
+const stageOf = async (page: Page) => Number(await workflow(page).getAttribute("data-stage"));
+const playing = async (page: Page) =>
+  (await workflow(page).getAttribute("data-playing")) === "true";
+const ready = async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("workflow-play")).toBeEnabled();
+};
+
+test.describe("progressive enhancement", () => {
+  test.use({ javaScriptEnabled: false });
+  test("without JavaScript every homepage scene and every doc is readable", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByTestId("workflow-status")).toContainText("Ready: five stages");
+    for (const name of ["Context retrieval", "Governance", "Artifacts", "Durable ledger"])
+      await expect(workflow(page).getByText(name)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Context, governance and evidence." }),
+    ).toBeVisible();
+    await expect(page.locator(".reveal-armed")).toHaveCount(0);
+    await page.goto("/docs/getting-started/quickstart-cli");
+    await expect(page.getByRole("heading", { name: "Quickstart", level: 1 })).toBeVisible();
+  });
+});
+
+test("no visible content is hidden after hydration (no flash); unseen sections reveal once", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  await ready(page);
+  const armedInView = await page.evaluate(
+    () =>
+      [...document.querySelectorAll(".reveal-armed")].filter(
+        (e) => e.getBoundingClientRect().top < window.innerHeight,
+      ).length,
+  );
+  expect(armedInView).toBe(0);
+  const capabilities = page.locator("section", {
+    has: page.getByRole("heading", { name: "Context, governance and evidence." }),
+  });
+  if (isMobile) {
+    await expect(page.locator(".reveal-armed")).toHaveCount(0); // mobile: no entrance motion
+    return;
+  }
+  await expect(capabilities).toHaveClass(/reveal-armed/);
+  await capabilities.scrollIntoViewIfNeeded();
+  await expect(capabilities).toHaveClass(/reveal-in/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await capabilities.scrollIntoViewIfNeeded();
+  await expect(capabilities).toHaveClass(/reveal-in/); // one-shot: never re-armed
+  await expect(capabilities).not.toHaveClass(/reveal-armed/);
+});
+
+test("without IntersectionObserver nothing is armed and the workflow still works", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: removing a global for the test
+    delete (window as any).IntersectionObserver;
+  });
+  await page.goto("/");
+  await ready(page);
+  await expect(page.locator(".reveal-armed")).toHaveCount(0);
+  await page.getByTestId("workflow-next").click();
+  expect(await stageOf(page)).toBe(0);
+});
+
+test("playback: play advances, pause holds, reset returns, a finished run never replays", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-play").click();
+  expect(await stageOf(page)).toBe(0);
+  await page.clock.runFor(2400);
+  expect(await stageOf(page)).toBe(1);
+  await expect(page.getByTestId("workflow-status")).toContainText("State 2 of 5: Discovery");
+  await page.getByTestId("workflow-play").click(); // pause
+  await page.clock.runFor(20_000);
+  expect(await stageOf(page)).toBe(1);
+  expect(await playing(page)).toBe(false);
+  await page.getByTestId("workflow-next").click();
+  expect(await stageOf(page)).toBe(2);
+  await expect(workflow(page)).toContainText("remote_not_ancestor");
+  await page.getByTestId("workflow-reset").click();
+  await page.clock.runFor(20_000);
+  expect(await stageOf(page)).toBe(-1);
+  await page.getByTestId("workflow-play").click();
+  await page.clock.runFor(4 * 2400);
+  expect(await stageOf(page)).toBe(4);
+  expect(await playing(page)).toBe(false);
+  await page.clock.runFor(60_000);
+  expect(await stageOf(page)).toBe(4);
+  await expect(workflow(page)).toContainText("verified");
+});
+
+test("playback stops when the scene leaves the viewport or the page is hidden", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-play").click();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => playing(page)).toBe(false);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByTestId("workflow-play").click();
+  expect(await playing(page)).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(await playing(page)).toBe(false);
+  const held = await stageOf(page);
+  await page.clock.runFor(20_000);
+  expect(await stageOf(page)).toBe(held);
+});
+
+test("leaving the page clears playback timers", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the main navigation is in the menu on small screens; covered on desktop");
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-play").click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Benchmarks" })
+    .click();
+  await expect(page).toHaveURL(/\/benchmarks$/);
+  await page.clock.runFor(20_000); // a leaked timer would throw on the unmounted scene
+  await expect(page.locator("h1")).toHaveText("Measure what changes.");
+});
+
+test("reduced motion at startup settles instead of playing", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await ready(page);
+  await expect(page.locator(".reveal-armed")).toHaveCount(0);
+  await page.getByTestId("workflow-play").click();
+  expect(await stageOf(page)).toBe(4);
+  expect(await playing(page)).toBe(false);
+  await page.getByTestId("workflow-next").click(); // explicit steps still work
+  expect(await stageOf(page)).toBe(0);
+});
+
+test("reduced motion switched on while playing stops and settles", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-play").click();
+  expect(await playing(page)).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => playing(page)).toBe(false);
+  expect(await stageOf(page)).toBe(4);
+});
+
+test("the workflow is operable by keyboard alone", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-next").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  expect(await stageOf(page)).toBe(1);
+  await expect(page.getByTestId("workflow-next")).toBeFocused();
+});
+
+test.describe("artifact verification failure paths", () => {
+  test("a digest failure is shown and a retry succeeds", async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = crypto.subtle.digest.bind(crypto.subtle);
+      let calls = 0;
+      // biome-ignore lint/suspicious/noExplicitAny: test double
+      (crypto.subtle as any).digest = (...args: Parameters<typeof real>) =>
+        ++calls === 1 ? Promise.reject(new Error("simulated failure")) : real(...args);
+    });
+    await page.goto("/showcase");
+    await ready(page);
+    const a = page.getByTestId("artifact-lifecycle");
+    await a.getByTestId("artifact-verify").click();
+    await expect(
+      a.getByTestId("artifact-result").filter({ hasText: "could not be computed" }),
+    ).toBeVisible();
+    await expect(a.getByTestId("artifact-verify")).toHaveText(/Retry/);
+    await expect(a.getByTestId("artifact-verify")).toBeEnabled();
+    await a.getByTestId("artifact-verify").click();
+    await expect(
+      a.getByTestId("artifact-result").filter({ hasText: "Verified: size" }),
+    ).toBeVisible();
+    await expect(a.getByTestId("artifact-result")).toHaveCount(1);
+  });
+
+  test("an unsupported WebCrypto is reported, not hidden", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window.crypto, "subtle", { value: undefined, configurable: true });
+    });
+    await page.goto("/showcase");
+    await ready(page);
+    const a = page.getByTestId("artifact-lifecycle");
+    await a.getByTestId("artifact-verify").click();
+    await expect(a.getByTestId("artifact-result")).toContainText("cannot compute SHA-256");
+  });
+
+  test("a result for bytes that changed while hashing is discarded", async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = crypto.subtle.digest.bind(crypto.subtle);
+      // biome-ignore lint/suspicious/noExplicitAny: test double
+      (crypto.subtle as any).digest = (...args: Parameters<typeof real>) =>
+        new Promise((r) => setTimeout(() => r(real(...args)), 800));
+    });
+    await page.goto("/showcase");
+    await ready(page);
+    const a = page.getByTestId("artifact-lifecycle");
+    await a.getByTestId("artifact-verify").click();
+    await a.getByRole("button", { name: "Tamper one byte" }).click();
+    await page.waitForTimeout(1200);
+    await expect(a.getByTestId("artifact-result")).toHaveCount(0);
+    await expect(a.getByTestId("artifact-verify")).toBeEnabled();
+  });
+});
+
+test("copy failure is reported", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+      configurable: true,
+    });
+  });
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("copy-button").click();
+  await expect(page.getByTestId("copy-button")).toContainText("Copy failed");
+});
+
+test("the homepage does not shift while it loads", async ({ page }) => {
+  await page.addInitScript(() => {
+    const probe = window as unknown as { __cls: number };
+    probe.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[])
+        if (!e.hadRecentInput) probe.__cls += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/");
+  await ready(page);
+  expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(
+    0.02,
+  );
+});
+
+test("small screens get a documentation menu", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "the sidebar is visible on large screens");
+  await page.goto("/docs/getting-started/overview");
+  await page.waitForLoadState("networkidle");
+  const menu = page.getByTestId("docs-menu");
+  await menu.getByRole("button", { name: "Documentation menu" }).click();
+  await menu.getByRole("link", { name: "Quickstart" }).first().click();
+  await expect(page).toHaveURL(/quickstart-cli$/);
+});

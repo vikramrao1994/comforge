@@ -27,14 +27,18 @@ const tone: Record<string, { cls: string; label: string; icon: string }> = {
     <div v-if="scenario" class="min-w-0 space-y-4">
       <div class="rounded-lg border border-default p-5" aria-live="polite">
         <p class="text-xs uppercase tracking-wide text-muted">Policy decision</p>
-        <p class="mt-2 flex items-center gap-2 text-2xl font-bold">
-          <UIcon :name="tone[scenario.decision]?.icon ?? 'i-lucide-circle'" :class="tone[scenario.decision]?.cls" aria-hidden="true" />
-          <span data-testid="policy-decision">{{ tone[scenario.decision]?.label ?? scenario.decision }}</span>
-        </p>
-        <ul v-if="scenario.reasons.length" class="mt-3 space-y-1 text-sm">
-          <li v-for="r in scenario.reasons" :key="r.code"><code class="font-mono text-xs">{{ r.code }}</code> — {{ r.message }}</li>
-        </ul>
-        <p v-else class="mt-3 text-sm text-muted">Every rule of this decision is satisfied by the evidence. An allow answers only this decision: it is not an authorization to merge, release or deploy.</p>
+        <Transition name="state" mode="out-in">
+          <div :key="scenario.id">
+            <p class="mt-2 flex items-center gap-2 text-2xl font-bold">
+              <UIcon :name="tone[scenario.decision]?.icon ?? 'i-lucide-circle'" :class="tone[scenario.decision]?.cls" aria-hidden="true" />
+              <span data-testid="policy-decision">{{ tone[scenario.decision]?.label ?? scenario.decision }}</span>
+            </p>
+            <ul v-if="scenario.reasons.length" class="mt-3 space-y-1 text-sm">
+              <li v-for="r in scenario.reasons" :key="r.code"><code class="font-mono text-xs">{{ r.code }}</code> — {{ r.message }}</li>
+            </ul>
+            <p v-else class="mt-3 text-sm text-muted">Every rule of this decision is satisfied by the evidence. An allow answers only this decision: it is not an authorization to merge, release or deploy.</p>
+          </div>
+        </Transition>
       </div>
       <div>
         <p class="mb-1 text-xs text-muted">Evidence passed to <code class="font-mono">evaluateLifecycleAction</code></p>

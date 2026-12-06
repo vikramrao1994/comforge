@@ -75,19 +75,14 @@ test("artifact lifecycle verifies the fixture and detects tampering", async ({ p
   await page.goto("/showcase");
   const a = page.getByTestId("artifact-lifecycle");
   await a.getByTestId("artifact-verify").click();
-  await expect(a.getByTestId("artifact-result")).toContainText("Verified");
+  await expect(
+    a.getByTestId("artifact-result").filter({ hasText: "Verified: size" }),
+  ).toBeVisible();
   await a.getByRole("button", { name: "Tamper one byte" }).click();
   await a.getByTestId("artifact-verify").click();
-  await expect(a.getByTestId("artifact-result")).toContainText("Integrity failure");
-});
-
-test("workflow simulator is keyboard operable", async ({ page }) => {
-  await page.goto("/showcase");
-  const tab = page.getByRole("tab", { name: /01/ });
-  await tab.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: /02/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("workflow-simulator")).toContainText("artifacts pull");
+  await expect(
+    a.getByTestId("artifact-result").filter({ hasText: "Integrity failure" }),
+  ).toBeVisible();
 });
 
 test("comparison cells link to primary sources", async ({ page }) => {
