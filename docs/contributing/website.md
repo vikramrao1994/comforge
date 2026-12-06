@@ -38,6 +38,20 @@ bun run test:e2e       # Playwright: routes, search, demos, motion lifecycle, no
 
 The same steps run in `.github/workflows/website.yml` on any change to the site or its sources.
 
+## Manual accessibility and device checklist
+
+Automated checks (axe in both themes, keyboard, reduced motion, accessibility-tree capture) run in
+CI; these do not, and a release note must say which were done, by whom, with which versions.
+
+- **VoiceOver (macOS Safari) and NVDA (Windows Firefox):** read the homepage top to bottom; the
+  workflow announces "State n of 5: …" when it changes and nothing while idle; every control has
+  a name and the active agent, capability and destination are announced as current; the search
+  dialog traps focus and returns it on close; docs headings form an outline.
+- **Real phones (iOS Safari, Android Chrome):** no horizontal scroll; the docs menu opens and
+  closes by touch; controls are at least 44 px; the workflow's Next and Reset work by touch; the
+  system reduce-motion setting stops the workflow's flow cue and section entrances.
+- **Zoom 200% and 400% (desktop):** content reflows, nothing overlaps or is cut off.
+
 ## Update a comparison
 
 Change `apps/website/data/compare.json`. Every record needs a primary source you read (official

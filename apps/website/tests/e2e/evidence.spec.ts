@@ -50,3 +50,28 @@ test("interaction states: policy deny, artifact failure, benchmark metric change
     .getByTestId("benchmark-explorer")
     .screenshot({ path: `${DIR}/motion/benchmark-metric-elapsed.png` });
 });
+
+test("motion recording and accessibility tree of the workflow", async ({ browser }) => {
+  mkdirSync(`${DIR}/motion`, { recursive: true });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    colorScheme: "dark",
+    recordVideo: { dir: `${DIR}/motion`, size: { width: 1280, height: 800 } },
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const wf = page.getByTestId("flagship-workflow");
+  const trees: string[] = [`# ready\n${await wf.ariaSnapshot()}`];
+  await page.getByTestId("workflow-play").click();
+  for (let i = 0; i < 5; i++) {
+    await expect(wf).toHaveAttribute("data-stage", String(i), { timeout: 4000 });
+    await page.waitForTimeout(400);
+    trees.push(`# stage ${i + 1}\n${await wf.ariaSnapshot()}`);
+    if (i < 4) await expect(wf).toHaveAttribute("data-stage", String(i + 1), { timeout: 4000 });
+  }
+  await page.waitForTimeout(800);
+  await context.close(); // finalizes the video file
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(`${DIR}/motion/workflow-accessibility-tree.yaml`, `${trees.join("\n\n")}\n`);
+});

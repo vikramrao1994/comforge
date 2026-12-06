@@ -16,7 +16,7 @@ test.describe("progressive enhancement", () => {
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.getByTestId("workflow-status")).toContainText("Ready: five stages");
     for (const name of ["Context retrieval", "Governance", "Artifacts", "Durable ledger"])
-      await expect(workflow(page).getByText(name)).toBeVisible();
+      await expect(workflow(page).getByText(name, { exact: true })).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Context, governance and evidence." }),
     ).toBeVisible();
@@ -277,4 +277,52 @@ test("the workflow controls stay put across every stage", async ({ page }) => {
     await page.waitForTimeout(300);
   }
   expect([...tops]).toHaveLength(1);
+});
+
+test("resume continues the paused stage with a full dwell; it never skips a stage", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-play").click(); // start: stage 0
+  expect(await stageOf(page)).toBe(0);
+  await page.clock.runFor(1000);
+  await page.getByTestId("workflow-play").click(); // pause mid-dwell
+  await page.clock.runFor(10_000);
+  expect(await stageOf(page)).toBe(0);
+  await expect(page.getByTestId("workflow-play")).toHaveText(/Resume/);
+  await page.getByTestId("workflow-play").click(); // resume: still stage 0
+  expect(await stageOf(page)).toBe(0);
+  await page.clock.runFor(2000); // a full dwell (2400 ms) from the resume, not the remainder
+  expect(await stageOf(page)).toBe(0);
+  await page.clock.runFor(400);
+  expect(await stageOf(page)).toBe(1);
+  await page.getByTestId("workflow-next").click(); // Next stops playback and advances once
+  expect(await stageOf(page)).toBe(2);
+  expect(await playing(page)).toBe(false);
+  await page.getByTestId("workflow-play").click(); // resume from a stepped stage
+  expect(await stageOf(page)).toBe(2);
+  await page.clock.runFor(2 * 2400);
+  expect(await stageOf(page)).toBe(4);
+  expect(await playing(page)).toBe(false);
+  await expect(page.getByTestId("workflow-play")).toHaveText(/Run again/);
+  await page.getByTestId("workflow-play").click(); // replay starts from the first stage
+  expect(await stageOf(page)).toBe(0);
+});
+
+test("assistive technology is told which agent, capability and destination are active", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await ready(page);
+  await page.getByTestId("workflow-next").click();
+  await page.getByTestId("workflow-next").click(); // Discovery
+  const current = (await workflow(page).locator('[aria-current="true"]').allTextContents()).map(
+    (t) => t.trim(),
+  );
+  expect(current).toHaveLength(3);
+  expect(current[0]).toBe("Claude Code");
+  expect(current[1]).toContain("Context retrieval");
+  expect(current[2]).toBe("Knowledge");
 });
