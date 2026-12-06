@@ -1,0 +1,117 @@
+# The developer website
+
+`apps/website` is the Comforge developer website: a static Nuxt site generated from this
+repository's docs, evidence and release records ([decision 0007](../decisions/0007-website.md)).
+It has its own lockfile, sits outside the package workspace and is never published to npm.
+
+## Work on it
+
+```sh
+cd apps/website
+bun install --frozen-lockfile
+bun run dev            # sync the content, then a dev server on http://localhost:3000
+```
+
+Before changing a page or component, read [the frontend rules](website-frontend.md) and its
+reuse inventory. Edit the docs in `docs/`, not in the site: the site re-reads them on every build. Pages, layouts
+and interactive components live in `apps/website/app/`; the content adapter in
+`apps/website/scripts/sync.ts`.
+
+| File | What it holds |
+|---|---|
+| `apps/website/data/claims.json` | every number the site states outside the docs, with its source and derivation |
+| `apps/website/data/compare.json` | the comparison register: one sourced, dated record per tool and capability |
+| `apps/website/data/case-study.json` | the self-hosting case study, each step with its source |
+| `apps/website/lib/sources.ts` | every repository path the site is generated from (the CI path filter) |
+
+## Check it
+
+```sh
+bun run sync:check     # claims equal their sources; the comparison register validates
+bun run check:design   # motion tokens, reduced-motion pairs, timers, orphan global rules
+bun run test           # unit tests (Vitest)
+bun run generate       # static build into .output/public
+bun run typecheck
+bun run check:output   # secrets, internal links, bundle budgets
+bun run test:e2e       # Playwright: routes, search, demos, motion lifecycle, no-JS, axe (light and dark)
+```
+
+The same steps run in `.github/workflows/website.yml` on any change to the site or its sources.
+
+## Manual accessibility and device checklist
+
+Automated checks (axe in both themes, keyboard, reduced motion, accessibility-tree capture) run in
+CI; these do not, and a release note must say which were done, by whom, with which versions.
+
+- **VoiceOver (macOS Safari) and NVDA (Windows Firefox):** read the homepage top to bottom; the
+  workflow announces "State n of 5: …" when it changes and nothing while idle; every control has
+  a name and the active agent, capability and destination are announced as current; the search
+  dialog traps focus and returns it on close; docs headings form an outline.
+- **Real phones (iOS Safari, Android Chrome):** no horizontal scroll; the docs menu opens and
+  closes by touch; controls are at least 44 px; the workflow's Next and Reset work by touch; the
+  system reduce-motion setting stops the workflow's flow cue and section entrances.
+- **Zoom 200% and 400% (desktop):** content reflows, nothing overlaps or is cut off.
+
+## Update a comparison
+
+Change `apps/website/data/compare.json`. Every record needs a primary source you read (official
+docs or repository), its version or access date, and a status from: native, integration, not
+documented, not applicable. "Not documented" means no documentation was found, never that the
+feature is missing. Update `accessed` when you re-check a tool.
+
+## Preview and hosting
+
+The build is plain static files in `apps/website/.output/public`; any static host serves it.
+
+```sh
+SITE_URL=https://<host> bun run generate   # canonical URLs and sitemap use SITE_URL
+bun scripts/serve.ts 4173                  # local preview of the static output
+```
+
+Hosting is Cloudflare Workers (static assets only). `wrangler.jsonc` at the repository root
+names the Worker `comforge`, runs a custom build (`bun install --frozen-lockfile && bun run
+generate` in `apps/website`, entered from the Git root), serves `apps/website/.output/public` with clean URLs and the
+generated 404 page, and has no script, bindings or secrets. Wrangler is pinned in the root
+lockfile, so Cloudflare's default `npx wrangler …` runs that version; `.node-version` selects
+Node 24. `apps/website/public/_headers` sets the response headers (a strict
+Content-Security-Policy, no framing, immutable caching of hashed build files); the local preview
+server applies the same file, so the browser tests run under the deployed policy. Check the
+configuration without an account: `bun run hosting:check` in `apps/website` (a Wrangler dry run
+from the repository root, including the build; CI runs it too).
+
+The owner connects the repository in the Cloudflare dashboard (Workers & Pages → `comforge` →
+Settings → Build). The defaults are what this configuration expects:
+
+| Setting | Value |
+|---|---|
+| Root directory | empty or `apps/website`: both work (Wrangler finds `wrangler.jsonc` from either, and the build changes into `apps/website` from the Git root) |
+| Build command | empty (the custom build in `wrangler.jsonc` runs it; a build command that also generates the site is harmless) |
+| Deploy command (production branch `main`) | the default, `npx wrangler deploy` |
+| Non-production branch deploy command | the default, `npx wrangler preview` (needs the `previews` block, which is present) |
+| Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |
+| Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
+| Build variables | `SITE_URL` = the production origin (canonical URLs and the sitemap; `http://localhost:3000` without it); optionally `WRANGLER_SEND_METRICS` = `false` |
+
+To check a deployed preview with the same browser suite (routes, no third-party requests, search,
+demos, motion, accessibility, response headers): `LIVE_URL=<preview URL> bun run test:e2e:live`
+in `apps/website`.
+
+The build clones the whole repository: the site is generated from `docs/`, `evidence/` and the
+release records at the repository root. No workflow in this repository deploys, and merging to
+`main` is what makes Cloudflare deploy production. Analytics are not included; Plausible (or
+Cloudflare Web Analytics) needs a privacy and consent review first.
+
+## Rollback
+
+The site has no state. To roll back, open the Worker's Deployments in the Cloudflare dashboard and
+roll back to an earlier version (`wrangler rollback` does the same from a shell with the owner's
+credentials), or build the static output from the earlier commit and deploy that. Nothing in this repository deploys, so a
+broken build never reaches a host by itself.
+
+## Open decisions
+
+- **Focus colour.** The source design system's exact focus colour was not available; the site's
+  focus ring uses the primary action colour, which meets 3:1 against every surface in both themes.
+- **Domain.** No domain is bought; the Worker serves on its `workers.dev` address until the
+  owner adds a custom domain in Cloudflare.
+- **Analytics.** None. Any analytics needs an explicit privacy decision.

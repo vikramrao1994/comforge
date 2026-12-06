@@ -1,0 +1,58 @@
+[
+  {
+    "id": "packages-count",
+    "text": "npm packages in the @comforge scope",
+    "source": "packages",
+    "derive": "packages.count",
+    "value": "8"
+  },
+  {
+    "id": "guided-tokens",
+    "text": "input-equivalent tokens, guided vs vanilla (exploratory, one repetition per cell)",
+    "source": "evidence/benchmarks/guided-integration-001/results.json",
+    "derive": "guided.tokens.C",
+    "value": "-35.5%"
+  },
+  {
+    "id": "guided-cost",
+    "text": "hypothetical cache-neutral cost, guided vs vanilla",
+    "source": "evidence/benchmarks/guided-integration-001/results.json",
+    "derive": "guided.cost.C",
+    "value": "-34.4%"
+  },
+  {
+    "id": "guided-wall",
+    "text": "harness wall clock, guided vs vanilla",
+    "source": "evidence/benchmarks/guided-integration-001/results.json",
+    "derive": "guided.wall.C",
+    "value": "-27.6%"
+  },
+  {
+    "id": "guided-quality-vanilla",
+    "text": "mean blind quality, vanilla",
+    "source": "evidence/benchmarks/guided-integration-001/results.json",
+    "derive": "guided.quality.A",
+    "value": "3.83"
+  },
+  {
+    "id": "guided-quality-guided",
+    "text": "mean blind quality, guided",
+    "source": "evidence/benchmarks/guided-integration-001/results.json",
+    "derive": "guided.quality.C",
+    "value": "4.25"
+  },
+  {
+    "id": "guided-sessions",
+    "text": "accepted Claude Code sessions in the campaign",
+    "source": "evidence/benchmarks/guided-integration-001/results.json",
+    "derive": "guided.sessions",
+    "value": "18"
+  },
+  {
+    "id": "recipes",
+    "text": "executable recipes run against the published harness in CI",
+    "source": "docs/recipes",
+    "derive": "docs.recipes",
+    "value": "20"
+  }
+]

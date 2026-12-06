@@ -12,8 +12,9 @@ repository and checked in CI, so none of them can drift from its source.
 | Wordmark | lowercase `comforge`, geometric monoline strokes drawn as paths | renders identically with no font installed (on GitHub, npm and in the social card) |
 | Headline | *Give your coding agents more than a codebase.* | the outcome a developer gets: the agents they already use also get the history, rules and shared files around the code |
 | Category | *An open-source engineering harness for the agents you already use* | says what kind of thing it is, and that it is not itself an agent |
-| Palette | ink `#0f1720` / `#e6edf3`, muted `#4b5563` / `#9aa4b2`, accent `#0b7285` / `#3bc9db` (light / dark) | one accent only; every text pairing has a contrast ratio of at least 4.5:1 |
-| Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving |
+| Palette | restrained slate: ink `#0f172a` / `#f8fafc`, muted `#475569` / `#94a3b8`, accent `#1f2937` / `#e2e8f0`, canvas `#ffffff` / `#0f172a` (light / dark), one source for every generated asset and the website (`PALETTE` in `tooling/brand/brand.ts`, mirrored by `apps/website/app/assets/css/main.css`) | aligned with the owner's design system; monochrome so that colour is left for meaning; every text pairing has a contrast ratio of at least 4.5:1 |
+| Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving (kept on purpose) |
+| People in diagrams | warm amber-tinted boxes | marks owner and human actions, distinct from software (kept on purpose) |
 
 ## Assets and their sources
 

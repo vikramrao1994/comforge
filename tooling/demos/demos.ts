@@ -557,7 +557,7 @@ export const DEMOS: Demo[] = [
         run: [
           configure().replace(/\ncomforge doctor --json\s*$/, ""),
           // The project's own exact pin, installed: the only evaluator the hook may run.
-          `printf '%s\\n' '{ "name": "widgets", "private": true, "devDependencies": { "@comforge/cli": "0.17.0" } }' > package.json`,
+          `printf '%s\\n' '{ "name": "widgets", "private": true, "devDependencies": { "@comforge/cli": "0.18.0" } }' > package.json`,
           'ln -s "$WORK/node_modules" node_modules',
           "printf 'node_modules\\n' >> .gitignore",
           `push_event='{"hook_event_name":"PreToolUse","cwd":".","tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}'`,
@@ -606,7 +606,7 @@ export const DEMOS: Demo[] = [
     ],
     notes: `## What it shows
 
-- The hook runs the project's own exactly pinned \`@comforge/cli\` (here 0.17.0), never \`npx\`
+- The hook runs the project's own exactly pinned \`@comforge/cli\` (here 0.18.0), never \`npx\`
   or a download. The entry it writes is the only one \`uninstall\` removes.
 - Observe mode is the safe first step: the push above is logged as \`would-deny\` (rule, tool
   and a hash of the call, never its text) and still runs.
@@ -766,8 +766,8 @@ export function renderSvg(demo: Demo, t: Transcript): string {
     .filter(Boolean)
     .join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="t d"><title id="t">${esc(demo.title)} — Comforge terminal demo</title><desc id="d">${esc(demo.intro)} Text transcript: docs/demos/${demo.name}.md</desc>
-<rect width="${width}" height="${height}" rx="10" fill="${s.canvas}" stroke="#30363d"/>
-<circle cx="20" cy="16" r="5" fill="#484f58"/><circle cx="36" cy="16" r="5" fill="#484f58"/><circle cx="52" cy="16" r="5" fill="#484f58"/>
+<rect width="${width}" height="${height}" rx="10" fill="${s.canvas}" stroke="${s.border}"/>
+<circle cx="20" cy="16" r="5" fill="${s.neutral}"/><circle cx="36" cy="16" r="5" fill="${s.neutral}"/><circle cx="52" cy="16" r="5" fill="${s.neutral}"/>
 <text x="${width / 2}" y="20" fill="${s.muted}" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">${esc(demo.title)} · synthetic GitHub</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
 ${text}

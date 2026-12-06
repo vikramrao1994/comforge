@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="475" viewBox="0 0 760 475" role="img" aria-labelledby="t s"><title id="t">Guided agent on one real repository: six tasks, one repetition</title><desc id="s">Sum over six tasks as an index of vanilla = 100, absolute value first. Lower is less. Input-equivalent tokens (input + cache writes + cache reads): vanilla Claude Code 11.56M (100.0), passive (MCP only) 10.56M (91.3), guided (MCP, skills, guidance) 7.46M (64.5); Cache-neutral cost at list rates (hypothetical, not billed): vanilla Claude Code $24.22 (100.0), passive (MCP only) $22.14 (91.4), guided (MCP, skills, guidance) $15.88 (65.6); Elapsed time: vanilla Claude Code 17.63 min (100.0), passive (MCP only) 15.67 min (88.9), guided (MCP, skills, guidance) 12.75 min (72.4).</desc>
 <style>
-.bg{fill:#ffffff;stroke:#d0d7de}.title{fill:#0f1720;font:600 16px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.sub,.note{fill:#4b5563;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
-.group{fill:#0f1720;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.label{fill:#0f1720;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.value{fill:#0f1720;font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
-.baseline{fill:#8c959f}.comforge{fill:#0b7285}.larger{fill:#b45309}
-@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.title,.group,.label,.value{fill:#e6edf3}.sub,.note{fill:#9aa4b2}.baseline{fill:#6e7681}.comforge{fill:#3bc9db}.larger{fill:#f59e0b}}
+.bg{fill:#ffffff;stroke:#e2e8f0}.title{fill:#0f172a;font:600 16px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.sub,.note{fill:#475569;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.group{fill:#0f172a;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.label{fill:#0f172a;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.value{fill:#0f172a;font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.baseline{fill:#94a3b8}.comforge{fill:#1f2937}.larger{fill:#b45309}
+@media (prefers-color-scheme: dark){.bg{fill:#0f172a;stroke:#334155}.title,.group,.label,.value{fill:#f8fafc}.sub,.note{fill:#94a3b8}.baseline{fill:#64748b}.comforge{fill:#e2e8f0}.larger{fill:#f59e0b}}
 </style>
 <rect class="bg" x="0.5" y="0.5" width="759" height="474" rx="8"/>
 <text x="24" y="30" class="title">Guided agent on one real repository: six tasks, one repetition</text>

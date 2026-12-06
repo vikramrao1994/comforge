@@ -1,0 +1,37 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const ROUTES = [
+  "/",
+  "/docs",
+  "/docs/getting-started/quickstart-cli",
+  "/integrations",
+  "/benchmarks",
+  "/security",
+  "/showcase",
+  "/architecture",
+  "/compare",
+  "/compare/github-mcp-server",
+  "/changelog",
+];
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const route of ROUTES) {
+    test(`${route} has no WCAG 2.2 A/AA violations (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto(route);
+      await page.waitForLoadState("networkidle");
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      const summary = results.violations.map(
+        (v) =>
+          `${v.id} (${v.impact}): ${v.nodes.length} × ${v.nodes
+            .slice(0, 3)
+            .map((n) => n.target.join(" "))
+            .join(" | ")}`,
+      );
+      expect(summary).toEqual([]);
+    });
+  }
+}

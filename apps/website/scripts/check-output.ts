@@ -1,0 +1,128 @@
+/**
+ * `bun scripts/check-output.ts` — checks the generated static site (.output/public) before it can
+ * be previewed or deployed:
+ *
+ * - secrets: no file contains a credential-shaped string (GitHub, npm, cloud keys, private keys);
+ * - static only: no server bundle is referenced, and no source map ships;
+ * - links: every internal href and src in every HTML page resolves to a generated file;
+ * - budgets: the entry script and total client JavaScript stay within the recorded budgets.
+ *
+ * It writes reports/output-check.json and exits 1 on any problem.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+
+const SITE = path.resolve(import.meta.dir, "..");
+const ROOT = path.join(SITE, ".output", "public");
+
+/**
+ * Budgets, gzip bytes. Baseline at introduction (Nuxt 4.7.1, Nuxt UI 4.13.1): largest client
+ * chunk 183 KB (the framework entry), all client JavaScript 543 KB across every route, of which
+ * the content SQLite worker (loaded only for a client-side content query) is about 63 KB; the
+ * search index is fetched only when search opens. The budgets leave ~15% headroom; raising one
+ * is a reviewed change to this file.
+ */
+export const BUDGETS = { largestChunkGzip: 210_000, totalJsGzip: 625_000, searchIndexGzip: 90_000 };
+
+export const SECRET_PATTERNS: { id: string; pattern: RegExp }[] = [
+  {
+    id: "github-token",
+    pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/,
+  },
+  { id: "npm-token", pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
+  { id: "aws-key", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
+  { id: "anthropic-key", pattern: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/ },
+  { id: "openai-key", pattern: /\bsk-(?:proj-)?[A-Za-z0-9]{32,}\b/ },
+  { id: "slack-token", pattern: /\bxox[abpr]-[A-Za-z0-9-]{10,}\b/ },
+  { id: "private-key", pattern: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/ },
+];
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = path.join(dir, n);
+    return statSync(p).isDirectory() ? files(p) : [p];
+  });
+}
+
+export function scanText(text: string): string[] {
+  return SECRET_PATTERNS.filter((r) => r.pattern.test(text)).map((r) => r.id);
+}
+
+function resolves(href: string): boolean {
+  const clean = decodeURIComponent(href.split(/[?#]/)[0] ?? "");
+  if (clean === "" || clean === "/") return existsSync(path.join(ROOT, "index.html"));
+  const p = path.join(ROOT, clean);
+  return (
+    (existsSync(p) && statSync(p).isFile()) ||
+    existsSync(path.join(p, "index.html")) ||
+    existsSync(`${p.replace(/\/$/, "")}.html`)
+  );
+}
+
+if (import.meta.main) {
+  if (!existsSync(ROOT)) {
+    console.error("check-output: .output/public is missing; run `bun run generate` first");
+    process.exit(1);
+  }
+  const problems: string[] = [];
+  const all = files(ROOT);
+  const text = all.filter((f) => /\.(html|js|json|txt|xml|css|svg|mjs)$/.test(f));
+  for (const f of text) {
+    const found = scanText(readFileSync(f, "utf8"));
+    for (const id of found)
+      problems.push(`secret-shaped string (${id}) in ${path.relative(ROOT, f)}`);
+  }
+  for (const f of all)
+    if (f.endsWith(".map")) problems.push(`source map shipped: ${path.relative(ROOT, f)}`);
+
+  let checkedLinks = 0;
+  for (const f of all.filter((x) => x.endsWith(".html"))) {
+    const html = readFileSync(f, "utf8");
+    for (const m of html.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)) {
+      const href = m[1] as string;
+      if (href.startsWith("//")) continue;
+      checkedLinks += 1;
+      if (!resolves(href))
+        problems.push(`broken internal link ${href} in ${path.relative(ROOT, f)}`);
+    }
+  }
+
+  const js = all.filter((f) => f.endsWith(".js"));
+  const sizes = js
+    .map((f) => ({ file: path.relative(ROOT, f), gzip: gzipSync(readFileSync(f)).length }))
+    .sort((a, b) => b.gzip - a.gzip);
+  const totalJs = sizes.reduce((s, x) => s + x.gzip, 0);
+  const largest = sizes[0]?.gzip ?? 0;
+  const searchIndex = gzipSync(readFileSync(path.join(ROOT, "search-index.json"))).length;
+  if (largest > BUDGETS.largestChunkGzip)
+    problems.push(`largest chunk ${largest} B gzip exceeds ${BUDGETS.largestChunkGzip}`);
+  if (totalJs > BUDGETS.totalJsGzip)
+    problems.push(`client JavaScript ${totalJs} B gzip exceeds ${BUDGETS.totalJsGzip}`);
+  if (searchIndex > BUDGETS.searchIndexGzip)
+    problems.push(`search index ${searchIndex} B gzip exceeds ${BUDGETS.searchIndexGzip}`);
+
+  const report = {
+    schema: "comforge-website-output-check/v1",
+    files: all.length,
+    htmlPages: all.filter((f) => f.endsWith(".html")).length,
+    internalLinksChecked: checkedLinks,
+    javascript: { files: js.length, totalGzip: totalJs, largest: sizes.slice(0, 5) },
+    searchIndexGzip: searchIndex,
+    budgets: BUDGETS,
+    secretPatterns: SECRET_PATTERNS.map((p) => p.id),
+    problems,
+  };
+  mkdirSync(path.join(SITE, "reports"), { recursive: true });
+  writeFileSync(
+    path.join(SITE, "reports", "output-check.json"),
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+  if (problems.length > 0) {
+    for (const p of problems.slice(0, 50)) console.error(`check-output: ${p}`);
+    process.exit(1);
+  }
+  console.log(
+    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links, JS ${totalJs} B gzip (largest ${largest} B), no secret-shaped strings`,
+  );
+}

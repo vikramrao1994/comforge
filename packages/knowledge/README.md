@@ -11,8 +11,8 @@
 
 Search over the Markdown a repository commits: decision records, reports, design notes, agent instructions. An agent finds why something was decided, and the exact section to cite, before it changes code. The index is derived from Git and can be deleted and rebuilt at any time. It needs no provider and no network: ranking is lexical, or hybrid when your program injects an embedder.
 
-[![npm](https://img.shields.io/npm/v/@comforge/knowledge?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/knowledge)
-[![License](https://img.shields.io/npm/l/@comforge/knowledge?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/knowledge?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/knowledge)
+[![License](https://img.shields.io/npm/l/@comforge/knowledge?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Optional: with it installed next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), `comforge knowledge` and the MCP knowledge tools search committed decisions and reports. It is not a code index: for what the code does now, use your own search and the current source. [Recipe: knowledge retrieval](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/12-knowledge-retrieval.md) · [concept](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/engineering-knowledge.md)
 
