@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/artifacts",
+  "bump": "none",
+  "summary": "operationId keeps its documented summary; the migration key is described after it.",
+  "breaking": null,
+  "covers": ["e23a74bc351c550a25165502d02b2708aaf3204f"]
+}
