@@ -12,3 +12,4 @@ reports/
 *.tsbuildinfo
 dist
 .wrangler/
+public/robots.txt

@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="https://comforge.dev">Website</a> ·
   <a href="docs/getting-started/quickstart-cli.md">Quickstart</a> ·
   <a href="docs/getting-started/try-it.md">Try it and tell us</a> ·
   <a href="docs/README.md">Documentation</a> ·

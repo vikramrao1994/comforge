@@ -1,6 +1,8 @@
 // The Comforge developer website: static-first (every route prerendered), public content only,
 // no server endpoints, no credentials. Content comes from .generated/ (bun scripts/sync.ts).
-const siteUrl = (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+import { siteUrl as resolveSiteUrl } from "./lib/site";
+
+const siteUrl = resolveSiteUrl();
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-01",
