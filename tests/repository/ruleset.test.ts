@@ -42,5 +42,10 @@ test("every required check is a job CI actually runs", () => {
         ["22", "24", "26"].map((node) => matrix.replace(expression("matrix.os"), os).replace(expression("matrix.node"), node)),
       ),
     );
-  expect(checks.sort()).toEqual(expanded.sort());
+  // Jobs that are deliberately not required: the classifier is guarded by the gate, which is
+  // required, and the website job is skipped as a job when no website source changed.
+  const notRequired = ["Impact routing", "Website · build, test, accessibility"];
+  expect(checks.sort()).toEqual(expanded.filter((n) => !notRequired.includes(n)).sort());
+  for (const name of notRequired) expect(expanded).toContain(name);
+  expect(checks).toContain("CI gate");
 });

@@ -1,8 +1,9 @@
 /**
  * Every repository path the website is generated from (scripts/sync.ts reads only these). The
- * website workflow's path filter must cover each one, so a change to any source rebuilds and
- * re-checks the site; tests/release/workflowPolicy.test.ts enforces that. Dependency-free so the
- * root test suite can import it without installing the website.
+ * CI impact classifier (tooling/ci/impact.ts) runs the website job for a change to any of them,
+ * and the Cloudflare build watch paths are this list (docs/contributing/ci.md); tests/ci enforces
+ * both. Dependency-free so the root tooling and tests can import it without installing the
+ * website.
  */
 export const WEBSITE_SOURCES = [
   "apps/website/**",
@@ -13,7 +14,7 @@ export const WEBSITE_SOURCES = [
   "packages/*/package.json",
   "packages/*/CHANGELOG.md",
   "tooling/benchmarks/guided.ts",
-  ".github/workflows/website.yml",
+  ".github/workflows/ci.yml",
   "wrangler.jsonc",
   ".node-version",
 ] as const;

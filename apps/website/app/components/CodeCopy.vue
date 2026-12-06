@@ -1,5 +1,10 @@
 <script setup lang="ts">
-const props = defineProps<{ tabs: { label: string; code: string }[]; source?: string }>();
+/**
+ * Commands with copy feedback. `compact` is the one-command form (the hero's install line): the
+ * first tab's code on one scrolling line, labelled by the tab, with the same copy behaviour.
+ */
+const props = defineProps<{ tabs: { label: string; code: string }[]; source?: string; compact?: boolean }>();
+const uid = useId();
 const current = ref(0);
 const copied = ref(false);
 const status = ref("");
@@ -33,23 +38,33 @@ function onKey(e: KeyboardEvent, i: number) {
   if (next < 0) return;
   e.preventDefault();
   current.value = next;
-  (document.getElementById(`codecopy-tab-${next}`) as HTMLElement | null)?.focus();
+  (document.getElementById(`${uid}-tab-${next}`) as HTMLElement | null)?.focus();
 }
 </script>
 
 <template>
-  <div class="code-surface overflow-hidden rounded-lg border border-default shadow-sm">
+  <div v-if="compact" class="code-surface flex items-center rounded-lg border border-default">
+    <pre tabindex="0" role="group" :aria-label="tabs[0]?.label" class="min-w-0 flex-1 overflow-x-auto py-2.5 pl-4 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--site-code-fg)"><span class="select-none text-(--site-code-muted)" aria-hidden="true">$ </span><code>{{ tabs[0]?.code }}</code></pre>
+    <!-- Icon only, so the command fits on one line; the name and the result are still announced. -->
+    <button type="button" class="mx-1.5 inline-flex size-8 flex-none items-center justify-center rounded text-(--site-code-muted) hover:bg-(--site-code-border) hover:text-white focus-visible:outline-2 focus-visible:outline-(--site-code-fg)" :aria-label="`Copy ${(tabs[0]?.label ?? 'command').toLowerCase()}`" data-testid="install-copy" @click="copy">
+      <Transition name="state" mode="out-in">
+        <UIcon :key="copied ? 'done' : status ? 'failed' : 'idle'" :name="copied ? 'i-lucide-check' : status ? 'i-lucide-x' : 'i-lucide-copy'" aria-hidden="true" />
+      </Transition>
+    </button>
+    <p class="sr-only" aria-live="polite">{{ status }}</p>
+  </div>
+  <div v-else class="code-surface overflow-hidden rounded-lg border border-default shadow-sm">
     <div class="flex items-center border-b border-(--site-code-border)">
       <div role="tablist" aria-label="Install paths" class="flex overflow-x-auto">
         <button
           v-for="(t, i) in tabs"
-          :id="`codecopy-tab-${i}`"
+          :id="`${uid}-tab-${i}`"
           :key="t.label"
           role="tab"
           type="button"
           :aria-selected="i === current"
           :tabindex="i === current ? 0 : -1"
-          aria-controls="codecopy-panel"
+          :aria-controls="`${uid}-panel`"
           class="whitespace-nowrap px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--site-code-fg)"
           :class="i === current ? 'border-b-2 border-(--site-code-fg) font-semibold text-white' : 'text-(--site-code-muted) hover:text-white'"
           @click="current = i"
@@ -65,7 +80,7 @@ function onKey(e: KeyboardEvent, i: number) {
         </Transition>
       </button>
     </div>
-    <pre id="codecopy-panel" role="tabpanel" :aria-labelledby="`codecopy-tab-${current}`" tabindex="0" class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"><code>{{ tabs[current]?.code }}</code></pre>
+    <pre :id="`${uid}-panel`" role="tabpanel" :aria-labelledby="`${uid}-tab-${current}`" tabindex="0" class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"><code>{{ tabs[current]?.code }}</code></pre>
     <p class="sr-only" aria-live="polite">{{ status }}</p>
     <p v-if="source" class="border-t border-(--site-code-border) px-4 py-2 text-xs text-(--site-code-muted)">Verbatim from <NuxtLink :to="source" class="underline underline-offset-2 hover:text-white">the quickstart</NuxtLink>.</p>
   </div>

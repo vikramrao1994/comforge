@@ -26,6 +26,8 @@ export const REQUIRED_CHECKS = [
   "Tests · macos-latest · Node 22 + Bun",
   "Tests · macos-latest · Node 24 + Bun",
   "Tests · macos-latest · Node 26 + Bun",
+  // The aggregate: every job did what the impact decision said (tooling/ci/gate.ts).
+  "CI gate",
 ] as const;
 
 export type CiProof = {

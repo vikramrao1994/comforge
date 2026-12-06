@@ -13,7 +13,7 @@ bun run validate            # everything CI runs, except the OS/runtime matrix
 | `bun run typecheck` | each package under its own tsconfig, then tooling and tests |
 | `bun run test` | every package and repository test (`--isolate`) |
 | `bun run disclosure` | the public-disclosure scan of the whole tree |
-| `bun run validate` | routing, skills, docs links, boundaries, disclosure |
+| `bun run validate` | every repository validator; [what enforces what](enforcement.md) lists each one and the rule it holds |
 
 Git hooks (Husky, installed by `bun install` through the `prepare` script):
 

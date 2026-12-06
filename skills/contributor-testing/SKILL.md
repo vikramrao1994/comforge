@@ -29,6 +29,8 @@ COMFORGE_TEST_RUNTIMES=node bun test --isolate tests/cli/consumerInstall.test.ts
 - Always run `bun test` with `--isolate`.
 - Tests never need production credentials or paid model calls; use the fake GitHub server.
 - Process-level and packed-tarball tests are synthetic; label real-client results separately.
+- CI decides which jobs do real work with one classifier (`tooling/ci/impact.ts`, docs/contributing/ci.md); a new top-level path needs a category there. After changing it: `bun test --isolate tests/ci tests/release/workflowPolicy.test.ts tests/repository/ruleset.test.ts`.
+- A new validator needs a row in docs/contributing/enforcement.md (`validate enforcement` fails otherwise).
 
 ## Security boundaries
 
@@ -47,3 +49,5 @@ bun run validate && bun run test
 ## References
 
 - [docs/contributing/contributing.md](../../docs/contributing/contributing.md)
+- [docs/contributing/ci.md](../../docs/contributing/ci.md)
+- [docs/contributing/enforcement.md](../../docs/contributing/enforcement.md)

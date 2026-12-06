@@ -191,4 +191,5 @@ driver; `@comforge/knowledge/runtime` supplies one for Node (`node:sqlite`) and 
 or the index is refused. One writer at a time; readers are never blocked.
 
 See the [package README](../../packages/knowledge/README.md) and the
-[runnable example](../../examples/knowledge-consumer/).
+[runnable example](../../examples/knowledge-consumer/). This repository indexes its own documents
+the same way: [the knowledge map](../contributing/knowledge.md).

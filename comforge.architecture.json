@@ -1,0 +1,73 @@
+{
+  "schema": "comforge-architecture-policy/v1",
+  "files": {
+    "ignoreDirectories": ["node_modules", ".git", "dist", "apps", "benchmarks", "examples", "harness", "fixtures"]
+  },
+  "analyzers": { "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" } },
+  "domains": [
+    {
+      "id": "core",
+      "root": "packages/core/src",
+      "description": "Pure kernel: contracts and decisions. No I/O and no sibling package."
+    },
+    {
+      "id": "github",
+      "root": "packages/github/src",
+      "description": "Caller-authorized GitHub transport.",
+      "mayImport": ["core"]
+    },
+    {
+      "id": "ledger",
+      "root": "packages/ledger/src",
+      "description": "Write-ahead operation ledger. No sibling package."
+    },
+    {
+      "id": "knowledge",
+      "root": "packages/knowledge/src",
+      "description": "Derived index over committed Markdown. No sibling package."
+    },
+    {
+      "id": "validation",
+      "root": "packages/validation/src",
+      "description": "Policy engines and analyzers. No sibling package."
+    },
+    {
+      "id": "artifacts",
+      "root": "packages/artifacts/src",
+      "description": "Verified file exchange. No sibling package."
+    },
+    {
+      "id": "cli",
+      "root": "packages/cli/src",
+      "description": "The lifecycle and its services; knowledge, validation and artifacts are optional peers.",
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts"]
+    },
+    {
+      "id": "mcp",
+      "root": "packages/mcp/src",
+      "description": "MCP server and host services; knowledge and artifacts are optional peers.",
+      "mayImport": ["cli", "core", "github", "ledger", "knowledge", "artifacts"]
+    },
+    {
+      "id": "tooling",
+      "root": "tooling",
+      "description": "Repository tooling: validators, release and documentation generators. Never imported by package source.",
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "cli", "mcp"]
+    },
+    {
+      "id": "tests",
+      "root": "tests",
+      "description": "Repository-level tests. Never imported by package source or tooling.",
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "cli", "mcp", "tooling"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "package-dependencies",
+      "type": "domain-dependencies",
+      "severity": "error",
+      "remediation": "Move the code to the package that owns the concept, or expose it through that package's exports (docs/concepts/architecture.md). A new edge is a change to this policy and to the package's dependencies, reviewed by the owner."
+    },
+    { "id": "package-cycles", "type": "cycles", "severity": "error" }
+  ]
+}

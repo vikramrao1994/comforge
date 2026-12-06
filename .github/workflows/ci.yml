@@ -1,24 +1,78 @@
 name: CI
 
-# The gate for every pull request and every push to main. It becomes authoritative only once
-# the protect-main ruleset requires it (.github/rulesets/protect-main.json, verified by
-# `bun tooling/verifyRuleset.ts`); until then it is advisory. Local Husky hooks (.husky) run the
-# fast subset earlier. No job holds a credential,
-# calls a model, or writes anything outside its runner.
+# The gate for every pull request and every push to main, and the one workflow that builds
+# anything here: packages, repository checks and the developer website. It is required by the
+# protect-main ruleset (.github/rulesets/protect-main.json, verified by
+# `bun tooling/verifyRuleset.ts`). Local Husky hooks (.husky) run the fast subset earlier. No job
+# holds a credential, calls a model, deploys, publishes or writes anything outside its runner.
+#
+# Impact routing (docs/contributing/ci.md): job `impact` classifies the change
+# (tooling/ci/impact.ts) and every other job does only the work the change can affect. The
+# workflow itself always starts, and a job that is routed off still reports under its required
+# name with its steps skipped, so a required check is never left pending. Anything the classifier
+# cannot prove narrow (an unknown path, a missing base, a schedule, a manual run, a merge queue)
+# runs everything; if the classifier fails, every job runs in full and job `gate` fails.
+# Job `gate` checks that each job did exactly what the decision said.
 on:
   pull_request:
   push:
     branches: [main]
+  merge_group:
   workflow_dispatch:
+  # The full Linux and macOS matrix on every supported Node, whatever the week's changes were.
+  schedule:
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
 
+# A newer push to a pull request supersedes its older run. A run on main is never cancelled or
+# replaced: the release workflow starts from its result for exactly that commit.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  impact:
+    name: Impact routing
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.classify.outputs.tests }}
+      test-plan: ${{ steps.classify.outputs.test-plan }}
+      worker-user: ${{ steps.classify.outputs.worker-user }}
+      rehearsal: ${{ steps.classify.outputs.rehearsal }}
+      website: ${{ steps.classify.outputs.website }}
+      decision: ${{ steps.classify.outputs.decision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the classifier compares two commits and needs their merge base
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      # No install: the classifier imports only the repository's own files. Event values arrive
+      # as environment variables and changed paths come from `git diff -z`; neither is ever part
+      # of a command line.
+      - name: Classify the change
+        id: classify
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_REF: ${{ github.ref }}
+          CI_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          CI_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          CI_PUSH_BEFORE: ${{ github.event.before }}
+          CI_PUSH_AFTER: ${{ github.event.after }}
+        run: bun tooling/ci/impact.ts --out ci-impact.json
+      - name: Upload the routing decision
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci-impact
+          path: ci-impact.json
+          retention-days: 30
+          if-no-files-found: ignore
+
   checks:
     name: Lint, types, repository validators, security
     runs-on: ubuntu-latest
@@ -40,12 +94,19 @@ jobs:
         run: bun run validate
       - name: Security regression suites
         run: bun test --isolate --timeout 30000 packages/cli/test/authorization.test.ts packages/cli/test/hostPolicy.test.ts packages/mcp/test/adversarial.test.ts packages/core/test/authorization.test.ts tests/release/environmentApproval.test.ts tests/repository
+      - name: CI routing and workflow policy (classifier, gate, test plan, workflow invariants)
+        run: bun test --isolate --timeout 30000 tests/ci tests/release/workflowPolicy.test.ts
       - name: Public API and release plan (every shipped change has a reviewed intent)
         run: bun test --isolate --timeout 30000 tests/cli/contracts.test.ts packages/core/test/surface.test.ts tests/release/releasePlan.test.ts && bun run release:plan
 
+  # A required check per matrix cell. Each cell always reports; what it runs is the classifier's
+  # test plan: `full` (bun run test), `selected` (the affected packages' suites and the repository
+  # suites) or `none` (the steps are skipped and the cell says why).
   test:
     name: Tests · ${{ matrix.os }} · Node ${{ matrix.node }} + Bun
-    needs: checks
+    needs: [impact, checks]
+    # Still runs when the classifier failed: its outputs are then empty, which means `full`.
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -53,78 +114,203 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         node: [22, 24, 26]
+    env:
+      MODE: ${{ needs.impact.outputs.tests || 'full' }}
+    outputs:
+      executed: ${{ steps.done.outputs.executed }}
     steps:
+      - name: Routed off by the impact classifier
+        if: env.MODE == 'none'
+        run: echo "No package or repository suite can be affected by this change (see the Impact routing job summary)."
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.MODE != 'none'
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.MODE != 'none'
         with:
           bun-version: 1.4.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: env.MODE != 'none'
         with:
           node-version: ${{ matrix.node }}
       - name: Install
+        if: env.MODE != 'none'
         run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure && bun run benchmarks:e2e:install
       # Unit, integration, conformance, process and packed-tarball consumer tests: each package is
       # built, packed and installed from its tarball, and its example runs under Node and Bun.
-      # `bun run test` runs its groups as separate Bun processes: a single process that has spawned
-      # thousands of git children on macOS stops observing child exits, and every later spawn then
-      # waits out its timeout (the harness prints `ps` at each bound; no child is left running).
-      - name: All tests
+      # The plan runs its groups as separate Bun processes, as `bun run test` does: a single
+      # process that has spawned thousands of git children on macOS stops observing child exits,
+      # and every later spawn then waits out its timeout (the harness prints `ps` at each bound;
+      # no child is left running). An unreadable plan runs every test (tooling/ci/runTests.ts).
+      - name: Tests (the classifier's plan)
+        if: env.MODE != 'none'
         env:
           COMFORGE_TEST_RUNTIMES: node,bun
-        run: bun run test
+          CI_TEST_PLAN: ${{ needs.impact.outputs.test-plan }}
+        run: bun tooling/ci/runTests.ts
+      - name: Report what ran
+        id: done
+        run: echo "executed=$MODE" >> "$GITHUB_OUTPUT"
 
   worker-user:
     name: Host policy with a real second OS user (Linux)
-    needs: checks
+    needs: [impact, checks]
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      MODE: ${{ needs.impact.outputs.worker-user == 'false' && 'none' || 'full' }}
+    outputs:
+      executed: ${{ steps.done.outputs.executed }}
     steps:
+      - name: Routed off by the impact classifier
+        if: env.MODE == 'none'
+        run: echo "@comforge/cli, which owns the host policy, is not affected by this change."
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.MODE != 'none'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.MODE != 'none'
         with:
           bun-version: 1.4.1
       - name: Install
+        if: env.MODE != 'none'
         run: bun install --frozen-lockfile && bun run release:candidates ensure
       - name: Create the worker user and ACL support
+        if: env.MODE != 'none'
         run: |
           sudo apt-get install -y acl >/dev/null
           sudo useradd --create-home comforge-worker
           echo "$USER ALL=(comforge-worker) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/comforge-worker >/dev/null
       - name: Host policy tests
+        if: env.MODE != 'none'
         env:
           COMFORGE_WORKER_USER: comforge-worker
         run: bun test --isolate --timeout 30000 packages/cli/test/workerUser.test.ts
+      - name: Report what ran
+        id: done
+        run: echo "executed=$MODE" >> "$GITHUB_OUTPUT"
 
-  # The release pipeline exercised on every pull request, without a credential: version commit,
-  # candidate build (reproducible), signed authorization with a synthetic key, npm preparation
-  # and readback against a fake registry, for all five packages in dependency order. A
-  # rehearsal is never a publication: nothing is pushed or published (tooling/release/rehearse.ts).
+  # The release pipeline exercised without a credential: version commit, candidate build
+  # (reproducible), signed authorization with a synthetic key, npm preparation and readback
+  # against a fake registry, for every package in dependency order. It runs whenever a package,
+  # release metadata or shared tooling changed. A rehearsal is never a publication: nothing is
+  # pushed or published (tooling/release/rehearse.ts).
   rehearsal:
     name: Release rehearsal (credential-free, all five packages)
-    needs: checks
+    needs: [impact, checks]
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      MODE: ${{ needs.impact.outputs.rehearsal == 'false' && 'none' || 'full' }}
+    outputs:
+      executed: ${{ steps.done.outputs.executed }}
     steps:
+      - name: Routed off by the impact classifier
+        if: env.MODE == 'none'
+        run: echo "No package, release metadata or release tooling changed."
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.MODE != 'none'
         with:
           fetch-depth: 0 # the release planner reads history
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.MODE != 'none'
         with:
           bun-version: 1.4.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: env.MODE != 'none'
         with:
           node-version: 22
       - name: Install
+        if: env.MODE != 'none'
         run: bun install --frozen-lockfile
       - name: Rehearse every package's release
+        if: env.MODE != 'none'
         run: bun run release:rehearse --out release-rehearsal.json
       - name: Upload the rehearsal report
-        if: always()
+        if: always() && env.MODE != 'none'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-rehearsal
           path: release-rehearsal.json
           retention-days: 30
           if-no-files-found: ignore
+      - name: Report what ran
+        id: done
+        run: echo "executed=$MODE" >> "$GITHUB_OUTPUT"
+
+  # The developer website (apps/website), built and checked when the website or any repository
+  # source it is generated from changes (apps/website/lib/sources.ts), or when the change is
+  # broad. It installs only the website's own lockfile and uploads nothing to a host: production
+  # and previews are built by Cloudflare's Git integration (docs/contributing/website.md). It is
+  # not a required check, so it is skipped as a job; the gate checks the skip was decided.
+  website:
+    name: Website · build, test, accessibility
+    needs: impact
+    if: ${{ !cancelled() && needs.impact.outputs.website != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/website
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install (the website's own lockfile only)
+        run: bun install --frozen-lockfile
+      - name: Sources, claims and comparison register
+        run: bun run sync:check
+      - name: Design rules (motion tokens, reduced-motion pairs, timers, orphan rules)
+        run: bun run check:design
+      - name: Unit tests
+        run: bun run test
+      - name: Static build
+        run: bun run generate
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Output check (secrets, internal links, bundle budgets)
+        run: bun run check:output
+      - name: Cloudflare Worker configuration (Wrangler dry run; no account, nothing uploaded)
+        run: bun run hosting:check
+      - name: Browsers
+        run: bunx playwright install --with-deps chromium
+      - name: End-to-end and accessibility (WCAG 2.2 A/AA, light and dark, desktop and mobile)
+        env:
+          CI: "true"
+        run: bun run test:e2e
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: website-reports
+          path: |
+            apps/website/reports
+            apps/website/playwright-report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The one aggregate result. It always runs and fails unless every job above did exactly what
+  # the impact decision said: no missing, failed, cancelled or undecided-skipped job, and no job
+  # that did less than decided (tooling/ci/gate.ts).
+  gate:
+    name: CI gate
+    needs: [impact, checks, test, worker-user, rehearsal, website]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - name: Every job did what the impact decision said
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+          CI_DECISION: ${{ needs.impact.outputs.decision }}
+        run: bun tooling/ci/gate.ts

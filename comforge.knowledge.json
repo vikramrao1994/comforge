@@ -1,0 +1,135 @@
+{
+  "schema": "comforge-knowledge-config/v1",
+  "policy": {
+    "version": 1,
+    "pathspecs": [
+      "docs",
+      "skills",
+      "packages/artifacts/README.md",
+      "packages/cli/README.md",
+      "packages/core/README.md",
+      "packages/github/README.md",
+      "packages/knowledge/README.md",
+      "packages/ledger/README.md",
+      "packages/mcp/README.md",
+      "packages/validation/README.md",
+      "README.md",
+      "AGENTS.md",
+      "CLAUDE.md"
+    ],
+    "prefixes": [
+      "docs/",
+      "skills/"
+    ],
+    "shallowPrefixes": [],
+    "rootFiles": [
+      "README.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "packages/artifacts/README.md",
+      "packages/cli/README.md",
+      "packages/core/README.md",
+      "packages/github/README.md",
+      "packages/knowledge/README.md",
+      "packages/ledger/README.md",
+      "packages/mcp/README.md",
+      "packages/validation/README.md"
+    ],
+    "excludedSegments": [
+      "node_modules",
+      ".git",
+      "dist",
+      "build",
+      "target",
+      "generated",
+      "fixtures"
+    ],
+    "excludedFiles": [],
+    "archiveSegment": "archive",
+    "maxDocumentBytes": 524288,
+    "ticketPattern": "[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*?-\\d{3}(?:[A-Za-z][A-Za-z0-9]*)?",
+    "docTypeRules": [
+      {
+        "prefix": "docs/security/",
+        "type": "security"
+      },
+      {
+        "prefix": "docs/decisions/",
+        "type": "decision"
+      },
+      {
+        "prefix": "docs/reports/",
+        "type": "report"
+      },
+      {
+        "prefix": "skills/",
+        "type": "skill"
+      },
+      {
+        "paths": [
+          "claude.md",
+          "agents.md"
+        ],
+        "type": "instructions"
+      },
+      {
+        "paths": [
+          "docs/concepts/architecture.md"
+        ],
+        "type": "architecture"
+      },
+      {
+        "prefix": "docs/getting-started/",
+        "type": "guide"
+      },
+      {
+        "prefix": "docs/guides/",
+        "type": "guide"
+      },
+      {
+        "prefix": "docs/recipes/",
+        "type": "guide"
+      },
+      {
+        "prefix": "docs/integrations/",
+        "type": "guide"
+      },
+      {
+        "prefix": "docs/contributing/",
+        "type": "guide"
+      },
+      {
+        "prefix": "packages/",
+        "type": "guide"
+      },
+      {
+        "paths": [
+          "readme.md"
+        ],
+        "type": "guide"
+      }
+    ],
+    "domain": {
+      "nestedRoots": [
+        "docs"
+      ],
+      "byTop": {
+        "skills": "agents",
+        "packages": "packages"
+      },
+      "root": "repository"
+    },
+    "bundle": {
+      "prefixes": [
+        "docs/"
+      ],
+      "rootFiles": [],
+      "keepEmailDomains": [
+        "example.com",
+        "example.org",
+        "example.net",
+        "users.noreply.github.com"
+      ]
+    }
+  }
+}

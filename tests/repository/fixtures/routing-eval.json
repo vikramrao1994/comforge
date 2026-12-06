@@ -136,6 +136,74 @@
     {
       "task": "add a motion to the website hero workflow",
       "expect": "website"
+    },
+    {
+      "task": "ci workflow should skip the library matrix",
+      "expect": "testing-ci"
+    },
+    {
+      "task": "change which CI jobs run for a docs-only change",
+      "expect": "testing-ci"
+    },
+    {
+      "task": "the impact classifier treats a renamed file as unknown",
+      "expect": "testing-ci"
+    },
+    {
+      "task": "redesign the website homepage",
+      "expect": "website"
+    },
+    {
+      "task": "website hero art direction in dark mode",
+      "expect": "website"
+    },
+    {
+      "task": "update the knowledge manifest for a new docs directory",
+      "expect": "repository-knowledge"
+    },
+    {
+      "task": "supersede the decision about the published harness",
+      "expect": "repository-knowledge"
+    },
+    {
+      "task": "why was the single publisher chosen",
+      "expect": "repository-knowledge"
+    },
+    {
+      "task": "the knowledge index returns stale freshness for a bundle",
+      "expect": "knowledge"
+    },
+    {
+      "task": "agent hooks must fail closed when the harness is missing",
+      "expect": "agent-workflow"
+    },
+    {
+      "task": "add an invariant to the enforcement map",
+      "expect": "agent-workflow"
+    },
+    {
+      "task": "the opencode plugin does not block a push",
+      "expect": "agent-workflow"
+    },
+    {
+      "task": "cloudflare deployment builds twice",
+      "expect": "deployment"
+    },
+    {
+      "task": "rollback the production deploy",
+      "expect": "deployment"
+    },
+    {
+      "task": "write a release record after publication",
+      "expect": "release"
+    },
+    {
+      "task": "which package may import the ledger",
+      "expect": "architecture"
+    },
+    {
+      "task": "the hygiene check reports an import cycle",
+      "expect": "validation"
     }
   ]
 }

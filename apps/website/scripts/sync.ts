@@ -461,7 +461,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Better context. More reliable agents. Infrastructure for agents that build software.",
+    text: "Give agents context. Keep their work accountable. Infrastructure for agents that build software: context, governance, artifacts and a durable ledger.",
   },
   {
     route: "/benchmarks",
@@ -596,6 +596,8 @@ export function generate(): {
     packages,
     install,
     values,
+    // The claim register's wording for each derived value, so a page shows a figure with its condition.
+    conditions: Object.fromEntries(claims.map((c) => [c.derive, c.text])),
   };
   files.set("data/site.json", `${JSON.stringify(site, null, 2)}\n`);
   const nav = {

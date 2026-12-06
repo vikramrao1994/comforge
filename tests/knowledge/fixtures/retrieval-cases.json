@@ -1,0 +1,19 @@
+{
+  "description": "Representative searches of this repository's own knowledge and the document each must cite within the first `within` results (tests/knowledge/retrieval.test.ts, published harness, lexical).",
+  "cases": [
+    { "area": "operations", "query": "published harness workspace candidates", "expect": "docs/decisions/0002-published-harness.md", "within": 1 },
+    { "area": "operations", "query": "single publisher owner signature", "expect": "docs/decisions/0003-single-publisher.md", "within": 1 },
+    { "area": "operations", "query": "impact classifier", "expect": "docs/contributing/ci.md", "within": 3 },
+    { "area": "operations", "query": "release intent version PR", "docType": "skill", "expect": "skills/contributor-release/SKILL.md", "within": 1 },
+    { "area": "architecture", "query": "package dependencies optional peer", "expect": "docs/concepts/architecture.md", "within": 3 },
+    { "area": "decisions", "query": "advisory reviews approvals", "docType": "decision", "expect": "docs/decisions/0004-advisory-reviews.md", "within": 1 },
+    { "area": "security", "query": "owner grant expiry", "expect": "docs/security/authorization-and-trust.md", "within": 3 },
+    { "area": "security", "query": "disclosure scan private repository", "expect": "docs/decisions/0005-fresh-public-history.md", "within": 3 },
+    { "area": "frontend", "query": "motion tokens reduced motion", "expect": "docs/contributing/website-frontend.md", "within": 3 },
+    { "area": "agents", "query": "tool-call hook denies git push", "expect": "docs/demos/tool-call-hook.md", "within": 3 },
+    { "area": "agents", "query": "blocking advisory invariant", "expect": "docs/contributing/enforcement.md", "within": 1 },
+    { "area": "agents", "query": "freshness rule review collection", "expect": "docs/contributing/knowledge.md", "within": 3 },
+    { "area": "engineering", "query": "corpus policy digest", "expect": "docs/concepts/engineering-knowledge.md", "within": 3 },
+    { "area": "benchmarks", "query": "benchmark methodology", "expect": "docs/benchmarks/methodology.md", "within": 1 }
+  ]
+}

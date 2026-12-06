@@ -2,6 +2,49 @@
   "version": 1,
   "description": "Task → context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
   "categories": {
+    "agent-workflow": {
+      "label": "Agent hooks, the published harness as governor, and what enforces each rule",
+      "triggers": [
+        "agent hook",
+        "agent hooks",
+        "tool call hook",
+        "fail closed",
+        "harness install",
+        "enforcement map",
+        "invariant",
+        "blocking check",
+        "advisory rule",
+        "dogfood",
+        "clean clone",
+        "opencode plugin",
+        "claude settings",
+        "codex hooks"
+      ],
+      "files": [
+        "tooling/agent-hook.sh",
+        ".claude/settings.json",
+        ".codex/hooks.json",
+        ".opencode/plugins/comforge/index.ts",
+        "tooling/enforcement.ts",
+        "tooling/dogfood.ts",
+        "comforge.architecture.json",
+        "docs/contributing/enforcement.md"
+      ],
+      "skills": [
+        "contributor-knowledge",
+        "contributor-security-changes"
+      ],
+      "docs": [
+        "docs/contributing/enforcement.md",
+        "docs/concepts/tool-call-enforcement.md",
+        "docs/decisions/0008-agent-hooks-from-the-harness.md",
+        "docs/decisions/0002-published-harness.md"
+      ],
+      "validation": [
+        "bun tooling/validate.ts enforcement architecture harness",
+        "bun test --isolate tests/repository/agentHooks.test.ts tests/repository/enforcement.test.ts tests/repository/architecturePolicy.test.ts tests/repository/dogfood.test.ts"
+      ]
+    },
     "architecture": {
       "label": "Architecture and package boundaries",
       "triggers": [
@@ -14,16 +57,19 @@
       ],
       "files": [
         "docs/concepts/architecture.md",
-        "docs/decisions"
+        "docs/decisions",
+        "comforge.architecture.json",
+        "tooling/release/packages.ts"
       ],
       "skills": [
         "contributor-architecture"
       ],
       "docs": [
-        "docs/concepts/architecture.md"
+        "docs/concepts/architecture.md",
+        "docs/contributing/enforcement.md"
       ],
       "validation": [
-        "bun tooling/validate.ts boundaries"
+        "bun tooling/validate.ts boundaries architecture"
       ]
     },
     "artifact-exchange": {
@@ -281,6 +327,34 @@
         "cd harness && bun install --frozen-lockfile"
       ]
     },
+    "deployment": {
+      "label": "Website deployment and hosting operations",
+      "triggers": [
+        "deploy",
+        "deployment",
+        "cloudflare",
+        "wrangler",
+        "rollback",
+        "custom domain",
+        "preview deployment",
+        "hosting"
+      ],
+      "files": [
+        "wrangler.jsonc",
+        "docs/contributing/website.md",
+        "docs/contributing/ci.md"
+      ],
+      "skills": [
+        "contributor-website"
+      ],
+      "docs": [
+        "docs/contributing/website.md",
+        "docs/contributing/ci.md"
+      ],
+      "validation": [
+        "cd apps/website && bun run hosting:check"
+      ]
+    },
     "docs-and-skills": {
       "label": "Documentation, skills and agent context",
       "triggers": [
@@ -319,7 +393,7 @@
         "docs/benchmarks/README.md"
       ],
       "validation": [
-        "bun tooling/validate.ts docs skills routing reference invented versions recipes benchmarks",
+        "bun tooling/validate.ts docs skills routing knowledge reference invented versions recipes benchmarks",
         "bun test --isolate tests/docs"
       ]
     },
@@ -368,7 +442,7 @@
       ]
     },
     "knowledge": {
-      "label": "@comforge/knowledge index and retrieval",
+      "label": "@comforge/knowledge package: index and retrieval",
       "triggers": [
         "knowledge",
         "knowledge index",
@@ -465,7 +539,9 @@
         "provenance",
         "campaign",
         "readback",
-        "changelog"
+        "changelog",
+        "release record",
+        "release governance"
       ],
       "files": [
         "tooling/release",
@@ -484,6 +560,44 @@
       "validation": [
         "bun test --isolate tests/release",
         "bun run release:plan"
+      ]
+    },
+    "repository-knowledge": {
+      "label": "This repository's canonical knowledge: manifest, decisions, ownership, freshness",
+      "triggers": [
+        "knowledge manifest",
+        "knowledge map",
+        "canonical knowledge",
+        "knowledge inventory",
+        "knowledge review",
+        "supersede",
+        "superseded",
+        "decision record",
+        "adr",
+        "document owner",
+        "freshness rule",
+        "public subset",
+        "classify a document",
+        "prior decision",
+        "why was"
+      ],
+      "files": [
+        "context/knowledge.json",
+        "comforge.knowledge.json",
+        "tooling/knowledge.ts",
+        "docs/contributing/knowledge.md",
+        "docs/decisions"
+      ],
+      "skills": [
+        "contributor-knowledge"
+      ],
+      "docs": [
+        "docs/contributing/knowledge.md",
+        "docs/concepts/engineering-knowledge.md"
+      ],
+      "validation": [
+        "bun tooling/validate.ts knowledge docs links",
+        "bun test --isolate tests/knowledge/manifest.test.ts tests/knowledge/retrieval.test.ts"
       ]
     },
     "security": {
@@ -563,12 +677,20 @@
         "validator",
         "boundary",
         "disclosure scan",
-        "runtime matrix"
+        "runtime matrix",
+        "ci jobs",
+        "impact routing",
+        "impact classifier",
+        "ci gate",
+        "required check",
+        "test selection"
       ],
       "files": [
         "tests",
         "tooling/validate.ts",
+        "tooling/ci",
         ".github/workflows/ci.yml",
+        "docs/contributing/ci.md",
         ".husky",
         "commitlint.config.ts"
       ],
@@ -576,9 +698,12 @@
         "contributor-testing"
       ],
       "docs": [
-        "docs/contributing/contributing.md"
+        "docs/contributing/contributing.md",
+        "docs/contributing/ci.md",
+        "docs/contributing/enforcement.md"
       ],
       "validation": [
+        "bun test --isolate tests/ci tests/release/workflowPolicy.test.ts tests/repository/ruleset.test.ts",
         "bun run validate",
         "bun run test"
       ]
@@ -660,13 +785,21 @@
         "animation",
         "motion",
         "styling",
-        "frontend"
+        "frontend",
+        "homepage",
+        "hero",
+        "art direction",
+        "dark mode",
+        "theme",
+        "accessibility",
+        "social preview",
+        "lighthouse"
       ],
       "files": [
         "apps/website",
         "docs/contributing/website.md",
         "docs/decisions/0007-website.md",
-        ".github/workflows/website.yml",
+        ".github/workflows/ci.yml",
         "docs/contributing/website-frontend.md"
       ],
       "skills": [

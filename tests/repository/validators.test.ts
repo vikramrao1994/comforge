@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { checkBoundaries, checkDocs, checkHarness, checkRouting, checkSkills, skillNames } from "../../tooling/checks";
+import { CHECKS } from "../../tooling/validate";
 
 // The repository's own guardrails: agent context, skills, docs and package boundaries are
 // enforced by these checks (also `bun run validate` and CI), not by prompt instructions alone.
@@ -23,5 +24,8 @@ describe("repository validators", () => {
   });
   test("the harness is an exact published release, isolated from the workspace candidates", () => {
     expect(checkHarness()).toEqual([]);
+  });
+  test("every validator has a name the enforcement map and the knowledge manifest can cite", () => {
+    for (const name of ["knowledge", "enforcement", "architecture", "boundaries", "disclosure", "routing"]) expect(Object.keys(CHECKS)).toContain(name);
   });
 });

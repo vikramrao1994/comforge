@@ -35,7 +35,8 @@
           { "context": "Tests · ubuntu-latest · Node 26 + Bun", "integration_id": 15368 },
           { "context": "Tests · macos-latest · Node 22 + Bun", "integration_id": 15368 },
           { "context": "Tests · macos-latest · Node 24 + Bun", "integration_id": 15368 },
-          { "context": "Tests · macos-latest · Node 26 + Bun", "integration_id": 15368 }
+          { "context": "Tests · macos-latest · Node 26 + Bun", "integration_id": 15368 },
+          { "context": "CI gate", "integration_id": 15368 }
         ]
       }
     }

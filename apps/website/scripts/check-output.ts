@@ -5,7 +5,8 @@
  * - secrets: no file contains a credential-shaped string (GitHub, npm, cloud keys, private keys);
  * - static only: no server bundle is referenced, and no source map ships;
  * - links: every internal href and src in every HTML page resolves to a generated file;
- * - budgets: the entry script and total client JavaScript stay within the recorded budgets.
+ * - budgets: the entry script, total client JavaScript, the search index and the homepage
+ *   document stay within the recorded budgets.
  *
  * It writes reports/output-check.json and exits 1 on any problem.
  */
@@ -23,7 +24,19 @@ const ROOT = path.join(SITE, ".output", "public");
  * search index is fetched only when search opens. The budgets leave ~15% headroom; raising one
  * is a reviewed change to this file.
  */
-export const BUDGETS = { largestChunkGzip: 210_000, totalJsGzip: 625_000, searchIndexGzip: 90_000 };
+export const BUDGETS = {
+  largestChunkGzip: 210_000,
+  totalJsGzip: 625_000,
+  searchIndexGzip: 90_000,
+  /**
+   * The homepage document. Past about 14.6 KB on the wire (ten 1460-byte segments, the usual
+   * initial congestion window) a first visit pays one more round trip before first paint:
+   * measured as +150 ms simulated first contentful paint at 14.6 KB against 13.0 KB (Lighthouse
+   * 12.8.2, mobile preset, local gzip). The budget leaves about 200 B for response headers; a
+   * host that serves Brotli has more room.
+   */
+  homeDocumentGzip: 14_400,
+};
 
 export const SECRET_PATTERNS: { id: string; pattern: RegExp }[] = [
   {
@@ -99,6 +112,11 @@ if (import.meta.main) {
     problems.push(`largest chunk ${largest} B gzip exceeds ${BUDGETS.largestChunkGzip}`);
   if (totalJs > BUDGETS.totalJsGzip)
     problems.push(`client JavaScript ${totalJs} B gzip exceeds ${BUDGETS.totalJsGzip}`);
+  const homeDocument = gzipSync(readFileSync(path.join(ROOT, "index.html"))).length;
+  if (homeDocument > BUDGETS.homeDocumentGzip)
+    problems.push(
+      `homepage document ${homeDocument} B gzip exceeds ${BUDGETS.homeDocumentGzip}: it no longer fits the first round trip`,
+    );
   if (searchIndex > BUDGETS.searchIndexGzip)
     problems.push(`search index ${searchIndex} B gzip exceeds ${BUDGETS.searchIndexGzip}`);
 
@@ -109,6 +127,7 @@ if (import.meta.main) {
     internalLinksChecked: checkedLinks,
     javascript: { files: js.length, totalGzip: totalJs, largest: sizes.slice(0, 5) },
     searchIndexGzip: searchIndex,
+    homeDocumentGzip: homeDocument,
     budgets: BUDGETS,
     secretPatterns: SECRET_PATTERNS.map((p) => p.id),
     problems,
@@ -123,6 +142,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links, JS ${totalJs} B gzip (largest ${largest} B), no secret-shaped strings`,
+    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links, JS ${totalJs} B gzip (largest ${largest} B), homepage document ${homeDocument} B gzip, no secret-shaped strings`,
   );
 }

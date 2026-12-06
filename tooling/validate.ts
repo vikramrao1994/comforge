@@ -1,5 +1,5 @@
 /**
- * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|benchmarks|capabilities|links|excerpts|brand|demos ...]`
+ * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|benchmarks|capabilities|links|excerpts|brand|demos|knowledge|enforcement|architecture ...]`
  * — the repository validators (all of them without arguments). Exit 0 only when every selected
  * check is clean.
  */
@@ -18,8 +18,10 @@ import {
   checkVersions,
 } from "./docs/checks";
 import { checkLinks } from "./docs/links";
+import { checkArchitecture, checkEnforcement } from "./enforcement";
+import { checkKnowledge } from "./knowledge";
 
-const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
+export const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
   routing: checkRouting,
   skills: checkSkills,
   docs: checkDocs,
@@ -43,20 +45,29 @@ const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
   brand: () => [...checkBrand(), ...checkDiagrams()],
   // Re-records every terminal demo (needs the harness: bun run harness:install).
   demos: () => checkDemos(),
+  // The canonical knowledge manifest against the corpus the published harness discovers.
+  knowledge: () => checkKnowledge(Object.keys(CHECKS)),
+  // The invariant → enforcement map names only enforcement that exists, and every validator.
+  enforcement: () => checkEnforcement(Object.keys(CHECKS)),
+  // Package boundaries, judged by the published `comforge architecture validate`.
+  architecture: () => checkArchitecture(),
 };
-const selected = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CHECKS);
-let failed = 0;
-for (const name of selected) {
-  const check = CHECKS[name];
-  if (!check) {
-    console.error(`unknown check ${name}; one of ${Object.keys(CHECKS).join(", ")}`);
-    process.exit(2);
+async function main() {
+  const selected = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CHECKS);
+  let failed = 0;
+  for (const name of selected) {
+    const check = CHECKS[name];
+    if (!check) {
+      console.error(`unknown check ${name}; one of ${Object.keys(CHECKS).join(", ")}`);
+      process.exit(2);
+    }
+    const problems = await check();
+    console.log(
+      `${problems.length === 0 ? "PASS" : "FAIL"} ${name}${problems.length ? ` (${problems.length})` : ""}`,
+    );
+    for (const p of problems) console.log(`  ${p}`);
+    if (problems.length) failed += 1;
   }
-  const problems = await check();
-  console.log(
-    `${problems.length === 0 ? "PASS" : "FAIL"} ${name}${problems.length ? ` (${problems.length})` : ""}`,
-  );
-  for (const p of problems) console.log(`  ${p}`);
-  if (problems.length) failed += 1;
+  process.exit(failed ? 1 : 0);
 }
-process.exit(failed ? 1 : 0);
+if (import.meta.main) await main();
