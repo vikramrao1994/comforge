@@ -85,7 +85,8 @@ Pages → `comforge` → Settings → Build):
 | Build command | `bun install --frozen-lockfile && bun run generate` |
 | Deploy command (production branch `main`) | `bunx wrangler deploy` |
 | Non-production branch deploy command | `bunx wrangler versions upload` (a preview URL per pull request, not production) |
-| Build watch paths | the list in `apps/website/lib/sources.ts` (`apps/website/*`, `docs/*`, `evidence/benchmarks/*`, `releases/records/*`, `releases/baseline/*`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`), so unrelated pull requests do not build |
+| Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |
+| Build watch paths (include; relative to the repository root, comma-separated) | the list in `apps/website/lib/sources.ts` (`apps/website/*`, `docs/*`, `evidence/benchmarks/*`, `releases/records/*`, `releases/baseline/*`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`), so unrelated pull requests do not build |
 | Build variables | `SITE_URL` = the production origin (for canonical URLs and the sitemap); `BUN_VERSION` = `1.4.1`; `WRANGLER_SEND_METRICS` = `false` |
 
 The build clones the whole repository: the site is generated from `docs/`, `evidence/` and the
