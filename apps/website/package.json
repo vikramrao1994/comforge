@@ -1,0 +1,45 @@
+{
+  "name": "comforge-website",
+  "private": true,
+  "type": "module",
+  "description": "The Comforge developer website: a static Nuxt site generated from this repository's docs and evidence. Outside the package workspace (own lockfile), never published to npm.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0",
+    "bun": ">=1.4.1"
+  },
+  "scripts": {
+    "sync": "bun scripts/sync.ts",
+    "sync:check": "bun scripts/sync.ts --check",
+    "dev": "bun run sync && nuxt dev",
+    "generate": "bun run sync && nuxt generate",
+    "preview": "bunx serve .output/public",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck && tsc -p tsconfig.tools.json",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:output": "bun scripts/check-output.ts",
+    "check:design": "bun scripts/check-design.ts"
+  },
+  "dependencies": {
+    "@nuxt/content": "3.17.0",
+    "@nuxt/ui": "4.13.1",
+    "minisearch": "7.2.0",
+    "nuxt": "4.7.1",
+    "tailwindcss": "4.3.5",
+    "vue": "3.5.47",
+    "vue-router": "^5.6.1",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@comforge/core": "0.3.0",
+    "@iconify-json/lucide": "^1.2.164",
+    "@iconify-json/simple-icons": "^1.2.105",
+    "@playwright/test": "1.65.2",
+    "@types/bun": "^1.4.5",
+    "typescript": "5",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.0"
+  }
+}

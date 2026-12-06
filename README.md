@@ -10,9 +10,9 @@
 <p align="center">Open-source engineering infrastructure for the agents you already use. It works alongside their own hooks, skills and permissions; it does not replace them.</p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@comforge/cli"><img alt="npm @comforge/cli" src="https://img.shields.io/npm/v/@comforge/cli?label=%40comforge%2Fcli&color=0b7285"></a>
+  <a href="https://www.npmjs.com/package/@comforge/cli"><img alt="npm @comforge/cli" src="https://img.shields.io/npm/v/@comforge/cli?label=%40comforge%2Fcli&color=1f2937"></a>
   <a href="https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/vikramrao1994/comforge/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/npm/l/@comforge/cli?color=0b7285"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/npm/l/@comforge/cli?color=1f2937"></a>
 </p>
 
 <p align="center">

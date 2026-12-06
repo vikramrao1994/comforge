@@ -111,7 +111,8 @@ Per-package references are the package READMEs: [cli](../packages/cli/README.md)
 [Contributing](contributing/contributing.md) · [writing guide](contributing/writing.md) ·
 [visual identity and assets](contributing/visual-identity.md) ·
 [release governance](contributing/release-governance.md) ·
-[release publisher transition](contributing/release-transition.md) · [decisions](decisions/) ·
+[release publisher transition](contributing/release-transition.md) ·
+[the developer website](contributing/website.md) and [its frontend rules](contributing/website-frontend.md) · [decisions](decisions/) ·
 reports: [documentation-001](reports/documentation-001.md), [documentation-002](reports/documentation-002.md),
 [documentation-003](reports/documentation-003.md)
 

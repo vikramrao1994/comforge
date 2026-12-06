@@ -1,0 +1,5 @@
+# comforge:mcp:begin — written by `comforge agent install --client codex --mcp`, executable path adapted to the published harness (docs/decisions/0008-agent-hooks-from-the-harness.md)
+[mcp_servers.comforge]
+command = "sh"
+args = ["-c", "exec \"$(git rev-parse --show-toplevel)\"/harness/node_modules/.bin/comforge-mcp --repository \"$(git rev-parse --show-toplevel)\" --profile read-only --compact-discovery --toolset knowledge --offline"]
+# comforge:mcp:end

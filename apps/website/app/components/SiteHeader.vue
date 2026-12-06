@@ -1,0 +1,58 @@
+<script setup lang="ts">
+const { repository, released } = useSite();
+const route = useRoute();
+const open = ref(false);
+watch(() => route.path, () => (open.value = false));
+const links = [
+  { label: "Docs", to: "/docs" },
+  { label: "Integrations", to: "/integrations" },
+  { label: "Benchmarks", to: "/benchmarks" },
+  { label: "Showcase", to: "/showcase" },
+  { label: "Security", to: "/security" },
+  { label: "Compare", to: "/compare" },
+];
+const active = (to: string) => route.path === to || route.path.startsWith(`${to}/`);
+</script>
+
+<template>
+  <header class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur">
+    <div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
+      <NuxtLink to="/" class="rounded focus-visible:outline-2 focus-visible:outline-(--ui-primary)" aria-label="Comforge home">
+        <SiteLogo />
+      </NuxtLink>
+      <UBadge v-if="released('cli')" color="neutral" variant="subtle" size="sm" class="hidden font-mono sm:inline-flex" :title="`Latest published @comforge/cli`">
+        cli {{ released("cli") }}
+      </UBadge>
+      <nav aria-label="Main" class="ml-4 hidden lg:block">
+        <ul class="flex items-center gap-1">
+          <li v-for="l in links" :key="l.to">
+            <NuxtLink
+              :to="l.to"
+              class="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-highlighted focus-visible:outline-2 focus-visible:outline-(--ui-primary)"
+              :class="{ 'text-highlighted': active(l.to) }"
+              :aria-current="active(l.to) ? 'page' : undefined"
+            >{{ l.label }}</NuxtLink>
+          </li>
+        </ul>
+      </nav>
+      <div class="ml-auto flex items-center gap-1">
+        <DocsSearch />
+        <ThemeToggle />
+        <UButton :to="repository" target="_blank" rel="noopener" icon="i-simple-icons-github" color="neutral" variant="ghost" aria-label="Comforge on GitHub" class="hidden sm:inline-flex" />
+        <UButton icon="i-lucide-menu" color="neutral" variant="ghost" class="lg:hidden" aria-label="Open menu" :aria-expanded="open" aria-controls="mobile-nav" @click="open = true" />
+      </div>
+    </div>
+    <USlideover v-model:open="open" title="Menu" side="right" :ui="{ content: 'max-w-xs' }">
+      <template #body>
+        <nav id="mobile-nav" aria-label="Main">
+          <ul class="space-y-1">
+            <li v-for="l in [...links, { label: 'Architecture', to: '/architecture' }, { label: 'Changelog', to: '/changelog' }]" :key="l.to">
+              <NuxtLink :to="l.to" class="block rounded-md px-3 py-2 font-medium hover:bg-elevated" :aria-current="active(l.to) ? 'page' : undefined">{{ l.label }}</NuxtLink>
+            </li>
+            <li><a :href="repository" class="block rounded-md px-3 py-2 font-medium hover:bg-elevated" target="_blank" rel="noopener">GitHub</a></li>
+          </ul>
+        </nav>
+      </template>
+    </USlideover>
+  </header>
+</template>

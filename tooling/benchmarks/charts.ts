@@ -9,7 +9,11 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { PALETTE } from "../brand/brand";
 import { aggregate, loadGuided } from "./guided";
+
+const L = PALETTE.light;
+const D = PALETTE.dark;
 
 const REPO = path.resolve(import.meta.dir, "../..");
 export const CHART_DIR = "docs/assets/charts";
@@ -72,10 +76,10 @@ export function barChart(c: Chart): string {
   const height = y + 8;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="t s"><title id="t">${esc(c.title)}</title><desc id="s">${esc(`${c.subtitle} ${c.groups.map((g) => `${g.label}: ${g.bars.map((b) => `${b.label} ${b.display ?? n(b.value)}`).join(", ")}`).join("; ")}.`)}</desc>
 <style>
-.bg{fill:#ffffff;stroke:#d0d7de}.title{fill:#0f1720;font:600 16px ${SANS}}.sub,.note{fill:#4b5563;font:12px ${SANS}}
-.group{fill:#0f1720;font:600 13px ${SANS}}.label{fill:#0f1720;font:12px ${SANS}}.value{fill:#0f1720;font:600 12px ${SANS}}
-.baseline{fill:#8c959f}.comforge{fill:#0b7285}.larger{fill:#b45309}
-@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.title,.group,.label,.value{fill:#e6edf3}.sub,.note{fill:#9aa4b2}.baseline{fill:#6e7681}.comforge{fill:#3bc9db}.larger{fill:#f59e0b}}
+.bg{fill:${L.canvas};stroke:${L.border}}.title{fill:${L.ink};font:600 16px ${SANS}}.sub,.note{fill:${L.muted};font:12px ${SANS}}
+.group{fill:${L.ink};font:600 13px ${SANS}}.label{fill:${L.ink};font:12px ${SANS}}.value{fill:${L.ink};font:600 12px ${SANS}}
+.baseline{fill:${L.neutral}}.comforge{fill:${L.accent}}.larger{fill:${L.warning}}
+@media (prefers-color-scheme: dark){.bg{fill:${D.canvas};stroke:${D.border}}.title,.group,.label,.value{fill:${D.ink}}.sub,.note{fill:${D.muted}}.baseline{fill:${D.neutral}}.comforge{fill:${D.accent}}.larger{fill:${D.warning}}}
 </style>
 <rect class="bg" x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="8"/>
 <text x="24" y="30" class="title">${esc(c.title)}</text>

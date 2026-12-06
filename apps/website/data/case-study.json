@@ -1,0 +1,13 @@
+{
+  "title": "Comforge builds its own website under its own governance",
+  "summary": "This website was built as one governed initiative of the repository it documents, run with the published harness that governs the repository rather than its workspace candidates.",
+  "steps": [
+    { "step": "Specification", "fact": "The work was specified on issue #83 with a specification digest marker, published through the Comforge MCP host.", "source": "https://github.com/vikramrao1994/comforge/issues/83" },
+    { "step": "Doctor", "fact": "comforge doctor first failed on a stale local harness (0.14.1) that did not know the artifacts:write capability; reinstalling the pinned harness (cli 0.17.0) made every check pass.", "source": "harness/package.json" },
+    { "step": "Start", "fact": "comforge start verified the issue against its expected digest and created an isolated checkout and branch; the primary checkout was reported untouched.", "source": "docs/reference/cli.md" },
+    { "step": "Inputs", "fact": "comforge artifacts pull fetched the seven design inputs attached to the issue (six SVG wireframes and a technical reference) and verified each one's SHA-256 before use.", "source": "https://github.com/vikramrao1994/comforge/issues/83" },
+    { "step": "Facts", "fact": "Every number and version on the site is generated from repository sources at build time; a claim register fails the build when a stated value drifts from its source.", "source": "apps/website/data/claims.json" },
+    { "step": "Policy", "fact": "The security explorer's decisions are computed by the published @comforge/core evaluateLifecycleAction, not written by hand.", "source": "apps/website/scripts/sync.ts" },
+    { "step": "Delivery", "fact": "The change is verified on its exact committed head and delivered as a pull request; merging and deploying remain owner actions.", "source": "docs/security/authorization-and-trust.md" }
+  ]
+}

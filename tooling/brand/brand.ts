@@ -11,21 +11,38 @@ import path from "node:path";
 
 const OUT = path.resolve(import.meta.dir, "../../docs/assets/brand");
 
-/** Palette: two inks and one accent per scheme. Contrast ≥ 4.5:1 for every text pairing. */
+/**
+ * The one palette of every generated asset (brand, diagrams, charts, demos) and of the website's
+ * theme (apps/website/app/assets/css/main.css): restrained slate, aligned with the owner's design
+ * system (review M22–M28 on #85). Contrast ≥ 4.5:1 for every text pairing, ≥ 3:1 for marks.
+ * `warning` is semantic only: a chart bar where Comforge costs more (a counterexample).
+ */
 export const PALETTE = {
   light: {
-    ink: "#0f1720",
-    muted: "#4b5563",
-    accent: "#0b7285",
+    ink: "#0f172a",
+    muted: "#475569",
+    accent: "#1f2937",
     onAccent: "#ffffff",
     canvas: "#ffffff",
+    surface: "#f8fafc",
+    border: "#e2e8f0",
+    line: "#64748b",
+    neutral: "#94a3b8",
+    warning: "#b45309",
+    people: { fill: "#fff8e6", stroke: "#b45309" },
   },
   dark: {
-    ink: "#e6edf3",
-    muted: "#9aa4b2",
-    accent: "#3bc9db",
-    onAccent: "#0d1117",
-    canvas: "#0d1117",
+    ink: "#f8fafc",
+    muted: "#94a3b8",
+    accent: "#e2e8f0",
+    onAccent: "#0f172a",
+    canvas: "#0f172a",
+    surface: "#1e293b",
+    border: "#334155",
+    line: "#94a3b8",
+    neutral: "#64748b",
+    warning: "#f59e0b",
+    people: { fill: "#2b2111", stroke: "#d97706" },
   },
 } as const;
 

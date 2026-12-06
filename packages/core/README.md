@@ -11,8 +11,8 @@
 
 The contracts behind Comforge, as a pure TypeScript library: specifications, owner grants, validation receipts, lifecycle decisions, advisory reviews and completion records. It does no I/O and never signs anything. You bring the observations and the keys; it decides the same way every time.
 
-[![npm](https://img.shields.io/npm/v/@comforge/core?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/core)
-[![License](https://img.shields.io/npm/l/@comforge/core?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/core?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/core)
+[![License](https://img.shields.io/npm/l/@comforge/core?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to verify or produce the contracts in another runtime or service. [Protocols and authority](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/protocols-and-authority.md)
 

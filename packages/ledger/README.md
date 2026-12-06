@@ -11,8 +11,8 @@
 
 A small write-ahead ledger that makes an external side effect safe to retry. It records each operation before the side effect and replaces the record only through compare-and-swap, so after a crash or a concurrent process the outcome can be reconciled instead of guessed. It is not exactly-once. Memory, file and SQLite adapters; no dependencies.
 
-[![npm](https://img.shields.io/npm/v/@comforge/ledger?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/ledger)
-[![License](https://img.shields.io/npm/l/@comforge/ledger?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/ledger?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/ledger)
+[![License](https://img.shields.io/npm/l/@comforge/ledger?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself to make any external side effect safe to retry. Recovery is reconciliation, not exactly-once delivery. [Persistence and reconciliation](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/persistence-and-reconciliation.md)
 

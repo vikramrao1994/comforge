@@ -11,8 +11,8 @@
 
 Typed GitHub calls for agent tooling. Reads return complete evidence for an exact commit, or refuse. Writes are opt-in, and each one is sent only after your own policy has authorized it. A successful response is never treated as permission.
 
-[![npm](https://img.shields.io/npm/v/@comforge/github?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/github)
-[![License](https://img.shields.io/npm/l/@comforge/github?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/github?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/github)
+[![License](https://img.shields.io/npm/l/@comforge/github?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Most applications do not install it directly: it comes with [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli). Depend on it yourself for typed, verified GitHub reads and a writer your own policy authorizes. [Architecture](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/architecture.md)
 

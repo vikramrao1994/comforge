@@ -11,8 +11,8 @@
 
 The `comforge` command. Search your repository's decisions, check a change against architecture and agent-security policy read from the base branch, exchange verified files on issues and pull requests, route a task to where it should start, adopt existing issues and pull requests, give each ticket its own checkout, validate the exact commit, and open a pull request with a completion record anyone can check. Every write to GitHub is a dry run until you pass `--execute`. The same lifecycle is available as functions for your own server.
 
-[![npm](https://img.shields.io/npm/v/@comforge/cli?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/cli)
-[![License](https://img.shields.io/npm/l/@comforge/cli?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/cli?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/cli)
+[![License](https://img.shields.io/npm/l/@comforge/cli?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. This is the package to start with: the `comforge` command, the lifecycle services it runs, and the optional knowledge commands when `@comforge/knowledge` is installed. Add [`@comforge/mcp`](https://www.npmjs.com/package/@comforge/mcp) to give an agent client the same lifecycle as tools. [Quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-cli.md) · [recipes](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/README.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
 

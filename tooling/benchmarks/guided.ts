@@ -10,8 +10,10 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const REPO = path.resolve(import.meta.dir, "../..");
+// import.meta.url rather than Bun's import.meta.dir: the website's Vitest suite also imports this.
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const GUIDED_EVIDENCE = "evidence/benchmarks/guided-integration-001/results.json";
 export const GUIDED_PAGE = "docs/benchmarks/guided-integration-001.md";
 const BEGIN = "<!-- guided:begin -->";
