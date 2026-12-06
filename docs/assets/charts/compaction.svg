@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 760 466" role="img" aria-labelledby="t s"><title id="t">Compact output for the same content</title><desc id="s">Tokens before and after the compact flags (equivalent content). Lower is smaller. MCP discovery, 17 tools: tools/list 11,019, --compact-discovery 6,759; MCP discovery, 10 tools: tools/list 6,110, --compact-discovery 3,332; CLI, one initiative's full record: --json 1,543, --json --compact 1,230; CLI, every initiative's status: --json 3,701, --json --compact 3,120.</desc>
 <style>
-.bg{fill:#ffffff;stroke:#d0d7de}.title{fill:#0f1720;font:600 16px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.sub,.note{fill:#4b5563;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
-.group{fill:#0f1720;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.label{fill:#0f1720;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.value{fill:#0f1720;font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
-.baseline{fill:#8c959f}.comforge{fill:#0b7285}.larger{fill:#b45309}
-@media (prefers-color-scheme: dark){.bg{fill:#0d1117;stroke:#30363d}.title,.group,.label,.value{fill:#e6edf3}.sub,.note{fill:#9aa4b2}.baseline{fill:#6e7681}.comforge{fill:#3bc9db}.larger{fill:#f59e0b}}
+.bg{fill:#ffffff;stroke:#e2e8f0}.title{fill:#0f172a;font:600 16px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.sub,.note{fill:#475569;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.group{fill:#0f172a;font:600 13px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.label{fill:#0f172a;font:12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}.value{fill:#0f172a;font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif}
+.baseline{fill:#94a3b8}.comforge{fill:#1f2937}.larger{fill:#b45309}
+@media (prefers-color-scheme: dark){.bg{fill:#0f172a;stroke:#334155}.title,.group,.label,.value{fill:#f8fafc}.sub,.note{fill:#94a3b8}.baseline{fill:#64748b}.comforge{fill:#e2e8f0}.larger{fill:#f59e0b}}
 </style>
 <rect class="bg" x="0.5" y="0.5" width="759" height="465" rx="8"/>
 <text x="24" y="30" class="title">Compact output for the same content</text>

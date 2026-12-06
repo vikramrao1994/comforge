@@ -766,8 +766,8 @@ export function renderSvg(demo: Demo, t: Transcript): string {
     .filter(Boolean)
     .join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="t d"><title id="t">${esc(demo.title)} — Comforge terminal demo</title><desc id="d">${esc(demo.intro)} Text transcript: docs/demos/${demo.name}.md</desc>
-<rect width="${width}" height="${height}" rx="10" fill="${s.canvas}" stroke="#30363d"/>
-<circle cx="20" cy="16" r="5" fill="#484f58"/><circle cx="36" cy="16" r="5" fill="#484f58"/><circle cx="52" cy="16" r="5" fill="#484f58"/>
+<rect width="${width}" height="${height}" rx="10" fill="${s.canvas}" stroke="${s.border}"/>
+<circle cx="20" cy="16" r="5" fill="${s.neutral}"/><circle cx="36" cy="16" r="5" fill="${s.neutral}"/><circle cx="52" cy="16" r="5" fill="${s.neutral}"/>
 <text x="${width / 2}" y="20" fill="${s.muted}" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">${esc(demo.title)} · synthetic GitHub</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
 ${text}

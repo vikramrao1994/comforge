@@ -31,10 +31,8 @@ outside the package workspace, and is never published to npm.
   M22–M25 on #85, superseding the graphite and ember of the first design inputs): primary action
   `#1F2937` on a white canvas in light, and a derived dark theme (`#0F172A` canvas, `#E2E8F0`
   action) that does not come from that design system. Semantic green, red and amber mean success,
-  denial and warning only. The repository's own visual identity
-  ([visual identity](../contributing/visual-identity.md)) names a teal accent for the README and
-  npm assets; aligning the two is an owner decision, recorded in
-  [the website guide](../contributing/website.md#open-decisions).
+  denial and warning only. The README, npm badges and every generated brand asset, diagram, chart
+  and demo use the same palette ([visual identity](../contributing/visual-identity.md)).
 
 ## Consequences
 

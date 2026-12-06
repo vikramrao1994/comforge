@@ -166,7 +166,7 @@ const retrieval = [
       <h2 id="workflow-title" class="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">
         Interactive workflow · {{ stage < 0 ? "00" : `0${stage + 1}` }}/0{{ STAGES.length }}
       </h2>
-      <span class="text-xs text-muted">Simulation · fixture data · no live operations</span>
+      <span class="text-xs text-toned">Simulation · fixture data · no live operations</span>
     </header>
 
     <ol class="mt-4 grid grid-cols-3 gap-2" aria-label="Agents">
@@ -184,11 +184,11 @@ const retrieval = [
 
     <div class="core">
       <div class="flex items-center justify-between gap-2">
-        <p class="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.2em] text-primary">
+        <p class="flex items-center gap-2 font-mono text-xs font-bold tracking-[0.2em] text-highlighted">
           <svg width="14" height="14" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l10 5.8v12.4L16 28 6 22.2V9.8z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" /></svg>
           COMFORGE
         </p>
-        <p class="hidden text-[11px] text-muted sm:block">one infrastructure layer</p>
+        <p class="hidden text-xs text-toned sm:block">one infrastructure layer</p>
       </div>
       <ol class="mt-3 grid grid-cols-2 gap-2" aria-label="Comforge capabilities">
         <li v-for="n in MODULES" :key="n.id" class="node module" :class="{ active: isActive(n.id) }" :aria-current="isActive(n.id) ? 'true' : undefined">
@@ -263,7 +263,8 @@ const retrieval = [
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  border: 1px solid var(--ui-border);
+  /* Node edges at ~3:1 against the canvas (WCAG non-text contrast), not the faint layout border. */
+  border: 1px solid color-mix(in oklab, var(--ui-text-muted) 85%, var(--ui-bg));
   border-radius: 0.375rem;
   padding: 0.55rem 0.35rem;
   font-size: 0.8125rem;
@@ -271,19 +272,19 @@ const retrieval = [
   background: var(--ui-bg);
   transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard);
 }
-.node-icon { width: 0.95rem; height: 0.95rem; flex: none; color: var(--ui-text-muted); transition: color var(--motion-base) var(--motion-ease-standard); }
+.node-icon { width: 0.95rem; height: 0.95rem; flex: none; color: var(--ui-text-toned); transition: color var(--motion-base) var(--motion-ease-standard); }
 /* Active: a stronger border, weight and contrast, plus aria-current; never colour alone. */
 .node.active { border-color: var(--ui-primary); background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ui-primary); }
 .node.active .node-icon { color: var(--ui-primary); }
 .module { flex-direction: column; align-items: flex-start; gap: 0.15rem; padding: 0.6rem 0.7rem; text-align: left; }
-.module-role { font-size: 0.6875rem; color: var(--ui-text-muted); }
+.module-role { font-size: 0.75rem; color: var(--ui-text-toned); }
 @media (max-width: 639px) { .module-role { display: none; } }
 /* The core is the scene's centre: the one muted surface with a strong edge; agents and
    destinations sit on the canvas around it. Restrained linework, no glow. */
 .core {
-  border: 1.5px solid var(--ui-primary);
+  border: 2px solid var(--ui-primary);
   border-radius: 0.625rem;
-  padding: 0.85rem;
+  padding: 0.9rem;
   background: var(--ui-bg-muted);
 }
 .core .node:not(.active) { background: var(--ui-bg); }
@@ -291,10 +292,10 @@ const retrieval = [
 .connector svg { display: block; width: 100%; height: 100%; }
 .connector-label {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  padding: 0 0.4rem; font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: 0.06em;
-  color: var(--ui-text-muted); background: var(--ui-bg); white-space: nowrap;
+  padding: 0 0.45rem; font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.05em;
+  color: var(--ui-text-toned); background: var(--ui-bg); white-space: nowrap;
 }
-.pipe { fill: none; stroke: var(--ui-border-accented); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pipe { fill: none; stroke: var(--ui-text-muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 
 .signal { fill: none; stroke: var(--ui-primary); stroke-width: 2; stroke-dasharray: 10 150; opacity: 0; vector-effect: non-scaling-stroke; }
 /* The one exceptional loop: only while the user has it playing. */

@@ -11,8 +11,8 @@
 
 Hygiene, architecture and agent-security rules for a repository, written as data and checked deterministically. Say which directories may import which, who owns a resource, which files must never be deleted, and which changes to an agent's own permissions, MCP servers and CI must never pass; `comforge architecture check`, `comforge hygiene check` and `comforge security check` fail the change that breaks them, the last judged by the policy on the base branch. TypeScript/JavaScript and (bounded) Rust are analyzed out of the box; any other language can supply its own dependency graph. No model, no network, and it never changes a file.
 
-[![npm](https://img.shields.io/npm/v/@comforge/validation?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/validation)
-[![License](https://img.shields.io/npm/l/@comforge/validation?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/validation?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/validation)
+[![License](https://img.shields.io/npm/l/@comforge/validation?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Optional: with it installed next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), `comforge hygiene` and `comforge architecture` check a repository. [Concept](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/repository-policy.md) · [polyglot reference repository](https://github.com/vikramrao1994/comforge/tree/main/examples/validation-consumer)
 

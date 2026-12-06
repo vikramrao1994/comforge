@@ -11,8 +11,8 @@
 
 Files that people and AI agents exchange through GitHub issues, pull requests and comments: a mockup a person drops into an issue, the screenshots a coding agent publishes to its pull request, a reviewer's revised design, a benchmark CSV, a PDF specification, a ZIP of logs. Each file gets a verified manifest, is stored with GitHub's own features where they fit, and is pulled back byte-exact by whoever has access to the repository. No hosted service, no cloud account.
 
-[![npm](https://img.shields.io/npm/v/@comforge/artifacts?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/artifacts)
-[![License](https://img.shields.io/npm/l/@comforge/artifacts?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/artifacts?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/artifacts)
+[![License](https://img.shields.io/npm/l/@comforge/artifacts?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge). Most people use it through [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli) (`comforge artifacts …`) or [`@comforge/mcp`](https://www.npmjs.com/package/@comforge/mcp) (`comforge_artifacts`, `comforge_artifact_content`, `comforge_artifacts_attach`), which load it as an optional peer. [Concept and recipes](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/artifact-exchange.md)
 
