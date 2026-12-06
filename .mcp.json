@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "comforge": {
+      "type": "stdio",
+      "command": "harness/node_modules/.bin/comforge-mcp",
+      "args": [
+        "--repository",
+        ".",
+        "--profile",
+        "read-only",
+        "--compact-discovery",
+        "--toolset",
+        "knowledge",
+        "--offline"
+      ]
+    }
+  }
+}
