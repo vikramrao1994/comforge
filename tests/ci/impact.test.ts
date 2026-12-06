@@ -347,10 +347,18 @@ describe("isolation the narrowing relies on", () => {
     const readers = sources(["packages", "tests", "tooling", "benchmarks", "examples"]).filter((f) =>
       readFileSync(path.join(REPO, f), "utf8").includes("apps/website"),
     );
-    // Each of these runs in a job that a website change still triggers, or reads only sources.ts
-    // (a shared path): the classifier and its tests, the workflow policy test, the brand check
-    // (job `checks`, always on).
-    const declared = ["tests/ci/impact.test.ts", "tests/release/workflowPolicy.test.ts", "tooling/brand/brand.ts", "tooling/ci/impact.ts"];
+    // Each of these runs in job `checks`, which a website change still triggers, or only names
+    // website paths as fixtures: the classifier and the routing tests (fixtures, sources.ts), the
+    // workflow policy test (sources.ts), the brand check and the knowledge validator, which
+    // reads the site's document selection (both in `bun run validate`).
+    const declared = [
+      "tests/ci/gate.test.ts",
+      "tests/ci/impact.test.ts",
+      "tests/release/workflowPolicy.test.ts",
+      "tooling/brand/brand.ts",
+      "tooling/ci/impact.ts",
+      "tooling/knowledge.ts",
+    ];
     expect(readers.filter((f) => !declared.includes(f))).toEqual([]);
   });
 
