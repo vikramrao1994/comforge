@@ -264,3 +264,17 @@ test("small screens get a documentation menu", async ({ page, isMobile }) => {
   await menu.getByRole("link", { name: "Quickstart" }).first().click();
   await expect(page).toHaveURL(/quickstart-cli$/);
 });
+
+test("the workflow controls stay put across every stage", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await ready(page);
+  const tops = new Set<number>();
+  for (let i = 0; i < 6; i++) {
+    const box = await page.getByTestId("workflow-next").boundingBox();
+    tops.add(Math.round(box?.y ?? -1));
+    await page.getByTestId("workflow-next").click();
+    await page.waitForTimeout(300);
+  }
+  expect([...tops]).toHaveLength(1);
+});

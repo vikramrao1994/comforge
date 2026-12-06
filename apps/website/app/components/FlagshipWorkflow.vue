@@ -167,7 +167,7 @@ const retrieval = [
 
     <div class="progress-track mt-4" aria-hidden="true"><div class="progress-bar" :style="{ width: `${progress}%` }" /></div>
 
-    <div class="mt-3 min-h-[8.5rem]" aria-live="polite" data-testid="workflow-status">
+    <div class="mt-3 min-h-[11rem]" aria-live="polite" data-testid="workflow-status">
       <p class="text-sm font-semibold text-highlighted">{{ status }}</p>
       <Transition name="state" mode="out-in">
         <div :key="stage" class="mt-1 text-sm text-muted">
