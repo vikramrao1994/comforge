@@ -357,8 +357,14 @@ describe("documentation", () => {
 });
 
 describe("isolation the narrowing relies on", () => {
+  // Tracked and new (not ignored) files, so a reader added in the working tree fails here before
+  // it is committed, not only in the next full run.
   const sources = (dirs: string[]) =>
-    spawnSync("git", ["ls-files", "-z", "--", ...dirs], { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 28 })
+    spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...dirs], {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+    })
       .stdout.split("\0")
       .filter((f) => /\.(ts|tsx|mts|mjs|js|sh)$/.test(f));
 
@@ -371,6 +377,7 @@ describe("isolation the narrowing relies on", () => {
     // workflow policy test (sources.ts), the brand check and the knowledge validator, which
     // reads the site's document selection (both in `bun run validate`).
     const declared = [
+      "tests/ci/deployment.test.ts",
       "tests/ci/gate.test.ts",
       "tests/ci/impact.test.ts",
       "tests/release/workflowPolicy.test.ts",
