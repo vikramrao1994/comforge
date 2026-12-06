@@ -22,14 +22,21 @@ const b64url = (s: string) => Buffer.from(s, "utf8").toString("base64url");
 const unb64url = (s: string) => Buffer.from(s, "base64url").toString("utf8");
 
 /** The identity of one publication: the same files to the same place replay, never duplicate. */
+/**
+ * The idempotency key of one publication. `migrated` lists the ids the publication republishes
+ * in new storage (a manifest whose `supersedes` is its own id); it is part of the key only when
+ * non-empty, so every publication without a migration keeps the key it always had, and a
+ * migration is a new publication instead of a replay of the original.
+ */
 export function operationId(
   repository: string,
   target: string,
   manifestIds: readonly string[],
+  migrated: readonly string[] = [],
 ): string {
-  return sha256Hex(
-    [OPERATION_MARKER, repository.toLowerCase(), target, ...[...manifestIds].sort()].join("\n"),
-  ).slice(0, 32);
+  const parts = [OPERATION_MARKER, repository.toLowerCase(), target, ...[...manifestIds].sort()];
+  if (migrated.length > 0) parts.push("migrated", ...[...migrated].sort());
+  return sha256Hex(parts.join("\n")).slice(0, 32);
 }
 
 function humanSize(n: number): string {
