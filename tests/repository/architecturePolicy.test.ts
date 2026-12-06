@@ -67,6 +67,15 @@ describe("comforge.architecture.json", () => {
   );
 
   test.skipIf(!installed)(
+    "a domain root that does not exist fails instead of owning nothing",
+    () => {
+      const problems = checkArchitecture(variant("missing-root", (p) => Object.assign(domain(p, "core"), { root: "packages/core/missing" })));
+      expect(problems.join("\n")).toContain('policy-integrity: domain "core" declares root "packages/core/missing", which does not exist');
+    },
+    60_000,
+  );
+
+  test.skipIf(!installed)(
     "a policy the engine cannot read is a failure, never a pass",
     () => {
       const file = path.join(scratch, "broken.json");

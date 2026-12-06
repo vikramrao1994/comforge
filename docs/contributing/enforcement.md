@@ -19,7 +19,7 @@ appears in a row. Adding a validator without listing it here fails.
 | `bun run validate` | every validator named `validate <name>` below | pre-push hook, the CI checks job, `comforge verify` |
 | `bun run test` | every test file below, with `--isolate` | CI test jobs, `comforge verify` |
 | `bun run lint`, `bun run typecheck` | Biome (a warning fails), every typecheck project | pre-push hook, the CI checks job, `comforge verify` |
-| `.husky/pre-commit` | Biome on staged files; `disclosure`, `routing`, `skills` | each local commit; `HUSKY=0` skips it |
+| `.husky/pre-commit` | Biome on staged files; `disclosure`, `routing`, `skills` | each local commit (`routing` needs `bun run harness:install`); `HUSKY=0` skips it |
 | `tooling/agent-hook.sh` | the published harness's tool-call policy | before each checked tool call of Claude Code and Codex; the OpenCode plugin does the same |
 | `.github/workflows/ci.yml` | the same `lint`, `typecheck`, `validate` and tests, plus the website and release rehearsal jobs | pull requests, pushes to `main`, the schedule |
 
@@ -33,8 +33,9 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | Invariant | Enforced by | Kind | Notes |
 |---|---|---|---|
 | `core` performs no I/O and imports no sibling; a package imports a sibling only by a declared package name; no relative import leaves its package | `validate boundaries` | blocking | text-level check of every `packages/*/src` file |
-| The dependency graph between packages is the declared one, without cycles; package source never imports `tooling/` or `tests/`; tooling never imports tests | `validate architecture`, `comforge.architecture.json`, `tests/repository/architecturePolicy.test.ts` | blocking | judged by the published `comforge architecture validate`; incomplete facts fail |
+| The dependency graph between packages is the declared one, without cycles; package source never imports `tooling/` or `tests/`; tooling never imports tests; every domain root exists | `validate architecture`, `comforge.architecture.json`, `tests/repository/architecturePolicy.test.ts` | blocking | judged by the published `comforge architecture validate`; incomplete facts fail |
 | The harness is an exact published release outside the workspace; root `@comforge/*` dependencies are workspace candidates | `validate harness`, `tests/repository/validators.test.ts` | blocking | [decision 0002](../decisions/0002-published-harness.md) |
+| Repository tooling uses the harness's published APIs where one exists, and says why where it keeps its own code | `docs/contributing/reuse.md`, `tests/repository/validators.test.ts` | advisory | the test holds routing to the published module; the rest of the [reuse map](reuse.md) is reviewed |
 | A change goes in the lowest package that owns the concept | skill `contributor-architecture` | advisory | review decides |
 
 ## Documentation provenance
@@ -92,7 +93,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | The aggregate result fails on a missing, failed, cancelled or silently skipped job, and on a job that did less than decided | `tooling/ci/gate.ts`, `tests/ci/gate.test.ts` | blocking | the logic is tested |
 | The `CI gate` job must pass before a merge | `.github/rulesets/protect-main.json`, `tests/repository/ruleset.test.ts`, `docs/contributing/ci.md` | advisory | declared as a required check; blocking once the owner applies the declared ruleset to the live one (`bun tooling/verifyRuleset.ts`) |
 | `bun test` runs with `--isolate` | `package.json` | advisory | the scripts pass the flag; an ad-hoc run can omit it |
-| A task is routed to one narrow context, and representative tasks reach the expected one | `validate routing`, `tests/repository/fixtures/routing-eval.json` | blocking | routing is guidance: it selects reading, it grants nothing |
+| A task is routed to one narrow context, and representative tasks reach the expected one | `validate routing`, `tests/repository/fixtures/routing-eval.json` | blocking | the published matcher of harness/, the one `comforge context` runs; routing is guidance: it selects reading, it grants nothing |
 
 ## Generated output
 

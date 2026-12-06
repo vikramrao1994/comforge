@@ -72,6 +72,8 @@ export interface Decision {
     readonly reason: string;
   };
   readonly jobs: {
+    /** The package security and public-API suites inside job `checks`. */
+    readonly packageSuites: JobDecision;
     readonly workerUser: JobDecision;
     readonly rehearsal: JobDecision;
     readonly website: JobDecision;
@@ -254,8 +256,19 @@ export function decide(input: Input): Decision {
   const affected = affectedPackages(changed, input.graph);
   const everyPackage = affected.length === PACKAGE_IDS.length;
 
+  const onMain = input.event === "push" && input.ref === "refs/heads/main";
+
   let tests: Decision["tests"];
   if (broad) tests = { mode: "full", packages: [...PACKAGE_IDS], repository: true, reason: broad };
+  // Main is the release boundary: the release workflow builds from CI's result for exactly this
+  // commit, so every suite runs on every platform there, whatever the pull request narrowed to.
+  else if (onMain)
+    tests = {
+      mode: "full",
+      packages: [...PACKAGE_IDS],
+      repository: true,
+      reason: "a push to main is the release boundary: every suite runs",
+    };
   else if (everyPackage)
     tests = {
       mode: "full",
@@ -302,6 +315,22 @@ export function decide(input: Input): Decision {
               : "a release intent changed",
       }
     : { run: false, reason: "no package, release metadata or release tooling changed" };
+  // The fast security and public-API suites in job `checks` belong to @comforge/core, cli and mcp
+  // (packages/core, packages/cli, packages/mcp tests and tests/cli). Every other package feeds cli,
+  // so any package change runs them; documentation, knowledge and website changes cannot reach them.
+  const suiteOwners = affected.filter((id) => id === "core" || id === "cli" || id === "mcp");
+  const packageSuites: JobDecision =
+    tests.mode === "full"
+      ? { run: true, reason: tests.reason }
+      : suiteOwners.length > 0
+        ? {
+            run: true,
+            reason: `affected: ${suiteOwners.map((id) => `@comforge/${id}`).join(", ")}`,
+          }
+        : {
+            run: false,
+            reason: "@comforge/core, cli and mcp, which own these suites, are not affected",
+          };
   const websiteInputs = files.filter(isWebsiteSource);
   const website: JobDecision = broad
     ? { run: true, reason: broad }
@@ -312,7 +341,6 @@ export function decide(input: Input): Decision {
           reason: "no path the website is generated from changed (apps/website/lib/sources.ts)",
         };
 
-  const onMain = input.event === "push" && input.ref === "refs/heads/main";
   const deployment =
     onMain && website.run && !broad
       ? { eligible: true, reason: `main changed ${websiteInputs.length} website source(s)` }
@@ -339,7 +367,7 @@ export function decide(input: Input): Decision {
     examples,
     packages: { changed, affected },
     tests,
-    jobs: { workerUser, rehearsal, website },
+    jobs: { packageSuites, workerUser, rehearsal, website },
     deployment,
   };
 }
@@ -461,6 +489,7 @@ export function outputs(d: Decision): Record<string, string> {
   return {
     tests: d.tests.mode,
     "test-plan": JSON.stringify(testPlan(d)),
+    "package-suites": String(d.jobs.packageSuites.run),
     "worker-user": String(d.jobs.workerUser.run),
     rehearsal: String(d.jobs.rehearsal.run),
     website: String(d.jobs.website.run),
@@ -482,7 +511,16 @@ export function summary(d: Decision): string {
     "",
     "| Job | Runs | Why |",
     "|---|---|---|",
-    row("Lint, types, validators, security", "always", "governance runs on every change"),
+    row(
+      "Lint, types, validators, workflow and repository policy",
+      "always",
+      "governance runs on every change",
+    ),
+    row(
+      "Package security and public-API suites (in the same job)",
+      d.jobs.packageSuites.run ? "yes" : "skipped",
+      d.jobs.packageSuites.reason,
+    ),
     row(
       "Tests (Linux and macOS, Node 22/24/26)",
       d.tests.mode === "selected"

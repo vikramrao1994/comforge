@@ -73,10 +73,20 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # Governance on every change: lint, types, every repository validator, the repository and
+  # workflow policy suites, the release plan. The package security and public-API suites run when
+  # @comforge/core, cli or mcp is affected (any package change affects cli); the test matrix runs
+  # them again with everything else. If the classifier failed, they run.
   checks:
     name: Lint, types, repository validators, security
+    needs: impact
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PACKAGE_SUITES: ${{ needs.impact.outputs.package-suites == 'false' && 'governance' || 'full' }}
+    outputs:
+      executed: ${{ steps.done.outputs.executed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -92,12 +102,21 @@ jobs:
         run: bun run typecheck
       - name: Repository validators (routing, skills, docs, boundaries, harness, disclosure, reference drift, invented flags, versions, recipes, benchmarks and charts, capability coverage, links, README excerpts, brand assets, recorded demos)
         run: bun run validate
-      - name: Security regression suites
-        run: bun test --isolate --timeout 30000 packages/cli/test/authorization.test.ts packages/cli/test/hostPolicy.test.ts packages/mcp/test/adversarial.test.ts packages/core/test/authorization.test.ts tests/release/environmentApproval.test.ts tests/repository
+      - name: Repository security (agent hooks, disclosure, ruleset, validators) and the release environment approval
+        run: bun test --isolate --timeout 30000 tests/release/environmentApproval.test.ts tests/repository
       - name: CI routing and workflow policy (classifier, gate, test plan, workflow invariants)
         run: bun test --isolate --timeout 30000 tests/ci tests/release/workflowPolicy.test.ts
-      - name: Public API and release plan (every shipped change has a reviewed intent)
-        run: bun test --isolate --timeout 30000 tests/cli/contracts.test.ts packages/core/test/surface.test.ts tests/release/releasePlan.test.ts && bun run release:plan
+      - name: Release plan (every shipped change has a reviewed intent)
+        run: bun test --isolate --timeout 30000 tests/release/releasePlan.test.ts && bun run release:plan
+      - name: Package security regression suites (authorization, host policy, adversarial MCP)
+        if: env.PACKAGE_SUITES == 'full'
+        run: bun test --isolate --timeout 30000 packages/cli/test/authorization.test.ts packages/cli/test/hostPolicy.test.ts packages/mcp/test/adversarial.test.ts packages/core/test/authorization.test.ts
+      - name: Public API (CLI contracts and the core surface)
+        if: env.PACKAGE_SUITES == 'full'
+        run: bun test --isolate --timeout 30000 tests/cli/contracts.test.ts packages/core/test/surface.test.ts
+      - name: Report what ran
+        id: done
+        run: echo "executed=$PACKAGE_SUITES" >> "$GITHUB_OUTPUT"
 
   # A required check per matrix cell. Each cell always reports; what it runs is the classifier's
   # test plan: `full` (bun run test), `selected` (the affected packages' suites and the repository
@@ -105,8 +124,10 @@ jobs:
   test:
     name: Tests · ${{ matrix.os }} · Node ${{ matrix.node }} + Bun
     needs: [impact, checks]
-    # Still runs when the classifier failed: its outputs are then empty, which means `full`.
-    if: ${{ !cancelled() && needs.checks.result == 'success' }}
+    # Still runs when the classifier failed: its outputs are then empty, which means `full`. Routed
+    # off, it reports the no-op under its required name, until the owner retires those names and
+    # sets CI_SKIP_ROUTED_JOBS (docs/contributing/ci.md#retiring-no-op-runners): then no runner starts.
+    if: ${{ !cancelled() && needs.checks.result == 'success' && (vars.CI_SKIP_ROUTED_JOBS != 'true' || needs.impact.outputs.tests != 'none') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -156,7 +177,7 @@ jobs:
   worker-user:
     name: Host policy with a real second OS user (Linux)
     needs: [impact, checks]
-    if: ${{ !cancelled() && needs.checks.result == 'success' }}
+    if: ${{ !cancelled() && needs.checks.result == 'success' && (vars.CI_SKIP_ROUTED_JOBS != 'true' || needs.impact.outputs.worker-user != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -199,7 +220,7 @@ jobs:
   rehearsal:
     name: Release rehearsal (credential-free, all five packages)
     needs: [impact, checks]
-    if: ${{ !cancelled() && needs.checks.result == 'success' }}
+    if: ${{ !cancelled() && needs.checks.result == 'success' && (vars.CI_SKIP_ROUTED_JOBS != 'true' || needs.impact.outputs.rehearsal != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

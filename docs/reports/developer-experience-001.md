@@ -18,7 +18,7 @@ check could not be run, the limitation is stated.
 - The nine required checks keep their names. A routed-off job skips its steps, never itself.
 - `CI gate` is declared as a tenth required check; the owner authorized that. Applying the
   declared ruleset to the live one remains an owner step after merge
-  ([CI and impact routing](../contributing/ci.md#the-gate-is-a-required-check)).
+  ([CI and impact routing](../contributing/ci.md#stage-1-the-gate-is-a-required-check)).
 - Cloudflare's Git integration stays the one deployment route. CI builds and tests the site and
   deploys nothing.
 
@@ -174,12 +174,15 @@ release workflow waits for.
   of it.
 - `tooling/ci/impact.ts` classifies the change into a decision with a reason per job.
   `tooling/ci/gate.ts` fails unless every job did what was decided.
-- A run on `main` is never cancelled or replaced. A weekly schedule runs everything.
+- A run on `main` is never cancelled or replaced, and runs every suite: `main` is the release
+  boundary. A weekly schedule runs everything.
+- Job `checks` runs its package security and public-API suites only when a package is affected.
 - The declared ruleset requires `CI gate`, and the release pipeline's proof of green CI for a
   commit now includes it (`tooling/release/candidate.ts`).
 
 The categories, the dependency graph, the isolation proofs and the fail-closed cases are in
-[CI and impact routing](../contributing/ci.md). 135 tests cover them, including hostile paths and
+[CI and impact routing](../contributing/ci.md). 143 tests in `tests/ci` and 18 in the workflow
+policy and ruleset suites cover them, including hostile paths and
 event values, renames and deletions, a missing base, a force push, a new branch, unrelated
 histories, and every way a job can report a false success.
 
@@ -194,6 +197,7 @@ histories, and every way a job can report a false success.
 | Internal knowledge | `tests/` | no | no | no |
 | Root lockfile, a workflow, the harness, an unknown path | full | yes | yes | yes |
 | Schedule, manual run, merge queue | full | yes | yes | yes |
+| Any push to `main` | full | yes | yes | for its sources |
 
 A website-only change runs no package or repository suite, and a package-only change runs no
 website build. Both are asserted by tests against the classifier and the gate.
@@ -215,13 +219,31 @@ knowledge and single-package work from here on, not a reduction of what history 
 
 No narrowed run has executed on GitHub yet: this change touches shared files, so its own CI run
 is a full one. From the measured medians, a website-only pull request should use about 3 minutes
-of real work (checks and website) where it used about 51 (CI and Website). The eight routed-off
-jobs still start a runner each to report their name; that cost is not measured and macOS minutes
-may be billed with a minimum. The first narrowed run on GitHub is the measurement.
+of real work (checks and website) where it used about 51 (CI and Website). Until stage 2, the
+eight routed-off jobs still start a runner each to report their name; that cost is not measured.
+The first narrowed run on GitHub is the measurement.
+
+Moving the package suites out of the always-on path saves 8 to 19 seconds per non-package change
+(security suites 4 to 14 s, API suites 4 to 5 s, measured over seven runs of the checks job). It
+is small, and it is reported as small.
+
+### Revision after the advisory review
+
+An advisory review of `1172052` recommended six revisions. Each was carried out as follows.
+
+| Finding | What changed | Evidence |
+|---|---|---|
+| M1: website job and gate failed | Root cause: Linux fonts wrapped the ready status at phone width, moving the controls 20 px. The line now reserves its longest text's height; a 320 px test reproduces the wrap anywhere. No assertion was weakened | browser suite 117 passed; the gate's own report named the website job as the one mismatch |
+| M2: evidence unreadable to readers | Republished as published-prerelease assets readable with repository read access, each superseding its earlier copy, bound to the final head | readback with `artifacts pull` (see the pull request) |
+| M3: no-op runners | Staged migration: `protect-main.stage-2.json`, `verifyRuleset --exact`, and a `CI_SKIP_ROUTED_JOBS` switch that skips routed-off jobs at job level. The gate accepts a job-level skip only where the decision routed the job off. Live audit: nine required checks, no merge queue, no classic protection, the switch unset | `tests/repository/ruleset.test.ts`, `tests/ci/gate.test.ts`, `tests/release/candidate.test.ts` |
+| M4: package suites in the always-on job | They run only when `core`, `cli` or `mcp` is affected, which is any package change; the gate fails a run that skipped them where they were due | `tests/ci/impact.test.ts`, `tests/ci/gate.test.ts`; saving 8 to 19 s per non-package change |
+| M5: reuse of published APIs | Audited 15 capabilities against the pinned harness. Routing validation now uses the published `@comforge/cli` 0.18.0 module instead of workspace source (all 51 evaluation tasks matched before the switch); the architecture policy adds the published `manifest-integrity` rule. Repository-specific checks are kept, each with its reason | [published reuse](../contributing/reuse.md); clean copy: 15 of 19 validators pass without the harness, the 4 that need it say so, all 19 pass after `harness:install` |
+| M6: Cloudflare duplicate builds | Measured: #87 changed no website source and Cloudflare built it twice (branch preview and main). The build watch paths, which would stop that, are an operator setting. Publication isolation is now tested | `tests/ci/deployment.test.ts`; [measured duplicate builds](../contributing/ci.md#measured-duplicate-builds) |
 
 ### Not done, and why
 
-- The live ruleset was not changed. The declared file is; applying it is a repository setting.
+- The live ruleset was not changed, and `CI_SKIP_ROUTED_JOBS` is not set. The declared stages
+  are in the repository; applying them is a repository setting.
 - Cloudflare still builds every push. Its build watch paths are a project setting; the exact
   list is in [CI and impact routing](../contributing/ci.md#operator-action-cloudflare-build-watch-paths).
   The setting's name and location were not checked against Cloudflare's documentation.
@@ -235,8 +257,10 @@ may be billed with a minimum. The first narrowed run on GitHub is the measuremen
 - Skipping required jobs with a job condition: a skipped matrix reports one unexpanded name and
   the six required cells stay pending.
 - A path filter on the workflow: a required check of a workflow that does not start stays pending.
-- Replacing the nine required checks with the gate alone: fewer runner starts, but it removes
-  required checks, which this change must not do.
+- Replacing the nine required checks with the gate in one step: fewer runner starts at once, but
+  every pull request opened before the switch would wait on checks that stop existing. The staged
+  migration gets the same result without that window.
+- Narrowing pushes to `main`: the release workflow builds from that run, so it stays full.
 - Deploying from Actions: a second deployment route beside Cloudflare's, with a credential CI
   does not hold today.
 - A `knowledge/` directory, per-document frontmatter, and hand-set review dates: each duplicates
@@ -244,7 +268,8 @@ may be billed with a minimum. The first narrowed run on GitHub is the measuremen
 
 ## Follow-ups
 
-- Owner: apply the declared ruleset after merge; set the Cloudflare build watch paths; decide
+- Owner: apply the stage-1 ruleset after merge; after observing it, apply stage 2 and set
+  `CI_SKIP_ROUTED_JOBS`; set the Cloudflare build watch paths; decide
   whether overdue review blocks; decide whether the brand line and social preview follow the new
   headline.
 - Measure the first narrowed CI runs and record the real runner minutes.

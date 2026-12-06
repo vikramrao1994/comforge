@@ -109,15 +109,26 @@ describe("CI proof", () => {
 
   const allGreen = REQUIRED_CHECKS.map((name) => ({ name, conclusion: "success" }));
 
-  test("the required checks are exactly the ruleset's required status checks", () => {
-    const ruleset = JSON.parse(readFileSync(path.join(REPO, ".github/rulesets/protect-main.json"), "utf8")) as {
-      rules: { type: string; parameters?: { required_status_checks?: { context: string }[] } }[];
-    };
-    const contexts = ruleset.rules
+  const requiredContexts = (file: string) =>
+    (
+      JSON.parse(readFileSync(path.join(REPO, ".github/rulesets", file), "utf8")) as {
+        rules: { type: string; parameters?: { required_status_checks?: { context: string }[] } }[];
+      }
+    ).rules
       .filter((r) => r.type === "required_status_checks")
       .flatMap((r) => r.parameters?.required_status_checks ?? [])
       .map((c) => c.context);
-    expect([...REQUIRED_CHECKS].sort() as string[]).toEqual([...contexts].sort());
+
+  test("the required checks are exactly the ruleset's required status checks", () => {
+    expect([...REQUIRED_CHECKS].sort() as string[]).toEqual([...requiredContexts("protect-main.json")].sort());
+  });
+
+  test("after the stage-2 ruleset, the release proof still covers every required check and the gate", () => {
+    // A release commit is a push to main, where every job runs in full (tooling/ci/impact.ts), so
+    // the per-job checks the release proof names still exist after they stop being required.
+    const stage2 = requiredContexts("protect-main.stage-2.json");
+    for (const context of stage2) expect(REQUIRED_CHECKS as readonly string[]).toContain(context);
+    expect(stage2).toContain("CI gate");
   });
 
   test("a required check that succeeded for the commit proves it, even after a failed attempt", async () => {

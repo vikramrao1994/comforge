@@ -1,5 +1,5 @@
 /**
- * `bun tooling/verifyRuleset.ts [--repo OWNER/REPO] [--json]`
+ * `bun tooling/verifyRuleset.ts [--repo OWNER/REPO] [--file PATH] [--exact] [--json]`
  *
  * Read-only check that the live `protect-main` ruleset enforces at least what
  * `.github/rulesets/protect-main.json` declares: active, on the default branch, no bypass,
@@ -7,6 +7,10 @@
  * status check (by name and by the GitHub Actions app). It only reads (`gh api`, GET); applying
  * the ruleset is an owner action. Until this prints PASS, CI is advisory: a direct push to
  * `main` would not wait for it.
+ *
+ * `--file` checks another declared stage (.github/rulesets/protect-main.stage-2.json).
+ * `--exact` also fails when the live ruleset requires a check the file does not declare: the
+ * condition for skipping routed-off CI jobs at job level (docs/contributing/ci.md).
  *
  * Exit 0 PASS, 1 FAIL, 2 the ruleset could not be read.
  */
@@ -29,6 +33,20 @@ export type Ruleset = {
 type Check = { context: string; integration_id?: number };
 
 const DEFAULT_BRANCH = new Set(["~DEFAULT_BRANCH", "refs/heads/main"]);
+
+const requiredContexts = (r: Ruleset) =>
+  r.rules
+    .filter((rule) => rule.type === "required_status_checks")
+    .flatMap((rule) => (rule.parameters?.required_status_checks ?? []) as Check[])
+    .map((c) => c.context);
+
+/** Required checks `live` has that `expected` does not declare. */
+export function undeclaredChecks(expected: Ruleset, live: Ruleset): string[] {
+  const declared = new Set(requiredContexts(expected));
+  return requiredContexts(live)
+    .filter((c) => !declared.has(c))
+    .map((c) => `required check not declared: ${c}`);
+}
 
 /** Every way `live` is weaker than `expected`; empty when it enforces at least as much. */
 export function rulesetGaps(expected: Ruleset, live: Ruleset): string[] {
@@ -89,7 +107,10 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   const i = argv.indexOf("--repo");
   const repo = i >= 0 ? (argv[i + 1] as string) : "vikramrao1994/comforge";
-  const expected = JSON.parse(readFileSync(path.join(REPO, RULESET_FILE), "utf8")) as Ruleset;
+  // `--file` checks the live ruleset against another declared stage (docs/contributing/ci.md).
+  const f = argv.indexOf("--file");
+  const file = f >= 0 ? (argv[f + 1] as string) : RULESET_FILE;
+  const expected = JSON.parse(readFileSync(path.join(REPO, file), "utf8")) as Ruleset;
   let live: Ruleset | null = null;
   try {
     const list = gh([`repos/${repo}/rulesets`]) as { id: number; name: string }[];
@@ -99,7 +120,12 @@ if (import.meta.main) {
     console.error(`verifyRuleset: cannot read ${repo} rulesets: ${(error as Error).message}`);
     process.exit(2);
   }
-  const gaps = live ? rulesetGaps(expected, live) : [`no ruleset named ${expected.name}`];
+  const gaps = live
+    ? [
+        ...rulesetGaps(expected, live),
+        ...(argv.includes("--exact") ? undeclaredChecks(expected, live) : []),
+      ]
+    : [`no ruleset named ${expected.name}`];
   const result = {
     repository: repo,
     ruleset: expected.name,

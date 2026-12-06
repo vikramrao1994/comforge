@@ -23,8 +23,14 @@ everything runs. The decision (`comforge-ci-impact/v1`) is deterministic. CI upl
 
 ## What a change runs
 
-`bun run lint`, `typecheck`, `validate`, the security suites, the routing tests and the release
-plan (job `checks`) run on every change. The rest depends on the categories of the changed paths.
+Job `checks` runs governance on every change: `bun run lint`, `typecheck`, `validate`, the
+repository security suites (`tests/repository`: agent hooks, disclosure, ruleset, validators), the
+routing and workflow policy tests, and the release plan. Its package security and public-API
+suites (`packages/{cli,mcp,core}` authorization, host policy and adversarial tests, the CLI
+contracts and the core surface) run when `core`, `cli` or `mcp` is affected. Every package feeds
+`cli`, so that is any package change; the test matrix runs them again with everything else.
+
+The rest depends on the categories of the changed paths. On a pull request:
 
 | Changed | Category | Tests (Linux and macOS, Node 22/24/26) | Second-user host policy | Release rehearsal | Website |
 |---|---|---|---|---|---|
@@ -41,12 +47,17 @@ plan (job `checks`) run on every change. The rest depends on the categories of t
 A change with several categories runs the union. When the affected packages are all of them, the
 test plan is `full`.
 
+A push to `main` runs every suite on every platform, whatever the pull request narrowed to: `main`
+is the release boundary, and the release workflow builds from CI's result for exactly that commit.
+The website job still runs only for its sources there.
+
 "Depends on" is the registry's `dependsOn` joined with every `@comforge/*` entry of each package
 manifest, optional peers included. `tests/ci/impact.test.ts` checks that this graph covers every
 import in package source.
 
 ### When everything runs regardless
 
+- A push to `main` (every suite; the website only for its sources).
 - A schedule (weekly), a manual run, a merge queue entry, or any event that is not a pull request
   or a push.
 - A push that creates a branch, a force push, or a base or head commit that is missing from the
@@ -69,24 +80,33 @@ the path to a broader category; do not extend the allowance without a reason.
 ## Required checks never stay pending
 
 The `protect-main` ruleset requires nine job checks by name: `checks`, the second-user job, the
-rehearsal and the six test cells. These jobs always run. When the decision routes one off, its
-steps are skipped, the first step says why, and the job reports success under the same name. No
-existing required check is renamed or removed.
+rehearsal and the six test cells. Today these jobs always run. When the decision routes one off,
+its steps are skipped, the first step says why, and the job reports success under the same name.
+No existing required check is renamed or removed.
+
+That costs a runner start for each of the eight routed-off jobs, up to six of them on macOS
+([retiring no-op runners](#retiring-no-op-runners) removes it).
 
 The website job is not a required check. It is skipped as a job.
 
-Each routed job reports what it did in an `executed` output. `tooling/ci/gate.ts` fails when
+Each routed job reports what it did in an `executed` output: the test plan's mode, `full` or
+`none`, and for `checks`, `full` or `governance`. `tooling/ci/gate.ts` fails when
 
-- a job is missing, failed, was cancelled or was skipped without a decision to skip it;
-- a job succeeded but did less, or more, than decided;
+- a job is missing, failed, was cancelled or was skipped where the decision runs it;
+- a job succeeded but did less, or more, than decided, including `checks` skipping its package
+  suites where a package is affected;
 - a job exists that the gate does not expect;
 - the decision is missing or unreadable.
 
-### The gate is a required check
+A routed-off job may report the no-op or be skipped as a job; the gate accepts either, and only
+for a job the decision routed off.
+
+### Stage 1: the gate is a required check
 
 `.github/rulesets/protect-main.json` declares `CI gate` as a tenth required check, beside the
 nine it already had; the owner authorized that change. The declared file is not the live
-setting. Applying it is one step in the repository settings, after this workflow is on `main`:
+setting (`bun tooling/verifyRuleset.ts` today: `required check missing: CI gate`). After this
+workflow is on `main`:
 
 1. Merge the pull request that adds the gate. Applying the ruleset earlier would leave every
    pull request without the new workflow waiting for a check it cannot report.
@@ -98,6 +118,30 @@ same ten checks (`tooling/release/candidate.ts`).
 
 Until step 2, a job that did less than decided fails the gate visibly but does not block a
 merge. `tests/repository/ruleset.test.ts` lists the two jobs that are deliberately not required.
+
+### Retiring no-op runners
+
+Stage 2 stops routed-off jobs from starting a runner. It is two owner settings, applied together
+after stage 1 has been observed on real pull requests:
+
+1. Apply `.github/rulesets/protect-main.stage-2.json`. It requires `checks` and `CI gate` only,
+   and is otherwise identical to stage 1 (`tests/repository/ruleset.test.ts` proves both).
+2. Confirm with `bun tooling/verifyRuleset.ts --file .github/rulesets/protect-main.stage-2.json --exact`.
+   `--exact` fails while the live ruleset still requires a per-job check.
+3. Set the repository variable `CI_SKIP_ROUTED_JOBS` to `true`. Routed-off test cells, the
+   second-user job and the rehearsal are then skipped as jobs, and the gate accepts the skip
+   only where the decision routed the job off.
+
+The order is safe either way:
+
+- Variable before ruleset: a website-only pull request waits for the eight per-job checks, which
+  a skipped job does not report under those names. Merges block; nothing gets through.
+- Ruleset before variable: everything works as in stage 1.
+
+To go back, unset the variable, then reapply stage 1.
+
+The release proof keeps naming all ten checks after stage 2. A release commit is a push to `main`,
+where every job runs (`tests/release/candidate.test.ts`).
 
 ## Untrusted input
 
@@ -128,6 +172,35 @@ website job builds and tests the site and runs a Wrangler dry run. It uploads no
 The decision carries `deployment.eligible` with a reason. It is information: `true` only for a
 push to `main` that changed a website source (or could not be narrowed). It grants nothing.
 
+Nothing on the website path can publish a package. `main` carries two workflows, CI and release.
+Each npm workflow lives on its package's release branch and runs only for a tag of that package,
+which only the release job creates, and only for packages with release intents. The site's build
+names no publication and no npm credential (`tests/ci/deployment.test.ts`).
+
+### Measured duplicate builds
+
+Cloudflare posts a `Workers Builds: comforge` check run for each build. On the last eight commits
+of `main` up to `2ecfabe`, it built three; the five before had no Cloudflare build.
+
+| Commit | Change | Website sources | Cloudflare builds (branch, then main) |
+|---|---|---|---|
+| #88 (`2ecfabe`) | website origin | yes | main |
+| #87 (`44c48ee`) | packages and release intents | no | branch preview and main |
+| #85 (`6b3bb0e`) | the website | yes | branch preview and main |
+
+#87 changed no website source. Both of its Cloudflare builds rebuilt an unchanged site. The CI
+website job also builds and tests the site; Cloudflare's builds are the deployment route. The two
+builds are kept separate on purpose: CI validates a pull request with browsers and accessibility,
+holds no credential, and does not deploy. Cloudflare holds the deployment credential and does not
+run the tests.
+
+Build durations are not measurable from GitHub: Cloudflare posts each check run already
+complete, with equal start and end times.
+
+Reusing CI's build output for deployment would remove one build per website change. It would
+also need a Cloudflare credential in Actions and a second deployment route, which this change
+does not add.
+
 ### Operator action: Cloudflare build watch paths
 
 Cloudflare builds every push unless its project setting says otherwise, so a package-only change
@@ -149,8 +222,17 @@ wrangler.jsonc
 .node-version
 ```
 
-`tests/ci/impact.test.ts` keeps this list equal to the source list. Whether the setting is
-applied can only be seen in the Cloudflare dashboard; this repository does not verify it.
+`tests/ci/impact.test.ts` keeps this list equal to the source list. The setting's name and place
+were not checked against Cloudflare's documentation.
+
+To confirm it after applying, merge a package-only pull request. No `Workers Builds` check run
+should appear on its head or on its merge commit:
+
+```sh
+gh api "repos/OWNER/REPO/commits/SHA/check-runs" --jq '.check_runs[] | select(.app.slug | test("cloudflare"; "i")) | .name'
+```
+
+The command prints nothing when Cloudflare skipped the build.
 
 Rollback is Cloudflare's: redeploy an earlier version from the project's deployments list, or
 revert the commit on `main`.

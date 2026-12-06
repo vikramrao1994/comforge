@@ -272,6 +272,25 @@ describe("routing decisions", () => {
     expect(pr(["mystery"], "push", "refs/heads/main").deployment.eligible).toBe(true);
   });
 
+  test("a push to main is the release boundary: every suite runs, the website only for its sources", () => {
+    const pkg = pr(["packages/mcp/src/server.ts"], "push", "refs/heads/main");
+    expect(shape(pkg)).toEqual({ tests: "full", workerUser: true, rehearsal: true, website: false });
+    expect(pkg.tests.reason).toContain("release boundary");
+    const site = pr(["apps/website/app/app.vue"], "push", "refs/heads/main");
+    expect(shape(site)).toEqual(FULL);
+    // A push to another branch is narrowed as usual.
+    expect(shape(pr(["apps/website/app/app.vue"], "push", "refs/heads/feature")).tests).toBe("none");
+  });
+
+  test("the package security and public-API suites run for every package change and only skip for none", () => {
+    for (const id of PACKAGE_IDS) expect([id, pr([`packages/${id}/src/a.ts`]).jobs.packageSuites.run]).toEqual([id, true]);
+    expect(pr(["tests/cli/contracts.test.ts"]).jobs.packageSuites.run).toBe(true);
+    for (const files of [["apps/website/app/app.vue"], ["docs/a.md"], ["skills/a/SKILL.md"], ["release-intents/a.json"], ["evidence/benchmarks/a.json"]])
+      expect([files[0], pr(files).jobs.packageSuites.run]).toEqual([files[0], false]);
+    expect(pr(["bun.lock"]).jobs.packageSuites.run).toBe(true);
+    expect(pr(["apps/website/a.vue"], "schedule").jobs.packageSuites.run).toBe(true);
+  });
+
   test("every skip carries its reason, and the decision is deterministic", () => {
     const d = pr(["apps/website/app/app.vue"]);
     for (const reason of [d.tests.reason, d.jobs.workerUser.reason, d.jobs.rehearsal.reason, d.jobs.website.reason, d.deployment.reason])
@@ -471,8 +490,8 @@ describe("the classifier as CI runs it", () => {
     const r = run({ CI_EVENT: "workflow_dispatch" });
     expect(r.status).toBe(0);
     expect(r.decision.tests.mode).toBe("full");
-    expect(Object.keys(r.written).sort()).toEqual(["decision", "rehearsal", "test-plan", "tests", "website", "worker-user"]);
-    expect(r.written).toMatchObject({ tests: "full", rehearsal: "true", website: "true", "worker-user": "true" });
+    expect(Object.keys(r.written).sort()).toEqual(["decision", "package-suites", "rehearsal", "test-plan", "tests", "website", "worker-user"]);
+    expect(r.written).toMatchObject({ tests: "full", "package-suites": "true", rehearsal: "true", website: "true", "worker-user": "true" });
     expect(JSON.parse(r.written.decision as string)).toEqual(r.decision);
   });
   test("hostile event values are data: the run is full and nothing is executed", () => {

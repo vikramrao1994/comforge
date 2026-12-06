@@ -19,7 +19,7 @@ Git hooks (Husky, installed by `bun install` through the `prepare` script):
 
 | Hook | Runs |
 |---|---|
-| `pre-commit` | Biome on the staged files; the disclosure, routing and skills validators |
+| `pre-commit` | Biome on the staged files; the disclosure, routing and skills validators (routing reads the manifest with the published harness, so run `bun run harness:install` first) |
 | `commit-msg` | commitlint (`commitlint.config.ts`): Conventional Commits, a package id or a repository area as scope, footers up to 200 characters |
 | `pre-push` | `lint`, `typecheck` and `validate` |
 

@@ -62,6 +62,7 @@
     }
   ],
   "rules": [
+    { "id": "policy-integrity", "type": "manifest-integrity", "severity": "error" },
     {
       "id": "package-dependencies",
       "type": "domain-dependencies",

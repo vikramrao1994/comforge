@@ -35,6 +35,11 @@ export interface NeedsEntry {
 }
 export type Needs = Readonly<Record<string, NeedsEntry>>;
 
+interface Outcome {
+  readonly result: string;
+  readonly executed?: string;
+}
+
 export interface Verdict {
   readonly ok: boolean;
   readonly problems: readonly string[];
@@ -47,7 +52,12 @@ function parseDecision(raw: string | undefined): Decision | undefined {
     const d = JSON.parse(raw) as Decision;
     if (d?.schema !== SCHEMA) return undefined;
     if (!["full", "selected", "none"].includes(d.tests?.mode)) return undefined;
-    for (const job of [d.jobs?.workerUser, d.jobs?.rehearsal, d.jobs?.website])
+    for (const job of [
+      d.jobs?.packageSuites,
+      d.jobs?.workerUser,
+      d.jobs?.rehearsal,
+      d.jobs?.website,
+    ])
       if (typeof job?.run !== "boolean") return undefined;
     return d;
   } catch {
@@ -65,38 +75,53 @@ export function evaluate(needs: Needs, rawDecision: string | undefined): Verdict
   for (const job of Object.keys(needs))
     if (!(EXPECTED_JOBS as readonly string[]).includes(job)) problems.push(`unexpected job ${job}`);
 
-  /** What each job must report: its result and, where it has one, its `executed` output. */
-  const expected: Record<JobId, { result: string; executed?: string }> = {
-    impact: { result: "success" },
-    checks: { result: "success" },
-    test: { result: "success", executed: decision?.tests.mode ?? "full" },
-    "worker-user": {
-      result: "success",
-      executed: (decision?.jobs.workerUser.run ?? true) ? "full" : "none",
-    },
-    rehearsal: {
-      result: "success",
-      executed: (decision?.jobs.rehearsal.run ?? true) ? "full" : "none",
-    },
-    // Not a required check, so it is skipped as a job instead of as steps.
-    website: { result: (decision?.jobs.website.run ?? true) ? "success" : "skipped" },
+  /**
+   * The outcomes each job may report. A job the decision runs must succeed and report the work it
+   * was given. A routed-off job may report the no-op (`success`, executed `none`: its steps were
+   * skipped, today's mode) or be skipped as a job (`skipped`: once routed-off jobs no longer start a
+   * runner, docs/contributing/ci.md#retiring-no-op-runners). Nothing else is accepted.
+   */
+  const routed = (run: boolean, executed: string): Outcome[] =>
+    run
+      ? [{ result: "success", executed }]
+      : [{ result: "success", executed: "none" }, { result: "skipped" }];
+  const testMode = decision?.tests.mode ?? "full";
+  const expected: Record<JobId, Outcome[]> = {
+    impact: [{ result: "success" }],
+    checks: [
+      {
+        result: "success",
+        executed: (decision?.jobs.packageSuites.run ?? true) ? "full" : "governance",
+      },
+    ],
+    test: routed(testMode !== "none", testMode),
+    "worker-user": routed(decision?.jobs.workerUser.run ?? true, "full"),
+    rehearsal: routed(decision?.jobs.rehearsal.run ?? true, "full"),
+    // Not a required check: it is skipped as a job instead of as steps.
+    website:
+      (decision?.jobs.website.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
   };
+  const show = (o: Outcome) =>
+    o.executed === undefined ? o.result : `${o.result}, executed ${o.executed}`;
 
   for (const job of EXPECTED_JOBS) {
-    const want = expected[job];
+    const allowed = expected[job];
     const got = needs[job];
-    const wanted = want.executed ? `${want.result}, executed ${want.executed}` : want.result;
+    const wanted = allowed.map(show).join(" or ");
     if (!got || typeof got.result !== "string") {
       problems.push(`${job}: no result`);
       rows.push({ job, expected: wanted, actual: "missing", ok: false });
       continue;
     }
     const executed = got.outputs?.executed;
-    const actual = want.executed
-      ? `${got.result}, executed ${executed || "(not reported)"}`
-      : got.result;
-    const ok =
-      got.result === want.result && (want.executed === undefined || executed === want.executed);
+    const reports = allowed.some((o) => o.executed !== undefined);
+    const actual =
+      reports && got.result !== "skipped"
+        ? `${got.result}, executed ${executed || "(not reported)"}`
+        : got.result;
+    const ok = allowed.some(
+      (o) => got.result === o.result && (o.executed === undefined || executed === o.executed),
+    );
     if (!ok) problems.push(`${job}: expected ${wanted}; got ${actual}`);
     rows.push({ job, expected: wanted, actual, ok });
   }

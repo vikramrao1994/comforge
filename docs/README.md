@@ -111,6 +111,7 @@ Per-package references are the package READMEs: [cli](../packages/cli/README.md)
 [Contributing](contributing/contributing.md) · [writing guide](contributing/writing.md) ·
 [visual identity and assets](contributing/visual-identity.md) ·
 [the knowledge map](contributing/knowledge.md) · [what enforces what](contributing/enforcement.md) ·
+[reuse of the published harness](contributing/reuse.md) ·
 [release governance](contributing/release-governance.md) ·
 [CI and impact routing](contributing/ci.md) ·
 [release publisher transition](contributing/release-transition.md) ·

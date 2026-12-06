@@ -255,6 +255,7 @@
       "documents": [
         "docs/contributing/contributing.md",
         "docs/contributing/enforcement.md",
+        "docs/contributing/reuse.md",
         "docs/contributing/writing.md",
         "docs/reference/compatibility.md",
         "skills/contributor-package-development/SKILL.md",

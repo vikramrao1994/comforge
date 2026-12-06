@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { REPO } from "./checks";
+import { HARNESS_MISSING, REPO } from "./checks";
 import { trackedFiles } from "./disclosure";
 
 export const KNOWLEDGE_MANIFEST = "context/knowledge.json";
@@ -507,7 +507,7 @@ export async function repositoryFacts(
   root = REPO,
 ): Promise<KnowledgeFacts | string> {
   const knowledge = await publishedKnowledge(root);
-  if (!knowledge) return "the published harness is not installed: run `bun run harness:install`";
+  if (!knowledge) return HARNESS_MISSING;
   const read = (f: string) => readFileSync(path.join(root, f), "utf8");
   let policy: ReturnType<PublishedKnowledge["parsePolicy"]>;
   try {

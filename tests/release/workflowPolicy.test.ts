@@ -97,11 +97,17 @@ describe("ci.yml", () => {
     // The classifier runs before any install: no dependency's code sees the event.
     expect(wf.jobs.impact?.steps.some((s) => (s.run ?? "").includes("install"))).toBe(false);
   });
-  test("a required job that is routed off still reports: its steps are skipped, never the job", () => {
+  test("a required job that is routed off still reports, unless the owner switched to job-level skips", () => {
+    const routedOff: Record<string, string> = {
+      test: "needs.impact.outputs.tests != 'none'",
+      "worker-user": "needs.impact.outputs.worker-user != 'false'",
+      rehearsal: "needs.impact.outputs.rehearsal != 'false'",
+    };
     for (const id of ["test", "worker-user", "rehearsal"]) {
       const job = wf.jobs[id] as Job;
-      // The job condition never reads the routing decision, and it survives a failed classifier.
-      expect([id, job.if]).toEqual([id, expr("!cancelled() && needs.checks.result == 'success'")]);
+      // The job runs unless the switch is on AND the decision routed it off; an empty output (the
+      // classifier failed) never equals 'none' or 'false', so a failed classifier runs every job.
+      expect([id, job.if]).toEqual([id, expr(`!cancelled() && needs.checks.result == 'success' && (vars.CI_SKIP_ROUTED_JOBS != 'true' || ${routedOff[id]})`)]);
       expect(needs(id).sort()).toEqual(["checks", "impact"]);
       // An empty output (the classifier failed) means full work, never none.
       expect(job.env?.MODE).toMatch(/\|\| 'full' \}\}$/);
@@ -112,8 +118,22 @@ describe("ci.yml", () => {
       expect(notice?.if).toBe("env.MODE == 'none'");
       for (const s of work) expect([id, s.name ?? s.uses, (s.if ?? "").includes("env.MODE != 'none'")]).toEqual([id, s.name ?? s.uses, true]);
     }
-    expect(wf.jobs.checks?.if).toBeUndefined();
-    expect(wf.jobs.checks?.needs).toBeUndefined();
+  });
+  test("checks always runs, even when the classifier failed, and runs the package suites unless told not to", () => {
+    const job = wf.jobs.checks as Job;
+    expect(job.if).toBe(expr("!cancelled()"));
+    expect(needs("checks")).toEqual(["impact"]);
+    expect(job.env?.PACKAGE_SUITES).toBe(expr("needs.impact.outputs.package-suites == 'false' && 'governance' || 'full'"));
+    const conditional = job.steps.filter((s) => s.if !== undefined);
+    expect(conditional.map((s) => s.if)).toEqual(["env.PACKAGE_SUITES == 'full'", "env.PACKAGE_SUITES == 'full'"]);
+    // Governance never depends on the decision.
+    const always = job.steps
+      .filter((s) => s.if === undefined)
+      .map((s) => s.run ?? "")
+      .join("\n");
+    for (const command of ["bun run lint", "bun run typecheck", "bun run validate", "tests/repository", "tests/ci", "bun run release:plan"])
+      expect(always).toContain(command);
+    expect(job.steps.at(-1)).toEqual({ name: "Report what ran", id: "done", run: 'echo "executed=$PACKAGE_SUITES" >> "$GITHUB_OUTPUT"' });
   });
   test("the website job runs unless the decision says no, and installs only its own lockfile", () => {
     const job = wf.jobs.website as Job;

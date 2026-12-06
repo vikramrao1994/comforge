@@ -20,7 +20,7 @@ function faithful(raw: string): Record<string, { result: string; outputs: Record
   const d = JSON.parse(raw) as ReturnType<typeof decide>;
   return {
     impact: { result: "success", outputs: { decision: raw } },
-    checks: { result: "success", outputs: {} },
+    checks: { result: "success", outputs: { executed: d.jobs.packageSuites.run ? "full" : "governance" } },
     test: { result: "success", outputs: { executed: d.tests.mode } },
     "worker-user": { result: "success", outputs: { executed: d.jobs.workerUser.run ? "full" : "none" } },
     rehearsal: { result: "success", outputs: { executed: d.jobs.rehearsal.run ? "full" : "none" } },
@@ -85,6 +85,30 @@ describe("the gate passes only what the decision describes", () => {
   test("a job that did more than decided is also a mismatch: the decision and the run must agree", () => {
     expect(evaluate(withJob(WEBSITE_ONLY, "test", { executed: "full" }), WEBSITE_ONLY).ok).toBe(false);
     expect(evaluate(withJob(PACKAGE_ONLY, "website", { result: "success" }), PACKAGE_ONLY).ok).toBe(false);
+  });
+
+  test("a routed-off job may be skipped as a job (no runner), but only where the decision routed it off", () => {
+    for (const job of ["test", "worker-user", "rehearsal"]) {
+      expect([job, evaluate(withJob(WEBSITE_ONLY, job, { result: "skipped" }), WEBSITE_ONLY).ok]).toEqual([job, true]);
+      // The same skip where the decision runs the job is a false success.
+      expect([job, evaluate(withJob(FULL, job, { result: "skipped" }), FULL).ok]).toEqual([job, false]);
+    }
+    // A package change runs the tests and the rehearsal: skipping either fails.
+    expect(evaluate(withJob(PACKAGE_ONLY, "test", { result: "skipped" }), PACKAGE_ONLY).ok).toBe(false);
+    expect(evaluate(withJob(PACKAGE_ONLY, "rehearsal", { result: "skipped" }), PACKAGE_ONLY).ok).toBe(false);
+    // Skipped with a claimed no-op is still skipped, and accepted only when routed off.
+    expect(evaluate(withJob(KNOWLEDGE_ONLY, "worker-user", { result: "skipped", executed: "full" }), KNOWLEDGE_ONLY).ok).toBe(true);
+  });
+
+  test("the package security and API suites in checks cannot be skipped where a package is affected", () => {
+    expect(evaluate(withJob(PACKAGE_ONLY, "checks", { executed: "governance" }), PACKAGE_ONLY).ok).toBe(false);
+    expect(evaluate(withJob(FULL, "checks", { executed: "governance" }), FULL).ok).toBe(false);
+    expect(evaluate(withJob(FULL, "checks", { executed: "" }), FULL).ok).toBe(false);
+    expect(evaluate(withJob(WEBSITE_ONLY, "checks", { executed: "governance" }), WEBSITE_ONLY).ok).toBe(true);
+    // And without a decision they must have run.
+    expect(evaluate(withJob(WEBSITE_ONLY, "checks", { executed: "governance" }), undefined).problems.join("\n")).toContain(
+      "checks: expected success, executed full",
+    );
   });
 
   test("a job the gate does not know is rejected", () => {

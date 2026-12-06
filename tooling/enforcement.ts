@@ -14,7 +14,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { REPO } from "./checks";
+import { HARNESS_MISSING, REPO } from "./checks";
 
 export const ENFORCEMENT_MAP = "docs/contributing/enforcement.md";
 export const INVARIANT_CLASSES = [
@@ -123,8 +123,7 @@ const HARNESS_CLI = "harness/node_modules/@comforge/cli/dist/cli.js";
 
 /** The published architecture engine over a policy file; `root` is the repository it analyzes. */
 export function checkArchitecture(policy = "comforge.architecture.json", root = REPO): string[] {
-  if (!existsSync(path.join(REPO, HARNESS_CLI)))
-    return ["the published harness is not installed: run `bun run harness:install`"];
+  if (!existsSync(path.join(REPO, HARNESS_CLI))) return [HARNESS_MISSING];
   const r = spawnSync(
     process.execPath,
     [path.join(REPO, HARNESS_CLI), "architecture", "validate", "--policy", policy, "--json"],
