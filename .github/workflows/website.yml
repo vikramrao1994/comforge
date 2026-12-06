@@ -16,6 +16,8 @@ on:
       - "packages/*/CHANGELOG.md"
       - "tooling/benchmarks/guided.ts"
       - ".github/workflows/website.yml"
+      - "wrangler.jsonc"
+      - ".node-version"
   push:
     branches: [main]
     paths:
@@ -28,6 +30,8 @@ on:
       - "packages/*/CHANGELOG.md"
       - "tooling/benchmarks/guided.ts"
       - ".github/workflows/website.yml"
+      - "wrangler.jsonc"
+      - ".node-version"
   workflow_dispatch:
 
 permissions:

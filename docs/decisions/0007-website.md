@@ -38,6 +38,6 @@ outside the package workspace, and is never published to npm.
 
 A docs change can break the site build (a heading the install snippets depend on, a claim whose
 source changed). That is intended: the site then fails in CI instead of stating something stale.
-Hosting is Cloudflare Workers static assets (`apps/website/wrangler.jsonc`), built by Cloudflare's
+Hosting is Cloudflare Workers static assets (`wrangler.jsonc` at the repository root, which builds `apps/website`), built by Cloudflare's
 Git integration that the owner connected; previews come from pull requests and production from
 `main`. Connecting, configuring and promoting are owner actions; no workflow here deploys.

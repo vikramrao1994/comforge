@@ -14,4 +14,6 @@ export const WEBSITE_SOURCES = [
   "packages/*/CHANGELOG.md",
   "tooling/benchmarks/guided.ts",
   ".github/workflows/website.yml",
+  "wrangler.jsonc",
+  ".node-version",
 ] as const;

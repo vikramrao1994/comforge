@@ -68,26 +68,29 @@ SITE_URL=https://<host> bun run generate   # canonical URLs and sitemap use SITE
 bun scripts/serve.ts 4173                  # local preview of the static output
 ```
 
-Hosting is Cloudflare Workers (static assets only): `apps/website/wrangler.jsonc` names the
-Worker `comforge`, serves `.output/public` with clean URLs and the generated 404 page, and has no
-script, bindings or secrets. `public/_headers` sets the response headers (a strict
+Hosting is Cloudflare Workers (static assets only). `wrangler.jsonc` at the repository root
+names the Worker `comforge`, runs a custom build (`bun install --frozen-lockfile && bun run
+generate` in `apps/website`), serves `apps/website/.output/public` with clean URLs and the
+generated 404 page, and has no script, bindings or secrets. Wrangler is pinned in the root
+lockfile, so Cloudflare's default `npx wrangler …` runs that version; `.node-version` selects
+Node 24. `apps/website/public/_headers` sets the response headers (a strict
 Content-Security-Policy, no framing, immutable caching of hashed build files); the local preview
 server applies the same file, so the browser tests run under the deployed policy. Check the
-configuration without an account: `bun run generate && bun run hosting:check` (a Wrangler dry
-run; CI runs it too).
+configuration without an account: `bun run hosting:check` in `apps/website` (a Wrangler dry run
+from the repository root, including the build; CI runs it too).
 
-The owner connects the repository and sets the build in the Cloudflare dashboard (Workers &
-Pages → `comforge` → Settings → Build):
+The owner connects the repository in the Cloudflare dashboard (Workers & Pages → `comforge` →
+Settings → Build). The defaults are what this configuration expects:
 
 | Setting | Value |
 |---|---|
-| Root directory | `apps/website` |
-| Build command | `bun install --frozen-lockfile && bun run generate` |
-| Deploy command (production branch `main`) | `bunx wrangler deploy` |
-| Non-production branch deploy command | `bunx wrangler versions upload` (a preview URL per pull request, not production) |
+| Root directory | empty (the repository root; the build changes into `apps/website` itself) |
+| Build command | empty (the custom build in `wrangler.jsonc` runs it) |
+| Deploy command (production branch `main`) | the default, `npx wrangler deploy` |
+| Non-production branch deploy command | the default, `npx wrangler preview` (needs the `previews` block, which is present) |
 | Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |
-| Build watch paths (include; relative to the repository root, comma-separated) | the list in `apps/website/lib/sources.ts` (`apps/website/*`, `docs/*`, `evidence/benchmarks/*`, `releases/records/*`, `releases/baseline/*`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`), so unrelated pull requests do not build |
-| Build variables | `SITE_URL` = the production origin (for canonical URLs and the sitemap); `BUN_VERSION` = `1.4.1`; `WRANGLER_SEND_METRICS` = `false` |
+| Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
+| Build variables | `SITE_URL` = the production origin (canonical URLs and the sitemap; `http://localhost:3000` without it); optionally `WRANGLER_SEND_METRICS` = `false` |
 
 The build clones the whole repository: the site is generated from `docs/`, `evidence/` and the
 release records at the repository root. No workflow in this repository deploys, and merging to

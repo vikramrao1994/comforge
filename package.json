@@ -58,8 +58,8 @@
     "@comforge/github": "workspace:*",
     "@comforge/knowledge": "workspace:*",
     "@comforge/ledger": "workspace:*",
-    "@comforge/validation": "workspace:*",
     "@comforge/mcp": "workspace:*",
+    "@comforge/validation": "workspace:*",
     "@commitlint/cli": "21.0.2",
     "@commitlint/config-conventional": "21.0.2",
     "@commitlint/types": "21.0.1",
@@ -72,6 +72,7 @@
     "typescript": "7.0.2",
     "undici-types": "6.21.0",
     "web-tree-sitter": "0.27.2",
+    "wrangler": "4.171.0",
     "yaml": "2.9.1",
     "zod": "4.6.6"
   }
