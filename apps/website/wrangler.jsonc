@@ -12,5 +12,8 @@
     // Unknown paths get the generated 404 page with status 404.
     "not_found_handling": "404-page"
   },
+  // Cloudflare preview builds (`wrangler preview`, the dashboard's default preview command) need
+  // this block; empty means previews inherit everything above. Production is unaffected.
+  "previews": {},
   "observability": { "enabled": false }
 }
