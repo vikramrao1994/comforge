@@ -29,6 +29,7 @@ const AREAS = [
   "security",
   "skills",
   "tooling",
+  "website",
 ] as const;
 
 const config: UserConfig = {

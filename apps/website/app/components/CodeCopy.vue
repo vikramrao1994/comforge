@@ -1,0 +1,58 @@
+<script setup lang="ts">
+const props = defineProps<{ tabs: { label: string; code: string }[]; source?: string }>();
+const current = ref(0);
+const copied = ref(false);
+const status = ref("");
+async function copy() {
+  const code = props.tabs[current.value]?.code ?? "";
+  try {
+    await navigator.clipboard.writeText(code);
+    copied.value = true;
+    status.value = "Copied to clipboard";
+  } catch {
+    status.value = "Copy failed: select the text and copy it manually";
+  }
+  setTimeout(() => {
+    copied.value = false;
+    status.value = "";
+  }, 2000);
+}
+function onKey(e: KeyboardEvent, i: number) {
+  const n = props.tabs.length;
+  const next = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : -1;
+  if (next < 0) return;
+  e.preventDefault();
+  current.value = next;
+  (document.getElementById(`codecopy-tab-${next}`) as HTMLElement | null)?.focus();
+}
+</script>
+
+<template>
+  <div class="overflow-hidden rounded-lg border border-default bg-graphite-950 text-graphite-100 shadow-sm">
+    <div class="flex items-center border-b border-graphite-800">
+      <div role="tablist" aria-label="Install paths" class="flex overflow-x-auto">
+        <button
+          v-for="(t, i) in tabs"
+          :id="`codecopy-tab-${i}`"
+          :key="t.label"
+          role="tab"
+          type="button"
+          :aria-selected="i === current"
+          :tabindex="i === current ? 0 : -1"
+          aria-controls="codecopy-panel"
+          class="whitespace-nowrap px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-400"
+          :class="i === current ? 'border-b-2 border-ember-400 text-white' : 'text-graphite-300 hover:text-white'"
+          @click="current = i"
+          @keydown="onKey($event, i)"
+        >{{ t.label }}</button>
+      </div>
+      <button type="button" class="ml-auto mr-2 inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-graphite-200 hover:bg-graphite-800 focus-visible:outline-2 focus-visible:outline-ember-400" data-testid="copy-button" @click="copy">
+        <UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" aria-hidden="true" />
+        {{ copied ? "Copied" : "Copy" }}
+      </button>
+    </div>
+    <pre id="codecopy-panel" role="tabpanel" :aria-labelledby="`codecopy-tab-${current}`" tabindex="0" class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"><code>{{ tabs[current]?.code }}</code></pre>
+    <p class="sr-only" aria-live="polite">{{ status }}</p>
+    <p v-if="source" class="border-t border-graphite-800 px-4 py-2 text-xs text-graphite-300">Verbatim from <NuxtLink :to="source" class="underline underline-offset-2 hover:text-white">the quickstart</NuxtLink>.</p>
+  </div>
+</template>

@@ -124,6 +124,14 @@
     {
       "task": "the rust analyzer resolves a use path to the wrong module",
       "expect": "validation"
+    },
+    {
+      "task": "add a page to the nuxt website",
+      "expect": "website"
+    },
+    {
+      "task": "the benchmark explorer on the website shows the wrong metric",
+      "expect": "website"
     }
   ]
 }

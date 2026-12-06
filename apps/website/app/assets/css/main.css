@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@source "../../../.generated/content";
+
+/* Graphite and ember: the palette of the design inputs (#101113 background, #202226 panel,
+   #e9a23b accent). Light mode uses the darker ember steps for text so that it meets WCAG AA. */
+@theme static {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-ember-50: #fdf7ec;
+  --color-ember-100: #fbebcc;
+  --color-ember-200: #f6d595;
+  --color-ember-300: #f0bb62;
+  --color-ember-400: #e9a23b;
+  --color-ember-500: #d08720;
+  --color-ember-600: #a8650f;
+  --color-ember-700: #874e10;
+  --color-ember-800: #6e3f13;
+  --color-ember-900: #5b3414;
+  --color-ember-950: #351a06;
+
+  --color-graphite-50: #f6f6f8;
+  --color-graphite-100: #e8e8ed;
+  --color-graphite-200: #d4d5dc;
+  --color-graphite-300: #b1b3bd;
+  --color-graphite-400: #898c98;
+  --color-graphite-500: #6b6e7a;
+  --color-graphite-600: #555762;
+  --color-graphite-700: #3c3e46;
+  --color-graphite-800: #2a2c32;
+  --color-graphite-900: #202226;
+  --color-graphite-950: #101113;
+}
+
+:root {
+  --ui-primary: var(--color-ember-700);
+  /* Status colours one step darker than Nuxt UI's defaults so subtle badges meet 4.5:1. */
+  --ui-success: var(--color-green-800);
+  --ui-info: var(--color-blue-800);
+  --ui-warning: var(--color-amber-800);
+  --ui-error: var(--color-red-800);
+  --ui-text-muted: var(--color-graphite-600);
+  --ui-bg: #ffffff;
+  --ui-radius: 0.375rem;
+}
+
+.dark {
+  --ui-primary: var(--color-ember-400);
+  --ui-success: var(--color-green-400);
+  --ui-info: var(--color-blue-400);
+  --ui-warning: var(--color-amber-400);
+  --ui-error: var(--color-red-400);
+  --ui-text-muted: var(--color-graphite-300);
+  --ui-bg: var(--color-graphite-950);
+  --ui-bg-muted: var(--color-graphite-900);
+  --ui-bg-elevated: var(--color-graphite-900);
+  --ui-border: var(--color-graphite-800);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  z-index: 100;
+}
+.skip-link:focus { top: 0.5rem; }
+
+/* Long-form documentation typography (rendered Markdown from docs/). */
+.prose-content { line-height: 1.7; color: var(--ui-text); }
+.prose-content h1 { font-size: 2rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 1.25rem; color: var(--ui-text-highlighted); }
+.prose-content h2 { font-size: 1.45rem; font-weight: 650; margin: 2.5rem 0 0.75rem; color: var(--ui-text-highlighted); scroll-margin-top: 5rem; }
+.prose-content h3 { font-size: 1.15rem; font-weight: 600; margin: 2rem 0 0.5rem; color: var(--ui-text-highlighted); scroll-margin-top: 5rem; }
+.prose-content h4 { font-weight: 600; margin: 1.5rem 0 0.5rem; scroll-margin-top: 5rem; }
+.prose-content p, .prose-content ul, .prose-content ol, .prose-content table, .prose-content blockquote { margin: 0 0 1rem; }
+.prose-content ul { list-style: disc; padding-left: 1.4rem; }
+.prose-content ol { list-style: decimal; padding-left: 1.4rem; }
+.prose-content li + li { margin-top: 0.25rem; }
+.prose-content a { color: var(--ui-primary); text-decoration: underline; text-underline-offset: 2px; }
+.prose-content h2 a, .prose-content h3 a, .prose-content h4 a { color: inherit; text-decoration: none; }
+.prose-content code { font-family: var(--font-mono); font-size: 0.875em; }
+.prose-content :not(pre) > code { background: var(--ui-bg-elevated); padding: 0.1em 0.35em; border-radius: 0.25rem; }
+.prose-content blockquote { border-left: 3px solid var(--ui-primary); padding-left: 1rem; color: var(--ui-text-muted); }
+.prose-content table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9rem; }
+.prose-content th, .prose-content td { border: 1px solid var(--ui-border); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.prose-content th { background: var(--ui-bg-elevated); font-weight: 600; }
+.prose-content img { max-width: 100%; height: auto; margin: 1rem 0; }
+.prose-content hr { border-color: var(--ui-border); margin: 2rem 0; }
