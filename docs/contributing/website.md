@@ -70,7 +70,7 @@ bun scripts/serve.ts 4173                  # local preview of the static output
 
 Hosting is Cloudflare Workers (static assets only). `wrangler.jsonc` at the repository root
 names the Worker `comforge`, runs a custom build (`bun install --frozen-lockfile && bun run
-generate` in `apps/website`), serves `apps/website/.output/public` with clean URLs and the
+generate` in `apps/website`, entered from the Git root), serves `apps/website/.output/public` with clean URLs and the
 generated 404 page, and has no script, bindings or secrets. Wrangler is pinned in the root
 lockfile, so Cloudflare's default `npx wrangler …` runs that version; `.node-version` selects
 Node 24. `apps/website/public/_headers` sets the response headers (a strict
@@ -84,8 +84,8 @@ Settings → Build). The defaults are what this configuration expects:
 
 | Setting | Value |
 |---|---|
-| Root directory | empty (the repository root; the build changes into `apps/website` itself) |
-| Build command | empty (the custom build in `wrangler.jsonc` runs it) |
+| Root directory | empty or `apps/website`: both work (Wrangler finds `wrangler.jsonc` from either, and the build changes into `apps/website` from the Git root) |
+| Build command | empty (the custom build in `wrangler.jsonc` runs it; a build command that also generates the site is harmless) |
 | Deploy command (production branch `main`) | the default, `npx wrangler deploy` |
 | Non-production branch deploy command | the default, `npx wrangler preview` (needs the `previews` block, which is present) |
 | Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |

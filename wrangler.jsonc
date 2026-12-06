@@ -1,7 +1,7 @@
 // The developer website (apps/website) on Cloudflare Workers: static assets only, no Worker
-// script, no bindings, no secrets. Cloudflare's Git integration runs from the repository root
-// with its default commands (`npx wrangler deploy` on main, `npx wrangler preview` on other
-// branches); the custom build below generates the site first. Wrangler is pinned in the root
+// script, no bindings, no secrets. Cloudflare's Git integration runs `wrangler deploy` (main) or
+// `wrangler preview` (other branches) from the repository root or from apps/website; Wrangler
+// finds this file either way, and the custom build below generates the site first. Wrangler is pinned in the root
 // lockfile, so `npx` uses that version. Nothing in this repository deploys by itself
 // (docs/contributing/website.md#preview-and-hosting).
 {
@@ -9,9 +9,9 @@
   "name": "comforge",
   "compatibility_date": "2026-12-01",
   "build": {
-    // Relative to this file; run Wrangler from the repository root.
-    "cwd": "apps/website",
-    "command": "bun install --frozen-lockfile && bun run generate"
+    // Changes into the site from the Git root, so this works whether Wrangler starts at the
+    // repository root (Cloudflare's default) or in apps/website (a "Root directory" setting).
+    "command": "cd \"$(git rev-parse --show-toplevel)/apps/website\" && bun install --frozen-lockfile && bun run generate"
   },
   "assets": {
     "directory": "./apps/website/.output/public",
