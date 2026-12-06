@@ -73,7 +73,8 @@
       "pulls:create",
       "pulls:update",
       "issues:comment",
-      "issues:create"
+      "issues:create",
+      "artifacts:write"
     ],
     "authorization": {
       "mode": "operator"
