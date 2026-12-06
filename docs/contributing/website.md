@@ -82,23 +82,24 @@ from the repository root, including the build; CI runs it too).
 The owner connects the repository in the Cloudflare dashboard (Workers & Pages → `comforge` →
 Settings → Builds).
 
-Cloudflare's build settings (Settings → Builds → build configuration) apply to every branch;
-only the deploy step differs:
+Only `main` builds on Cloudflare: non-production branch builds are off (Settings → Builds →
+Branch control), so a pull request gets no Cloudflare build; its GitHub checks (the website
+workflow, including the Wrangler dry run) test it before merge.
 
 | Setting | Value |
 |---|---|
+| Production branch | `main` |
+| Non-production branch builds | off |
 | Root directory | `apps/website` (an empty root also works: Wrangler finds `wrangler.jsonc` from either, and its custom build enters `apps/website` from the Git root) |
 | Build command | `bun install --frozen-lockfile && bun run generate` |
-| Deploy command (production branch `main`) | `bunx wrangler deploy` |
-| Non-production branch deploy command | `bunx wrangler preview` (a preview per branch; uses the `previews` block) |
+| Deploy command | `bunx wrangler deploy` |
 
-A branch build must run `wrangler preview`. With Cloudflare previews enabled, `wrangler deploy`
-and `wrangler versions upload` on a branch both fail with "The name in your wrangler.jsonc file …
-must match the name of your Worker".
+If branch previews are wanted later, their deploy command must be `bunx wrangler preview`: with
+Cloudflare previews, `wrangler deploy` and `wrangler versions upload` on a branch fail with "The
+name in your wrangler.jsonc file … must match the name of your Worker".
 
 | Setting | Value |
 |---|---|
-| Preview URLs | enabled (Settings → Domains & Routes), so each pull request's build comment links its preview; the content is public either way |
 | Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
 | Custom domain | `comforge.dev` (Settings → Domains & Routes → Custom domain); optionally `www.comforge.dev` with a Redirect Rule from www to the bare domain |
 | Build variables | none required: the site's origin is `https://comforge.dev` (`apps/website/lib/site.ts`); `SITE_URL` overrides it for another host; optionally `WRANGLER_SEND_METRICS` = `false` |
