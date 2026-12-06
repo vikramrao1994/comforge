@@ -82,8 +82,10 @@ broken build never reaches a host by itself.
 
 ## Open decisions
 
-- **Palette.** The site uses graphite and ember (the design inputs on issue #83); the
-  [visual identity](visual-identity.md) names a teal accent. The owner decides which one the
-  project keeps.
+- **Palette.** The site uses the slate palette aligned with the owner's design system (review M22–M25
+  on #85); the [visual identity](visual-identity.md) of the README and npm assets names a teal
+  accent. The owner decides whether those assets follow. That design system's exact focus colour was
+  not available; the site's focus ring uses the primary action colour, which meets 3:1 against
+  every surface in both themes.
 - **Domain and host.** No domain is bought and no host is connected.
 - **Analytics.** None. Any analytics needs an explicit privacy decision.

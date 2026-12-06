@@ -240,7 +240,7 @@ const retrieval = [
           <p v-else-if="i === 3 || i === 4" class="mt-2 break-all font-mono text-xs">
             <span class="decision allow">{{ i === 4 ? "verified" : "manifest" }}</span> {{ artifact.filename }} · sha256 {{ i === 4 ? artifact.sha256 : `${artifact.sha256.slice(0, 16)}…` }}
           </p>
-          <pre v-if="props.variant === 'full'" class="mt-3 overflow-x-auto rounded-md bg-graphite-950 p-3 font-mono text-xs text-graphite-100" :tabindex="stage === i ? 0 : -1" :aria-label="`${s.title} commands`">{{ s.command }}</pre>
+          <pre v-if="props.variant === 'full'" class="mt-3 overflow-x-auto rounded-md code-surface p-3 font-mono text-xs" :tabindex="stage === i ? 0 : -1" :aria-label="`${s.title} commands`">{{ s.command }}</pre>
         </div>
       </div>
     </div>
@@ -272,19 +272,21 @@ const retrieval = [
   transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard);
 }
 .node-icon { width: 0.95rem; height: 0.95rem; flex: none; color: var(--ui-text-muted); transition: color var(--motion-base) var(--motion-ease-standard); }
-.node.active { border-color: var(--ui-primary); background: color-mix(in oklab, var(--ui-primary) 14%, var(--ui-bg)); color: var(--ui-text-highlighted); }
+/* Active: a stronger border, weight and contrast, plus aria-current; never colour alone. */
+.node.active { border-color: var(--ui-primary); background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ui-primary); }
 .node.active .node-icon { color: var(--ui-primary); }
 .module { flex-direction: column; align-items: flex-start; gap: 0.15rem; padding: 0.6rem 0.7rem; text-align: left; }
 .module-role { font-size: 0.6875rem; color: var(--ui-text-muted); }
 @media (max-width: 639px) { .module-role { display: none; } }
-/* The core is the scene's centre: the one surface with an ember edge and tint. */
+/* The core is the scene's centre: the one muted surface with a strong edge; agents and
+   destinations sit on the canvas around it. Restrained linework, no glow. */
 .core {
-  border: 1px solid color-mix(in oklab, var(--ui-primary) 60%, var(--ui-border));
+  border: 1.5px solid var(--ui-primary);
   border-radius: 0.625rem;
   padding: 0.85rem;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--ui-primary) 9%, var(--ui-bg)), var(--ui-bg) 80%);
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--ui-primary) 6%, transparent);
+  background: var(--ui-bg-muted);
 }
+.core .node:not(.active) { background: var(--ui-bg); }
 .connector { position: relative; height: 1.9rem; }
 .connector svg { display: block; width: 100%; height: 100%; }
 .connector-label {
@@ -293,7 +295,7 @@ const retrieval = [
   color: var(--ui-text-muted); background: var(--ui-bg); white-space: nowrap;
 }
 .pipe { fill: none; stroke: var(--ui-border-accented); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.is-ready .pipe { stroke: color-mix(in oklab, var(--ui-primary) 45%, var(--ui-border-accented)); }
+
 .signal { fill: none; stroke: var(--ui-primary); stroke-width: 2; stroke-dasharray: 10 150; opacity: 0; vector-effect: non-scaling-stroke; }
 /* The one exceptional loop: only while the user has it playing. */
 .is-playing .signal { opacity: 1; animation: workflow-flow 1.1s linear infinite; } /* motion-exception: a continuous flow cue while the user plays; a loop has no token */

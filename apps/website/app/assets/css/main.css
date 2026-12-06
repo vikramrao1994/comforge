@@ -3,61 +3,68 @@
 
 @source "../../../.generated/content";
 
-/* Graphite and ember: the palette of the design inputs (#101113 background, #202226 panel,
-   #e9a23b accent). Light mode uses the darker ember steps for text so that it meets WCAG AA. */
+/* Slate: a restrained, monochrome identity aligned with the owner's design system (review M22–M25 on
+   #85). Light values are the review's proposed design-system-aligned guidance (primary action
+   #1F2937, canvas #FFFFFF, surface #F8FAFC, heading #0F172A, muted #64748B, border #E2E8F0);
+   the dark theme is derived here for contrast and does not come from that design system, which is
+   light-only. Colour never carries meaning alone: active and decided states also change weight,
+   border or label. Semantic colours (success, error, warning, info) mean only that. */
 @theme static {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-
-  --color-ember-50: #fdf7ec;
-  --color-ember-100: #fbebcc;
-  --color-ember-200: #f6d595;
-  --color-ember-300: #f0bb62;
-  --color-ember-400: #e9a23b;
-  --color-ember-500: #d08720;
-  --color-ember-600: #a8650f;
-  --color-ember-700: #874e10;
-  --color-ember-800: #6e3f13;
-  --color-ember-900: #5b3414;
-  --color-ember-950: #351a06;
-
-  --color-graphite-50: #f6f6f8;
-  --color-graphite-100: #e8e8ed;
-  --color-graphite-200: #d4d5dc;
-  --color-graphite-300: #b1b3bd;
-  --color-graphite-400: #898c98;
-  --color-graphite-500: #6b6e7a;
-  --color-graphite-600: #555762;
-  --color-graphite-700: #3c3e46;
-  --color-graphite-800: #2a2c32;
-  --color-graphite-900: #202226;
-  --color-graphite-950: #101113;
 }
 
 :root {
-  --ui-primary: var(--color-ember-700);
+  --ui-primary: #1f2937;
+  --ui-bg: #ffffff;
+  --ui-bg-muted: #f8fafc;
+  --ui-bg-elevated: #f8fafc;
+  --ui-bg-accented: #e2e8f0;
+  --ui-border: #e2e8f0;
+  --ui-border-muted: #eef2f6;
+  --ui-border-accented: #cbd5e1;
+  --ui-text-highlighted: #0f172a;
+  --ui-text: #334155;
+  --ui-text-toned: #475569;
+  --ui-text-muted: #64748b;
+  --ui-text-dimmed: #64748b;
   /* Status colours one step darker than Nuxt UI's defaults so subtle badges meet 4.5:1. */
   --ui-success: var(--color-green-800);
   --ui-info: var(--color-blue-800);
   --ui-warning: var(--color-amber-800);
   --ui-error: var(--color-red-800);
-  --ui-text-muted: var(--color-graphite-600);
-  --ui-bg: #ffffff;
   --ui-radius: 0.375rem;
+  /* Code and terminal panels: dark in both themes (CodeCopy, PolicyExplorer, ArtifactLifecycle,
+     FlagshipWorkflow). */
+  --site-code-bg: #0f172a;
+  --site-code-fg: #e2e8f0;
+  --site-code-muted: #94a3b8;
+  --site-code-border: #1e293b;
 }
 
 .dark {
-  --ui-primary: var(--color-ember-400);
+  --ui-primary: #e2e8f0;
+  --ui-bg: #0f172a;
+  --ui-bg-muted: #1e293b;
+  --ui-bg-elevated: #1e293b;
+  --ui-bg-accented: #334155;
+  --ui-border: #334155;
+  --ui-border-muted: #1e293b;
+  --ui-border-accented: #475569;
+  --ui-text-highlighted: #f8fafc;
+  --ui-text: #cbd5e1;
+  --ui-text-toned: #cbd5e1;
+  --ui-text-muted: #94a3b8;
+  --ui-text-dimmed: #94a3b8;
   --ui-success: var(--color-green-400);
   --ui-info: var(--color-blue-400);
   --ui-warning: var(--color-amber-400);
   --ui-error: var(--color-red-400);
-  --ui-text-muted: var(--color-graphite-300);
-  --ui-bg: var(--color-graphite-950);
-  --ui-bg-muted: var(--color-graphite-900);
-  --ui-bg-elevated: var(--color-graphite-900);
-  --ui-border: var(--color-graphite-800);
+  --site-code-bg: #020617;
+  --site-code-border: #1e293b;
 }
+
+.code-surface { background: var(--site-code-bg); color: var(--site-code-fg); }
 
 /* Motion: a closed vocabulary (docs/contributing/website-frontend.md#motion). Every transition
    uses these tokens; reduced motion collapses them here, once, for the whole site. */

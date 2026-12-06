@@ -42,7 +42,7 @@ const tone: Record<string, { cls: string; label: string; icon: string }> = {
       </div>
       <div>
         <p class="mb-1 text-xs text-muted">Evidence passed to <code class="font-mono">evaluateLifecycleAction</code></p>
-        <pre class="max-h-72 overflow-auto rounded-lg bg-graphite-950 p-4 font-mono text-xs text-graphite-100" tabindex="0" aria-label="Evidence JSON">{{ JSON.stringify({ action: scenario.action, evidence: scenario.evidence }, null, 2) }}</pre>
+        <pre class="max-h-72 overflow-auto rounded-lg code-surface p-4 font-mono text-xs" tabindex="0" aria-label="Evidence JSON">{{ JSON.stringify({ action: scenario.action, evidence: scenario.evidence }, null, 2) }}</pre>
       </div>
       <p class="text-xs text-muted">Decided at build time by {{ data.engine }} from the published <code>@comforge/core</code> package — the same function the CLI uses. Fixture commits are synthetic; nothing here touches a repository.</p>
     </div>

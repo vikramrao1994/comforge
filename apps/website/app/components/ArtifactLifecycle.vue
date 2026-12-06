@@ -87,7 +87,7 @@ const alert = computed(() => {
       </div>
       <div>
         <label for="artifact-bytes" class="text-sm font-semibold">Bytes as pulled (edit them to tamper)</label>
-        <textarea id="artifact-bytes" v-model="content" rows="6" class="mt-2 w-full rounded-md border border-default bg-graphite-950 p-3 font-mono text-xs text-graphite-100 focus-visible:outline-2 focus-visible:outline-(--ui-primary)" @input="invalidate" />
+        <textarea id="artifact-bytes" v-model="content" rows="6" class="mt-2 w-full rounded-md border border-default code-surface p-3 font-mono text-xs focus-visible:outline-2 focus-visible:outline-(--ui-primary)" @input="invalidate" />
         <div class="mt-3 flex flex-wrap gap-2">
           <UButton :loading="busy" icon="i-lucide-shield-check" data-testid="artifact-verify" @click="verify">{{ result?.kind === "error" ? "Retry" : "Verify integrity" }}</UButton>
           <UButton color="neutral" variant="outline" :disabled="tampered" @click="tamper">Tamper one byte</UButton>

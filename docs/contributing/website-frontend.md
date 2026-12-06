@@ -27,7 +27,8 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 
 | Decision | Owner |
 |---|---|
-| Palette (graphite, ember), semantic colours (`--ui-primary`, `--ui-success`, …), light/dark values | `app/assets/css/main.css` `@theme` and `:root`/`.dark` |
+| Palette (slate), semantic colours (`--ui-primary`, `--ui-success`, …), surfaces, text, borders, light/dark values | `app/assets/css/main.css` `:root`/`.dark` |
+| Code and terminal panels (dark in both themes) | `.code-surface` and `--site-code-*` in `main.css` |
 | Motion timings and curves | `main.css` motion tokens |
 | Long-form documentation typography | `.prose-content` in `main.css` (the only consumer is `DocsPage`) |
 | Shared in-place value change (`<Transition name="state">`), one-shot reveal | `main.css` |
@@ -41,7 +42,11 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 - Actions: one primary (`UButton`), secondary (`variant="outline"`), tertiary (`variant="ghost"`
   or `link`) per region.
 - Progressive disclosure hides evidence detail, never essential information.
-- Both themes, every change: graphite/ember, WCAG AA contrast (the axe tests run both).
+- Both themes, every change: slate, WCAG AA contrast (the axe tests run both). Colour never
+  carries meaning alone: an active or decided state also changes weight, border or label. Green,
+  red and amber mean success, denial and warning, nothing else.
+- Colours come only from the tokens in `main.css` or the slate scale; `check:design` rejects a raw
+  hex colour in a component and any other Tailwind colour family.
 - No vendor-prefixed selectors, no global rule without a consumer, no abstraction for one caller.
 
 ## Motion

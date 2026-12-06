@@ -33,7 +33,8 @@ const def = computed(() => METRICS[metric.value]);
 const cost = g.setup.cost as { inputEquivalentUsdPerMTok: number; outputUsdPerMTok: number };
 const change = g.aggregate.change;
 const pct = (x: number) => `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}%`;
-const armColor: Record<Arm, string> = { A: "bg-graphite-400 dark:bg-graphite-500", B: "bg-ember-300 dark:bg-ember-700", C: "bg-ember-600 dark:bg-ember-400" };
+// Three steps of one neutral scale, lightest to strongest; every bar also carries its arm label and value.
+const armColor: Record<Arm, string> = { A: "bg-slate-300 dark:bg-slate-600", B: "bg-slate-500 dark:bg-slate-400", C: "bg-(--ui-primary)" };
 </script>
 
 <template>

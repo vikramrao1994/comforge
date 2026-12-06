@@ -51,6 +51,14 @@ describe("check-design", () => {
     );
     expect(problems).toEqual(["orphan-rule: .orphan in main.css has no consumer in app/"]);
   });
+  it("keeps colour to the palette's owners", () => {
+    expect(checkDesign([vue('<div class="bg-orange-500" />')], {})[0]).toMatch(/^palette/);
+    expect(checkDesign([vue(".a { color: #e9a23b; }")], {})[0]).toMatch(/^palette/);
+    expect(
+      checkDesign([vue('<div class="bg-slate-300 text-(--ui-primary) text-success" />')], {}),
+    ).toEqual([]);
+    expect(checkDesign([vue('<a href="#main">skip</a>')], {})).toEqual([]);
+  });
   it("refuses React", () => {
     expect(checkDesign([], { dependencies: { react: "19.0.0" } })).toEqual([
       "no-react: react is a dependency",

@@ -8,6 +8,9 @@
  * - timers: setInterval and requestAnimationFrame are not used; setTimeout only where the file
  *   also clears it (clearTimeout), so no timer outlives its owner;
  * - orphan-rule: every class defined in main.css is used somewhere in app/;
+ * - palette: colours come from the semantic tokens in main.css (primary, neutral surfaces,
+ *   success/error/warning/info) or the neutral slate scale; no raw hex colour in a component and no
+ *   other Tailwind colour family, so a palette decision has one owner;
  * - no-react: the site depends on no React or JSX runtime.
  *
  * Proportionate by design: it reads text, it does not parse CSS. Exit 1 with one line per problem.
@@ -72,6 +75,27 @@ export function checkDesign(
       );
     if (/\bsetTimeout\s*\(/.test(f.text) && !/\bclearTimeout\s*\(/.test(f.text))
       problems.push(`timers: ${f.path} sets a timeout it never clears`);
+  }
+
+  const OTHER_FAMILY =
+    /\b(?:bg|text|border|fill|stroke|from|via|to|ring|outline|decoration|accent|caret|divide|shadow)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|gray|zinc|neutral|stone|ember|graphite)-\d{2,3}\b/;
+  for (const f of others) {
+    f.text.split("\n").forEach((line, i) => {
+      if (
+        /#[0-9a-fA-F]{3,8}\b/.test(line) &&
+        !/\bhref=|url\(|#[a-z-]+\b["'`]/.test(line) &&
+        /(?:color|fill|stroke|background|border)[^;]*#[0-9a-fA-F]{3,8}\b|["'`]#[0-9a-fA-F]{6}["'`]/.test(
+          line,
+        )
+      )
+        problems.push(
+          `palette: ${f.path}:${i + 1} uses a raw hex colour; use a semantic token from main.css`,
+        );
+      if (OTHER_FAMILY.test(line))
+        problems.push(
+          `palette: ${f.path}:${i + 1} uses a colour family outside the palette; use a semantic token or slate`,
+        );
+    });
   }
 
   if (css) {

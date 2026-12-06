@@ -27,10 +27,14 @@ outside the package workspace, and is never published to npm.
 - **Isolated CI.** `.github/workflows/website.yml` runs only when the site or one of its sources
   changes, installs only the website's lockfile, and holds no credential. Package CI, release
   rehearsal and the release workflow are unchanged.
-- **Palette.** The site uses the graphite and ember palette of its design inputs (issue #83),
-  with ember text darkened in light mode to meet WCAG AA. The repository's own visual identity
-  ([visual identity](../contributing/visual-identity.md)) names a teal accent; aligning the two is
-  an owner decision, recorded in [the website guide](../contributing/website.md#open-decisions).
+- **Palette.** A restrained slate identity aligned with the owner's design system (advisory review
+  M22–M25 on #85, superseding the graphite and ember of the first design inputs): primary action
+  `#1F2937` on a white canvas in light, and a derived dark theme (`#0F172A` canvas, `#E2E8F0`
+  action) that does not come from that design system. Semantic green, red and amber mean success,
+  denial and warning only. The repository's own visual identity
+  ([visual identity](../contributing/visual-identity.md)) names a teal accent for the README and
+  npm assets; aligning the two is an owner decision, recorded in
+  [the website guide](../contributing/website.md#open-decisions).
 
 ## Consequences
 

@@ -38,8 +38,8 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-default bg-graphite-950 text-graphite-100 shadow-sm">
-    <div class="flex items-center border-b border-graphite-800">
+  <div class="code-surface overflow-hidden rounded-lg border border-default shadow-sm">
+    <div class="flex items-center border-b border-(--site-code-border)">
       <div role="tablist" aria-label="Install paths" class="flex overflow-x-auto">
         <button
           v-for="(t, i) in tabs"
@@ -50,13 +50,13 @@ function onKey(e: KeyboardEvent, i: number) {
           :aria-selected="i === current"
           :tabindex="i === current ? 0 : -1"
           aria-controls="codecopy-panel"
-          class="whitespace-nowrap px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-400"
-          :class="i === current ? 'border-b-2 border-ember-400 text-white' : 'text-graphite-300 hover:text-white'"
+          class="whitespace-nowrap px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--site-code-fg)"
+          :class="i === current ? 'border-b-2 border-(--site-code-fg) font-semibold text-white' : 'text-(--site-code-muted) hover:text-white'"
           @click="current = i"
           @keydown="onKey($event, i)"
         >{{ t.label }}</button>
       </div>
-      <button type="button" class="ml-auto mr-2 inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-graphite-200 hover:bg-graphite-800 focus-visible:outline-2 focus-visible:outline-ember-400" data-testid="copy-button" @click="copy">
+      <button type="button" class="ml-auto mr-2 inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-(--site-code-muted) hover:bg-(--site-code-border) hover:text-white focus-visible:outline-2 focus-visible:outline-(--site-code-fg)" data-testid="copy-button" @click="copy">
         <Transition name="state" mode="out-in">
           <span :key="copied ? 'done' : status ? 'failed' : 'idle'" class="inline-flex items-center gap-1">
             <UIcon :name="copied ? 'i-lucide-check' : status ? 'i-lucide-x' : 'i-lucide-copy'" aria-hidden="true" />
@@ -67,6 +67,6 @@ function onKey(e: KeyboardEvent, i: number) {
     </div>
     <pre id="codecopy-panel" role="tabpanel" :aria-labelledby="`codecopy-tab-${current}`" tabindex="0" class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"><code>{{ tabs[current]?.code }}</code></pre>
     <p class="sr-only" aria-live="polite">{{ status }}</p>
-    <p v-if="source" class="border-t border-graphite-800 px-4 py-2 text-xs text-graphite-300">Verbatim from <NuxtLink :to="source" class="underline underline-offset-2 hover:text-white">the quickstart</NuxtLink>.</p>
+    <p v-if="source" class="border-t border-(--site-code-border) px-4 py-2 text-xs text-(--site-code-muted)">Verbatim from <NuxtLink :to="source" class="underline underline-offset-2 hover:text-white">the quickstart</NuxtLink>.</p>
   </div>
 </template>
