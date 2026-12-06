@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check:output": "bun scripts/check-output.ts",
-    "check:design": "bun scripts/check-design.ts"
+    "check:design": "bun scripts/check-design.ts",
+    "hosting:check": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --outdir .wrangler/dry-run"
   },
   "dependencies": {
     "@nuxt/content": "3.17.0",
@@ -40,6 +41,7 @@
     "@types/bun": "^1.4.5",
     "typescript": "5",
     "vitest": "5.1.2",
-    "vue-tsc": "3.4.0"
+    "vue-tsc": "3.4.0",
+    "wrangler": "4.171.0"
   }
 }

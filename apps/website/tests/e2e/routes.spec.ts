@@ -61,3 +61,21 @@ test("sitemap and search index are served", async ({ request }) => {
     ((await (await request.get("/search-index.json")).json()) as unknown[]).length,
   ).toBeGreaterThan(100);
 });
+
+test("the Cloudflare headers apply: a strict content policy, no framing, immutable build assets", async ({
+  request,
+  page,
+}) => {
+  const res = await request.get("/");
+  const csp = res.headers()["content-security-policy"] ?? "";
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  await page.goto("/");
+  const script = await page.evaluate(
+    () => [...document.scripts].map((s) => s.src).find((s) => s.includes("/_nuxt/")) ?? "",
+  );
+  expect((await request.get(new URL(script).pathname)).headers()["cache-control"]).toContain(
+    "immutable",
+  );
+});

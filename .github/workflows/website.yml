@@ -67,6 +67,8 @@ jobs:
         run: bun run typecheck
       - name: Output check (secrets, internal links, bundle budgets)
         run: bun run check:output
+      - name: Cloudflare Worker configuration (Wrangler dry run; no account, nothing uploaded)
+        run: bun run hosting:check
       - name: Browsers
         run: bunx playwright install --with-deps chromium
       - name: End-to-end and accessibility (WCAG 2.2 A/AA, light and dark, desktop and mobile)

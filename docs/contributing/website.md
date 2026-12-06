@@ -68,21 +68,42 @@ SITE_URL=https://<host> bun run generate   # canonical URLs and sitemap use SITE
 bun scripts/serve.ts 4173                  # local preview of the static output
 ```
 
-Preparing a host is an owner action. For Vercel (a candidate, not a decision): root directory
-`apps/website`, install `bun install --frozen-lockfile`, build `bun run generate`, output
-`.output/public`, environment variable `SITE_URL`. Preview deployments need the owner to connect
-the repository; no workflow here deploys. Analytics are not included; Plausible is an option that
-needs a privacy and consent review first.
+Hosting is Cloudflare Workers (static assets only): `apps/website/wrangler.jsonc` names the
+Worker `comforge`, serves `.output/public` with clean URLs and the generated 404 page, and has no
+script, bindings or secrets. `public/_headers` sets the response headers (a strict
+Content-Security-Policy, no framing, immutable caching of hashed build files); the local preview
+server applies the same file, so the browser tests run under the deployed policy. Check the
+configuration without an account: `bun run generate && bun run hosting:check` (a Wrangler dry
+run; CI runs it too).
+
+The owner connects the repository and sets the build in the Cloudflare dashboard (Workers &
+Pages → `comforge` → Settings → Build):
+
+| Setting | Value |
+|---|---|
+| Root directory | `apps/website` |
+| Build command | `bun install --frozen-lockfile && bun run generate` |
+| Deploy command (production branch `main`) | `bunx wrangler deploy` |
+| Non-production branch deploy command | `bunx wrangler versions upload` (a preview URL per pull request, not production) |
+| Build watch paths | the list in `apps/website/lib/sources.ts` (`apps/website/*`, `docs/*`, `evidence/benchmarks/*`, `releases/records/*`, `releases/baseline/*`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`), so unrelated pull requests do not build |
+| Build variables | `SITE_URL` = the production origin (for canonical URLs and the sitemap); `BUN_VERSION` = `1.4.1`; `WRANGLER_SEND_METRICS` = `false` |
+
+The build clones the whole repository: the site is generated from `docs/`, `evidence/` and the
+release records at the repository root. No workflow in this repository deploys, and merging to
+`main` is what makes Cloudflare deploy production. Analytics are not included; Plausible (or
+Cloudflare Web Analytics) needs a privacy and consent review first.
 
 ## Rollback
 
-The site has no state. To roll back, use the host's "promote previous deployment", or build the
-static output from the earlier commit and deploy that. Nothing in this repository deploys, so a
+The site has no state. To roll back, open the Worker's Deployments in the Cloudflare dashboard and
+roll back to an earlier version (`wrangler rollback` does the same from a shell with the owner's
+credentials), or build the static output from the earlier commit and deploy that. Nothing in this repository deploys, so a
 broken build never reaches a host by itself.
 
 ## Open decisions
 
 - **Focus colour.** The source design system's exact focus colour was not available; the site's
   focus ring uses the primary action colour, which meets 3:1 against every surface in both themes.
-- **Domain and host.** No domain is bought and no host is connected.
+- **Domain.** No domain is bought; the Worker serves on its `workers.dev` address until the
+  owner adds a custom domain in Cloudflare.
 - **Analytics.** None. Any analytics needs an explicit privacy decision.
