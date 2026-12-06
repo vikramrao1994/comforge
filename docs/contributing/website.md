@@ -92,6 +92,10 @@ Settings → Build). The defaults are what this configuration expects:
 | Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
 | Build variables | `SITE_URL` = the production origin (canonical URLs and the sitemap; `http://localhost:3000` without it); optionally `WRANGLER_SEND_METRICS` = `false` |
 
+To check a deployed preview with the same browser suite (routes, no third-party requests, search,
+demos, motion, accessibility, response headers): `LIVE_URL=<preview URL> bun run test:e2e:live`
+in `apps/website`.
+
 The build clones the whole repository: the site is generated from `docs/`, `evidence/` and the
 release records at the repository root. No workflow in this repository deploys, and merging to
 `main` is what makes Cloudflare deploy production. Analytics are not included; Plausible (or

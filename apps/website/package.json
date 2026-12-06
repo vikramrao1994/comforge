@@ -20,7 +20,8 @@
     "test:e2e": "playwright test",
     "check:output": "bun scripts/check-output.ts",
     "check:design": "bun scripts/check-design.ts",
-    "hosting:check": "cd ../.. && WRANGLER_SEND_METRICS=false apps/website/node_modules/.bin/wrangler deploy --dry-run --outdir apps/website/.wrangler/dry-run"
+    "hosting:check": "cd ../.. && WRANGLER_SEND_METRICS=false apps/website/node_modules/.bin/wrangler deploy --dry-run --outdir apps/website/.wrangler/dry-run",
+    "test:e2e:live": "playwright test --project=desktop --grep-invert \"screenshots|evidence\""
   },
   "dependencies": {
     "@nuxt/content": "3.17.0",

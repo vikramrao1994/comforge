@@ -25,14 +25,16 @@ const MAIN_ROUTES = [
 for (const route of MAIN_ROUTES) {
   test(`${route} renders with one h1, a title and no console errors or third-party requests`, async ({
     page,
+    baseURL,
   }) => {
+    const ownOrigin = new URL(baseURL ?? "http://127.0.0.1").origin;
     const errors: string[] = [];
     const external: string[] = [];
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => {
       const u = new URL(r.url());
-      if (u.hostname !== "127.0.0.1") external.push(r.url());
+      if (u.origin !== ownOrigin) external.push(r.url());
     });
     const res = await page.goto(route);
     expect(res?.status()).toBe(200);

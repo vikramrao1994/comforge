@@ -1,13 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 4173;
+/** LIVE_URL runs the suite against a deployed site (a Cloudflare preview) instead of a local build. */
+const live = process.env.LIVE_URL;
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"], ["json", { outputFile: "reports/playwright.json" }]],
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  use: { baseURL: live ?? `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
   projects: [
     {
       name: "desktop",
@@ -15,9 +17,11 @@ export default defineConfig({
     },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive|routes|motion/ },
   ],
-  webServer: {
-    command: `bun scripts/serve.ts ${port}`,
-    url: `http://127.0.0.1:${port}/`,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: live
+    ? undefined
+    : {
+        command: `bun scripts/serve.ts ${port}`,
+        url: `http://127.0.0.1:${port}/`,
+        reuseExistingServer: !process.env.CI,
+      },
 });
