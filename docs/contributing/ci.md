@@ -77,19 +77,17 @@ import in package source.
 If one of these stops being true, the test fails and names the file. Fix the dependency or move
 the path to a broader category; do not extend the allowance without a reason.
 
-## Required checks never stay pending
+## Required checks
 
-The `protect-main` ruleset requires nine job checks by name: `checks`, the second-user job, the
-rehearsal and the six test cells. Today these jobs always run. When the decision routes one off,
-its steps are skipped, the first step says why, and the job reports success under the same name.
-No existing required check is renamed or removed.
+The `protect-main` ruleset ([`.github/rulesets/protect-main.json`](../../.github/rulesets/protect-main.json))
+requires two checks: `Lint, types, repository validators, security` and `CI gate`. Neither is
+ever routed off, so neither can be left pending.
 
-That costs a runner start for each of the eight routed-off jobs, up to six of them on macOS
-([retiring no-op runners](#retiring-no-op-runners) removes it).
+Every other job is held to the impact decision by the gate. The repository variable
+`CI_SKIP_ROUTED_JOBS` is `true`, so a routed-off test cell, second-user job or rehearsal is
+skipped as a job and starts no runner. The website job is skipped as a job too.
 
-The website job is not a required check. It is skipped as a job.
-
-Each routed job reports what it did in an `executed` output: the test plan's mode, `full` or
+Each job that runs reports what it did in an `executed` output: the test plan's mode, `full` or
 `none`, and for `checks`, `full` or `governance`. `tooling/ci/gate.ts` fails when
 
 - a job is missing, failed, was cancelled or was skipped where the decision runs it;
@@ -101,47 +99,36 @@ Each routed job reports what it did in an `executed` output: the test plan's mod
 A routed-off job may report the no-op or be skipped as a job; the gate accepts either, and only
 for a job the decision routed off.
 
-### Stage 1: the gate is a required check
+`bun tooling/verifyRuleset.ts --exact` checks that the live ruleset requires exactly these two
+checks, with every other protection of the file. The release workflow's proof of green CI for a
+commit still names all ten checks, the eight per-job ones included: a release commit is a push to
+`main`, where every job runs (`tooling/release/candidate.ts`, `tests/release/candidate.test.ts`).
 
-`.github/rulesets/protect-main.json` declares `CI gate` as a tenth required check, beside the
-nine it already had; the owner authorized that change. The declared file is not the live
-setting (`bun tooling/verifyRuleset.ts` today: `required check missing: CI gate`). After this
-workflow is on `main`:
+### How the two checks became the required set
 
-1. Merge the pull request that adds the gate. Applying the ruleset earlier would leave every
-   pull request without the new workflow waiting for a check it cannot report.
-2. Apply `.github/rulesets/protect-main.json` to the `protect-main` ruleset.
-3. Run `bun tooling/verifyRuleset.ts`. It passes when the live ruleset has every declared check.
+The owner applied this in two stages on 2026-12-07.
 
-The release workflow already requires the gate: its proof of green CI for a commit lists the
-same ten checks (`tooling/release/candidate.ts`).
+1. With every job still reporting under its name, `CI gate` joined the nine per-job checks.
+   That set is kept as [`protect-main.stage-1.json`](../../.github/rulesets/protect-main.stage-1.json).
+2. The eight per-job checks were retired from the ruleset, and `CI_SKIP_ROUTED_JOBS` was set.
 
-Until step 2, a job that did less than decided fails the gate visibly but does not block a
-merge. `tests/repository/ruleset.test.ts` lists the two jobs that are deliberately not required.
+Both orders of step 2 are safe. With the variable set but the per-job checks still required, a
+website-only pull request waits for checks a skipped job does not report: merges block, and
+nothing gets through. With the ruleset changed but the variable unset, routed-off jobs report
+the no-op under their names as before.
 
-### Retiring no-op runners
+### Rolling back
 
-Stage 2 stops routed-off jobs from starting a runner. It is two owner settings, applied together
-after stage 1 has been observed on real pull requests:
+To make every job report under its own name again, with all ten checks required:
 
-1. Apply `.github/rulesets/protect-main.stage-2.json`. It requires `checks` and `CI gate` only,
-   and is otherwise identical to stage 1 (`tests/repository/ruleset.test.ts` proves both).
-2. Confirm with `bun tooling/verifyRuleset.ts --file .github/rulesets/protect-main.stage-2.json --exact`.
-   `--exact` fails while the live ruleset still requires a per-job check.
-3. Set the repository variable `CI_SKIP_ROUTED_JOBS` to `true`. Routed-off test cells, the
-   second-user job and the rehearsal are then skipped as jobs, and the gate accepts the skip
-   only where the decision routed the job off.
+```sh
+gh variable delete CI_SKIP_ROUTED_JOBS --repo OWNER/REPO
+id=$(gh api repos/OWNER/REPO/rulesets --jq '.[] | select(.name == "protect-main") | .id')
+gh api -X PUT "repos/OWNER/REPO/rulesets/$id" --input .github/rulesets/protect-main.stage-1.json
+bun tooling/verifyRuleset.ts --file .github/rulesets/protect-main.stage-1.json --exact
+```
 
-The order is safe either way:
-
-- Variable before ruleset: a website-only pull request waits for the eight per-job checks, which
-  a skipped job does not report under those names. Merges block; nothing gets through.
-- Ruleset before variable: everything works as in stage 1.
-
-To go back, unset the variable, then reapply stage 1.
-
-The release proof keeps naming all ten checks after stage 2. A release commit is a push to `main`,
-where every job runs (`tests/release/candidate.test.ts`).
+Delete the variable first: the reverse order briefly blocks merges. Both steps are owner actions.
 
 ## Untrusted input
 

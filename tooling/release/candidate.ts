@@ -14,7 +14,9 @@ import { digestOf, type ReleasePlan } from "./releasePlan";
 export const CANDIDATE_SCHEMA = "comforge-release-candidate/v1";
 /**
  * The checks that must have succeeded for a candidate's source commit: exactly the required status
- * checks of `.github/rulesets/protect-main.json` (tests/release/candidate.test.ts keeps them equal).
+ * every per-job check CI reports and the gate: `.github/rulesets/protect-main.stage-1.json`, a
+ * superset of the live ruleset. A release commit is a push to main, where every job runs, so all
+ * of them exist for it (tests/release/candidate.test.ts).
  */
 export const REQUIRED_CHECKS = [
   "Lint, types, repository validators, security",

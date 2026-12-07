@@ -119,16 +119,13 @@ describe("CI proof", () => {
       .flatMap((r) => r.parameters?.required_status_checks ?? [])
       .map((c) => c.context);
 
-  test("the required checks are exactly the ruleset's required status checks", () => {
-    expect([...REQUIRED_CHECKS].sort() as string[]).toEqual([...requiredContexts("protect-main.json")].sort());
-  });
-
-  test("after the stage-2 ruleset, the release proof still covers every required check and the gate", () => {
+  test("the release proof names every per-job check and the gate, a superset of the live ruleset", () => {
     // A release commit is a push to main, where every job runs in full (tooling/ci/impact.ts), so
-    // the per-job checks the release proof names still exist after they stop being required.
-    const stage2 = requiredContexts("protect-main.stage-2.json");
-    for (const context of stage2) expect(REQUIRED_CHECKS as readonly string[]).toContain(context);
-    expect(stage2).toContain("CI gate");
+    // all ten checks exist for it; the live ruleset requires only the governance job and the gate.
+    expect([...REQUIRED_CHECKS].sort() as string[]).toEqual([...requiredContexts("protect-main.stage-1.json")].sort());
+    const live = requiredContexts("protect-main.json");
+    for (const context of live) expect(REQUIRED_CHECKS as readonly string[]).toContain(context);
+    expect(live).toContain("CI gate");
   });
 
   test("a required check that succeeded for the commit proves it, even after a failed attempt", async () => {

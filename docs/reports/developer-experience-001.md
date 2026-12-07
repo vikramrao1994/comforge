@@ -18,7 +18,7 @@ check could not be run, the limitation is stated.
 - The nine required checks keep their names. A routed-off job skips its steps, never itself.
 - `CI gate` is declared as a tenth required check; the owner authorized that. Applying the
   declared ruleset to the live one remains an owner step after merge
-  ([CI and impact routing](../contributing/ci.md#stage-1-the-gate-is-a-required-check)).
+  ([CI and impact routing](../contributing/ci.md#how-the-two-checks-became-the-required-set)).
 - Cloudflare's Git integration stays the one deployment route. CI builds and tests the site and
   deploys nothing.
 

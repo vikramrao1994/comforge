@@ -91,7 +91,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | One classifier decides which jobs do real work for a change; anything it cannot prove narrow runs everything; every top-level path has a category | `tooling/ci/impact.ts`, `tests/ci/impact.test.ts` | blocking | categories and isolation proofs in [CI](ci.md) |
 | The workflow always starts, routed-off jobs still report, and changed paths never reach a command line | `tests/release/workflowPolicy.test.ts` | blocking | runs in the CI checks job |
 | The aggregate result fails on a missing, failed, cancelled or silently skipped job, and on a job that did less than decided | `tooling/ci/gate.ts`, `tests/ci/gate.test.ts` | blocking | the logic is tested |
-| The `CI gate` job must pass before a merge | `.github/rulesets/protect-main.json`, `tests/repository/ruleset.test.ts`, `docs/contributing/ci.md` | advisory | declared as a required check; blocking once the owner applies the declared ruleset to the live one (`bun tooling/verifyRuleset.ts`) |
+| The `CI gate` job must pass before a merge | `.github/rulesets/protect-main.json`, `tests/repository/ruleset.test.ts` | blocking | a required check of the live ruleset since 2026-12-07; `bun tooling/verifyRuleset.ts --exact` confirms the live ruleset matches |
 | `bun test` runs with `--isolate` | `package.json` | advisory | the scripts pass the flag; an ad-hoc run can omit it |
 | A task is routed to one narrow context, and representative tasks reach the expected one | `validate routing`, `tests/repository/fixtures/routing-eval.json` | blocking | the published matcher of harness/, the one `comforge context` runs; routing is guidance: it selects reading, it grants nothing |
 

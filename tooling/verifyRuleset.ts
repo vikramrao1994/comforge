@@ -8,9 +8,9 @@
  * the ruleset is an owner action. Until this prints PASS, CI is advisory: a direct push to
  * `main` would not wait for it.
  *
- * `--file` checks another declared stage (.github/rulesets/protect-main.stage-2.json).
- * `--exact` also fails when the live ruleset requires a check the file does not declare: the
- * condition for skipping routed-off CI jobs at job level (docs/contributing/ci.md).
+ * `--file` checks another declared ruleset (the rollback, .github/rulesets/protect-main.stage-1.json).
+ * `--exact` also fails when the live ruleset requires a check the file does not declare: with the
+ * default file, the condition for skipping routed-off CI jobs at job level (docs/contributing/ci.md).
  *
  * Exit 0 PASS, 1 FAIL, 2 the ruleset could not be read.
  */
