@@ -7,9 +7,11 @@
  * byte for byte to `expected-output.txt`.
  *
  * `checkExamples()` is the fast, offline half (`bun tooling/validate.ts examples`): layout, exact
- * pins equal to the released workspace version, imports limited to `node:` built-ins, the
+ * pins equal to the released version, imports limited to `node:` built-ins, the
  * example's own files and a public export of a declared `@comforge/*` dependency, and balanced
- * snippet regions. The run is the authority on the published API: a removed export fails `tsc`.
+ * snippet regions. "Released" is the recorded release (`releases/baseline/<id>/npm-pin.json`), not
+ * the workspace version a version PR has already raised. The run is the authority on the
+ * published API: a removed export fails `tsc`.
  *
  * No credential is read and no example touches the network except the npm install.
  */
@@ -104,6 +106,18 @@ function workspaceManifest(
   };
 }
 
+/**
+ * The version of `pkg` that is on npm: its recorded release (`releases/baseline/<pkg>/npm-pin.json`,
+ * written after publication and readback). A version PR raises the workspace version before the
+ * release exists, so the workspace version is the answer only for a package with no record yet.
+ * The examples install from npm: they move to a new version in the records PR, after publication.
+ */
+function releasedVersion(pkg: string, workspace: string): string {
+  const file = path.join(REPO_ROOT, "releases", "baseline", pkg, "npm-pin.json");
+  if (!existsSync(file)) return workspace;
+  return (JSON.parse(readFileSync(file, "utf8")) as { version: string }).version;
+}
+
 /** Offline problems with the examples (empty when every example is well formed). */
 export function checkExamples(dir = EXAMPLES_DIR): string[] {
   const problems: string[] = [];
@@ -145,11 +159,13 @@ export function checkExamples(dir = EXAMPLES_DIR): string[] {
           );
         continue;
       }
-      const ws = workspaceManifest(dep.slice("@comforge/".length));
+      const id = dep.slice("@comforge/".length);
+      const ws = workspaceManifest(id);
+      const released = ws ? releasedVersion(id, ws.version) : null;
       if (!ws) problems.push(`${rel}: ${dep} is not a package of this repository`);
-      else if (ws.version !== version)
+      else if (released !== version)
         problems.push(
-          `${rel}: ${dep} ${version} is not the released version ${ws.version}; pin what is published`,
+          `${rel}: ${dep} ${version} is not the released version ${released}; pin what is published`,
         );
     }
     const output = existsSync(path.join(root, "expected-output.txt"))

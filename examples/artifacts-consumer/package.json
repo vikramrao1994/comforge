@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@comforge/artifacts": "0.2.0"
+    "@comforge/artifacts": "0.2.1"
   },
   "devDependencies": {
     "@types/node": "*",

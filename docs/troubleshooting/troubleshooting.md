@@ -15,6 +15,7 @@ By symptom. Every error code with its cause and fix: [errors](../reference/error
 | `validation-missing` on `publish` | no `PASS` on this exact head (a new commit needs a new `verify`) | `comforge verify <ID>` |
 | `verify` reports `UNAVAILABLE` (exit 3) | the environment could not validate (a tool missing, snapshot failed) | fix the environment; it is not a test failure |
 | exit 4 on `deliver` | it stopped part-way | rerun the same command |
+| `stale` "the merged head is not the published one" on `cleanup` | a commit was added to the pull request after publication that is not a clean merge of the base branch (a direct push, a merge of another branch, or a conflict resolved in "Update branch"), or the base has no merge commit for it. Clean "Update branch" merges are accepted and listed in `accepted` | the error's `commit` names the refused commit. Cleanup cannot prove that merge, by design; the owner reviews it. The leftover checkout is local and fully merged: removing the clone frees it. Never edit the initiative record by hand. Next time, update the branch before publication, or with a clean "Update branch" |
 | `ambiguous` | a write's answer was lost | `comforge recover <ID> --execute`; if a write stays `indeterminate` after checking GitHub, `recover --abandon --execute` |
 | `authorization-required` | no `security.authorization`, or no `--grant` in owner-grant mode | the owner configures authorization or signs a grant |
 | `unauthorized` | the grant is for another head, expired or used up | the owner signs a new grant for the current head |

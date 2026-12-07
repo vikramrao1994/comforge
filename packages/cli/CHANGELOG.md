@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1
+
+- cleanup accepts a pull request updated with its base ("Update branch") before the merge when every later commit is a clean merge of the base, named in accepted; a conflict resolution, added change or other commit is still refused stale.
+- The optional @comforge/artifacts peer is pinned at 0.2.1 (same-content migration selects the active copy), released in the same round.
+
 ## 0.18.0
 
 - agent install --client codex|opencode: skills, MCP and the tool-call hook for Codex (.codex/hooks.json) and OpenCode (a generated plugin and the @comforge/cli/hooks/opencode adapter); --github-servers/--other-servers; protects every client's hook configuration.

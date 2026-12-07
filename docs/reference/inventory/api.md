@@ -539,7 +539,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runSecurity` | function | — |
 | `securityExitStatus` | function | — |
 
-## `@comforge/artifacts` 0.2.0
+## `@comforge/artifacts` 0.2.1
 
 ### `@comforge/artifacts`
 
@@ -582,7 +582,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/cli` 0.18.0
+## `@comforge/cli` 0.18.1
 
 ### `@comforge/cli`
 
@@ -734,7 +734,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `openCodeIdentities` | function | Declared server names in OpenCode's form. |
 | `resolveOpenCodeServer` | function | How an OpenCode MCP tool name (`<server>_<tool>`) is judged. |
 
-## `@comforge/mcp` 0.12.0
+## `@comforge/mcp` 0.12.1
 
 ### `@comforge/mcp`
 

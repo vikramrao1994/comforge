@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "cleanup accepts a pull request updated with its base (\"Update branch\") before the merge when every later commit is a clean merge of the base, named in accepted; a conflict resolution, added change or other commit is still refused stale.",
+  "breaking": null,
+  "covers": []
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The optional @comforge/artifacts peer is pinned at 0.2.1 (same-content migration selects the active copy), released in the same round.",
+  "breaking": null,
+  "covers": ["5a0cf4127eeed9d48d51f3cf2c09065f1f875f4d"]
+}
