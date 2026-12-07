@@ -23,12 +23,10 @@ import {
 import { audit, pseudonym } from "./audit.ts";
 import { type HostConfig, parseConfig, redirectAllowed } from "./config.ts";
 import type { Env } from "./env.ts";
+import { githubUserId } from "./github.ts";
 import { SCOPE } from "./mcp.ts";
 
 const GITHUB_AUTHORIZE = "https://github.com/login/oauth/authorize";
-const GITHUB_TOKEN = "https://github.com/login/oauth/access_token";
-const GITHUB_USER = "https://api.github.com/user";
-const GITHUB_TIMEOUT_MS = 8_000;
 
 const htmlEscape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -152,6 +150,10 @@ async function authorizeGet(request: Request, env: Env, config: HostConfig): Pro
   }
   if (!redirectAllowed(auth.redirectUri, config.allowedRedirects))
     return plain(400, "this redirect is not approved for this server");
+  // The provider lets a confidential client skip PKCE; this server requires S256 from every
+  // client (OAuth 2.1, MCP authorization).
+  if (!auth.codeChallenge || auth.codeChallengeMethod !== "S256")
+    return redirect(authorizationErrorRedirect(auth, "invalid_request", "S256 PKCE is required"));
   const problem = scopeProblem(auth, config);
   if (problem)
     return redirect(
@@ -214,55 +216,6 @@ async function authorizePost(request: Request, env: Env, config: HostConfig): Pr
   target.searchParams.set("allow_signup", "false");
   // No GitHub scope: the public profile (the numeric user id) is all this host reads.
   return redirect(target.toString(), headers);
-}
-
-async function githubUserId(
-  env: Env,
-  config: HostConfig,
-  code: string,
-  verifier: string,
-): Promise<number | null> {
-  const exchange = await fetch(GITHUB_TOKEN, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.GITHUB_CLIENT_ID,
-      client_secret: env.GITHUB_CLIENT_SECRET,
-      code,
-      redirect_uri: `${config.origin}/callback`,
-      code_verifier: verifier,
-    }),
-    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-  });
-  const token = exchange.ok
-    ? ((await exchange.json()) as { access_token?: unknown }).access_token
-    : undefined;
-  if (typeof token !== "string" || token.length === 0) return null;
-  try {
-    const user = await fetch(GITHUB_USER, {
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "comforge-knowledge-mcp",
-      },
-      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-    });
-    const id = user.ok ? ((await user.json()) as { id?: unknown }).id : undefined;
-    return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null;
-  } finally {
-    // The GitHub token is not kept: delete it now (best effort; it also expires unused).
-    await fetch(`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/token`, {
-      method: "DELETE",
-      headers: {
-        authorization: `Basic ${btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`)}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "comforge-knowledge-mcp",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ access_token: token }),
-      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-    }).catch(() => {});
-  }
 }
 
 async function callback(request: Request, env: Env, config: HostConfig): Promise<Response> {

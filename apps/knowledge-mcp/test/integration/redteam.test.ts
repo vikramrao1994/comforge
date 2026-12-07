@@ -228,6 +228,59 @@ describe("authentication", () => {
     }
   });
 
+  test("the production /authorize requires S256 PKCE from every client, confidential ones too", async () => {
+    const confidential = await fetch(`${main.base}/oauth/register`, {
+      method: "POST",
+      headers: { host: HOST, "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: "confidential",
+        redirect_uris: [REDIRECT],
+        token_endpoint_auth_method: "client_secret_basic",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      }),
+    });
+    expect(confidential.status).toBe(201);
+    const confidentialId = ((await confidential.json()) as { client_id: string }).client_id;
+    for (const [who, id, pkce] of [
+      ["public, no PKCE", clientId, {}],
+      ["confidential, no PKCE", confidentialId, {}],
+      [
+        "public, plain",
+        clientId,
+        { code_challenge: "x".repeat(43), code_challenge_method: "plain" },
+      ],
+      [
+        "confidential, plain",
+        confidentialId,
+        { code_challenge: "x".repeat(43), code_challenge_method: "plain" },
+      ],
+    ] as const) {
+      const q = new URLSearchParams({
+        response_type: "code",
+        client_id: id,
+        redirect_uri: REDIRECT,
+        scope: "engineering:read",
+        state: "s",
+        ...pkce,
+      });
+      const r = await fetch(`${main.base}/authorize?${q}`, {
+        headers: { host: HOST },
+        redirect: "manual",
+      });
+      const location = r.headers.get("location") ?? "";
+      expect({
+        who,
+        consent: r.status === 200,
+        refused: r.status === 400 || location.includes("error="),
+      }).toEqual({
+        who,
+        consent: false,
+        refused: true,
+      });
+    }
+  });
+
   test("the production /authorize shows a consent page that cannot be framed", async () => {
     const q = new URLSearchParams({
       response_type: "code",
@@ -476,6 +529,60 @@ describe("repository binding and input bounds", () => {
       const data = (r.result?.structuredContent as { data?: { status?: string } } | undefined)
         ?.data;
       expect({ p, status: data?.status }).toEqual({ p, status: "not_found" });
+    }
+  });
+});
+
+describe("client interoperability", () => {
+  test("the official MCP SDK client connects, lists the tools and reads, with a bearer token", async () => {
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { StreamableHTTPClientTransport } = await import(
+      "@modelcontextprotocol/sdk/client/streamableHttp.js"
+    );
+    const client = new Client({ name: "interop-test", version: "1.0.0" });
+    const transport = new StreamableHTTPClientTransport(new URL(`${main.base}/mcp`), {
+      requestInit: { headers: { host: HOST, authorization: `Bearer ${token}` } },
+    });
+    await client.connect(transport);
+    try {
+      const tools = (await client.listTools()).tools.map((t) => t.name).sort();
+      expect(tools).toEqual([
+        "comforge_capabilities",
+        "comforge_knowledge_get",
+        "comforge_knowledge_search",
+        "comforge_knowledge_status",
+      ]);
+      const status = await client.callTool({
+        name: "comforge_knowledge_status",
+        arguments: { repository: "comforge" },
+      });
+      expect(status.isError ?? false).toBe(false);
+      const found = await client.callTool({
+        name: "comforge_knowledge_search",
+        arguments: { repository: "comforge", query: "deterministic governance" },
+      });
+      expect(found.isError ?? false).toBe(false);
+    } finally {
+      await client.close();
+    }
+  });
+
+  test("each protocol revision a client may send negotiates to one this server supports", async () => {
+    const supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+    for (const asked of [...supported, "2026-07-28", "1999-01-01"]) {
+      const r = await rpc(main.base, token, "initialize", {
+        protocolVersion: asked,
+        capabilities: {},
+        clientInfo: { name: "version-probe", version: "1" },
+      });
+      const answered = (r.json?.result as { protocolVersion?: string } | undefined)
+        ?.protocolVersion;
+      // A supported revision is echoed; anything else is answered with the latest supported one.
+      expect({ asked, status: r.status, answered }).toEqual({
+        asked,
+        status: 200,
+        answered: supported.includes(asked) ? asked : "2025-11-25",
+      });
     }
   });
 });
