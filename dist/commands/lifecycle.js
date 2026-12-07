@@ -1182,8 +1182,9 @@ function commitsWithoutTrailer(ctx, trusted, record, checkout) {
 /**
  * R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable.
  *
- * Proof first: the pull request is merged, its head is the published commit, and the merge
- * reached the base branch (its merge commit, or for a fast-forward the head, is an ancestor of
+ * Proof first: the pull request is merged, its head is the published commit (or that commit
+ * brought up to date with the base by clean merges only, named in the result as `accepted`; see
+ * `acceptBaseUpdates`), and the merge reached the base branch (its merge commit, or for a fast-forward the head, is an ancestor of
  * the fetched base). The checkout must be this initiative's isolated clone (under the
  * checkout parent, a repository root), clean, without stashes or extra worktrees, and every
  * local branch in it must be published or on the base. No write of the initiative may be
@@ -1214,6 +1215,10 @@ export async function cleanup(ctx, options) {
     const { remote, baseBranch } = trusted.repository;
     const published = record.publications.at(-1) ?? null;
     let mergeCommit = null;
+    // The merged pull request's head: the published commit, or that commit brought up to date
+    // with the base branch by merges cleanup accepted (`baseUpdates`, oldest first).
+    let merged = published?.commit ?? null;
+    let baseUpdates = [];
     if (published) {
         const gh = ctx.github(trusted);
         const { owner, name } = trusted.repository;
@@ -1224,20 +1229,38 @@ export async function cleanup(ctx, options) {
             fail("policy-denied", `#${published.prNumber} is not merged; cleanup follows a merge`, {
                 state: raw.state ?? null,
             });
-        if (raw.head?.sha !== published.commit)
-            fail("stale", "the merged head is not the published one", {
-                merged: raw.head?.sha ?? null,
-                published: published.commit,
-            });
         const base = fetchBase(rt, repo.root, trusted);
         const onBase = (sha) => gitOk(rt, repo.root, ["cat-file", "-e", `${sha}^{commit}`]) &&
             gitOk(rt, repo.root, ["merge-base", "--is-ancestor", sha, base]);
         mergeCommit = raw.merge_commit_sha ?? null;
-        if (!(mergeCommit && onBase(mergeCommit)) && !onBase(published.commit))
+        const mergeOnBase = mergeCommit !== null && onBase(mergeCommit);
+        if (!mergeOnBase && !onBase(published.commit))
             fail("stale", `the merge of #${published.prNumber} is not on ${baseBranch} yet; fetch and retry`, {
                 mergeCommit,
                 base,
             });
+        const mergedHead = raw.head?.sha ?? null;
+        if (mergedHead !== published.commit) {
+            const head = mergedHead ??
+                fail("stale", "the merged head is not the published one", {
+                    merged: null,
+                    published: published.commit,
+                });
+            // Accepted only as clean merges of the base on top of the published head ("Update branch").
+            // Once merged, everything the pull request held is on the base, so a merged-in commit is
+            // checked against the base as it was before this merge: the merge commit's first parent.
+            const before = mergeOnBase
+                ? git(rt, repo.root, ["rev-parse", "--verify", `${mergeCommit}^1`])
+                : fail("stale", `the merged head is not the published one, and #${published.prNumber} has no merge commit on ${baseBranch} to tell its base updates apart`, { merged: head, published: published.commit, mergeCommit });
+            baseUpdates = acceptBaseUpdates(ctx, trusted, {
+                prNumber: published.prNumber,
+                branch: record.branch,
+                published: published.commit,
+                merged: head,
+                base: before,
+            });
+            merged = head;
+        }
         const open = (await gh.transport
             .get(`/repos/${owner}/${name}/pulls`, { head: `${owner}:${record.branch}`, state: "open" })
             .catch(githubError));
@@ -1252,7 +1275,9 @@ export async function cleanup(ctx, options) {
     if (!completion && !options.allowMissingCompletion)
         fail("policy-denied", "no completion record for the delivered head; run comforge complete, or pass --allow-missing-completion", { head: delivered });
     if (existsSync(record.checkout))
-        checkIsolatedClone(ctx, trusted, record, delivered);
+        checkIsolatedClone(ctx, trusted, record, delivered, merged);
+    // Named in every result: nothing after the published head is trusted silently.
+    const accepted = baseUpdates.length > 0 ? { accepted: { published: delivered, merged, baseUpdates } } : {};
     const done = record.cleanup?.steps ?? {};
     const steps = [];
     if (existsSync(record.checkout))
@@ -1264,7 +1289,7 @@ export async function cleanup(ctx, options) {
             fail("config-invalid", "cleanup.deleteRemoteBranch needs the branches:delete capability");
         steps.push({
             id: "delete-remote-branch",
-            action: `delete ${remote}/${record.branch} at ${delivered}`,
+            action: `delete ${remote}/${record.branch} at ${merged}`,
         });
     }
     if (policy.deleteLocalBranch && delivered && ownsBranch)
@@ -1277,7 +1302,9 @@ export async function cleanup(ctx, options) {
     const pending = steps.filter((st) => !done[st.id]);
     const actions = pending.map((st) => st.action);
     if (!options.execute)
-        return { result: { initiative: id, executed: false, actions, resumed: Object.keys(done) } };
+        return {
+            result: { initiative: id, executed: false, actions, resumed: Object.keys(done), ...accepted },
+        };
     // Remote deletion is a remote side effect: authorized before any step runs.
     const authorization = pending.some((st) => st.id === "delete-remote-branch")
         ? await authorizeWrites(ctx, trusted, record, {
@@ -1306,7 +1333,7 @@ export async function cleanup(ctx, options) {
         ctx.checkpoint();
         let detail;
         try {
-            detail = runCleanupStep(ctx, trusted, record, step.id, delivered);
+            detail = runCleanupStep(ctx, trusted, record, step.id, delivered, merged);
         }
         catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -1319,6 +1346,7 @@ export async function cleanup(ctx, options) {
                     error: message,
                     steps: results,
                     authorization,
+                    ...accepted,
                 },
                 exit: EXIT.incomplete,
             };
@@ -1339,7 +1367,75 @@ export async function cleanup(ctx, options) {
             }
         });
     }
-    return { result: { initiative: id, executed: true, actions, steps: results, authorization } };
+    return {
+        result: { initiative: id, executed: true, actions, steps: results, authorization, ...accepted },
+    };
+}
+/** More base updates than any pull request plausibly gets: a bound on the walk, not a policy. */
+const MAX_BASE_UPDATES = 100;
+/**
+ * The merged head differs from the published commit: accepted only when every commit after the
+ * published head is a base update, the merge GitHub's "Update branch" adds. Walking first parents
+ * from the merged head down to the published commit, each commit must be a merge of exactly two
+ * parents whose first parent descends from the published commit and whose second parent is
+ * on the base branch as it was before this pull request merged (`base`: the merge commit's first
+ * parent, from the base fetched for this check), and its tree must be exactly the
+ * clean merge of those parents: a merge that resolved a conflict or added a change is refused, so
+ * nothing reaches the base that was not published, verified or already on the base.
+ *
+ * Returns the base updates, oldest first. Refuses with `stale` otherwise.
+ */
+function acceptBaseUpdates(ctx, trusted, pr) {
+    const { rt, repo } = ctx;
+    const { remote, baseBranch } = trusted.repository;
+    const refuse = (message, detail = {}) => fail("stale", `the merged head is not the published one: ${message}`, {
+        merged: pr.merged,
+        published: pr.published,
+        ...detail,
+    });
+    const has = (sha) => gitOk(rt, repo.root, ["cat-file", "-e", `${sha}^{commit}`]);
+    const isAncestor = (a, b) => gitOk(rt, repo.root, ["merge-base", "--is-ancestor", a, b]);
+    // A merge commit's head is on the base already; a squash or rebase merge's is fetched.
+    for (const ref of [`refs/pull/${pr.prNumber}/head`, `refs/heads/${pr.branch}`]) {
+        if (has(pr.merged))
+            break;
+        gitRun(rt, repo.root, ["fetch", "--quiet", "--no-tags", remote, ref]);
+    }
+    if (!has(pr.merged))
+        refuse("the merged head cannot be fetched to check it");
+    if (!has(pr.published) || !isAncestor(pr.published, pr.merged))
+        refuse("the merged head does not contain the published commit");
+    const updates = [];
+    let commit = pr.merged;
+    while (commit !== pr.published) {
+        if (updates.length >= MAX_BASE_UPDATES)
+            refuse(`more than ${MAX_BASE_UPDATES} commits after the published head`);
+        const [, ...parents] = git(rt, repo.root, ["rev-list", "--parents", "-n", "1", commit]).split(" ");
+        const [first, second] = parents;
+        if (parents.length !== 2)
+            refuse(`${commit} after the published head is not a merge of the base branch`, {
+                commit,
+                parents: parents.length,
+            });
+        if (!isAncestor(pr.published, first))
+            refuse(`${commit} does not merge into the published head`, { commit, firstParent: first });
+        if (!isAncestor(second, pr.base))
+            refuse(`${commit} merges commits that are not on ${baseBranch}`, {
+                commit,
+                secondParent: second,
+                base: pr.base,
+            });
+        // The clean merge of the two parents; a conflict (exit 1) or a different tree is new content.
+        const clean = gitRun(rt, repo.root, ["merge-tree", "--write-tree", first, second]);
+        const tree = git(rt, repo.root, ["rev-parse", `${commit}^{tree}`]);
+        if (clean.status !== 0 || clean.stdout.split("\n")[0]?.trim() !== tree)
+            refuse(clean.status === 1
+                ? `${commit} resolves a merge conflict`
+                : `${commit} is not the clean merge of its parents`, { commit });
+        updates.push({ commit, base: second });
+        commit = first;
+    }
+    return updates.reverse();
 }
 async function requireResolvedWrites(ctx, trusted, record) {
     if (record.operations.length === 0)
@@ -1357,7 +1453,7 @@ async function requireResolvedWrites(ctx, trusted, record) {
         });
 }
 /** The recorded checkout is this initiative's own, disposable clone, with nothing unpublished. */
-function checkIsolatedClone(ctx, trusted, record, delivered) {
+function checkIsolatedClone(ctx, trusted, record, delivered, merged) {
     const { rt } = ctx;
     const checkout = record.checkout;
     // A checkout made under a host policy is removed only under that same policy.
@@ -1390,7 +1486,8 @@ function checkIsolatedClone(ctx, trusted, record, delivered) {
     if (worktrees.length > 1)
         fail("dirty-checkout", "the checkout has other worktrees", { worktrees: worktrees.length });
     const head = git(rt, checkout, ["rev-parse", "HEAD"]);
-    if (delivered && head !== delivered)
+    // The checkout may have pulled the accepted base-update merges; nothing beyond them.
+    if (delivered && head !== delivered && head !== merged)
         fail("dirty-checkout", "the checkout has commits that were never published", {
             head,
             published: delivered,
@@ -1401,7 +1498,7 @@ function checkIsolatedClone(ctx, trusted, record, delivered) {
         "--verify",
         `refs/remotes/${remote}/${baseBranch}`,
     ]);
-    const kept = (tip) => (delivered !== null && gitOk(rt, checkout, ["merge-base", "--is-ancestor", tip, delivered])) ||
+    const kept = (tip) => [delivered, merged].some((head) => head !== null && gitOk(rt, checkout, ["merge-base", "--is-ancestor", tip, head])) ||
         (base.status === 0 &&
             gitOk(rt, checkout, ["merge-base", "--is-ancestor", tip, base.stdout.trim()]));
     const unpublished = git(rt, checkout, [
@@ -1419,7 +1516,7 @@ function checkIsolatedClone(ctx, trusted, record, delivered) {
             branches: unpublished,
         });
 }
-function runCleanupStep(ctx, trusted, record, step, delivered) {
+function runCleanupStep(ctx, trusted, record, step, delivered, merged) {
     const { rt, repo } = ctx;
     const { remote, baseBranch } = trusted.repository;
     if (step === "remove-checkout") {
@@ -1430,27 +1527,29 @@ function runCleanupStep(ctx, trusted, record, step, delivered) {
         const line = git(rt, repo.root, ["ls-remote", remote, `refs/heads/${record.branch}`]);
         if (!line)
             return "already absent";
-        // The lease: deleted only while the remote branch is exactly the published commit.
+        // The lease: deleted only while the remote branch is exactly the merged head (the published
+        // commit, or its accepted base-update merges).
         git(rt, repo.root, [
             "push",
             "--quiet",
             "--no-verify",
-            `--force-with-lease=refs/heads/${record.branch}:${delivered}`,
+            `--force-with-lease=refs/heads/${record.branch}:${merged}`,
             remote,
             `:refs/heads/${record.branch}`,
         ]);
-        return `deleted at ${delivered}`;
+        return `deleted at ${merged}`;
     }
     if (step === "delete-local-branch") {
         const tip = gitRun(rt, repo.root, ["rev-parse", "--verify", `refs/heads/${record.branch}`]);
         if (tip.status !== 0)
             return "absent";
-        if (tip.stdout.trim() !== delivered)
-            return `kept: at ${tip.stdout.trim()}, not the published commit`;
+        const at = tip.stdout.trim();
+        if (at !== delivered && at !== merged)
+            return `kept: at ${at}, not the published commit`;
         if (git(rt, repo.root, ["rev-parse", "--abbrev-ref", "HEAD"]) === record.branch)
             return "kept: checked out in the primary";
         git(rt, repo.root, ["branch", "--quiet", "-D", record.branch]);
-        return `deleted at ${delivered}`;
+        return `deleted at ${at}`;
     }
     if (step === "fast-forward-primary") {
         if (git(rt, repo.root, ["rev-parse", "--abbrev-ref", "HEAD"]) !== baseBranch)

@@ -94,8 +94,9 @@ export declare function verify(ctx: CommandContext, options: {
 /**
  * R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable.
  *
- * Proof first: the pull request is merged, its head is the published commit, and the merge
- * reached the base branch (its merge commit, or for a fast-forward the head, is an ancestor of
+ * Proof first: the pull request is merged, its head is the published commit (or that commit
+ * brought up to date with the base by clean merges only, named in the result as `accepted`; see
+ * `acceptBaseUpdates`), and the merge reached the base branch (its merge commit, or for a fast-forward the head, is an ancestor of
  * the fetched base). The checkout must be this initiative's isolated clone (under the
  * checkout parent, a repository root), clean, without stashes or extra worktrees, and every
  * local branch in it must be published or on the base. No write of the initiative may be

@@ -11,8 +11,8 @@
 
 The `comforge` command. Search your repository's decisions, check a change against architecture and agent-security policy read from the base branch, exchange verified files on issues and pull requests, route a task to where it should start, adopt existing issues and pull requests, give each ticket its own checkout, validate the exact commit, and open a pull request with a completion record anyone can check. Every write to GitHub is a dry run until you pass `--execute`. The same lifecycle is available as functions for your own server.
 
-[![npm](https://img.shields.io/npm/v/@comforge/cli?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/cli)
-[![License](https://img.shields.io/npm/l/@comforge/cli?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/cli?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/cli)
+[![License](https://img.shields.io/npm/l/@comforge/cli?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. This is the package to start with: the `comforge` command, the lifecycle services it runs, and the optional knowledge commands when `@comforge/knowledge` is installed. Add [`@comforge/mcp`](https://www.npmjs.com/package/@comforge/mcp) to give an agent client the same lifecycle as tools. [Quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-cli.md) · [recipes](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/README.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
 
@@ -48,7 +48,7 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 |---|---|
 | `init`, `doctor`, `capabilities`, `schema` | Set up and inspect: detect conventions and write the configuration, run read-only checks, list commands and error codes, print the configuration's JSON Schema |
 | `context` | Route a task to its category in your routing manifest, with its intent class and where to start |
-| `agent install` | Plan or write a client's agent integration: task-shaped skills, optionally the MCP server entry, and (0.17.0+) with `--hooks` a tool-call hook that denies direct pushes and GitHub writes before they run: Claude Code `PreToolUse`; Codex `PreToolUse` and an OpenCode plugin (not yet released; `--client codex|opencode`) (`agent hooks status|check|evaluate|uninstall`) |
+| `agent install` | Plan or write a client's agent integration: task-shaped skills, optionally the MCP server entry, and (0.17.0+) with `--hooks` a tool-call hook that denies direct pushes and GitHub writes before they run: Claude Code `PreToolUse`; Codex `PreToolUse` and an OpenCode plugin (0.18.0+; `--client codex|opencode`) (`agent hooks status|check|evaluate|uninstall`) |
 | `start`, `adopt`, `revise`, `status` | Verify the specification and clone an isolated checkout; adopt an existing pull request in place (its earlier commits stay ungoverned); resume the initiative of an open pull request; show local state |
 | `verify` | Run the trusted validation commands on the clean, committed head |
 | `report` | `observe` the candidate's recorded facts, `generate` a report skeleton from them, write its `manifest`, and `verify` all three at `HEAD`. Local files only; a verified report is not an approval |
