@@ -48,7 +48,7 @@ hybrid exists only in a host program you write.
 
 ## In TypeScript
 
-The SDK path is the one that can be hybrid: [`examples/typescript/engineering-knowledge`](../../examples/typescript/engineering-knowledge/) (`@comforge/knowledge` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both)
+The SDK path is the one that can be hybrid: [`examples/typescript/engineering-knowledge`](../../examples/typescript/engineering-knowledge/) (`@comforge/knowledge` 0.1.2; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both)
 and [`examples/typescript/hybrid-retrieval`](../../examples/typescript/hybrid-retrieval/).
 
 <!-- snippet: examples/typescript/engineering-knowledge/src/main.ts#search -->
