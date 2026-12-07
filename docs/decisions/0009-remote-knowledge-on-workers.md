@@ -13,7 +13,7 @@ its own lockfile, configuration, CI job and deployment.
 ## What was measured
 
 Each candidate ran in workerd (`wrangler dev`, compatibility date 2026-12-01, `nodejs_compat`)
-against a bundle of this repository built by the published `@comforge/knowledge` 0.1.1 (111
+against a bundle of this repository built by `@comforge/knowledge` 0.1.1, measured before 0.1.2 (111
 documents, 715 sections, 1.9 MB). Probes:
 [`apps/knowledge-mcp/spike`](../../apps/knowledge-mcp/spike/README.md).
 
@@ -41,15 +41,14 @@ documents, 715 sections, 1.9 MB). Probes:
 - **Serving.** One Durable Object per snapshot, named by its SHA-256, replays the snapshot into its
   SQLite in one transaction. The published `openKnowledgeBundle` then re-verifies it (logical digest
   over the imported rows, `quick_check`, FTS probe, repository, commit, policy), and the published
-  `bundleSource` answers. The opener accepts only `SELECT`, `WITH` and `PRAGMA quick_check`. Above
-  100 values it writes them into the statement as SQL literals: the same statement and values, so
-  the same rows. The upstream fix, chunked IN lists in `@comforge/knowledge`, is proposed in the same
-  change.
+  `bundleSource` answers. The opener accepts only `SELECT`, `WITH` and `PRAGMA quick_check`, with
+  at most 100 bound values. `@comforge/knowledge` 0.1.2 chunks its IN lists to stay within that
+  (0.1.1 did not; the host inlined values until 0.1.2 was released and pinned).
 - **MCP.** One published `@comforge/mcp` server per request, stateless, toolset `knowledge`:
   `comforge_capabilities` and the three knowledge reads. The repository is fixed in code; there are
-  no GitHub reads, writes or execution. A build-time shim works around one load-time `package.json`
-  read in published `@comforge/cli` 0.18.1; the upstream fix, a version literal, is proposed in the
-  same change.
+  no GitHub reads, writes or execution. The published packages are bundled unchanged:
+  `@comforge/cli` 0.18.2 carries its version as a literal (0.18.1 read its package.json at load,
+  which fails in workerd; a build shim covered that until 0.18.2 was released and pinned).
 - **Authorization.** `@cloudflare/workers-oauth-provider` is the authorization server (PKCE,
   RFC 9728 and RFC 8414 discovery, resource binding, refresh rotation, revocation). GitHub is the
   identity step only: the GitHub token is deleted after the user id is read. The grant scope is
@@ -84,12 +83,12 @@ documents, 715 sections, 1.9 MB). Probes:
 - The Worker script grows with the corpus (3.4 MB, 0.77 MB gzipped, with a 1.0 MB snapshot). Workers
   set no compressed limit and 64 MiB uncompressed. If the corpus outgrows a version, the snapshot
   moves to a separate immutable object store under the same manifest checks.
-- `@modelcontextprotocol/sdk` 1.32.2, through `@comforge/mcp` 0.12.1, negotiates MCP protocol
+- `@modelcontextprotocol/sdk` 1.32.2, through `@comforge/mcp` 0.12.2, negotiates MCP protocol
   versions up to 2025-11-25. Clients on the stateless 2026-07-28 revision fall back to it. Moving up
   needs an `@comforge/mcp` release.
-- The two upstream fixes need releases. Until they are pinned here, the shim and the parameter
-  inlining stay, each guarded by a test that fails when its input changes. The inlining is bounded
-  (2,000 values, 100 KB statements). The adoption order is in the host README.
+- A platform limit found by running in workerd became a package fix, not a permanent host patch:
+  both upstream fixes were released (knowledge 0.1.2, cli 0.18.2, mcp 0.12.2), pinned, and the
+  host's workarounds removed. Tests keep each failure from returning.
 - Measurements are evidence for exact inputs. Each evaluation result records content digests of
   the host's committed files and of the corpus. The report (`apps/knowledge-mcp/evaluation/REPORT.md`)
   is generated from the raw results, and a test keeps them equal.

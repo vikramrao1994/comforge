@@ -6,8 +6,8 @@
       "name": "comforge-knowledge-mcp",
       "dependencies": {
         "@cloudflare/workers-oauth-provider": "1.4.0",
-        "@comforge/knowledge": "0.1.1",
-        "@comforge/mcp": "0.12.1",
+        "@comforge/knowledge": "0.1.2",
+        "@comforge/mcp": "0.12.2",
         "@modelcontextprotocol/sdk": "1.32.2",
         "zod": "4.6.7",
       },
@@ -43,17 +43,17 @@
 
     "@cloudflare/workers-utils": ["@cloudflare/workers-utils@0.61.0", "", { "dependencies": { "@cspotcode/source-map-support": "0.8.1", "chalk": "5.3.0", "dotenv": "16.3.1", "undici": "7.30.2" }, "peerDependencies": { "vitest": "^4.1.0 || ^5.0.0" }, "optionalPeers": ["vitest"] }, "sha512-xJaWBTrLAn/umnvegxIrGemY8wUnKQecmHlPKOcvOHMiLrpKklipTK1XbOk2Qzivpx5yZsiDIjAv9uU8TTIJ6Q=="],
 
-    "@comforge/cli": ["@comforge/cli@0.18.1", "", { "dependencies": { "@comforge/core": "0.3.0", "@comforge/github": "0.7.0", "@comforge/ledger": "0.1.0", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/knowledge": "0.1.1", "@comforge/validation": "0.4.0" }, "optionalPeers": ["@comforge/artifacts", "@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-8SBBqhcuYf5xYFPoB3tvcAY0ZFbvXfsVIFOXTQWiJVFG4aUkSQie0RlAP8j4XKr4GMoJfLVFlb6vFSML8GcOTA=="],
+    "@comforge/cli": ["@comforge/cli@0.18.2", "", { "dependencies": { "@comforge/core": "0.3.0", "@comforge/github": "0.7.0", "@comforge/ledger": "0.1.0", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.4.0" }, "optionalPeers": ["@comforge/artifacts", "@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-H6bZ5LVErg4R0UeZ9rxvN7Q8HQgKpNXirHaqQWwuNzaVBKhBGiP0KFvyTs5eTBk5B/73O9efGPunyk0xF2nF0w=="],
 
     "@comforge/core": ["@comforge/core@0.3.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-saC0jFycBR2E7bc5IABmkwi7oZZyNgGNwlQPZgI42BgICqws89J2sAtwS7i9yGRTHB4ronEGaDT1WJ7O8JmzVQ=="],
 
     "@comforge/github": ["@comforge/github@0.7.0", "", { "dependencies": { "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0", "zod": "^4.6.6" } }, "sha512-sHEUlsjvSw4jP3E8ezYBZJcVcWIEN0rX/XFTM/icdvC+CENpUkbWocmjLRMJIP8eM0IxvtDEybOlaQRGlX5M9A=="],
 
-    "@comforge/knowledge": ["@comforge/knowledge@0.1.1", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-fPXtdGj2tdFx9101UbadFTOM522Vxgtxy+HLmaO2X+3EYDd+NYRBWMPbXktdkP6UKKi2VUvU23rIDh4/6Z1H0w=="],
+    "@comforge/knowledge": ["@comforge/knowledge@0.1.2", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-UJECAYBBH8hs9wIE22/2LwxYJOrUJHqxJxyiJZiVKLNHb6Ik/e8keu8OG/B+Bh8IOxh3wRKskzGejp/IPtekNw=="],
 
     "@comforge/ledger": ["@comforge/ledger@0.1.0", "", {}, "sha512-8yegKRtFx8fq5+SbDuRkfaghkrY7zzHvAVm4I4rjTbH29HqgwDh2P0TuMp9b6HzSq5UU6/bkuuVxGY9sXeasBw=="],
 
-    "@comforge/mcp": ["@comforge/mcp@0.12.1", "", { "dependencies": { "@comforge/cli": "0.18.1", "@comforge/core": "0.3.0", "@comforge/github": "0.7.0", "@comforge/ledger": "0.1.0", "@modelcontextprotocol/sdk": "1.32.2", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/knowledge": "0.1.1" }, "optionalPeers": ["@comforge/artifacts", "@comforge/knowledge"], "bin": { "comforge-mcp": "dist/bin.js" } }, "sha512-8sly9y/54WlpmstbO57aHOdEC1lBZS0h4wp/MOYU7cifVeI2U2F8EgNmFKDJN6vP2VdT60nWogxWsxtvRD7eLQ=="],
+    "@comforge/mcp": ["@comforge/mcp@0.12.2", "", { "dependencies": { "@comforge/cli": "0.18.2", "@comforge/core": "0.3.0", "@comforge/github": "0.7.0", "@comforge/ledger": "0.1.0", "@modelcontextprotocol/sdk": "1.32.2", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/knowledge": "0.1.2" }, "optionalPeers": ["@comforge/artifacts", "@comforge/knowledge"], "bin": { "comforge-mcp": "dist/bin.js" } }, "sha512-PUZTKnrEgNN3eS1WDMmHdjSMr9H5/KFxIloAXcs+4rKGwWdJveriJvEWSKSpw2UwMHMwjprdmCF45QlUZecQPA=="],
 
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
 

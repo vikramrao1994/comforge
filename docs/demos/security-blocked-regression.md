@@ -7,7 +7,7 @@ An agent's change widens its own permissions and drops the CI test step. comforg
 ![A security regression blocked, then remediated: terminal recording](../assets/demos/security-blocked-regression.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.18.1, `@comforge/validation` 0.4.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.18.2, `@comforge/validation` 0.4.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/19-secure-agent-changes.md). Normalized: the temporary directory is shown as `~`,

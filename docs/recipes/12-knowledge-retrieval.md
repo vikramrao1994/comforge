@@ -6,7 +6,7 @@ An agent searches the Markdown a repository has committed (decisions, reports, a
 notes) before it starts work, and cites what it found. Retrieval is lexical by default and
 needs no provider; hybrid retrieval fuses in embeddings from a provider **you** inject, and falls
 back to exactly the lexical ranking when that provider is missing or fails. `@comforge/cli` 0.15.1
-and `@comforge/knowledge` 0.1.1 (published).
+and `@comforge/knowledge` 0.1.2 (published).
 
 **Prerequisites**
 - A Git repository with committed Markdown, Node.js ≥ 22.18 or Bun ≥ 1.4, and
@@ -23,7 +23,7 @@ deterministic stand-ins, and the adapter in step 4 talks to a local stub.
 ## In TypeScript
 
 Lexical search with citations, then hybrid retrieval with your own embedding provider. The
-complete projects are [`examples/typescript/engineering-knowledge`](../../examples/typescript/engineering-knowledge/) (`@comforge/knowledge` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both) and
+complete projects are [`examples/typescript/engineering-knowledge`](../../examples/typescript/engineering-knowledge/) (`@comforge/knowledge` 0.1.2; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both) and
 [`examples/typescript/hybrid-retrieval`](../../examples/typescript/hybrid-retrieval/).
 
 Open the index and cite only committed evidence:

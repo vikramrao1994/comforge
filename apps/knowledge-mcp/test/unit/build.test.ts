@@ -3,33 +3,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { applyCliShim, CLI_SHIM } from "../../build.ts";
 import { HOST_VERSION, PINNED } from "../../src/version.ts";
 import { headSnapshot } from "../support/fixture.ts";
 
 const APP = path.join(import.meta.dirname, "..", "..");
 const read = (p: string) => readFileSync(path.join(APP, p), "utf8");
-
-describe("the @comforge/cli compatibility shim", () => {
-  const source = read("node_modules/@comforge/cli/dist/commands/agent.js");
-
-  test("replaces exactly the load-time package.json read, and nothing else", () => {
-    const out = applyCliShim(source, CLI_SHIM.version);
-    expect(out).toContain(`export const PACKAGE_VERSION = "${CLI_SHIM.version}";`);
-    expect(out).not.toContain('new URL("../../package.json", import.meta.url)');
-    expect(out.length).toBeLessThan(source.length);
-    expect(out.replace(/export const PACKAGE_VERSION = [^\n]*\n/, "")).toBe(
-      source.replace(CLI_SHIM.pattern, "").replace(/^\n/m, ""),
-    );
-  });
-
-  test("fails the build for another version or a changed source", () => {
-    expect(() => applyCliShim(source, "0.18.2")).toThrow("Re-check");
-    expect(() =>
-      applyCliShim(source.replace("../../package.json", "../../pkg.json"), CLI_SHIM.version),
-    ).toThrow("found 0 times");
-  });
-});
 
 describe("pins", () => {
   test("version.ts, package.json and the installed packages agree", () => {
@@ -45,14 +23,20 @@ describe("pins", () => {
         installed: version,
       });
     }
-    expect(JSON.parse(read("node_modules/@comforge/cli/package.json")).version).toBe(
-      CLI_SHIM.version,
+  });
+
+  test("the CLI is the one the pinned MCP server requires, installed once", () => {
+    const mcp = JSON.parse(read("node_modules/@comforge/mcp/package.json"));
+    const cli = JSON.parse(read("node_modules/@comforge/cli/package.json"));
+    expect(cli.version).toBe(mcp.dependencies["@comforge/cli"]);
+    expect(existsSync(path.join(APP, "node_modules/@comforge/mcp/node_modules/@comforge"))).toBe(
+      false,
     );
   });
 });
 
 describe("the production bundle", () => {
-  test("builds, carries the shim, and contains no test route", async () => {
+  test("builds unchanged packages, reads no package.json at load, and contains no test route", async () => {
     // Its own snapshot of HEAD, so the test needs no earlier step or leftover files.
     const built = await headSnapshot();
     const dir = mkdtempSync(path.join(tmpdir(), "knowledge-build-"));
@@ -65,10 +49,12 @@ describe("the production bundle", () => {
     expect(r.status).toBe(0);
     const bundle = read("dist/worker.js");
     const has = (s: string) => bundle.includes(s);
-    expect(has(`PACKAGE_VERSION = "${CLI_SHIM.version}"`)).toBe(true);
-    expect(has('new URL("../../package.json", import.meta.url)')).toBe(false);
+    // workerd has no package.json to read: a published module that reads one at load would fail
+    // there (the reason for the former @comforge/cli 0.18.1 build shim).
+    expect(bundle).not.toMatch(/new URL\("(\.\.\/)+package\.json", import\.meta\.url\)/);
+    expect(has('PACKAGE_VERSION = "0.18.2"')).toBe(true);
+    expect(has("comforge-knowledge-mcp build shim")).toBe(false);
     expect(has("__test")).toBe(false);
     expect(has("x-test-github-user")).toBe(false);
-    expect(existsSync(path.join(APP, "dist", "worker.js"))).toBe(true);
   });
 });

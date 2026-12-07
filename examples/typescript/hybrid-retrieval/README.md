@@ -8,7 +8,7 @@ The recipe that explains the trade-offs:
 
 | | |
 |---|---|
-| Packages | `@comforge/knowledge` 0.1.1 (published) |
+| Packages | `@comforge/knowledge` 0.1.2 (published) |
 | Runtime | Node.js ≥ 22.18 (type stripping, `node:sqlite`) or Bun ≥ 1.4 (`bun:sqlite`); Git on `PATH` |
 | Side effects | a temporary Git repository, its index and its vectors, removed at the end; no network, no credential |
 | With a real provider | an embeddings endpoint and its key in the environment; the adapter is in `src/embedder.ts` |

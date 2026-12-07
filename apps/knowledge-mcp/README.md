@@ -6,8 +6,8 @@ configuration, CI job (`Knowledge MCP host`) and deployment. It is never publish
 built this way: [decision 0009](../../docs/decisions/0009-remote-knowledge-on-workers.md).
 
 It serves `comforge_capabilities`, `comforge_knowledge_search`, `comforge_knowledge_get` and
-`comforge_knowledge_status`, from the published `@comforge/mcp` 0.12.1 and
-`@comforge/knowledge` 0.1.1. There is one repository (`comforge`), bound in code. It has no
+`comforge_knowledge_status`, from the published `@comforge/mcp` 0.12.2 and
+`@comforge/knowledge` 0.1.2, bundled unchanged. There is one repository (`comforge`), bound in code. It has no
 GitHub reads, writes, execution, shell, checkout or model calls.
 
 ## Architecture
@@ -33,8 +33,8 @@ GitHub reads, writes, execution, shell, checkout or model calls.
 | File | Role |
 |---|---|
 | `scripts/snapshot.ts` | Builds the snapshot of one commit: committed policy, committed blobs, verification, safety gates, byte-reproducible output. |
-| `build.ts` | Bundles the Worker, embeds the verified snapshot, applies the asserted `@comforge/cli` 0.18.1 shim. |
-| `src/doSqlite.ts` | The published `SqliteOpener` over Durable Object SQLite: read statements only, and parameters inlined above the 100-variable limit (bounded: 2,000 values, 100 KB statements). |
+| `build.ts` | Bundles the Worker with the published packages unchanged and embeds the verified snapshot. |
+| `src/doSqlite.ts` | The published `SqliteOpener` over Durable Object SQLite: read statements only, at most 100 bound values (the platform limit; refused by name above it). |
 | `src/snapshotStore.ts`, `src/snapshotImport.ts` | The snapshot Durable Object: import, verify, serve, check control state. |
 | `src/mcp.ts` | `/mcp`: transport checks, scope, allowlist, limits, the stateless published MCP server. |
 | `src/auth.ts`, `src/github.ts`, `src/worker.ts`, `src/config.ts` | The OAuth provider, consent page (S256 PKCE required from every client), the GitHub identity step, registration and token policies, strict configuration. |
@@ -128,20 +128,18 @@ values: `REPOSITORY` and `REPOSITORY_ID` in `src/snapshotFormat.ts`, the GitHub 
 
 Do not copy the evaluation results or the snapshot: both describe this repository.
 
-## Before production: release adoption (blocked on owner actions)
+## Published packages, unchanged
 
-The two upstream fixes are versioned in this change: `@comforge/knowledge` 0.1.2 chunks IN lists,
-and `@comforge/cli` 0.18.2 carries a version literal; `@comforge/mcp` 0.12.2 pins both. Until they
-are published and pinned here, the shim in `build.ts` and the bounded inlining in `src/doSqlite.ts`
-stay. Each is guarded by a test that fails when its input changes. In order:
+The first Worker runs found two incompatibilities in published packages. Both are fixed upstream
+and released, and this host no longer works around either:
 
-1. Owner: merge this change, then approve the `comforge-release` environment for knowledge 0.1.2,
-   cli 0.18.2 and mcp 0.12.2. Nothing here publishes.
-2. Agent, in one records pull request: read back and record each release; pin `@comforge/mcp`
-   0.12.2 and `@comforge/knowledge` 0.1.2 in `package.json` and `src/version.ts`; remove
-   `CLI_SHIM` from `build.ts` and `inlineParameters` from `src/doSqlite.ts` (the 100-parameter
-   tests stay); rerun the unit, workerd and evaluation suites; regenerate the report.
-3. Owner: deploy, following the runbook below.
+| Found in | Fixed in | What it was | Guard that stays |
+|---|---|---|---|
+| `@comforge/knowledge` 0.1.1 | 0.1.2 | IN lists bound more than 100 values; Durable Object SQLite refuses them | The opener refuses more than 100 by name; the broad searches that failed are tested in Bun and in workerd |
+| `@comforge/cli` 0.18.1 | 0.18.2 (through `@comforge/mcp` 0.12.2) | It read its own package.json when loading, which fails in workerd | The bundle test fails if any module reads a package.json at load |
+
+The host's former workarounds, a build shim and parameter inlining, were removed when these
+releases were pinned.
 
 ## Staged acceptance (owner, on staging, before production)
 

@@ -7,7 +7,7 @@ exact section, and refuse to cite text that is not committed, from your own Type
 
 | | |
 |---|---|
-| Packages | `@comforge/knowledge` 0.1.1 (published) |
+| Packages | `@comforge/knowledge` 0.1.2 (published) |
 | Runtime | Node.js ≥ 22.18 (type stripping, `node:sqlite`) or Bun ≥ 1.4 (`bun:sqlite`); Git on `PATH` |
 | Side effects | a temporary Git repository and its index, removed at the end; no network, no provider, no credential |
 
