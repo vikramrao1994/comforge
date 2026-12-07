@@ -1,0 +1,55 @@
+{
+  "schema": "comforge-release/v1",
+  "package": "@comforge/artifacts",
+  "version": "0.2.1",
+  "tag": "artifacts/v0.2.1",
+  "source": {
+    "commit": "37228cfaa64f2d6d71f025becb8e26e7bbf8a10e",
+    "packageTree": "3725b418afa2f706a4c928f5e0bc4c1d7dda5d56",
+    "exampleTree": "1208d89fe2e157eb51825fc24e43ef558fa61cd0"
+  },
+  "toolchain": {
+    "typescript": "7.0.2"
+  },
+  "tarball": {
+    "file": "comforge-artifacts-0.2.1.tgz",
+    "sha256": "72201bffea8a19fb4c2624eb109b289692880a903e72092592678b0de56edf25",
+    "integrity": "sha512-WfniclS0jNyBszE3x8U//CmYKwk8V50OQjKurUXxBSXg7RjokqqvAIIWBHNmsulDPIxBV6DAX1BWXQ6pginLYw=="
+  },
+  "files": {
+    ".github/comforge/npm-release.mjs": "db718cb47c349916c110b56c677dc0d9d7863571e982acc2ffb46a92550a28ae",
+    ".github/workflows/npm-publish-artifacts.yml": "f01a273c085b6b6330d9f23e1654b8a6bfd10c779f7b1bd10db0088437685454",
+    "CHANGELOG.md": "4ff48bff04e3cd36b1706dcb131193b5818267d1f8047a699aeb5407007b57fc",
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "README.md": "d80d58270750a0e60345b294dce0ad444042cd250a33ffab7cf166e8d38b31a5",
+    "dist/archive.d.ts": "2030581d5673b9b369dae726bed997a8e89742fd37fbc588e645d826404dc1ad",
+    "dist/archive.js": "0b498acd00a54ed9e5788f622de08e967dd672827a0f0f025fd7b077f5309d5c",
+    "dist/exchange.d.ts": "09ed55d34c7ff520eb0e6f6ba28ddf446affa5c96b4921a20f5a3db3a70af229",
+    "dist/exchange.js": "2194344ca561bc2d49aef9ac1c249c37549df055b06991e29c796031b424d2b2",
+    "dist/http.d.ts": "6cad8cd28dcf122226c29530f2d0e300e3d4843f68d3c285d54df4accaa3e0a1",
+    "dist/http.js": "54c791a24f90a304c0ccab45b82da9f880423235a63865d6796bc85341c5374e",
+    "dist/index.d.ts": "606fa6e9ea05d2da2c46725443baed990940263884114d713ca5e5f0a33fb149",
+    "dist/index.js": "00b0183263bf21d412cd8b65bec9c1debaeb41e03be58f2f9b16523a928d668c",
+    "dist/manifest.d.ts": "b74a5c36124782fb5c555e332277f1c128c12e8edf543d0549b590bf6886d6d5",
+    "dist/manifest.js": "7a9795eac8b4ed8458c825f57041c9601d896b6940f7fe1efbe2dc7d62383ee8",
+    "dist/policy.d.ts": "c0ed1ec556012c375a14b31a80ff0ab9da3b1cc65ae14a61343b85752b3c0262",
+    "dist/policy.js": "9e0aeed1b3f2d56554d274d4bbf3ac442bba04f3d930991c63026a58c2bca926",
+    "dist/providers.d.ts": "d3f7f854aec316cf4bc7651bdf185f8101ebbc5b04ee7cb380124910fb222156",
+    "dist/providers.js": "5a7a5474833beb0c481a5656baa614aa9729df084ecac0fb9ae0c139b44d2b2e",
+    "dist/references.d.ts": "8960350aff3e45aa01615e8c5615a955c89025985a3d0f73701d5f460f9ae26d",
+    "dist/references.js": "3a6ee6c0b5207b673ca4e3c175163ca86c4d6a9b1a111c2c2eb0cada3e39bc51",
+    "examples/artifacts-consumer/package.json": "896c5297a3ea4201258b04199b74a7456ac1480ec2862c4ca655adc269e29531",
+    "examples/artifacts-consumer/src/main.ts": "ce64fa6c3ea08eddc09f27ecde7119d8eb9740ed7ca0d4ef96031f152e16d47d",
+    "examples/artifacts-consumer/tsconfig.json": "6eb26b5b55a4f91fc253f358bd6929e6e41373a0c967bbf661f58f5c99dc1806",
+    "llms.txt": "07334f45fe41d6b85623c2db5b524a1a8e810df6948cf7aa802635344df5ef53",
+    "package.json": "27ebddf5eed63e285b8fe764b0dab7681c88c99fb24b712617bb1a1c4f2bb157",
+    "src/archive.ts": "86bf0cf4b0f9712d22eeeaecb9c44b9a122f52b5c240baf8c6b5ae3c2a502a2c",
+    "src/exchange.ts": "ee874a17244f1266872e01af0cc2f6947980418eb451093eeb51672eba52383c",
+    "src/http.ts": "70c1537ca9e73b677b4ed7bd09b64f23fbaf5ea11b772925279ad0f16a678525",
+    "src/index.ts": "124ac866f16fd509d9ee1a4ba34baf58bd20c3d739962efa50c3603cf216fb5d",
+    "src/manifest.ts": "7b5acf7560c3f8321853623a939994cd930723f60a45f392bc2181cc13858ea7",
+    "src/policy.ts": "239b03f9213e00a5896ff52d1f1ea872a4992e035e1f776058e40e5a487a2ab9",
+    "src/providers.ts": "cfe32d6ed2096e7919e4154e543cb5c89fd4613b358e72df5ba18c3af8abdd23",
+    "src/references.ts": "becc373daefd790a246d13c0034dc9ded4942b99fa625e697dfd654c530a5550"
+  }
+}

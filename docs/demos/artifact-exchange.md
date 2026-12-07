@@ -7,7 +7,7 @@ One agent attaches a specification and a mockup to an issue; another discovers t
 ![Exchange files between agents: terminal recording](../assets/demos/artifact-exchange.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/artifacts` 0.2.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/artifacts` 0.2.1 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/20-artifact-exchange.md). Normalized: the temporary directory is shown as `~`,
