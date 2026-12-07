@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Reads bind at most 100 values per statement: lists of paths and section ids are read in chunks (MAX_IN_LIST), so search and retrieval work on SQLite builds with a lower variable limit, such as Cloudflare Durable Objects, with the same results.
+
 ## 0.1.1
 
 - Documentation only: a plain-language README for npm, with current links and facts. No code or API change.
