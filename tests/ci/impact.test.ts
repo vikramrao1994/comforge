@@ -43,6 +43,8 @@ describe("categories", () => {
     ["apps/website/bun.lock", "website"],
     ["wrangler.jsonc", "website"],
     ["apps/website/lib/sources.ts", "shared"],
+    ["apps/knowledge-mcp/src/mcp.ts", "knowledge-host"],
+    ["apps/knowledge-mcp/bun.lock", "knowledge-host"],
     ["apps/other/index.ts", "unknown"],
     ["packages/core/src/index.ts", "package"],
     ["packages/cli/README.md", "package"],
@@ -225,6 +227,26 @@ describe("routing decisions", () => {
       rehearsal: false,
       website: true,
     });
+  });
+  test("knowledge host only: its own job, no package or repository suite, no site", () => {
+    const d = pr(["apps/knowledge-mcp/src/mcp.ts", "apps/knowledge-mcp/bun.lock", "apps/knowledge-mcp/wrangler.jsonc"]);
+    expect(d.categories).toEqual({ "knowledge-host": 3 });
+    expect(shape(d)).toEqual({ tests: "none", workerUser: false, rehearsal: false, website: false });
+    expect(d.jobs.knowledgeHost.run).toBe(true);
+    expect(d.jobs.packageSuites.run).toBe(false);
+  });
+  test("the knowledge host runs for its corpus (docs/) and not for packages, the website or other knowledge", () => {
+    expect(pr(["docs/decisions/0001-deterministic-governance.md"]).jobs.knowledgeHost.run).toBe(true);
+    for (const files of [["packages/knowledge/src/search.ts"], ["apps/website/app/app.vue"], ["skills/a/SKILL.md"], ["release-intents/a.json"]])
+      expect([files[0], pr(files).jobs.knowledgeHost.run]).toEqual([files[0], false]);
+    // The corpus policy is a root comforge.*.json: shared, so everything runs, the host included.
+    expect(pr(["comforge.knowledge.json"]).jobs.knowledgeHost.run).toBe(true);
+  });
+  test("knowledge host deployment eligibility needs a push to main that changed the host or its corpus", () => {
+    expect(pr(["apps/knowledge-mcp/src/mcp.ts"], "push", "refs/heads/main").knowledgeHostDeployment.eligible).toBe(true);
+    expect(pr(["docs/a.md"], "push", "refs/heads/main").knowledgeHostDeployment.eligible).toBe(true);
+    expect(pr(["apps/website/app/app.vue"], "push", "refs/heads/main").knowledgeHostDeployment.eligible).toBe(false);
+    expect(pr(["apps/knowledge-mcp/src/mcp.ts"]).knowledgeHostDeployment.eligible).toBe(false);
   });
   test("mixed website and package: the union", () => {
     const d = pr(["apps/website/app/pages/index.vue", "packages/mcp/src/server.ts"]);
@@ -414,6 +436,27 @@ describe("isolation the narrowing relies on", () => {
     expect(readers.filter((f) => !declared.includes(f))).toEqual([]);
   });
 
+  test("knowledge host only skips the library: nothing outside apps/knowledge-mcp reads it, except the routing files", () => {
+    const readers = sources(["packages", "tests", "tooling", "benchmarks", "examples", "apps/website"]).filter((f) =>
+      readFileSync(path.join(REPO, f), "utf8").includes("apps/knowledge-mcp"),
+    );
+    const declared = ["tests/ci/gate.test.ts", "tests/ci/impact.test.ts", "tests/release/workflowPolicy.test.ts", "tooling/ci/impact.ts"];
+    expect(readers.filter((f) => !declared.includes(f))).toEqual([]);
+  });
+
+  test("the knowledge host reads no workspace source: published packages and its own files only", () => {
+    const host = sources(["apps/knowledge-mcp"]).filter((f) => !f.includes("/node_modules/"));
+    const climbers = host.filter((f) => {
+      const text = readFileSync(path.join(REPO, f), "utf8");
+      return /from\s+["'](?:\.\.\/){2,}(?:\.\.\/)?(?:packages|tooling|tests|harness|benchmarks)\//.test(text);
+    });
+    expect(climbers).toEqual([]);
+    const manifest = JSON.parse(readFileSync(path.join(REPO, "apps/knowledge-mcp/package.json"), "utf8"));
+    for (const field of ["dependencies", "devDependencies"])
+      for (const [name, version] of Object.entries(manifest[field] ?? {}) as [string, string][])
+        expect([name, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/.test(version)]).toEqual([name, true]);
+  });
+
   test("docs only skips package suites: no package test reaches outside its package, except the examples", () => {
     const climbers = sources(PACKAGE_IDS.map((id) => `packages/${id}/test`)).filter((f) => {
       const text = readFileSync(path.join(REPO, f), "utf8");
@@ -523,8 +566,25 @@ describe("the classifier as CI runs it", () => {
     const r = run({ CI_EVENT: "workflow_dispatch" });
     expect(r.status).toBe(0);
     expect(r.decision.tests.mode).toBe("full");
-    expect(Object.keys(r.written).sort()).toEqual(["decision", "examples", "package-suites", "rehearsal", "test-plan", "tests", "website", "worker-user"]);
-    expect(r.written).toMatchObject({ tests: "full", "package-suites": "true", rehearsal: "true", website: "true", "worker-user": "true" });
+    expect(Object.keys(r.written).sort()).toEqual([
+      "decision",
+      "examples",
+      "knowledge-host",
+      "package-suites",
+      "rehearsal",
+      "test-plan",
+      "tests",
+      "website",
+      "worker-user",
+    ]);
+    expect(r.written).toMatchObject({
+      tests: "full",
+      "package-suites": "true",
+      rehearsal: "true",
+      website: "true",
+      "knowledge-host": "true",
+      "worker-user": "true",
+    });
     expect(JSON.parse(r.written.decision as string)).toEqual(r.decision);
   });
   test("hostile event values are data: the run is full and nothing is executed", () => {

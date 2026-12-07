@@ -43,6 +43,7 @@ jobs:
       worker-user: ${{ steps.classify.outputs.worker-user }}
       rehearsal: ${{ steps.classify.outputs.rehearsal }}
       website: ${{ steps.classify.outputs.website }}
+      knowledge-host: ${{ steps.classify.outputs.knowledge-host }}
       examples: ${{ steps.classify.outputs.examples }}
       decision: ${{ steps.classify.outputs.decision }}
     steps:
@@ -317,6 +318,46 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The private knowledge MCP host (apps/knowledge-mcp): its own lockfile of exact published
+  # packages, so only its own files, its corpus (docs/) or a broad change can change its result.
+  # It builds the snapshot of this commit, bundles the Worker, checks the configuration with a
+  # Wrangler dry run and runs the red-team suite in workerd on the runner: local bindings only, no
+  # account, no credential, nothing uploaded. Cloudflare's Git integration is the deployment route
+  # (apps/knowledge-mcp/README.md). Not a required check: skipped as a job when routed off.
+  knowledge-host:
+    name: Knowledge MCP host · snapshot, Worker build, workerd tests
+    needs: impact
+    if: ${{ !cancelled() && needs.impact.outputs.knowledge-host != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/knowledge-mcp
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the snapshot reads committed blobs and their history at this commit
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install (the host's own lockfile only)
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Unit tests (snapshot builder, adapter, verification, policy)
+        run: bun run test
+      - name: Snapshot of this commit (fails closed on unsafe corpus content)
+        run: bun run snapshot
+      - name: Worker build
+        run: bun run build
+      - name: Cloudflare Worker configuration (Wrangler dry run; no account, nothing uploaded)
+        run: bun run hosting:check
+      - name: Red-team and contract tests in workerd
+        run: bun run test:integration
+
   # The TypeScript examples (examples/typescript), each copied to a clean directory outside the
   # repository, installed from the npm registry at the exact published versions it pins (never the
   # workspace), type-checked and run on Node and Bun with its output compared byte for byte
@@ -346,7 +387,7 @@ jobs:
   # that did less than decided (tooling/ci/gate.ts).
   gate:
     name: CI gate
-    needs: [impact, checks, test, worker-user, rehearsal, website, examples]
+    needs: [impact, checks, test, worker-user, rehearsal, website, knowledge-host, examples]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

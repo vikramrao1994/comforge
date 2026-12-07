@@ -146,6 +146,18 @@ describe("ci.yml", () => {
     expect(runs.filter((r) => /wrangler|cloudflare|deploy/i.test(r))).toEqual([]);
     expect(runs).toContain("bun run hosting:check");
   });
+  test("the knowledge host job runs unless the decision says no, installs only its own lockfile and uploads nothing", () => {
+    const job = wf.jobs["knowledge-host"] as Job;
+    expect(job.if).toBe(expr("!cancelled() && needs.impact.outputs.knowledge-host != 'false'"));
+    const runs = job.steps.map((s) => s.run ?? "");
+    expect(runs).toContain("bun install --frozen-lockfile");
+    expect(runs.join("\n")).not.toContain("harness:install");
+    expect((job as unknown as { defaults: { run: { "working-directory": string } } }).defaults.run["working-directory"]).toBe("apps/knowledge-mcp");
+    // `hosting:check` is a Wrangler dry run; no command names a deployment or a credential.
+    expect(runs.filter((r) => /wrangler|cloudflare|deploy|secret/i.test(r))).toEqual([]);
+    expect(runs).toContain("bun run hosting:check");
+    expect(runs).toContain("bun run test:integration");
+  });
   test("the gate always runs and depends on exactly the jobs it evaluates", () => {
     const gate = wf.jobs.gate as Job;
     expect(gate.if).toBe("always()");
