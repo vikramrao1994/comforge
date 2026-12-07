@@ -24,7 +24,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.18.1",
+    "@comforge/cli": "0.18.2",
     "@comforge/core": "0.3.0",
     "@comforge/github": "0.7.0",
     "@comforge/ledger": "0.1.0",
@@ -33,7 +33,7 @@
   },
   "peerDependencies": {
     "@comforge/artifacts": "0.2.1",
-    "@comforge/knowledge": "0.1.1"
+    "@comforge/knowledge": "0.1.2"
   },
   "peerDependenciesMeta": {
     "@comforge/artifacts": {
