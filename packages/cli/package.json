@@ -39,7 +39,7 @@
     "bun": ">=1.4"
   },
   "peerDependencies": {
-    "@comforge/artifacts": "0.2.0",
+    "@comforge/artifacts": "0.2.1",
     "@comforge/knowledge": "0.1.1",
     "@comforge/validation": "0.4.0"
   },
