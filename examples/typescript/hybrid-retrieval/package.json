@@ -1,0 +1,19 @@
+{
+  "name": "comforge-example-hybrid-retrieval",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hybrid (lexical + embedding) retrieval over a repository's committed documents with an embedding provider you supply, a spending budget and an exact lexical fallback, from TypeScript, with @comforge/knowledge. Runs offline on a disposable synthetic Git repository with a local stand-in embedder.",
+  "type": "module",
+  "engines": { "node": ">=22.18", "bun": ">=1.4" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/knowledge": "0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}

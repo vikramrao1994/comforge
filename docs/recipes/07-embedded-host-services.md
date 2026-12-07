@@ -19,6 +19,76 @@ run directly by Node.js ≥ 22.18 (type stripping) or Bun.
 whose GitHub is a local synthetic server; the program's transport points at it through
 `COMFORGE_API_ORIGIN`.
 
+## In TypeScript: serve the MCP tools from your own server
+
+The complete project is [`examples/typescript/mcp-host`](../../examples/typescript/mcp-host/) (`@comforge/mcp` 0.12.0, `@comforge/cli` 0.18.0, `@comforge/knowledge` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both).
+Your server authenticates the caller and decides its principal; the handler serves only the tools
+that principal may use:
+
+<!-- snippet: examples/typescript/mcp-host/src/host.ts#host -->
+```ts [src/host.ts]
+import { defaultRuntime } from "@comforge/cli";
+import { createCheckoutKnowledge, createHttpHandler, type Principal } from "@comforge/mcp";
+
+export async function createMcpHost(root: string) {
+  // The repositories this server serves: allowlisted ids, never a path a caller sends.
+  const repositories = [{ id: "widgets", root, owner: "acme", name: "widgets" }];
+  const runtime = () => ({ ...defaultRuntime(), cwd: root });
+  // Lexical knowledge search over the committed Markdown (needs @comforge/knowledge installed).
+  const knowledge = await createCheckoutKnowledge({ repositories, runtime });
+
+  // Your identity layer. Here: one static token. In production: verify an OAuth access token or
+  // a session, and return null for anything else (the handler then answers 401).
+  const principals: Record<string, Principal> = {
+    "Bearer reader-token": { id: "reader", profiles: ["read-only"], repositories: ["widgets"] },
+  };
+
+  const handler = createHttpHandler({
+    repositories,
+    host: { runtime },
+    ...(knowledge ? { knowledge } : {}),
+    authenticate: (request) => principals[request.headers.get("authorization") ?? ""] ?? null,
+    allowedHosts: ["mcp.acme.example"], // exact Host values; X-Forwarded-* is never read
+    allowedOrigins: [],
+  });
+  return {
+    handle: (request: Request) => handler.handle(request),
+    async close() {
+      await handler.close();
+      knowledge?.close();
+    },
+  };
+}
+```
+
+<!-- snippet: examples/typescript/mcp-host/src/main.ts#agent -->
+```ts [src/main.ts]
+const agent = await connect(host.handle, "reader-token");
+const tools = await agent.listTools();
+const executing = tools.filter((t) => EXECUTING.includes(t));
+console.log(`reader discovers ${tools.length} tools, ${executing.length} that execute`);
+
+const search = await agent.callTool("comforge_knowledge_search", {
+  repository: "widgets",
+  query: "supplier feed timeouts",
+});
+const data = search.data as {
+  untrusted: boolean;
+  results: { document: { path: string; committed: boolean } }[];
+};
+for (const r of data.results)
+  console.log(`  found ${r.document.path} (committed: ${r.document.committed})`);
+console.log(`  results are marked untrusted evidence: ${data.untrusted}`);
+
+const elsewhere = await agent.callTool("comforge_status", { repository: "gadgets" });
+console.log(`status of a repository outside the allowlist: ${elsewhere.code}`);
+```
+
+The published MCP declarations reference the Fetch API types, so a Node-only `tsconfig.json` needs
+`"lib": ["ES2022", "DOM"]`; the example's README says why.
+
+**The numbered steps below** reproduce the flow from the shell. CI runs them exactly as written against the published packages. They are a reproducibility test, not the integration code to copy.
+
 ## 1. A repository with one delivered pull request
 
 ```sh recipe

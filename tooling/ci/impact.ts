@@ -30,6 +30,7 @@ export type Category =
   | "package"
   | "package-tests"
   | "docs"
+  | "examples"
   | "knowledge"
   | "benchmarks"
   | "release-intent"
@@ -77,6 +78,8 @@ export interface Decision {
     readonly workerUser: JobDecision;
     readonly rehearsal: JobDecision;
     readonly website: JobDecision;
+    /** The TypeScript examples, installed from npm and run (job `examples`). */
+    readonly examples: JobDecision;
   };
   /** Eligibility only. Nothing in this repository deploys; Cloudflare's Git integration does. */
   readonly deployment: { readonly eligible: boolean; readonly reason: string };
@@ -139,6 +142,9 @@ const DOCS_FILES = new Set(["README.md", "llms.txt", "LICENSE"]);
 export function categorize(file: string): { category: Category; package?: PackageId } {
   if (!ORDINARY_PATH.test(file) || file.split("/").some((s) => s === "" || s === "." || s === ".."))
     return { category: "unknown" };
+  // The TypeScript examples pin PUBLISHED packages, so no workspace change can affect them and
+  // they affect nothing but their own job and the validators (snippets, examples) in `checks`.
+  if (file.startsWith("examples/typescript/")) return { category: "examples" };
   if (SHARED_FILES.has(file) || SHARED_DIRS.some((d) => file.startsWith(d)))
     return { category: "shared" };
   // Every root `comforge.*.json` is policy or configuration the harness and validators read.
@@ -283,13 +289,19 @@ export function decide(input: Input): Decision {
       repository: true,
       reason: `${changed.join(", ")} changed; dependents ${affected.filter((id) => !changedPackages.has(id)).join(", ") || "none"}; unaffected package suites skipped`,
     };
-  else if (has("docs") || has("knowledge") || has("benchmarks") || has("release-intent"))
+  else if (
+    has("docs") ||
+    has("examples") ||
+    has("knowledge") ||
+    has("benchmarks") ||
+    has("release-intent")
+  )
     tests = {
       mode: "selected",
       packages: [],
       repository: true,
       reason:
-        "documentation, knowledge, benchmark evidence or release intents only: the repository suites read them, no package suite does",
+        "documentation, TypeScript examples, knowledge, benchmark evidence or release intents only: the repository suites read them, no package suite does",
     };
   else
     tests = {
@@ -341,6 +353,20 @@ export function decide(input: Input): Decision {
           reason: "no path the website is generated from changed (apps/website/lib/sources.ts)",
         };
 
+  // The examples install the exact published versions they pin, never the workspace: only a
+  // change to an example (or a broad change: tooling, releases, a schedule) can change their run.
+  const examplesJob: JobDecision = broad
+    ? { run: true, reason: broad }
+    : has("examples")
+      ? {
+          run: true,
+          reason: `${categories.examples} example path(s), e.g. ${examples.examples?.[0]}`,
+        }
+      : {
+          run: false,
+          reason: "no TypeScript example changed; they pin published packages, not the workspace",
+        };
+
   const deployment =
     onMain && website.run && !broad
       ? { eligible: true, reason: `main changed ${websiteInputs.length} website source(s)` }
@@ -367,7 +393,7 @@ export function decide(input: Input): Decision {
     examples,
     packages: { changed, affected },
     tests,
-    jobs: { packageSuites, workerUser, rehearsal, website },
+    jobs: { packageSuites, workerUser, rehearsal, website, examples: examplesJob },
     deployment,
   };
 }
@@ -493,6 +519,7 @@ export function outputs(d: Decision): Record<string, string> {
     "worker-user": String(d.jobs.workerUser.run),
     rehearsal: String(d.jobs.rehearsal.run),
     website: String(d.jobs.website.run),
+    examples: String(d.jobs.examples.run),
     decision: JSON.stringify(d),
   };
 }
@@ -538,6 +565,11 @@ export function summary(d: Decision): string {
       "Website build, test, accessibility",
       d.jobs.website.run ? "yes" : "skipped",
       d.jobs.website.reason,
+    ),
+    row(
+      "TypeScript examples (npm install, typecheck, run on Node and Bun)",
+      d.jobs.examples.run ? "yes" : "skipped",
+      d.jobs.examples.reason,
     ),
     row(
       "Site deployment (eligibility only)",

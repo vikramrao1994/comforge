@@ -25,6 +25,8 @@
     "docs:generate": "bun tooling/docs/generate.ts",
     "docs:check": "bun tooling/docs/generate.ts --check && bun tooling/validate.ts reference invented versions recipes benchmarks capabilities",
     "docs:recipes": "bun tooling/docs/recipes.ts",
+    "docs:snippets": "bun tooling/docs/snippets.ts",
+    "examples": "bun tooling/docs/examples.ts",
     "benchmarks:measure": "bun tooling/benchmarks/measure.ts",
     "benchmarks:summary": "bun tooling/benchmarks/summary.ts",
     "benchmarks:check": "bun tooling/benchmarks/summary.ts --check",

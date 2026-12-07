@@ -5,6 +5,9 @@ const ROUTES = [
   "/",
   "/docs",
   "/docs/getting-started/quickstart-cli",
+  // Interface tabs, filenames, copy buttons and a collapsed reproduction script.
+  "/docs/guides/secure-agent-changes",
+  "/docs/recipes/12-knowledge-retrieval",
   "/integrations",
   "/benchmarks",
   "/security",

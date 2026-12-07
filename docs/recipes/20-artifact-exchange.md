@@ -20,6 +20,83 @@ in one process, with the package's own fetch-level GitHub stand-in injected as `
 (`$WORK/github-stand-in.mjs`). Section 2 is the same exchange through the CLI and is not executed
 in CI, because it needs GitHub.
 
+## In TypeScript
+
+The complete project is [`examples/typescript/artifact-exchange`](../../examples/typescript/artifact-exchange/) (`@comforge/artifacts` 0.2.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). In production
+you pass the real `fetch` and a token from the environment:
+
+<!-- snippet: examples/typescript/artifact-exchange/src/exchange.ts#production -->
+```ts [src/exchange.ts]
+import {
+  type Commenter,
+  createExchange,
+  createGitHubHttp,
+  createGitHubThread,
+  createIssueArtifactProvider,
+  createReleaseAssetProvider,
+  type Provider,
+  type ProviderId,
+  type ThreadReader,
+} from "@comforge/artifacts";
+
+/** The exchange against real GitHub: the platform `fetch`, a token from the environment. */
+export function githubExchange(repository: `${string}/${string}`, viewer: string) {
+  const [owner, name] = repository.split("/") as [string, string];
+  const http = createGitHubHttp({ token: async () => process.env.GITHUB_TOKEN ?? "" });
+  const thread = createGitHubThread(http, repository);
+  return exchangeFor(repository, viewer, thread, {
+    "github-issue-artifact": createIssueArtifactProvider(http, { owner, name }),
+    "github-release-asset": createReleaseAssetProvider(http, { owner, name }),
+  });
+}
+```
+
+Publish (a plan first), list without downloading, read a verified copy, and refuse altered bytes:
+
+<!-- snippet: examples/typescript/artifact-exchange/src/main.ts#attach -->
+```ts [src/main.ts]
+const spec = new TextEncoder().encode("# Price table\nShow supplier prices, every 5 minutes.\n");
+const mockup = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const files = [
+  { filename: "spec.md", bytes: spec },
+  { filename: "mockup.png", bytes: mockup },
+];
+const plan = await exchange.attach({ target: issue, files, purpose: "input", execute: false });
+console.log(`plan: ${plan.action}, ${thread.posted.length} comments posted`);
+const published = await exchange.attach({
+  target: issue,
+  files,
+  purpose: "input",
+  execute: true,
+});
+if (published.action === "plan") throw new Error("expected a publication");
+for (const m of published.manifests)
+  console.log(`published ${m.filename} ${m.bytes} bytes sha256 ${m.sha256.slice(0, 12)}`);
+```
+
+<!-- snippet: examples/typescript/artifact-exchange/src/main.ts#read -->
+```ts [src/main.ts]
+const listing = await exchange.list(issue); // metadata only: nothing is downloaded
+for (const a of listing.artifacts)
+  console.log(`listed ${a.manifest.filename} trusted=${a.trusted} by ${a.author}`);
+const read = await exchange.get(issue, listing.artifacts[0]?.manifest.id ?? "");
+console.log(`read ${read.manifest.filename}: ${read.presentation}, ${read.bytes.length} bytes`);
+```
+
+<!-- snippet: examples/typescript/artifact-exchange/src/main.ts#verify -->
+```ts [src/main.ts]
+const check = await exchange.verify(issue, png.id);
+console.log(
+  `verify mockup.png: verified=${check.verified}${check.code ? ` (${check.code})` : ""}`,
+);
+```
+
+The example replaces the issue thread with an in-memory stand-in and stores bytes locally
+(`createLocalProvider`), so it needs no GitHub. The section below drives the real GitHub request
+path against the package's fetch-level test fake.
+
+**The numbered steps below** reproduce the flow from the shell. CI runs them exactly as written against the published packages. They are a reproducibility test, not the integration code to copy.
+
 ## 1. The exchange, end to end (SDK)
 
 ```sh recipe

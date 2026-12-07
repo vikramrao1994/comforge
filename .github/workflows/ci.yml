@@ -43,6 +43,7 @@ jobs:
       worker-user: ${{ steps.classify.outputs.worker-user }}
       rehearsal: ${{ steps.classify.outputs.rehearsal }}
       website: ${{ steps.classify.outputs.website }}
+      examples: ${{ steps.classify.outputs.examples }}
       decision: ${{ steps.classify.outputs.decision }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -316,12 +317,36 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The TypeScript examples (examples/typescript), each copied to a clean directory outside the
+  # repository, installed from the npm registry at the exact published versions it pins (never the
+  # workspace), type-checked and run on Node and Bun with its output compared byte for byte
+  # (tooling/docs/examples.ts). They cannot be affected by workspace code, so they run only when an
+  # example changed or the change is broad. Not a required check: skipped as a job when routed off.
+  examples:
+    name: TypeScript examples · published packages, Node and Bun
+    needs: impact
+    if: ${{ !cancelled() && needs.impact.outputs.examples != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      # No workspace install: the runner reads only its own files and the examples, and each
+      # example installs from the registry by itself.
+      - name: Install, typecheck and run every example
+        run: bun tooling/docs/examples.ts --runtime node,bun
+
   # The one aggregate result. It always runs and fails unless every job above did exactly what
   # the impact decision said: no missing, failed, cancelled or undecided-skipped job, and no job
   # that did less than decided (tooling/ci/gate.ts).
   gate:
     name: CI gate
-    needs: [impact, checks, test, worker-user, rehearsal, website]
+    needs: [impact, checks, test, worker-user, rehearsal, website, examples]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

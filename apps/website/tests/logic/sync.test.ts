@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { aggregate } from "../../../../tooling/benchmarks/guided";
 import { compareRegisterSchema, DIMENSIONS } from "../../lib/compare";
 import { siteUrl } from "../../lib/site";
-import { generate, parseChangelog, rewriteLinks, snippetUnder } from "../../scripts/sync";
+import {
+  COLLAPSE_LINES,
+  codeGroups,
+  collapseLongShell,
+  generate,
+  parseChangelog,
+  rewriteLinks,
+  snippetUnder,
+} from "../../scripts/sync";
 
 const { files, problems } = generate();
 const data = <T>(name: string) => JSON.parse(files.get(`data/${name}.json`) as string) as T;
@@ -141,5 +149,50 @@ describe("site origin", () => {
     expect(siteUrl({})).toBe("https://comforge.dev");
     expect(siteUrl({ SITE_URL: "" })).toBe("https://comforge.dev");
     expect(siteUrl({ SITE_URL: "https://preview.example/" })).toBe("https://preview.example");
+  });
+});
+
+describe("interface tabs and long reproduction scripts", () => {
+  const group = [
+    "<!-- code-group: TypeScript | CLI -->",
+    "<!-- snippet: examples/typescript/x/src/check.ts#check -->",
+    "```ts [src/check.ts]",
+    "const a = 1;",
+    "```",
+    "",
+    "```sh",
+    "npx comforge security check",
+    "```",
+    "<!-- /code-group -->",
+  ].join("\n");
+
+  it("turns a marked group into a remembered tab group labelled by interface and file", () => {
+    const out = codeGroups(`Before.\n\n${group}\n\nAfter.`);
+    expect(out).toContain('::code-group{sync="interface"}');
+    expect(out).toContain("```ts [TypeScript · src/check.ts]\nconst a = 1;\n```");
+    expect(out).toContain("```sh [CLI]\nnpx comforge security check\n```");
+    expect(out).not.toContain("code-group:");
+    expect(out).toMatch(/After\.$/);
+  });
+
+  it("refuses a group whose labels and blocks do not match", () => {
+    expect(() =>
+      codeGroups(group.replace("TypeScript | CLI", "TypeScript | CLI | MCP"), "p.md"),
+    ).toThrow("p.md: code-group");
+  });
+
+  it("collapses only long shell blocks outside a group", () => {
+    const long = `\`\`\`sh recipe\n${"echo x\n".repeat(COLLAPSE_LINES + 1)}\`\`\``;
+    const short = "```sh recipe\necho short\n```";
+    const tsLong = `\`\`\`ts\n${"x;\n".repeat(COLLAPSE_LINES + 1)}\`\`\``;
+    const out = collapseLongShell([long, short, tsLong].join("\n\n"));
+    expect(out.match(/::code-collapse/g)).toHaveLength(1);
+    expect(out).toContain(`::code-collapse{name="the script"}\n\`\`\`sh recipe`);
+    expect(collapseLongShell(group)).toBe(group);
+  });
+
+  it("every docs page converts: no group marker reaches the site", () => {
+    for (const [name, text] of files)
+      if (name.startsWith("content/")) expect(text, name).not.toContain("<!-- code-group:");
   });
 });

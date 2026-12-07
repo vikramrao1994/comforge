@@ -26,6 +26,7 @@ export const EXPECTED_JOBS = [
   "worker-user",
   "rehearsal",
   "website",
+  "examples",
 ] as const;
 export type JobId = (typeof EXPECTED_JOBS)[number];
 
@@ -57,6 +58,7 @@ function parseDecision(raw: string | undefined): Decision | undefined {
       d.jobs?.workerUser,
       d.jobs?.rehearsal,
       d.jobs?.website,
+      d.jobs?.examples,
     ])
       if (typeof job?.run !== "boolean") return undefined;
     return d;
@@ -100,6 +102,9 @@ export function evaluate(needs: Needs, rawDecision: string | undefined): Verdict
     // Not a required check: it is skipped as a job instead of as steps.
     website:
       (decision?.jobs.website.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
+    // Not a required check either; skipped as a job.
+    examples:
+      (decision?.jobs.examples.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
   };
   const show = (o: Outcome) =>
     o.executed === undefined ? o.result : `${o.result}, executed ${o.executed}`;

@@ -16,6 +16,84 @@ sign on the owner's machine, never where the agent runs.
 whose GitHub is a local synthetic server. The test plays both roles, owner and agent, in one
 shell; in real use the signing steps happen on the owner's machine.
 
+## In TypeScript
+
+`@comforge/core` decides lifecycle actions and verifies owner-signed grants without any I/O.
+The complete project is [`examples/typescript/lifecycle-governance`](../../examples/typescript/lifecycle-governance/) (`@comforge/core` 0.3.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The owner and the
+agent hold separate keys; the example generates them in memory and never writes or prints them.
+
+<!-- snippet: examples/typescript/lifecycle-governance/src/main.ts#lifecycle -->
+```ts [src/main.ts]
+function publishDecision(validations: { commit: string; status: string }[]): string {
+  const decision = evaluateLifecycleAction({
+    action: "publish",
+    evidence: { head: HEAD, validations },
+  });
+  if (decision.decision === "allow") return "allow";
+  // "deny": the evidence breaks a rule. "insufficient_evidence": something required is missing.
+  // Neither is ever an allow.
+  return `${decision.decision} (${decision.reasons.map((r) => r.code).join(", ")})`;
+}
+```
+
+<!-- snippet: examples/typescript/lifecycle-governance/src/owner.ts#sign -->
+```ts [src/owner.ts]
+/** Sign the protocol's exact signing bytes; the envelope is what the owner hands over. */
+export function signGrant(grant: Grant, signer: Signer) {
+  return {
+    grant,
+    keyId: signer.trusted.keyId,
+    signature: sign(null, grants.signingBytes(grant), signer.privateKey).toString("base64url"),
+  };
+}
+```
+
+<!-- snippet: examples/typescript/lifecycle-governance/src/governance.ts#authorize -->
+```ts [src/governance.ts]
+export type Verdict = { allowed: true; mode: string } | { allowed: false; reason: string };
+
+/**
+ * May the agent take `action` under this grant? `envelope` is untrusted input (whatever the
+ * agent or a file handed you); `trusted` comes from your own configuration.
+ */
+export function authorize(
+  envelope: unknown,
+  trusted: TrustedKey[],
+  live: { ticket: string; issue: number; specDigest: string; baseSha: string },
+  action: "launch-session" | "publish",
+  now: Date,
+): Verdict {
+  try {
+    const grant = grants.authorizeAction(
+      envelope,
+      trusted,
+      {
+        action,
+        ticket: live.ticket,
+        issue: live.issue,
+        // From verifying the specification issue you just fetched (verifyPublishedSpecification).
+        specification: { ticketId: live.ticket, digest: live.specDigest, digestMatches: true },
+        revoked: false, // from your own revocation list
+        attemptsUsed: 0, // from your own ledger
+        baseSha: live.baseSha,
+        ...(action === "publish" ? { candidateSha: "2".repeat(40), branch: "agent/acme-101" } : {}),
+      },
+      now,
+    );
+    return { allowed: true, mode: grant.mode };
+  } catch (err) {
+    if (err instanceof FactoryCoreError)
+      return { allowed: false, reason: `${err.code}: ${err.message}` };
+    throw err; // anything else is a bug, not a refusal
+  }
+}
+```
+
+Signing a grant for a real repository and using it to publish is a CLI workflow
+(`comforge grant template` and `comforge grant sign`), shown below: the owner's key stays on the owner's machine.
+
+**The numbered steps below** reproduce the flow from the shell. CI runs them exactly as written against the published packages. They are a reproducibility test, not the integration code to copy.
+
 ## 1. Owner: create a signing key
 
 ```sh recipe

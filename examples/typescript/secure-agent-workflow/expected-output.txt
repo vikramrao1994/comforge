@@ -1,0 +1,6 @@
+outcome: fail (exit 1)
+  blocking agent/deny-removed .claude/settings.json
+  blocking agent/allow-broad .claude/settings.json
+  blocking ci/check-removed .github/workflows/ci.yml
+after the fix: pass (exit 0)
+policy read from: base

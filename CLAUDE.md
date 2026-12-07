@@ -42,8 +42,9 @@ only guidance: [what enforces what](docs/contributing/enforcement.md).
 |---|---|
 | `bun install` / `bun run harness:install` | workspace / published harness |
 | `bun run lint` · `bun run typecheck` · `bun run test` | Biome (a warning fails it, in CI and in the hooks; `bun run lint:fix` applies the safe fixes) · tsc per package + tooling · all tests |
-| `bun run validate` | routing, skills, docs, boundaries, disclosure, reference drift, invented flags, version claims, recipes, benchmark evidence, the knowledge manifest, the enforcement map, the architecture policy |
+| `bun run validate` | routing, skills, docs, boundaries, disclosure, reference drift, invented flags, version claims, recipes, examples and snippets, benchmark evidence, the knowledge manifest, the enforcement map, the architecture policy |
 | `bun run docs:generate` · `bun run docs:recipes` | regenerate reference inventories from the contracts · run every recipe against the published harness |
+| `bun run docs:snippets` · `bun run examples` | write example regions into the docs · install, type-check and run every `examples/typescript` project from npm |
 | `bun run release:plan` | what would be released and why |
 | `bun run harness -- <command>` | the published `comforge` CLI governing this repository |
 

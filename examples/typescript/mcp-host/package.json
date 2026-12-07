@@ -1,0 +1,21 @@
+{
+  "name": "comforge-example-mcp-host",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mount the Comforge MCP server in your own web server, from TypeScript, with @comforge/mcp's Streamable HTTP handler: your authentication, least-privileged profiles, knowledge search. Driven in-process: no port, no network.",
+  "type": "module",
+  "engines": { "node": ">=22.18", "bun": ">=1.4" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/cli": "0.18.0",
+    "@comforge/knowledge": "0.1.1",
+    "@comforge/mcp": "0.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}

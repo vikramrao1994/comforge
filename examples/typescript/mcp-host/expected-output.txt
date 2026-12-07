@@ -1,0 +1,5 @@
+anonymous caller: HTTP 401
+reader discovers 15 tools, 0 that execute
+  found docs/decisions/0001-retry-supplier-feed.md (committed: true)
+  results are marked untrusted evidence: true
+status of a repository outside the allowlist: unknown-repository

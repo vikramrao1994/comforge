@@ -46,6 +46,40 @@ hybrid exists only in a host program you write.
 [recipe 12](../recipes/12-knowledge-retrieval.md) (a provider adapter, budget and fallback) ·
 [concept](../concepts/engineering-knowledge.md)
 
+## In TypeScript
+
+The SDK path is the one that can be hybrid: [`examples/typescript/engineering-knowledge`](../../examples/typescript/engineering-knowledge/) (`@comforge/knowledge` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both)
+and [`examples/typescript/hybrid-retrieval`](../../examples/typescript/hybrid-retrieval/).
+
+<!-- snippet: examples/typescript/engineering-knowledge/src/main.ts#search -->
+```ts [src/main.ts]
+const built = knowledge.rebuild();
+const { documents } = knowledge.status().index;
+console.log(`indexed ${documents} documents (${built.freshness.status})`);
+
+const found = knowledge.search({ query: "retry budget backoff jitter" });
+for (const c of citations(found)) console.log(`  ${c.path} › ${c.heading} ${c.lines}`);
+const cited = evidence(found);
+console.log(`citable: ${typeof cited === "string" ? `no (${cited})` : cited.path}`);
+```
+
+<!-- snippet: examples/typescript/engineering-knowledge/src/main.ts#freshness -->
+```ts [src/main.ts]
+// An edit that is not committed yet: the next search refreshes and finds it…
+repo.write(DECISION, `${DOCUMENTS[DECISION]}${AMENDMENT}`);
+const draft = knowledge.search({ query: "circuit breaker" });
+const draftDoc = draft.results[0]?.document;
+console.log(`after an edit: ${draftDoc?.path} is ${draftDoc?.gitState}`);
+const refused = evidence(draft);
+console.log(`citable: ${typeof refused === "string" ? `no (${refused})` : refused.path}`);
+
+// …and once it is committed, the index vouches for the new HEAD.
+const head = repo.commit("docs: circuit breaker amendment");
+const after = evidence(knowledge.search({ query: "circuit breaker" }));
+if (typeof after === "string") throw new Error(`expected citable evidence, got ${after}`);
+console.log(`after the commit: citable ${after.path}, at HEAD: ${after.commit === head}`);
+```
+
 ## Limits
 
 - It searches committed documents, not source code. For where code is and what it does, your

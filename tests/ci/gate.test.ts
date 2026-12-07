@@ -14,6 +14,7 @@ const FULL = decision(["bun.lock"]);
 const WEBSITE_ONLY = decision(["apps/website/app/app.vue"]);
 const PACKAGE_ONLY = decision(["packages/mcp/src/server.ts"]);
 const KNOWLEDGE_ONLY = decision(["skills/a/SKILL.md"]);
+const EXAMPLES_ONLY = decision(["examples/typescript/secure-agent-workflow/src/check.ts"]);
 
 /** What the workflow's `needs` context looks like when every job did what `raw` decided. */
 function faithful(raw: string): Record<string, { result: string; outputs: Record<string, string> }> {
@@ -25,6 +26,7 @@ function faithful(raw: string): Record<string, { result: string; outputs: Record
     "worker-user": { result: "success", outputs: { executed: d.jobs.workerUser.run ? "full" : "none" } },
     rehearsal: { result: "success", outputs: { executed: d.jobs.rehearsal.run ? "full" : "none" } },
     website: { result: d.jobs.website.run ? "success" : "skipped", outputs: {} },
+    examples: { result: d.jobs.examples.run ? "success" : "skipped", outputs: {} },
   };
 }
 const withJob = (raw: string, job: string, change: { result?: string; executed?: string }): Needs => {
@@ -43,8 +45,17 @@ describe("the gate passes only what the decision describes", () => {
     ["a website-only run", WEBSITE_ONLY],
     ["a package-only run", PACKAGE_ONLY],
     ["a knowledge-only run", KNOWLEDGE_ONLY],
+    ["an examples-only run", EXAMPLES_ONLY],
   ])("%s that did exactly what was decided", (_name, raw) => {
     expect(evaluate(faithful(raw), raw)).toMatchObject({ ok: true, problems: [] });
+  });
+
+  test("the examples job runs only where it was decided, and may not be skipped there", () => {
+    expect(JSON.parse(EXAMPLES_ONLY).jobs.examples.run).toBe(true);
+    expect(JSON.parse(PACKAGE_ONLY).jobs.examples.run).toBe(false);
+    expect(evaluate(withJob(EXAMPLES_ONLY, "examples", { result: "skipped" }), EXAMPLES_ONLY).ok).toBe(false);
+    expect(evaluate(withJob(EXAMPLES_ONLY, "examples", { result: "failure" }), EXAMPLES_ONLY).ok).toBe(false);
+    expect(evaluate(withJob(PACKAGE_ONLY, "examples", { result: "success" }), PACKAGE_ONLY).ok).toBe(false);
   });
 
   test("an intentional skip is accepted only where it was decided", () => {

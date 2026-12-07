@@ -1,0 +1,5 @@
+plan: 4 of 4 sections to embed
+embedded 4 sections
+hybrid: docs/decisions/0002-cache-expiry.md
+over budget: 1 section(s) not sent
+provider down: lexical, identical to lexical search: true

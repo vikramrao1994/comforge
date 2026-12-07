@@ -370,7 +370,10 @@
         "recipe",
         "benchmark summary",
         "reference docs",
-        "integration guide"
+        "integration guide",
+        "typescript example",
+        "sdk example",
+        "snippet"
       ],
       "files": [
         "docs",
@@ -380,6 +383,7 @@
         "llms.txt",
         "context/routing.json",
         "tooling/docs",
+        "examples/typescript",
         "tooling/benchmarks",
         "evidence"
       ],
@@ -393,7 +397,7 @@
         "docs/benchmarks/README.md"
       ],
       "validation": [
-        "bun tooling/validate.ts docs skills routing knowledge reference invented versions recipes benchmarks",
+        "bun tooling/validate.ts docs skills routing knowledge reference invented versions recipes examples snippets benchmarks",
         "bun test --isolate tests/docs"
       ]
     },
