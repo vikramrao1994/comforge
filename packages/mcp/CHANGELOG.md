@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2
+
+- Pins @comforge/cli 0.18.2 (a version literal, so a bundled host such as a Cloudflare Worker can import it) and the optional @comforge/knowledge peer at 0.1.2 (IN lists chunked at 100 values), released in the same round.
+
 ## 0.12.1
 
 - Depends on @comforge/cli 0.18.1 (cleanup accepts clean base-update merges) and pins the @comforge/artifacts 0.2.1 peer, released in the same round.
