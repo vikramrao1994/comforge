@@ -9,7 +9,7 @@ Give a coding agent the smallest useful Comforge surface:
   agent's own tools;
 - reads that return a short marker when nothing changed.
 
-`@comforge/cli` 0.18.0, `@comforge/mcp` 0.12.0 and `@comforge/knowledge` 0.1.1 (published).
+`@comforge/cli` 0.18.1, `@comforge/mcp` 0.12.1 and `@comforge/knowledge` 0.1.1 (published).
 
 **Prerequisites**
 - A configured repository whose configuration is on the base branch

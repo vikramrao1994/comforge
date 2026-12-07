@@ -4,7 +4,7 @@ Catch a change that widens an agent's permissions, repoints an MCP server, weake
 a credential before it is merged, using the trusted base's policy. Read
 [agent security](../concepts/agent-security.md) first for what this does and does not protect.
 
-**Status:** published in `@comforge/validation` 0.4.0 with `@comforge/cli` 0.18.0 (first usable
+**Status:** published in `@comforge/validation` 0.4.0 with `@comforge/cli` 0.18.1 (first usable
 in cli 0.15.1). Node.js ≥ 22.18 or Bun ≥ 1.4, and Git.
 
 | Interface | How | Use it for |
