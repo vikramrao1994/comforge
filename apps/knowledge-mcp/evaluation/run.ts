@@ -25,6 +25,7 @@ import { runtimeSqlite } from "@comforge/knowledge/runtime";
 import { buildSnapshot } from "../scripts/snapshot.ts";
 import { referenceReader } from "../src/freshness.ts";
 import { authorize, callTool, initialize, startWorker } from "../test/support/client.ts";
+import { CORPUS_PATHS, inputDigests, OUTPUT_PATHS } from "./inputs.ts";
 
 const APP = path.join(import.meta.dirname, "..");
 const REPO = path.join(APP, "..", "..");
@@ -121,6 +122,39 @@ const summary = (xs: number[]) => ({
 
 // --- build at one SHA -------------------------------------------------------------------------
 const revision = run("git", ["-C", REPO, "rev-parse", "HEAD"]).trim();
+// The measured inputs must be exactly the committed ones (evaluation/inputs.ts): refuse a tree
+// with uncommitted changes to the host or the corpus.
+const dirty = run("git", [
+  "-C",
+  REPO,
+  "status",
+  "--porcelain",
+  "--",
+  "apps/knowledge-mcp",
+  ...CORPUS_PATHS,
+])
+  .split("\n")
+  .filter(Boolean)
+  .filter((line) => !OUTPUT_PATHS.some((p) => line.slice(3).startsWith(p)));
+if (dirty.length && !process.argv.includes("--allow-dirty"))
+  throw new Error(`commit first; the evaluation measures committed inputs:\n${dirty.join("\n")}`);
+const inputs = inputDigests(REPO, revision);
+const packageVersion = (name: string) =>
+  (
+    JSON.parse(readFileSync(path.join(APP, "node_modules", name, "package.json"), "utf8")) as {
+      version: string;
+    }
+  ).version;
+const packages = Object.fromEntries(
+  [
+    "@comforge/knowledge",
+    "@comforge/mcp",
+    "@comforge/cli",
+    "@modelcontextprotocol/sdk",
+    "@cloudflare/workers-oauth-provider",
+    "wrangler",
+  ].map((n) => [n, packageVersion(n)]),
+);
 const work = mkdtempSync(path.join(tmpdir(), "knowledge-eval-"));
 const t0 = performance.now();
 const built = await buildSnapshot({ repo: REPO, revision, workDir: work });
@@ -156,6 +190,7 @@ const local = bundleSource(
   { reference: () => reference.read() },
 );
 const localOut: Record<string, unknown> = {};
+const localFirstMs: number[] = [];
 const localMs: number[] = [];
 for (const c of frozen.cases) {
   const s = performance.now();
@@ -166,7 +201,7 @@ for (const c of frozen.cases) {
   } catch (e) {
     localOut[c.id] = { error: (e as Error).name };
   }
-  localMs.push(performance.now() - s);
+  localFirstMs.push(performance.now() - s);
 }
 for (let i = 0; i < 10; i += 1)
   for (const c of frozen.cases) {
@@ -284,14 +319,16 @@ const rows = frozen.cases.map((c) => {
   };
 });
 const result = {
-  schema: "comforge-knowledge-mcp-eval-result/v1",
+  schema: "comforge-knowledge-mcp-eval-result/v2",
   measuredAt: new Date().toISOString(),
   environment: {
-    workerRuntime: "workerd via wrangler dev 4.171.0 on this machine (not the Cloudflare network)",
+    workerRuntime: `workerd via wrangler dev ${packages.wrangler} on this machine (not the Cloudflare network)`,
     platform: `${process.platform} ${process.arch}`,
     bun: Bun.version,
     compatibilityDate: "2026-12-01",
   },
+  packages,
+  inputs,
   source: {
     repository: built.manifest.repository,
     revision,
@@ -318,6 +355,7 @@ const result = {
     snapshotBuildMs: Math.round(buildMs),
   },
   latencyMs: {
+    localSdkFirstPass: summary(localFirstMs),
     localSdk: summary(localMs),
     workerColdFirstReadWithImport: Math.round(coldImportMs),
     workerColdIsolateImportedObject: Math.round(coldRestartMs),

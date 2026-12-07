@@ -57,8 +57,21 @@ documents, 715 sections, 1.9 MB). Probes:
   refresh. Dynamic client registration accepts allowlisted redirect URIs only. Each principal gets
   its own limiter Durable Object (60 requests a minute, 4 in flight). Audit records carry metadata
   only.
-- **Revocation outlives rollback.** Revoked snapshots and the minimum policy version live in a KV
-  key outside every version. A missing or invalid key serves nothing.
+- **Activation needs the exact commit's CI.** The deploy command activates production only when
+  GitHub Actions' own `CI` run for that exact commit (a push to `main` of this repository, workflow
+  `ci.yml`) succeeded with the `CI gate` and `Knowledge MCP host` jobs green. It reads the
+  workflow-run API, which only GitHub Actions writes. It also requires the head of `main`, an
+  active tag that is an ancestor, and a readback. Workers Builds is the only deployment path, and
+  GitHub Actions holds no Cloudflare credential.
+- **Revocation outlives rollback, eventually.** Revoked snapshots and the minimum policy version
+  live in a KV key outside every version. A missing, invalid or unreadable key serves nothing, and
+  an expired copy is never reused. KV is eventually consistent ("may take up to 60 seconds or
+  more", with no guarantee), and this host adds at most 30 s at the edge and 30 s in the Durable
+  Object. A revocation therefore takes effect eventually, with no promised time. Immediate
+  revocation would need a strongly consistent store with an owner-only write path, which this
+  read-only host does not have by design.
+- **PKCE for every client.** `/authorize` requires S256 PKCE even from confidential clients; the
+  provider alone would let them skip it.
 - **Freshness.** The published vocabulary applies: `snapshot` when GitHub's `main` equals the
   indexed commit, `behind` when it moved, `unknown` when it cannot be read. The issue's word
   "current" is the bundle contract's `snapshot` with an equal `referenceHead`.
@@ -75,11 +88,17 @@ documents, 715 sections, 1.9 MB). Probes:
   versions up to 2025-11-25. Clients on the stateless 2026-07-28 revision fall back to it. Moving up
   needs an `@comforge/mcp` release.
 - The two upstream fixes need releases. Until they are pinned here, the shim and the parameter
-  inlining stay, each guarded by a test that fails when its input changes.
+  inlining stay, each guarded by a test that fails when its input changes. The inlining is bounded
+  (2,000 values, 100 KB statements). The adoption order is in the host README.
+- Measurements are evidence for exact inputs. Each evaluation result records content digests of
+  the host's committed files and of the corpus. The report (`apps/knowledge-mcp/evaluation/REPORT.md`)
+  is generated from the raw results, and a test keeps them equal.
 
 Sources read 2026-12-07: developers.cloudflare.com `workers/platform/limits`,
 `workers/platform/pricing`, `durable-objects/platform/limits`, `durable-objects/api/sql-storage`,
 `workers/runtime-apis/nodejs/fs`, `workers/runtime-apis/webassembly`, `workers/ci-cd/builds`,
 `agents/model-context-protocol/authorization`, `workers/versions-and-deployments/rollbacks`,
-`kv/platform/limits`, `d1/platform/limits`; modelcontextprotocol.io `specification/2026-07-28`
+`kv/platform/limits`, `kv/concepts/how-kv-works`, `kv/api/read-key-value-pairs`,
+`durable-objects/platform/known-issues`, `d1/platform/limits`; the GitHub REST workflow-run and
+job answers for this repository (live); modelcontextprotocol.io `specification/2026-07-28`
 (transports, authorization).

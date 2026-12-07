@@ -17,6 +17,7 @@
     "test:integration": "bun test --isolate --timeout 300000 test/integration",
     "hosting:check": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env production --outdir .wrangler/dry-run",
     "evaluate": "bun evaluation/run.ts --out evaluation/results",
+    "report": "bun evaluation/report.ts",
     "deploy:guarded": "bun scripts/deploy.ts"
   },
   "dependencies": {
