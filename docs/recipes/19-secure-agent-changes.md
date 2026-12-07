@@ -6,6 +6,10 @@ Commit a security policy, let an "agent" widen its own permissions and drop a CI
 the change fail against the policy on `main`, then pass once it is fixed. `@comforge/cli` 0.16.2
 with `@comforge/validation` 0.4.0 (published).
 
+The same check from TypeScript (`runSecurity`, no CLI) is the
+[secure-agent-workflow example](../../examples/typescript/secure-agent-workflow/), shown in the
+[guide](../guides/secure-agent-changes.md#2-run-it). This page is the CLI reproduction.
+
 **Prerequisites**
 - A Git repository with a `main` branch on a remote, Node.js ≥ 22.18 or Bun ≥ 1.4, and
   `npm install --save-dev --save-exact @comforge/cli @comforge/validation`.

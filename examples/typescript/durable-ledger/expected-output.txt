@@ -1,0 +1,12 @@
+sqlite:
+  attempt 1: crashed, state pending
+  attempt 2: reconciled
+  attempt 3: already-sent
+  race from version 1: won, lost
+  invoice-1042: sent at version 2, sent 1 time(s)
+file:
+  attempt 1: crashed, state pending
+  attempt 2: reconciled
+  attempt 3: already-sent
+  race from version 1: won, lost
+  invoice-1042: sent at version 2, sent 1 time(s)

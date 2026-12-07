@@ -1,0 +1,1370 @@
+{
+  "schema": "comforge-docs-inventory/v1",
+  "totals": {
+    "pages": 96,
+    "pagesWithSdkCode": 21,
+    "pagesWithHeredocScripts": 8,
+    "heredocScripts": 13,
+    "heredocScriptLines": 380,
+    "typescriptBlocks": 26,
+    "snippets": 27,
+    "titledBlocks": 30,
+    "executedBlocks": 92,
+    "typescriptExamples": 8
+  },
+  "pages": [
+    {
+      "page": "docs/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/README.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/agent-integration-001.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/e2e-001-diagnosis.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/efficiency-001.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/guided-integration-001.md",
+      "interfaces": [],
+      "blocks": {
+        "mermaid": 1,
+        "sh": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/methodology.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/benchmarks/summary.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/case-studies/reference-consumer.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/agent-security.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/architecture.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "mermaid": 4
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/artifact-exchange.md",
+      "interfaces": [
+        "cli",
+        "mcp"
+      ],
+      "blocks": {
+        "mermaid": 1,
+        "sh": 4
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/engineering-knowledge.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/host-services.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/persistence-and-reconciliation.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/protocols-and-authority.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/repository-policy.md",
+      "interfaces": [],
+      "blocks": {
+        "mermaid": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/concepts/tool-call-enforcement.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 1,
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/adopt-existing-work.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/architecture-check.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/artifact-exchange.md",
+      "interfaces": [],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/decision-search.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/evidence-history.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/first-workflow.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/hybrid-sdk.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/interrupted-recovery.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/parallel-agents.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/security-blocked-regression.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/demos/tool-call-hook.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/getting-started/existing-repository.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/getting-started/overview.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/getting-started/quickstart-cli.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/getting-started/quickstart-mcp.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/getting-started/try-it.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/enforce-architecture.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "json": 1,
+        "sh": 1,
+        "ts": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 3,
+      "titledBlocks": 3,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/exchange-artifacts.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 3,
+        "json": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 1,
+      "titledBlocks": 1,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/find-decisions.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 2,
+      "titledBlocks": 2,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/govern-writes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/secure-agent-changes.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "json": 3,
+        "sh": 4,
+        "ts": 2,
+        "text": 1,
+        "yaml": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": -1,
+      "snippets": 3,
+      "titledBlocks": 6,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/guides/verify-evidence.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/integrations/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/integrations/claude-code.md",
+      "interfaces": [
+        "cli",
+        "mcp"
+      ],
+      "blocks": {
+        "sh": 4,
+        "json": 1,
+        "text": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/integrations/codex.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2,
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/integrations/cursor.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "json": 1,
+        "text": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/integrations/generic.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "text": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/integrations/opencode.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/recipes/01-first-governed-initiative.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 7
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 7
+    },
+    {
+      "page": "docs/recipes/02-mcp-for-coding-agents.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "sh": 3,
+        "json": 1
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 15,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 3
+    },
+    {
+      "page": "docs/recipes/03-parallel-initiatives.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 6
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 6
+    },
+    {
+      "page": "docs/recipes/04-interrupted-handover-and-recovery.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 7
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 7
+    },
+    {
+      "page": "docs/recipes/05-owner-grants.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2,
+        "sh": 7
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 8,
+      "typescriptBlocks": 0,
+      "snippets": 2,
+      "titledBlocks": 2,
+      "executedBlocks": 7
+    },
+    {
+      "page": "docs/recipes/06-specification-review-revision.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 6
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 6
+    },
+    {
+      "page": "docs/recipes/07-embedded-host-services.md",
+      "interfaces": [
+        "cli",
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2,
+        "sh": 2
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 24,
+      "typescriptBlocks": 0,
+      "snippets": 2,
+      "titledBlocks": 2,
+      "executedBlocks": 2
+    },
+    {
+      "page": "docs/recipes/08-file-and-sqlite-persistence.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 3,
+        "sh": 2
+      },
+      "heredocScripts": 2,
+      "heredocScriptLines": 42,
+      "typescriptBlocks": 0,
+      "snippets": 3,
+      "titledBlocks": 3,
+      "executedBlocks": 2
+    },
+    {
+      "page": "docs/recipes/09-non-typescript-project.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5
+    },
+    {
+      "page": "docs/recipes/10-governed-npm-release.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 1
+    },
+    {
+      "page": "docs/recipes/11-context-routing.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 2
+    },
+    {
+      "page": "docs/recipes/12-knowledge-retrieval.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 6,
+        "sh": 8
+      },
+      "heredocScripts": 4,
+      "heredocScriptLines": 152,
+      "typescriptBlocks": 0,
+      "snippets": 6,
+      "titledBlocks": 6,
+      "executedBlocks": 8
+    },
+    {
+      "page": "docs/recipes/13-evidence-report.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5
+    },
+    {
+      "page": "docs/recipes/14-consumer-verify-and-update.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "json": 1,
+        "sh": 3,
+        "console": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 3
+    },
+    {
+      "page": "docs/recipes/15-agent-setup-and-compact-reads.md",
+      "interfaces": [
+        "cli",
+        "mcp"
+      ],
+      "blocks": {
+        "sh": 8
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 13,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 8
+    },
+    {
+      "page": "docs/recipes/16-benchmark-fixture.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 3
+    },
+    {
+      "page": "docs/recipes/17-remote-http-mcp.md",
+      "interfaces": [
+        "cli",
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 1,
+        "sh": 5,
+        "json": 1
+      },
+      "heredocScripts": 2,
+      "heredocScriptLines": 74,
+      "typescriptBlocks": 0,
+      "snippets": 1,
+      "titledBlocks": 1,
+      "executedBlocks": 5
+    },
+    {
+      "page": "docs/recipes/18-brownfield-adoption.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5
+    },
+    {
+      "page": "docs/recipes/19-secure-agent-changes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5
+    },
+    {
+      "page": "docs/recipes/20-artifact-exchange.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 4,
+        "sh": 3
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 52,
+      "typescriptBlocks": 0,
+      "snippets": 4,
+      "titledBlocks": 4,
+      "executedBlocks": 2
+    },
+    {
+      "page": "docs/recipes/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/api.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/cli.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/compatibility.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/configuration.md",
+      "interfaces": [],
+      "blocks": {
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/core.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 8
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 8,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/errors.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/inventory/api.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/inventory/cli-commands.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/inventory/cli-errors.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/inventory/configuration.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/inventory/mcp-errors.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/inventory/mcp-tools.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/mcp.md",
+      "interfaces": [
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "text": 1,
+        "ts": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 5,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/reference/tool-selection.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/security/authorization-and-trust.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/troubleshooting/known-limitations.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/troubleshooting/migration-and-recovery.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "docs/troubleshooting/troubleshooting.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/artifacts/README.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 2,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/cli/README.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/core/README.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 1,
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/github/README.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/knowledge/README.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/ledger/README.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/mcp/README.md",
+      "interfaces": [
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 2,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    },
+    {
+      "page": "packages/validation/README.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 2,
+        "ts": 2,
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0
+    }
+  ]
+}

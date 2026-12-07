@@ -37,12 +37,19 @@ The rest depends on the categories of the changed paths. On a pull request:
 | `apps/website/**`, `wrangler.jsonc` | website | none | no | no | yes |
 | `packages/<id>/**`, `tests/<id>/**` | package | that package, every package that depends on it, and `tests/` | if `cli` is affected | yes | if a manifest or changelog changed |
 | `docs/**`, `README.md`, `llms.txt`, `LICENSE` | docs | `tests/` | no | no | if under `docs/` |
+| `examples/typescript/**` | examples | `tests/`, and the TypeScript examples job | no | no | no |
 | `knowledge/**`, `context/**`, `skills/**`, `.claude/skills/**`, `AGENTS.md`, `CLAUDE.md` | knowledge | `tests/` | no | no | no |
 | `benchmarks/**`, `evidence/**` | benchmarks | `tests/` | no | no | if under `evidence/benchmarks/` |
 | `release-intents/**` | release-intent | `tests/` | no | yes | no |
 | `releases/**` | release | full | yes | yes | yes |
-| root manifests and lockfile, root `comforge.*.json`, `.github/**`, `harness/**`, `tooling/**`, `examples/**`, `tests/**` outside a package suite, agent configuration, `apps/website/lib/sources.ts` | shared | full | yes | yes | yes |
+| root manifests and lockfile, root `comforge.*.json`, `.github/**`, `harness/**`, `tooling/**`, `examples/**` outside `examples/typescript/`, `tests/**` outside a package suite, agent configuration, `apps/website/lib/sources.ts` | shared | full | yes | yes | yes |
 | anything else, or a path with unusual characters | unknown | full | yes | yes | yes |
+
+The TypeScript examples job (`examples`) installs each example from the npm registry at the
+exact published versions it pins and runs it on Node and Bun (`bun run examples`). It runs for an
+`examples` change or a broad one, never for a package change: an example cannot see the
+workspace. The offline checks of the examples and of the snippets the docs show from them
+(`validate examples snippets`) run in `checks` on every change.
 
 A change with several categories runs the union. When the affected packages are all of them, the
 test plan is `full`.
@@ -72,6 +79,7 @@ import in package source.
 | A website change skips package and repository suites | Nothing under `packages/`, `tests/`, `tooling/`, `benchmarks/` or `examples/` reads `apps/website`, except the files the test names; each of those runs in `checks` or is a shared path | `tests/ci/impact.test.ts` ("website only skips the library") |
 | A package change skips the website | The site reads only the paths in `apps/website/lib/sources.ts`, and its own `@comforge/*` dependency is an exact published version from its own lockfile | `tests/ci/impact.test.ts` ("the website's sources") |
 | A docs change skips package suites | No package test reaches above its package, except into `examples/`, which is a shared path | `tests/ci/impact.test.ts` ("docs only skips package suites") |
+| An example change skips package suites, and a package change skips the examples job | No file under `packages/` or `tests/<id>/` reads `examples/typescript/`, and every example pins a published version, never a workspace path | `tests/ci/impact.test.ts` ("examples are isolated") |
 | A package change skips unrelated package suites | The dependency graph, as above | `tests/ci/impact.test.ts` ("dependency graph") |
 
 If one of these stops being true, the test fails and names the file. Fix the dependency or move
@@ -85,7 +93,7 @@ ever routed off, so neither can be left pending.
 
 Every other job is held to the impact decision by the gate. The repository variable
 `CI_SKIP_ROUTED_JOBS` is `true`, so a routed-off test cell, second-user job or rehearsal is
-skipped as a job and starts no runner. The website job is skipped as a job too.
+skipped as a job and starts no runner. The website and examples jobs are skipped as jobs too.
 
 Each job that runs reports what it did in an `executed` output: the test plan's mode, `full` or
 `none`, and for `checks`, `full` or `governance`. `tooling/ci/gate.ts` fails when

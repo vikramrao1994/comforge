@@ -1,0 +1,248 @@
+{
+  "schema": "comforge-examples/v1",
+  "runtimes": [
+    "node",
+    "bun"
+  ],
+  "note": "Each example copied outside the repository, installed from the npm registry (exact published pins), tsc --noEmit (strict), then run under Node and Bun with stdout compared byte for byte to expected-output.txt. Timings are from one local run (Apple silicon) and vary.",
+  "environment": {
+    "node": "v26.3.0"
+  },
+  "results": [
+    {
+      "example": "architecture-validation",
+      "pass": true,
+      "packages": {
+        "@comforge/validation": "0.4.0",
+        "ts-morph": "28.0.0"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 827
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 1368
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 439
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 302
+        }
+      ]
+    },
+    {
+      "example": "artifact-exchange",
+      "pass": true,
+      "packages": {
+        "@comforge/artifacts": "0.2.0"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 584
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 1253
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 158
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 57
+        }
+      ]
+    },
+    {
+      "example": "durable-ledger",
+      "pass": true,
+      "packages": {
+        "@comforge/ledger": "0.1.0"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 452
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 738
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 174
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 48
+        }
+      ]
+    },
+    {
+      "example": "engineering-knowledge",
+      "pass": true,
+      "packages": {
+        "@comforge/knowledge": "0.1.1"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 567
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 1244
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 759
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 667
+        }
+      ]
+    },
+    {
+      "example": "hybrid-retrieval",
+      "pass": true,
+      "packages": {
+        "@comforge/knowledge": "0.1.1"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 573
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 1214
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 746
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 643
+        }
+      ]
+    },
+    {
+      "example": "lifecycle-governance",
+      "pass": true,
+      "packages": {
+        "@comforge/core": "0.3.0"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 537
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 1167
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 157
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 55
+        }
+      ]
+    },
+    {
+      "example": "mcp-host",
+      "pass": true,
+      "packages": {
+        "@comforge/cli": "0.18.0",
+        "@comforge/knowledge": "0.1.1",
+        "@comforge/mcp": "0.12.0"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 1005
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 2562
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 671
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 524
+        }
+      ]
+    },
+    {
+      "example": "secure-agent-workflow",
+      "pass": true,
+      "packages": {
+        "@comforge/validation": "0.4.0"
+      },
+      "steps": [
+        {
+          "step": "install (npm registry)",
+          "pass": true,
+          "ms": 598
+        },
+        {
+          "step": "typecheck (tsc, strict)",
+          "pass": true,
+          "ms": 1288
+        },
+        {
+          "step": "run (node)",
+          "pass": true,
+          "ms": 575
+        },
+        {
+          "step": "run (bun)",
+          "pass": true,
+          "ms": 503
+        }
+      ]
+    }
+  ]
+}

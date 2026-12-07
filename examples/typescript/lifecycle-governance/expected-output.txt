@@ -1,0 +1,9 @@
+publish, head validated: allow
+publish, validation failed: deny (validation_not_passing)
+publish, never validated: insufficient_evidence (validation_missing)
+merge: deny (unsupported_action)
+owner's grant, launch-session: authorized (implementation)
+owner's grant, publish: refused (unauthorized: A implementation grant does not authorize publish)
+tampered grant: refused (unauthorized: The grant signature is invalid)
+grant signed by the agent: refused (unauthorized: The grant is signed by a key that is not trusted)
+owner's grant, after expiry: refused (unauthorized: The grant has expired)

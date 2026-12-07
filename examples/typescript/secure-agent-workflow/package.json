@@ -1,0 +1,19 @@
+{
+  "name": "comforge-example-secure-agent-workflow",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Block a change that weakens an agent's guardrails, from TypeScript, with @comforge/validation's security engine. Runs on a disposable synthetic Git repository.",
+  "type": "module",
+  "engines": { "node": ">=22.18", "bun": ">=1.4" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/validation": "0.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}

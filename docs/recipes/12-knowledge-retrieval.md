@@ -20,6 +20,150 @@ and `@comforge/knowledge` 0.1.1 (published).
 published packages, under Node.js and Bun. No provider is contacted: the embedders are
 deterministic stand-ins, and the adapter in step 4 talks to a local stub.
 
+## In TypeScript
+
+Lexical search with citations, then hybrid retrieval with your own embedding provider. The
+complete projects are [`examples/typescript/engineering-knowledge`](../../examples/typescript/engineering-knowledge/) (`@comforge/knowledge` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both) and
+[`examples/typescript/hybrid-retrieval`](../../examples/typescript/hybrid-retrieval/).
+
+Open the index and cite only committed evidence:
+
+<!-- snippet: examples/typescript/engineering-knowledge/src/knowledge.ts#open -->
+```ts [src/knowledge.ts]
+import {
+  assertCommittedEvidence,
+  createKnowledgeService,
+  DEFAULT_POLICY,
+  type KnowledgeService,
+  NotCommittedEvidenceError,
+  type SearchOutput,
+} from "@comforge/knowledge";
+import { runtimeSqlite } from "@comforge/knowledge/runtime";
+
+/** A lexical knowledge service over the worktree containing `dir`. No provider, no network. */
+export async function openKnowledge(dir: string): Promise<KnowledgeService> {
+  return createKnowledgeService({
+    startDir: dir, // any directory inside the worktree
+    sqlite: await runtimeSqlite(), // node:sqlite under Node, bun:sqlite under Bun
+    policy: DEFAULT_POLICY, // docs/, README.md, AGENTS.md, CLAUDE.md
+  });
+}
+```
+
+<!-- snippet: examples/typescript/engineering-knowledge/src/knowledge.ts#cite -->
+```ts [src/knowledge.ts]
+export interface Citation {
+  path: string;
+  heading: string;
+  lines: string;
+  snippet: string;
+}
+
+/** The best section of each hit, as something a person can open: path, heading and lines. */
+export function citations(out: SearchOutput): Citation[] {
+  return out.results.flatMap((hit) => {
+    const section = hit.sections[0];
+    if (!section) return [];
+    const { start, end } = section.lines;
+    return [
+      {
+        path: hit.document.path,
+        heading: section.headingPath,
+        lines: `L${start}-${end}`,
+        snippet: section.snippet,
+      },
+    ];
+  });
+}
+
+/** `{ path, commit }` when the top hit may be cited as evidence, else the refusal reason. */
+export function evidence(out: SearchOutput): { path: string; commit: string } | string {
+  const top = out.results[0];
+  if (!top) return "no result";
+  try {
+    return assertCommittedEvidence(top.document, out.freshness);
+  } catch (e) {
+    // `working-tree-content` or `index-not-current`: found, but not evidence.
+    if (e instanceof NotCommittedEvidenceError) return e.reason;
+    throw e;
+  }
+}
+```
+
+Your provider is an object with `model`, `dimensions` and `embed(inputs)`. The package never
+chooses or calls one by itself:
+
+<!-- snippet: examples/typescript/hybrid-retrieval/src/embedder.ts#adapter -->
+```ts [src/embedder.ts]
+import { type Embedder, EmbeddingProviderError } from "@comforge/knowledge/semantic";
+
+export interface ProviderConfig {
+  url: string; // e.g. https://api.openai.com/v1/embeddings
+  apiKey: string; // from the environment or a secret store, never from the repository
+}
+
+/** `text-embedding-3-small` at 1536 dimensions: the stored vector format of 0.1.x. */
+export function providerEmbedder({ url, apiKey }: ProviderConfig): Embedder {
+  const model = "text-embedding-3-small";
+  const dimensions = 1536;
+  return {
+    model,
+    dimensions,
+    async embed(inputs, options) {
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+          body: JSON.stringify({ model, input: inputs, dimensions }),
+          signal: AbortSignal.timeout(options?.timeoutMs ?? 30_000),
+        });
+      } catch (e) {
+        throw new EmbeddingProviderError(
+          (e as Error).name === "TimeoutError" ? "timeout" : "network",
+        );
+      }
+      if (response.status === 429) throw new EmbeddingProviderError("rate_limited", 429);
+      if (!response.ok) throw new EmbeddingProviderError("http", response.status);
+      const body = (await response.json()) as { data?: { embedding: number[] }[] };
+      if (!Array.isArray(body.data) || body.data.length !== inputs.length)
+        throw new EmbeddingProviderError("contract"); // never echo the response body
+      return body.data.map((d) => Float32Array.from(d.embedding));
+    },
+  };
+}
+```
+
+Embed within a budget, search, and see which ranking answered:
+
+<!-- snippet: examples/typescript/hybrid-retrieval/src/main.ts#embed -->
+```ts [src/main.ts]
+const knowledge = await openHybrid(repo.root, hashingEmbedder());
+knowledge.rebuild();
+const plan = knowledge.embedPlan(); // no provider call: what is missing and what it would cost
+console.log(`plan: ${plan.missing} of ${plan.chunks} sections to embed`);
+const run = await knowledge.embed({ budgetUsd: 0.01 }); // refused before any call if over budget
+console.log(`embedded ${run.embedded} sections`);
+```
+
+<!-- snippet: examples/typescript/hybrid-retrieval/src/main.ts#search -->
+```ts [src/main.ts]
+const hybrid = await knowledge.searchHybrid({ query });
+console.log(`${knowledge.lastSearchMode()}: ${top(hybrid.results)}`);
+```
+
+<!-- snippet: examples/typescript/hybrid-retrieval/src/main.ts#fallback -->
+```ts [src/main.ts]
+const down = await openHybrid(repo.root, unavailableEmbedder());
+const fallback = await down.searchHybrid({ query });
+const lexical = down.search({ query });
+const same = JSON.stringify(fallback.results) === JSON.stringify(lexical.results);
+console.log(`provider down: ${down.lastSearchMode()}, identical to lexical search: ${same}`);
+down.close();
+```
+
+**The numbered steps below** reproduce the flow from the shell. CI runs them exactly as written against the published packages. They are a reproducibility test, not the integration code to copy.
+
 ## 1. Commit some engineering documents
 
 ```sh recipe

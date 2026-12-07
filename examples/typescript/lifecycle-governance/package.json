@@ -1,0 +1,19 @@
+{
+  "name": "comforge-example-lifecycle-governance",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Decide whether a lifecycle step may proceed, and verify an owner-signed grant before an agent acts, from TypeScript, with @comforge/core. Pure: no I/O, no network, keys in memory only.",
+  "type": "module",
+  "engines": { "node": ">=22.18", "bun": ">=1.4" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/core": "0.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}

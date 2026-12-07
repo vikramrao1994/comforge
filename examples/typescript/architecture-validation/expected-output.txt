@@ -1,0 +1,5 @@
+baseline: pass (exit 0)
+after the shortcut: fail (exit 1)
+  layers src/ui/view.ts:1 Call storage through src/api.
+after the fix: pass (exit 0)
+typescript analyzer: complete, 3/3 files parsed

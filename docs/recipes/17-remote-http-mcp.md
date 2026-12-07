@@ -29,6 +29,53 @@ authenticates every request. This recipe runs a real HTTP listener and covers:
 whose GitHub is a local synthetic server, under Node.js and Bun. The client is the official MCP
 TypeScript SDK, standing in for a remote agent client.
 
+## In TypeScript
+
+The handler in your own server, with your authentication deciding the principal: the complete
+project is [`examples/typescript/mcp-host`](../../examples/typescript/mcp-host/) (`@comforge/mcp`
+0.12.0, `@comforge/cli` 0.18.0, `@comforge/knowledge` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI
+installs it from npm and runs it on both). It answers in-process, without opening a port.
+
+<!-- snippet: examples/typescript/mcp-host/src/host.ts#host -->
+```ts [src/host.ts]
+import { defaultRuntime } from "@comforge/cli";
+import { createCheckoutKnowledge, createHttpHandler, type Principal } from "@comforge/mcp";
+
+export async function createMcpHost(root: string) {
+  // The repositories this server serves: allowlisted ids, never a path a caller sends.
+  const repositories = [{ id: "widgets", root, owner: "acme", name: "widgets" }];
+  const runtime = () => ({ ...defaultRuntime(), cwd: root });
+  // Lexical knowledge search over the committed Markdown (needs @comforge/knowledge installed).
+  const knowledge = await createCheckoutKnowledge({ repositories, runtime });
+
+  // Your identity layer. Here: one static token. In production: verify an OAuth access token or
+  // a session, and return null for anything else (the handler then answers 401).
+  const principals: Record<string, Principal> = {
+    "Bearer reader-token": { id: "reader", profiles: ["read-only"], repositories: ["widgets"] },
+  };
+
+  const handler = createHttpHandler({
+    repositories,
+    host: { runtime },
+    ...(knowledge ? { knowledge } : {}),
+    authenticate: (request) => principals[request.headers.get("authorization") ?? ""] ?? null,
+    allowedHosts: ["mcp.acme.example"], // exact Host values; X-Forwarded-* is never read
+    allowedOrigins: [],
+  });
+  return {
+    handle: (request: Request) => handler.handle(request),
+    async close() {
+      await handler.close();
+      knowledge?.close();
+    },
+  };
+}
+```
+
+**The numbered steps below** run a real HTTP listener and a remote client from the shell. CI runs
+them exactly as written against the published packages. They are a reproducibility test, not the
+integration code to copy.
+
 ## 1. A configured repository with an open pull request
 
 ```sh recipe

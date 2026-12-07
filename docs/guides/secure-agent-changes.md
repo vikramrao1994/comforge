@@ -5,15 +5,23 @@ a credential before it is merged, using the trusted base's policy. Read
 [agent security](../concepts/agent-security.md) first for what this does and does not protect.
 
 **Status:** published in `@comforge/validation` 0.4.0 with `@comforge/cli` 0.18.0 (first usable
-in cli 0.15.1). `npx comforge capabilities` lists `security` when the package is installed:
+in cli 0.15.1). Node.js ≥ 22.18 or Bun ≥ 1.4, and Git.
 
-```sh
-npm install --save-dev --save-exact @comforge/cli @comforge/validation
-```
+| Interface | How | Use it for |
+|---|---|---|
+| TypeScript | `runSecurity` from `@comforge/validation` | your own tool, bot or CI script; the report is a typed object |
+| CLI | `comforge security check` (`@comforge/cli` + `@comforge/validation`) | a pre-commit hook, a CI job, a terminal |
+| MCP | no security tool; `comforge_verify` runs the check when `verification.security` is configured ([section 3](#3-enforce-it-where-the-agent-cannot-skip-it)) | agents working through the governed lifecycle |
 
-See it work first: the [recorded demo](../demos/security-blocked-regression.md) (blocked, then
-remediated) and [recipe 19](../recipes/19-secure-agent-changes.md), which CI runs against the
-published packages.
+Both the TypeScript and the CLI path produce the same `comforge-security-report/v1` report and use
+the same exit statuses. Roles stay separate whichever you use: the **owner** commits the policy
+and accepts baseline entries through reviewed changes; the **agent's change** is what gets
+checked; enforcement runs where the agent cannot skip it.
+
+See it work first: the runnable [TypeScript example](../../examples/typescript/secure-agent-workflow/),
+the [recorded demo](../demos/security-blocked-regression.md) (blocked, then remediated) and the CLI
+[recipe 19](../recipes/19-secure-agent-changes.md). CI runs all three against the published
+packages.
 
 ## 1. Write the policy
 
@@ -56,15 +64,93 @@ judges a change by the change's own policy and says so (`policy-introduced`).
 
 ## 2. Run it
 
+Install the package for the interface you use:
+
+<!-- code-group: TypeScript | CLI -->
+```sh [npm]
+npm install --save-exact @comforge/validation
+```
+
+```sh [npm]
+npm install --save-dev --save-exact @comforge/cli @comforge/validation
+```
+<!-- /code-group -->
+
+Check a change against the policy committed on its base branch:
+
+<!-- code-group: TypeScript | CLI -->
+<!-- snippet: examples/typescript/secure-agent-workflow/src/check.ts#check -->
+```ts [src/check.ts]
+import {
+  openRepository,
+  runSecurity,
+  type SecurityReport,
+  securityExitStatus,
+} from "@comforge/validation";
+
+/** Judge the commits between `base` and `HEAD` against the policy committed at `base`. */
+export async function checkChange(root: string, base: string): Promise<SecurityReport> {
+  return runSecurity({
+    repo: openRepository(root),
+    mode: "check",
+    base, // the trusted revision: its policy applies, never the change's own copy
+    head: "HEAD",
+    requireTrustedPolicy: true, // no policy at the base → `incomplete`, not a silent pass
+    scanners: false, // built-in rules only; gitleaks, zizmor and osv-scanner are opt-in
+  });
+}
+
+/** One line per blocking finding: `<rule id>/<code> <path>`. */
+export function blocking(report: SecurityReport): string[] {
+  return report.findings.filter((f) => f.blocking).map((f) => `${f.rule}/${f.code} ${f.path}`);
+}
+
+export const exitStatus = securityExitStatus; // 0 pass, 1 fail, 4 incomplete
+```
+
+```sh [terminal]
+npx comforge security check --base origin/main --require-trusted-policy
+```
+<!-- /code-group -->
+
+`base` is the trusted revision: its policy and baseline apply, never the copies in the change.
+Then call it and act on the outcome:
+
+<!-- snippet: examples/typescript/secure-agent-workflow/src/main.ts#run -->
+```ts [src/main.ts]
+const report = await checkChange(repo.root, "main");
+console.log(`outcome: ${report.outcome} (exit ${exitStatus(report)})`);
+for (const line of blocking(report)) console.log(`  blocking ${line}`);
+```
+
+For the scenario in the [example](../../examples/typescript/secure-agent-workflow/) (an agent's
+branch adds `Bash(*)`, deletes a deny rule and drops the CI test step), it prints:
+
+<!-- snippet: examples/typescript/secure-agent-workflow/expected-output.txt -->
+```text [expected-output.txt]
+outcome: fail (exit 1)
+  blocking agent/deny-removed .claude/settings.json
+  blocking agent/allow-broad .claude/settings.json
+  blocking ci/check-removed .github/workflows/ci.yml
+after the fix: pass (exit 0)
+policy read from: base
+```
+
+The other CLI modes:
+
 ```sh
 npx comforge security doctor                        # policy valid and committed? scanners found?
 npx comforge security check                         # the staged change, against HEAD's policy
-npx comforge security check --base origin/main      # committed history, against main's policy
 npx comforge security validate                      # the whole working tree
 npx comforge security explain mcp-servers/endpoint-changed
 ```
 
-Use `--agent` for one-line JSON (`comforge-security-report/v1`). Each finding has:
+In TypeScript the same modes are `runSecurity({ repo, mode: "check" })` (the staged change) and
+`mode: "validate"`; `explain(...)` from `@comforge/validation/security` returns the explanation
+the CLI prints.
+
+On the CLI, `--agent` prints the report as one line of JSON (`comforge-security-report/v1`); in
+TypeScript it is the `SecurityReport` that `runSecurity` returns. Each finding has:
 - a stable `id` (the same across runs and line moves);
 - `status`, `severity`, `blocking` and `confidence`;
 - the path and line;

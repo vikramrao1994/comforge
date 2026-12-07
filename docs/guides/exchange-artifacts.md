@@ -60,6 +60,32 @@ npx comforge artifacts verify --pr 43 art_…
 delivered head from one of an earlier revision. A file that supersedes another makes `pull`
 skip the earlier one. Executable walk-through: [recipe 20](../recipes/20-artifact-exchange.md).
 
+## In TypeScript
+
+The same exchange from your own code: [`examples/typescript/artifact-exchange`](../../examples/typescript/artifact-exchange/) (`@comforge/artifacts` 0.2.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both), and
+[recipe 20](../recipes/20-artifact-exchange.md#in-typescript).
+
+<!-- snippet: examples/typescript/artifact-exchange/src/main.ts#attach -->
+```ts [src/main.ts]
+const spec = new TextEncoder().encode("# Price table\nShow supplier prices, every 5 minutes.\n");
+const mockup = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const files = [
+  { filename: "spec.md", bytes: spec },
+  { filename: "mockup.png", bytes: mockup },
+];
+const plan = await exchange.attach({ target: issue, files, purpose: "input", execute: false });
+console.log(`plan: ${plan.action}, ${thread.posted.length} comments posted`);
+const published = await exchange.attach({
+  target: issue,
+  files,
+  purpose: "input",
+  execute: true,
+});
+if (published.action === "plan") throw new Error("expected a publication");
+for (const m of published.manifests)
+  console.log(`published ${m.filename} ${m.bytes} bytes sha256 ${m.sha256.slice(0, 12)}`);
+```
+
 ## Where files go and who can read them
 
 | File | Stored as | Readable by | Revoking |

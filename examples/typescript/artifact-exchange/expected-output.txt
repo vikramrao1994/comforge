@@ -1,0 +1,7 @@
+plan: plan, 0 comments posted
+published spec.md 53 bytes sha256 beaaa5e03a35
+published mockup.png 11 bytes sha256 7f47b756761a
+listed spec.md trusted=true by acme-bot
+listed mockup.png trusted=true by acme-bot
+read spec.md: text, 53 bytes
+verify mockup.png: verified=false (integrity)

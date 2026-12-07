@@ -1,0 +1,7 @@
+indexed 3 documents (refreshed)
+  docs/decisions/0001-retry-budget.md › 0001 Retry budget for supplier feeds › Decision L7-10
+  docs/reports/ACME-101-supplier-feed-report.md › ACME-101 Supplier feed incident report › Findings L3-6
+citable: docs/decisions/0001-retry-budget.md
+after an edit: docs/decisions/0001-retry-budget.md is modified
+citable: no (working-tree-content)
+after the commit: citable docs/decisions/0001-retry-budget.md, at HEAD: true

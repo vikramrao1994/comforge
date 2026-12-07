@@ -1,0 +1,19 @@
+{
+  "name": "comforge-example-artifact-exchange",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Publish a specification and a mockup as integrity-bound artifacts on an issue, read them back verified and watch altered bytes refused, from TypeScript, with @comforge/artifacts. Runs against an in-memory issue thread and a local store.",
+  "type": "module",
+  "engines": { "node": ">=22.18", "bun": ">=1.4" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/artifacts": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}

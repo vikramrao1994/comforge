@@ -58,6 +58,9 @@ describe("categories", () => {
     [".claude/skills/comforge-lifecycle/SKILL.md", "knowledge"],
     [".claude/settings.json", "shared"],
     ["CLAUDE.md", "knowledge"],
+    ["examples/typescript/secure-agent-workflow/src/check.ts", "examples"],
+    ["examples/typescript/README.md", "examples"],
+    ["examples/core-consumer/src/main.ts", "shared"],
     ["evidence/benchmarks/summary.json", "benchmarks"],
     ["benchmarks/experiments/e2e-001/runner.ts", "benchmarks"],
     ["release-intents/next.md", "release-intent"],
@@ -176,6 +179,29 @@ describe("routing decisions", () => {
   test("public documentation: repository suites and the site, no package suite or rehearsal", () => {
     const d = pr(["docs/guides/secure-agent-changes.md"]);
     expect(shape(d)).toEqual({ tests: ["tests/"], workerUser: false, rehearsal: false, website: true });
+  });
+  test("a TypeScript example only: its own job and the repository suites, no package suite or site", () => {
+    const d = pr(["examples/typescript/secure-agent-workflow/src/check.ts", "examples/typescript/README.md"]);
+    expect(shape(d)).toEqual({ tests: ["tests/"], workerUser: false, rehearsal: false, website: false });
+    expect(d.jobs.examples.run).toBe(true);
+    expect(d.broad).toBeNull();
+  });
+  test("examples are isolated: no package source or package suite reads examples/typescript", () => {
+    const listed = spawnSync("git", ["ls-files", "-z", "--", "packages", ...PACKAGE_IDS.map((id) => `tests/${id}`)], { cwd: REPO, encoding: "utf8" });
+    const readers = listed.stdout
+      .split("\0")
+      .filter((f) => f && /\.(ts|mjs|js|json)$/.test(f))
+      .filter((f) => readFileSync(path.join(REPO, f), "utf8").includes("examples/typescript"));
+    expect(readers).toEqual([]);
+    for (const dir of readdirSync(path.join(REPO, "examples/typescript"), { withFileTypes: true })) {
+      if (!dir.isDirectory()) continue;
+      const manifest = JSON.parse(readFileSync(path.join(REPO, "examples/typescript", dir.name, "package.json"), "utf8"));
+      for (const version of Object.values({ ...manifest.dependencies, ...manifest.devDependencies }) as string[]) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    }
+  });
+  test("the examples job is off for a package change: examples pin published releases", () => {
+    expect(pr(["packages/validation/src/security/engine.ts"]).jobs.examples.run).toBe(false);
+    expect(pr(["bun.lock"]).jobs.examples.run).toBe(true);
   });
   test("internal knowledge only: repository suites, nothing else", () => {
     const d = pr(["skills/contributor-testing/SKILL.md", "context/routing.json", "CLAUDE.md"]);
@@ -497,7 +523,7 @@ describe("the classifier as CI runs it", () => {
     const r = run({ CI_EVENT: "workflow_dispatch" });
     expect(r.status).toBe(0);
     expect(r.decision.tests.mode).toBe("full");
-    expect(Object.keys(r.written).sort()).toEqual(["decision", "package-suites", "rehearsal", "test-plan", "tests", "website", "worker-user"]);
+    expect(Object.keys(r.written).sort()).toEqual(["decision", "examples", "package-suites", "rehearsal", "test-plan", "tests", "website", "worker-user"]);
     expect(r.written).toMatchObject({ tests: "full", "package-suites": "true", rehearsal: "true", website: "true", "worker-user": "true" });
     expect(JSON.parse(r.written.decision as string)).toEqual(r.decision);
   });

@@ -132,6 +132,64 @@ export function rewriteLinks(md: string, ctx: LinkContext): string {
     .join("");
 }
 
+/**
+ * Interface tabs. In the Markdown (readable as-is on GitHub) equivalent code for different
+ * interfaces sits between `<!-- code-group: TypeScript | CLI -->` and `<!-- /code-group -->`,
+ * one fenced block per label, in order. The site renders them as Nuxt UI's `::code-group` (tabs
+ * with arrow-key navigation, every panel kept in the page): each block's title becomes
+ * "<label> · <file>" because a tab hides the block's own filename header. `sync="interface"`
+ * remembers the reader's choice across pages, so a group's labels are always in the same order
+ * (TypeScript, CLI, MCP), and only interfaces that really do the same thing get a tab.
+ */
+export function codeGroups(md: string, where = "markdown"): string {
+  return md.replace(
+    /^<!--\s*code-group:\s*(.+?)\s*-->\n([\s\S]*?)^<!--\s*\/code-group\s*-->$/gm,
+    (_all, header: string, inner: string) => {
+      const labels = header.split("|").map((l) => l.trim());
+      const blocks = [...inner.matchAll(/^(```+)([^\n]*)\n([\s\S]*?)^\1[ \t]*$/gm)];
+      if (blocks.length !== labels.length)
+        throw new Error(
+          `${where}: code-group "${header}" has ${labels.length} labels and ${blocks.length} code blocks`,
+        );
+      const tabs = blocks.map((b, i) => {
+        const [, fence, info, code] = b as unknown as [string, string, string, string];
+        const m = info.trim().match(/^(\S+)(?:\s+\[([^\]]+)\])?(.*)$/);
+        const lang = m?.[1] ?? "text";
+        const file = m?.[2];
+        const title = file ? `${labels[i]} · ${file}` : labels[i];
+        return `${fence}${lang} [${title}]${m?.[3] ?? ""}\n${code}${fence}`;
+      });
+      return `::code-group{sync="interface"}\n${tabs.join("\n\n")}\n::`;
+    },
+  );
+}
+
+/** Shell blocks longer than this are collapsed on the site (the full text stays in the page). */
+export const COLLAPSE_LINES = 30;
+
+/**
+ * A long shell block in a recipe is a reproduction script (CI runs it), not the code a reader
+ * copies first: the site shows its first lines and an "Expand" control (Nuxt UI
+ * `::code-collapse`). Copy and in-page search still see all of it. Blocks inside an interface
+ * group are left alone.
+ */
+export function collapseLongShell(md: string): string {
+  return md
+    .split(/(^<!--\s*code-group:[\s\S]*?^<!--\s*\/code-group\s*-->$)/m)
+    .map((chunk, i) =>
+      i % 2 === 1
+        ? chunk
+        : chunk.replace(
+            /^(```+)(sh|bash)\b([^\n]*)\n([\s\S]*?)^\1[ \t]*$/gm,
+            (all, _fence: string, _lang: string, _info: string, code: string) =>
+              code.split("\n").length - 1 > COLLAPSE_LINES
+                ? `::code-collapse{name="the script"}\n${all}\n::`
+                : all,
+          ),
+    )
+    .join("");
+}
+
 function yamlString(s: string): string {
   return JSON.stringify(s);
 }
@@ -148,7 +206,10 @@ function buildDocs(files: Map<string, string>): DocEntry[] {
     const title = firstHeading(md, path.basename(source, ".md"));
     const description = firstParagraph(md);
     entries.push({ source, route, title, description, section });
-    const body = rewriteLinks(md, { source, known, github: GITHUB });
+    const body = codeGroups(
+      collapseLongShell(rewriteLinks(md, { source, known, github: GITHUB })),
+      source,
+    );
     const front = [
       "---",
       `title: ${yamlString(title)}`,

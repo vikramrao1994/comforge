@@ -1,0 +1,23 @@
+{
+  "name": "comforge-example-architecture-validation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Enforce layering between directories from TypeScript with @comforge/validation's architecture engine. Runs on a disposable synthetic project.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18",
+    "bun": ">=1.4"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/validation": "0.4.0",
+    "ts-morph": "28.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}
