@@ -6,7 +6,7 @@ import { checkExamples, importSpecifiers, regionProblems } from "../../tooling/d
 
 const ROOT = mkdtempSync(path.join(tmpdir(), "comforge-examples-test-"));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
-const VALIDATION = (await import("../../packages/validation/package.json")).version as string;
+const VALIDATION = (await import("../../releases/baseline/validation/npm-pin.json")).version as string;
 
 /** A well-formed example directory; `over` replaces files. */
 function fixture(name: string, over: Record<string, string> = {}): string {
