@@ -13,7 +13,7 @@ its own lockfile, configuration, CI job and deployment.
 ## What was measured
 
 Each candidate ran in workerd (`wrangler dev`, compatibility date 2026-12-01, `nodejs_compat`)
-against a bundle of this repository built by the published `@comforge/knowledge` 0.1.1 (111
+against a bundle of this repository built by `@comforge/knowledge` 0.1.1, measured before 0.1.2 (111
 documents, 715 sections, 1.9 MB). Probes:
 [`apps/knowledge-mcp/spike`](../../apps/knowledge-mcp/spike/README.md).
 
