@@ -6,8 +6,8 @@
 export const HOST_VERSION = "0.1.0";
 
 export const PINNED = {
-  "@comforge/knowledge": "0.1.1",
-  "@comforge/mcp": "0.12.1",
+  "@comforge/knowledge": "0.1.2",
+  "@comforge/mcp": "0.12.2",
   "@modelcontextprotocol/sdk": "1.32.2",
   "@cloudflare/workers-oauth-provider": "1.4.0",
 } as const;

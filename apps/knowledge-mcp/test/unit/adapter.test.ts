@@ -4,7 +4,13 @@ import path from "node:path";
 import { parsePolicy } from "@comforge/knowledge";
 import { openKnowledgeBundle } from "@comforge/knowledge/bundle";
 import { runtimeSqlite } from "@comforge/knowledge/runtime";
-import { durableObjectOpener, isReadStatement, readConnection } from "../../src/doSqlite.ts";
+import {
+  durableObjectOpener,
+  isReadStatement,
+  MAX_BOUND_PARAMETERS,
+  readConnection,
+  TooManyParametersError,
+} from "../../src/doSqlite.ts";
 import type { Snapshot } from "../../src/snapshotFormat.ts";
 import { importSnapshot } from "../../src/snapshotImport.ts";
 import { fakeSql, headSnapshot } from "../support/fixture.ts";
@@ -129,81 +135,44 @@ describe("import and the published open", () => {
   });
 });
 
-describe("parameters above the Durable Object limit", () => {
-  const { inlineParameters, sqlLiteral, MAX_BOUND_PARAMETERS } =
-    require("../../src/doSqlite.ts") as typeof import("../../src/doSqlite.ts");
-
-  test("inlined values select exactly what bound values select", () => {
+describe("the Durable Object's 100-parameter limit", () => {
+  test("up to 100 values bind; more are refused by name, never rewritten into the statement", () => {
     const sql = fakeSql();
-    sql.db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, s TEXT, r REAL)");
-    const tricky = [
-      "a'b",
-      "''",
-      "?",
-      "x -- y",
-      "/* z */",
-      '"q"',
-      "[b]",
-      "unicode ✓ é",
-      "",
-      "a?b'c",
-    ];
-    for (let i = 1; i <= 300; i += 1)
-      sql.db
-        .prepare("INSERT INTO t VALUES (?, ?, ?)")
-        .run(i, tricky[i % tricky.length] ?? "", i / 7);
-    const ids = Array.from({ length: 250 }, (_, i) => i + 1);
-    const statement = `SELECT id, s, r FROM t WHERE id IN (${ids.map(() => "?").join(",")}) AND s <> '?' ORDER BY id`;
+    sql.db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)");
+    for (let i = 1; i <= 150; i += 1) sql.db.prepare("INSERT INTO t VALUES (?)").run(i);
     const conn = readConnection(sql);
-    const viaInline = conn.prepare(statement).all(...ids);
-    const viaBind = sql.db.prepare(statement).all(...ids);
-    expect(viaInline).toEqual(viaBind);
-    const strings = [...tricky, ...Array.from({ length: 150 }, (_, i) => `p${i}`)];
-    const s2 = `SELECT id FROM t WHERE s IN (${strings.map(() => "?").join(",")}) ORDER BY id`;
-    expect(conn.prepare(s2).all(...strings)).toEqual(sql.db.prepare(s2).all(...strings));
-    expect(ids.length).toBeGreaterThan(MAX_BOUND_PARAMETERS);
+    const select = (n: number) =>
+      conn
+        .prepare(`SELECT count(*) AS n FROM t WHERE id IN (${Array(n).fill("?").join(",")})`)
+        .get(...Array.from({ length: n }, (_, i) => i + 1));
+    expect(select(MAX_BOUND_PARAMETERS)).toEqual({ n: 100 });
+    expect(() => select(MAX_BOUND_PARAMETERS + 1)).toThrow(TooManyParametersError);
   });
 
-  test("literals keep type and value", () => {
-    expect(sqlLiteral(null)).toBe("NULL");
-    expect(sqlLiteral(undefined)).toBe("NULL");
-    expect(sqlLiteral(true)).toBe("1");
-    expect(sqlLiteral(42)).toBe("42");
-    expect(sqlLiteral(0.5)).toBe("0.5");
-    expect(sqlLiteral(1e-7)).toBe("1e-7");
-    expect(sqlLiteral("it's")).toBe("'it''s'");
-    expect(sqlLiteral(new Uint8Array([0, 255]))).toBe("X'00ff'");
-    expect(() => sqlLiteral(Number.NaN)).toThrow();
-    expect(() => sqlLiteral("a\0b")).toThrow();
-  });
-
-  test("placeholders in quotes and comments are left alone; mismatches and named parameters refuse", () => {
-    expect(inlineParameters("SELECT '?', \"?\", [?], `?` -- ?\n, ? /* ? */", [1])).toBe(
-      "SELECT '?', \"?\", [?], `?` -- ?\n, 1 /* ? */",
-    );
-    expect(() => inlineParameters("SELECT ?, ?", [1])).toThrow();
-    expect(() => inlineParameters("SELECT ?", [1, 2])).toThrow();
-    expect(() => inlineParameters("SELECT ?1", [1])).toThrow();
-    expect(() => inlineParameters("SELECT :name", [])).toThrow();
-    expect(() => inlineParameters("SELECT 'open", [])).toThrow();
-  });
-
-  test("inlining is bounded: count, statement size, and values that cannot be literals", () => {
-    const { MAX_INLINED_PARAMETERS, MAX_STATEMENT_BYTES } =
-      require("../../src/doSqlite.ts") as typeof import("../../src/doSqlite.ts");
-    const marks = (n: number) => `SELECT 1 WHERE 1 IN (${Array(n).fill("?").join(",")})`;
-    const n = MAX_INLINED_PARAMETERS + 1;
-    expect(() => inlineParameters(marks(n), Array(n).fill(1))).toThrow("too many parameters");
-    const long = "x".repeat(MAX_STATEMENT_BYTES);
-    expect(() => inlineParameters(marks(101), Array(101).fill(long))).toThrow("too long");
-    // Multi-byte text counts in bytes, not characters.
-    const wide = "✓".repeat(Math.ceil(MAX_STATEMENT_BYTES / 3 / 101) + 1);
-    expect(() => inlineParameters(marks(101), Array(101).fill(wide))).toThrow("too long");
-    for (const bad of [Number.POSITIVE_INFINITY, 2n ** 63n, {}, () => 1, Symbol("s")])
-      expect(() => inlineParameters("SELECT ?", [bad])).toThrow();
-    // An injection attempt stays one quoted literal.
-    expect(inlineParameters("SELECT ?", ["x'); DROP TABLE section; --"])).toBe(
-      "SELECT 'x''); DROP TABLE section; --'",
-    );
+  test("the published read path stays within it on broad searches (knowledge 0.1.2 chunks IN lists)", async () => {
+    const built = await headSnapshot();
+    const snapshot = JSON.parse(built.snapshotText) as Snapshot;
+    const sql = fakeSql(); // refuses more than 100 bound values, like Durable Object SQLite
+    sql.db.transaction(() => importSnapshot(sql, snapshot))();
+    const file = path.join(path.dirname(built.bundleFile), "snapshot.json");
+    await Bun.write(file, built.snapshotText);
+    const bundle = openKnowledgeBundle({
+      file,
+      sqlite: durableObjectOpener(file, sql),
+      policy: parsePolicy(JSON.parse(snapshot.policyText).policy),
+      expect: { repository: built.manifest.repository, revision: built.manifest.revision },
+    });
+    expect(bundle.health).toBe("healthy");
+    // The two queries that failed on knowledge 0.1.1 in the first Worker evaluation, and wider ones.
+    for (const input of [
+      { query: "governs this repository" },
+      { query: "CI impact routing required checks" },
+      { query: "the", limit: 20, sectionsPerDocument: 3 },
+      { query: "", pathPrefix: "docs/", limit: 20 },
+    ])
+      expect({ input, results: bundle.search(input).results.length > 0 }).toEqual({
+        input,
+        results: true,
+      });
   });
 });

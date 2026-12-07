@@ -6,14 +6,6 @@
  * it installs callbacks, which Workers forbid ("Wasm code generation disallowed by embedder";
  * docs/decisions/0009-remote-knowledge-on-workers.md). `sql.js` has no FTS5.
  *
- * Durable Object SQLite binds at most 100 parameters per statement (SQLITE_MAX_VARIABLE_NUMBER;
- * https://developers.cloudflare.com/durable-objects/platform/limits/). The published queries bind
- * longer IN lists (up to 400 paths, and section id lists without a bound), so a broad search fails
- * with "too many SQL variables". Above the limit, `inlineParameters` writes the values into the
- * statement as SQL literals instead: the same statement text with the same values, so the same
- * rows and the same ranking. The upstream fix (chunked IN lists) is proposed in
- * packages/knowledge; this stays until a release with it is pinned here.
- *
  * Read-only for the knowledge package: the connection this returns accepts only the statements
  * the published read path issues (SELECT, WITH, `PRAGMA quick_check`), checked before anything
  * reaches SQLite, so a write through it is refused even though the Durable Object's storage is
@@ -61,104 +53,29 @@ function bindable(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Durable Object SQLite binds at most 100 parameters per statement (SQLITE_MAX_VARIABLE_NUMBER;
+ * developers.cloudflare.com/durable-objects/platform/limits). The published read path stays within
+ * it since `@comforge/knowledge` 0.1.2 (IN lists are chunked); a statement above it is refused
+ * here by name, before SQLite, and never rewritten.
+ */
 export const MAX_BOUND_PARAMETERS = 100;
-/**
- * Bounds on the inlining fallback: the published read path asks for at most 400 paths and a
- * bounded set of section ids, so 2,000 values is far above any real read; and Durable Object SQL
- * refuses statements longer than 100 KB, so a longer one is refused here first, by name.
- */
-export const MAX_INLINED_PARAMETERS = 2_000;
-export const MAX_STATEMENT_BYTES = 100_000;
 
-/** One value as an SQLite literal with the same type and value as binding it would give. */
-export function sqlLiteral(value: unknown): string {
-  const v = bindable(value);
-  if (v === null) return "NULL";
-  if (typeof v === "number") {
-    if (!Number.isFinite(v)) throw new RangeError("non-finite parameter");
-    // Integers stay integers; a REAL keeps a decimal point or exponent so its type is REAL too.
-    if (Number.isInteger(v)) return Number.isSafeInteger(v) ? String(v) : v.toExponential();
-    const text = String(v);
-    return /[.eE]/.test(text) ? text : `${text}.0`;
+export class TooManyParametersError extends Error {
+  constructor(count: number) {
+    super(`${count} bound parameters; Durable Object SQLite allows ${MAX_BOUND_PARAMETERS}`);
+    this.name = "TooManyParametersError";
   }
-  if (typeof v === "string") {
-    if (v.includes("\0")) throw new RangeError("NUL in a text parameter");
-    return `'${v.replaceAll("'", "''")}'`;
-  }
-  if (v instanceof Uint8Array)
-    return `X'${[...v].map((b) => b.toString(16).padStart(2, "0")).join("")}'`;
-  throw new TypeError(`unsupported parameter type ${typeof v}`);
-}
-
-/**
- * Replaces each `?` placeholder outside string literals, quoted identifiers and comments with
- * the literal of its value, in order. The count must match exactly.
- */
-export function inlineParameters(statement: string, params: readonly unknown[]): string {
-  if (params.length > MAX_INLINED_PARAMETERS) throw new RangeError("too many parameters to inline");
-  let out = "";
-  let next = 0;
-  let i = 0;
-  const n = statement.length;
-  while (i < n) {
-    const c = statement[i] as string;
-    const close = c === "'" ? "'" : c === '"' ? '"' : c === "`" ? "`" : c === "[" ? "]" : null;
-    if (close) {
-      let j = i + 1;
-      for (;;) {
-        if (j >= n) throw new SyntaxError("unterminated quote");
-        if (statement[j] === close) {
-          if (close !== "]" && statement[j + 1] === close) {
-            j += 2;
-            continue;
-          }
-          break;
-        }
-        j += 1;
-      }
-      out += statement.slice(i, j + 1);
-      i = j + 1;
-    } else if (c === "-" && statement[i + 1] === "-") {
-      const end = statement.indexOf("\n", i);
-      const stop = end === -1 ? n : end;
-      out += statement.slice(i, stop);
-      i = stop;
-    } else if (c === "/" && statement[i + 1] === "*") {
-      const end = statement.indexOf("*/", i + 2);
-      if (end === -1) throw new SyntaxError("unterminated comment");
-      out += statement.slice(i, end + 2);
-      i = end + 2;
-    } else if (c === "?") {
-      if (/[0-9]/.test(statement[i + 1] ?? ""))
-        throw new SyntaxError("numbered parameters are not supported");
-      if (next >= params.length) throw new RangeError("more placeholders than parameters");
-      out += sqlLiteral(params[next]);
-      next += 1;
-      i += 1;
-    } else if (c === ":" || c === "@" || c === "$") {
-      if (/[A-Za-z_]/.test(statement[i + 1] ?? ""))
-        throw new SyntaxError("named parameters are not supported");
-      out += c;
-      i += 1;
-    } else {
-      out += c;
-      i += 1;
-    }
-  }
-  if (next !== params.length) throw new RangeError("fewer placeholders than parameters");
-  if (new TextEncoder().encode(out).byteLength > MAX_STATEMENT_BYTES)
-    throw new RangeError("inlined statement too long");
-  return out;
 }
 
 /** A read connection over `sql`. */
 export function readConnection(sql: SqlStorageLike): SqliteConnection {
   const prepare = (statement: string): SqliteStatement => {
     if (!isReadStatement(statement)) throw new ReadOnlyStatementError();
-    const rows = (params: unknown[]) =>
-      params.length > MAX_BOUND_PARAMETERS
-        ? sql.exec(inlineParameters(statement, params)).toArray()
-        : sql.exec(statement, ...params.map(bindable)).toArray();
+    const rows = (params: unknown[]) => {
+      if (params.length > MAX_BOUND_PARAMETERS) throw new TooManyParametersError(params.length);
+      return sql.exec(statement, ...params.map(bindable)).toArray();
+    };
     return {
       get: (...params: unknown[]) => rows(params)[0],
       all: (...params: unknown[]) => rows(params),
