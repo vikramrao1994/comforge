@@ -62,6 +62,13 @@ function bindable(value: unknown): unknown {
 }
 
 export const MAX_BOUND_PARAMETERS = 100;
+/**
+ * Bounds on the inlining fallback: the published read path asks for at most 400 paths and a
+ * bounded set of section ids, so 2,000 values is far above any real read; and Durable Object SQL
+ * refuses statements longer than 100 KB, so a longer one is refused here first, by name.
+ */
+export const MAX_INLINED_PARAMETERS = 2_000;
+export const MAX_STATEMENT_BYTES = 100_000;
 
 /** One value as an SQLite literal with the same type and value as binding it would give. */
 export function sqlLiteral(value: unknown): string {
@@ -88,6 +95,7 @@ export function sqlLiteral(value: unknown): string {
  * the literal of its value, in order. The count must match exactly.
  */
 export function inlineParameters(statement: string, params: readonly unknown[]): string {
+  if (params.length > MAX_INLINED_PARAMETERS) throw new RangeError("too many parameters to inline");
   let out = "";
   let next = 0;
   let i = 0;
@@ -138,6 +146,8 @@ export function inlineParameters(statement: string, params: readonly unknown[]):
     }
   }
   if (next !== params.length) throw new RangeError("fewer placeholders than parameters");
+  if (new TextEncoder().encode(out).byteLength > MAX_STATEMENT_BYTES)
+    throw new RangeError("inlined statement too long");
   return out;
 }
 

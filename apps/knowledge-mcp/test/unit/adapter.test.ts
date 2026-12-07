@@ -187,4 +187,23 @@ describe("parameters above the Durable Object limit", () => {
     expect(() => inlineParameters("SELECT :name", [])).toThrow();
     expect(() => inlineParameters("SELECT 'open", [])).toThrow();
   });
+
+  test("inlining is bounded: count, statement size, and values that cannot be literals", () => {
+    const { MAX_INLINED_PARAMETERS, MAX_STATEMENT_BYTES } =
+      require("../../src/doSqlite.ts") as typeof import("../../src/doSqlite.ts");
+    const marks = (n: number) => `SELECT 1 WHERE 1 IN (${Array(n).fill("?").join(",")})`;
+    const n = MAX_INLINED_PARAMETERS + 1;
+    expect(() => inlineParameters(marks(n), Array(n).fill(1))).toThrow("too many parameters");
+    const long = "x".repeat(MAX_STATEMENT_BYTES);
+    expect(() => inlineParameters(marks(101), Array(101).fill(long))).toThrow("too long");
+    // Multi-byte text counts in bytes, not characters.
+    const wide = "✓".repeat(Math.ceil(MAX_STATEMENT_BYTES / 3 / 101) + 1);
+    expect(() => inlineParameters(marks(101), Array(101).fill(wide))).toThrow("too long");
+    for (const bad of [Number.POSITIVE_INFINITY, 2n ** 63n, {}, () => 1, Symbol("s")])
+      expect(() => inlineParameters("SELECT ?", [bad])).toThrow();
+    // An injection attempt stays one quoted literal.
+    expect(inlineParameters("SELECT ?", ["x'); DROP TABLE section; --"])).toBe(
+      "SELECT 'x''); DROP TABLE section; --'",
+    );
+  });
 });
