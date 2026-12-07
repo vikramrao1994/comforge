@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The optional @comforge/knowledge peer is pinned at 0.1.2 (IN lists chunked at 100 values), released in the same round.",
+  "breaking": null,
+  "covers": ["e71216299b953ef31bca2a9d44a59ea30b01d876"]
+}
