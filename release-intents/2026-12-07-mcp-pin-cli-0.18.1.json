@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.18.1 (cleanup accepts clean base-update merges) and pins the @comforge/artifacts 0.2.1 peer, released in the same round.",
+  "breaking": null,
+  "covers": ["731dc39e761511507ae109fb342daf9abd672e6a"]
+}
