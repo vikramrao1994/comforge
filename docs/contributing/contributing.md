@@ -13,13 +13,13 @@ bun run validate            # everything CI runs, except the OS/runtime matrix
 | `bun run typecheck` | each package under its own tsconfig, then tooling and tests |
 | `bun run test` | every package and repository test (`--isolate`) |
 | `bun run disclosure` | the public-disclosure scan of the whole tree |
-| `bun run validate` | routing, skills, docs links, boundaries, disclosure |
+| `bun run validate` | every repository validator; [what enforces what](enforcement.md) lists each one and the rule it holds |
 
 Git hooks (Husky, installed by `bun install` through the `prepare` script):
 
 | Hook | Runs |
 |---|---|
-| `pre-commit` | Biome on the staged files; the disclosure, routing and skills validators |
+| `pre-commit` | Biome on the staged files; the disclosure, routing and skills validators (routing reads the manifest with the published harness, so run `bun run harness:install` first) |
 | `commit-msg` | commitlint (`commitlint.config.ts`): Conventional Commits, a package id or a repository area as scope, footers up to 200 characters |
 | `pre-push` | `lint`, `typecheck` and `validate` |
 

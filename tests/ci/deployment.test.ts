@@ -1,0 +1,61 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { decide, loadGraph } from "../../tooling/ci/impact";
+import { PACKAGES } from "../../tooling/release/packages";
+
+/**
+ * Deployment and publication isolation (docs/contributing/ci.md#website-deployment): the website
+ * path can never publish a package, a package change never makes CI build or deploy the site,
+ * and nothing on main deploys at all.
+ */
+const REPO = path.resolve(import.meta.dir, "../..");
+const yaml = (file: string) => Bun.YAML.parse(readFileSync(path.join(REPO, file), "utf8")) as Record<string, unknown>;
+const GRAPH = loadGraph(REPO);
+const onMain = (files: string[]) => decide({ event: "push", ref: "refs/heads/main", base: "a".repeat(40), head: "b".repeat(40), files, graph: GRAPH });
+
+describe("publication", () => {
+  test("main carries two workflows, and neither publishes a package or deploys", () => {
+    expect(readdirSync(path.join(REPO, ".github/workflows")).sort()).toEqual(["ci.yml", "release.yml"]);
+    const ci = readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8");
+    for (const word of ["npm publish", "bun publish", "wrangler deploy", "wrangler pages", "secrets."]) expect(ci).not.toContain(word);
+  });
+
+  test("each npm workflow runs only for a tag of its own package, which only the release job creates", () => {
+    for (const profile of Object.values(PACKAGES)) {
+      const asset = profile.assets[profile.npmWorkflow] as string;
+      expect(yaml(asset).on).toEqual({ push: { tags: [`${profile.tagPrefix}*`] } });
+    }
+  });
+
+  test("the release workflow starts only from CI on main or a manual dispatch, never from a website build", () => {
+    const on = yaml(".github/workflows/release.yml").on as Record<string, unknown>;
+    expect(Object.keys(on).sort()).toEqual(["workflow_dispatch", "workflow_run"]);
+    expect((on.workflow_run as { workflows: string[] }).workflows).toEqual(["CI"]);
+  });
+
+  test("the website's build names no publication and no credential", () => {
+    const wrangler = readFileSync(path.join(REPO, "wrangler.jsonc"), "utf8");
+    const site = JSON.parse(readFileSync(path.join(REPO, "apps/website/package.json"), "utf8")) as { scripts: Record<string, string> };
+    for (const text of [wrangler, JSON.stringify(site.scripts)]) {
+      expect(text).not.toContain("npm publish");
+      expect(text).not.toContain("bun publish");
+      expect(text).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN/);
+    }
+  });
+});
+
+describe("deployment eligibility on main", () => {
+  test("a package-only change on main is never eligible, and CI does not build the site for it", () => {
+    const d = onMain(["packages/mcp/src/server.ts", "packages/mcp/test/server.test.ts"]);
+    expect(d.deployment.eligible).toBe(false);
+    expect(d.jobs.website.run).toBe(false);
+  });
+  test("a website change on main is eligible and builds the site; it never runs a package release", () => {
+    const d = onMain(["apps/website/app/pages/index.vue"]);
+    expect(d.deployment).toEqual({ eligible: true, reason: "main changed 1 website source(s)" });
+    // The release workflow decides publication from release intents, never from CI's routing; a
+    // website change carries none, and the rehearsal it triggers on main publishes nothing.
+    expect(d.categories).toEqual({ website: 1 });
+  });
+});

@@ -36,7 +36,8 @@ bun run check:output   # secrets, internal links, bundle budgets
 bun run test:e2e       # Playwright: routes, search, demos, motion lifecycle, no-JS, axe (light and dark)
 ```
 
-The same steps run in `.github/workflows/website.yml` on any change to the site or its sources.
+The same steps run as job `website` of `.github/workflows/ci.yml` whenever the site or one of its
+sources changes, or the change is broad ([CI and impact routing](ci.md)).
 
 ## Manual accessibility and device checklist
 
@@ -49,7 +50,8 @@ CI; these do not, and a release note must say which were done, by whom, with whi
   dialog traps focus and returns it on close; docs headings form an outline.
 - **Real phones (iOS Safari, Android Chrome):** no horizontal scroll; the docs menu opens and
   closes by touch; controls are at least 44 px; the workflow's Next and Reset work by touch; the
-  system reduce-motion setting stops the workflow's flow cue and section entrances.
+  hero's install command scrolls sideways inside its panel, not the page; the system
+  reduce-motion setting makes workflow stages change at once and stops section entrances.
 - **Zoom 200% and 400% (desktop):** content reflows, nothing overlaps or is cut off.
 
 ## Update a comparison
@@ -123,7 +125,9 @@ broken build never reaches a host by itself.
 ## Open decisions
 
 - **Focus colour.** The source design system's exact focus colour was not available; the site's
-  focus ring uses the primary action colour, which meets 3:1 against every surface in both themes.
+  focus ring uses the primary action colour at full strength (one rule in `main.css` replaces
+  Nuxt UI's 25%-alpha halo), which meets 3:1 against the canvas in both themes; controls on a code
+  panel use the panel's foreground colour.
 - **Domain.** `comforge.dev`, registered with Cloudflare and attached to the Worker as a custom
   domain by the owner. Previews keep their `workers.dev` addresses; their canonical links point at
   `https://comforge.dev`.

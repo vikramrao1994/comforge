@@ -21,6 +21,11 @@ test.describe("progressive enhancement", () => {
       page.getByRole("heading", { name: "Context, governance and evidence." }),
     ).toBeVisible();
     await expect(page.locator(".reveal-armed")).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Install command" })).toContainText(
+      "npm install --save-dev --save-exact @comforge/cli @comforge/knowledge",
+    );
+    await expect(page.getByRole("heading", { name: "Measured, not promised." })).toBeVisible();
+    await expect(page.getByText("No significance is claimed")).toBeVisible();
     await page.goto("/docs/getting-started/quickstart-cli");
     await expect(page.getByRole("heading", { name: "Quickstart", level: 1 })).toBeVisible();
   });
@@ -277,6 +282,87 @@ test("the workflow controls stay put across every stage", async ({ page }) => {
     await page.waitForTimeout(300);
   }
   expect([...tops]).toHaveLength(1);
+});
+
+test("the play control changes its label without moving the other controls", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  const position = () =>
+    page.getByTestId("workflow-next").evaluate((e) => {
+      const box = e.getBoundingClientRect(); // in the page, so a scroll on click does not count
+      return `${Math.round(box.x + window.scrollX)},${Math.round(box.y + window.scrollY)}`;
+    });
+  const seen = new Set<string>([await position()]); // Run workflow
+  await page.getByTestId("workflow-play").click(); // Pause
+  seen.add(await position());
+  await page.getByTestId("workflow-play").click(); // Resume
+  seen.add(await position());
+  await page.getByTestId("workflow-play").click();
+  await page.clock.runFor(4 * 2400); // Run again
+  await expect(page.getByTestId("workflow-play")).toHaveText(/Run again/);
+  seen.add(await position());
+  expect([...seen]).toHaveLength(1);
+});
+
+test("a status line that wraps does not move the controls (narrow viewport)", async ({ page }) => {
+  // At 320 px the ready status takes two lines and a stage status one; CI's fonts wrap it at
+  // phone width too. Every status reserves its height, so the controls stay where they are.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await ready(page);
+  const line = page.getByTestId("workflow-status").locator("p[aria-live]");
+  const lineHeight = await line.evaluate((e) => Number.parseFloat(getComputedStyle(e).lineHeight));
+  expect((await line.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5); // it wraps here
+  const top = () =>
+    page
+      .getByTestId("workflow-next")
+      .evaluate((e) => Math.round(e.getBoundingClientRect().y + window.scrollY));
+  const seen = new Set<number>([await top()]);
+  for (let i = 0; i < 5; i++) {
+    await page.getByTestId("workflow-next").click();
+    seen.add(await top());
+  }
+  await page.getByTestId("workflow-reset").click();
+  seen.add(await top());
+  expect([...seen]).toHaveLength(1);
+});
+
+test("the status names the playback state: ready, playing, paused, complete", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  await ready(page);
+  const mode = page.getByTestId("workflow-mode");
+  await expect(mode).toHaveText("Ready");
+  await page.getByTestId("workflow-play").click();
+  await expect(mode).toHaveText("Playing");
+  await page.getByTestId("workflow-play").click();
+  await expect(mode).toHaveText("Paused");
+  await page.getByTestId("workflow-play").click();
+  await page.clock.runFor(4 * 2400);
+  await expect(mode).toHaveText("Complete");
+  await page.getByTestId("workflow-reset").click();
+  await expect(mode).toHaveText("Ready");
+});
+
+test("a stage lights one route in and one out, and nothing loops while playing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await ready(page);
+  const routes = workflow(page).locator(".route.on");
+  await expect(routes).toHaveCount(0); // ready: every connector is shown, none is singled out
+  await page.getByTestId("workflow-play").click();
+  await expect(routes).toHaveCount(2);
+  await expect(workflow(page).locator(".plate.on")).toHaveCount(1);
+  const endless = await page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY)
+        .length,
+  );
+  expect(endless).toBe(0);
 });
 
 test("resume continues the paused stage with a full dwell; it never skips a stage", async ({

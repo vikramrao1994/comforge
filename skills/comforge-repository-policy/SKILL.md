@@ -17,7 +17,7 @@ Check a repository against its hygiene and architecture policies before committi
 
 - The optional `@comforge/validation` package; without it these commands exit 2 and name the install line.
 - The analyzers the policy configures: `ts-morph` (TypeScript), `web-tree-sitter` and `tree-sitter-rust` plus `cargo` (Rust).
-- The commands are in the source and not yet in a published release; check `comforge capabilities` first.
+- Older releases lack these commands; check `comforge capabilities` first.
 
 ## Examples
 

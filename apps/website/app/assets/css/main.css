@@ -93,6 +93,11 @@
 .state-enter-from { opacity: 0; transform: translateY(4px); }
 .state-leave-to { opacity: 0; }
 
+/* Focus: Nuxt UI draws its focus halo at 25% of the action colour (classes ending in "/25"),
+   which measures under 3:1 on both canvases. Those controls get the full-strength action colour
+   instead, set off from the control so a solid button's ring does not merge with its fill. */
+[class*="/25"]:focus-visible { outline-color: var(--ui-primary); outline-offset: 2px; }
+
 .skip-link {
   position: absolute;
   left: 0.5rem;

@@ -13,6 +13,11 @@ authorize ([decision 0001](docs/decisions/0001-deterministic-governance.md)).
 2. Open only that skill (`skills/<name>/SKILL.md`) and the listed files.
 3. Run the listed validation; before reporting done, run `bun run validate && bun run test`.
 
+Why something was decided: `bun run harness -- knowledge search "<terms>" --json` (or the
+`comforge` MCP server), then read the cited section. Where to start per area, and who owns what:
+[the knowledge map](docs/contributing/knowledge.md). Which rules a check enforces and which are
+only guidance: [what enforces what](docs/contributing/enforcement.md).
+
 ## Rules (enforced by tests or CI unless marked guidance)
 
 - Package boundaries: `core` is pure (no I/O, no sibling imports); packages import siblings by
@@ -37,7 +42,7 @@ authorize ([decision 0001](docs/decisions/0001-deterministic-governance.md)).
 |---|---|
 | `bun install` / `bun run harness:install` | workspace / published harness |
 | `bun run lint` · `bun run typecheck` · `bun run test` | Biome (a warning fails it, in CI and in the hooks; `bun run lint:fix` applies the safe fixes) · tsc per package + tooling · all tests |
-| `bun run validate` | routing, skills, docs, boundaries, disclosure, reference drift, invented flags, version claims, recipes, benchmark evidence |
+| `bun run validate` | routing, skills, docs, boundaries, disclosure, reference drift, invented flags, version claims, recipes, benchmark evidence, the knowledge manifest, the enforcement map, the architecture policy |
 | `bun run docs:generate` · `bun run docs:recipes` | regenerate reference inventories from the contracts · run every recipe against the published harness |
 | `bun run release:plan` | what would be released and why |
 | `bun run harness -- <command>` | the published `comforge` CLI governing this repository |

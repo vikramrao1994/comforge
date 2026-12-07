@@ -30,6 +30,7 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 | Palette (slate), semantic colours (`--ui-primary`, `--ui-success`, …), surfaces, text, borders, light/dark values | `app/assets/css/main.css` `:root`/`.dark` |
 | Code and terminal panels (dark in both themes) | `.code-surface` and `--site-code-*` in `main.css` |
 | Motion timings and curves | `main.css` motion tokens |
+| Focus ring of Nuxt UI controls (full-strength action colour, 2 px offset) | `main.css` (one rule; Nuxt UI's own halo is 25% alpha and under 3:1) |
 | Long-form documentation typography | `.prose-content` in `main.css` (the only consumer is `DocsPage`) |
 | Shared in-place value change (`<Transition name="state">`), one-shot reveal | `main.css` |
 | A component's chrome (borders, local states, its one exceptional animation) | that component's `<style scoped>` |
@@ -49,6 +50,24 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
   hex colour in a component and any other Tailwind colour family.
 - No vendor-prefixed selectors, no global rule without a consumer, no abstraction for one caller.
 
+## Homepage
+
+The homepage is read top to bottom in one order; a new section goes where its subject belongs,
+not at the end.
+
+| Order | Section | Owner | Rule |
+|---|---|---|---|
+| 1 | Hero: outcome headline, one sentence, one primary action (quickstart), one secondary (workflow), the install command, the workflow | `index.vue`, `CodeCopy compact`, `FlagshipWorkflow` | the install command is the quickstart's first command, read from the generator |
+| 2 | Evidence band | `index.vue` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
+| 3 | The four layers (context, governance, artifacts, ledger) | `CapabilityList` | same order as the plates of `ForgeStack` |
+| 4 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
+| 5 | Compatibility | `index.vue` | one row per client, linked to its integration page |
+| 6 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
+
+The forge motif (`ForgeStack`) is the only illustration. It is drawn with the palette tokens, has
+no gradient or glow, and is never the only carrier of a state: the row beside a plate changes
+weight and has `aria-current`.
+
 ## Motion
 
 | Token | Value | Use |
@@ -59,18 +78,18 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 | `--motion-ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` | state changes |
 | `--motion-ease-entrance` | `cubic-bezier(0.16, 1, 0.3, 1)` | entrances |
 
-- **Inventory.** Workflow stages, retrieval convergence, allow/deny, artifact verification and
-  failure, benchmark metric changes, copy feedback, the docs menu disclosure, and one entrance per
-  homepage section. Nothing else moves.
+- **Inventory.** Workflow stages (the stage's route, layer plate and panel), retrieval
+  convergence, allow/deny, artifact verification and failure, benchmark metric changes, copy
+  feedback, the docs menu disclosure, and one entrance per homepage section. Nothing else moves,
+  and nothing loops: the workflow has no continuous animation, even while it plays.
 - **Progressive enhancement.** The server HTML is the complete, readable state. `useReveal` arms
   only content that is wholly below the viewport at mount (no visible-hidden-visible flash), uses
   one observer per scene, never replays, and does nothing on narrow screens, with reduced motion or
   without `IntersectionObserver`. Controls render disabled until mounted, so nothing shifts.
 - **Separate mechanisms.** Mount (`onMounted`), viewport (`IntersectionObserver`), load (`fetch`
   on demand, e.g. the search index) and product state (component refs) are never mixed.
-- **Reduced motion.** Tokens collapse globally in `main.css`. An exceptional non-token animation
-  (the workflow's signal, the retrieval stagger) has its own `prefers-reduced-motion` rule next to
-  it. `useReducedMotion` lets scripts skip timers and observers and settle the final state; step
+- **Reduced motion.** Tokens collapse globally in `main.css`. An exceptional animation (the
+  retrieval stagger) has its own `prefers-reduced-motion` rule next to it. `useReducedMotion` lets scripts skip timers and observers and settle the final state; step
   controls and textual state stay.
 - **Lifecycle.** Playback stops on pause, next, reset, leaving the viewport, a hidden page and
   unmount; every timer is cleared; a finished run does not restart itself.
@@ -85,9 +104,10 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 | `SiteHeader`, `SiteFooter`, `SiteLogo`, `ThemeToggle` | site chrome | `app.vue` |
 | `DocsSearch` | search modal, lazy index, shortcuts | `SiteHeader` |
 | `DocsPage` | docs layout: sidebar, mobile menu, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
-| `FlagshipWorkflow` | the workflow simulation and its playback | `/`, `/showcase` |
-| `CapabilityList` | the six capabilities | `/` |
-| `CodeCopy` | tabbed commands with copy feedback | `/` |
+| `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete) | `/`, `/showcase` |
+| `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `CapabilityList` |
+| `CapabilityList` | the four layers as chapters: what each does, the boundary it keeps, its reference | `/` |
+| `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/` |
 | `BenchmarkExplorer` | metric/view selection, bars and table | `/benchmarks` |
 | `PolicyExplorer` | real policy decisions over fixtures | `/showcase`, `/security` |
 | `ArtifactLifecycle` | manifest and in-browser SHA-256 verification | `/showcase` |

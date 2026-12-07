@@ -51,6 +51,56 @@ test("code copy copies the selected install path", async ({ page, context }) => 
   );
 });
 
+test("the hero install command is the quickstart's first command, and copies", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("install-copy").click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe("npm install --save-dev --save-exact @comforge/cli @comforge/knowledge");
+  await page.goto("/docs/getting-started/quickstart-cli");
+  await expect(page.locator("main")).toContainText(copied);
+});
+
+test("the homepage's primary and secondary actions lead to the quickstart and the workflow", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute(
+    "href",
+    "/docs/getting-started/quickstart-cli",
+  );
+  await expect(page.getByRole("link", { name: "Explore the workflow" })).toHaveAttribute(
+    "href",
+    "/showcase",
+  );
+});
+
+test("a focused button has a full-strength focus ring, set off from the control", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const action = page.locator("#main").getByRole("link", { name: "Get started" });
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    if (await action.evaluate((e) => e === document.activeElement)) break;
+  }
+  await expect(action).toBeFocused();
+  const ring = () =>
+    action.evaluate((e) => {
+      const cs = getComputedStyle(e);
+      const probe = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+      probe.fillStyle = cs.outlineColor;
+      probe.fillRect(0, 0, 1, 1);
+      return `${cs.outlineStyle} ${cs.outlineOffset} alpha ${probe.getImageData(0, 0, 1, 1).data[3]}`;
+    });
+  await expect.poll(ring).toBe("solid 2px alpha 255"); // the ring colour fades in
+});
+
 test("benchmark explorer switches metric and view, with a table alternative", async ({ page }) => {
   await page.goto("/benchmarks");
   const table = page.getByTestId("benchmark-table");

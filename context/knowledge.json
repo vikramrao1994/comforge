@@ -1,0 +1,352 @@
+{
+  "schema": "comforge-knowledge-manifest/v1",
+  "description": "The canonical engineering knowledge of this repository: which committed documents are knowledge, who owns them, how much authority each carries, what keeps it fresh and where it may be exported. Metadata and links only; the documents stay where they are. The corpus itself is comforge.knowledge.json (the published @comforge/knowledge policy). Checked by `bun tooling/validate.ts knowledge`; explained in docs/contributing/knowledge.md.",
+  "owners": {
+    "maintainer": "The repository owner named in .github/CODEOWNERS: reviews and merges every change, and is the only one who releases, deploys or changes policy."
+  },
+  "collections": [
+    {
+      "id": "instructions",
+      "paths": ["CLAUDE.md", "AGENTS.md"],
+      "authority": "guidance",
+      "owner": "maintainer",
+      "visibility": "internal",
+      "index": "local",
+      "website": false,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["docs", "routing"] }
+    },
+    {
+      "id": "skills",
+      "paths": ["skills/"],
+      "authority": "guidance",
+      "owner": "maintainer",
+      "visibility": "internal",
+      "index": "local",
+      "website": false,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["skills", "routing", "docs"] }
+    },
+    {
+      "id": "repository-readme",
+      "paths": ["README.md"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "local",
+      "website": false,
+      "freshness": {
+        "rule": "review",
+        "everyDays": 180,
+        "checks": ["links", "excerpts", "versions", "invented", "benchmarks"]
+      }
+    },
+    {
+      "id": "package-readmes",
+      "paths": [
+        "packages/artifacts/README.md",
+        "packages/cli/README.md",
+        "packages/core/README.md",
+        "packages/github/README.md",
+        "packages/knowledge/README.md",
+        "packages/ledger/README.md",
+        "packages/mcp/README.md",
+        "packages/validation/README.md"
+      ],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "local",
+      "website": false,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "versions", "invented"] }
+    },
+    {
+      "id": "docs-index",
+      "paths": ["docs/README.md"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["docs", "links"] }
+    },
+    {
+      "id": "getting-started",
+      "paths": ["docs/getting-started/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "invented", "versions"] }
+    },
+    {
+      "id": "guides",
+      "paths": ["docs/guides/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "invented", "versions"] }
+    },
+    {
+      "id": "integrations",
+      "paths": ["docs/integrations/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "invented", "versions"] }
+    },
+    {
+      "id": "concepts",
+      "paths": ["docs/concepts/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "invented", "versions"] }
+    },
+    {
+      "id": "security",
+      "paths": ["docs/security/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "invented"] }
+    },
+    {
+      "id": "troubleshooting",
+      "paths": ["docs/troubleshooting/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "invented", "versions"] }
+    },
+    {
+      "id": "contributing",
+      "paths": ["docs/contributing/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "review", "everyDays": 180, "checks": ["links", "enforcement", "knowledge"] }
+    },
+    {
+      "id": "reference",
+      "paths": ["docs/reference/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "checked", "checks": ["reference", "invented", "versions", "capabilities"] }
+    },
+    {
+      "id": "reference-inventory",
+      "paths": ["docs/reference/inventory/"],
+      "authority": "generated",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "generated", "checks": ["reference"] }
+    },
+    {
+      "id": "recipes",
+      "paths": ["docs/recipes/"],
+      "authority": "canonical",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "executed", "checks": ["recipes", "invented"] }
+    },
+    {
+      "id": "demos",
+      "paths": ["docs/demos/"],
+      "authority": "generated",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "executed", "checks": ["demos"] }
+    },
+    {
+      "id": "decisions",
+      "paths": ["docs/decisions/"],
+      "authority": "decision",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "record", "checks": ["knowledge"] }
+    },
+    {
+      "id": "benchmarks",
+      "paths": ["docs/benchmarks/"],
+      "authority": "record",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "record", "checks": ["benchmarks"] }
+    },
+    {
+      "id": "case-studies",
+      "paths": ["docs/case-studies/"],
+      "authority": "record",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "record", "checks": ["links"] }
+    },
+    {
+      "id": "reports",
+      "paths": ["docs/reports/"],
+      "authority": "record",
+      "owner": "maintainer",
+      "visibility": "public",
+      "index": "bundle",
+      "website": true,
+      "freshness": { "rule": "record", "checks": ["links"] }
+    }
+  ],
+  "areas": {
+    "product": {
+      "title": "Using Comforge: what it is, how to adopt it, the exact reference",
+      "documents": [
+        "docs/README.md",
+        "docs/getting-started/overview.md",
+        "docs/guides/README.md",
+        "docs/recipes/README.md",
+        "docs/reference/README.md"
+      ],
+      "sources": ["docs/capabilities.json", "llms.txt"],
+      "routing": ["use-comforge", "docs-and-skills"]
+    },
+    "architecture": {
+      "title": "Packages, their boundaries and the dependency graph",
+      "documents": [
+        "docs/concepts/architecture.md",
+        "docs/concepts/protocols-and-authority.md",
+        "docs/concepts/persistence-and-reconciliation.md",
+        "docs/concepts/host-services.md",
+        "docs/concepts/repository-policy.md"
+      ],
+      "sources": ["comforge.architecture.json", "tooling/release/packages.ts"],
+      "routing": ["architecture"]
+    },
+    "decisions": {
+      "title": "Architecture decisions and what superseded them",
+      "documents": ["docs/decisions/"],
+      "sources": [],
+      "routing": ["architecture", "repository-knowledge"]
+    },
+    "engineering": {
+      "title": "Engineering conventions: code, tests, compatibility, writing",
+      "documents": [
+        "docs/contributing/contributing.md",
+        "docs/contributing/enforcement.md",
+        "docs/contributing/reuse.md",
+        "docs/contributing/writing.md",
+        "docs/reference/compatibility.md",
+        "skills/contributor-package-development/SKILL.md",
+        "skills/contributor-testing/SKILL.md",
+        "skills/contributor-api-compatibility/SKILL.md"
+      ],
+      "sources": ["biome.json", "commitlint.config.ts", "tests/cli/contracts.test.ts"],
+      "routing": ["testing-ci", "docs-and-skills"]
+    },
+    "security": {
+      "title": "Authorization, trust boundaries, disclosure and agent security",
+      "documents": [
+        "docs/security/authorization-and-trust.md",
+        "docs/concepts/agent-security.md",
+        "docs/concepts/tool-call-enforcement.md",
+        "docs/decisions/0001-deterministic-governance.md",
+        "docs/decisions/0004-advisory-reviews.md",
+        "docs/decisions/0005-fresh-public-history.md",
+        "skills/contributor-security-changes/SKILL.md"
+      ],
+      "sources": ["tooling/disclosure.ts", "tooling/disclosure-allow.json", ".github/CODEOWNERS"],
+      "routing": ["security-authorization", "security"]
+    },
+    "frontend": {
+      "title": "The developer website: constitution, motion, accessibility, identity",
+      "documents": [
+        "docs/contributing/website-frontend.md",
+        "docs/contributing/website.md",
+        "docs/contributing/visual-identity.md",
+        "docs/decisions/0007-website.md",
+        "skills/contributor-website/SKILL.md"
+      ],
+      "sources": ["apps/website/scripts/check-design.ts", "apps/website/scripts/sync.ts"],
+      "routing": ["website"]
+    },
+    "operations": {
+      "title": "CI, releases, the published harness and deployment",
+      "documents": [
+        "docs/contributing/release-governance.md",
+        "docs/contributing/release-transition.md",
+        "docs/decisions/0002-published-harness.md",
+        "docs/decisions/0003-single-publisher.md",
+        "docs/recipes/10-governed-npm-release.md",
+        "skills/contributor-release/SKILL.md",
+        "skills/contributor-dependency-migration/SKILL.md"
+      ],
+      "sources": ["harness/package.json", "tooling/release/packages.ts", "comforge.config.json"],
+      "routing": ["release", "dependency-migration", "testing-ci"]
+    },
+    "agents": {
+      "title": "Agent instructions, context routing, skills, hooks and this knowledge base",
+      "documents": [
+        "CLAUDE.md",
+        "AGENTS.md",
+        "skills/README.md",
+        "docs/contributing/knowledge.md",
+        "docs/contributing/enforcement.md",
+        "docs/decisions/0008-agent-hooks-from-the-harness.md",
+        "docs/concepts/tool-call-enforcement.md",
+        "skills/contributor-knowledge/SKILL.md"
+      ],
+      "sources": [
+        "context/routing.json",
+        "context/knowledge.json",
+        "comforge.knowledge.json",
+        "tooling/agent-hook.sh"
+      ],
+      "routing": ["repository-knowledge", "agent-workflow", "docs-and-skills"]
+    },
+    "benchmarks": {
+      "title": "Benchmark methodology, results and their limits",
+      "documents": [
+        "docs/benchmarks/methodology.md",
+        "docs/benchmarks/README.md",
+        "docs/benchmarks/summary.md",
+        "docs/troubleshooting/known-limitations.md"
+      ],
+      "sources": ["evidence/benchmarks", "tooling/benchmarks/summary.ts"],
+      "routing": ["docs-and-skills"]
+    }
+  },
+  "duplicates": {
+    "accepted": [
+      {
+        "paths": ["docs/integrations/"],
+        "reason": "Each client page is read on its own by someone setting up that one client, so the shared trust and recovery paragraphs are repeated instead of linked."
+      },
+      {
+        "paths": ["docs/demos/"],
+        "reason": "Generated recordings: the same preamble is printed by the recorder on each page (tooling/demos/demos.ts)."
+      }
+    ]
+  }
+}

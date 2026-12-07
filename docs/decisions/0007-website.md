@@ -24,8 +24,10 @@ outside the package workspace, and is never published to npm.
   capability, a status (native, integration, not documented, not applicable), the documented
   scope, a caveat, a primary source and its version or access date. "Not documented" is never a
   claim of absence. The register is schema-checked on every build.
-- **Isolated CI.** `.github/workflows/website.yml` runs only when the site or one of its sources
-  changes, installs only the website's lockfile, and holds no credential. Package CI, release
+- **Isolated CI.** Job `website` of `.github/workflows/ci.yml` (a workflow of its own at
+  first; [CI and impact routing](../contributing/ci.md)) runs only when the site or one of its
+  sources changes or the change is broad, installs only the website's lockfile, and holds no
+  credential. Package CI, release
   rehearsal and the release workflow are unchanged.
 - **Palette.** A restrained slate identity aligned with the owner's design system (advisory review
   M22–M25 on #85, superseding the graphite and ember of the first design inputs): primary action

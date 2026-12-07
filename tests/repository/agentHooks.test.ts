@@ -77,9 +77,34 @@ describe("tooling/agent-hook.sh", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  test("a pin that is not exact, or an install without a version, is denied before the hook runs", () => {
+    const fake = (r: string, installed: string | null, pin: string) => {
+      mkdirSync(path.join(r, "harness", "node_modules", ".bin"), { recursive: true });
+      mkdirSync(path.join(r, "harness", "node_modules", "@comforge", "cli"), { recursive: true });
+      writeFileSync(path.join(r, "harness", "node_modules", ".bin", "comforge-hook"), "#!/bin/sh\necho should-not-run\n", { mode: 0o755 });
+      if (installed)
+        writeFileSync(path.join(r, "harness", "node_modules", "@comforge", "cli", "package.json"), `{"name":"@comforge/cli","version":"${installed}"}\n`);
+      writeFileSync(path.join(r, "harness", "package.json"), `{"dependencies":{"@comforge/cli":"${pin}"}}\n`);
+    };
+    const range = scratch((r) => fake(r, "0.18.0", "^0.18.0"));
+    const ranged = run(range, "claude-code", "git status");
+    expect(ranged.status).toBe(2);
+    expect(ranged.stderr).toContain("does not pin @comforge/cli exactly");
+    expect(ranged.stdout).not.toContain("should-not-run");
+    rmSync(range, { recursive: true, force: true });
+
+    const empty = scratch((r) => fake(r, null, "0.18.0"));
+    const unversioned = run(empty, "codex", "git status");
+    expect(unversioned.status).toBe(2);
+    expect(unversioned.stderr).toContain("0.18.0 is pinned in harness/ but nothing is installed");
+    expect(unversioned.stdout).not.toContain("should-not-run");
+    rmSync(empty, { recursive: true, force: true });
+  });
+
   test("an unknown client is denied", () => {
     const root = scratch(() => {});
     expect(run(root, "cursor", "git status").status).toBe(2);
+    expect(spawnSync(path.join(root, "tooling", "agent-hook.sh"), [], { input: event("git status", root), encoding: "utf8" }).status).toBe(2);
     rmSync(root, { recursive: true, force: true });
   });
 

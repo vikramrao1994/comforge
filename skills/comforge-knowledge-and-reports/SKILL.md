@@ -16,7 +16,7 @@ Search a repository's committed knowledge before starting work, cite only commit
 ## Prerequisites
 
 - The optional `@comforge/knowledge` package for `knowledge` commands and the MCP knowledge tools. Without it only those refuse (`knowledge-not-installed`), or the tools are not listed.
-- The `report` and `knowledge` commands and the knowledge tools are in the source and not yet in a published release; check `comforge capabilities` or `comforge_capabilities` first.
+- Older releases lack the `report` and `knowledge` commands and the knowledge tools; check `comforge capabilities` or `comforge_capabilities` first.
 - For `report`: a started initiative whose candidate commit passed `comforge verify`.
 
 ## Examples

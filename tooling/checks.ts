@@ -4,10 +4,47 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { checkManifest, routeTask } from "../packages/cli/src/routing.ts";
 import { PACKAGE_IDS } from "./release/packages.ts";
 
 export const REPO = path.resolve(import.meta.dir, "..");
+
+/** The part of the published `@comforge/cli/routing` this repository uses. */
+export interface RoutingCategory {
+  [key: string]: unknown;
+  label?: string;
+  triggers: string[];
+  files?: string[];
+  validation?: string[];
+  /** Repository keys the published schema passes through unchecked; checkRouting checks them. */
+  skills?: string[];
+  docs?: string[];
+}
+export interface PublishedRouting {
+  checkManifest(
+    raw: unknown,
+    root: string,
+  ): {
+    manifest: { categories: Record<string, RoutingCategory> } | null;
+    issues: { category: string | null; message: string }[];
+  };
+  routeTask(
+    manifest: { categories: Record<string, RoutingCategory> },
+    task: string,
+  ): { match: { id: string } | null; ambiguous: unknown[]; alternatives: unknown[] };
+}
+const HARNESS_ROUTING = "harness/node_modules/@comforge/cli/dist/routing.js";
+
+/**
+ * The routing matcher of the published `@comforge/cli` pinned in harness/ (decision 0002): the
+ * same code `comforge context` and the MCP server run on context/routing.json. Null when the
+ * harness is not installed.
+ */
+export async function publishedRouting(root = REPO): Promise<PublishedRouting | null> {
+  const file = path.join(root, HARNESS_ROUTING);
+  return existsSync(file) ? ((await import(file)) as PublishedRouting) : null;
+}
+export const HARNESS_MISSING =
+  "the published harness is not installed: run `bun run harness:install`";
 const read = (f: string) => readFileSync(path.join(REPO, f), "utf8");
 const PACKAGES = PACKAGE_IDS;
 
@@ -70,22 +107,28 @@ export function checkSkills(): string[] {
   return problems;
 }
 
-export function routing() {
-  return checkManifest(JSON.parse(read("context/routing.json")), REPO);
-}
-
-export function checkRouting(): string[] {
-  const { manifest, issues } = routing();
+/**
+ * context/routing.json through the published matcher (schema, triggers, files), then what only
+ * this repository knows: its skills and docs exist, every skill is reachable, and the
+ * evaluation set routes as expected.
+ */
+export async function checkRouting(): Promise<string[]> {
+  const published = await publishedRouting();
+  if (!published) return [HARNESS_MISSING];
+  const { manifest, issues } = published.checkManifest(
+    JSON.parse(read("context/routing.json")),
+    REPO,
+  );
   const problems = issues.map((i) => `${i.category ?? "(root)"}: ${i.message}`);
   if (!manifest) return problems;
   const skills = new Set(skillNames());
   const referenced = new Set<string>();
   for (const [id, c] of Object.entries(manifest.categories)) {
-    for (const s of (c.skills as string[] | undefined) ?? []) {
+    for (const s of c.skills ?? []) {
       referenced.add(s);
       if (!skills.has(s)) problems.push(`${id}: skill ${s} does not exist`);
     }
-    for (const d of (c.docs as string[] | undefined) ?? [])
+    for (const d of c.docs ?? [])
       if (!existsSync(path.join(REPO, d))) problems.push(`${id}: doc ${d} does not exist`);
     if (!(c.validation ?? []).length) problems.push(`${id}: no validation command`);
   }
@@ -95,7 +138,7 @@ export function checkRouting(): string[] {
     cases: { task: string; expect: string }[];
   };
   for (const c of evals.cases) {
-    const got = routeTask(manifest, c.task).match?.id ?? "general";
+    const got = published.routeTask(manifest, c.task).match?.id ?? "general";
     if (got !== c.expect) problems.push(`routing eval: "${c.task}" → ${got}, expected ${c.expect}`);
   }
   return problems;

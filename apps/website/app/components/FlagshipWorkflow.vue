@@ -6,7 +6,8 @@
  * user-initiated only and stops on manual control, when the scene leaves the viewport, when the
  * page is hidden and on unmount; it never replays by itself. The server HTML shows a complete,
  * readable state, and every stage stays reachable with the step controls without JavaScript-driven
- * motion (reduced motion settles immediately).
+ * motion (reduced motion settles immediately). Nothing loops: a stage lights its own route (agent,
+ * layer, destination) and stays there until the next state change.
  */
 import artifact from "../../.generated/data/artifact.json";
 import policy from "../../.generated/data/policy.json";
@@ -70,10 +71,22 @@ let observer: IntersectionObserver | null = null;
 
 const current = computed(() => (stage.value >= 0 ? STAGES[stage.value] : undefined));
 const isActive = (n: Node) => current.value?.active.includes(n) ?? false;
-const progress = computed(() => ((stage.value + 1) / STAGES.length) * 100);
-const status = computed(() =>
-  stage.value < 0 ? "Ready: five stages, from specification to verification." : `State ${stage.value + 1} of ${STAGES.length}: ${current.value?.title}`,
+/** The stage's own route through the scene: its agent into Comforge, its layer, its destination. */
+const IN_PATHS = ["M50 0V10H150V44", "M150 0V44", "M250 0V10H150V44"];
+const OUT_PATHS = ["M150 0V34H50V44", "M150 0V44", "M150 0V34H250V44"];
+const routeOf = (items: Item[], paths: string[]) => paths[items.findIndex((n) => isActive(n.id))] ?? "";
+const routeIn = computed(() => routeOf(AGENTS, IN_PATHS));
+const routeOut = computed(() => routeOf(DESTINATIONS, OUT_PATHS));
+const activeLayers = computed(() => MODULES.flatMap((n, i) => (isActive(n.id) ? [i] : [])));
+/** Playback state in one word, next to the stage: the control's label is never the only cue. */
+const mode = computed(() =>
+  playing.value ? "Playing" : stage.value < 0 ? "Ready" : stage.value >= STAGES.length - 1 ? "Complete" : "Paused",
 );
+const READY_STATUS = "Ready: five stages, from specification to verification.";
+const stageStatus = (i: number) => `State ${i + 1} of ${STAGES.length}: ${STAGES[i]?.title}`;
+const status = computed(() => (stage.value < 0 ? READY_STATUS : stageStatus(stage.value)));
+/** The longest status the line can show. It reserves the line's height, so a status that wraps never moves the controls. */
+const LONGEST_STATUS = [READY_STATUS, ...STAGES.map((_, i) => stageStatus(i))].reduce((a, b) => (b.length > a.length ? b : a));
 
 function clearTimer() {
   if (timer) clearTimeout(timer);
@@ -156,7 +169,7 @@ const retrieval = [
   <section
     ref="root"
     class="workflow"
-    :class="{ 'is-playing': playing, 'is-ready': stage < 0 }"
+    :class="{ 'is-ready': stage < 0 }"
     :data-stage="stage"
     :data-playing="playing"
     aria-labelledby="workflow-title"
@@ -174,10 +187,10 @@ const retrieval = [
         <UIcon :name="n.icon" class="node-icon" aria-hidden="true" />{{ n.label }}
       </li>
     </ol>
-    <div class="connector" aria-hidden="true">
-      <svg viewBox="0 0 300 30" preserveAspectRatio="none">
-        <path class="pipe" d="M50 0V12H250V0M150 12V30" />
-        <path class="signal" d="M50 0V12H150V30M250 0V12H150" />
+    <div class="connector in" aria-hidden="true">
+      <svg viewBox="0 0 300 44" preserveAspectRatio="none">
+        <path v-for="d in IN_PATHS" :key="d" class="pipe" :d="d" />
+        <path class="route" :class="{ on: routeIn }" :d="routeIn || IN_PATHS[1]" />
       </svg>
       <span class="connector-label">CLI · MCP · SDK</span>
     </div>
@@ -188,20 +201,24 @@ const retrieval = [
           <svg width="14" height="14" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l10 5.8v12.4L16 28 6 22.2V9.8z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" /></svg>
           COMFORGE
         </p>
-        <p class="hidden text-xs text-toned sm:block">one infrastructure layer</p>
+        <p class="text-xs text-toned">four layers, one infrastructure</p>
       </div>
-      <ol class="mt-3 grid grid-cols-2 gap-2" aria-label="Comforge capabilities">
-        <li v-for="n in MODULES" :key="n.id" class="node module" :class="{ active: isActive(n.id) }" :aria-current="isActive(n.id) ? 'true' : undefined">
-          <span class="flex items-center gap-1.5 font-medium"><UIcon :name="n.icon" class="node-icon" aria-hidden="true" />{{ n.label }}</span>
-          <span class="module-role">{{ n.role }}</span>
-        </li>
-      </ol>
+      <!-- The forge: one plate per layer, each joined to its row. The rows carry the names. -->
+      <div class="forge mt-2">
+        <ForgeStack class="forge-plates" :active="activeLayers" leaders stretch />
+        <ol class="layers" aria-label="Comforge capabilities">
+          <li v-for="n in MODULES" :key="n.id" class="layer" :class="{ active: isActive(n.id) }" :aria-current="isActive(n.id) ? 'true' : undefined">
+            <span class="layer-label"><UIcon :name="n.icon" class="node-icon" aria-hidden="true" />{{ n.label }}</span>
+            <span class="layer-role">{{ n.role }}</span>
+          </li>
+        </ol>
+      </div>
     </div>
 
-    <div class="connector" aria-hidden="true">
-      <svg viewBox="0 0 300 30" preserveAspectRatio="none">
-        <path class="pipe" d="M150 0V18M50 30V18H250V30" />
-        <path class="signal" d="M150 0V18H50V30M150 18H250V30M150 18V30" />
+    <div class="connector out" aria-hidden="true">
+      <svg viewBox="0 0 300 44" preserveAspectRatio="none">
+        <path v-for="d in OUT_PATHS" :key="d" class="pipe" :d="d" />
+        <path class="route" :class="{ on: routeOut }" :d="routeOut || OUT_PATHS[1]" />
       </svg>
       <span class="connector-label">governed writes · verified reads</span>
     </div>
@@ -211,10 +228,22 @@ const retrieval = [
       </li>
     </ol>
 
-    <div class="progress-track mt-4" aria-hidden="true"><div class="progress-bar" :style="{ width: `${progress}%` }" /></div>
+    <!-- One segment per stage, and the playback state in a fixed-width slot beside them; the
+         status line below says the stage in words. -->
+    <div class="mt-4 flex items-center gap-3">
+      <ol class="steps flex-1" aria-hidden="true">
+        <li v-for="(s, i) in STAGES" :key="s.title" class="step" :class="{ done: i <= stage }" />
+      </ol>
+      <p class="min-w-20 text-right font-mono text-xs uppercase tracking-[0.12em] text-toned" data-testid="workflow-mode">{{ mode }}</p>
+    </div>
 
-    <div class="mt-3" data-testid="workflow-status">
-      <p class="text-sm font-semibold text-highlighted" aria-live="polite">{{ status }}</p>
+    <div class="mt-2" data-testid="workflow-status">
+      <!-- The line shares one grid cell with an invisible copy of the longest status (drawn from
+           an attribute, so it is not text), so a status that wraps never moves the controls. -->
+      <div class="status-line text-sm font-semibold text-highlighted">
+        <span class="status-sizer" :data-text="LONGEST_STATUS" aria-hidden="true" />
+        <p aria-live="polite">{{ status }}</p>
+      </div>
       <!-- Every panel shares one grid cell: the area is as tall as the tallest panel at any width,
            so stages change without moving the controls, and no space is reserved by guesswork. -->
       <div class="panels mt-1 text-sm text-muted">
@@ -246,7 +275,8 @@ const retrieval = [
     </div>
 
     <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Workflow controls">
-      <UButton size="sm" :disabled="!mounted" :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" data-testid="workflow-play" @click="play">
+      <!-- A fixed width: the label changes (Run workflow, Pause, Resume, Run again) without moving the other controls. -->
+      <UButton size="sm" class="min-w-34 justify-center" :disabled="!mounted" :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" data-testid="workflow-play" @click="play">
         {{ playing ? "Pause" : stage >= STAGES.length - 1 ? "Run again" : stage >= 0 ? "Resume" : "Run workflow" }}
       </UButton>
       <UButton size="sm" color="neutral" variant="outline" :disabled="!mounted" icon="i-lucide-step-forward" data-testid="workflow-next" @click="next">Next step</UButton>
@@ -275,38 +305,59 @@ const retrieval = [
 .node-icon { width: 0.95rem; height: 0.95rem; flex: none; color: var(--ui-text-toned); transition: color var(--motion-base) var(--motion-ease-standard); }
 /* Active: a stronger border, weight and contrast, plus aria-current; never colour alone. */
 .node.active { border-color: var(--ui-primary); background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ui-primary); }
-.node.active .node-icon { color: var(--ui-primary); }
-.module { flex-direction: column; align-items: flex-start; gap: 0.15rem; padding: 0.6rem 0.7rem; text-align: left; }
-.module-role { font-size: 0.75rem; color: var(--ui-text-toned); }
-@media (max-width: 639px) { .module-role { display: none; } }
+.node.active .node-icon, .layer.active .node-icon { color: var(--ui-primary); }
 /* The core is the scene's centre: the one muted surface with a strong edge; agents and
    destinations sit on the canvas around it. Restrained linework, no glow. */
 .core {
   border: 2px solid var(--ui-primary);
   border-radius: 0.625rem;
-  padding: 0.9rem;
+  padding: 0.75rem 0.9rem 0.5rem;
   background: var(--ui-bg-muted);
 }
-.core .node:not(.active) { background: var(--ui-bg); }
-.connector { position: relative; height: 1.9rem; }
+/* Plates and rows share four equal tracks, so each plate's connector meets its own row. */
+.forge { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); }
+.forge-plates { display: block; width: 100%; height: 100%; }
+.layers { display: grid; grid-template-rows: repeat(4, minmax(3rem, 1fr)); }
+.layer {
+  display: flex; flex-direction: column; justify-content: center; gap: 0.1rem;
+  padding: 0.3rem 0 0.3rem 0.6rem; font-size: 0.8125rem; color: var(--ui-text-toned);
+  transition: color var(--motion-base) var(--motion-ease-standard);
+}
+@media (min-width: 640px) {
+  .layer { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .layer-role { text-align: right; }
+}
+.layer + .layer { border-top: 1px solid var(--ui-border); }
+.layer-label { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 500; color: var(--ui-text); white-space: nowrap; }
+.layer-role { font-size: 0.75rem; }
+/* Active: weight and contrast in the row, a filled plate and a heavier connector beside it. */
+.layer.active .layer-label { font-weight: 700; color: var(--ui-text-highlighted); }
+.layer.active .layer-role { color: var(--ui-text-highlighted); }
+.connector { position: relative; height: 2.75rem; }
 .connector svg { display: block; width: 100%; height: 100%; }
 .connector-label {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; transform: translate(-50%, -50%);
   padding: 0 0.45rem; font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.05em;
   color: var(--ui-text-toned); background: var(--ui-bg); white-space: nowrap;
 }
+.connector.in .connector-label { top: 62%; }
+.connector.out .connector-label { top: 38%; }
 .pipe { fill: none; stroke: var(--ui-text-muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-
-.signal { fill: none; stroke: var(--ui-primary); stroke-width: 2; stroke-dasharray: 10 150; opacity: 0; vector-effect: non-scaling-stroke; }
-/* The one exceptional loop: only while the user has it playing. */
-.is-playing .signal { opacity: 1; animation: workflow-flow 1.1s linear infinite; } /* motion-exception: a continuous flow cue while the user plays; a loop has no token */
-@keyframes workflow-flow { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .is-playing .signal { animation: none; opacity: 0; } }
-.progress-track { height: 3px; background: var(--ui-bg-accented); border-radius: 2px; overflow: hidden; }
-.progress-bar { height: 100%; background: var(--ui-primary); transition: width var(--motion-slow) var(--motion-ease-entrance); }
+/* The active stage's route: one agent in, one destination out. A state change, not a loop. */
+.route { fill: none; stroke: var(--ui-primary); stroke-width: 3; stroke-linejoin: round; opacity: 0; vector-effect: non-scaling-stroke; transition: opacity var(--motion-base) var(--motion-ease-standard); }
+.route.on { opacity: 1; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; }
+/* A pending segment is a hairline at the node-edge contrast; a reached one is a full bar: the
+   difference is thickness as well as colour. */
+.step { height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--ui-text-muted) 85%, var(--ui-bg)); transform: scaleY(0.34); transition: background-color var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard); }
+.step.done { background: var(--ui-primary); transform: none; }
 .panels { display: grid; grid-template-columns: minmax(0, 1fr); }
 .panel { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; transition: opacity var(--motion-base) var(--motion-ease-standard), visibility 0s linear var(--motion-base); } /* motion-exception: visibility switches instantly once the fade ends; a zero duration is not motion */
 .panel.shown { visibility: visible; opacity: 1; transition: opacity var(--motion-base) var(--motion-ease-standard); }
+.status-line { display: grid; grid-template-columns: minmax(0, 1fr); }
+.status-line > * { grid-area: 1 / 1; min-width: 0; }
+.status-sizer { visibility: hidden; }
+.status-sizer::before { content: attr(data-text); }
 .ready-list { display: grid; gap: 0.3rem; padding-top: 0.25rem; }
 .decision { display: inline-block; min-width: 4.5rem; border-radius: 0.25rem; padding: 0 0.35rem; font-family: var(--font-mono); font-size: 0.7rem; text-align: center; }
 .decision.allow { color: var(--ui-success); background: color-mix(in oklab, var(--ui-success) 12%, transparent); }

@@ -27,6 +27,35 @@ test("motion storyboard: every workflow state, then the reduced-motion settle", 
   await wf.screenshot({ path: `${DIR}/motion/workflow-reduced-motion-settled.png` });
 });
 
+test("playback states in both themes: ready, playing, paused, complete", async ({ page }) => {
+  mkdirSync(`${DIR}/motion`, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const wf = page.getByTestId("flagship-workflow");
+    const mode = page.getByTestId("workflow-mode");
+    const shot = async (name: string) => {
+      await page.mouse.move(0, 0); // no hover state in the capture
+      await page.waitForTimeout(600); // real time: let the 240 ms state transitions finish
+      await wf.screenshot({ path: `${DIR}/motion/workflow-${name}.${scheme}.png` });
+    };
+    await shot("ready");
+    await page.getByTestId("workflow-play").click();
+    await expect(mode).toHaveText("Playing");
+    await shot("playing");
+    await page.getByTestId("workflow-play").click();
+    await expect(mode).toHaveText("Paused");
+    await shot("paused");
+    await page.getByTestId("workflow-play").click();
+    await page.clock.runFor(4 * 2400);
+    await expect(mode).toHaveText("Complete");
+    await shot("complete");
+  }
+});
+
 test("interaction states: policy deny, artifact failure, benchmark metric change", async ({
   page,
 }) => {
