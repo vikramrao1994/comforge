@@ -28,6 +28,14 @@
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
           { "context": "Lint, types, repository validators, security", "integration_id": 15368 },
+          { "context": "Host policy with a real second OS user (Linux)", "integration_id": 15368 },
+          { "context": "Release rehearsal (credential-free, all five packages)", "integration_id": 15368 },
+          { "context": "Tests · ubuntu-latest · Node 22 + Bun", "integration_id": 15368 },
+          { "context": "Tests · ubuntu-latest · Node 24 + Bun", "integration_id": 15368 },
+          { "context": "Tests · ubuntu-latest · Node 26 + Bun", "integration_id": 15368 },
+          { "context": "Tests · macos-latest · Node 22 + Bun", "integration_id": 15368 },
+          { "context": "Tests · macos-latest · Node 24 + Bun", "integration_id": 15368 },
+          { "context": "Tests · macos-latest · Node 26 + Bun", "integration_id": 15368 },
           { "context": "CI gate", "integration_id": 15368 }
         ]
       }

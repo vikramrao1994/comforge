@@ -125,8 +125,8 @@ jobs:
     name: Tests · ${{ matrix.os }} · Node ${{ matrix.node }} + Bun
     needs: [impact, checks]
     # Still runs when the classifier failed: its outputs are then empty, which means `full`. Routed
-    # off, it reports the no-op under its required name, until the owner retires those names and
-    # sets CI_SKIP_ROUTED_JOBS (docs/contributing/ci.md#retiring-no-op-runners): then no runner starts.
+    # off, it is skipped as a job while CI_SKIP_ROUTED_JOBS is true (the live setting), and reports
+    # the no-op under its own name otherwise (docs/contributing/ci.md#required-checks).
     if: ${{ !cancelled() && needs.checks.result == 'success' && (vars.CI_SKIP_ROUTED_JOBS != 'true' || needs.impact.outputs.tests != 'none') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

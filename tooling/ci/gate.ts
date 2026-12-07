@@ -77,9 +77,9 @@ export function evaluate(needs: Needs, rawDecision: string | undefined): Verdict
 
   /**
    * The outcomes each job may report. A job the decision runs must succeed and report the work it
-   * was given. A routed-off job may report the no-op (`success`, executed `none`: its steps were
-   * skipped, today's mode) or be skipped as a job (`skipped`: once routed-off jobs no longer start a
-   * runner, docs/contributing/ci.md#retiring-no-op-runners). Nothing else is accepted.
+   * was given. A routed-off job may be skipped as a job (`skipped`: CI_SKIP_ROUTED_JOBS is set,
+   * the live mode) or report the no-op (`success`, executed `none`: its steps were skipped, the
+   * rollback mode; docs/contributing/ci.md#required-checks). Nothing else is accepted.
    */
   const routed = (run: boolean, executed: string): Outcome[] =>
     run
