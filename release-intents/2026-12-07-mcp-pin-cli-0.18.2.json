@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.18.2 (a version literal, so a bundled host such as a Cloudflare Worker can import it) and the optional @comforge/knowledge peer at 0.1.2 (IN lists chunked at 100 values), released in the same round.",
+  "breaking": null,
+  "covers": ["22ebb0716dfc2ca7330ae6a4e6103ce1a702eee8"]
+}

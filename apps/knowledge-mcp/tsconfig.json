@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": [
+      "ES2024",
+      "DOM"
+    ],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [
+      "bun",
+      "@cloudflare/workers-types"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "build.ts",
+    "scripts/**/*.ts",
+    "test/unit/**/*.ts",
+    "test/integration/**/*.ts",
+    "test/support/client.ts",
+    "test/support/fixture.ts",
+    "evaluation/**/*.ts",
+    "src/snapshot-module.d.ts",
+    "test/support/testWorker.ts"
+  ]
+}

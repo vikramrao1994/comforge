@@ -35,6 +35,7 @@ The rest depends on the categories of the changed paths. On a pull request:
 | Changed | Category | Tests (Linux and macOS, Node 22/24/26) | Second-user host policy | Release rehearsal | Website |
 |---|---|---|---|---|---|
 | `apps/website/**`, `wrangler.jsonc` | website | none | no | no | yes |
+| `apps/knowledge-mcp/**` | knowledge-host | none | no | no | no |
 | `packages/<id>/**`, `tests/<id>/**` | package | that package, every package that depends on it, and `tests/` | if `cli` is affected | yes | if a manifest or changelog changed |
 | `docs/**`, `README.md`, `llms.txt`, `LICENSE` | docs | `tests/` | no | no | if under `docs/` |
 | `examples/typescript/**` | examples | `tests/`, and the TypeScript examples job | no | no | no |
@@ -44,6 +45,12 @@ The rest depends on the categories of the changed paths. On a pull request:
 | `releases/**` | release | full | yes | yes | yes |
 | root manifests and lockfile, root `comforge.*.json`, `.github/**`, `harness/**`, `tooling/**`, `examples/**` outside `examples/typescript/`, `tests/**` outside a package suite, agent configuration, `apps/website/lib/sources.ts` | shared | full | yes | yes | yes |
 | anything else, or a path with unusual characters | unknown | full | yes | yes | yes |
+
+The knowledge host job (`knowledge-host`) runs for a `knowledge-host` change, for any change under
+`docs/` (the host's corpus) and for a broad change. It installs `apps/knowledge-mcp`'s own lockfile,
+builds the snapshot of the commit, bundles the Worker, runs a Wrangler dry run and the red-team
+suite in workerd on the runner, with local bindings only. It holds no credential and uploads
+nothing.
 
 The TypeScript examples job (`examples`) installs each example from the npm registry at the
 exact published versions it pins and runs it on Node and Bun (`bun run examples`). It runs for an
@@ -81,6 +88,7 @@ import in package source.
 | A docs change skips package suites | No package test reaches above its package, except into `examples/`, which is a shared path | `tests/ci/impact.test.ts` ("docs only skips package suites") |
 | An example change skips package suites, and a package change skips the examples job | No file under `packages/` or `tests/<id>/` reads `examples/typescript/`, and every example pins a published version, never a workspace path | `tests/ci/impact.test.ts` ("examples are isolated") |
 | A package change skips unrelated package suites | The dependency graph, as above | `tests/ci/impact.test.ts` ("dependency graph") |
+| A knowledge host change skips package and repository suites, and a package change skips the host | Nothing outside `apps/knowledge-mcp` reads it except the routing files; the host imports no workspace source and pins exact published versions from its own lockfile | `tests/ci/impact.test.ts` ("knowledge host only skips the library", "the knowledge host reads no workspace source") |
 
 If one of these stops being true, the test fails and names the file. Fix the dependency or move
 the path to a broader category; do not extend the allowance without a reason.
@@ -156,6 +164,22 @@ Changed paths, branch names and commit ids come from a pull request, so they are
 A newer push to a pull request cancels that pull request's older run. A run on `main` has its own
 concurrency group and is never cancelled or replaced, because the release workflow starts from
 the result of CI for exactly that commit.
+
+## Knowledge host deployment
+
+Nothing in this repository deploys the knowledge host either. Cloudflare Workers Builds is its one
+route: a separate Worker (`comforge-knowledge-mcp`) with root directory `apps/knowledge-mcp` and
+the deploy command `bun run deploy:guarded`. That command deploys only at the head of `main`, only
+forward from the active version's commit, and confirms the result by reading it back
+([the operator runbook](../../apps/knowledge-mcp/README.md#operator-runbook-owner-only)). The
+decision's `knowledgeHostDeployment.eligible` mirrors its build watch paths. It is information and
+grants nothing:
+
+```text
+apps/knowledge-mcp/*
+docs/*
+comforge.knowledge.json
+```
 
 ## Website deployment
 

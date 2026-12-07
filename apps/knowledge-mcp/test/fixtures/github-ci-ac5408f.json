@@ -1,0 +1,91 @@
+{
+  "_note": "Trimmed from the live GitHub REST API (2026-12-07) for the push to main at ac5408f, before this host existed: only the fields scripts/deploy.ts reads.",
+  "runs": {
+    "workflow_runs": [
+      {
+        "id": 47834989862,
+        "path": ".github/workflows/ci.yml",
+        "event": "push",
+        "head_branch": "main",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807",
+        "status": "completed",
+        "conclusion": "success",
+        "head_repository": {
+          "full_name": "vikramrao1994/comforge"
+        },
+        "repository": {
+          "full_name": "vikramrao1994/comforge"
+        }
+      }
+    ]
+  },
+  "jobs": {
+    "jobs": [
+      {
+        "name": "Impact routing",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Website · build, test, accessibility",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "TypeScript examples · published packages, Node and Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Lint, types, repository validators, security",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Release rehearsal (credential-free, all five packages)",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Host policy with a real second OS user (Linux)",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Tests · ubuntu-latest · Node 24 + Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Tests · macos-latest · Node 22 + Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Tests · macos-latest · Node 24 + Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Tests · ubuntu-latest · Node 26 + Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Tests · macos-latest · Node 26 + Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "Tests · ubuntu-latest · Node 22 + Bun",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      },
+      {
+        "name": "CI gate",
+        "conclusion": "success",
+        "head_sha": "ac5408fd77f1d3391cbf05f185a4532571ea1807"
+      }
+    ]
+  }
+}

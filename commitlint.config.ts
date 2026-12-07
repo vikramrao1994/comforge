@@ -20,6 +20,7 @@ const AREAS = [
   "docs",
   "examples",
   "harness",
+  "knowledge-host",
   "packages",
   "recipes",
   "reference",

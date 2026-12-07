@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Task → context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
+  "description": "Task \u2192 context routing for agents working in this repository. Guidance only: no command reads it to decide a permission. Route with `bun tooling/route.ts \"<task>\"` or the published harness's `comforge context --task`.",
   "categories": {
     "agent-workflow": {
       "label": "Agent hooks, the published harness as governor, and what enforces each rule",
@@ -353,6 +353,35 @@
       ],
       "validation": [
         "cd apps/website && bun run hosting:check"
+      ]
+    },
+    "knowledge-host": {
+      "label": "Remote knowledge MCP host (apps/knowledge-mcp)",
+      "triggers": [
+        "knowledge mcp host",
+        "remote knowledge",
+        "knowledge worker",
+        "knowledge-mcp",
+        "mcp.comforge.dev",
+        "knowledge snapshot",
+        "durable object"
+      ],
+      "files": [
+        "apps/knowledge-mcp/README.md",
+        "apps/knowledge-mcp/wrangler.jsonc",
+        "apps/knowledge-mcp/src/mcp.ts",
+        "apps/knowledge-mcp/src/snapshotStore.ts",
+        "apps/knowledge-mcp/scripts/snapshot.ts"
+      ],
+      "skills": [
+        "contributor-security-changes"
+      ],
+      "docs": [
+        "docs/decisions/0009-remote-knowledge-on-workers.md",
+        "docs/contributing/ci.md"
+      ],
+      "validation": [
+        "cd apps/knowledge-mcp && bun run typecheck && bun run test && bun run snapshot && bun run build && bun run hosting:check && bun run test:integration"
       ]
     },
     "docs-and-skills": {

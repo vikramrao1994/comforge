@@ -1,0 +1,2 @@
+{ "name": "knowledge-spike", "main": "worker.ts", "compatibility_date": "2026-12-01", "compatibility_flags": ["nodejs_compat"],
+  "rules": [{ "type": "Data", "globs": ["**/*.sqlite"], "fallthrough": true }] }

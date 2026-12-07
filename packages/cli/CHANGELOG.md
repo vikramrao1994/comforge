@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.2
+
+- The optional @comforge/knowledge peer is pinned at 0.1.2 (IN lists chunked at 100 values), released in the same round.
+- PACKAGE_VERSION is a literal set by the release tooling instead of a read of package.json when the module loads, so a bundled host without a package.json on disk (a Cloudflare Worker) can import the package.
+
 ## 0.18.1
 
 - cleanup accepts a pull request updated with its base ("Update branch") before the merge when every later commit is a clean merge of the base, named in accepted; a conflict resolution, added change or other commit is still refused stale.

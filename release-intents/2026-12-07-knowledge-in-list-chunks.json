@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/knowledge",
+  "bump": "patch",
+  "summary": "Reads bind at most 100 values per statement: lists of paths and section ids are read in chunks (MAX_IN_LIST), so search and retrieval work on SQLite builds with a lower variable limit, such as Cloudflare Durable Objects, with the same results.",
+  "breaking": null,
+  "covers": []
+}

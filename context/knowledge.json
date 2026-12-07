@@ -298,11 +298,18 @@
         "docs/contributing/release-transition.md",
         "docs/decisions/0002-published-harness.md",
         "docs/decisions/0003-single-publisher.md",
+        "docs/decisions/0009-remote-knowledge-on-workers.md",
         "docs/recipes/10-governed-npm-release.md",
         "skills/contributor-release/SKILL.md",
         "skills/contributor-dependency-migration/SKILL.md"
       ],
-      "sources": ["harness/package.json", "tooling/release/packages.ts", "comforge.config.json"],
+      "sources": [
+        "harness/package.json",
+        "tooling/release/packages.ts",
+        "comforge.config.json",
+        "apps/knowledge-mcp/wrangler.jsonc",
+        "apps/knowledge-mcp/README.md"
+      ],
       "routing": ["release", "dependency-migration", "testing-ci"]
     },
     "agents": {

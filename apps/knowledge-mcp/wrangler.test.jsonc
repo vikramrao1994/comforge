@@ -1,0 +1,30 @@
+// TEST ONLY: the integration tests' Worker (test/support/testWorker.ts), run locally in workerd by
+// `wrangler dev`. Local KV and Durable Objects only; no account, nothing uploaded.
+{
+  "name": "comforge-knowledge-mcp-test",
+  "main": "dist-test/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "SNAPSHOT", "class_name": "KnowledgeSnapshot" },
+      { "name": "LIMITER", "class_name": "PrincipalLimiter" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KnowledgeSnapshot", "PrincipalLimiter"] }],
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "test-oauth" },
+    { "binding": "KNOWLEDGE_CONTROL", "id": "test-control" }
+  ],
+  "vars": {
+    "ENVIRONMENT": "development",
+    "PUBLIC_ORIGIN": "http://localhost:8790",
+    "ALLOWED_GITHUB_USER_IDS": "1001,1002",
+    "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback",
+    "ALLOWED_ORIGINS": "",
+    "GITHUB_CLIENT_ID": "test-client",
+    "GITHUB_CLIENT_SECRET": "test-secret-not-a-credential",
+    "AUDIT_PEPPER": "test-pepper-0123456789abcdef0123456789abcdef"
+  }
+}

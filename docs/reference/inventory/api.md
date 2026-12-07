@@ -221,7 +221,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ledgerConformance` | function | The cases. |
 | `record` | function | — |
 
-## `@comforge/knowledge` 0.1.1
+## `@comforge/knowledge` 0.1.2
 
 ### `@comforge/knowledge`
 
@@ -582,7 +582,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/cli` 0.18.1
+## `@comforge/cli` 0.18.2
 
 ### `@comforge/cli`
 
@@ -605,7 +605,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `INITIATIVE_SCHEMA` | constant | Local state, outside every committed artifact: `<git common dir>/comforge/`. |
 | `INTENT_SCHEMA` | constant | Task intent: which kind of engineering task a request is, and where an agent should start. |
 | `LEGACY_FORMAT` | constant | R1: `comforge migrate` imports an earlier lifecycle's local state (`state.legacy` in the trusted configuration) into comforge initiative records. |
-| `PACKAGE_VERSION` | constant | — |
+| `PACKAGE_VERSION` | constant | This package's version. |
 | `PROVISION_RESULT_SCHEMA` | constant | R4: provisioning commands and what they report. |
 | `REVIEW_LIMITS` | constant | Bounds of a published advisory review; generous, fixed, and part of no digest. |
 | `SECTION_DEFAULTS` | constant | — |
@@ -734,7 +734,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `openCodeIdentities` | function | Declared server names in OpenCode's form. |
 | `resolveOpenCodeServer` | function | How an OpenCode MCP tool name (`<server>_<tool>`) is judged. |
 
-## `@comforge/mcp` 0.12.1
+## `@comforge/mcp` 0.12.2
 
 ### `@comforge/mcp`
 

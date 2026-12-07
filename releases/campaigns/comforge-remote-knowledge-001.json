@@ -1,0 +1,18 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-remote-knowledge-001",
+  "packages": [
+    { "package": "@comforge/knowledge", "version": "0.1.2" },
+    { "package": "@comforge/cli", "version": "0.18.2" },
+    { "package": "@comforge/mcp", "version": "0.12.2" }
+  ],
+  "hold": [
+    { "package": "@comforge/core", "version": "0.3.0" },
+    { "package": "@comforge/github", "version": "0.7.0" },
+    { "package": "@comforge/ledger", "version": "0.1.0" },
+    { "package": "@comforge/artifacts", "version": "0.2.1" },
+    { "package": "@comforge/validation", "version": "0.4.0" }
+  ],
+  "adopt": [["@comforge/cli", "@comforge/mcp"]],
+  "versionTogether": [["@comforge/knowledge", "@comforge/cli", "@comforge/mcp"]]
+}

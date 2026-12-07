@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "PACKAGE_VERSION is a literal set by the release tooling instead of a read of package.json when the module loads, so a bundled host without a package.json on disk (a Cloudflare Worker) can import the package.",
+  "breaking": null,
+  "covers": []
+}

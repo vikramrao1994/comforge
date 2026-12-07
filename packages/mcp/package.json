@@ -1,6 +1,6 @@
 {
   "name": "@comforge/mcp",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "private": true,
   "description": "comforge-mcp: the governed agent lifecycle of @comforge/cli as a Model Context Protocol server. Intent-oriented tools over the published lifecycle services, capability profiles, a repository allowlist, server-owned credentials, stdio and Streamable HTTP. Remote execution is off unless the host supplies isolation. Never merges, deploys, approves or closes.",
   "license": "Apache-2.0",
@@ -24,7 +24,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.18.1",
+    "@comforge/cli": "0.18.2",
     "@comforge/core": "0.3.0",
     "@comforge/github": "0.7.0",
     "@comforge/ledger": "0.1.0",
@@ -33,7 +33,7 @@
   },
   "peerDependencies": {
     "@comforge/artifacts": "0.2.1",
-    "@comforge/knowledge": "0.1.1"
+    "@comforge/knowledge": "0.1.2"
   },
   "peerDependenciesMeta": {
     "@comforge/artifacts": {

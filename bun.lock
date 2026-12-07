@@ -40,7 +40,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.18.1",
+      "version": "0.18.2",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
@@ -53,7 +53,7 @@
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/knowledge": "0.1.1",
+        "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.4.0",
       },
       "optionalPeers": [
@@ -79,7 +79,7 @@
     },
     "packages/knowledge": {
       "name": "@comforge/knowledge",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "zod": "^4.6.6",
       },
@@ -90,12 +90,12 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.12.1",
+      "version": "0.12.2",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.18.1",
+        "@comforge/cli": "0.18.2",
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
         "@comforge/ledger": "0.1.0",
@@ -104,7 +104,7 @@
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/knowledge": "0.1.1",
+        "@comforge/knowledge": "0.1.2",
       },
       "optionalPeers": [
         "@comforge/artifacts",

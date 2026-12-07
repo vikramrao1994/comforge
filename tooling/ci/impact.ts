@@ -27,6 +27,7 @@ export const SCHEMA = "comforge-ci-impact/v1";
 
 export type Category =
   | "website"
+  | "knowledge-host"
   | "package"
   | "package-tests"
   | "docs"
@@ -78,11 +79,19 @@ export interface Decision {
     readonly workerUser: JobDecision;
     readonly rehearsal: JobDecision;
     readonly website: JobDecision;
+    /**
+     * The private knowledge MCP host (apps/knowledge-mcp, job `knowledge-host`): its own lockfile
+     * pins published packages, so only its own files, its corpus (`docs/`) or a broad change can
+     * change its result.
+     */
+    readonly knowledgeHost: JobDecision;
     /** The TypeScript examples, installed from npm and run (job `examples`). */
     readonly examples: JobDecision;
   };
   /** Eligibility only. Nothing in this repository deploys; Cloudflare's Git integration does. */
   readonly deployment: { readonly eligible: boolean; readonly reason: string };
+  /** The same for the knowledge host's Worker (apps/knowledge-mcp/README.md, "Deployment"). */
+  readonly knowledgeHostDeployment: { readonly eligible: boolean; readonly reason: string };
 }
 
 export type Graph = Readonly<Record<PackageId, readonly PackageId[]>>;
@@ -169,6 +178,7 @@ export function categorize(file: string): { category: Category; package?: Packag
     return { category: "shared" };
   }
   if (file.startsWith("apps/website/") || file === "wrangler.jsonc") return { category: "website" };
+  if (file.startsWith("apps/knowledge-mcp/")) return { category: "knowledge-host" };
   if (file.startsWith("apps/")) return { category: "unknown" };
   if (file.startsWith("docs/") || DOCS_FILES.has(file)) return { category: "docs" };
   if (KNOWLEDGE_FILES.has(file) || KNOWLEDGE_DIRS.some((d) => file.startsWith(d)))
@@ -308,7 +318,8 @@ export function decide(input: Input): Decision {
       mode: "none",
       packages: [],
       repository: false,
-      reason: "website only: no package or repository suite reads apps/website",
+      reason:
+        "website or knowledge host only: no package or repository suite reads apps/website or apps/knowledge-mcp",
     };
 
   const packagesTouched = tests.mode === "full" || affected.length > 0 || has("release-intent");
@@ -353,6 +364,27 @@ export function decide(input: Input): Decision {
           reason: "no path the website is generated from changed (apps/website/lib/sources.ts)",
         };
 
+  // The knowledge host installs the exact published packages it pins; it reads the repository only
+  // as its corpus: the committed docs/ (the bundle policy's prefixes) and comforge.knowledge.json
+  // (a root comforge.*.json, which is shared and so broad).
+  const corpusInputs = files.filter((f) => f.startsWith("docs/"));
+  const knowledgeHost: JobDecision = broad
+    ? { run: true, reason: broad }
+    : has("knowledge-host")
+      ? {
+          run: true,
+          reason: `${categories["knowledge-host"]} knowledge host path(s), e.g. ${examples["knowledge-host"]?.[0]}`,
+        }
+      : corpusInputs.length > 0
+        ? {
+            run: true,
+            reason: `${corpusInputs.length} path(s) of the remote knowledge corpus, e.g. ${corpusInputs[0]}`,
+          }
+        : {
+            run: false,
+            reason: "no knowledge host file and no corpus document (docs/) changed",
+          };
+
   // The examples install the exact published versions they pin, never the workspace: only a
   // change to an example (or a broad change: tooling, releases, a schedule) can change their run.
   const examplesJob: JobDecision = broad
@@ -382,6 +414,12 @@ export function decide(input: Input): Decision {
               : "only a push to main can be a production deployment",
           };
 
+  const knowledgeHostDeployment = !onMain
+    ? { eligible: false, reason: "only a push to main can be a production deployment" }
+    : knowledgeHost.run
+      ? { eligible: true, reason: `main changed: ${knowledgeHost.reason}` }
+      : { eligible: false, reason: "main changed no knowledge host file and no corpus document" };
+
   return {
     schema: SCHEMA,
     event: input.event,
@@ -393,8 +431,9 @@ export function decide(input: Input): Decision {
     examples,
     packages: { changed, affected },
     tests,
-    jobs: { packageSuites, workerUser, rehearsal, website, examples: examplesJob },
+    jobs: { packageSuites, workerUser, rehearsal, website, knowledgeHost, examples: examplesJob },
     deployment,
+    knowledgeHostDeployment,
   };
 }
 
@@ -519,6 +558,7 @@ export function outputs(d: Decision): Record<string, string> {
     "worker-user": String(d.jobs.workerUser.run),
     rehearsal: String(d.jobs.rehearsal.run),
     website: String(d.jobs.website.run),
+    "knowledge-host": String(d.jobs.knowledgeHost.run),
     examples: String(d.jobs.examples.run),
     decision: JSON.stringify(d),
   };
@@ -567,6 +607,11 @@ export function summary(d: Decision): string {
       d.jobs.website.reason,
     ),
     row(
+      "Knowledge MCP host (snapshot, Worker build, workerd tests)",
+      d.jobs.knowledgeHost.run ? "yes" : "skipped",
+      d.jobs.knowledgeHost.reason,
+    ),
+    row(
       "TypeScript examples (npm install, typecheck, run on Node and Bun)",
       d.jobs.examples.run ? "yes" : "skipped",
       d.jobs.examples.reason,
@@ -575,6 +620,11 @@ export function summary(d: Decision): string {
       "Site deployment (eligibility only)",
       d.deployment.eligible ? "eligible" : "not eligible",
       d.deployment.reason,
+    ),
+    row(
+      "Knowledge host deployment (eligibility only)",
+      d.knowledgeHostDeployment.eligible ? "eligible" : "not eligible",
+      d.knowledgeHostDeployment.reason,
     ),
     "",
     "| Category | Paths | Examples |",
