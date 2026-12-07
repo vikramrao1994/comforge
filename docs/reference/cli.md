@@ -53,7 +53,7 @@ work happens in the initiative's checkout.
 | `complete --status ISSUE` | every completion record on the issue and the current one per ticket: verified, by the repository's owner, a member or a collaborator, naming the pull request's current head. Fails closed: when the scan was cut short, or a ticket's newest trusted candidate names a head that could not be read, that ticket has no current record, `selection` is `incomplete`, `unresolved` says why, and it exits 4. Only trusted, verified records cause a head lookup, one per pull request | nothing |
 | `deliver <ID> --title TEXT --result FILE [--no-pr] [--draft] [--closes N] [--grant FILE] [--execute]` | `publish`, then `complete`, then reads both back; `--no-pr` for a result that needs no pull request; every attempt is recorded | as both |
 | `recover <ID> [--abandon] [--grant FILE] [--execute]` | settles this initiative's unresolved writes from GitHub; `--abandon` gives up a write a complete search did not find | write ledger |
-| `cleanup <PR\|ID> [--allow-missing-completion] [--grant FILE] [--execute]` | after the merge reached the base: removes the checkout, runs `cleanup` steps, resumably; refuses while a write is unresolved or a completion is missing (unless `--allow-missing-completion`) | checkout, state, branch if configured |
+| `cleanup <PR\|ID> [--allow-missing-completion] [--grant FILE] [--execute]` | after the merge reached the base: removes the checkout, runs `cleanup` steps, resumably; refuses while a write is unresolved or a completion is missing (unless `--allow-missing-completion`). A pull request brought up to date with its base ("Update branch") before the merge is accepted only when every commit after the published head is a clean merge of the base, named in `accepted` | checkout, state, branch if configured | checkout, state, branch if configured |
 | `migrate [--rollback] [--wait SECONDS] [--execute]` | imports an earlier lifecycle's state (`state.legacy`); waits up to `--wait` seconds (default 30) for its writers to stop; `--rollback` undoes an import nothing changed since | local state |
 
 `--grant FILE` is an owner-signed grant, required in `owner-grant` mode for every write (see
@@ -351,7 +351,7 @@ repeated:
 
 - assigning the configured login to the pull request just published (`pulls:assign`, `gh pr edit --add-assignee`);
 - marking that pull request ready for review (`pulls:ready`, `gh pr ready`; GitHub's REST API cannot leave draft);
-- deleting the initiative's merged branch during cleanup under a lease on the published commit (`branches:delete`, `git push`).
+- deleting the initiative's merged branch during cleanup under a lease on the merged head: the published commit, or its accepted base-update merges (`branches:delete`, `git push`).
 
 **Credentials.** `security.credentials` names where a token comes from: an environment variable,
 or the `gh` login (`{"source": "gh"}`). The token is read per process, held in memory and never
@@ -387,6 +387,18 @@ left out: they come from the initiative. `cleanup` first proves the merge reache
 refuses while a write of the initiative is unresolved, and removes only an isolated clone with
 nothing unpublished. Its steps are journalled, so a rerun resumes where an interrupted cleanup
 stopped.
+
+The merged pull request's head must be the published commit, with one exception: commits added
+by bringing the pull request up to date with its base branch (GitHub's "Update branch") before the
+merge. Walking first parents from the merged head down to the published commit, each commit must
+be a merge of exactly two parents whose first parent descends from the published commit, whose
+second parent was on the base branch before this pull request merged (the first parent of its
+merge commit), and whose tree is exactly the clean merge of those parents. A merge that resolved
+a conflict or added a change, any other commit after the published head, and a merged head with no
+merge commit on the base are refused `stale`. The result names what was accepted: `accepted`
+holds `published`, `merged` and each base update (`commit`, and the base commit it merged), oldest
+first; without base updates there is no `accepted`. The remote branch is then deleted under a
+lease on the merged head.
 
 **Reopening.** `start <ID> --reopen` turns a cleaned-up initiative into its next attempt. The
 finished attempt is archived verbatim in `attempts`, and `grantUses` are kept, so a grant's

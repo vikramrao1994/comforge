@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createFileLedger } from "@comforge/ledger/file";
@@ -18,20 +19,79 @@ const SECURITY = {
   capabilities: ["pulls:create", "pulls:update", "issues:comment", "branches:delete"],
 };
 
-/** Started, published and merged (by fast-forward unless `onBase` is false). */
-async function merged(w: World, onBase = true) {
+/** Started and published, not merged. */
+async function published(w: World) {
   const issue = w.specIssue(TICKET);
   const { checkout } = (await w.cli(["start", TICKET, "--issue", String(issue)])).json;
   w.commitFile(checkout, "a.txt", "a\n", `feat: a\n\nTicket: ${TICKET}`);
   await w.cli(["verify", TICKET]);
   const pr = (await w.cli(["publish", TICKET, "--title", "A", "--execute"])).json.pullRequest
     .number as number;
-  const head = w.sh(checkout, "git", "rev-parse", "HEAD");
+  return { checkout, pr, head: w.sh(checkout, "git", "rev-parse", "HEAD") };
+}
+
+/** GitHub merges `pr` with `head` as its head (by fast-forward unless `onBase` is false). */
+function markMerged(w: World, pr: number, head: string, onBase = true) {
   const pull = w.gh.pulls.get(pr);
-  if (pull)
+  if (pull) {
     Object.assign(pull, { state: "closed", merged: true, merged_at: "2026-01-02T00:00:00Z" });
+    pull.head.sha = head;
+  }
   if (onBase) w.sh(w.remote, "git", "update-ref", "refs/heads/main", head);
-  return { checkout, pr, head };
+}
+
+/** Started, published and merged (by fast-forward unless `onBase` is false). */
+async function merged(w: World, onBase = true) {
+  const p = await published(w);
+  markMerged(w, p.pr, p.head, onBase);
+  return p;
+}
+
+const BRANCH = "agent/demo-001";
+
+/** A clone of the remote on the initiative branch: where GitHub's "Update branch" acts. */
+function github(w: World): string {
+  const dir = path.join(w.root, "github");
+  if (!existsSync(dir)) w.sh(w.root, "git", "clone", "--quiet", w.remote, dir);
+  w.sh(dir, "git", "fetch", "--quiet", "origin");
+  w.sh(dir, "git", "switch", "--quiet", "-C", BRANCH, `origin/${BRANCH}`);
+  return dir;
+}
+
+/** GitHub's "Create a merge commit": the pull request merged at `head` with a merge commit. */
+function mergeCommitted(w: World, pr: number, head: string): string {
+  markMerged(w, pr, head, false);
+  const dir = github(w);
+  w.sh(dir, "git", "switch", "--quiet", "-C", "main", "origin/main");
+  w.sh(dir, "git", "merge", "--quiet", "--no-ff", "--no-edit", head);
+  w.sh(dir, "git", "push", "--quiet", "origin", "main");
+  const sha = w.sh(dir, "git", "rev-parse", "HEAD");
+  Object.assign(w.gh.pulls.get(pr) ?? {}, { merge_commit_sha: sha });
+  return sha;
+}
+
+/** A commit lands on the base branch. */
+function advanceBase(w: World, file: string, content = `${file}\n`): string {
+  const dir = github(w);
+  w.sh(dir, "git", "switch", "--quiet", "-C", "main", "origin/main");
+  const sha = w.commitFile(dir, file, content, `chore: ${file} on main`);
+  w.sh(dir, "git", "push", "--quiet", "origin", "main");
+  return sha;
+}
+
+/**
+ * "Update branch": merges `from` (the base by default) into the pull request's branch and pushes
+ * the merge. `amend` changes the merge's content (or resolves its conflict) before the commit.
+ */
+function updateBranch(w: World, options: { from?: string; amend?: (dir: string) => void } = {}) {
+  const dir = github(w);
+  const from = options.from ?? "origin/main";
+  spawnSync("git", ["merge", "--quiet", "--no-ff", "--no-commit", from], { cwd: dir, env: w.env });
+  options.amend?.(dir);
+  w.sh(dir, "git", "add", "-A");
+  w.sh(dir, "git", "commit", "--quiet", "--no-edit", "-m", `Merge ${from} into ${BRANCH}`);
+  w.sh(dir, "git", "push", "--quiet", "origin", `HEAD:${BRANCH}`);
+  return w.sh(dir, "git", "rev-parse", "HEAD");
 }
 
 const remoteBranch = (w: World) =>
@@ -185,5 +245,117 @@ describe("R8: configured steps, journalled and resumable", () => {
     world = createWorld({ config: baseConfig({ cleanup: { deleteRemoteBranch: true } }) });
     await merged(world);
     expect((await cleanup(world)).json.error).toBe("config-invalid");
+  });
+});
+
+describe("R8: a pull request brought up to date with its base before the merge", () => {
+  const refused = async (w: World, checkout: string, message: string) => {
+    const r = await cleanup(w, "--execute");
+    expect([r.code, r.json.error]).toEqual([1, "stale"]);
+    expect(r.json.message).toContain(message);
+    expect(existsSync(checkout)).toBe(true);
+    return r;
+  };
+
+  test("an Update-branch merge, then the merge: cleaned up, and the base update is named", async () => {
+    world = createWorld({
+      config: baseConfig({
+        security: SECURITY,
+        cleanup: { deleteRemoteBranch: true, deleteLocalBranch: true },
+      }),
+    });
+    const { checkout, pr, head } = await published(world);
+    const base = advanceBase(world, "b.txt");
+    const update = updateBranch(world);
+    mergeCommitted(world, pr, update);
+    world.sh(world.primary, "git", "fetch", "--quiet", "origin", `${BRANCH}:${BRANCH}`);
+    const accepted = { published: head, merged: update, baseUpdates: [{ commit: update, base }] };
+    const plan = await cleanup(world);
+    expect(plan.json.accepted).toEqual(accepted);
+    expect(plan.json.actions).toContain(`delete origin/${BRANCH} at ${update}`);
+    const r = await cleanup(world, "--execute");
+    expect(r.code).toBe(0);
+    expect(r.json.accepted).toEqual(accepted);
+    expect(existsSync(checkout)).toBe(false);
+    expect(remoteBranch(world)).toBe("");
+    expect(world.sh(world.primary, "git", "branch", "--list", BRANCH)).toBe("");
+  });
+
+  test("two successive base updates are both accepted, oldest first", async () => {
+    world = createWorld();
+    const { checkout, pr } = await published(world);
+    const first = advanceBase(world, "b.txt");
+    const one = updateBranch(world);
+    const second = advanceBase(world, "c.txt");
+    const two = updateBranch(world);
+    mergeCommitted(world, pr, two);
+    const r = await cleanup(world, "--execute");
+    expect(r.code).toBe(0);
+    expect(r.json.accepted.baseUpdates).toEqual([
+      { commit: one, base: first },
+      { commit: two, base: second },
+    ]);
+    expect(existsSync(checkout)).toBe(false);
+  });
+
+  test("a base-update merge that adds a change is refused", async () => {
+    world = createWorld();
+    const { checkout, pr } = await published(world);
+    advanceBase(world, "b.txt");
+    const update = updateBranch(world, {
+      amend: (dir) => writeFileSync(path.join(dir, "extra.txt"), "never published\n"),
+    });
+    mergeCommitted(world, pr, update);
+    await refused(world, checkout, "is not the clean merge of its parents");
+  });
+
+  test("a base-update merge that resolves a conflict is refused", async () => {
+    world = createWorld();
+    const { checkout, pr } = await published(world);
+    advanceBase(world, "a.txt", "the base's a\n");
+    const update = updateBranch(world, {
+      amend: (dir) => writeFileSync(path.join(dir, "a.txt"), "resolved\n"),
+    });
+    mergeCommitted(world, pr, update);
+    await refused(world, checkout, "resolves a merge conflict");
+  });
+
+  test("a merge of a branch that is not the base is refused", async () => {
+    world = createWorld();
+    const { checkout, pr } = await published(world);
+    const dir = github(world);
+    world.sh(dir, "git", "switch", "--quiet", "-C", "side", "origin/main");
+    world.commitFile(dir, "side.txt", "side\n", "side");
+    world.sh(dir, "git", "push", "--quiet", "origin", "side");
+    const update = updateBranch(world, { from: "origin/side" });
+    mergeCommitted(world, pr, update);
+    await refused(world, checkout, "not on main");
+  });
+
+  test("a non-merge commit after the published head is refused", async () => {
+    world = createWorld();
+    const { checkout, pr } = await published(world);
+    const dir = github(world);
+    const late = world.commitFile(dir, "late.txt", "late\n", "late");
+    world.sh(dir, "git", "push", "--quiet", "origin", `HEAD:${BRANCH}`);
+    mergeCommitted(world, pr, late);
+    await refused(world, checkout, "is not a merge of the base branch");
+  });
+
+  test("an updated head without a merge commit on the base is refused", async () => {
+    world = createWorld();
+    const { checkout, pr } = await published(world);
+    advanceBase(world, "b.txt");
+    const update = updateBranch(world);
+    markMerged(world, pr, update);
+    await refused(world, checkout, "no merge commit");
+  });
+
+  test("the exact published head is unchanged: nothing is named as accepted", async () => {
+    world = createWorld();
+    await merged(world);
+    const r = await cleanup(world, "--execute");
+    expect(r.code).toBe(0);
+    expect(r.json.accepted).toBeUndefined();
   });
 });
