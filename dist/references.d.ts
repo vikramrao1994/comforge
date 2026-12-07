@@ -1,6 +1,12 @@
 import { type ArtifactManifest } from "./manifest.ts";
-/** The identity of one publication: the same files to the same place replay, never duplicate. */
-export declare function operationId(repository: string, target: string, manifestIds: readonly string[]): string;
+/**
+ * The identity of one publication: the same files to the same place replay, never duplicate.
+ * `migrated` lists the ids the publication republishes in new storage (a manifest whose
+ * `supersedes` is its own id); it is part of the key only when
+ * non-empty, so every publication without a migration keeps the key it always had, and a
+ * migration is a new publication instead of a replay of the original.
+ */
+export declare function operationId(repository: string, target: string, manifestIds: readonly string[], migrated?: readonly string[]): string;
 export interface ComposeInput {
     manifests: readonly ArtifactManifest[];
     operation: string;

@@ -92,9 +92,12 @@ export function createExchange(options) {
                 deletable: p !== "github-attachment",
             };
         });
+        const ids = files.map((f) => f.id);
+        // Republishing the same bytes (in other storage) names its own id in `supersedes`.
+        const migrated = input.supersedes && ids.includes(input.supersedes) ? [input.supersedes] : [];
         return {
             files,
-            op: operationId(options.repository, targetKey(input.target), files.map((f) => f.id)),
+            op: operationId(options.repository, targetKey(input.target), ids, migrated),
         };
     }
     /**
@@ -108,8 +111,13 @@ export function createExchange(options) {
             return `written by ${c.author}, not a trusted publisher`;
         if (c.updatedAt && c.updatedAt !== c.createdAt)
             return "the comment was edited after it was published";
-        const op = operationId(options.repository, targetKey(target), p.manifests.map((m) => m.id));
-        if (p.manifests.length === 0 || p.operation !== op)
+        const ids = p.manifests.map((m) => m.id);
+        const migrated = p.manifests.filter((m) => m.supersedes === m.id).map((m) => m.id);
+        const op = operationId(options.repository, targetKey(target), ids, migrated);
+        // A migration published before migrations had their own key carries the plain key.
+        const legacy = migrated.length > 0 &&
+            p.operation === operationId(options.repository, targetKey(target), ids);
+        if (p.manifests.length === 0 || (p.operation !== op && !legacy))
             return "not a complete Comforge publication";
         return null;
     }
@@ -276,6 +284,8 @@ export function createExchange(options) {
             });
         return { action: "created", operation: op, commentId: readBack.id, manifests: parsed };
     }
+    /** Copies that a later migration of the same id replaced (per listing; never selected). */
+    const replacedCopies = new WeakSet();
     async function list(target) {
         const [description, comments] = await Promise.all([
             options.thread.description(target),
@@ -284,6 +294,8 @@ export function createExchange(options) {
         const artifacts = [];
         const unmanaged = [];
         const revoked = new Set();
+        /** Each listed copy's publication (operation marker): what concurrent duplicates share. */
+        const publication = new Map();
         let invalid = 0;
         for (const u of discoverUnmanaged(description.body))
             unmanaged.push({ ...u, source: "description", author: description.author });
@@ -306,7 +318,7 @@ export function createExchange(options) {
                             : m.publisher.toLowerCase() !== c.author.toLowerCase()
                                 ? `claims publisher ${m.publisher}, but ${c.author} wrote the comment`
                                 : null);
-                artifacts.push({
+                const listed = {
                     manifest: { ...m, association: { ...m.association, commentId: c.id } },
                     commentId: c.id,
                     author: c.author,
@@ -315,34 +327,58 @@ export function createExchange(options) {
                     expired: isExpired(m, clock()),
                     superseded: false,
                     revoked: false,
-                });
+                };
+                artifacts.push(listed);
+                publication.set(listed, p.operation ?? `comment:${c.id}`);
             }
             for (const u of discoverUnmanaged(c.body))
                 unmanaged.push({ ...u, source: c.id, author: c.author });
         }
         // Concurrent publishers can each post the same publication (GitHub has no atomic
-        // create-if-absent for comments): the earliest trusted copy of an id is the one listed.
+        // create-if-absent for comments): the earliest trusted copy of an id in one publication is
+        // the one listed. The same id in another publication (a migration) is a separate copy, kept.
         const seen = new Set();
         const deduped = artifacts.filter((a) => {
-            const key = `${a.manifest.id}:${a.trusted}`;
-            if (seen.has(key) || (!a.trusted && seen.has(`${a.manifest.id}:true`)))
+            const copy = `${a.manifest.id}:${publication.get(a)}`;
+            const key = `${copy}:${a.trusted}`;
+            if (seen.has(key) || (!a.trusted && seen.has(`${copy}:true`)))
                 return false;
             seen.add(key);
             return true;
         });
         artifacts.splice(0, artifacts.length, ...deduped);
+        // Revisions: a trusted manifest naming another id supersedes that id.
         const supersededIds = new Set(artifacts
-            .filter((a) => a.trusted && a.manifest.supersedes)
+            .filter((a) => a.trusted && a.manifest.supersedes && a.manifest.supersedes !== a.manifest.id)
             .map((a) => a.manifest.supersedes));
+        // Migrations: a trusted manifest naming its own id supersedes the earlier copies of that id
+        // by the same publisher; never itself, another publisher's copy or an untrusted one.
+        artifacts.forEach((a, i) => {
+            if (!a.trusted || a.manifest.supersedes !== a.manifest.id)
+                return;
+            for (const earlier of artifacts.slice(0, i))
+                if (earlier.trusted &&
+                    earlier.manifest.id === a.manifest.id &&
+                    earlier.manifest.publisher.toLowerCase() === a.manifest.publisher.toLowerCase())
+                    replacedCopies.add(earlier);
+        });
         for (const a of artifacts) {
-            a.superseded = supersededIds.has(a.manifest.id);
+            a.superseded = supersededIds.has(a.manifest.id) || replacedCopies.has(a);
             a.revoked = revoked.has(a.manifest.id);
         }
         return { target, artifacts, unmanaged, invalidMarkers: invalid };
     }
+    /**
+     * The one copy of an id that reads use. With a migration among the trusted copies, the latest
+     * copy no migration replaced; otherwise the earliest trusted copy (as before migrations). An
+     * untrusted copy is chosen only when no trusted copy exists, and readers refuse it.
+     */
     function pick(listing, id) {
         const all = listing.artifacts.filter((a) => a.manifest.id === id);
-        const found = all.find((a) => a.trusted) ?? all[0];
+        const trustedCopies = all.filter((a) => a.trusted);
+        const active = trustedCopies.filter((a) => !replacedCopies.has(a));
+        const migrated = trustedCopies.some((a) => a.manifest.supersedes === a.manifest.id);
+        const found = (migrated ? active.at(-1) : trustedCopies[0]) ?? trustedCopies[0] ?? all[0];
         if (!found)
             throw new ArtifactError("not-found", `${id} is not on ${targetKey(listing.target)}`);
         return found;

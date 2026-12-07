@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Republishing identical bytes in other storage (supersedes naming its own id) creates a new publication, and get, verify, pull and revoke select that active copy instead of the earlier, replaced one; exact concurrent duplicates still collapse, and selection without a migration is unchanged.
+
 ## 0.2.0
 
 - Publication comments link every stored file by name (attachment URL, issue artifact page, release asset browser URL) and preview raster release-asset images inline; providers gain an optional link(); names are escaped in link text.
