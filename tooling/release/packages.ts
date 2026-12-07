@@ -189,6 +189,7 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     pinDir: "releases/baseline/cli",
     // Exact published versions of all three: the executable is built and tested against them.
     dependsOn: ["@comforge/core", "@comforge/github", "@comforge/ledger"],
+    versionConstant: { file: "src/commands/agent.ts", name: "PACKAGE_VERSION" },
     tests: ["packages/cli/test", "tests/cli"],
     // Pinned from npm by downstream consumers, which adopt it together with @comforge/mcp.
     consumedDownstream: true,
