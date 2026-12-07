@@ -54,9 +54,23 @@ export function parseControl(value: unknown): ControlState | null {
 export async function readControl(
   env: Pick<Env, "KNOWLEDGE_CONTROL">,
 ): Promise<ControlState | null> {
-  const raw = await env.KNOWLEDGE_CONTROL.get(CONTROL_KEY, { type: "json", cacheTtl: 60 });
+  const raw = await env.KNOWLEDGE_CONTROL.get(CONTROL_KEY, {
+    type: "json",
+    cacheTtl: KV_CACHE_TTL_S,
+  });
   return parseControl(raw);
 }
+
+/**
+ * Consistency (docs/decisions/0009-remote-knowledge-on-workers.md, "Revocation semantics"): KV
+ * is eventually consistent. Cloudflare documents that a write "may take up to 60 seconds or
+ * more" to be visible in other locations, and does not guarantee it. This host adds at most
+ * `KV_CACHE_TTL_S` (the platform minimum) at the edge and `CONTROL_TTL_MS` in the Durable
+ * Object. A revocation takes effect eventually; nothing here promises a time the platform does
+ * not.
+ */
+export const KV_CACHE_TTL_S = 30;
+export const CONTROL_TTL_MS = 30_000;
 
 export function revokes(state: ControlState, manifest: Manifest): boolean {
   return (
@@ -64,4 +78,42 @@ export function revokes(state: ControlState, manifest: Manifest): boolean {
     state.revokedRevisions.includes(manifest.revision) ||
     manifest.corpusPolicy.version < state.minimumPolicyVersion
   );
+}
+
+/**
+ * The control state as one Durable Object sees it. Only a valid state is kept, for `ttlMs`;
+ * then it is read again, and if that read fails or is invalid nothing is served: an expired
+ * state is never reused to keep serving (no stale-if-error), and a refusal is never cached.
+ */
+export class ControlCache {
+  #held: { state: ControlState; at: number } | null = null;
+  readonly #read: () => Promise<ControlState | null>;
+  readonly #now: () => number;
+  readonly #ttlMs: number;
+
+  constructor(
+    read: () => Promise<ControlState | null>,
+    now: () => number = Date.now,
+    ttlMs: number = CONTROL_TTL_MS,
+  ) {
+    this.#read = read;
+    this.#now = now;
+    this.#ttlMs = ttlMs;
+  }
+
+  /** The refusal for `manifest`, or null when it may be served now. */
+  async check(manifest: Manifest): Promise<"control-unavailable" | "revoked" | null> {
+    const now = this.#now();
+    let state = this.#held && now - this.#held.at < this.#ttlMs ? this.#held.state : null;
+    if (!state) {
+      try {
+        state = await this.#read();
+      } catch {
+        state = null;
+      }
+      this.#held = state ? { state, at: now } : null;
+      if (!state) return "control-unavailable";
+    }
+    return revokes(state, manifest) ? "revoked" : null;
+  }
 }

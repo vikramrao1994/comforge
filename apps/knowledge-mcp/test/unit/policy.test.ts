@@ -3,7 +3,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { audit, pseudonym } from "../../src/audit.ts";
 import { isRedirectPattern, parseConfig, redirectAllowed } from "../../src/config.ts";
-import { CONTROL_SCHEMA, parseControl, revokes } from "../../src/control.ts";
+import {
+  CONTROL_SCHEMA,
+  CONTROL_TTL_MS,
+  ControlCache,
+  KV_CACHE_TTL_S,
+  parseControl,
+  revokes,
+} from "../../src/control.ts";
 import type { Env } from "../../src/env.ts";
 import { referenceReader } from "../../src/freshness.ts";
 import { LEASE_MS, LIMITS, LimiterState } from "../../src/limitState.ts";
@@ -125,6 +132,82 @@ describe("control state", () => {
     );
     expect(revokes({ ...valid, revokedRevisions: ["a".repeat(40)] } as never, manifest)).toBe(true);
     expect(revokes({ ...valid, minimumPolicyVersion: 2 } as never, manifest)).toBe(true);
+  });
+
+  describe("as one Durable Object sees it (ControlCache)", () => {
+    const clock = () => {
+      let t = 1_000_000;
+      return {
+        now: () => t,
+        advance: (ms: number) => {
+          t += ms;
+        },
+      };
+    };
+    const reader = (answers: unknown[]) => {
+      let i = 0;
+      const calls = { n: 0 };
+      const read = async () => {
+        calls.n += 1;
+        const a = answers[Math.min(i++, answers.length - 1)];
+        if (a instanceof Error) throw a;
+        return parseControl(a);
+      };
+      return { read, calls };
+    };
+    const revokedHere = { ...valid, revokedLogicalDigests: ["b".repeat(64)] };
+
+    test("a valid state is reused within the TTL, then read again", async () => {
+      const c = clock();
+      const r = reader([valid, revokedHere]);
+      const cache = new ControlCache(r.read, c.now, CONTROL_TTL_MS);
+      expect(await cache.check(manifest)).toBeNull();
+      c.advance(CONTROL_TTL_MS - 1);
+      expect(await cache.check(manifest)).toBeNull(); // the held state, within the TTL
+      expect(r.calls.n).toBe(1);
+      c.advance(1);
+      expect(await cache.check(manifest)).toBe("revoked"); // the new state after it
+      expect(r.calls.n).toBe(2);
+    });
+
+    test("after the TTL, an unreadable or malformed state serves nothing (no stale-if-error)", async () => {
+      for (const bad of [new Error("kv down"), null, { ...valid, schema: "x" }]) {
+        const c = clock();
+        const cache = new ControlCache(reader([valid, bad]).read, c.now, CONTROL_TTL_MS);
+        expect(await cache.check(manifest)).toBeNull();
+        c.advance(CONTROL_TTL_MS);
+        expect(await cache.check(manifest)).toBe("control-unavailable");
+      }
+    });
+
+    test("a refusal is never cached: the next call reads again", async () => {
+      const c = clock();
+      const r = reader([new Error("kv down"), valid]);
+      const cache = new ControlCache(r.read, c.now, CONTROL_TTL_MS);
+      expect(await cache.check(manifest)).toBe("control-unavailable");
+      expect(await cache.check(manifest)).toBeNull();
+      expect(r.calls.n).toBe(2);
+    });
+
+    test("a rollback to an older version's snapshot is checked against today's state", async () => {
+      const older = {
+        revision: "c".repeat(40),
+        bundle: { logicalDigest: "d".repeat(64) },
+        corpusPolicy: { version: 1 },
+      } as Manifest;
+      const cache = new ControlCache(
+        reader([{ ...valid, revokedRevisions: ["c".repeat(40)] }]).read,
+      );
+      expect(await cache.check(older)).toBe("revoked");
+      expect(await cache.check(manifest)).toBeNull();
+      const raised = new ControlCache(reader([{ ...valid, minimumPolicyVersion: 2 }]).read);
+      expect(await raised.check(older)).toBe("revoked");
+    });
+
+    test("this host's added delay stays at the platform minimum", () => {
+      expect(KV_CACHE_TTL_S).toBe(30);
+      expect(CONTROL_TTL_MS).toBe(30_000);
+    });
   });
 
   test("no source file writes the control namespace", () => {

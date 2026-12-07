@@ -18,7 +18,7 @@ import { DurableObject } from "cloudflare:workers";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { bundleSource, type KnowledgeSource, parsePolicy } from "@comforge/knowledge";
 import { type KnowledgeBundle, openKnowledgeBundle } from "@comforge/knowledge/bundle";
-import { type ControlState, readControl, revokes } from "./control.ts";
+import { ControlCache, readControl } from "./control.ts";
 import { durableObjectOpener, type SqlStorageLike } from "./doSqlite.ts";
 import { type VerifiedSnapshot, verifyEmbedded } from "./embedded.ts";
 import type { Env } from "./env.ts";
@@ -32,15 +32,13 @@ export type ReadResult =
   | { ok: false; kind: "usage"; issues: { path: string; message: string }[] };
 
 const MARKER_TABLE = "_comforge_host_import";
-/** How long one read of the control state is trusted before it is read again. */
-const CONTROL_TTL_MS = 60_000;
 
 export class KnowledgeSnapshot extends DurableObject<Env> {
   #source: KnowledgeSource | null = null;
   #bundle: KnowledgeBundle | null = null;
   #refusal: string | null = null;
   #verified: VerifiedSnapshot | null = null;
-  #control: { state: ControlState; at: number } | null = null;
+  #control: ControlCache | null = null;
   #reference: ReferenceReader | null = null;
 
   /** Import (once per object) and open; afterwards every call reuses the verified handle. */
@@ -135,23 +133,10 @@ export class KnowledgeSnapshot extends DurableObject<Env> {
     this.#source = bundleSource(bundle, { reference: () => reference.read() });
   }
 
-  async #controlled(): Promise<string | null> {
-    // Only a valid state is cached (for CONTROL_TTL_MS); a missing or unreadable one is read
-    // again on the next call, and serves nothing meanwhile.
-    const now = Date.now();
-    let state =
-      this.#control && now - this.#control.at <= CONTROL_TTL_MS ? this.#control.state : null;
-    if (!state) {
-      try {
-        state = await readControl(this.env);
-      } catch {
-        state = null;
-      }
-      this.#control = state ? { state, at: now } : null;
-      if (!state) return "control-unavailable";
-    }
-    if (this.#verified && revokes(state, this.#verified.manifest)) return "revoked";
-    return null;
+  #controlled(): Promise<string | null> {
+    if (!this.#verified) return Promise.resolve("unavailable");
+    this.#control ??= new ControlCache(() => readControl(this.env));
+    return this.#control.check(this.#verified.manifest);
   }
 
   async #read(run: (source: KnowledgeSource) => Promise<unknown>): Promise<ReadResult> {
