@@ -20,7 +20,8 @@ shell; in real use the signing steps happen on the owner's machine.
 
 `@comforge/core` decides lifecycle actions and verifies owner-signed grants without any I/O.
 The complete project is [`examples/typescript/lifecycle-governance`](../../examples/typescript/lifecycle-governance/) (`@comforge/core` 0.3.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The owner and the
-agent hold separate keys; the example generates them in memory and never writes or prints them.
+agent hold separate keys; the example generates them in memory and never writes or prints them
+([`src/owner.ts`](../../examples/typescript/lifecycle-governance/src/owner.ts) is the owner's side).
 
 <!-- snippet: examples/typescript/lifecycle-governance/src/main.ts#lifecycle -->
 ```ts [src/main.ts]
@@ -33,18 +34,6 @@ function publishDecision(validations: { commit: string; status: string }[]): str
   // "deny": the evidence breaks a rule. "insufficient_evidence": something required is missing.
   // Neither is ever an allow.
   return `${decision.decision} (${decision.reasons.map((r) => r.code).join(", ")})`;
-}
-```
-
-<!-- snippet: examples/typescript/lifecycle-governance/src/owner.ts#sign -->
-```ts [src/owner.ts]
-/** Sign the protocol's exact signing bytes; the envelope is what the owner hands over. */
-export function signGrant(grant: Grant, signer: Signer) {
-  return {
-    grant,
-    keyId: signer.trusted.keyId,
-    signature: sign(null, grants.signingBytes(grant), signer.privateKey).toString("base64url"),
-  };
 }
 ```
 

@@ -7,8 +7,8 @@
     "heredocScripts": 13,
     "heredocScriptLines": 380,
     "typescriptBlocks": 26,
-    "snippets": 28,
-    "titledBlocks": 31,
+    "snippets": 27,
+    "titledBlocks": 30,
     "executedBlocks": 92,
     "typescriptExamples": 8
   },
@@ -751,14 +751,14 @@
         "typescript"
       ],
       "blocks": {
-        "ts": 3,
+        "ts": 2,
         "sh": 7
       },
       "heredocScripts": 1,
       "heredocScriptLines": 8,
       "typescriptBlocks": 0,
-      "snippets": 3,
-      "titledBlocks": 3,
+      "snippets": 2,
+      "titledBlocks": 2,
       "executedBlocks": 7
     },
     {

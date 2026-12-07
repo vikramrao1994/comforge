@@ -28,7 +28,7 @@ contributing, plus the 8 package READMEs.
 | Pages with SDK (`@comforge/*` import) code | 17 | 21 |
 | Pages that write a script through a shell heredoc | 8 | 8 (kept as CI reproductions; see the migration map) |
 | Heredoc-generated scripts, lines | 13, 380 | 13, 380 |
-| Snippets taken from a tested example | 0 | 28 |
+| Snippets taken from a tested example | 0 | 27 |
 | Code blocks that show a filename | 0 | 30 |
 | Executable recipe blocks (`sh recipe`) | 92 | 92 |
 | Runnable TypeScript example projects | 0 | 8 |
@@ -207,7 +207,7 @@ specification excludes.
 | `docs/recipes/12-knowledge-retrieval.md` | 4 heredoc `.mjs` (152 lines) first | **In TypeScript** first (6 snippets); heredocs kept as the CI reproduction, collapsed on the site |
 | `docs/recipes/20-artifact-exchange.md` | heredoc `.mjs` SDK section | **In TypeScript** (4 snippets); SDK reproduction against the fetch-level fake kept |
 | `docs/recipes/08-file-and-sqlite-persistence.md` | 2 heredoc `.mjs` | **In TypeScript** (3 snippets); reproduction kept |
-| `docs/recipes/05-owner-grants.md` | CLI, heredoc helper | **In TypeScript** (core decisions and grant verification, 3 snippets); signing stays CLI |
+| `docs/recipes/05-owner-grants.md` | CLI, heredoc helper | **In TypeScript** (core decisions and grant verification, 2 snippets; the owner's signing code is linked, not shown); signing a real grant stays CLI |
 | `docs/recipes/07-embedded-host-services.md`, `17-remote-http-mcp.md` | heredoc host programs | **In TypeScript** (mcp-host example); reproductions kept |
 | `docs/guides/enforce-architecture.md`, `find-decisions.md`, `exchange-artifacts.md` | CLI | **In TypeScript** sections from the examples |
 | `docs/recipes/19-secure-agent-changes.md` | CLI | marked as the CLI reproduction, links the TypeScript path |
