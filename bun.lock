@@ -53,7 +53,7 @@
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/knowledge": "0.1.1",
+        "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.4.0",
       },
       "optionalPeers": [
@@ -79,7 +79,7 @@
     },
     "packages/knowledge": {
       "name": "@comforge/knowledge",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "zod": "^4.6.6",
       },
