@@ -214,6 +214,16 @@
       "rule": "private-repository",
       "contains": "vikram-portfolio-",
       "reason": "review.trustedAuthors names the owner's MCP host GitHub Apps (reviewer and writer bots), whose reviews this repository trusts; owner-authorized 2026-12-06"
+    },
+    {
+      "path": "apps/knowledge-mcp/evaluation/**",
+      "rule": "internal-ticket",
+      "reason": "the frozen evaluation queries and their recorded results name this repository's own public document identifiers (derived from docs/reports and docs/benchmarks file names)"
+    },
+    {
+      "path": "apps/knowledge-mcp/test/unit/snapshot.test.ts",
+      "rule": "email-address",
+      "reason": "fixtures for the snapshot builder's personal-address redaction test"
     }
   ]
 }

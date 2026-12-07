@@ -1,0 +1,2013 @@
+{
+  "schema": "comforge-knowledge-mcp-eval-result/v1",
+  "measuredAt": "2026-12-07T14:24:28.009Z",
+  "environment": {
+    "workerRuntime": "workerd via wrangler dev 4.171.0 on this machine (not the Cloudflare network)",
+    "platform": "darwin arm64",
+    "bun": "1.4.1",
+    "compatibilityDate": "2026-12-01"
+  },
+  "source": {
+    "repository": "vikramrao1994/comforge",
+    "revision": "ac5408fd77f1d3391cbf05f185a4532571ea1807",
+    "policyDigest": "414113192f137030a3691d92ec70ae632611a8fbe4a167e706564c8f4578174a",
+    "logicalDigest": "1b103b2267d3377139ddad0df051e295cc0fefe615357d1d63fe0f249a6a9d77",
+    "snapshotSha256": "b0e042930c15c10a9c50c8e86ab69c5d9fd8d1110d71b325d0894a1093a3e0cb"
+  },
+  "corpus": {
+    "documents": 111,
+    "sections": 715
+  },
+  "parity": {
+    "cases": 22,
+    "transportRegressions": [],
+    "localContentPasses": 20,
+    "workerContentPasses": 20,
+    "contentFailures": [
+      {
+        "id": "decision-deterministic",
+        "observed": "rank1 docs/recipes/13-evidence-report.md"
+      },
+      {
+        "id": "release-publisher",
+        "observed": "rank absent"
+      }
+    ],
+    "rows": [
+      {
+        "id": "architecture-boundaries",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 3"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 3"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0909,
+            "sections": [
+              "bd6e85d6.52324d1550f2:4"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/api.md",
+            "score": 0.0833,
+            "sections": [
+              "e1393d86.b9ec73a5096c:3"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/concepts/architecture.md",
+            "score": 0.0769,
+            "sections": [
+              "93fb3380.afd2fb7bb9c0:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0714,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:2"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/reference/core.md",
+            "score": 0.0667,
+            "sections": [
+              "e1ae1af5.c1e66c0bdcbb:10"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/contributing/ci.md",
+            "score": 0.0625,
+            "sections": [
+              "c8cf2398.9ad287613b70:2"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/README.md",
+            "score": 0.0588,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:7"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/security/authorization-and-trust.md",
+            "score": 0.0556,
+            "sections": [
+              "47a8dd3a.35f886c015ed:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0909,
+            "sections": [
+              "bd6e85d6.52324d1550f2:4"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/api.md",
+            "score": 0.0833,
+            "sections": [
+              "e1393d86.b9ec73a5096c:3"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/concepts/architecture.md",
+            "score": 0.0769,
+            "sections": [
+              "93fb3380.afd2fb7bb9c0:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0714,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:2"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/reference/core.md",
+            "score": 0.0667,
+            "sections": [
+              "e1ae1af5.c1e66c0bdcbb:10"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/contributing/ci.md",
+            "score": 0.0625,
+            "sections": [
+              "c8cf2398.9ad287613b70:2"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/README.md",
+            "score": 0.0588,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:7"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/security/authorization-and-trust.md",
+            "score": 0.0556,
+            "sections": [
+              "47a8dd3a.35f886c015ed:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "decision-deterministic",
+        "transportEqual": true,
+        "localContent": {
+          "pass": false,
+          "observed": "rank1 docs/recipes/13-evidence-report.md"
+        },
+        "workerContent": {
+          "pass": false,
+          "observed": "rank1 docs/recipes/13-evidence-report.md"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/recipes/13-evidence-report.md",
+            "score": 0.0909,
+            "sections": [
+              "6df730ba.67e15e10996a:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/decisions/0001-deterministic-governance.md",
+            "score": 0.0833,
+            "sections": [
+              "76af6fdf.f6847fcd4318:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0769,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:0"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/recipes/15-agent-setup-and-compact-reads.md",
+            "score": 0.0714,
+            "sections": [
+              "3729b19a.a866adc2885a:0"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/integrations/generic.md",
+            "score": 0.0667,
+            "sections": [
+              "cb20cf67.37ea24dfe753:1"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/concepts/repository-policy.md",
+            "score": 0.0625,
+            "sections": [
+              "75d619b8.ab5668c14911:3"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reference/cli.md",
+            "score": 0.0588,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:15"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0556,
+            "sections": [
+              "bd6e85d6.52324d1550f2:26"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/recipes/13-evidence-report.md",
+            "score": 0.0909,
+            "sections": [
+              "6df730ba.67e15e10996a:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/decisions/0001-deterministic-governance.md",
+            "score": 0.0833,
+            "sections": [
+              "76af6fdf.f6847fcd4318:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0769,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:0"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/recipes/15-agent-setup-and-compact-reads.md",
+            "score": 0.0714,
+            "sections": [
+              "3729b19a.a866adc2885a:0"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/integrations/generic.md",
+            "score": 0.0667,
+            "sections": [
+              "cb20cf67.37ea24dfe753:1"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/concepts/repository-policy.md",
+            "score": 0.0625,
+            "sections": [
+              "75d619b8.ab5668c14911:3"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reference/cli.md",
+            "score": 0.0588,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:15"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0556,
+            "sections": [
+              "bd6e85d6.52324d1550f2:26"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "decision-published-harness",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/decisions/0002-published-harness.md",
+            "score": 0.0909,
+            "sections": [
+              "d5ce6c7d.d57346218193:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/contributing/reuse.md",
+            "score": 0.0833,
+            "sections": [
+              "9ef1bef9.cc122cd19baf:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/concepts/architecture.md",
+            "score": 0.0769,
+            "sections": [
+              "93fb3380.afd2fb7bb9c0:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0714,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:10"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/contributing/contributing.md",
+            "score": 0.0667,
+            "sections": [
+              "2384cc77.b5ec3d3d3e7f:0"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/contributing/visual-identity.md",
+            "score": 0.0625,
+            "sections": [
+              "b0b533f1.611539432836:4"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/README.md",
+            "score": 0.0588,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:9"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/decisions/0008-agent-hooks-from-the-harness.md",
+            "score": 0.0556,
+            "sections": [
+              "bf554547.65ac681fac0e:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/decisions/0002-published-harness.md",
+            "score": 0.0909,
+            "sections": [
+              "d5ce6c7d.d57346218193:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/contributing/reuse.md",
+            "score": 0.0833,
+            "sections": [
+              "9ef1bef9.cc122cd19baf:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/concepts/architecture.md",
+            "score": 0.0769,
+            "sections": [
+              "93fb3380.afd2fb7bb9c0:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0714,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:10"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/contributing/contributing.md",
+            "score": 0.0667,
+            "sections": [
+              "2384cc77.b5ec3d3d3e7f:0"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/contributing/visual-identity.md",
+            "score": 0.0625,
+            "sections": [
+              "b0b533f1.611539432836:4"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/README.md",
+            "score": 0.0588,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:9"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/decisions/0008-agent-hooks-from-the-harness.md",
+            "score": 0.0556,
+            "sections": [
+              "bf554547.65ac681fac0e:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "security-authorization",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/security/authorization-and-trust.md",
+            "score": 0.0909,
+            "sections": [
+              "47a8dd3a.35f886c015ed:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0833,
+            "sections": [
+              "d2b613d8.0bff062a44a1:7"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/recipes/05-owner-grants.md",
+            "score": 0.0769,
+            "sections": [
+              "62e4ce58.78028249175e:3"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reference/core.md",
+            "score": 0.0714,
+            "sections": [
+              "e1ae1af5.c1e66c0bdcbb:3"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/guides/govern-writes.md",
+            "score": 0.0667,
+            "sections": [
+              "385f5d29.2a027cb6b59b:2"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reference/cli.md",
+            "score": 0.0625,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:17"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0588,
+            "sections": [
+              "bd6e85d6.52324d1550f2:36"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/configuration.md",
+            "score": 0.0556,
+            "sections": [
+              "04fde3e8.b3fcaf131f97:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/security/authorization-and-trust.md",
+            "score": 0.0909,
+            "sections": [
+              "47a8dd3a.35f886c015ed:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0833,
+            "sections": [
+              "d2b613d8.0bff062a44a1:7"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/recipes/05-owner-grants.md",
+            "score": 0.0769,
+            "sections": [
+              "62e4ce58.78028249175e:3"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reference/core.md",
+            "score": 0.0714,
+            "sections": [
+              "e1ae1af5.c1e66c0bdcbb:3"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/guides/govern-writes.md",
+            "score": 0.0667,
+            "sections": [
+              "385f5d29.2a027cb6b59b:2"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reference/cli.md",
+            "score": 0.0625,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:17"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0588,
+            "sections": [
+              "bd6e85d6.52324d1550f2:36"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/configuration.md",
+            "score": 0.0556,
+            "sections": [
+              "04fde3e8.b3fcaf131f97:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "agent-integration-hooks",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 5"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 5"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/concepts/tool-call-enforcement.md",
+            "score": 0.0909,
+            "sections": [
+              "2040dbc9.9f1414c24eed:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/integrations/README.md",
+            "score": 0.0833,
+            "sections": [
+              "56b65d89.286a21360f8e:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/demos/tool-call-hook.md",
+            "score": 0.0769,
+            "sections": [
+              "4f070e12.2d44f7e747af:2"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/benchmarks/guided-integration-001.md",
+            "score": 0.0714,
+            "sections": [
+              "a39d42fe.abec1f90e7dc:0"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/integrations/claude-code.md",
+            "score": 0.0667,
+            "sections": [
+              "55caa578.c942a51d7ab2:3"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reports/documentation-001.md",
+            "score": 0.0625,
+            "sections": [
+              "48e29667.f93d8bbcd61d:7"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/integrations/codex.md",
+            "score": 0.0588,
+            "sections": [
+              "b48a9a02.ef5c8c27283d:3"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/README.md",
+            "score": 0.0556,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:1"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/concepts/tool-call-enforcement.md",
+            "score": 0.0909,
+            "sections": [
+              "2040dbc9.9f1414c24eed:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/integrations/README.md",
+            "score": 0.0833,
+            "sections": [
+              "56b65d89.286a21360f8e:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/demos/tool-call-hook.md",
+            "score": 0.0769,
+            "sections": [
+              "4f070e12.2d44f7e747af:2"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/benchmarks/guided-integration-001.md",
+            "score": 0.0714,
+            "sections": [
+              "a39d42fe.abec1f90e7dc:0"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/integrations/claude-code.md",
+            "score": 0.0667,
+            "sections": [
+              "55caa578.c942a51d7ab2:3"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reports/documentation-001.md",
+            "score": 0.0625,
+            "sections": [
+              "48e29667.f93d8bbcd61d:7"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/integrations/codex.md",
+            "score": 0.0588,
+            "sections": [
+              "b48a9a02.ef5c8c27283d:3"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/README.md",
+            "score": 0.0556,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:1"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "benchmark-caveats",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 2"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 2"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/README.md",
+            "score": 0.0909,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:5"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/benchmarks/methodology.md",
+            "score": 0.0833,
+            "sections": [
+              "45687005.a844b860c302:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0769,
+            "sections": [
+              "a22c1e7c.d43cf8626010:1"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/benchmarks/summary.md",
+            "score": 0.0714,
+            "sections": [
+              "3ac2cd34.354f75103c27:1"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/guides/find-decisions.md",
+            "score": 0.0667,
+            "sections": [
+              "c056cc7a.50acff6b3363:4"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reports/documentation-002.md",
+            "score": 0.0625,
+            "sections": [
+              "c3be775a.fc436ad2491d:0"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reports/documentation-001.md",
+            "score": 0.0588,
+            "sections": [
+              "48e29667.f93d8bbcd61d:10"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/tool-selection.md",
+            "score": 0.0556,
+            "sections": [
+              "257bbfa7.c0dc3d903b80:1"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/README.md",
+            "score": 0.0909,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:5"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/benchmarks/methodology.md",
+            "score": 0.0833,
+            "sections": [
+              "45687005.a844b860c302:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0769,
+            "sections": [
+              "a22c1e7c.d43cf8626010:1"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/benchmarks/summary.md",
+            "score": 0.0714,
+            "sections": [
+              "3ac2cd34.354f75103c27:1"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/guides/find-decisions.md",
+            "score": 0.0667,
+            "sections": [
+              "c056cc7a.50acff6b3363:4"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reports/documentation-002.md",
+            "score": 0.0625,
+            "sections": [
+              "c3be775a.fc436ad2491d:0"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reports/documentation-001.md",
+            "score": 0.0588,
+            "sections": [
+              "48e29667.f93d8bbcd61d:10"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/tool-selection.md",
+            "score": 0.0556,
+            "sections": [
+              "257bbfa7.c0dc3d903b80:1"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ci-routing",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/contributing/ci.md",
+            "score": 0.0909,
+            "sections": [
+              "c8cf2398.9ad287613b70:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reports/developer-experience-001.md",
+            "score": 0.0833,
+            "sections": [
+              "b1a6587b.11234c659fad:1"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0769,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/contributing/website.md",
+            "score": 0.0714,
+            "sections": [
+              "c9d67571.84314489fadb:2"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/README.md",
+            "score": 0.0667,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:9"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/contributing/reuse.md",
+            "score": 0.0625,
+            "sections": [
+              "9ef1bef9.cc122cd19baf:2"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/benchmarks/summary.md",
+            "score": 0.0588,
+            "sections": [
+              "3ac2cd34.354f75103c27:4"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/decisions/0007-website.md",
+            "score": 0.0556,
+            "sections": [
+              "e56cc80c.78b44524a7a9:1"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/contributing/ci.md",
+            "score": 0.0909,
+            "sections": [
+              "c8cf2398.9ad287613b70:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reports/developer-experience-001.md",
+            "score": 0.0833,
+            "sections": [
+              "b1a6587b.11234c659fad:1"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0769,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/contributing/website.md",
+            "score": 0.0714,
+            "sections": [
+              "c9d67571.84314489fadb:2"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/README.md",
+            "score": 0.0667,
+            "sections": [
+              "9f7cbce1.8746c7f62f01:9"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/contributing/reuse.md",
+            "score": 0.0625,
+            "sections": [
+              "9ef1bef9.cc122cd19baf:2"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/benchmarks/summary.md",
+            "score": 0.0588,
+            "sections": [
+              "3ac2cd34.354f75103c27:4"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/decisions/0007-website.md",
+            "score": 0.0556,
+            "sections": [
+              "e56cc80c.78b44524a7a9:1"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "release-publisher",
+        "transportEqual": true,
+        "localContent": {
+          "pass": false,
+          "observed": "rank absent"
+        },
+        "workerContent": {
+          "pass": false,
+          "observed": "rank absent"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/contributing/release-governance.md",
+            "score": 0.0909,
+            "sections": [
+              "21020420.fe6ff66d38c2:3"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reports/developer-experience-001.md",
+            "score": 0.0833,
+            "sections": [
+              "b1a6587b.11234c659fad:14"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0769,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:4"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reports/documentation-001.md",
+            "score": 0.0714,
+            "sections": [
+              "48e29667.f93d8bbcd61d:4"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0667,
+            "sections": [
+              "bd6e85d6.52324d1550f2:30"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reference/core.md",
+            "score": 0.0625,
+            "sections": [
+              "e1ae1af5.c1e66c0bdcbb:6"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/concepts/protocols-and-authority.md",
+            "score": 0.0588,
+            "sections": [
+              "191445ad.1cb0eaba0632:3"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/benchmarks/summary.md",
+            "score": 0.0556,
+            "sections": [
+              "3ac2cd34.354f75103c27:3"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/contributing/release-governance.md",
+            "score": 0.0909,
+            "sections": [
+              "21020420.fe6ff66d38c2:3"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reports/developer-experience-001.md",
+            "score": 0.0833,
+            "sections": [
+              "b1a6587b.11234c659fad:14"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/contributing/enforcement.md",
+            "score": 0.0769,
+            "sections": [
+              "7d4bea6e.7f15694f3c13:4"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reports/documentation-001.md",
+            "score": 0.0714,
+            "sections": [
+              "48e29667.f93d8bbcd61d:4"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0667,
+            "sections": [
+              "bd6e85d6.52324d1550f2:30"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reference/core.md",
+            "score": 0.0625,
+            "sections": [
+              "e1ae1af5.c1e66c0bdcbb:6"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/concepts/protocols-and-authority.md",
+            "score": 0.0588,
+            "sections": [
+              "191445ad.1cb0eaba0632:3"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/benchmarks/summary.md",
+            "score": 0.0556,
+            "sections": [
+              "3ac2cd34.354f75103c27:3"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "remote-http",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 1"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/recipes/17-remote-http-mcp.md",
+            "score": 0.0909,
+            "sections": [
+              "3c2c8bd9.2e4ebdb93367:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0833,
+            "sections": [
+              "d2b613d8.0bff062a44a1:6"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/reference/api.md",
+            "score": 0.0769,
+            "sections": [
+              "e1393d86.b9ec73a5096c:2"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reports/documentation-002.md",
+            "score": 0.0714,
+            "sections": [
+              "c3be775a.fc436ad2491d:5"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/contributing/reuse.md",
+            "score": 0.0667,
+            "sections": [
+              "9ef1bef9.cc122cd19baf:6"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/integrations/README.md",
+            "score": 0.0625,
+            "sections": [
+              "56b65d89.286a21360f8e:0"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/integrations/claude-code.md",
+            "score": 0.0588,
+            "sections": [
+              "55caa578.c942a51d7ab2:6"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0556,
+            "sections": [
+              "a22c1e7c.d43cf8626010:7"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/recipes/17-remote-http-mcp.md",
+            "score": 0.0909,
+            "sections": [
+              "3c2c8bd9.2e4ebdb93367:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0833,
+            "sections": [
+              "d2b613d8.0bff062a44a1:6"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/reference/api.md",
+            "score": 0.0769,
+            "sections": [
+              "e1393d86.b9ec73a5096c:2"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reports/documentation-002.md",
+            "score": 0.0714,
+            "sections": [
+              "c3be775a.fc436ad2491d:5"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/contributing/reuse.md",
+            "score": 0.0667,
+            "sections": [
+              "9ef1bef9.cc122cd19baf:6"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/integrations/README.md",
+            "score": 0.0625,
+            "sections": [
+              "56b65d89.286a21360f8e:0"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/integrations/claude-code.md",
+            "score": 0.0588,
+            "sections": [
+              "55caa578.c942a51d7ab2:6"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0556,
+            "sections": [
+              "a22c1e7c.d43cf8626010:7"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "knowledge-bundle",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank 4"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank 4"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0909,
+            "sections": [
+              "bd6e85d6.52324d1550f2:20"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0833,
+            "sections": [
+              "a22c1e7c.d43cf8626010:7"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/reports/documentation-002.md",
+            "score": 0.0769,
+            "sections": [
+              "c3be775a.fc436ad2491d:6"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/concepts/engineering-knowledge.md",
+            "score": 0.0714,
+            "sections": [
+              "e9a4ccbc.2bb15b216f0d:5"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/concepts/architecture.md",
+            "score": 0.0667,
+            "sections": [
+              "93fb3380.afd2fb7bb9c0:1"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reference/cli.md",
+            "score": 0.0625,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:7"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reference/inventory/mcp-errors.md",
+            "score": 0.0588,
+            "sections": [
+              "c5cd9df9.7df01e808d80:1"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0556,
+            "sections": [
+              "d2b613d8.0bff062a44a1:10"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0909,
+            "sections": [
+              "bd6e85d6.52324d1550f2:20"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0833,
+            "sections": [
+              "a22c1e7c.d43cf8626010:7"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/reports/documentation-002.md",
+            "score": 0.0769,
+            "sections": [
+              "c3be775a.fc436ad2491d:6"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/concepts/engineering-knowledge.md",
+            "score": 0.0714,
+            "sections": [
+              "e9a4ccbc.2bb15b216f0d:5"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/concepts/architecture.md",
+            "score": 0.0667,
+            "sections": [
+              "93fb3380.afd2fb7bb9c0:1"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/reference/cli.md",
+            "score": 0.0625,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:7"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/reference/inventory/mcp-errors.md",
+            "score": 0.0588,
+            "sections": [
+              "c5cd9df9.7df01e808d80:1"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0556,
+            "sections": [
+              "d2b613d8.0bff062a44a1:10"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exact-ticket-filter",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank1 docs/reports/documentation-003.md"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank1 docs/reports/documentation-003.md"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/reports/documentation-003.md",
+            "score": 0.0909,
+            "sections": [
+              "ba60016f.12d1822b35d7:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/reports/documentation-003.md",
+            "score": 0.0909,
+            "sections": [
+              "ba60016f.12d1822b35d7:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exact-ticket-query",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank1 docs/benchmarks/efficiency-001.md"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank1 docs/benchmarks/efficiency-001.md"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/benchmarks/efficiency-001.md",
+            "score": 100,
+            "sections": [
+              "24807ef0.a8826e12f77d:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/benchmarks/efficiency-001.md",
+            "score": 100,
+            "sections": [
+              "24807ef0.a8826e12f77d:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exact-path-query",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "rank1 docs/decisions/0008-agent-hooks-from-the-harness.md"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "rank1 docs/decisions/0008-agent-hooks-from-the-harness.md"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/decisions/0008-agent-hooks-from-the-harness.md",
+            "score": 100,
+            "sections": [
+              "bf554547.65ac681fac0e:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/decisions/0008-agent-hooks-from-the-harness.md",
+            "score": 100,
+            "sections": [
+              "bf554547.65ac681fac0e:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ambiguous",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "8 results"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "8 results"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0909,
+            "sections": [
+              "a22c1e7c.d43cf8626010:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0833,
+            "sections": [
+              "bd6e85d6.52324d1550f2:18"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/reference/cli.md",
+            "score": 0.0769,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reports/developer-experience-001.md",
+            "score": 0.0714,
+            "sections": [
+              "b1a6587b.11234c659fad:6"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/concepts/engineering-knowledge.md",
+            "score": 0.0667,
+            "sections": [
+              "e9a4ccbc.2bb15b216f0d:0"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/getting-started/quickstart-cli.md",
+            "score": 0.0625,
+            "sections": [
+              "425876f1.4f774679b4cb:2"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/guides/find-decisions.md",
+            "score": 0.0588,
+            "sections": [
+              "c056cc7a.50acff6b3363:3"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0556,
+            "sections": [
+              "d2b613d8.0bff062a44a1:10"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/contributing/knowledge.md",
+            "score": 0.0909,
+            "sections": [
+              "a22c1e7c.d43cf8626010:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/reference/inventory/api.md",
+            "score": 0.0833,
+            "sections": [
+              "bd6e85d6.52324d1550f2:18"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/reference/cli.md",
+            "score": 0.0769,
+            "sections": [
+              "210bcbf4.a5ba8b30714a:7"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/reports/developer-experience-001.md",
+            "score": 0.0714,
+            "sections": [
+              "b1a6587b.11234c659fad:6"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/concepts/engineering-knowledge.md",
+            "score": 0.0667,
+            "sections": [
+              "e9a4ccbc.2bb15b216f0d:0"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/getting-started/quickstart-cli.md",
+            "score": 0.0625,
+            "sections": [
+              "425876f1.4f774679b4cb:2"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/guides/find-decisions.md",
+            "score": 0.0588,
+            "sections": [
+              "c056cc7a.50acff6b3363:3"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/reference/mcp.md",
+            "score": 0.0556,
+            "sections": [
+              "d2b613d8.0bff062a44a1:10"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "no-result",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "0 results"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "0 results"
+        },
+        "localRanked": [],
+        "workerRanked": []
+      },
+      {
+        "id": "excluded-agent-instructions",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "0 results"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "0 results"
+        },
+        "localRanked": [],
+        "workerRanked": []
+      },
+      {
+        "id": "excluded-skills",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "0 results"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "0 results"
+        },
+        "localRanked": [],
+        "workerRanked": []
+      },
+      {
+        "id": "filter-decisions",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "8 results"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "8 results"
+        },
+        "localRanked": [
+          {
+            "rank": 1,
+            "path": "docs/decisions/0001-deterministic-governance.md",
+            "score": 0.0909,
+            "sections": [
+              "76af6fdf.f6847fcd4318:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/decisions/0002-published-harness.md",
+            "score": 0.0833,
+            "sections": [
+              "d5ce6c7d.d57346218193:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/decisions/0003-single-publisher.md",
+            "score": 0.0769,
+            "sections": [
+              "992d8cc2.e2c0dc417d7b:0"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/decisions/0004-advisory-reviews.md",
+            "score": 0.0714,
+            "sections": [
+              "eb331e60.fd499f62db04:0"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/decisions/0005-fresh-public-history.md",
+            "score": 0.0667,
+            "sections": [
+              "54e908c5.efbe0e9d895a:0"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/decisions/0006-repository-policy-as-data.md",
+            "score": 0.0625,
+            "sections": [
+              "73d9ca40.a88404bfe8fc:0"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/decisions/0007-website.md",
+            "score": 0.0588,
+            "sections": [
+              "e56cc80c.78b44524a7a9:0"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/decisions/0008-agent-hooks-from-the-harness.md",
+            "score": 0.0556,
+            "sections": [
+              "bf554547.65ac681fac0e:0"
+            ]
+          }
+        ],
+        "workerRanked": [
+          {
+            "rank": 1,
+            "path": "docs/decisions/0001-deterministic-governance.md",
+            "score": 0.0909,
+            "sections": [
+              "76af6fdf.f6847fcd4318:0"
+            ]
+          },
+          {
+            "rank": 2,
+            "path": "docs/decisions/0002-published-harness.md",
+            "score": 0.0833,
+            "sections": [
+              "d5ce6c7d.d57346218193:0"
+            ]
+          },
+          {
+            "rank": 3,
+            "path": "docs/decisions/0003-single-publisher.md",
+            "score": 0.0769,
+            "sections": [
+              "992d8cc2.e2c0dc417d7b:0"
+            ]
+          },
+          {
+            "rank": 4,
+            "path": "docs/decisions/0004-advisory-reviews.md",
+            "score": 0.0714,
+            "sections": [
+              "eb331e60.fd499f62db04:0"
+            ]
+          },
+          {
+            "rank": 5,
+            "path": "docs/decisions/0005-fresh-public-history.md",
+            "score": 0.0667,
+            "sections": [
+              "54e908c5.efbe0e9d895a:0"
+            ]
+          },
+          {
+            "rank": 6,
+            "path": "docs/decisions/0006-repository-policy-as-data.md",
+            "score": 0.0625,
+            "sections": [
+              "73d9ca40.a88404bfe8fc:0"
+            ]
+          },
+          {
+            "rank": 7,
+            "path": "docs/decisions/0007-website.md",
+            "score": 0.0588,
+            "sections": [
+              "e56cc80c.78b44524a7a9:0"
+            ]
+          },
+          {
+            "rank": 8,
+            "path": "docs/decisions/0008-agent-hooks-from-the-harness.md",
+            "score": 0.0556,
+            "sections": [
+              "bf554547.65ac681fac0e:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "get-outline",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "status ok"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "status ok"
+        },
+        "localRanked": null,
+        "workerRanked": null
+      },
+      {
+        "id": "get-ticket-full",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "status ok"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "status ok"
+        },
+        "localRanked": null,
+        "workerRanked": null
+      },
+      {
+        "id": "get-missing",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "status not_found"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "status not_found"
+        },
+        "localRanked": null,
+        "workerRanked": null
+      },
+      {
+        "id": "get-excluded-instructions",
+        "transportEqual": true,
+        "localContent": {
+          "pass": true,
+          "observed": "status not_found"
+        },
+        "workerContent": {
+          "pass": true,
+          "observed": "status not_found"
+        },
+        "localRanked": null,
+        "workerRanked": null
+      }
+    ]
+  },
+  "sizes": {
+    "snapshotBytes": 1030629,
+    "sqliteBundleBytes": 1912832,
+    "workerScriptBytes": 3375476,
+    "workerScriptGzipBytes": 770844,
+    "snapshotBuildMs": 233
+  },
+  "latencyMs": {
+    "localSdk": {
+      "n": 242,
+      "p50": 3.7,
+      "p95": 10,
+      "p99": 12.1,
+      "max": 383.3
+    },
+    "workerColdFirstReadWithImport": 207,
+    "workerColdIsolateImportedObject": 124,
+    "workerWarmSearch": {
+      "n": 200,
+      "p50": 10.6,
+      "p95": 17.3,
+      "p99": 19,
+      "max": 19.9
+    },
+    "workerBurst16": {
+      "wallMs": 108,
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "runtimeStartupMs": 930
+  },
+  "notMeasured": [
+    "server CPU time and peak memory: not observable from a local client; Workers Logs report CPU time per invocation once deployed",
+    "live Cloudflare network latency: no deployment exists"
+  ],
+  "failures": []
+}

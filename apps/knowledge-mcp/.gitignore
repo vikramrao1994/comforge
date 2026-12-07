@@ -1,0 +1,8 @@
+node_modules/
+.snapshot/
+.bundle/
+.wrangler/
+dist/
+dist-test/
+.dev.vars
+dist-tampered/

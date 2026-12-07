@@ -1,0 +1,79 @@
+// The private knowledge MCP host (apps/knowledge-mcp). A separate Worker from the website: its own
+// name, bindings, lockfile and deployment. `bun run build` writes dist/worker.js (snapshot
+// included); Wrangler uploads it as-is. Account ids, KV namespace ids and secrets are the
+// operator's: the ids below are placeholders that `wrangler deploy` refuses until replaced (see
+// README.md, "Operator runbook"). Nothing in this repository deploys by itself.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "comforge-knowledge-mcp-dev",
+  "main": "dist/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "SNAPSHOT", "class_name": "KnowledgeSnapshot" },
+      { "name": "LIMITER", "class_name": "PrincipalLimiter" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KnowledgeSnapshot", "PrincipalLimiter"] }],
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" },
+    { "binding": "KNOWLEDGE_CONTROL", "id": "00000000000000000000000000000001" }
+  ],
+  "vars": {
+    "ENVIRONMENT": "development",
+    "PUBLIC_ORIGIN": "http://localhost:8790",
+    "ALLOWED_GITHUB_USER_IDS": "",
+    "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback",
+    "ALLOWED_ORIGINS": ""
+  },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "env": {
+    "staging": {
+      "name": "comforge-knowledge-mcp-staging",
+      "workers_dev": true,
+      "durable_objects": {
+        "bindings": [
+          { "name": "SNAPSHOT", "class_name": "KnowledgeSnapshot" },
+          { "name": "LIMITER", "class_name": "PrincipalLimiter" }
+        ]
+      },
+      "kv_namespaces": [
+        { "binding": "OAUTH_KV", "id": "REPLACE_WITH_STAGING_OAUTH_KV_ID" },
+        { "binding": "KNOWLEDGE_CONTROL", "id": "REPLACE_WITH_STAGING_CONTROL_KV_ID" }
+      ],
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "PUBLIC_ORIGIN": "https://comforge-knowledge-mcp-staging.REPLACE_WITH_WORKERS_SUBDOMAIN.workers.dev",
+        "ALLOWED_GITHUB_USER_IDS": "",
+        "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback",
+        "ALLOWED_ORIGINS": ""
+      }
+    },
+    "production": {
+      "name": "comforge-knowledge-mcp",
+      "workers_dev": false,
+      "routes": [{ "pattern": "mcp.comforge.dev", "custom_domain": true }],
+      "durable_objects": {
+        "bindings": [
+          { "name": "SNAPSHOT", "class_name": "KnowledgeSnapshot" },
+          { "name": "LIMITER", "class_name": "PrincipalLimiter" }
+        ]
+      },
+      "kv_namespaces": [
+        { "binding": "OAUTH_KV", "id": "REPLACE_WITH_PRODUCTION_OAUTH_KV_ID" },
+        { "binding": "KNOWLEDGE_CONTROL", "id": "REPLACE_WITH_PRODUCTION_CONTROL_KV_ID" }
+      ],
+      "vars": {
+        "ENVIRONMENT": "production",
+        "PUBLIC_ORIGIN": "https://mcp.comforge.dev",
+        "ALLOWED_GITHUB_USER_IDS": "",
+        "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback",
+        "ALLOWED_ORIGINS": ""
+      }
+    }
+  }
+}

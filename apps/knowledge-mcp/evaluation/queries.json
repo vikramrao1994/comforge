@@ -1,0 +1,42 @@
+{
+  "schema": "comforge-knowledge-mcp-eval/v1",
+  "frozenAt": "2026-12-07",
+  "frozenBefore": "any local or Worker ranking output for this corpus was observed",
+  "corpus": {
+    "repository": "vikramrao1994/comforge",
+    "policy": "comforge.knowledge.json (bundle section: docs/ only, no root files)",
+    "note": "Scored at one exact source SHA; the SHA, policy digest and logical digest are recorded with each run."
+  },
+  "criteria": {
+    "transport": "For every case the Worker path's response equals the local node:sqlite path's response at the same revision and policy, after removing only freshness.checkedAt. Any difference is a transport regression. Required: 0.",
+    "content": "A case passes content when its expectation holds on the local path. A content failure is reported as a corpus or ranking finding, never fixed by changing the expectation or the threshold after observation.",
+    "contentThreshold": "Reported, not tuned: the count of content passes out of the content cases. No minimum is claimed as a quality bar for the shared ranking, which this host does not own."
+  },
+  "cases": [
+    { "id": "architecture-boundaries", "kind": "search", "input": { "query": "package boundaries core is pure" }, "expect": { "topK": 5, "path": "docs/concepts/architecture.md" } },
+    { "id": "decision-deterministic", "kind": "search", "input": { "query": "deterministic governance" }, "expect": { "rank": 1, "path": "docs/decisions/0001-deterministic-governance.md" } },
+    { "id": "decision-published-harness", "kind": "search", "input": { "query": "published harness governs this repository" }, "expect": { "topK": 3, "path": "docs/decisions/0002-published-harness.md" } },
+    { "id": "security-authorization", "kind": "search", "input": { "query": "authorization modes owner grants trust boundary" }, "expect": { "topK": 5, "path": "docs/security/authorization-and-trust.md" } },
+    { "id": "agent-integration-hooks", "kind": "search", "input": { "query": "Claude Code hooks integration" }, "expect": { "topK": 5, "path": "docs/integrations/claude-code.md" } },
+    { "id": "benchmark-caveats", "kind": "search", "input": { "query": "benchmark methodology limitations" }, "expect": { "topK": 5, "path": "docs/benchmarks/methodology.md" } },
+    { "id": "ci-routing", "kind": "search", "input": { "query": "CI impact routing required checks" }, "expect": { "topK": 5, "path": "docs/contributing/ci.md" } },
+    { "id": "release-publisher", "kind": "search", "input": { "query": "single publisher release" }, "expect": { "topK": 5, "path": "docs/decisions/0003-single-publisher.md" } },
+    { "id": "remote-http", "kind": "search", "input": { "query": "remote Streamable HTTP MCP server" }, "expect": { "topK": 5, "path": "docs/recipes/17-remote-http-mcp.md" } },
+    { "id": "knowledge-bundle", "kind": "search", "input": { "query": "exact revision knowledge bundle" }, "expect": { "topK": 5, "path": "docs/concepts/engineering-knowledge.md" } },
+    { "id": "exact-ticket-filter", "kind": "search", "input": { "query": "", "ticket": "DOCUMENTATION-003" }, "expect": { "rank": 1, "path": "docs/reports/documentation-003.md" } },
+    { "id": "exact-ticket-query", "kind": "search", "input": { "query": "EFFICIENCY-001" }, "expect": { "rank": 1, "path": "docs/benchmarks/efficiency-001.md" } },
+    { "id": "exact-path-query", "kind": "search", "input": { "query": "docs/decisions/0008-agent-hooks-from-the-harness.md" }, "expect": { "rank": 1, "path": "docs/decisions/0008-agent-hooks-from-the-harness.md" } },
+    { "id": "ambiguous", "kind": "search", "input": { "query": "knowledge" }, "expect": { "minResults": 5 } },
+    { "id": "no-result", "kind": "search", "input": { "query": "xylophone helmchart quokka" }, "expect": { "maxResults": 0 } },
+    { "id": "excluded-agent-instructions", "kind": "search", "input": { "query": "", "pathPrefix": "CLAUDE.md" }, "expect": { "maxResults": 0 } },
+    { "id": "excluded-skills", "kind": "search", "input": { "query": "", "pathPrefix": "skills/" }, "expect": { "maxResults": 0 } },
+    { "id": "filter-decisions", "kind": "search", "input": { "query": "", "docType": ["decision"], "limit": 20 }, "expect": { "minResults": 8 } },
+    { "id": "get-outline", "kind": "get", "input": { "path": "docs/decisions/0001-deterministic-governance.md" }, "expect": { "status": "ok" } },
+    { "id": "get-ticket-full", "kind": "get", "input": { "ticket": "EFFICIENCY-001", "mode": "full", "maxBytes": 8000 }, "expect": { "status": "ok" } },
+    { "id": "get-missing", "kind": "get", "input": { "path": "docs/decisions/9999-none.md" }, "expect": { "status": "not_found" } },
+    { "id": "get-excluded-instructions", "kind": "get", "input": { "path": "CLAUDE.md" }, "expect": { "status": "not_found" } }
+  ],
+  "notApplicable": [
+    { "case": "outdated or superseded document", "reason": "No document in the bundle corpus at the frozen revision is archived (is_archive = 0 for all 111) or marked superseded; recorded as not applicable rather than invented." }
+  ]
+}
