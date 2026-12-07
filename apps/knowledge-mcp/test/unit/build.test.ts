@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { applyCliShim, CLI_SHIM } from "../../build.ts";
 import { HOST_VERSION, PINNED } from "../../src/version.ts";
+import { headSnapshot } from "../support/fixture.ts";
 
 const APP = path.join(import.meta.dirname, "..", "..");
 const read = (p: string) => readFileSync(path.join(APP, p), "utf8");
@@ -50,8 +52,13 @@ describe("pins", () => {
 });
 
 describe("the production bundle", () => {
-  test("builds, carries the shim, and contains no test route", () => {
-    const r = spawnSync("bun", ["build.ts", "--outfile", "dist/worker.js"], {
+  test("builds, carries the shim, and contains no test route", async () => {
+    // Its own snapshot of HEAD, so the test needs no earlier step or leftover files.
+    const built = await headSnapshot();
+    const dir = mkdtempSync(path.join(tmpdir(), "knowledge-build-"));
+    writeFileSync(path.join(dir, "snapshot.json"), built.snapshotText);
+    writeFileSync(path.join(dir, "manifest.json"), built.manifestText);
+    const r = spawnSync("bun", ["build.ts", "--snapshot", dir, "--outfile", "dist/worker.js"], {
       cwd: APP,
       encoding: "utf8",
     });
