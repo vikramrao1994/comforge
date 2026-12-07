@@ -195,8 +195,19 @@ export function renderReport(
   out(
     `- Transport regressions (Worker answer differs from the local answer): ${p.transportRegressions.length}${p.transportRegressions.length ? ` (${p.transportRegressions.join(", ")})` : ""}.`,
   );
+  const failedBy = (side: "localContent" | "workerContent") =>
+    p.rows.filter((x) => !x[side].pass).map((x) => x.id);
+  const sameFailures =
+    JSON.stringify(failedBy("localContent")) === JSON.stringify(failedBy("workerContent"));
+  const allMet = p.localContentPasses === p.cases && p.workerContentPasses === p.cases;
   out(
-    `- Content expectations met: local ${p.localContentPasses} of ${p.cases}, Worker ${p.workerContentPasses} of ${p.cases}. The two paths fail the same cases, so these are retrieval findings shared by both, not host defects; retrieval quality is not 100%.`,
+    `- Content expectations met: local ${p.localContentPasses} of ${p.cases}, Worker ${p.workerContentPasses} of ${p.cases}.${
+      allMet
+        ? ""
+        : sameFailures
+          ? " Both paths fail the same cases, so these are retrieval findings shared by both, not host defects. Retrieval quality is not 100%."
+          : " The paths fail different cases: a host difference to investigate."
+    }`,
   );
   out();
   out("## Sizes");
