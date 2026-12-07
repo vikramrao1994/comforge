@@ -1,12 +1,13 @@
 /**
- * `bun scripts/deploy.ts [--env production|staging] [--plan]` — the deploy command Cloudflare
- * Workers Builds runs for this Worker on `main` (apps/knowledge-mcp/README.md, "Deployment").
- * Workers Builds holds the Cloudflare credential; GitHub Actions never does.
+ * `bun scripts/deploy.ts [--plan]` — the only way the production Worker is deployed, by Cloudflare
+ * Workers Builds on `main` or by the owner from a checkout of `main` (apps/knowledge-mcp/README.md,
+ * "Operator runbook"). There is no other environment. GitHub Actions never holds the Cloudflare
+ * credential.
  *
  * It deploys only when every check passes, and otherwise exits without deploying:
  *   1. the build is for `main` and its commit is the current head of `main` on GitHub (a newer
  *      push supersedes it; that build deploys instead);
- *   2. production only: GitHub Actions' own `CI` run (.github/workflows/ci.yml) for exactly this
+ *   2. GitHub Actions' own `CI` run (.github/workflows/ci.yml) for exactly this
  *      commit, started by the push to `main` of this repository, completed successfully, and in
  *      it the `CI gate` job and the `Knowledge MCP host` job both succeeded. It is read from the
  *      workflow-run API, which only GitHub Actions writes, so a check run another app posts
@@ -118,8 +119,7 @@ export function decideDeploy(input: {
   activeTag: string | null | "none";
   activeIsAncestor: boolean | null;
   firstDeployment: boolean;
-  /** Production requires a verdict; staging passes "not-required". */
-  ci: CiVerdict | "not-required";
+  ci: CiVerdict;
 }): DeployDecision {
   if (input.branch !== "main")
     return {
@@ -137,20 +137,18 @@ export function decideDeploy(input: {
       exit: 0,
       reason: `superseded: main is now ${input.mainHead.slice(0, 12)}`,
     };
-  if (input.ci !== "not-required") {
-    if (input.ci.state === "not-affected")
-      return {
-        deploy: false,
-        exit: 0,
-        reason: "CI routed the knowledge host off at this commit: the host is not affected",
-      };
-    if (input.ci.state !== "passed")
-      return {
-        deploy: false,
-        exit: 1,
-        reason: `CI has not passed for exactly this commit (${input.ci.state}: ${input.ci.detail})`,
-      };
-  }
+  if (input.ci.state === "not-affected")
+    return {
+      deploy: false,
+      exit: 0,
+      reason: "CI routed the knowledge host off at this commit: the host is not affected",
+    };
+  if (input.ci.state !== "passed")
+    return {
+      deploy: false,
+      exit: 1,
+      reason: `CI has not passed for exactly this commit (${input.ci.state}: ${input.ci.detail})`,
+    };
   if (input.activeTag === "none")
     return input.firstDeployment
       ? { deploy: true, reason: "first deployment, authorized by KNOWLEDGE_FIRST_DEPLOYMENT=1" }
@@ -235,10 +233,10 @@ function sh(cmd: string, args: string[], cwd = APP) {
 const wrangler = (args: string[]) => sh(path.join(APP, "node_modules", ".bin", "wrangler"), args);
 
 if (import.meta.main) {
-  const envIndex = process.argv.indexOf("--env");
-  const env = envIndex >= 0 ? (process.argv[envIndex + 1] ?? "") : "production";
-  if (!["production", "staging"].includes(env)) {
-    console.error("--env must be production or staging");
+  const env = "production";
+  const unknown = process.argv.slice(2).filter((a) => a !== "--plan");
+  if (unknown.length > 0) {
+    console.error(`unknown arguments: ${unknown.join(" ")} (usage: deploy.ts [--plan])`);
     process.exit(2);
   }
   const plan = process.argv.includes("--plan");
@@ -273,16 +271,14 @@ if (import.meta.main) {
   }
   // Read (and polled) only when production could otherwise proceed. 15 minutes stays inside the
   // Workers Builds time limit; the CI run normally completes well within it.
-  const ci: CiVerdict | "not-required" =
-    env === "staging"
-      ? "not-required"
-      : branch === "main" && SHA.test(commit) && mainHead === commit
-        ? await readCi(commit, plan ? 0 : 15 * 60_000)
-        : { state: "missing", detail: "not read: this build is not the head of main" };
+  const ci: CiVerdict =
+    branch === "main" && SHA.test(commit) && mainHead === commit
+      ? await readCi(commit, plan ? 0 : 15 * 60_000)
+      : { state: "missing", detail: "not read: this build is not the head of main" };
   const decision = decideDeploy({
-    branch: env === "staging" ? "main" : branch,
+    branch,
     commit,
-    mainHead: env === "staging" ? commit : mainHead,
+    mainHead,
     activeTag,
     activeIsAncestor,
     firstDeployment: process.env.KNOWLEDGE_FIRST_DEPLOYMENT === "1",

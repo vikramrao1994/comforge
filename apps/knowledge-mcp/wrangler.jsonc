@@ -1,8 +1,10 @@
 // The private knowledge MCP host (apps/knowledge-mcp). A separate Worker from the website: its own
 // name, bindings, lockfile and deployment. `bun run build` writes dist/worker.js (snapshot
-// included); Wrangler uploads it as-is. Account ids, KV namespace ids and secrets are the
-// operator's: the ids below are placeholders that `wrangler deploy` refuses until replaced (see
-// README.md, "Operator runbook"). Nothing in this repository deploys by itself.
+// included); Wrangler uploads it as-is. Two configurations: the top level is local development
+// only (placeholder ids, loopback origin), and `env.production` is the deployed Worker at
+// mcp.comforge.dev. There is no staging environment. Secrets are set with `wrangler secret put`
+// and never committed (see README.md, "Operator runbook"). Nothing in this repository deploys by
+// itself.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "comforge-knowledge-mcp-dev",
@@ -32,27 +34,6 @@
   },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "env": {
-    "staging": {
-      "name": "comforge-knowledge-mcp-staging",
-      "workers_dev": true,
-      "durable_objects": {
-        "bindings": [
-          { "name": "SNAPSHOT", "class_name": "KnowledgeSnapshot" },
-          { "name": "LIMITER", "class_name": "PrincipalLimiter" }
-        ]
-      },
-      "kv_namespaces": [
-        { "binding": "OAUTH_KV", "id": "REPLACE_WITH_STAGING_OAUTH_KV_ID" },
-        { "binding": "KNOWLEDGE_CONTROL", "id": "REPLACE_WITH_STAGING_CONTROL_KV_ID" }
-      ],
-      "vars": {
-        "ENVIRONMENT": "staging",
-        "PUBLIC_ORIGIN": "https://comforge-knowledge-mcp-staging.REPLACE_WITH_WORKERS_SUBDOMAIN.workers.dev",
-        "ALLOWED_GITHUB_USER_IDS": "",
-        "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback",
-        "ALLOWED_ORIGINS": ""
-      }
-    },
     "production": {
       "name": "comforge-knowledge-mcp",
       "workers_dev": false,
@@ -64,13 +45,14 @@
         ]
       },
       "kv_namespaces": [
-        { "binding": "OAUTH_KV", "id": "REPLACE_WITH_PRODUCTION_OAUTH_KV_ID" },
-        { "binding": "KNOWLEDGE_CONTROL", "id": "REPLACE_WITH_PRODUCTION_CONTROL_KV_ID" }
+        { "binding": "OAUTH_KV", "id": "a50a0b99496843f083c511a337cc9f36" },
+        { "binding": "KNOWLEDGE_CONTROL", "id": "3a79ead8de204357a54a39f033186485" }
       ],
       "vars": {
         "ENVIRONMENT": "production",
         "PUBLIC_ORIGIN": "https://mcp.comforge.dev",
-        "ALLOWED_GITHUB_USER_IDS": "",
+        // Numeric GitHub user ids (`gh api users/<login> --jq .id`): the repository owner.
+        "ALLOWED_GITHUB_USER_IDS": "178775109",
         "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback",
         "ALLOWED_ORIGINS": ""
       }

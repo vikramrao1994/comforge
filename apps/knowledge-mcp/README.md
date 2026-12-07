@@ -67,7 +67,10 @@ Residual risks are stated, not hidden:
 - The GitHub sign-in round trip needs a real GitHub OAuth app. In workerd the tests replace it with
   a test-only route that is never built into `dist/worker.js` (`test/unit/build.test.ts`); the
   identity step itself (code exchange with PKCE, id check, token deletion on every path) is unit
-  tested against a fake GitHub. The staged acceptance below covers the real round trip.
+  tested against a fake GitHub. The acceptance checks below cover the real round trip.
+- There is no staging environment. The first real sign-in, CPU measurement and rollback happen on
+  production, so the acceptance checks run right after the first deployment, with only the
+  owner allowlisted.
 - `wrangler deployments status --json` and `versions view --json` shapes come from Wrangler 4.171.0
   and have not been checked against a live account. The GitHub workflow-run shape the deploy gate
   reads was checked against the live API (`test/fixtures/github-ci-ac5408f.json`).
@@ -141,18 +144,20 @@ and released, and this host no longer works around either:
 The host's former workarounds, a build shim and parameter inlining, were removed when these
 releases were pinned.
 
-## Staged acceptance (owner, on staging, before production)
+## Acceptance (owner, on production, after the first deployment)
 
-Each step records its raw output. No result here has been produced yet; none is claimed.
+There is no staging environment. These checks run on `https://mcp.comforge.dev` right after the
+first deployment, while only the owner is allowlisted. Each step records its raw output. No result
+here has been produced yet; none is claimed.
 
-1. **Build provenance.** In the Workers Builds log of the staging build, the deploy decision
-   names the commit; `wrangler versions view <id> --json` shows the same commit as the tag.
+1. **Build provenance.** The deploy decision printed by `deploy:guarded` names the commit;
+   `wrangler versions view <id> --env production --json` shows the same commit as the tag.
 2. **Sign-in.** Connect each client the owner supports (for example Claude Code:
-   `claude mcp add --transport http comforge-knowledge https://<staging>/mcp`; Codex, OpenCode or
-   a hosted connector through its MCP settings). Sign in with an allowlisted GitHub account: the
-   consent page names the client, and GitHub asks for no scope.
+   `claude mcp add --transport http comforge-knowledge https://mcp.comforge.dev/mcp`; Codex,
+   OpenCode or a hosted connector through its MCP settings). Sign in with an allowlisted GitHub
+   account: the consent page names the client, and GitHub asks for no scope.
 3. **Denied access.** Sign in with a GitHub account that is not allowlisted: no token is issued.
-   An anonymous `curl -i -X POST https://<staging>/mcp` answers 401 with a `WWW-Authenticate`
+   An anonymous `curl -i -X POST https://mcp.comforge.dev/mcp` answers 401 with a `WWW-Authenticate`
    that names the resource metadata. A request with another `Host` or a foreign `Origin` is
    refused.
 4. **Reads.** `comforge_knowledge_status` names the deployed commit as `indexedHead`, and its
@@ -163,10 +168,11 @@ Each step records its raw output. No result here has been produced yet; none is 
    read (the import) and for warm reads, the wall time seen by the client, and any memory figure
    the dashboard reports. Compare CPU time with the plan's limit; estimate cost from the plan's
    pricing and the expected request count.
-7. **Revocation.** Add the staging snapshot's logical digest to `control/v1`. Record how long it
+7. **Revocation.** Add the active snapshot's logical digest to `control/v1`. Record how long it
    takes until reads answer `revoked` (eventual; see "Revocation semantics"). Then remove it.
-8. **Rollback.** Deploy a second commit, then `wrangler rollback` to the first one: the tag and
-   `indexedHead` follow, and revocations still apply.
+   Reads by every allowlisted user are refused meanwhile.
+8. **Rollback.** After a second deployment, `wrangler rollback` to the first one: the tag and
+   `indexedHead` follow, and revocations still apply. Then deploy the head of `main` again.
 9. **Deploy gate.** For a commit whose CI failed, or one that changed only the website, the deploy
    command refuses or does nothing, and says why.
 
@@ -175,27 +181,28 @@ Each step records its raw output. No result here has been produced yet; none is 
 | Item | Why | Least privilege |
 |---|---|---|
 | Cloudflare account and Workers Paid plan | The cold import needs more than the Free plan's 10 ms of CPU | — |
-| Two KV namespaces per environment (`OAUTH_KV`, `KNOWLEDGE_CONTROL`) | Grants and tokens; control state outside versions | Only the owner writes `KNOWLEDGE_CONTROL` |
-| A GitHub OAuth app per environment | Identity only | No scopes requested |
+| Two KV namespaces (`OAUTH_KV`, `KNOWLEDGE_CONTROL`) | Grants and tokens; control state outside versions | Only the owner writes `KNOWLEDGE_CONTROL` |
+| A GitHub OAuth app | Identity only | No scopes requested |
 | `ALLOWED_GITHUB_USER_IDS`, `ALLOWED_REDIRECT_URIS` | Who may sign in, and which clients | Numeric ids; exact https callbacks |
-| Secrets `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` | Sign-in and audit pseudonyms | Per environment |
+| Secrets `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` | Sign-in and audit pseudonyms | Set with `wrangler secret put`, never committed |
 | Optional `GITHUB_READ_TOKEN` (Worker secret and Workers Builds variable) | Freshness lookups and the deploy gate's CI read, above the anonymous rate limit | Fine-grained, this repository only, read-only Contents metadata and Actions |
 | The `mcp.comforge.dev` custom domain in the `comforge.dev` zone | Production origin | — |
-| Workers Builds connection | The only deployment path | Holds the Cloudflare credential; GitHub Actions never does |
+| Workers Builds connection (optional) | Deploys each push to `main` through the same gate; without it the owner runs `deploy:guarded` from a checkout of `main` | Holds the Cloudflare credential; GitHub Actions never does |
 | Each deployment | Activation | Owner decision |
 
 ## Operator runbook (owner only)
 
-Each step is an owner action. Nothing in this repository runs it, and no step has been run.
+Each step is an owner action, and nothing in this repository runs it. The only environment is
+`production`. Steps 2 and 5 are recorded in `wrangler.jsonc`; the other steps leave no trace here.
 
-1. **Plan.** Workers Paid is likely required. The Free plan allows 10 ms of CPU per request, and the
-   cold import takes about 200 ms of wall time locally. Check CPU time in Workers Logs on staging
-   first.
-2. **Namespaces.** Run `wrangler kv namespace create` four times: staging and production, OAuth and
-   control. Replace the `REPLACE_WITH_…` ids in `wrangler.jsonc`.
-3. **GitHub OAuth app**, one per environment. Homepage: the origin. Callback: `<origin>/callback`.
-   No scopes are requested.
-4. **Secrets**, per environment, with `wrangler secret put --env <env>`: `GITHUB_CLIENT_ID`,
+1. **Plan.** Workers Paid: the Free plan allows 10 ms of CPU per request, and the cold import
+   takes about 200 ms of wall time locally. Check CPU time in Workers Logs after the first
+   deployment (see "Acceptance").
+2. **Namespaces.** `wrangler kv namespace create` twice, for OAuth and control. Their ids are in
+   `env.production` of `wrangler.jsonc`.
+3. **GitHub OAuth app.** Homepage: `https://mcp.comforge.dev`. Callback:
+   `https://mcp.comforge.dev/callback`. No scopes are requested.
+4. **Secrets**, with `wrangler secret put <NAME> --env production`: `GITHUB_CLIENT_ID`,
    `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` (32 or more random characters), and optionally
    `GITHUB_READ_TOKEN` (a fine-grained, read-only token for the freshness lookup's rate limit).
    Set the same token as a Workers Builds build variable so the deploy gate can read CI.
@@ -203,9 +210,12 @@ Each step is an owner action. Nothing in this repository runs it, and no step ha
    `gh api users/<login> --jq .id`) and `ALLOWED_REDIRECT_URIS` (add each approved client's exact
    https callback, for example a hosted connector's).
 6. **Control state:**
-   `wrangler kv key put control/v1 --path control.json --binding KNOWLEDGE_CONTROL --env <env>`.
+   `wrangler kv key put control/v1 --path control.json --binding KNOWLEDGE_CONTROL --env production --remote`.
    The file has the shape of `evaluation/control.dev.json`.
-7. **Workers Builds.** Connect the repository to a new Worker named `comforge-knowledge-mcp`. Settings:
+7. **Deploy.** From a clean checkout of `main` at the merged head, after its CI run passed:
+   `KNOWLEDGE_FIRST_DEPLOYMENT=1 bun run deploy:guarded` the first time, then
+   `bun run deploy:guarded`. Or let Workers Builds run it (next step).
+   **Workers Builds (optional).** Connect the repository to a new Worker named `comforge-knowledge-mcp`. Settings:
    - Root directory: `apps/knowledge-mcp`
    - Build command: `bun install --frozen-lockfile`
    - Deploy command: `bun run deploy:guarded`
