@@ -90,6 +90,11 @@
     "publisherName": "Comforge MCP host",
     "publishToolName": "comforge_publish_specification"
   },
+  "completion": {
+    "scheme": "comforge-engineering-completion/v1",
+    "markerNamespace": "comforge-lifecycle",
+    "runner": { "id": "claude-code", "label": "Claude Code" }
+  },
   "review": {
     "reviewScheme": "comforge-engineering-review/v1",
     "markerNamespace": "comforge-review",
