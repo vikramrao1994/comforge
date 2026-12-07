@@ -26,21 +26,13 @@ import { childEnv, gitRun, type Runtime } from "../runtime.ts";
 import { openState } from "../state.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
-export const PACKAGE_VERSION: string = (() => {
-  try {
-    return (
-      JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
-        version: string;
-      }
-    ).version;
-  } catch {
-    return (
-      JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-        version: string;
-      }
-    ).version;
-  }
-})();
+/**
+ * This package's version. A literal on purpose: reading package.json when the module loads fails
+ * where there is no such file (a bundled Worker), and a bundler cannot resolve it. The release
+ * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
+ * test/version.test.ts fails when it differs from package.json.
+ */
+export const PACKAGE_VERSION = "0.18.2";
 
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [

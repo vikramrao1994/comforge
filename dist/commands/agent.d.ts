@@ -1,7 +1,13 @@
 import { type Availability } from "../intent.ts";
 import { type Runtime } from "../runtime.ts";
 import type { CommandResult } from "./lifecycle.ts";
-export declare const PACKAGE_VERSION: string;
+/**
+ * This package's version. A literal on purpose: reading package.json when the module loads fails
+ * where there is no such file (a bundled Worker), and a bundler cannot resolve it. The release
+ * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
+ * test/version.test.ts fails when it differs from package.json.
+ */
+export declare const PACKAGE_VERSION = "0.18.2";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";

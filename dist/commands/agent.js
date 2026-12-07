@@ -9,14 +9,13 @@ import { locateRepository } from "../repository.js";
 import { checkManifest, routeTask } from "../routing.js";
 import { childEnv, gitRun } from "../runtime.js";
 import { openState } from "../state.js";
-export const PACKAGE_VERSION = (() => {
-    try {
-        return JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
-    }
-    catch {
-        return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-    }
-})();
+/**
+ * This package's version. A literal on purpose: reading package.json when the module loads fails
+ * where there is no such file (a bundled Worker), and a bundler cannot resolve it. The release
+ * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
+ * test/version.test.ts fails when it differs from package.json.
+ */
+export const PACKAGE_VERSION = "0.18.2";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [
     {
