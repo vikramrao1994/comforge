@@ -71,6 +71,12 @@ export declare function filterClause(filter: DocumentFilter): {
 };
 export declare function getDocumentByPath(db: Database, path: string): DocumentRow | null;
 export declare function getDocumentsByTicket(db: Database, ticket: string, limit: number): DocumentRow[];
+/**
+ * The most values one IN list binds. Some SQLite builds lower SQLITE_MAX_VARIABLE_NUMBER (Cloudflare
+ * Durable Objects allow 100 per statement), so every list of ids or paths is read in chunks of at
+ * most this many; a chunked read returns the same rows as one read.
+ */
+export declare const MAX_IN_LIST = 100;
 export declare function getDocumentsByPaths(db: Database, paths: readonly string[]): Map<string, DocumentRow>;
 /** Documents matching filters only (no text query), newest first. */
 export declare function listDocumentsByFilter(db: Database, filter: DocumentFilter, limit: number): DocumentRow[];

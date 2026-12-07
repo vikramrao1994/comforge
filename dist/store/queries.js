@@ -95,10 +95,21 @@ export function getDocumentsByTicket(db, ticket, limit) {
         .query(`SELECT ${DOCUMENT_COLUMNS} FROM document WHERE ticket_id = ? ORDER BY is_archive, path LIMIT ?`)
         .all(ticket, limit));
 }
+/**
+ * The most values one IN list binds. Some SQLite builds lower SQLITE_MAX_VARIABLE_NUMBER (Cloudflare
+ * Durable Objects allow 100 per statement), so every list of ids or paths is read in chunks of at
+ * most this many; a chunked read returns the same rows as one read.
+ */
+export const MAX_IN_LIST = 100;
+function chunks(values) {
+    const out = [];
+    for (let i = 0; i < values.length; i += MAX_IN_LIST)
+        out.push(values.slice(i, i + MAX_IN_LIST));
+    return out;
+}
 export function getDocumentsByPaths(db, paths) {
     const out = new Map();
-    for (let i = 0; i < paths.length; i += 400) {
-        const slice = paths.slice(i, i + 400);
+    for (const slice of chunks(paths)) {
         const rows = db
             .query(`SELECT ${DOCUMENT_COLUMNS} FROM document WHERE path IN (${slice.map(() => "?").join(",")})`)
             .all(...slice);
@@ -187,11 +198,13 @@ export function getSectionBodies(db, ids) {
     const out = new Map();
     if (!ids.length)
         return out;
-    const rows = db
-        .query(`SELECT id, body FROM section WHERE id IN (${ids.map(() => "?").join(",")})`)
-        .all(...ids);
-    for (const row of rows)
-        out.set(row.id, row.body);
+    for (const slice of chunks(ids)) {
+        const rows = db
+            .query(`SELECT id, body FROM section WHERE id IN (${slice.map(() => "?").join(",")})`)
+            .all(...slice);
+        for (const row of rows)
+            out.set(row.id, row.body);
+    }
     return out;
 }
 export function firstSections(db, path, preferVerdict, count) {
@@ -258,13 +271,15 @@ export function getSectionsByIds(db, ids) {
     const out = new Map();
     if (!ids.length)
         return out;
-    const rows = db
-        .query(`SELECT id, path, ordinal, section_key, heading, heading_path, depth, start_line, end_line,
-              length(CAST(body AS BLOB)) AS bytes
-       FROM section WHERE id IN (${ids.map(() => "?").join(",")})`)
-        .all(...ids);
-    for (const row of parseRows(SectionRowSchema, rows))
-        out.set(row.id, row);
+    for (const slice of chunks(ids)) {
+        const rows = db
+            .query(`SELECT id, path, ordinal, section_key, heading, heading_path, depth, start_line, end_line,
+                length(CAST(body AS BLOB)) AS bytes
+         FROM section WHERE id IN (${slice.map(() => "?").join(",")})`)
+            .all(...slice);
+        for (const row of parseRows(SectionRowSchema, rows))
+            out.set(row.id, row);
+    }
     return out;
 }
 /** A cheap identity of the index contents: changes whenever a refresh adds, edits or removes. */

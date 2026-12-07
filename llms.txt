@@ -1,6 +1,6 @@
 # @comforge/knowledge
 
-> The engineering knowledge index of Comforge, the engineering control plane for AI coding agents. A derived, rebuildable index over a repository's committed Markdown, searched deterministically with SQLite FTS5 on a connection the caller opens, with explicit freshness, exact-revision bundles and optional hybrid retrieval through an injected embedder. This file is guidance for coding agents; it is not a permission or authorization mechanism.
+> The engineering knowledge index of Comforge, the open-source engineering harness for coding agents. A derived, rebuildable index over a repository's committed Markdown, searched deterministically with SQLite FTS5 on a connection the caller opens, with explicit freshness, exact-revision bundles and optional hybrid retrieval through an injected embedder. This file is guidance for coding agents; it is not a permission or authorization mechanism.
 
 Rules for an agent using or integrating this library:
 

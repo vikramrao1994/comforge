@@ -124,13 +124,25 @@ export function getDocumentsByTicket(db: Database, ticket: string, limit: number
   );
 }
 
+/**
+ * The most values one IN list binds. Some SQLite builds lower SQLITE_MAX_VARIABLE_NUMBER (Cloudflare
+ * Durable Objects allow 100 per statement), so every list of ids or paths is read in chunks of at
+ * most this many; a chunked read returns the same rows as one read.
+ */
+export const MAX_IN_LIST = 100;
+
+function chunks<T>(values: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < values.length; i += MAX_IN_LIST) out.push(values.slice(i, i + MAX_IN_LIST));
+  return out;
+}
+
 export function getDocumentsByPaths(
   db: Database,
   paths: readonly string[],
 ): Map<string, DocumentRow> {
   const out = new Map<string, DocumentRow>();
-  for (let i = 0; i < paths.length; i += 400) {
-    const slice = paths.slice(i, i + 400);
+  for (const slice of chunks(paths)) {
     const rows = db
       .query(
         `SELECT ${DOCUMENT_COLUMNS} FROM document WHERE path IN (${slice.map(() => "?").join(",")})`,
@@ -290,10 +302,12 @@ export function listSections(db: Database, path: string): SectionRow[] {
 export function getSectionBodies(db: Database, ids: readonly number[]): Map<number, string> {
   const out = new Map<number, string>();
   if (!ids.length) return out;
-  const rows = db
-    .query(`SELECT id, body FROM section WHERE id IN (${ids.map(() => "?").join(",")})`)
-    .all(...ids) as { id: number; body: string }[];
-  for (const row of rows) out.set(row.id, row.body);
+  for (const slice of chunks(ids)) {
+    const rows = db
+      .query(`SELECT id, body FROM section WHERE id IN (${slice.map(() => "?").join(",")})`)
+      .all(...slice) as { id: number; body: string }[];
+    for (const row of rows) out.set(row.id, row.body);
+  }
   return out;
 }
 
@@ -420,14 +434,16 @@ export function listFilteredPaths(db: Database, filter: DocumentFilter): Set<str
 export function getSectionsByIds(db: Database, ids: readonly number[]): Map<number, SectionRow> {
   const out = new Map<number, SectionRow>();
   if (!ids.length) return out;
-  const rows = db
-    .query(
-      `SELECT id, path, ordinal, section_key, heading, heading_path, depth, start_line, end_line,
-              length(CAST(body AS BLOB)) AS bytes
-       FROM section WHERE id IN (${ids.map(() => "?").join(",")})`,
-    )
-    .all(...ids);
-  for (const row of parseRows(SectionRowSchema, rows)) out.set(row.id, row);
+  for (const slice of chunks(ids)) {
+    const rows = db
+      .query(
+        `SELECT id, path, ordinal, section_key, heading, heading_path, depth, start_line, end_line,
+                length(CAST(body AS BLOB)) AS bytes
+         FROM section WHERE id IN (${slice.map(() => "?").join(",")})`,
+      )
+      .all(...slice);
+    for (const row of parseRows(SectionRowSchema, rows)) out.set(row.id, row);
+  }
   return out;
 }
 
