@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+- Depends on @comforge/cli 0.18.1 (cleanup accepts clean base-update merges) and pins the @comforge/artifacts 0.2.1 peer, released in the same round.
+
 ## 0.12.0
 
 - comforge_context accepts expand: ["specification"] for an initiative's resume brief.

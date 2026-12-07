@@ -11,8 +11,8 @@
 
 The `comforge-mcp` server: Comforge's tools over the Model Context Protocol, on stdio or Streamable HTTP. Registration is verified with Claude Code and Codex, and a ChatGPT connector has used a deployed HTTP host for specifications and file exchange; other clients are untested beyond the protocol tests CI runs with the MCP SDK's own client. It calls the lifecycle in `@comforge/cli` in process, so authorization and state are exactly what they are on the command line. It never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
 
-[![npm](https://img.shields.io/npm/v/@comforge/mcp?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/mcp)
-[![License](https://img.shields.io/npm/l/@comforge/mcp?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/mcp?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/mcp)
+[![License](https://img.shields.io/npm/l/@comforge/mcp?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Install it next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), which it calls in process. For code navigation an agent should keep using its own search and reads: the server says so in its initialization instructions. [MCP quickstart](https://github.com/vikramrao1994/comforge/blob/main/docs/getting-started/quickstart-mcp.md) · [recipe: agent setup](https://github.com/vikramrao1994/comforge/blob/main/docs/recipes/15-agent-setup-and-compact-reads.md) · [benchmarks](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/README.md)
 
