@@ -859,6 +859,10 @@
         "ts-morph",
         "tree-sitter",
         "cargo metadata",
+        "go analyzer",
+        "go.mod",
+        "go.work",
+        "build constraint",
         "repository policy",
         "import cycle"
       ],
@@ -867,6 +871,7 @@
         "packages/validation/README.md",
         "packages/cli/src/commands/validation.ts",
         "examples/validation-consumer",
+        "examples/go-clean-architecture",
         "comforge.hygiene.json"
       ],
       "skills": [

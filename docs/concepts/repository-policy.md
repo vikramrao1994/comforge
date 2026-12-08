@@ -14,9 +14,10 @@ flowchart LR
   subgraph analyzers["Analyzers (optional peers)"]
     ts["TypeScript<br/>ts-morph"]
     rs["Rust<br/>tree-sitter + cargo metadata"]
+    go["Go (unreleased)<br/>tree-sitter + go.mod/go.work"]
     other["any tool<br/>--graph FILE"]
   end
-  ts & rs & other --> graph["comforge-dependency-graph/v1"]
+  ts & rs & go & other --> graph["comforge-dependency-graph/v1"]
   graph --> engine["Engines<br/>hygiene · architecture"]
   repo["Working tree and Git"] --> engine
   engine --> report["comforge-validation-report/v1<br/>findings · coverage · outcome"]
@@ -30,7 +31,10 @@ such as a TypeScript module calling Rust through WebAssembly, are declared in th
 never inferred.
 
 Built-in analysis covers TypeScript/JavaScript and a bounded subset of Rust module resolution.
-Any other language contributes through a supplied graph. A supplied graph is checked against the
+Go analysis (module, workspace and build-profile aware; not in the published 0.4.0) is in the
+repository for the next release: a Go import names a package, so it becomes one edge per file of
+that package, and the rules count each import once. Any other language contributes through a
+supplied graph. A supplied graph is checked against the
 working tree (completeness, content digests, consistency, analyzer status), and it stays
 diagnostic unless the policy trusts its producer, because no check can prove a producer kept
 every edge.

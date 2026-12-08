@@ -1,0 +1,17 @@
+{
+  "name": "go-clean-architecture-reference",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A Go service in clean-architecture layers, checked by one @comforge/validation architecture policy.",
+  "type": "module",
+  "scripts": {
+    "architecture": "comforge architecture validate",
+    "plan": "comforge architecture plan"
+  },
+  "dependencies": {
+    "@comforge/cli": "0.4.0",
+    "@comforge/validation": "0.4.0",
+    "tree-sitter-go": "^0.25.0",
+    "web-tree-sitter": "^0.27.2"
+  }
+}
