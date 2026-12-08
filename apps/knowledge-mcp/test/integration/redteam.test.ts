@@ -296,7 +296,10 @@ describe("authentication", () => {
       redirect: "manual",
     });
     expect(r.status).toBe(200);
-    expect(r.headers.get("content-security-policy") ?? "").toContain("frame-ancestors 'none'");
+    // form-action also governs the redirects after the submit: GitHub, then back to the client.
+    expect(r.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; form-action 'self' https://github.com http://127.0.0.1:43123; frame-ancestors 'none'",
+    );
     const page = await r.text();
     expect(page).toContain("engineering:read");
     expect(page).not.toContain("<script");
