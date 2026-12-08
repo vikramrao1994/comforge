@@ -50,7 +50,7 @@ beforeAll(() => {
   const untar = spawnSync("tar", ["-xzf", packed.tarball, "-C", installed, "--strip-components=1"], { encoding: "utf8" });
   if (untar.status !== 0) throw new Error(untar.stderr);
   const seen = new Set<string>();
-  for (const dep of ["zod", "yaml", "ts-morph", "web-tree-sitter", "tree-sitter-rust"])
+  for (const dep of ["zod", "yaml", "ts-morph", "web-tree-sitter", "tree-sitter-rust", "tree-sitter-go"])
     copyWithDependencies(dep, modules, path.join(REPO, "packages", "validation"), seen);
   spawnSync("git", ["init", "-q"], { cwd: consumer });
 }, 180_000);
@@ -61,7 +61,7 @@ describe("@comforge/validation installed from its distribution tarball", () => {
   test("the tarball ships the manifest, compiled dist with declarations, README and llms.txt only", () => {
     const files = packed.files.map((f) => f.replace(/^package\//, ""));
     expect(files.filter((f) => !f.startsWith("dist/")).sort()).toEqual(["README.md", "llms.txt", "package.json"]);
-    for (const module of ["index", "graph", "policy", "typescript", "rust", "hygiene", "architecture"])
+    for (const module of ["index", "graph", "policy", "typescript", "rust", "go", "goFacts", "goStdlib", "hygiene", "architecture"])
       for (const ext of [".js", ".d.ts"]) expect(files).toContain(`dist/${module}${ext}`);
     expect(files.some((f) => f.startsWith("src/") || f.startsWith("test/"))).toBe(false);
   });
@@ -69,7 +69,7 @@ describe("@comforge/validation installed from its distribution tarball", () => {
   test("two dependencies (yaml, zod); the parsers are optional peers", () => {
     const manifest = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8"));
     expect(Object.keys(manifest.dependencies)).toEqual(["yaml", "zod"]);
-    expect(Object.keys(manifest.peerDependencies).sort()).toEqual(["tree-sitter-rust", "ts-morph", "web-tree-sitter"]);
+    expect(Object.keys(manifest.peerDependencies).sort()).toEqual(["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"]);
     for (const peer of Object.keys(manifest.peerDependencies)) expect(manifest.peerDependenciesMeta[peer]).toEqual({ optional: true });
   });
 
@@ -77,7 +77,7 @@ describe("@comforge/validation installed from its distribution tarball", () => {
     const shipped = packed.files.map((f) => f.replace(/^package\//, "")).filter((f) => f.endsWith(".js"));
     const text = shipped.map((f) => readFileSync(path.join(installed, f), "utf8")).join("\n");
     for (const pattern of [/vikramrao1994\/portfolio/, /\/Users\//, /gh[pousr]_[A-Za-z0-9]{20,}/]) expect(pattern.test(text)).toBe(false);
-    expect(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)["'](?:ts-morph|web-tree-sitter|tree-sitter-rust)["']/.test(text)).toBe(false);
+    expect(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)["'](?:ts-morph|web-tree-sitter|tree-sitter-rust|tree-sitter-go)["']/.test(text)).toBe(false);
     expect(/import\(["']\.\/[a-z]+\.ts["']\)/.test(text)).toBe(false); // relative extensions rewritten
   });
 
@@ -102,7 +102,7 @@ describe("@comforge/validation installed from its distribution tarball", () => {
       });
       expect(r.stderr.split("\n").filter((l) => l.trim() && !/ExperimentalWarning|--trace-warnings/.test(l))).toEqual([]);
       expect(r.stdout.trim().split("\n")).toEqual([
-        "architecture: pass errors=0 warnings=1 coverage=rust=complete,typescript=complete findings=coverage/unresolved-imports@web/src/api/client.ts",
+        "architecture: pass errors=0 warnings=1 coverage=go=complete,rust=complete,typescript=complete findings=coverage/unresolved-imports@web/src/api/client.ts",
         "hygiene: pass errors=0 warnings=0 coverage= findings=",
       ]);
       expect(r.status).toBe(0);

@@ -271,3 +271,62 @@ describe("graph export and import", () => {
     expect([trusted.code, trusted.json.outcome, trusted.json.reasons]).toEqual([0, "pass", []]);
   });
 });
+
+describe("comforge architecture on Go", () => {
+  const GO_POLICY = {
+    schema: "comforge-architecture-policy/v1",
+    analyzers: { go: {} },
+    domains: [
+      { id: "domain", root: "internal/domain", description: "The model." },
+      { id: "infra", root: "internal/infra", description: "Adapters.", mayImport: ["domain"] },
+    ],
+    rules: [{ id: "deps", type: "domain-dependencies", severity: "error" }],
+  };
+  const GO_FILES = {
+    "comforge.architecture.json": JSON.stringify(GO_POLICY),
+    "go.mod": "module example.com/acme/widgets\n\ngo 1.22\n",
+    "internal/domain/widget.go": "package domain\n\ntype Widget struct{}\n",
+    "internal/infra/store.go":
+      'package infra\n\nimport "example.com/acme/widgets/internal/domain"\n\nvar _ domain.Widget\n',
+  };
+
+  test("validate passes (exit 0) and fails (exit 1) on a forbidden Go import", async () => {
+    setUp(GO_FILES);
+    const ok = await world.cli(["architecture", "validate", "--json"]);
+    expect([ok.code, ok.json.outcome, ok.json.coverage[0].analyzer]).toEqual([0, "pass", "go"]);
+    writeFileSync(
+      path.join(world.primary, "internal/domain/leak.go"),
+      'package domain\n\nimport "example.com/acme/widgets/internal/infra"\n\nvar _ = infra.X\n',
+    );
+    const bad = await world.cli(["architecture", "validate", "--json"]);
+    expect([bad.code, bad.json.outcome]).toEqual([1, "fail"]);
+    expect(
+      bad.json.findings.map((f: { rule: string; path: string }) => `${f.rule} ${f.path}`),
+    ).toContain("deps internal/domain/leak.go");
+  });
+
+  test("an unavailable Go analyzer is incomplete (exit 4)", async () => {
+    setUp({
+      ...GO_FILES,
+      "comforge.architecture.json": JSON.stringify({
+        ...GO_POLICY,
+        analyzers: { go: { grammar: "missing.wasm" } },
+      }),
+    });
+    const r = await world.cli(["architecture", "validate", "--json"]);
+    expect([r.code, r.json.outcome]).toEqual([4, "incomplete"]);
+    expect(r.json.reasons[0]).toMatch(/^analyzer go is unavailable/);
+  });
+
+  test("check runs when go.mod is staged, outside every domain root", async () => {
+    setUp(GO_FILES);
+    world.commitFile(world.primary, "README.md", "x\n", "readme");
+    writeFileSync(
+      path.join(world.primary, "go.mod"),
+      "module example.com/acme/widgets\n\ngo 1.23\n",
+    );
+    world.sh(world.primary, "git", "add", "go.mod");
+    const r = await world.cli(["architecture", "check", "--json"]);
+    expect([r.code, r.json.outcome]).toEqual([0, "pass"]);
+  });
+});

@@ -34,7 +34,7 @@ const ALLOWED_BUILTINS = new Set([
   "node:module",
   "node:path",
 ]);
-const PEERS = ["ts-morph", "web-tree-sitter", "tree-sitter-rust"];
+const PEERS = ["ts-morph", "web-tree-sitter", "tree-sitter-rust", "tree-sitter-go"];
 /** The one module that may use the OS temporary directory, and the one that may parse YAML. */
 const SCANNERS = "security/scanners.ts";
 const YAML_USER = "security/rules/workflows.ts";
