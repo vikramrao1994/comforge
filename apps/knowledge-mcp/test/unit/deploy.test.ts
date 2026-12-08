@@ -240,7 +240,10 @@ describe("the exact-head CI verdict", () => {
 describe("the build manifest and the artifact", async () => {
   const snap = await headSnapshot();
   const rev = snap.manifest.revision;
-  const worker = `export const MANIFEST_TEXT = ${JSON.stringify(snap.manifestText)};\n// bundle`;
+  // As esbuild prints it: a single-quoted literal with newlines escaped.
+  const literal = (text: string) =>
+    `'${text.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replaceAll("\n", "\\n")}'`;
+  const worker = `export const MANIFEST_TEXT = ${literal(snap.manifestText)};\n// bundle`;
   const files = () => ({
     worker,
     manifest: snap.manifestText,
@@ -266,6 +269,15 @@ describe("the build manifest and the artifact", async () => {
       [
         "a bundle that does not embed the manifest",
         () => buildManifestFor(rev, "export {}", snap.manifestText),
+      ],
+      [
+        "a bundle that embeds another snapshot",
+        () =>
+          buildManifestFor(
+            rev,
+            worker.replace(snap.manifest.snapshot.sha256, "f".repeat(64)),
+            snap.manifestText,
+          ),
       ],
       ["a changed bundle", () => verifyArtifact({ ...f, worker: `${worker} ` }, rev)],
       [

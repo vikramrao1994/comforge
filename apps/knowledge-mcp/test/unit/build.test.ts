@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buildManifestFor } from "../../scripts/deploy.ts";
 import { HOST_VERSION, PINNED } from "../../src/version.ts";
 import { headSnapshot } from "../support/fixture.ts";
 
@@ -56,5 +57,8 @@ describe("the production bundle", () => {
     expect(has("comforge-knowledge-mcp build shim")).toBe(false);
     expect(has("__test")).toBe(false);
     expect(has("x-test-github-user")).toBe(false);
+    // The deployment's build manifest recognizes the real bundle as carrying this snapshot.
+    const manifest = buildManifestFor(built.manifest.revision, bundle, built.manifestText);
+    expect(manifest.snapshotManifest.logicalDigest).toBe(built.manifest.bundle.logicalDigest);
   });
 });

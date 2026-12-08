@@ -275,7 +275,15 @@ export function buildManifestFor(
   const m = assertManifest(JSON.parse(manifestText));
   if (m.revision !== revision || m.repository !== REPOSITORY)
     throw new Error(`the snapshot manifest names ${m.repository}@${m.revision}, not ${revision}`);
-  if (!workerText.includes(JSON.stringify(manifestText)))
+  // build.ts verified the snapshot against this manifest before embedding both; esbuild re-quotes
+  // the literal, so the bundle is matched by the manifest's identifying values, not its bytes.
+  const identity = [
+    `"revision": "${m.revision}"`,
+    `"logicalDigest": "${m.bundle.logicalDigest}"`,
+    `"digest": "${m.corpusPolicy.digest}"`,
+    `"sha256": "${m.snapshot.sha256}"`,
+  ];
+  if (!identity.every((value) => workerText.includes(value)))
     throw new Error("the Worker bundle does not embed this snapshot manifest");
   return {
     schema: BUILD_SCHEMA,
