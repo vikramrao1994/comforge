@@ -357,6 +357,18 @@ describe("routing decisions", () => {
     expect(narrow).toMatchObject({ tests: "selected", "worker-user": "false", rehearsal: "true", website: "false" });
     expect(summary(d)).toContain("| Job | Runs | Why |");
   });
+
+  test("the impact job declares every output the classifier writes", () => {
+    // An undeclared output reaches other jobs as an empty string, which they read as "run in full".
+    const ci = readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8");
+    const start = ci.indexOf("\n  impact:\n");
+    const job = ci.slice(start, ci.indexOf("\n    steps:", start));
+    const declared = [...job.matchAll(/^ {6}([a-z-]+): \$\{\{ steps\.classify\.outputs\.([a-z-]+) \}\}$/gm)].map(([, name, source]) => {
+      expect(name).toBe(source as string);
+      return name;
+    });
+    expect(declared.sort()).toEqual(Object.keys(outputs(pr(["docs/a.md"]))).sort());
+  });
 });
 
 describe("the website's sources", () => {
