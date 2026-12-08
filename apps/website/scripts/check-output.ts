@@ -41,7 +41,11 @@ function pageFile(route: string): string {
 export const BUDGETS = {
   largestChunkGzip: 210_000,
   totalJsGzip: 625_000,
-  searchIndexGzip: 90_000,
+  /**
+   * Raised from 90 000 by the owner (PR #111): main measured 87 116 B at bad6240, and three report
+   * pages (858–1 042 B each) took it to 90 125 B. Each new report adds about 1 KB.
+   */
+  searchIndexGzip: 100_000,
   /**
    * The homepage document. Past about 14.6 KB on the wire (ten 1460-byte segments, the usual
    * initial congestion window) a first visit pays one more round trip before first paint:

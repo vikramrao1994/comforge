@@ -8,6 +8,12 @@ authorize ([decision 0001](docs/decisions/0001-deterministic-governance.md)).
 
 ## Find your context — do not load the whole repository
 
+0. Executing a published specification issue ("execute N", "implement #N", or an issue whose
+   body carries a `comforge-spec` marker)? It is an initiative: open skill `comforge-lifecycle`
+   first. `bun run harness -- start <TICKET> --issue N --expect-digest <hex>`, work and commit
+   only in the checkout it prints, with its `Ticket:` trailer, then `verify` and `deliver` (plan
+   before `--execute`). Never branch by hand in the primary checkout. Then route as below for the
+   area's skill.
 1. Route the task: `bun tooling/route.ts "<task>"` prints the matching category from
    [`context/routing.json`](context/routing.json): files, the one skill to open, docs, validation.
 2. Open only that skill (`skills/<name>/SKILL.md`) and the listed files.
