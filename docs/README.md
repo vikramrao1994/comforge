@@ -145,6 +145,7 @@ Per-package references are the package READMEs: [cli](../packages/cli/README.md)
 reports: [documentation-001](reports/documentation-001.md), [documentation-002](reports/documentation-002.md),
 [documentation-003](reports/documentation-003.md),
 [developer-experience-001](reports/developer-experience-001.md),
+[docs-ts-001](reports/docs-ts-001.md), [docs-dx-002](reports/docs-dx-002.md),
 [self-governance-001](reports/self-governance-001.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on

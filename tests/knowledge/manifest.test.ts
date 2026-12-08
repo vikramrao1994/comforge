@@ -1,12 +1,14 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   type CorpusDocument,
   checkDecisions,
   checkDuplicates,
   checkManifest,
+  checkReportPlacement,
   documentId,
+  EVIDENCE_INDEX_MAX_LINES,
   type KnowledgeFacts,
   type Manifest,
   ManifestSchema,
@@ -237,5 +239,32 @@ describe("duplicates", () => {
     expect(checkDuplicates(docs, [{ paths: ["x/"], reason }])).toEqual([]);
     expect(checkDuplicates(docs, [{ paths: ["x/a.md"], reason }]).length).toBe(2);
     expect(checkDuplicates([docs[0] as CorpusDocument], [{ paths: ["x/"], reason }])).toEqual(["duplicates.accepted x/ matches no duplicate: remove it"]);
+  });
+});
+
+describe("report placement", () => {
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n");
+  test("a report written under evidence/ is refused: no search would find it", () => {
+    expect(checkReportPlacement([{ path: "evidence/docs-dx-002/README.md", text: lines(EVIDENCE_INDEX_MAX_LINES + 1) }])).toEqual([
+      `evidence/docs-dx-002/README.md: ${EVIDENCE_INDEX_MAX_LINES + 1} lines; a report belongs in docs/reports/docs-dx-002.md (indexed), and this README only lists the raw evidence (at most ${EVIDENCE_INDEX_MAX_LINES} lines)`,
+    ]);
+  });
+  test("an index of raw evidence, benchmark READMEs and deeper files pass; blank lines do not count", () => {
+    expect(
+      checkReportPlacement([
+        { path: "evidence/x-001/README.md", text: `${lines(EVIDENCE_INDEX_MAX_LINES)}\n\n\n\n` },
+        { path: "evidence/benchmarks/README.md", text: lines(200) },
+        { path: "evidence/benchmarks/e2e/README.md", text: lines(200) },
+        { path: "evidence/x-001/run/README.md", text: lines(200) },
+      ]),
+    ).toEqual([]);
+  });
+  test("every initiative README in this repository is an index, not a report", () => {
+    expect(CHECKS.knowledge).toBeDefined();
+    const files = ["evidence/docs-dx-002/README.md", "evidence/docs-ts-001/README.md", "evidence/consumer-slim-001/README.md"]
+      .filter((f) => existsSync(path.join(import.meta.dirname, "..", "..", f)))
+      .map((f) => ({ path: f, text: readFileSync(path.join(import.meta.dirname, "..", "..", f), "utf8") }));
+    expect(files.length).toBe(3);
+    expect(checkReportPlacement(files)).toEqual([]);
   });
 });

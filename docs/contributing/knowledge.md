@@ -138,7 +138,8 @@ fails closed if the website changes how it selects documents. The disclosure sca
 | Two documents say the same thing | Keep the paragraph in the one that owns the subject and link it. Accept a duplicate only with a reason, under `duplicates.accepted` |
 | A review collection is overdue | Read it against the source files of its area. Fix what is wrong; if nothing is, set `freshness.reviewed` to the day you did it |
 | The corpus policy changes | It is trusted configuration: the owner reviews it. The index rebuilds itself; a remote host needs a new bundle |
-| A report is merged | Nothing: the next search finds it |
+| You write an initiative report | Write it as `docs/reports/<initiative>.md`, list it in `docs/pages.json` and link it from `docs/README.md`. Keep raw artifacts (JSON, logs, captures) under `evidence/<initiative>/`, with at most a short README that lists them and links the report. `validate knowledge` refuses a longer README there, because `evidence/` is not indexed |
+| A report is merged | Nothing locally: the next search finds it. The remote knowledge host serves it after its next deployment ([post-merge refresh](../../apps/knowledge-mcp/README.md#post-merge-refresh)) |
 
 Before reporting done: `bun tooling/validate.ts knowledge enforcement docs links disclosure`.
 

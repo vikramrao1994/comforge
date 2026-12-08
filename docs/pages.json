@@ -299,6 +299,8 @@
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-003.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/developer-experience-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/docs-ts-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/docs-dx-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]
 }

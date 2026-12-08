@@ -543,9 +543,37 @@ export async function repositoryFacts(
   };
 }
 
+/** The longest an initiative's `evidence/<initiative>/README.md` may be: an index of artifacts. */
+export const EVIDENCE_INDEX_MAX_LINES = 40;
+
+/**
+ * An initiative's engineering report is a document under `docs/reports/`, where the corpus
+ * policy indexes it (type `report`) and the remote knowledge host bundles it. `evidence/` is not
+ * indexed: an `evidence/<initiative>/README.md` only indexes that initiative's raw artifacts and
+ * links its report. A longer README there is a report no search would find (issue #106).
+ * `evidence/benchmarks/` is its own collection and is not an initiative directory.
+ */
+export function checkReportPlacement(files: { path: string; text: string }[]): string[] {
+  const problems: string[] = [];
+  for (const { path: p, text } of files) {
+    const m = p.match(/^evidence\/([^/]+)\/README\.md$/);
+    if (!m || m[1] === "benchmarks") continue;
+    const lines = text.split("\n").filter((l) => l.trim() !== "").length;
+    if (lines > EVIDENCE_INDEX_MAX_LINES)
+      problems.push(
+        `${p}: ${lines} lines; a report belongs in docs/reports/${m[1]}.md (indexed), and this README only lists the raw evidence (at most ${EVIDENCE_INDEX_MAX_LINES} lines)`,
+      );
+  }
+  return problems;
+}
+
 export async function checkKnowledge(validateChecks: string[]): Promise<string[]> {
   const facts = await repositoryFacts(validateChecks);
-  return typeof facts === "string" ? [facts] : checkManifest(facts);
+  if (typeof facts === "string") return [facts];
+  const evidence = trackedFiles()
+    .filter((f) => /^evidence\/[^/]+\/README\.md$/.test(f) && existsSync(path.join(REPO, f)))
+    .map((f) => ({ path: f, text: readFileSync(path.join(REPO, f), "utf8") }));
+  return [...checkManifest(facts), ...checkReportPlacement(evidence)];
 }
 
 /** `bun tooling/knowledge.ts`: the inventory (documents per collection, with their stable ids). */
