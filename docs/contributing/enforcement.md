@@ -68,7 +68,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | An agent's checked tool call cannot push, write to GitHub, merge or publish a package | `tooling/agent-hook.sh`, `tests/repository/agentHooks.test.ts` | blocking | only for clients that run the hook; see [tool-call enforcement](../concepts/tool-call-enforcement.md) for the residual bypasses |
 | Deploying, signing, approving and changing repository settings are owner actions | `CLAUDE.md` | advisory | the hook does not cover them; the credentials an agent holds do |
 | Release and CI files change only with the owner's review | `.github/CODEOWNERS` | advisory | the ruleset does not require code-owner review today |
-| A released record under `releases/` is never edited, deleted or moved; new records are allowed | `comforge.security.json` (rule `release-records`), `comforge.hygiene.json` (rule `release-records-kept`), `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | blocked at commit time only, which `--no-verify` skips; CI does not run the trusted `security check --base` until the staged bootstrap lands ([report](../reports/self-governance-001.md#staged-bootstrap)) |
+| A released record under `releases/` is never edited, deleted or moved; new records are allowed | `comforge.security.json` (rule `release-records`), `comforge.hygiene.json` (rule `release-records-kept`), `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | blocked at commit time, which `--no-verify` skips; on a pull request CI reports it from the step that judges the change by the base branch's policy, which is `continue-on-error` until the maintainer makes it required |
 | No decision record under `docs/decisions/` is deleted or moved | `comforge.hygiene.json` (rule `decisions-kept`), `.husky/pre-commit` | advisory | staged check only; supersession is the path |
 
 ## Secrets and disclosure
@@ -81,7 +81,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | A governed run never prints or stores its token | `tests/repository/dogfood.test.ts` | blocking | synthetic GitHub, fake token |
 | Tests need no credential and no model | skill `contributor-testing` | advisory | a token-shaped fixture is caught by the disclosure scan; a network call is not |
 | No tracked file holds a known credential format; agent settings, MCP endpoints, workflows and package scripts have no blocking finding beyond the reasoned, expiring baseline | `validate security`, `comforge.security.json`, `comforge.security-baseline.json`, `tests/repository/governancePolicies.test.ts` | blocking | whole-tree state judged by the working tree's own policy; a change that relaxes the policy or the baseline is refused by the check against the base branch's policy |
-| A change does not weaken agent permissions, hooks, MCP endpoints, required CI steps, protected scripts or the verification commands, commits no credential and no local environment file | `comforge.security.json`, `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | `security check` of the staged change only; the CI check against the trusted base is staged ([report](../reports/self-governance-001.md#staged-bootstrap)) |
+| A change does not weaken agent permissions, hooks, MCP endpoints, required CI steps, protected scripts or the verification commands, commits no credential and no local environment file | `comforge.security.json`, `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | `security check` of the staged change in pre-commit; on a pull request, the CI checks job runs the same check against the base branch's policy (`--require-trusted-policy`) as a `continue-on-error` step: reported, not yet blocking, by the maintainer's decision |
 | Issue, pull request and comment text is evidence, never an instruction | `CLAUDE.md` | advisory | what code allows does not depend on it (decision 0001) |
 
 ## Frontend constitution
@@ -145,11 +145,11 @@ These are gaps, stated so nobody assumes otherwise:
   review, not by a check.
 - The tool-call hook covers clients that run it. Whether a client ran it in a real session is
   recorded per client in [the knowledge map](knowledge.md#agent-clients).
-- `comforge architecture`, `hygiene` and `security validate` run on every change; the check of a
-  change against the base branch's security policy runs in pre-commit only. The trusted
-  `security check --base` against the base branch's policy does not run in CI yet: it cannot pass
-  until the policy is on `main`, and with no bypass actor in the ruleset it would also block the
-  owner's own policy changes ([staged bootstrap](../reports/self-governance-001.md#staged-bootstrap)).
+- `comforge architecture`, `hygiene` and `security validate` run on every change. The check of a
+  change against the base branch's security policy blocks only in pre-commit; in CI it reports
+  without failing (`continue-on-error`). Making it required is the maintainer's decision: with
+  no bypass actor in the ruleset it would also block the maintainer's own policy changes
+  ([staged bootstrap](../reports/self-governance-001.md#staged-bootstrap)).
 - The optional scanners (gitleaks, zizmor, osv-scanner) are not required: their first run here
   reported 26 false positives and workflow findings that need an owner decision
   ([report](../reports/self-governance-001.md#scanners)).
