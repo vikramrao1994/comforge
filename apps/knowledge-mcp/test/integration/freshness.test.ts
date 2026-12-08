@@ -180,3 +180,56 @@ describe("freshness through the Worker", () => {
     FAILURE_TTL_MS + SUCCESS_TTL_MS + 60_000,
   );
 });
+
+describe("canonical engineering reports are served (issue #106, revision 1)", () => {
+  test("the docs-dx-002 report: search by ticket, get by ticket and path, outline and a section", async () => {
+    const name = "docs-dx-002";
+    const path = `docs/reports/${name}.md`;
+    // The index derives the ticket from the committed file name, upper-cased.
+    const ticket = name.toUpperCase();
+    const search = await callTool(worker.base, token, "comforge_knowledge_search", {
+      repository: "comforge",
+      query: ticket,
+    });
+    const hits = (
+      search.result?.structuredContent as {
+        data?: { results?: { document: { path: string; docType: string; ticketId: string } }[] };
+      }
+    ).data?.results;
+    expect(hits?.[0]?.document).toMatchObject({ path, docType: "report", ticketId: ticket });
+
+    type Got = {
+      status: string;
+      document: { path: string; committed: boolean };
+      outline: { heading: string }[];
+      sections: { heading: string; content: string }[];
+    };
+    const get = async (args: Record<string, unknown>) =>
+      (
+        (
+          await callTool(worker.base, token, "comforge_knowledge_get", {
+            repository: "comforge",
+            ...args,
+          })
+        ).result?.structuredContent as { data?: Got }
+      ).data as Got;
+    const byTicket = await get({ ticket });
+    expect(byTicket).toMatchObject({ status: "ok", document: { path, committed: true } });
+    expect(byTicket.outline.length).toBeGreaterThan(3);
+    const section = await get({
+      path,
+      mode: "sections",
+      sections: ["Information architecture"],
+    });
+    expect(section.sections[0]?.heading).toContain("Information architecture");
+    expect(section.sections[0]?.content.length).toBeGreaterThan(100);
+  });
+
+  test("raw evidence is not in the corpus", async () => {
+    const r = await callTool(worker.base, token, "comforge_knowledge_get", {
+      repository: "comforge",
+      path: "evidence/docs-dx-002/README.md",
+    });
+    expect(r.text).not.toContain("inventory-before.json");
+  });
+});
