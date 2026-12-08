@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import MiniSearch from "minisearch";
 
-interface Doc { id: string; title: string; section: string; headings: string; text: string }
+interface Doc { id: string; title: string; section: string; type: string; headings: string; keywords: string; text: string }
 
 const open = ref(false);
 const term = ref("");
@@ -16,9 +16,10 @@ async function load() {
     const res = await fetch("/search-index.json");
     const list = (await res.json()) as Doc[];
     const built = new MiniSearch<Doc>({
-      fields: ["title", "headings", "text", "section"],
-      storeFields: ["title", "section"],
-      searchOptions: { boost: { title: 4, headings: 2 }, prefix: true, fuzzy: 0.15 },
+      // keywords: synonyms, interfaces, error codes and commands a page names (scripts/sync.ts).
+      fields: ["title", "keywords", "headings", "text", "section"],
+      storeFields: ["title", "section", "type"],
+      searchOptions: { boost: { title: 4, keywords: 3, headings: 2 }, prefix: true, fuzzy: 0.15 },
     });
     built.addAll(list);
     index.value = built;
@@ -39,7 +40,8 @@ const results = computed(() => {
   return index.value.search(term.value).slice(0, 12).map((r) => ({
     id: r.id as string,
     label: r.title as string,
-    suffix: r.section as string,
+    // What kind of page it is, then where it sits: "Guide · Guides", "Recipe · Recipes (CI reproductions)".
+    suffix: `${r.type as string} · ${r.section as string}`,
     to: r.id as string,
     icon: "i-lucide-file-text",
     onSelect: () => (open.value = false),

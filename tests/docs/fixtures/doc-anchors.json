@@ -1,0 +1,933 @@
+{
+  "schema": "comforge-doc-anchors/v1",
+  "frozenAt": "79d62f6a7900e320cae0369c38e7fd0b28175f87",
+  "note": "Every heading anchor of every docs/ page at the base of the documentation restructuring (79d62f6). Never remove an entry: a page that renames a heading keeps the old anchor with <a id>.",
+  "anchors": {
+    "docs/README.md": [
+      "comforge-documentation",
+      "concepts",
+      "contributing",
+      "demos",
+      "evidence",
+      "guides",
+      "recipes",
+      "reference",
+      "security-and-limits",
+      "start"
+    ],
+    "docs/benchmarks/README.md": [
+      "benchmarks",
+      "component-measurements",
+      "end-to-end-the-compact-campaign-exploratory-negative",
+      "how-to-read-a-number",
+      "live-campaigns",
+      "measurements-from-the-reference-consumer",
+      "provenance-and-reproduction",
+      "running-the-measurements",
+      "where-mcp-uses-more-than-the-cli"
+    ],
+    "docs/benchmarks/agent-integration-001.md": [
+      "agent-integration-001-intent-guidance-task-routing-and-agent-assets",
+      "audit-why-agents-bypass-the-tools",
+      "costs-of-this-revision",
+      "gates",
+      "m1-recognising-decision-history-questions",
+      "m2-the-real-client-without-a-model-call",
+      "m3-recommendations-that-account-for-capabilities-and-state",
+      "m4-the-installer-starts-the-pinned-local-executable",
+      "m5-reconciliation-with-41",
+      "native-tool-search-decision",
+      "results",
+      "revision-1-owner-review-of-this-change",
+      "routing-on-held-out-tasks",
+      "session-start-and-offline-availability-compact-discovery",
+      "what-changed"
+    ],
+    "docs/benchmarks/e2e-001-diagnosis.md": [
+      "arm-es-t4-handover-failures-p0",
+      "e2e-001-diagnosis-of-the-compact-campaign",
+      "evaluator-amendment-a1-p1",
+      "limitations",
+      "reconciliation",
+      "telemetry-for-interrupted-sessions-p0",
+      "the-supplementary-governance-schedule",
+      "where-the-extra-tokens-went-p1"
+    ],
+    "docs/benchmarks/efficiency-001.md": [
+      "1-a-resume-brief-in-one-read",
+      "2-unchanged-answers",
+      "3-tool-sets",
+      "acceptance",
+      "audit-where-context-and-round-trips-go",
+      "costs-and-negative-results",
+      "digest-reuse-the-rules-and-what-was-tested",
+      "discovery-compact",
+      "efficiency-001-context-and-round-trip-audit-and-what-changed",
+      "not-done",
+      "re-reading",
+      "real-scale-1228-documents-26081-sections",
+      "representations-measured-and-not-adopted",
+      "results",
+      "resuming-a-half-finished-initiative",
+      "session-start-per-entry-point",
+      "status-per-review-finding",
+      "the-cli",
+      "what-changed"
+    ],
+    "docs/benchmarks/guided-integration-001.md": [
+      "change-against-vanilla-computed-from-unrounded-totals",
+      "every-campaign-including-the-stopped-ones",
+      "guided-integration-001-claude-code-on-a-real-repository-with-and-without-comforge",
+      "how-to-read-it",
+      "limitations",
+      "method",
+      "per-configuration-sums-over-the-six-tasks",
+      "per-task",
+      "results",
+      "run-the-harness-yourself",
+      "what-was-compared"
+    ],
+    "docs/benchmarks/methodology.md": [
+      "analysis",
+      "benchmark-methodology",
+      "execution",
+      "fairness",
+      "gates",
+      "judging",
+      "metrics",
+      "tasks",
+      "the-compact-schedule",
+      "the-governance-schedule",
+      "what-is-compared"
+    ],
+    "docs/benchmarks/summary.md": [
+      "benchmark-summary",
+      "historical-earlier-versions-not-attributed-to-the-current-releases",
+      "regression-checks-run-in-ci-on-every-pull-request",
+      "reproduced-now-comforgecli-090-comforgeknowledge-010-comforgemcp-071-node-v2630"
+    ],
+    "docs/case-studies/reference-consumer.md": [
+      "case-study-the-reference-consumer",
+      "lessons",
+      "limits",
+      "one-feature-two-agents",
+      "the-problem",
+      "what-changed",
+      "what-it-measured-on-agents"
+    ],
+    "docs/concepts/agent-security.md": [
+      "agent-security-what-comforge-security-protects-and-what-it-cannot",
+      "outcomes",
+      "protected-assets",
+      "related-guidance",
+      "the-attacker-this-assumes",
+      "trusted-inputs",
+      "what-this-does-not-do"
+    ],
+    "docs/concepts/architecture.md": [
+      "adoption-layers",
+      "architecture",
+      "boundaries-machine-checked",
+      "governed-lifecycle",
+      "knowledge-investigation",
+      "package-dependencies",
+      "packages",
+      "repository-layout",
+      "two-consumer-interfaces"
+    ],
+    "docs/concepts/artifact-exchange.md": [
+      "artifact-exchange",
+      "limitations",
+      "recipes",
+      "the-manifest-and-the-comment",
+      "trust",
+      "what-is-stored-where"
+    ],
+    "docs/concepts/engineering-knowledge.md": [
+      "bundles",
+      "engineering-knowledge",
+      "freshness",
+      "hybrid-retrieval",
+      "reading-is-not-citing",
+      "repository-isolation",
+      "runtime",
+      "security-model",
+      "serving-several-repositories",
+      "the-corpus-policy",
+      "what-is-authoritative"
+    ],
+    "docs/concepts/host-services.md": [
+      "composing-the-native-tools-into-an-application-server",
+      "host-services"
+    ],
+    "docs/concepts/persistence-and-reconciliation.md": [
+      "comforgeledger-adapter-requirements",
+      "persistence-concurrency-and-reconciliation"
+    ],
+    "docs/concepts/protocols-and-authority.md": [
+      "configuring-identity",
+      "grants-and-command-scopes",
+      "lifecycle-decisions",
+      "packaging",
+      "protocols-and-runtime-authority",
+      "reviews-completions-and-refusal-shapes",
+      "stability-and-exclusions",
+      "what-comforgecore-can-and-cannot-tell-you"
+    ],
+    "docs/concepts/repository-policy.md": [
+      "a-clean-result-means-complete-facts",
+      "policies-are-language-independent-analysis-is-language-specific",
+      "repository-policy",
+      "where-it-runs"
+    ],
+    "docs/concepts/tool-call-enforcement.md": [
+      "configuration-changes",
+      "cost",
+      "coverage",
+      "host-behaviour-verified",
+      "modes",
+      "pre-call-denial-vs-later-detection",
+      "setup",
+      "threat-model",
+      "tool-call-enforcement",
+      "what-it-decides"
+    ],
+    "docs/contributing/ci.md": [
+      "cancellation",
+      "changing-the-routing",
+      "ci-and-impact-routing",
+      "how-the-two-checks-became-the-required-set",
+      "knowledge-host-deployment",
+      "measured-duplicate-builds",
+      "operator-action-cloudflare-build-watch-paths",
+      "required-checks",
+      "rolling-back",
+      "try-it-locally",
+      "untrusted-input",
+      "website-deployment",
+      "what-a-change-runs",
+      "when-everything-runs-regardless",
+      "why-each-narrowing-is-safe"
+    ],
+    "docs/contributing/contributing.md": [
+      "contributing"
+    ],
+    "docs/contributing/enforcement.md": [
+      "agent-workflow",
+      "architecture-and-import-boundaries",
+      "documentation-provenance",
+      "frontend-constitution",
+      "generated-output",
+      "release-ownership",
+      "repository-hygiene",
+      "secrets-and-disclosure",
+      "test-selection",
+      "what-enforces-what",
+      "what-is-not-enforced",
+      "where-the-checks-run"
+    ],
+    "docs/contributing/knowledge.md": [
+      "agent-clients",
+      "areas",
+      "freshness-rules",
+      "keeping-it-current",
+      "ownership",
+      "searching-it",
+      "serving-it-remotely",
+      "the-knowledge-map",
+      "the-public-subset",
+      "what-a-stale-or-changed-index-does",
+      "what-every-document-carries"
+    ],
+    "docs/contributing/release-governance.md": [
+      "branch-protection",
+      "release-governance",
+      "single-publisher-and-the-switch-over",
+      "the-path-of-a-release"
+    ],
+    "docs/contributing/release-transition.md": [
+      "invariant",
+      "procedure",
+      "recovery",
+      "release-publisher-transition",
+      "what-an-agent-may-do"
+    ],
+    "docs/contributing/reuse.md": [
+      "duplication-audit",
+      "measured-inventory",
+      "no-circular-bootstrap",
+      "not-verified-here",
+      "reuse-of-the-published-harness",
+      "the-map",
+      "the-pins"
+    ],
+    "docs/contributing/visual-identity.md": [
+      "assets-and-their-sources",
+      "identity",
+      "package-readmes",
+      "repository-metadata-prepared-applied-by-the-owner",
+      "visual-identity-and-presentation-assets"
+    ],
+    "docs/contributing/website-frontend.md": [
+      "checks",
+      "homepage",
+      "motion",
+      "principles",
+      "reuse-inventory",
+      "styling-ownership",
+      "website-frontend-architecture-styling-and-motion"
+    ],
+    "docs/contributing/website.md": [
+      "check-it",
+      "manual-accessibility-and-device-checklist",
+      "open-decisions",
+      "preview-and-hosting",
+      "rollback",
+      "the-developer-website",
+      "update-a-comparison",
+      "work-on-it"
+    ],
+    "docs/contributing/writing.md": [
+      "claims-and-numbers",
+      "examples",
+      "structure",
+      "visual-assets",
+      "voice",
+      "writing-guide"
+    ],
+    "docs/decisions/0001-deterministic-governance.md": [
+      "0001--deterministic-code-decides-instructions-guide"
+    ],
+    "docs/decisions/0002-published-harness.md": [
+      "0002--the-repository-is-governed-by-a-published-release-never-by-its-candidates",
+      "verification"
+    ],
+    "docs/decisions/0003-single-publisher.md": [
+      "0003--one-active-publisher-owner-signed-per-candidate"
+    ],
+    "docs/decisions/0004-advisory-reviews.md": [
+      "0004--reviews-are-advisory-evidence-never-approvals"
+    ],
+    "docs/decisions/0005-fresh-public-history.md": [
+      "0005--the-public-source-starts-from-a-reviewed-import-not-transferred-history"
+    ],
+    "docs/decisions/0006-repository-policy-as-data.md": [
+      "0006--repository-policy-is-data-and-incomplete-facts-never-pass"
+    ],
+    "docs/decisions/0007-website.md": [
+      "0007--the-website-is-a-generated-static-view-of-this-repository",
+      "consequences",
+      "decisions"
+    ],
+    "docs/decisions/0008-agent-hooks-from-the-harness.md": [
+      "0008--agents-working-here-are-checked-by-the-published-harnesss-hooks",
+      "consequences"
+    ],
+    "docs/decisions/0009-remote-knowledge-on-workers.md": [
+      "0009--remote-engineering-knowledge-runs-on-cloudflare-workers-in-a-durable-objects-sqlite",
+      "consequences",
+      "the-design",
+      "what-was-measured"
+    ],
+    "docs/demos/README.md": [
+      "demos"
+    ],
+    "docs/demos/adopt-existing-work.md": [
+      "demo-adopt-an-existing-issue-and-pull-request",
+      "text-transcript"
+    ],
+    "docs/demos/architecture-check.md": [
+      "demo-an-architecture-rule-catches-a-shortcut",
+      "text-transcript"
+    ],
+    "docs/demos/artifact-exchange.md": [
+      "demo-exchange-files-between-agents",
+      "text-transcript",
+      "what-it-shows"
+    ],
+    "docs/demos/decision-search.md": [
+      "demo-find-a-past-decision",
+      "text-transcript"
+    ],
+    "docs/demos/evidence-history.md": [
+      "demo-verify-and-find-historical-evidence",
+      "text-transcript"
+    ],
+    "docs/demos/first-workflow.md": [
+      "demo-first-governed-workflow",
+      "text-transcript"
+    ],
+    "docs/demos/hybrid-sdk.md": [
+      "demo-hybrid-retrieval-through-the-sdk",
+      "text-transcript"
+    ],
+    "docs/demos/interrupted-recovery.md": [
+      "demo-interrupted-agent-recovery",
+      "text-transcript"
+    ],
+    "docs/demos/parallel-agents.md": [
+      "demo-parallel-agent-development",
+      "text-transcript"
+    ],
+    "docs/demos/security-blocked-regression.md": [
+      "demo-a-security-regression-blocked-then-remediated",
+      "text-transcript",
+      "what-it-shows"
+    ],
+    "docs/demos/tool-call-hook.md": [
+      "demo-stop-accidental-pushes-before-they-run",
+      "text-transcript",
+      "what-it-shows"
+    ],
+    "docs/getting-started/existing-repository.md": [
+      "1-one-configuration-commit",
+      "2-adopt-the-issue",
+      "3-adopt-the-pull-request",
+      "adopting-an-existing-repository",
+      "or-carry-the-work-over",
+      "see-it-run"
+    ],
+    "docs/getting-started/overview.md": [
+      "overview",
+      "packages",
+      "the-lifecycle-if-you-use-it",
+      "what-it-isnt",
+      "when-it-doesnt-fit"
+    ],
+    "docs/getting-started/quickstart-cli.md": [
+      "optional-a-read-only-mcp-server",
+      "path-1--your-agent-reads-your-history-read-only",
+      "path-2--governed-changes",
+      "quickstart",
+      "route-tasks-and-give-your-agent-skills",
+      "search-what-was-decided",
+      "upgrades-rollback-and-credentials",
+      "what-this-took-on-a-clean-machine"
+    ],
+    "docs/getting-started/quickstart-mcp.md": [
+      "choose-a-tool-set",
+      "mcp-quickstart"
+    ],
+    "docs/getting-started/try-it.md": [
+      "pick-one",
+      "try-it-then-tell-us-what-happened",
+      "what-we-want-to-hear",
+      "where-to-send-it",
+      "where-to-try-it"
+    ],
+    "docs/guides/README.md": [
+      "guides"
+    ],
+    "docs/guides/enforce-architecture.md": [
+      "enforce-architecture",
+      "in-typescript",
+      "what-enforced-means-here",
+      "write-the-rule-once"
+    ],
+    "docs/guides/exchange-artifacts.md": [
+      "1-install-and-allow-writes",
+      "2-publish-discover-pull",
+      "3-return-evidence-revise",
+      "exchange-files-between-agents",
+      "in-typescript",
+      "trust",
+      "what-each-client-receives",
+      "where-files-go-and-who-can-read-them"
+    ],
+    "docs/guides/find-decisions.md": [
+      "find-past-decisions",
+      "in-typescript",
+      "lexical-by-default-hybrid-if-you-bring-a-provider",
+      "limits",
+      "search-and-cite"
+    ],
+    "docs/guides/govern-writes.md": [
+      "every-write-starts-as-a-plan",
+      "govern-agent-writes",
+      "interrupted-writes",
+      "what-comforge-never-does",
+      "who-may-execute"
+    ],
+    "docs/guides/secure-agent-changes.md": [
+      "1-write-the-policy",
+      "2-run-it",
+      "3-enforce-it-where-the-agent-cannot-skip-it",
+      "4-optional-scanners",
+      "5-adopt-it-in-a-repository-that-already-has-findings",
+      "evidence-and-limits",
+      "secure-agent-changes",
+      "when-a-check-fails"
+    ],
+    "docs/guides/verify-evidence.md": [
+      "old-evidence-kept-findable",
+      "reports-whose-facts-cant-drift",
+      "resume-from-the-record-not-from-memory",
+      "validation-of-the-exact-commit",
+      "verify-evidence"
+    ],
+    "docs/integrations/README.md": [
+      "agent-integrations",
+      "platforms-codex-and-opencode-support-cli-0180"
+    ],
+    "docs/integrations/claude-code.md": [
+      "agent-integration",
+      "claude-code",
+      "cli-instead-of-mcp",
+      "cli-or-mcp",
+      "context-routing",
+      "http",
+      "install",
+      "mcp-stdio",
+      "recovery",
+      "tool-call-hook-cli-0170",
+      "trust-boundaries"
+    ],
+    "docs/integrations/codex.md": [
+      "codex",
+      "install",
+      "modes-and-failure",
+      "recovery-and-handover",
+      "remove",
+      "trust-and-review",
+      "what-the-hook-decides"
+    ],
+    "docs/integrations/cursor.md": [
+      "cli-instead-of-mcp",
+      "cli-or-mcp",
+      "context-routing",
+      "cursor",
+      "mcp-stdio",
+      "recovery",
+      "trust-boundaries"
+    ],
+    "docs/integrations/generic.md": [
+      "any-agent-or-mcp-client",
+      "cli-or-mcp",
+      "context-routing",
+      "embedded",
+      "over-a-shell-the-cli",
+      "over-mcp-comforge-mcp",
+      "recovery",
+      "trust-boundaries"
+    ],
+    "docs/integrations/opencode.md": [
+      "how-the-plugin-works",
+      "install",
+      "native-rules-or-comforge",
+      "opencode",
+      "remove"
+    ],
+    "docs/recipes/01-first-governed-initiative.md": [
+      "1-configure",
+      "2-publish-the-specification",
+      "3-start-work-verify",
+      "4-deliver",
+      "errors-you-may-meet",
+      "recipe-1--your-first-governed-initiative",
+      "side-effects-and-cleanup"
+    ],
+    "docs/recipes/02-mcp-for-coding-agents.md": [
+      "1-configure-the-repository",
+      "2-register-the-server-with-your-client",
+      "3-see-what-the-agent-sees",
+      "errors",
+      "recipe-2--give-a-coding-agent-governed-tools-over-mcp",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/03-parallel-initiatives.md": [
+      "1-configure-and-publish-two-specifications",
+      "2-start-both",
+      "3-work-and-verify-each-independently",
+      "4-deliver-both",
+      "errors",
+      "recipe-3--parallel-initiatives",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/04-interrupted-handover-and-recovery.md": [
+      "1-configure-specify-start-verify",
+      "2-agent-a-the-delivery-is-interrupted",
+      "3-agent-b-take-over-from-the-recorded-state",
+      "errors",
+      "recipe-4--interrupted-handover-and-recovery",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/05-owner-grants.md": [
+      "1-owner-create-a-signing-key",
+      "2-owner-trust-the-key-in-the-configuration",
+      "3-owner-sign-a-governance-grant-to-publish-the-specification",
+      "4-agent-work-and-verify-no-grant-needed-nothing-is-written-to-github",
+      "5-agent-a-write-without-a-grant-is-refused",
+      "6-owner-sign-a-grant-for-exactly-this-head",
+      "7-agent-publish-with-the-grant",
+      "errors",
+      "in-typescript",
+      "recipe-5--owner-authorization-and-scoped-grants",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/06-specification-review-revision.md": [
+      "1-configure-with-an-advisory-review-protocol",
+      "2-specification-and-implementation",
+      "3-a-reviewer-publishes-an-advisory-review-of-that-head",
+      "4-the-implementer-revises-the-same-pull-request",
+      "errors",
+      "recipe-6--specification-implementation-advisory-review-revision",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/07-embedded-host-services.md": [
+      "1-a-repository-with-one-delivered-pull-request",
+      "2-the-embedding-program",
+      "errors-side-effects-cleanup",
+      "in-typescript-serve-the-mcp-tools-from-your-own-server",
+      "recipe-7--embed-the-lifecycle-and-host-services-in-your-own-program",
+      "what-the-host-decides-and-what-callers-never-can"
+    ],
+    "docs/recipes/08-file-and-sqlite-persistence.md": [
+      "1-one-record-type-two-stores-compare-and-swap",
+      "2-check-your-own-adapter-against-the-contract",
+      "errors",
+      "in-typescript",
+      "recipe-8--durable-state-in-a-file-or-in-sqlite",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/09-non-typescript-project.md": [
+      "1-a-python-project-and-its-configuration",
+      "2-a-change-that-breaks-a-test-is-refused",
+      "3-fix-verify-publish",
+      "errors-side-effects-cleanup",
+      "recipe-9--a-non-typescript-project-python"
+    ],
+    "docs/recipes/10-governed-npm-release.md": [
+      "1-every-shipped-change-has-a-reviewed-release-intent",
+      "2-rehearse-without-credentials",
+      "3-approve-and-publish-owner-only",
+      "errors",
+      "recipe-10--a-governed-npm-release",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/11-context-routing.md": [
+      "errors",
+      "recipe-11--route-a-task-to-the-right-context",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/12-knowledge-retrieval.md": [
+      "1-commit-some-engineering-documents",
+      "2-index-and-search-lexical-no-provider",
+      "3-hybrid-retrieval-with-an-injected-provider-and-its-fallback",
+      "4-write-an-adapter-for-your-provider",
+      "5-when-the-semantic-side-cannot-answer",
+      "6-lexical-or-hybrid-what-each-finds",
+      "7-what-runs-where",
+      "errors",
+      "in-typescript",
+      "recipe-12--find-prior-decisions-lexical-and-hybrid-retrieval",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/13-evidence-report.md": [
+      "1-an-initiative-with-a-validated-commit",
+      "2-observe-then-generate-the-skeleton",
+      "3-write-the-narrative-hash-commit-verify",
+      "4-a-hand-edited-fact-is-caught",
+      "errors",
+      "recipe-13--a-deterministic-evidence-report",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/14-consumer-verify-and-update.md": [
+      "1-the-policy-and-the-lock-record",
+      "2-a-changed-installed-file-is-caught",
+      "3-provenance-is-required-unless-you-accept-an-exact-version",
+      "4-read-back-and-update-network-captured-output",
+      "errors",
+      "recipe-14--verify-the-comforge-packages-you-installed-and-update-them-safely",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/15-agent-setup-and-compact-reads.md": [
+      "1-a-configured-repository-with-one-decision",
+      "2-install-the-agent-assets-a-dry-run-first",
+      "3-route-a-task-before-starting-it",
+      "4-what-the-agents-mcp-server-lists",
+      "5-read-a-section-then-re-read-only-if-it-changed",
+      "errors",
+      "recipe-15--set-up-an-agent-client-route-its-tasks-and-read-less",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/16-benchmark-fixture.md": [
+      "1-build-the-public-fixture",
+      "2-check-readiness-with-no-model",
+      "3-a-live-stage-is-separate-and-yours-to-authorize",
+      "4-clean-up",
+      "errors",
+      "recipe-16--run-the-benchmark-harness-on-a-public-fixture-offline",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/17-remote-http-mcp.md": [
+      "1-a-configured-repository-with-an-open-pull-request",
+      "2-the-host-one-handler-two-repositories-two-principals",
+      "3-connect-as-a-remote-client",
+      "errors",
+      "in-production",
+      "in-typescript",
+      "recipe-17--host-comforge-as-a-remote-mcp-server-over-streamable-http",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/18-brownfield-adoption.md": [
+      "0-bootstrap-order",
+      "1-carry-existing-work-over-works-with-the-published-cli",
+      "2-adopt-a-hand-written-issue-in-place",
+      "3-adopt-an-open-pull-request-in-place",
+      "errors-you-may-meet",
+      "recipe-18--adopt-an-existing-repository-issue-and-pull-request",
+      "side-effects-and-cleanup"
+    ],
+    "docs/recipes/19-secure-agent-changes.md": [
+      "1-commit-the-policy-on-the-base-branch",
+      "2-an-agents-change-weakens-its-own-guardrails",
+      "3-relaxing-the-policy-in-the-same-change-doesnt-help",
+      "4-fix-the-change-not-the-policy",
+      "errors",
+      "recipe-19--block-a-change-that-weakens-an-agents-guardrails",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/20-artifact-exchange.md": [
+      "1-the-exchange-end-to-end-sdk",
+      "2-the-same-exchange-from-the-command-line-real-github-not-executed-in-ci",
+      "errors",
+      "in-typescript",
+      "recipe-20--hand-files-between-agents-through-an-issue-and-a-pull-request",
+      "side-effects-security-cleanup"
+    ],
+    "docs/recipes/README.md": [
+      "all-recipes",
+      "by-task",
+      "examples",
+      "interfaces",
+      "recipes-and-examples"
+    ],
+    "docs/reference/README.md": [
+      "reference"
+    ],
+    "docs/reference/api.md": [
+      "advisory-reviews-and-specifications",
+      "caller-authorized-writes",
+      "comforgecli",
+      "comforgecore-030",
+      "comforgegithub-070",
+      "comforgegithub-in-detail",
+      "comforgeledger-010",
+      "comforgemcp",
+      "errors",
+      "evidence-reads",
+      "programmatic-api",
+      "the-transport"
+    ],
+    "docs/reference/cli.md": [
+      "artifact-exchange",
+      "authorization-details",
+      "cli-reference--comforge",
+      "completion-results-provisioning-and-verification",
+      "consumer-verification",
+      "embedding-the-lifecycle-services",
+      "exit-codes",
+      "global-flags",
+      "governance-and-reads",
+      "guidance-for-agents",
+      "knowledge",
+      "known-gap",
+      "lifecycle",
+      "migrating-from-an-earlier-lifecycle",
+      "output-modes",
+      "owner-grants",
+      "reports-and-evidence",
+      "repository-policy",
+      "requirements-and-limits",
+      "security-policy",
+      "setup-and-discovery",
+      "trust-and-configuration-sections",
+      "upgrading"
+    ],
+    "docs/reference/compatibility.md": [
+      "compatibility",
+      "formats",
+      "package-versions",
+      "runtimes-and-platforms"
+    ],
+    "docs/reference/configuration.md": [
+      "configuration",
+      "example"
+    ],
+    "docs/reference/core.md": [
+      "authorize-a-command-signed-command-scopes",
+      "authorize-an-action-with-a-signed-grant",
+      "comforgecore-walkthrough-and-export-reference",
+      "configure-and-verify-a-specification",
+      "decisions-and-errors",
+      "evaluate-a-lifecycle-step",
+      "export-reference",
+      "read-a-review-and-a-completion-record",
+      "sign-a-grant-the-owners-side-never-the-agents",
+      "tasks",
+      "verify-a-validation-receipt"
+    ],
+    "docs/reference/errors.md": [
+      "cli-error-codes",
+      "errors-exit-codes-and-troubleshooting",
+      "mcp-error-codes"
+    ],
+    "docs/reference/inventory/api.md": [
+      "comforgeartifacts",
+      "comforgeartifacts-021",
+      "comforgecli",
+      "comforgecli-0182",
+      "comforgecliauthority",
+      "comforgecliconfig",
+      "comforgeclihooksopencode",
+      "comforgecliprotocols",
+      "comforgeclirouting",
+      "comforgecore",
+      "comforgecore-030",
+      "comforgecorecompletion",
+      "comforgecoreevidence",
+      "comforgecoregrant",
+      "comforgecorelifecycle",
+      "comforgecorereceipt",
+      "comforgecorereview",
+      "comforgecorespecification",
+      "comforgegithub",
+      "comforgegithub-070",
+      "comforgeknowledge",
+      "comforgeknowledge-012",
+      "comforgeknowledgebundle",
+      "comforgeknowledgeruntime",
+      "comforgeknowledgesemantic",
+      "comforgeknowledgesqlite",
+      "comforgeledger",
+      "comforgeledger-010",
+      "comforgeledgerconformance",
+      "comforgeledgerfile",
+      "comforgeledgersqlite",
+      "comforgemcp",
+      "comforgemcp-0122",
+      "comforgemcphost",
+      "comforgevalidation",
+      "comforgevalidation-040",
+      "comforgevalidationgraph",
+      "comforgevalidationpolicy",
+      "comforgevalidationsecurity",
+      "programmatic-api-inventory"
+    ],
+    "docs/reference/inventory/cli-commands.md": [
+      "cli-commands-comforgecli-0182"
+    ],
+    "docs/reference/inventory/cli-errors.md": [
+      "cli-error-codes-and-exit-statuses-comforgecli-0182"
+    ],
+    "docs/reference/inventory/configuration.md": [
+      "configuration-sections-and-keys-comforge-configv1-comforgecli-0182"
+    ],
+    "docs/reference/inventory/mcp-errors.md": [
+      "mcp-error-codes-comforgemcp-0122"
+    ],
+    "docs/reference/inventory/mcp-tools.md": [
+      "mcp-tools-comforgemcp-0122"
+    ],
+    "docs/reference/mcp.md": [
+      "comforge-mcp-launch-flags",
+      "deploying-the-http-handler",
+      "host-services-comforgemcphost",
+      "knowledge",
+      "limits",
+      "mcp-reference--comforgemcp",
+      "profiles",
+      "programmatic-entry-points",
+      "repositories-without-a-checkout",
+      "results",
+      "security-model",
+      "signed-command-scope",
+      "starting-a-server",
+      "tools",
+      "transports"
+    ],
+    "docs/reference/tool-selection.md": [
+      "choosing-an-interface-and-a-tool",
+      "cli-mcp-or-embedded",
+      "rules-for-agents",
+      "which-step-which-tool"
+    ],
+    "docs/reports/developer-experience-001.md": [
+      "baseline-measured",
+      "canonical-knowledge",
+      "ci",
+      "decisions",
+      "developer-experience-001--website-art-direction-canonical-knowledge-and-impact-aware-ci",
+      "deviations-from-the-design-inputs",
+      "disclosure",
+      "dogfooding-and-agent-clients",
+      "estimates-not-measurements",
+      "follow-ups",
+      "limitations",
+      "measured",
+      "not-done",
+      "not-done-and-why",
+      "rejected-alternatives",
+      "replay-of-history",
+      "revision-after-the-advisory-review",
+      "routing-of-representative-changes-from-the-classifier",
+      "website",
+      "what-changed"
+    ],
+    "docs/reports/documentation-001.md": [
+      "a--audit-recorded-before-implementation",
+      "agent-integrations-evidencedocumentation-001integrationsjson",
+      "audit-before-any-change",
+      "before-and-after",
+      "benchmark-provenance-evidencebenchmarks-summary",
+      "bg--what-changed",
+      "checks-added-all-in-bun-run-validate-so-in-ci-and-pre-push",
+      "disclosure-review",
+      "documentation-001--developer-experience-recipes-reference-and-public-benchmarks",
+      "presentation--visual-identity-demonstrations-and-charts",
+      "recipe-execution-matrix-evidencedocumentation-001recipesjson",
+      "reference-coverage-evidencedocumentation-001coverage-afterjson",
+      "release-governance",
+      "remaining-limitations",
+      "rendering-evidence-evidencedocumentation-001presentationrendering",
+      "validation-and-ci",
+      "validation-local-before-the-pull-request",
+      "what-changed"
+    ],
+    "docs/reports/documentation-002.md": [
+      "a--audit-baseline-387a646-recorded-before-editing",
+      "be--what-changed",
+      "component-figures-source-check",
+      "documentation-002--product-documentation-and-benchmark-backed-launch",
+      "f--validation",
+      "limitations",
+      "requested-recipe-tasks--recipes",
+      "revision-7--positioning-and-onboarding-polish",
+      "revision-8--hybrid-retrieval-as-a-first-class-provider-independent-capability"
+    ],
+    "docs/reports/documentation-003.md": [
+      "claims-and-their-sources",
+      "decisions-taken-in-review",
+      "documentation-003--human-first-documentation-and-visual-evidence",
+      "limits",
+      "readability-before-and-after",
+      "revision-after-review",
+      "validation",
+      "visual-assets",
+      "what-changed"
+    ],
+    "docs/security/authorization-and-trust.md": [
+      "authorization-and-trust-boundaries"
+    ],
+    "docs/troubleshooting/known-limitations.md": [
+      "known-limitations",
+      "status-and-roadmap"
+    ],
+    "docs/troubleshooting/migration-and-recovery.md": [
+      "migration-and-recovery"
+    ],
+    "docs/troubleshooting/troubleshooting.md": [
+      "troubleshooting"
+    ]
+  }
+}

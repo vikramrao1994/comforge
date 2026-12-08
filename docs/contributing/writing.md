@@ -47,13 +47,74 @@ Rules for diagrams, charts, demos and brand files are in
 in CI, legible in light and dark, with alt text that states what the picture shows, and small.
 Prefer one good picture to decorating every section.
 
+## Page types
+
+Every page under `docs/` has one type, declared in [`docs/pages.json`](../pages.json) with its
+place in the site's navigation (`bun run validate pages`). The types follow
+[Diátaxis](https://diataxis.fr/), as Mintlify's
+[guide to technical documentation](https://www.mintlify.com/library/how-to-write-technical-documentation)
+applies it: a page that teaches, solves, describes and explains at once does none of them well.
+
+| Type | Answers | Lives in | Rule |
+|---|---|---|---|
+| `tutorial` | "Show me it working" | Get started | one complete path from an empty project to a visible result, every step shown |
+| `how-to` | "How do I …?" | Guides, Integrations | one task, for a reader who already knows what they want |
+| `reference` | "What exactly does … do?" | Reference | complete and exact, generated where a contract exists |
+| `explanation` | "Why does it work this way?" | Concepts, decisions | the model and the trade-offs, no steps |
+| `reproduction` | "Prove it" | Resources › Recipes | the CI-executed `sh recipe` script for a task; linked from its guide, never the first page a reader is sent to |
+| `evidence` | "What was measured?" | Resources, reports | demos, benchmarks, case studies, with their limits |
+| `index`, `project` | landing pages; how this repository is run | anywhere; Project | |
+
+One task has one canonical page: the manifest's `task` is unique. Another page that needs the
+task links there instead of repeating it.
+
+### A tutorial or how-to
+
+The check requires the sections in bold; the rest is how to write them. The shape follows
+Vercel's CLI guides (for example [deploying from the CLI](https://vercel.com/docs/projects/deploy-from-cli)):
+the answer first, then numbered steps that each pair a command with what happens.
+
+1. **Title**: a verb and the outcome ("Search your repository's decisions"), not a feature name.
+2. **Opening**: one or two sentences: what the reader has at the end, and when this page
+   applies. The first command or snippet is on the first screen.
+3. **`## Before you begin`**: runtime and the exact published package versions the page was
+   tested with; the starting state (any Git repository, a configured one, a pushed base branch);
+   permissions and credentials; and any cost, network call or write. Say which interface the
+   page uses, and name the equivalent ones only where they really do the same thing.
+4. **`## 1. <action>`**, `## 2. <action>`, …: one action per step. One or two sentences on why,
+   then the command or snippet with its filename (an info string like `ts [src/main.ts]`) and working
+   directory, then what the reader should see. Every import, helper and variable a snippet uses
+   is defined in it or in an earlier step, or the step links the complete file. Fixture plumbing
+   stays in the example project. A step that writes says what it changes, and shows the dry run
+   before `--execute`.
+5. **`## Verify …`**: one deterministic check, its real output, and what that output means.
+6. **`## Troubleshooting`**: symptom or error code, cause, the exact fix. Link
+   [errors](../reference/errors.md) for the rest.
+7. Optional: **cleanup or rollback**, saying what to remove and what stays.
+8. **`## Next steps`**: two or three links: the next task, the reference, the complete runnable
+   example or recipe.
+
+Keep each step's purpose and its observable result together; cut anything that is neither. Use
+second person and the imperative ("Run", "Add") and short paragraphs. Keep internal ticket ids,
+evidence file names and CI mechanics out of the reading path: they belong under "How this page
+is tested" on a recipe, or in `evidence/`. A block of commands at the top is welcome when it is
+safe to paste as a whole; never put a write with `--execute` in one.
+
+**Output is real**: copied from a run against the published packages, shortened with `…`, never
+edited. Fence it with the info string `text [output]`.
+
+**Anchors are a contract.** Links from READMEs, package pages, agents' context and other sites
+point at headings. When you rename or remove a heading, keep its old anchor on its own line
+above the new heading: `<a id="old-anchor"></a>`. `tests/docs/fixtures/doc-anchors.json` freezes
+every anchor that existed; `bun run validate pages` fails when one disappears.
+
 ## Structure
 
 - **README:** pitch, a read-only first command, one demo, outcomes, proof with its limits, packages,
   links. Reference depth goes elsewhere.
-- **Getting started and guides:** one task per page, the commands, then the limits.
+- **Getting started and guides:** one task per page, in the shape above.
 - **Recipes:** executable, with "How this page is tested", errors and cleanup sections
-  (`bun run validate recipes`).
+  (`bun run validate recipes`). A recipe opens by linking the guide that owns its task.
 - **Reference and concepts:** complete and exact. This is where precision lives.
 - **Package READMEs:** useful alone on npm: what it does, install, one example, its surface, a
   link back. Image URLs use `https://github.com/vikramrao1994/comforge/raw/main/…`.

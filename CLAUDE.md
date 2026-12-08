@@ -25,6 +25,9 @@ only guidance: [what enforces what](docs/contributing/enforcement.md).
 - A change to shipped package files needs a release intent in `release-intents/` (release planner).
 - Public API, exit codes, error codes and record formats are compatibility contracts
   (`tests/cli/contracts.test.ts`, frozen fixtures). Never edit a released record in `releases/`.
+- Every page under `docs/` has a type and a place in `docs/pages.json`; a guide follows the template
+  in [the writing guide](docs/contributing/writing.md#page-types); no heading anchor is ever
+  dropped (`bun run validate pages`).
 - Never commit credentials, personal data or private repository content (`bun run disclosure`, CI).
 - Tests are credential-free and model-free; run `bun test` only with `--isolate`.
 - The harness in `harness/` is the published release that governs this repository; never point it

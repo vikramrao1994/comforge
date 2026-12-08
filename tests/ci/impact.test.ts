@@ -435,7 +435,9 @@ describe("isolation the narrowing relies on", () => {
     // Each of these runs in job `checks`, which a website change still triggers, or only names
     // website paths as fixtures: the classifier and the routing tests (fixtures, sources.ts), the
     // workflow policy test (sources.ts), the brand check and the knowledge validator, which
-    // reads the site's document selection (both in `bun run validate`).
+    // reads the site's document selection (both in `bun run validate`). The docs inventory
+    // (tooling/docs/inventory.ts) imports the site's pure route function; it is an evidence tool
+    // that no CI job runs, so nothing narrowed away depends on it.
     const declared = [
       "tests/ci/deployment.test.ts",
       "tests/ci/gate.test.ts",
@@ -443,6 +445,7 @@ describe("isolation the narrowing relies on", () => {
       "tests/release/workflowPolicy.test.ts",
       "tooling/brand/brand.ts",
       "tooling/ci/impact.ts",
+      "tooling/docs/inventory.ts",
       "tooling/knowledge.ts",
     ];
     expect(readers.filter((f) => !declared.includes(f))).toEqual([]);

@@ -1,0 +1,302 @@
+{
+  "schema": "comforge-docs-pages/v1",
+  "groups": [
+    { "id": "start", "title": "Get started", "sequence": true },
+    { "id": "guides", "title": "Guides" },
+    { "id": "integrations", "title": "Integrations" },
+    { "id": "concepts", "title": "Concepts" },
+    { "id": "reference", "title": "Reference" },
+    {
+      "id": "resources",
+      "title": "Resources",
+      "subs": [
+        { "id": "help", "title": "Help and feedback" },
+        { "id": "recipes", "title": "Recipes (CI reproductions)", "sequence": true },
+        { "id": "demos", "title": "Recorded demos" },
+        { "id": "benchmarks", "title": "Benchmarks" },
+        { "id": "case-studies", "title": "Case studies" }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Project",
+      "subs": [
+        { "id": "contributing", "title": "Contributing" },
+        { "id": "decisions", "title": "Architecture decisions", "sequence": true },
+        { "id": "reports", "title": "Reports" }
+      ]
+    }
+  ],
+  "pages": [
+    { "source": "docs/README.md", "group": "start", "type": "index", "label": "Introduction", "keywords": ["docs", "start here", "home"] },
+    { "source": "docs/getting-started/overview.md", "group": "start", "type": "explanation", "keywords": ["what is comforge", "evaluate", "when to use"] },
+    {
+      "source": "docs/getting-started/quickstart-cli.md",
+      "group": "start",
+      "type": "tutorial",
+      "label": "Quickstart",
+      "task": "first-success",
+      "audience": ["evaluator", "agent-user"],
+      "interfaces": ["cli"],
+      "keywords": ["install", "getting started", "first command", "npm", "setup"]
+    },
+    {
+      "source": "docs/getting-started/quickstart-mcp.md",
+      "label": "MCP server",
+      "group": "start",
+      "type": "how-to",
+      "task": "run-mcp-server",
+      "audience": ["agent-user", "host-operator"],
+      "interfaces": ["mcp", "agent-config"],
+      "keywords": ["model context protocol", "comforge-mcp", "profiles", "toolset", "stdio"]
+    },
+    {
+      "source": "docs/getting-started/existing-repository.md",
+      "label": "Adopt existing work",
+      "group": "start",
+      "type": "how-to",
+      "task": "adopt-existing-work",
+      "audience": ["maintainer"],
+      "interfaces": ["cli"],
+      "keywords": ["brownfield", "spec adopt", "adopt pull request", "migrate"]
+    },
+
+    { "source": "docs/guides/README.md", "group": "guides", "type": "index", "label": "All guides" },
+    {
+      "source": "docs/guides/find-decisions.md",
+      "label": "Search your decisions",
+      "group": "guides",
+      "type": "how-to",
+      "task": "search-knowledge",
+      "audience": ["agent-user", "sdk-developer"],
+      "interfaces": ["cli", "mcp", "typescript"],
+      "keywords": ["knowledge search", "cite", "decision records", "adr", "history", "lexical", "freshness"]
+    },
+    {
+      "source": "docs/guides/hybrid-retrieval.md",
+      "label": "Hybrid retrieval",
+      "group": "guides",
+      "type": "how-to",
+      "task": "hybrid-retrieval",
+      "audience": ["sdk-developer"],
+      "interfaces": ["typescript"],
+      "keywords": ["semantic search", "embeddings", "vector", "embedder", "searchHybrid", "fallback", "budget"]
+    },
+    {
+      "source": "docs/guides/enforce-architecture.md",
+      "label": "Enforce architecture",
+      "group": "guides",
+      "type": "how-to",
+      "task": "architecture-policy",
+      "audience": ["maintainer", "sdk-developer"],
+      "interfaces": ["cli", "typescript", "ci"],
+      "keywords": ["layering", "boundaries", "ownership", "hygiene", "architecture validate", "policy"]
+    },
+    {
+      "source": "docs/guides/secure-agent-changes.md",
+      "label": "Block security regressions",
+      "group": "guides",
+      "type": "how-to",
+      "task": "security-check",
+      "audience": ["maintainer"],
+      "interfaces": ["cli", "typescript", "ci"],
+      "keywords": ["security check", "runSecurity", "permissions", "weakening", "policy", "credential", "secret"]
+    },
+    {
+      "source": "docs/guides/govern-writes.md",
+      "label": "Governed changes",
+      "group": "guides",
+      "type": "how-to",
+      "task": "governed-writes",
+      "audience": ["maintainer", "agent-user"],
+      "interfaces": ["cli", "mcp"],
+      "keywords": ["lifecycle", "start", "verify", "deliver", "pull request", "dry run", "execute", "recover"]
+    },
+    {
+      "source": "docs/guides/verify-evidence.md",
+      "label": "Verify evidence",
+      "group": "guides",
+      "type": "how-to",
+      "task": "verify-evidence",
+      "audience": ["maintainer"],
+      "interfaces": ["cli", "mcp"],
+      "keywords": ["evidence", "status", "completion record", "report", "resume", "audit"]
+    },
+    {
+      "source": "docs/guides/exchange-artifacts.md",
+      "label": "Exchange files",
+      "group": "guides",
+      "type": "how-to",
+      "task": "exchange-artifacts",
+      "audience": ["agent-user", "sdk-developer"],
+      "interfaces": ["cli", "typescript", "mcp"],
+      "keywords": ["artifacts", "attach", "pull", "screenshots", "mockups", "files", "sha-256"]
+    },
+
+    { "source": "docs/integrations/README.md", "group": "integrations", "type": "index", "label": "All integrations" },
+    {
+      "source": "docs/integrations/claude-code.md",
+      "label": "Claude Code",
+      "group": "integrations",
+      "type": "how-to",
+      "task": "setup-claude-code",
+      "audience": ["agent-user"],
+      "interfaces": ["agent-config", "cli", "mcp"],
+      "keywords": ["claude", "anthropic", ".mcp.json", "skills", "hook", "agent install"]
+    },
+    {
+      "source": "docs/integrations/codex.md",
+      "label": "Codex",
+      "group": "integrations",
+      "type": "how-to",
+      "task": "setup-codex",
+      "audience": ["agent-user"],
+      "interfaces": ["agent-config", "cli", "mcp"],
+      "keywords": ["openai", "codex-cli", "config.toml", "hook", "agent install"]
+    },
+    {
+      "source": "docs/integrations/opencode.md",
+      "label": "OpenCode",
+      "group": "integrations",
+      "type": "how-to",
+      "task": "setup-opencode",
+      "audience": ["agent-user"],
+      "interfaces": ["agent-config", "cli", "mcp"],
+      "keywords": ["opencode.json", "plugin", "agent install"]
+    },
+    {
+      "source": "docs/integrations/typescript.md",
+      "group": "integrations",
+      "type": "how-to",
+      "task": "sdk-setup",
+      "audience": ["sdk-developer"],
+      "interfaces": ["typescript"],
+      "label": "TypeScript SDK",
+      "keywords": ["sdk", "node", "bun", "import", "library", "embed", "custom app", "programmatic"]
+    },
+    {
+      "source": "docs/integrations/cursor.md",
+      "label": "Cursor",
+      "group": "integrations",
+      "type": "how-to",
+      "task": "setup-cursor",
+      "audience": ["agent-user"],
+      "interfaces": ["agent-config", "mcp"],
+      "keywords": ["cursor", "mcp.json"]
+    },
+    {
+      "source": "docs/integrations/generic.md",
+      "label": "Other MCP clients",
+      "group": "integrations",
+      "type": "how-to",
+      "task": "setup-any-mcp-client",
+      "audience": ["agent-user", "host-operator"],
+      "interfaces": ["mcp", "agent-config"],
+      "keywords": ["other agents", "mcp client", "stdio", "generic"]
+    },
+
+    { "source": "docs/concepts/architecture.md", "group": "concepts", "type": "explanation", "keywords": ["packages", "how it fits"] },
+    { "source": "docs/concepts/engineering-knowledge.md", "group": "concepts", "type": "explanation", "keywords": ["index", "retrieval", "lexical", "hybrid"] },
+    { "source": "docs/concepts/repository-policy.md", "group": "concepts", "type": "explanation" },
+    { "source": "docs/concepts/agent-security.md", "group": "concepts", "type": "explanation", "label": "Agent security", "keywords": ["threat model"] },
+    { "source": "docs/concepts/tool-call-enforcement.md", "group": "concepts", "type": "explanation", "keywords": ["hooks", "deny git push"] },
+    { "source": "docs/concepts/artifact-exchange.md", "group": "concepts", "type": "explanation" },
+    { "source": "docs/concepts/protocols-and-authority.md", "group": "concepts", "type": "explanation", "keywords": ["grants", "receipts", "specification digest"] },
+    { "source": "docs/concepts/persistence-and-reconciliation.md", "group": "concepts", "type": "explanation", "keywords": ["ledger", "recover", "exactly once"] },
+    { "source": "docs/concepts/host-services.md", "group": "concepts", "type": "explanation", "keywords": ["embed", "server"] },
+    { "source": "docs/security/authorization-and-trust.md", "group": "concepts", "type": "explanation", "keywords": ["authorization", "operator", "owner-grant", "trust"] },
+
+    { "source": "docs/reference/README.md", "group": "reference", "type": "index", "label": "All reference" },
+    { "source": "docs/reference/tool-selection.md", "group": "reference", "type": "reference", "label": "Choosing an interface", "keywords": ["cli or mcp or sdk", "which tool"] },
+    { "source": "docs/reference/cli.md", "group": "reference", "type": "reference", "label": "CLI", "keywords": ["commands", "flags", "comforge"] },
+    { "source": "docs/reference/mcp.md", "group": "reference", "type": "reference", "label": "MCP", "keywords": ["tools", "comforge-mcp"] },
+    { "source": "docs/reference/api.md", "group": "reference", "type": "reference", "label": "TypeScript API", "keywords": ["sdk", "exports"] },
+    { "source": "docs/reference/core.md", "group": "reference", "type": "reference", "label": "@comforge/core" },
+    { "source": "docs/reference/configuration.md", "group": "reference", "type": "reference", "keywords": ["comforge.config.json", "settings"] },
+    { "source": "docs/reference/errors.md", "group": "reference", "type": "reference", "label": "Errors and exit codes", "keywords": ["error codes", "exit code"] },
+    { "source": "docs/reference/compatibility.md", "group": "reference", "type": "reference", "keywords": ["node version", "bun version", "runtimes", "platforms"] },
+    { "source": "docs/reference/inventory/cli-commands.md", "group": "reference", "type": "reference" },
+    { "source": "docs/reference/inventory/cli-errors.md", "group": "reference", "type": "reference" },
+    { "source": "docs/reference/inventory/mcp-tools.md", "group": "reference", "type": "reference" },
+    { "source": "docs/reference/inventory/mcp-errors.md", "group": "reference", "type": "reference" },
+    { "source": "docs/reference/inventory/configuration.md", "group": "reference", "type": "reference" },
+    { "source": "docs/reference/inventory/api.md", "group": "reference", "type": "reference" },
+
+    { "source": "docs/troubleshooting/troubleshooting.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["symptom", "fix", "not working"] },
+    { "source": "docs/troubleshooting/known-limitations.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["limits", "unsupported"] },
+    { "source": "docs/troubleshooting/migration-and-recovery.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["migrate", "upgrade", "rollback"] },
+    { "source": "docs/getting-started/try-it.md", "group": "resources", "sub": "help", "type": "project", "label": "Try it and give feedback" },
+
+    { "source": "docs/recipes/README.md", "group": "resources", "sub": "recipes", "type": "index", "label": "All recipes" },
+    { "source": "docs/recipes/01-first-governed-initiative.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/02-mcp-for-coding-agents.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/03-parallel-initiatives.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/04-interrupted-handover-and-recovery.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/05-owner-grants.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/06-specification-review-revision.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/07-embedded-host-services.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/08-file-and-sqlite-persistence.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/09-non-typescript-project.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/10-governed-npm-release.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/11-context-routing.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/12-knowledge-retrieval.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/13-evidence-report.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/14-consumer-verify-and-update.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/15-agent-setup-and-compact-reads.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/16-benchmark-fixture.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/17-remote-http-mcp.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/18-brownfield-adoption.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/19-secure-agent-changes.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+    { "source": "docs/recipes/20-artifact-exchange.md", "group": "resources", "sub": "recipes", "type": "reproduction" },
+
+    { "source": "docs/demos/README.md", "group": "resources", "sub": "demos", "type": "index", "label": "All demos" },
+    { "source": "docs/demos/first-workflow.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/decision-search.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/hybrid-sdk.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/architecture-check.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/security-blocked-regression.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/tool-call-hook.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/adopt-existing-work.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/evidence-history.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/parallel-agents.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/interrupted-recovery.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/artifact-exchange.md", "group": "resources", "sub": "demos", "type": "evidence" },
+
+    { "source": "docs/benchmarks/README.md", "group": "resources", "sub": "benchmarks", "type": "index", "label": "All benchmarks" },
+    { "source": "docs/benchmarks/summary.md", "group": "resources", "sub": "benchmarks", "type": "evidence" },
+    { "source": "docs/benchmarks/guided-integration-001.md", "group": "resources", "sub": "benchmarks", "type": "evidence" },
+    { "source": "docs/benchmarks/e2e-001-diagnosis.md", "group": "resources", "sub": "benchmarks", "type": "evidence" },
+    { "source": "docs/benchmarks/efficiency-001.md", "group": "resources", "sub": "benchmarks", "type": "evidence" },
+    { "source": "docs/benchmarks/agent-integration-001.md", "group": "resources", "sub": "benchmarks", "type": "evidence" },
+    { "source": "docs/benchmarks/methodology.md", "group": "resources", "sub": "benchmarks", "type": "explanation" },
+
+    { "source": "docs/case-studies/reference-consumer.md", "group": "resources", "sub": "case-studies", "type": "evidence" },
+
+    { "source": "docs/contributing/contributing.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/writing.md", "group": "project", "sub": "contributing", "type": "project", "keywords": ["authoring", "style guide", "diataxis", "template"] },
+    { "source": "docs/contributing/knowledge.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/enforcement.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/ci.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/reuse.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/release-governance.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/release-transition.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/visual-identity.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/website.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/website-frontend.md", "group": "project", "sub": "contributing", "type": "project" },
+
+    { "source": "docs/decisions/0001-deterministic-governance.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0002-published-harness.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0003-single-publisher.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0004-advisory-reviews.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0005-fresh-public-history.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0006-repository-policy-as-data.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0007-website.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0008-agent-hooks-from-the-harness.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0009-remote-knowledge-on-workers.md", "group": "project", "sub": "decisions", "type": "explanation" },
+
+    { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/documentation-003.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/developer-experience-001.md", "group": "project", "sub": "reports", "type": "evidence" }
+  ]
+}

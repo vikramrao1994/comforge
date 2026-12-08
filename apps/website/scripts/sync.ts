@@ -28,7 +28,7 @@ import {
 } from "../../../tooling/benchmarks/guided";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
-import { docRoute, type LinkContext, resolveDocLink } from "../lib/routes";
+import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
 import { siteUrl } from "../lib/site";
 
 export const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,32 +57,58 @@ function git(...args: string[]): string {
 }
 
 // ---------------------------------------------------------------- docs
+/**
+ * The page manifest (docs/pages.json, validated by `bun run validate pages`): each page's group,
+ * sub-group, type and reading order. URLs still follow the file path (lib/routes.ts); the
+ * manifest only decides where a page sits in the navigation and how search describes it.
+ */
+interface ManifestGroup {
+  id: string;
+  title: string;
+  sequence?: boolean;
+  subs?: { id: string; title: string; sequence?: boolean }[];
+}
+interface ManifestPage {
+  source: string;
+  group: string;
+  sub?: string;
+  type: string;
+  label?: string;
+  keywords?: string[];
+  interfaces?: string[];
+}
+export interface PageManifest {
+  groups: ManifestGroup[];
+  pages: ManifestPage[];
+}
+
+/** How a page's type is named to readers (search results, the label above a title). */
+export const TYPE_LABELS: Record<string, string> = {
+  index: "Overview",
+  tutorial: "Tutorial",
+  "how-to": "Guide",
+  reference: "Reference",
+  explanation: "Concept",
+  reproduction: "Recipe",
+  evidence: "Evidence",
+  project: "Project",
+};
+
 export interface DocEntry {
   source: string;
   route: string;
   title: string;
+  /** The sidebar's text: the manifest's label, else the title. */
+  label: string;
   description: string;
-  section: string;
+  group: string;
+  groupTitle: string;
+  sub: string | null;
+  subTitle: string | null;
+  type: string;
+  keywords: string[];
+  interfaces: string[];
 }
-
-const SECTION_TITLES: Record<string, string> = {
-  "getting-started": "Getting started",
-  concepts: "Concepts",
-  guides: "Guides",
-  recipes: "Recipes",
-  integrations: "Integrations",
-  reference: "API reference",
-  security: "Security",
-  benchmarks: "Benchmarks",
-  decisions: "Architecture decisions",
-  troubleshooting: "Troubleshooting",
-  "case-studies": "Case studies",
-  demos: "Recorded demos",
-  contributing: "Contributing",
-  reports: "Reports",
-  "": "Overview",
-};
-export const SECTION_ORDER = Object.keys(SECTION_TITLES);
 
 function firstHeading(md: string, fallback: string): string {
   const m = md.match(/^#\s+(.+)$/m);
@@ -139,8 +165,23 @@ export function rewriteLinks(md: string, ctx: LinkContext): string {
  * with arrow-key navigation, every panel kept in the page): each block's title becomes
  * "<label> · <file>" because a tab hides the block's own filename header. `sync="interface"`
  * remembers the reader's choice across pages, so a group's labels are always in the same order
- * (TypeScript, CLI, MCP), and only interfaces that really do the same thing get a tab.
+ * (TypeScript, CLI, MCP), and only interfaces that really do the same thing get a tab. A group
+ * whose labels are all package managers (`npm | bun`) remembers that choice separately
+ * (`sync="package-manager"`).
  */
+export const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"];
+
+/**
+ * Which remembered choice a group follows: package-manager tabs (npm | bun) are their own
+ * preference, so picking Bun to install never switches an interface group to another tab, and
+ * the reverse.
+ */
+export function syncKey(labels: string[]): string {
+  return labels.every((l) => PACKAGE_MANAGERS.includes(l.toLowerCase()))
+    ? "package-manager"
+    : "interface";
+}
+
 export function codeGroups(md: string, where = "markdown"): string {
   return md.replace(
     /^<!--\s*code-group:\s*(.+?)\s*-->\n([\s\S]*?)^<!--\s*\/code-group\s*-->$/gm,
@@ -159,7 +200,7 @@ export function codeGroups(md: string, where = "markdown"): string {
         const title = file ? `${labels[i]} · ${file}` : labels[i];
         return `${fence}${lang} [${title}]${m?.[3] ?? ""}\n${code}${fence}`;
       });
-      return `::code-group{sync="interface"}\n${tabs.join("\n\n")}\n::`;
+      return `::code-group{sync="${syncKey(labels)}"}\n${tabs.join("\n\n")}\n::`;
     },
   );
 }
@@ -194,39 +235,133 @@ function yamlString(s: string): string {
   return JSON.stringify(s);
 }
 
-function buildDocs(files: Map<string, string>): DocEntry[] {
+/**
+ * `<a id="x"></a>` keeps an old anchor in the Markdown (GitHub scrolls to it). On the site it
+ * becomes an empty `<span>` with the site's id form: Nuxt UI renders an `<a>` without `href` as
+ * an unnamed button, which assistive technology would announce.
+ */
+export function keptAnchors(md: string): string {
+  return md.replace(
+    /^<a id="([^"]+)"><\/a>$/gm,
+    (_all, id: string) => `<span id="${siteAnchor(id)}"></span>`,
+  );
+}
+
+/**
+ * Orders the docs as the manifest does and reports any page it does not list (the build fails:
+ * a page without a place in the navigation is a page nobody finds).
+ */
+export function placeDocs(
+  manifest: PageManifest,
+  sources: string[],
+): {
+  placed: (ManifestPage & { groupTitle: string; subTitle: string | null })[];
+  problems: string[];
+} {
+  const groups = new Map(manifest.groups.map((g) => [g.id, g]));
+  const listed = new Map(manifest.pages.map((p) => [p.source, p]));
+  const problems = sources
+    .filter((s) => !listed.has(s))
+    .map((s) => `docs/pages.json does not list ${s}`);
+  const exists = new Set(sources);
+  const placed = manifest.pages
+    .filter((p) => exists.has(p.source))
+    .map((p) => {
+      const g = groups.get(p.group);
+      if (!g) problems.push(`docs/pages.json: ${p.source} has unknown group ${p.group}`);
+      const sub = p.sub ? (g?.subs?.find((x) => x.id === p.sub) ?? null) : null;
+      return { ...p, groupTitle: g?.title ?? p.group, subTitle: sub?.title ?? null };
+    });
+  // Navigation order: groups in manifest order, then subs in order, pages in manifest order.
+  const rank = (p: ManifestPage) => {
+    const gi = manifest.groups.findIndex((g) => g.id === p.group);
+    const si = groups.get(p.group)?.subs?.findIndex((x) => x.id === p.sub) ?? 0;
+    return gi * 100 + Math.max(si, 0);
+  };
+  placed.sort((a, b) => rank(a) - rank(b));
+  return { placed, problems };
+}
+
+/** Previous and next only inside a group or sub-group the manifest marks as a sequence. */
+export function sequenceLinks(
+  manifest: PageManifest,
+  docs: DocEntry[],
+): Map<string, { prev: DocEntry | null; next: DocEntry | null }> {
+  const out = new Map<string, { prev: DocEntry | null; next: DocEntry | null }>();
+  for (const g of manifest.groups) {
+    const runs: DocEntry[][] = [];
+    if (g.sequence) runs.push(docs.filter((d) => d.group === g.id && !d.sub));
+    for (const sub of g.subs ?? [])
+      if (sub.sequence) runs.push(docs.filter((d) => d.group === g.id && d.sub === sub.id));
+    for (const run of runs)
+      run.forEach((d, i) => {
+        out.set(d.source, { prev: run[i - 1] ?? null, next: run[i + 1] ?? null });
+      });
+  }
+  return out;
+}
+
+function buildDocs(
+  files: Map<string, string>,
+  problems: string[],
+): {
+  docs: DocEntry[];
+  manifest: PageManifest;
+} {
   const sources = walk("docs", (f) => f.endsWith(".md"));
   const known = new Set(sources);
-  const entries: DocEntry[] = [];
-  for (const source of sources) {
-    const md = read(source);
-    const route = docRoute(source);
-    const rel = source.slice("docs/".length);
-    const section = rel.includes("/") ? rel.split("/")[0] : "";
-    const title = firstHeading(md, path.basename(source, ".md"));
-    const description = firstParagraph(md);
-    entries.push({ source, route, title, description, section });
+  const manifest = json<PageManifest>("docs/pages.json");
+  const { placed, problems: placement } = placeDocs(manifest, sources);
+  problems.push(...placement);
+  const docs: DocEntry[] = placed.map((p) => {
+    const md = read(p.source);
+    const title = firstHeading(md, path.basename(p.source, ".md"));
+    return {
+      source: p.source,
+      route: docRoute(p.source),
+      title,
+      label: p.label ?? title,
+      description: firstParagraph(md),
+      group: p.group,
+      groupTitle: p.groupTitle,
+      sub: p.sub ?? null,
+      subTitle: p.subTitle,
+      type: p.type,
+      keywords: p.keywords ?? [],
+      interfaces: p.interfaces ?? [],
+    };
+  });
+  const around = sequenceLinks(manifest, docs);
+  for (const d of docs) {
+    const md = read(d.source);
     const body = codeGroups(
-      collapseLongShell(rewriteLinks(md, { source, known, github: GITHUB })),
-      source,
+      collapseLongShell(keptAnchors(rewriteLinks(md, { source: d.source, known, github: GITHUB }))),
+      d.source,
     );
+    const link = (e: DocEntry | null | undefined) => (e ? { path: e.route, title: e.label } : null);
+    const seq = around.get(d.source);
     const front = [
       "---",
-      `title: ${yamlString(title)}`,
-      `description: ${yamlString(description)}`,
-      `source: ${yamlString(source)}`,
-      `editUrl: ${yamlString(`${GITHUB}/edit/main/${source}`)}`,
-      `section: ${yamlString(SECTION_TITLES[section] ?? section)}`,
+      `title: ${yamlString(d.title)}`,
+      `description: ${yamlString(d.description)}`,
+      `source: ${yamlString(d.source)}`,
+      `editUrl: ${yamlString(`${GITHUB}/edit/main/${d.source}`)}`,
+      `section: ${yamlString(d.subTitle ?? d.groupTitle)}`,
+      `group: ${yamlString(d.groupTitle)}`,
+      `sub: ${yamlString(d.subTitle ?? "")}`,
+      `pageType: ${yamlString(TYPE_LABELS[d.type] ?? d.type)}`,
+      `prev: ${JSON.stringify(link(seq?.prev))}`,
+      `next: ${JSON.stringify(link(seq?.next))}`,
       "---",
       "",
     ].join("\n");
     // A section index (README.md) becomes <route>/index.md; every other page <route>.md.
-    const target = source.endsWith("README.md")
-      ? `${route.slice(1)}/index.md`
-      : `${route.slice(1)}.md`;
+    const target = d.source.endsWith("README.md")
+      ? `${d.route.slice(1)}/index.md`
+      : `${d.route.slice(1)}.md`;
     files.set(path.posix.join("content", target), front + body);
   }
-  return entries;
+  return { docs, manifest };
 }
 
 // ---------------------------------------------------------------- packages and releases
@@ -568,13 +703,27 @@ export function plainText(md: string): string {
     .trim();
 }
 
+/**
+ * One record per page. `keywords` holds what a reader types that a page may not say: the
+ * manifest's synonyms, the page's interfaces, and the error codes and commands it names in
+ * backticks (`authorization-required`, `comforge security check`), so a search for an error
+ * lands on the page that explains it. `type` says what kind of page a result is.
+ */
+export function pageKeywords(md: string, extra: string[]): string {
+  const prose = md.replace(/```[\s\S]*?```/g, " ");
+  const codes = [...prose.matchAll(/`([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`/g)].map((m) => m[1]);
+  return [...new Set([...extra, ...codes])].join(" ");
+}
+
 function searchIndex(docs: DocEntry[], pages: { route: string; title: string; text: string }[]) {
   return [
     ...pages.map((p) => ({
       id: p.route,
       title: p.title,
       section: "Site",
+      type: "Page",
       headings: "",
+      keywords: "",
       text: p.text,
     })),
     ...docs.map((d) => {
@@ -585,8 +734,10 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
       return {
         id: d.route,
         title: d.title,
-        section: SECTION_TITLES[d.section] ?? d.section,
+        section: d.subTitle ?? d.groupTitle,
+        type: TYPE_LABELS[d.type] ?? d.type,
         headings,
+        keywords: pageKeywords(md, [...d.keywords, ...d.interfaces]),
         text: plainText(md).slice(0, 2400),
       };
     }),
@@ -611,14 +762,14 @@ export function generate(): {
   const commit = git("rev-parse", "HEAD") || (process.env.WORKERS_CI_COMMIT_SHA ?? "");
   const commitDate = git("log", "-1", "--format=%cs");
 
-  const docs = buildDocs(files);
+  const { docs, manifest } = buildDocs(files, problems);
   const packages = buildPackages();
   const changelog = buildChangelog(packages);
   const quickstart = read("docs/getting-started/quickstart-cli.md");
   const install = {
-    readOnly: snippetUnder(quickstart, "### Search what was decided"),
-    agents: snippetUnder(quickstart, "### Route tasks and give your agent skills"),
-    governed: snippetUnder(quickstart, "## Path 2 — governed changes"),
+    readOnly: snippetUnder(quickstart, "## 2. Install the CLI and search what was decided"),
+    agents: snippetUnder(quickstart, "## 5. Route tasks and give your agent skills"),
+    governed: snippetUnder(quickstart, "## Optional: make governed changes"),
     source: "docs/getting-started/quickstart-cli.md",
   };
 
@@ -645,7 +796,7 @@ export function generate(): {
     "guided.quality.C": aggregate.arms.C.quality.toFixed(2),
     "guided.sessions": String(guided.runs.length),
     "docs.recipes": String(
-      docs.filter((d) => d.section === "recipes" && !d.source.endsWith("README.md")).length,
+      docs.filter((d) => d.type === "reproduction" && d.source.startsWith("docs/recipes/")).length,
     ),
   };
   for (const p of packages) values[`version.${p.id}`] = p.released ?? "unreleased";
@@ -662,15 +813,21 @@ export function generate(): {
   };
   files.set("data/site.json", `${JSON.stringify(site, null, 2)}\n`);
   const nav = {
-    docs: docs.map(({ route, title, description, section, source }) => ({
+    docs: docs.map(({ route, title, label, description, group, sub, type, source }) => ({
       route,
       title,
+      label,
       description,
-      section,
+      group,
+      sub,
+      type,
       source,
     })),
-    sectionOrder: SECTION_ORDER,
-    sectionTitles: SECTION_TITLES,
+    groups: manifest.groups.map(({ id, title, subs }) => ({
+      id,
+      title,
+      subs: (subs ?? []).map(({ id: subId, title: subTitle }) => ({ id: subId, title: subTitle })),
+    })),
   };
   files.set("data/docs.json", `${JSON.stringify(nav)}\n`);
   files.set("data/changelog.json", `${JSON.stringify(changelog, null, 2)}\n`);

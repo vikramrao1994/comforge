@@ -21,7 +21,11 @@ const ABSOLUTE = new RegExp(
   `^https://(?:github\\.com/${PUBLIC}/(?:blob|tree|raw)/main/|raw\\.githubusercontent\\.com/${PUBLIC}/main/)([^?#]*)(#.*)?$`,
 );
 
-/** GitHub's heading anchor: lowercase, punctuation dropped, spaces to hyphens, -N on repeats. */
+/**
+ * GitHub's heading anchor: lowercase, punctuation dropped, spaces to hyphens, -N on repeats.
+ * An explicit `<a id="old-anchor"></a>` on its own line also counts: a page keeps a renamed
+ * heading's old anchor that way (GitHub and the website both scroll to it).
+ */
 export function anchors(markdown: string): Set<string> {
   const seen = new Map<string, number>();
   const out = new Set<string>();
@@ -29,6 +33,8 @@ export function anchors(markdown: string): Set<string> {
   for (const line of markdown.split("\n")) {
     if (line.trimStart().startsWith("```")) fenced = !fenced;
     if (fenced) continue;
+    const kept = line.match(/^<a id="([^"]+)"><\/a>$/);
+    if (kept) out.add(kept[1] as string);
     const m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (!m) continue;
     const base = (m[1] as string)

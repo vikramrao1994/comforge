@@ -402,7 +402,11 @@
         "integration guide",
         "typescript example",
         "sdk example",
-        "snippet"
+        "snippet",
+        "guide",
+        "how-to",
+        "page manifest",
+        "diataxis"
       ],
       "files": [
         "docs",
@@ -426,7 +430,7 @@
         "docs/benchmarks/README.md"
       ],
       "validation": [
-        "bun tooling/validate.ts docs skills routing knowledge reference invented versions recipes examples snippets benchmarks",
+        "bun tooling/validate.ts docs skills routing knowledge reference invented versions recipes examples snippets pages benchmarks",
         "bun test --isolate tests/docs"
       ]
     },

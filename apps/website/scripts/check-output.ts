@@ -4,7 +4,10 @@
  *
  * - secrets: no file contains a credential-shaped string (GitHub, npm, cloud keys, private keys);
  * - static only: no server bundle is referenced, and no source map ships;
- * - links: every internal href and src in every HTML page resolves to a generated file;
+ * - links: every internal href and src in every HTML page resolves to a generated file, and a
+ *   link with a #fragment into a page lands on an id that page has;
+ * - anchors: every heading anchor frozen in tests/docs/fixtures/doc-anchors.json is an id on its
+ *   page's route, in the site's id form (lib/routes.ts siteAnchor): old links keep working;
  * - budgets: the entry script, total client JavaScript, the search index and the homepage
  *   document stay within the recorded budgets.
  *
@@ -13,9 +16,20 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { docRoute, siteAnchor } from "../lib/routes";
 
 const SITE = path.resolve(import.meta.dir, "..");
 const ROOT = path.join(SITE, ".output", "public");
+const ANCHORS = path.resolve(SITE, "../../tests/docs/fixtures/doc-anchors.json");
+
+/** The ids of every element in a page. */
+export function htmlIds(html: string): Set<string> {
+  return new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] as string));
+}
+
+function pageFile(route: string): string {
+  return path.join(ROOT, route.replace(/^\//, ""), "index.html");
+}
 
 /**
  * Budgets, gzip bytes. Baseline at introduction (Nuxt 4.7.1, Nuxt UI 4.13.1): largest client
@@ -90,6 +104,15 @@ if (import.meta.main) {
     if (f.endsWith(".map")) problems.push(`source map shipped: ${path.relative(ROOT, f)}`);
 
   let checkedLinks = 0;
+  let checkedFragments = 0;
+  const idCache = new Map<string, Set<string> | null>();
+  const idsOf = (route: string) => {
+    if (!idCache.has(route)) {
+      const file = pageFile(route);
+      idCache.set(route, existsSync(file) ? htmlIds(readFileSync(file, "utf8")) : null);
+    }
+    return idCache.get(route);
+  };
   for (const f of all.filter((x) => x.endsWith(".html"))) {
     const html = readFileSync(f, "utf8");
     for (const m of html.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)) {
@@ -98,6 +121,36 @@ if (import.meta.main) {
       checkedLinks += 1;
       if (!resolves(href))
         problems.push(`broken internal link ${href} in ${path.relative(ROOT, f)}`);
+      const [route, fragment] = href.split("#", 2) as [string, string | undefined];
+      if (fragment && /^\/(docs|integrations)\b/.test(route)) {
+        checkedFragments += 1;
+        const ids = idsOf(route.replace(/\/$/, "") || "/");
+        if (ids && !ids.has(decodeURIComponent(fragment)))
+          problems.push(
+            `link ${href} in ${path.relative(ROOT, f)}: no id "${fragment}" on ${route}`,
+          );
+      }
+    }
+  }
+
+  // Every anchor that ever existed (frozen at the base of the docs restructuring) still exists.
+  let checkedAnchors = 0;
+  if (existsSync(ANCHORS)) {
+    const frozen = JSON.parse(readFileSync(ANCHORS, "utf8")) as {
+      anchors: Record<string, string[]>;
+    };
+    for (const [source, list] of Object.entries(frozen.anchors)) {
+      const route = docRoute(source);
+      const ids = idsOf(route);
+      if (!ids) {
+        problems.push(`anchors: ${route} (${source}) is not generated`);
+        continue;
+      }
+      for (const a of list) {
+        checkedAnchors += 1;
+        if (!ids.has(siteAnchor(a)))
+          problems.push(`anchors: ${route}#${siteAnchor(a)} is gone (${source}#${a})`);
+      }
     }
   }
 
@@ -125,6 +178,8 @@ if (import.meta.main) {
     files: all.length,
     htmlPages: all.filter((f) => f.endsWith(".html")).length,
     internalLinksChecked: checkedLinks,
+    fragmentLinksChecked: checkedFragments,
+    frozenAnchorsChecked: checkedAnchors,
     javascript: { files: js.length, totalGzip: totalJs, largest: sizes.slice(0, 5) },
     searchIndexGzip: searchIndex,
     homeDocumentGzip: homeDocument,
@@ -142,6 +197,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links, JS ${totalJs} B gzip (largest ${largest} B), homepage document ${homeDocument} B gzip, no secret-shaped strings`,
+    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links (${checkedFragments} with a fragment), ${checkedAnchors} frozen anchors, JS ${totalJs} B gzip (largest ${largest} B), homepage document ${homeDocument} B gzip, no secret-shaped strings`,
   );
 }

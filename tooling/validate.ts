@@ -1,5 +1,5 @@
 /**
- * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|examples|snippets|benchmarks|capabilities|links|excerpts|brand|demos|knowledge|enforcement|architecture ...]`
+ * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|examples|snippets|pages|benchmarks|capabilities|links|excerpts|brand|demos|knowledge|enforcement|architecture ...]`
  * — the repository validators (all of them without arguments). Exit 0 only when every selected
  * check is clean.
  */
@@ -19,6 +19,7 @@ import {
 } from "./docs/checks";
 import { checkExamples } from "./docs/examples";
 import { checkLinks } from "./docs/links";
+import { checkPages } from "./docs/pages";
 import { checkSnippets } from "./docs/snippets";
 import { checkArchitecture, checkEnforcement } from "./enforcement";
 import { checkKnowledge } from "./knowledge";
@@ -42,6 +43,8 @@ export const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
   recipes: checkRecipes,
   examples: () => checkExamples(),
   snippets: checkSnippets,
+  // docs/pages.json: every page placed and typed; guides keep the template; no anchor is lost.
+  pages: checkPages,
   benchmarks: checkBenchmarks,
   capabilities: checkCapabilities,
   links: checkLinks,
