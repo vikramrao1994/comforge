@@ -1,0 +1,19 @@
+{
+  "schema": "comforge-knowledge-build/v1",
+  "repository": "vikramrao1994/comforge",
+  "revision": "1bd99044786171a75769bed4e9531e9415f538d6",
+  "host": "0.1.0",
+  "worker": {
+    "file": "worker.js",
+    "sha256": "92483bc4928e980ffd310feafe914e70f41353b883ab99b9fd5fb9def8bab492",
+    "bytes": 3645062
+  },
+  "snapshotManifest": {
+    "file": "manifest.json",
+    "sha256": "a751cd70d1c6f6f295a47757f2af6136b625efeba325ea1c022e6966e94f68bb",
+    "logicalDigest": "8bbc32d522891c560347b024eadf2f1f369570573176f6df4a61fda34adab3f1",
+    "policyDigest": "414113192f137030a3691d92ec70ae632611a8fbe4a167e706564c8f4578174a",
+    "documents": 119,
+    "sections": 884
+  }
+}

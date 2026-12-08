@@ -300,7 +300,7 @@
         "docs/contributing/release-transition.md",
         "docs/decisions/0002-published-harness.md",
         "docs/decisions/0003-single-publisher.md",
-        "docs/decisions/0009-remote-knowledge-on-workers.md",
+        "docs/decisions/0010-knowledge-host-continuous-delivery.md",
         "docs/recipes/10-governed-npm-release.md",
         "skills/contributor-release/SKILL.md",
         "skills/contributor-dependency-migration/SKILL.md"

@@ -3,7 +3,7 @@
 This is a private, read-only remote MCP endpoint for Comforge's own committed engineering
 knowledge, on Cloudflare Workers. It is a separate Worker from the website, with its own lockfile,
 configuration, CI job (`Knowledge MCP host`) and deployment. It is never published to npm. Why it is
-built this way: [decision 0009](../../docs/decisions/0009-remote-knowledge-on-workers.md).
+built this way: [decision 0010](../../docs/decisions/0010-knowledge-host-continuous-delivery.md).
 
 It serves `comforge_capabilities`, `comforge_knowledge_search`, `comforge_knowledge_get` and
 `comforge_knowledge_status`, from the published `@comforge/mcp` 0.12.2 and
@@ -13,13 +13,15 @@ GitHub reads, writes, execution, shell, checkout or model calls.
 ## Architecture
 
 ```text
- GitHub main ──(Workers Builds, exact commit)──▶ scripts/snapshot.ts ──▶ snapshot.json + manifest.json
-                                                     │ published buildKnowledgeBundle (committed blobs)
-                                                     │ published openKnowledgeBundle (verify)
-                                                     │ safety gates (fail closed)
-                                                     ▼
-                         build.ts (esbuild) ──▶ dist/worker.js (code + snapshot) ──▶ wrangler deploy --tag <commit>
-                                                                                      (one atomic Worker version)
+ push to main ──▶ CI (ci.yml) ── knowledge-build (no credential, exact commit) ──────────────────┐
+                    │           scripts/snapshot.ts ──▶ snapshot.json + manifest.json          │
+                    │             │ published buildKnowledgeBundle (committed blobs)           │ artifact +
+                    │             │ published openKnowledgeBundle (verify), safety gates       │ worker sha256
+                    │           build.ts (esbuild) ──▶ worker.js ──▶ build.json                │
+                    └─ CI gate ──▶ knowledge-deploy (knowledge-production environment) ◀───────┘
+                                   verify artifact → re-read gate → forward only
+                                   → wrangler deploy --tag <commit> (one Worker version: code + snapshot)
+                                   → readback → probe → rollback on a failed probe → deployment record
  MCP client ──HTTPS──▶ Worker
                        ├─ OAuth provider: /authorize, /callback (GitHub identity only), /oauth/token, /oauth/register,
                        │                  /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource
@@ -40,7 +42,7 @@ GitHub reads, writes, execution, shell, checkout or model calls.
 | `src/mcp.ts` | `/mcp`: transport checks, scope, allowlist, limits, the stateless published MCP server. |
 | `src/auth.ts`, `src/github.ts`, `src/worker.ts`, `src/config.ts` | The OAuth provider, consent page (S256 PKCE required from every client), the GitHub identity step, registration and token policies, strict configuration. |
 | `src/limiter.ts`, `src/audit.ts`, `src/control.ts`, `src/freshness.ts` | The per-principal limits, metadata-only audit, revocation state and its cache, and reference head. |
-| `scripts/deploy.ts` | The guarded deploy command for Workers Builds, gated on the exact commit's CI run. |
+| `scripts/deploy.ts` | `build` (credential-free artifact and build manifest), `activate` (gate, activation, readback, probe, rollback, deployment record), and the owner's manual recovery (`deploy:guarded`). |
 | `evaluation/` | The frozen queries, the parity and latency runner, raw results, and [`REPORT.md`](evaluation/REPORT.md), generated from them. |
 | `spike/` | Phase 1 runtime probes. |
 
@@ -56,7 +58,8 @@ GitHub reads, writes, execution, shell, checkout or model calls.
 | A corpus that leaks | Committed blobs only, `docs/` only (no agent instructions, skills or root files). Personal addresses are redacted; a secret-shaped value fails the build. | `test/unit/snapshot.test.ts` |
 | A tampered, truncated, wrong-repository or wrong-policy snapshot | The manifest is checked at build and in the Worker. The published logical digest is recomputed over the imported rows. Every failure is closed. | `snapshot.test.ts`, `adapter.test.ts`, "tampered rows…" |
 | A rollback that restores revoked content | `KNOWLEDGE_CONTROL` revocations live outside every version. A missing, malformed or unreadable state serves nothing; an expired one is never reused. Effect is eventual (see "Revocation semantics"). | "a revoked snapshot is never served", `policy.test.ts` (ControlCache) |
-| An untested or out-of-order deployment | `scripts/deploy.ts`: head of `main` only; GitHub Actions' own CI run for exactly that commit (push to `main`, `ci.yml`, this repository) succeeded with `CI gate` and `Knowledge MCP host` green; ancestor of the active tag only; readback. | `test/unit/deploy.test.ts` |
+| An untested, out-of-order or substituted deployment | `scripts/deploy.ts`: a commit on `main` only; GitHub Actions' own CI run for exactly that commit (push to `main`, `ci.yml`, this repository, the run the job belongs to) with `CI gate` green; forward from the active tag only; the artifact matches the build job's checksum; readback of tag and bundle checksum; rollback on a failed probe. | `test/unit/deploy.test.ts`, `tests/release/workflowPolicy.test.ts` |
+| The deploy credential reaching a pull request or untrusted code | The token is a secret of the `knowledge-production` environment (deployment branches: `main` only), in the activation step only. The build runs without it. No `pull_request_target`, pinned actions, no persisted checkout credentials, frozen lockfile. | `tests/release/workflowPolicy.test.ts`, `tests/ci/deployment.test.ts` |
 | Abuse | 60 requests a minute and 4 in flight per principal (Durable Object), a 64 KiB body, a 15 s deadline, a 512 KiB response, the published result bounds. | rate-limit test, `policy.test.ts` |
 | Prompt injection in documents | Results carry `untrusted: true`. Nothing is executed or sent to a model. | "answers are bounded and marked untrusted" |
 | Leaks through logs | The audit record has a closed set of keys and a keyed pseudonym. It never holds query text, content, tokens, the GitHub id or an IP address. | `policy.test.ts` (audit) |
@@ -72,15 +75,15 @@ Residual risks are stated, not hidden:
 - There is no staging environment. The first real sign-in, CPU measurement and rollback happen on
   production, so the acceptance checks run right after the first deployment, with only the
   owner allowlisted.
-- `wrangler deployments status --json` and `versions view --json` shapes come from Wrangler 4.171.0
-  and have not been checked against a live account. The GitHub workflow-run shape the deploy gate
-  reads was checked against the live API (`test/fixtures/github-ci-ac5408f.json`).
-- Workers Builds and GitHub CI start at the same push. The deploy gate waits up to 15 minutes for
-  CI and then refuses; the owner re-runs the build if CI was slower.
-- A corpus change can wait for a later deployment. If its build is superseded by a newer push that
-  touches no watched path, Workers Builds starts no build for the head, and production keeps the
-  older snapshot until the next watched change or a manual build. `comforge_knowledge_status`
-  shows `behind` meanwhile. Nothing older than the active version is ever activated.
+- The `versions view --json` annotations the gate reads (`workers/tag`, `workers/message`) were
+  read from the production Worker (2026-12-08, read-only). The `wrangler deploy` output line
+  `Current Version ID:` is parsed when present and not required. The GitHub workflow-run shape
+  was checked against the live API (`test/fixtures/github-ci-ac5408f.json`).
+- A deployment reaches every Cloudflare location over time; meanwhile locations can serve
+  different versions (Cloudflare documents this). The deployment record's "active" is what
+  Cloudflare reports, not proof that every edge serves it.
+- Activation is automatic once enabled. Merging to `main` is the authority; there is no human
+  approval per merge.
 
 ## Freshness
 
@@ -118,34 +121,57 @@ Logs on `knowledge-freshness`, or run `wrangler tail --env production --search k
 | `invalid_response`, `http_error` | An unexpected answer | Open an issue with the log line |
 
 **Token.** `GITHUB_READ_TOKEN` is a fine-grained personal access token scoped to this repository
-only. It needs **Contents: read**, used by `GET /repos/{owner}/{repo}/commits/main`, and
-**Actions: read**, used by the deploy gate's CI read. Metadata: read is always included. It needs
-no write permission and no other repository. For freshness, it must be a **Worker secret**, set
-as in runbook step 4. The Workers Builds build variable of the same name is visible only to the
-deploy gate during a build, never to the running Worker.
+only. It needs **Contents: read**, used by `GET /repos/{owner}/{repo}/commits/main`. Metadata:
+read is always included. It needs no write permission and no other repository. For freshness, it
+must be a **Worker secret**, set as in runbook step 4. The deployment does not use it: in CI the
+gate reads with the job's own `GITHUB_TOKEN`. The owner's manual recovery reads with this token
+from the environment if it is set, and anonymously otherwise.
 
 ## Post-merge refresh
 
-A merge reaches production only through `deploy:guarded`. Workers Builds runs it for each push to
-`main` that touches a watched path (runbook step 7); otherwise the owner runs it from a checkout
-of `main`. Until a new version is active, reads answer from the previous snapshot, labelled
-`behind` (or `unknown` if GitHub cannot be read). There is no promised refresh time. To see
-where a merge stands:
+Each push to `main` deploys by itself once the owner has enabled it ([owner setup](#owner-setup)).
+In the merge commit's CI run:
 
-1. GitHub: the merge commit's checks. A connected Workers Builds project posts a
-   `Workers Builds: comforge-knowledge-mcp` check, as the website's `Workers Builds: comforge`
-   does. No such check means no build started.
-2. The build log: `deploy:guarded` prints one JSON decision line (`superseded`, `already active`,
-   `not affected`, `CI has not passed …`, or `advances <old> → <new>`).
-3. `wrangler deployments status --env production --json`, and `versions view <id>` for its tag.
+1. `Knowledge host deployment · build the snapshot (no credential)` runs in parallel with the
+   other jobs. It builds the artifact of exactly that commit.
+2. `Knowledge host deployment · activate (knowledge-production)` runs after `CI gate`. Its
+   summary carries the deployment record (`comforge-knowledge-deployment/v1`). The record has
+   the status, reason, commit, CI run, previous and active version with their commits, the
+   build manifest, the probe, times, and what to do on failure.
 
-The gate polls CI for at most 15 minutes after the build starts, and then refuses.
-CI on `main` took 11 to 19 minutes from 2026-12-03 to 2026-12-08: 30 completed runs, 683 to
-1129 s, 12 of them over 900 s. A build that started with its push can therefore refuse with
-`CI has not passed (pending …)` even though CI later succeeds. Recovery: re-run the build, or
-run `bun run deploy:guarded` from a clean checkout of `main` once CI has passed. A merge that
-touches no watched path, such as a change under `evidence/` alone, starts no build. That is
-correct: the snapshot only contains `docs/`.
+Every validated main commit deploys, a commit that changes no document included, so
+`comforge_knowledge_status` can answer `snapshot`. The record's `status` is one of:
+
+| `status` | Means |
+|---|---|
+| `activated` | the version for this commit is active, read back and probed |
+| `skipped` | nothing to do: already active, a newer commit already active, or superseded by a newer main head whose gate passed (its own job follows) |
+| `refused` | a check failed before anything changed: CI, not on `main`, an untagged or unreadable active version, a missing credential, an artifact mismatch |
+| `failed` | the upload, activation, readback or probe failed; `active` says what is active now |
+| `rolled-back` | the new version failed its probe and the version it replaced is active again; still a failure |
+
+Expected lag: the merge's CI run, then the activation job, then Cloudflare's propagation. The
+first live deployment records the measured times in
+[knowledge-cd-001](../../docs/reports/knowledge-cd-001.md). None is promised. Until the new
+version is active, reads answer from the previous snapshot, labelled `behind` (or `unknown` if
+GitHub cannot be read).
+
+Freshness and deployment are separate facts. A deployment that succeeded makes the indexed
+commit equal `main`. Whether a read says `snapshot` also needs the freshness lookup to succeed:
+without `GITHUB_READ_TOKEN` it shares the anonymous rate limit and can say `unknown`.
+
+### Recovery
+
+- **A failed or refused activation.** Fix the cause the record names. Then re-run the failed
+  activation job of the newest `main` commit whose CI gate passed (GitHub: the run, "Re-run
+  failed jobs"). A re-run of an older commit is a no-op once a newer one is active.
+- **No workflow available.** From a clean checkout of `main` at the commit to deploy, after its
+  CI gate passed, with your own Wrangler login, run `bun run deploy:guarded -- --plan`. Read the
+  plan, then run `bun run deploy:guarded`. It builds and runs exactly the same checks. It deploys
+  the checkout's commit, never a commit you name, and only forward.
+- **Roll back.** `wrangler rollback <version-id> --env production -m "<reason>"` (runbook step
+  10) is an owner action outside the deployment. The next automatic deployment moves forward
+  again from it. To keep a rollback in place, set `KNOWLEDGE_DEPLOY` to anything but `enabled`.
 
 ## Revocation semantics
 
@@ -216,8 +242,9 @@ There is no staging environment. These checks run on `https://mcp.comforge.dev` 
 first deployment, while only the owner is allowlisted. Each step records its raw output. No result
 here has been produced yet; none is claimed.
 
-1. **Build provenance.** The deploy decision printed by `deploy:guarded` names the commit;
-   `wrangler versions view <id> --env production --json` shows the same commit as the tag.
+1. **Build provenance.** The deployment record names the commit;
+   `wrangler versions view <id> --env production --json` shows the same commit as the tag, and the
+   bundle checksum of the record's build manifest as the message.
 2. **Sign-in.** Connect each client the owner supports (for example Claude Code:
    `claude mcp add --transport http comforge-knowledge https://mcp.comforge.dev/mcp`; Codex,
    OpenCode or a hosted connector through its MCP settings). Sign in with an allowlisted GitHub
@@ -239,8 +266,11 @@ here has been produced yet; none is claimed.
    Reads by every allowlisted user are refused meanwhile.
 8. **Rollback.** After a second deployment, `wrangler rollback` to the first one: the tag and
    `indexedHead` follow, and revocations still apply. Then deploy the head of `main` again.
-9. **Deploy gate.** For a commit whose CI failed, or one that changed only the website, the deploy
-   command refuses or does nothing, and says why.
+9. **Deploy gate.** For a commit whose CI failed the activation job does not run, and the
+   manual command refuses and says why. A commit that changed only the website deploys a new
+   revision with the same content.
+10. **Continuous delivery.** Two consecutive merges, one of them a report-only change, each
+    become active with no manual step; `comforge_knowledge_status` names each as `indexedHead`.
 
 ## Owner-only prerequisites
 
@@ -251,10 +281,54 @@ here has been produced yet; none is claimed.
 | A GitHub OAuth app | Identity only | No scopes requested |
 | `ALLOWED_GITHUB_USER_IDS`, `ALLOWED_REDIRECT_URIS` | Who may sign in, and which clients | Numeric ids; exact https callbacks |
 | Secrets `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` | Sign-in and audit pseudonyms | Set with `wrangler secret put`, never committed |
-| `GITHUB_READ_TOKEN` (Worker secret and Workers Builds variable): optional, but without it lookups share the anonymous limit of Cloudflare's addresses (see "Freshness") | Freshness lookups and the deploy gate's CI read, above the anonymous rate limit | Fine-grained, this repository only: Contents read, Actions read |
+| `GITHUB_READ_TOKEN` (Worker secret): optional, but without it lookups share the anonymous limit of Cloudflare's addresses (see "Freshness") | Freshness lookups above the anonymous rate limit | Fine-grained, this repository only: Contents read |
 | The `mcp.comforge.dev` custom domain in the `comforge.dev` zone | Production origin | — |
-| Workers Builds connection (optional) | Deploys each push to `main` through the same gate; without it the owner runs `deploy:guarded` from a checkout of `main` | Holds the Cloudflare credential; GitHub Actions never does |
-| Each deployment | Activation | Owner decision |
+| Continuous delivery ([owner setup](#owner-setup)) | Activates each validated push to `main` | A token for this one Worker, in a `main`-only environment |
+| Cloudflare Workers Builds for this Worker | None: it would be a second activation route | Never connect it |
+
+## Owner setup
+
+Continuous delivery is off until these one-time owner steps are done. Nothing in this repository
+does them. Do them in order; the last step switches it on.
+
+1. **A deploy token for this one Worker.** In Cloudflare, create an account-owned API token with
+   the **Editor** role on the Worker `comforge-knowledge-mcp` only (Workers granular
+   authorization, "API token with individual Worker"). Cloudflare documents that an existing
+   Custom Domain needs no zone permission while a deployment does not change it. If the first
+   CI deployment is refused over the `mcp.comforge.dev` Custom Domain, add
+   **Zone › Workers Routes › Edit** for the `comforge.dev` zone, and nothing else. This token is
+   not a runtime secret. It never goes into the Worker, and the Worker's own secrets are never
+   given to CI.
+2. **The environment.** Create the GitHub environment `knowledge-production`. Set its deployment
+   branches to the selected branch `main` only, with no reviewers: routine deployments are
+   automatic. Then add its secret and variable:
+
+   ```sh
+   gh api -X PUT repos/OWNER/REPO/environments/knowledge-production \
+     -F 'deployment_branch_policy[protected_branches]=false' \
+     -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/OWNER/REPO/environments/knowledge-production/deployment-branch-policies \
+     -f name=main -f type=branch
+   gh secret set CLOUDFLARE_API_TOKEN --env knowledge-production --repo OWNER/REPO
+   gh variable set CLOUDFLARE_ACCOUNT_ID --env knowledge-production --repo OWNER/REPO --body "<account id>"
+   ```
+
+3. **One route.** In the Cloudflare dashboard, confirm the Worker `comforge-knowledge-mcp` has no
+   Git repository connected (Settings, Build). A connected Workers Builds project would be a second
+   activation route.
+4. **Switch it on:** `gh variable set KNOWLEDGE_DEPLOY --repo OWNER/REPO --body enabled`. The next
+   merge to `main` deploys. Its CI run's activation job summary carries the deployment record.
+5. **Optional, separate:** `GITHUB_READ_TOKEN` as a Worker secret (runbook step 4), so the
+   freshness lookup does not share the anonymous rate limit. Deployment does not need it.
+
+To switch it off, set `KNOWLEDGE_DEPLOY` to `disabled`. To withdraw the credential, revoke the
+Cloudflare token and delete the environment secret.
+
+There is no automated authenticated smoke test. CI holds no OAuth session, and the host has no
+unauthenticated knowledge access. Each activation probes `/health` and checks that an anonymous
+`/mcp` request is refused with the OAuth challenge. Signed-in reads are owner acceptance
+("Acceptance"). A dedicated least-privilege smoke identity would need its own allowlisted GitHub
+account and a stored refresh grant. That is an owner decision, and it is not built here.
 
 ## Operator runbook (owner only)
 
@@ -270,8 +344,7 @@ Each step is an owner action, and nothing in this repository runs it. The only e
    `https://mcp.comforge.dev/callback`. No scopes are requested.
 4. **Secrets:** `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` (32 or more random
    characters), and optionally `GITHUB_READ_TOKEN` (a fine-grained, read-only token for the
-   freshness lookup's rate limit; set the same token as a Workers Builds build variable so the
-   deploy gate can read CI). Set them after the first deployment (step 7), never with plain
+   freshness lookup's rate limit). Set them after the first deployment (step 7), never with plain
    `wrangler secret put`: it activates a new version without a commit tag, and the deploy gate
    then refuses every later deployment. Instead, keep the active version's tag on each secret
    version, then activate the last one:
@@ -292,19 +365,10 @@ Each step is an owner action, and nothing in this repository runs it. The only e
 6. **Control state:**
    `wrangler kv key put control/v1 --path control.json --binding KNOWLEDGE_CONTROL --env production --remote`.
    The file has the shape of `evaluation/control.dev.json`.
-7. **Deploy.** From a clean checkout of `main` at the merged head, after its CI run passed:
-   `KNOWLEDGE_FIRST_DEPLOYMENT=1 bun run deploy:guarded` the first time, then
-   `bun run deploy:guarded`, then set the secrets (step 4). Or let Workers Builds run it (next
-   step).
-   **Workers Builds (optional).** Connect the repository to a new Worker named `comforge-knowledge-mcp`. Settings:
-   - Root directory: `apps/knowledge-mcp`
-   - Build command: `bun install --frozen-lockfile`
-   - Deploy command: `bun run deploy:guarded`
-   - Non-production branch deploy command: `bun run deploy:guarded -- --plan`
-   - Build watch paths: `apps/knowledge-mcp/*`, `docs/*`, `comforge.knowledge.json`
-
-   Set `KNOWLEDGE_FIRST_DEPLOYMENT=1` for the first build only, then remove it. The website's own
-   watch paths should not include `apps/knowledge-mcp/*`.
+7. **Deploy.** The first deployment, from a clean checkout of `main` at the merged head, after its
+   CI gate passed: `KNOWLEDGE_FIRST_DEPLOYMENT=1 bun run deploy:guarded`, then set the secrets
+   (step 4). Every later deployment is CI's ([owner setup](#owner-setup)); `bun run deploy:guarded`
+   is the manual recovery ("Recovery").
 8. **Domain.** The `mcp.comforge.dev` custom domain is in `wrangler.jsonc`; Cloudflare creates the
    DNS record and certificate on the first deployment, in the `comforge.dev` zone.
 9. **Verify.** Connect an MCP client to `https://mcp.comforge.dev/mcp` (for example

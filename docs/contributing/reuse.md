@@ -119,7 +119,7 @@ Re-measured for issue #107 (self-governance), December 2026:
 ## Not verified here
 
 - **The remote knowledge host.** `apps/knowledge-mcp` installs the published packages from its
-  own lockfile ([decision 0009](../decisions/0009-remote-knowledge-on-workers.md)); this map covers
+  own lockfile ([decision 0010](../decisions/0010-knowledge-host-continuous-delivery.md)); this map covers
   the harness only. Recipe 17 runs a remote server against a synthetic repository.
 - **A Codex session.** The hook script is tested with Codex-shaped events only; no real session
   started on the test machine ([agent clients](knowledge.md#agent-clients)). A real run needs a

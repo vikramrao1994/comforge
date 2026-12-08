@@ -1,6 +1,6 @@
 # 0009 — Remote engineering knowledge runs on Cloudflare Workers, in a Durable Object's SQLite
 
-Status: accepted.
+Status: superseded by [0010](0010-knowledge-host-continuous-delivery.md).
 
 Deployment, the Cloudflare account and plan, the domain and the secrets are owner actions that
 this decision does not take.

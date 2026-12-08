@@ -428,20 +428,23 @@
         "knowledge-mcp",
         "mcp.comforge.dev",
         "knowledge snapshot",
-        "durable object"
+        "durable object",
+        "knowledge host deployment",
+        "knowledge deployment"
       ],
       "files": [
         "apps/knowledge-mcp/README.md",
         "apps/knowledge-mcp/wrangler.jsonc",
         "apps/knowledge-mcp/src/mcp.ts",
         "apps/knowledge-mcp/src/snapshotStore.ts",
-        "apps/knowledge-mcp/scripts/snapshot.ts"
+        "apps/knowledge-mcp/scripts/snapshot.ts",
+        "apps/knowledge-mcp/scripts/deploy.ts"
       ],
       "skills": [
         "contributor-security-changes"
       ],
       "docs": [
-        "docs/decisions/0009-remote-knowledge-on-workers.md",
+        "docs/decisions/0010-knowledge-host-continuous-delivery.md",
         "docs/contributing/ci.md"
       ],
       "validation": [

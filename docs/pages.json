@@ -294,6 +294,7 @@
     { "source": "docs/decisions/0007-website.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0008-agent-hooks-from-the-harness.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0009-remote-knowledge-on-workers.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0010-knowledge-host-continuous-delivery.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -302,6 +303,7 @@
     { "source": "docs/reports/docs-ts-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/docs-dx-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/knowledge-freshness-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/knowledge-cd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]
 }

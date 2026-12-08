@@ -5,7 +5,9 @@ request and every push to `main`. It always starts. Job `impact` classifies the 
 other job then does only the work the change can affect. Job `gate` checks afterwards that every
 job did what the classification said.
 
-The workflow holds no credential, deploys nothing and publishes nothing. The release workflow
+The workflow publishes nothing. It deploys one thing, the knowledge host. That happens on a push
+to `main`, after the gate, with the workflow's only credential
+([knowledge host deployment](#knowledge-host-deployment)). The release workflow
 ([release governance](release-governance.md)) is separate and unchanged.
 
 ## Try it locally
@@ -165,21 +167,34 @@ A newer push to a pull request cancels that pull request's older run. A run on `
 concurrency group and is never cancelled or replaced, because the release workflow starts from
 the result of CI for exactly that commit.
 
+One exception: the knowledge host's activation job queues in the group `knowledge-production`.
+A job in progress there is never cancelled. When a third one queues behind a running one, GitHub
+cancels the one still waiting, and that run on `main` then ends `cancelled`. The newest commit
+still deploys. A release for the cancelled run's commit is started by hand
+([decision 0010](../decisions/0010-knowledge-host-continuous-delivery.md#consequences)).
+
 ## Knowledge host deployment
 
-Nothing in this repository deploys the knowledge host either. Cloudflare Workers Builds is its one
-route: a separate Worker (`comforge-knowledge-mcp`) with root directory `apps/knowledge-mcp` and
-the deploy command `bun run deploy:guarded`. That command deploys only at the head of `main`, only
-forward from the active version's commit, and confirms the result by reading it back
-([the operator runbook](../../apps/knowledge-mcp/README.md#operator-runbook-owner-only)). The
-decision's `knowledgeHostDeployment.eligible` mirrors its build watch paths. It is information and
-grants nothing:
+CI activates the private knowledge host (`apps/knowledge-mcp`, `https://mcp.comforge.dev`) for
+every push to `main` of this repository whose gate passed, once the owner has enabled it
+([owner setup](../../apps/knowledge-mcp/README.md#owner-setup)). Two jobs do it; the gate
+evaluates neither, and both continue on error, so a deployment never changes the run's
+conclusion.
 
-```text
-apps/knowledge-mcp/*
-docs/*
-comforge.knowledge.json
-```
+| Job | When | Holds | Does |
+|---|---|---|---|
+| `knowledge-build` | a push to `main`, in parallel with the other jobs | nothing | builds the snapshot and Worker of exactly `github.sha` with the host's frozen lockfile; uploads the artifact; outputs the bundle's checksum |
+| `knowledge-deploy` | after `CI gate` succeeded, in environment `knowledge-production` (deployment branches: `main` only) | `CLOUDFLARE_API_TOKEN`, in its activation step only | verifies the artifact against the checksum, re-reads the gate, moves production forward only, activates, reads back, probes, rolls back a failed probe, writes the deployment record |
+
+A pull request or merge-queue run skips both jobs. Even a pull request that edits this file cannot
+reach the token: the environment admits only `main`.
+
+Every validated commit deploys, including one that changes no document, so the served revision
+can equal `main`. The decision's `knowledgeHostDeployment` says so for each push to `main`. It is
+information and grants nothing. Recovery, the deployment record and the expected lag:
+[post-merge refresh](../../apps/knowledge-mcp/README.md#post-merge-refresh). Why there is no
+separate workflow and no Workers Builds:
+[decision 0010](../decisions/0010-knowledge-host-continuous-delivery.md).
 
 ## Website deployment
 
@@ -209,7 +224,7 @@ of `main` up to `2ecfabe`, it built three; the five before had no Cloudflare bui
 
 #87 changed no website source. Both of its Cloudflare builds rebuilt an unchanged site. The CI
 website job also builds and tests the site; Cloudflare's builds are the deployment route. The two
-builds are kept separate on purpose: CI validates a pull request with browsers and accessibility,
+builds are kept separate on purpose: CI's website job validates a pull request with browsers and accessibility,
 holds no credential, and does not deploy. Cloudflare holds the deployment credential and does not
 run the tests.
 

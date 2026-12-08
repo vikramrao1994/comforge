@@ -147,7 +147,8 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [developer-experience-001](reports/developer-experience-001.md),
 [docs-ts-001](reports/docs-ts-001.md), [docs-dx-002](reports/docs-dx-002.md),
 [knowledge-freshness-001](reports/knowledge-freshness-001.md),
-[self-governance-001](reports/self-governance-001.md)
+[self-governance-001](reports/self-governance-001.md),
+[knowledge-cd-001](reports/knowledge-cd-001.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on
 `main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),
