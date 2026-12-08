@@ -5,8 +5,8 @@
  * replaced by the test-only route described in test/support/testWorker.ts; everything after it
  * (code exchange, PKCE, resource binding, refresh, revocation, /mcp) is the production code.
  *
- * The freshness lookup reaches api.github.com from the local Worker; assertions accept every
- * honest label (snapshot, behind, unknown) so the suite does not depend on the network.
+ * The freshness lookup's GitHub answer is scripted by the test Worker (default: the snapshot's
+ * own revision), so no case reaches the network; freshness transitions are in freshness.test.ts.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -625,11 +625,14 @@ describe("transport", () => {
     });
     const data = (
       r.result?.structuredContent as {
-        data?: { freshness?: { status: string; indexedHead: string } };
+        data?: { freshness?: { status: string; indexedHead: string; referenceHead?: string } };
       }
     ).data;
-    expect(data?.freshness?.indexedHead).toBe(manifest.revision);
-    expect(["snapshot", "behind", "unknown"]).toContain(data?.freshness?.status ?? "");
+    expect(data?.freshness).toMatchObject({
+      status: "snapshot",
+      indexedHead: manifest.revision,
+      referenceHead: manifest.revision,
+    });
   });
 });
 

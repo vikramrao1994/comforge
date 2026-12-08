@@ -12,7 +12,13 @@ import {
   revokes,
 } from "../../src/control.ts";
 import type { Env } from "../../src/env.ts";
-import { referenceReader } from "../../src/freshness.ts";
+import {
+  FAILURE_TTL_MS,
+  type FreshnessLog,
+  MAX_BACKOFF_MS,
+  referenceReader,
+  SUCCESS_TTL_MS,
+} from "../../src/freshness.ts";
 import { LEASE_MS, LIMITS, LimiterState } from "../../src/limitState.ts";
 import type { Manifest } from "../../src/snapshotFormat.ts";
 
@@ -250,31 +256,213 @@ describe("control state", () => {
 
 describe("freshness reference", () => {
   const head = "c".repeat(40);
-  test("a verified head, cached", async () => {
-    let calls = 0;
-    const r = referenceReader({}, "o/n", {
-      fetch: (async () => {
-        calls += 1;
-        return new Response(head);
+  const other = "d".repeat(40);
+  const TOKEN = "test-token-value-never-logged";
+  type Answer = () => Response | Promise<Response>;
+
+  /** A scripted GitHub: each lookup takes the next answer; every request is recorded. */
+  function harness(answers: Answer[], token?: string) {
+    let clock = 1_000_000;
+    const requests: { url: string; auth: string | null }[] = [];
+    const logs: FreshnessLog[] = [];
+    const reader = referenceReader(token ? { GITHUB_READ_TOKEN: token } : {}, "o/n", {
+      fetch: (async (url: string, init: RequestInit) => {
+        requests.push({ url, auth: new Headers(init.headers).get("authorization") });
+        const next = answers.shift();
+        if (!next) throw new Error("unexpected lookup");
+        return next();
       }) as never,
-      now: () => 0,
+      now: () => clock,
+      log: (r) => logs.push(r),
     });
-    expect(await r.read()).toEqual({ referenceHead: head });
-    expect(await r.read()).toEqual({ referenceHead: head });
-    expect(calls).toBe(1);
+    return {
+      reader,
+      requests,
+      logs,
+      clock: () => clock,
+      advance: (ms: number) => {
+        clock += ms;
+      },
+    };
+  }
+  /** GitHub's documented primary rate-limit answer: 403 with x-ratelimit-remaining 0. */
+  const limited = (resetEpochS: number) =>
+    new Response("{}", {
+      status: 403,
+      headers: {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(resetEpochS),
+      },
+    });
+
+  test("a verified head is reused for its minute, then read again", async () => {
+    const h = harness([() => new Response(head), () => new Response(other)]);
+    expect(await h.reader.read()).toEqual({ referenceHead: head });
+    h.advance(SUCCESS_TTL_MS - 1);
+    expect(await h.reader.read()).toEqual({ referenceHead: head });
+    expect(h.requests).toHaveLength(1);
+    h.advance(1);
+    expect(await h.reader.read()).toEqual({ referenceHead: other });
+    expect(h.requests).toHaveLength(2);
+    expect(h.requests[0]?.url).toBe("https://api.github.com/repos/o/n/commits/main");
+    expect(h.logs.map((l) => l.reason)).toEqual(["ok", "ok"]);
   });
 
-  test("an outage, an error status or a malformed answer is unknown (null), never current", async () => {
-    for (const fetcher of [
-      async () => {
-        throw new Error("network");
+  test("every failure is unknown (null) with a closed reason code, never current", async () => {
+    const cases: [Answer, string, number | null][] = [
+      [() => limited(2_000), "rate_limited", 403],
+      [
+        () => new Response("", { status: 429, headers: { "retry-after": "30" } }),
+        "rate_limited",
+        429,
+      ],
+      [() => new Response("", { status: 401 }), "unauthorized", 401],
+      [() => new Response("", { status: 403 }), "forbidden", 403],
+      [() => new Response("", { status: 404 }), "not_found", 404],
+      [() => new Response("", { status: 502 }), "upstream_error", 502],
+      [() => new Response("", { status: 418 }), "http_error", 418],
+      [() => new Response("<html>"), "invalid_response", 200],
+      [() => new Response(""), "invalid_response", 200],
+      [() => new Response(`${head.slice(0, 39)}g`), "invalid_response", 200],
+      [
+        () => {
+          throw Object.assign(new Error("t"), { name: "TimeoutError" });
+        },
+        "timeout",
+        null,
+      ],
+      [
+        () => {
+          throw new TypeError("network");
+        },
+        "network_error",
+        null,
+      ],
+    ];
+    for (const [answer, reason, status] of cases) {
+      const h = harness([answer]);
+      expect(await h.reader.read()).toEqual({ referenceHead: null });
+      expect(h.logs).toHaveLength(1);
+      expect(h.logs[0]).toMatchObject({ type: "knowledge-freshness", reason, status });
+    }
+  });
+
+  test("after a verified head, a failed refresh never serves the old head", async () => {
+    const h = harness([() => new Response(head), () => new Response("", { status: 503 })]);
+    expect(await h.reader.read()).toEqual({ referenceHead: head });
+    h.advance(SUCCESS_TTL_MS);
+    expect(await h.reader.read()).toEqual({ referenceHead: null });
+  });
+
+  test("failures back off exponentially up to the bound, then recover to a verified head", async () => {
+    const answers: Answer[] = [];
+    for (let i = 0; i < 8; i += 1) answers.push(() => new Response("", { status: 500 }));
+    answers.push(() => new Response(head));
+    const h = harness(answers);
+    const reuse: number[] = [];
+    const heads: (string | null)[] = [];
+    for (let i = 0; i < 9; i += 1) {
+      const before = h.requests.length;
+      heads.push((await h.reader.read()).referenceHead);
+      expect(h.requests.length).toBe(before + 1);
+      const last = h.logs.at(-1) as FreshnessLog;
+      reuse.push(last.reuseMs);
+      // Inside the reuse window nothing reaches GitHub.
+      h.advance(last.reuseMs - 1);
+      await h.reader.read();
+      expect(h.requests.length).toBe(before + 1);
+      h.advance(1);
+    }
+    expect(reuse).toEqual([
+      FAILURE_TTL_MS,
+      FAILURE_TTL_MS * 2,
+      FAILURE_TTL_MS * 4,
+      FAILURE_TTL_MS * 8,
+      FAILURE_TTL_MS * 16,
+      MAX_BACKOFF_MS,
+      MAX_BACKOFF_MS,
+      MAX_BACKOFF_MS,
+      SUCCESS_TTL_MS,
+    ]);
+    expect(h.logs.at(-1)).toMatchObject({ reason: "ok", consecutiveFailures: 0 });
+    expect(heads).toEqual([...Array.from({ length: 8 }, () => null), head]);
+  });
+
+  test("a rate limit waits for GitHub's reset, bounded, then recovers", async () => {
+    const start = 1_000_000;
+    const h = harness([() => limited(Math.floor(start / 1000) + 120), () => new Response(head)]);
+    expect(await h.reader.read()).toEqual({ referenceHead: null });
+    const first = h.logs[0] as FreshnessLog;
+    expect(first).toMatchObject({ reason: "rate_limited", rateLimit: 60, rateRemaining: 0 });
+    expect(first.reuseMs).toBe(120_000);
+    h.advance(first.reuseMs - 1);
+    expect(await h.reader.read()).toEqual({ referenceHead: null });
+    expect(h.requests).toHaveLength(1);
+    h.advance(1);
+    expect(await h.reader.read()).toEqual({ referenceHead: head });
+
+    const far = harness([() => limited(Math.floor(start / 1000) + 86_400)]);
+    await far.reader.read();
+    expect(far.logs[0]?.reuseMs).toBe(MAX_BACKOFF_MS);
+  });
+
+  test("concurrent reads share one lookup", async () => {
+    let release: (r: Response) => void = () => {};
+    const h = harness([
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    ]);
+    const reads = Promise.all(Array.from({ length: 25 }, () => h.reader.read()));
+    await Promise.resolve();
+    release(new Response(head));
+    expect(await reads).toEqual(Array.from({ length: 25 }, () => ({ referenceHead: head })));
+    expect(h.requests).toHaveLength(1);
+  });
+
+  test("the token is sent only when configured, and never logged", async () => {
+    const anonymous = harness([() => new Response(head)]);
+    await anonymous.reader.read();
+    expect(anonymous.requests[0]?.auth).toBeNull();
+    expect(anonymous.logs[0]?.token).toBe("absent");
+
+    const authed = harness([() => new Response("", { status: 401 })], TOKEN);
+    expect(await authed.reader.read()).toEqual({ referenceHead: null });
+    expect(authed.requests[0]?.auth).toBe(`Bearer ${TOKEN}`);
+    expect(authed.logs[0]).toMatchObject({ token: "present", reason: "unauthorized" });
+    expect(JSON.stringify(authed.logs)).not.toContain(TOKEN);
+  });
+
+  test("the log record has a closed set of keys and never a body", async () => {
+    const body = "body-text-that-must-not-leak";
+    const h = harness([() => new Response(body, { status: 500 })]);
+    await h.reader.read();
+    expect(Object.keys(h.logs[0] ?? {}).sort()).toEqual(
+      [
+        "consecutiveFailures",
+        "durationMs",
+        "rateLimit",
+        "rateRemaining",
+        "reason",
+        "reuseMs",
+        "status",
+        "token",
+        "type",
+      ].sort(),
+    );
+    expect(JSON.stringify(h.logs)).not.toContain(body);
+  });
+
+  test("a throwing log sink never changes the answer", async () => {
+    const reader = referenceReader({}, "o/n", {
+      fetch: (async () => new Response(head)) as never,
+      log: () => {
+        throw new Error("sink");
       },
-      async () => new Response("rate limited", { status: 403 }),
-      async () => new Response("<html>"),
-    ])
-      expect(await referenceReader({}, "o/n", { fetch: fetcher as never }).read()).toEqual({
-        referenceHead: null,
-      });
+    });
+    expect(await reader.read()).toEqual({ referenceHead: head });
   });
 });
 

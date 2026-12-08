@@ -26,7 +26,8 @@ GitHub reads, writes, execution, shell, checkout or model calls.
                        ├─ /mcp: Host → Origin → POST → size → scope engineering:read → allowlisted user
                        │        → PrincipalLimiter DO (60/min, 4 in flight) → published MCP server (toolset knowledge)
                        └─ KnowledgeSnapshot DO "snapshot:<sha256>": SQLite import (once) → published openKnowledgeBundle
-                                → published bundleSource ← GitHub main head (freshness, 60 s cache)
+                                → published bundleSource ← GitHub main head (freshness: 60 s on success,
+                                                            bounded backoff on failure; see "Freshness")
                                 ← KNOWLEDGE_CONTROL KV (revocations, minimum policy version)
 ```
 
@@ -80,6 +81,71 @@ Residual risks are stated, not hidden:
   touches no watched path, Workers Builds starts no build for the head, and production keeps the
   older snapshot until the next watched change or a manual build. `comforge_knowledge_status`
   shows `behind` meanwhile. Nothing older than the active version is ever activated.
+
+## Freshness
+
+Every read compares the snapshot's commit (`indexedHead`) with the head of `main` on GitHub
+(`referenceHead`), using the published labels:
+
+| Label | Means | Do |
+|---|---|---|
+| `snapshot` | `referenceHead` equals `indexedHead`: the served snapshot is `main` | nothing |
+| `behind` | `main` moved past the snapshot. Answers are still verified, committed text, from an older commit | deploy the head of `main` (see "Post-merge refresh") |
+| `unknown`, `referenceHead: null` | the head of `main` could not be read, so nothing is claimed | read the `knowledge-freshness` log line |
+
+The lookup (`src/freshness.ts`) runs in the snapshot's Durable Object. Only one lookup is in
+flight at a time, and every read shares it. A verified head is reused for 60 s. A failure is
+reused for 15 s, doubling with each further failure up to 5 minutes. When GitHub's rate limit
+refuses the lookup, the host waits for GitHub's reset, also within 5 minutes. A failure never
+reuses an older head: after a failed lookup, every read says `unknown` until a lookup succeeds.
+
+Each outbound lookup writes one metadata-only line to Workers Logs:
+
+```json
+{"type":"knowledge-freshness","reason":"rate_limited","status":403,"token":"absent","durationMs":41,"rateLimit":60,"rateRemaining":0,"reuseMs":15000,"consecutiveFailures":1}
+```
+
+The line never includes the token, a response body, an IP or a query. To find it, filter Workers
+Logs on `knowledge-freshness`, or run `wrangler tail --env production --search knowledge-freshness`.
+
+| `reason` | Likely cause | Owner action |
+|---|---|---|
+| `ok` | — | — |
+| `rate_limited` | Anonymous lookups share GitHub's limit of 60 an hour per IP address, and Workers send from shared Cloudflare addresses (`rateLimit: 60`). With a token, the limit is per token | Set `GITHUB_READ_TOKEN` (below). The host recovers by itself after GitHub's reset |
+| `unauthorized` | The token is set but GitHub rejects it (expired, revoked, mistyped) | Replace the secret. The host never falls back to anonymous lookups |
+| `forbidden`, `not_found` | The token lacks access to the repository, or the repository was renamed or made private | Check the token's repository and permissions |
+| `upstream_error`, `timeout`, `network_error` | A GitHub or network outage | None. The backoff bounds traffic, and the next successful lookup restores the label |
+| `invalid_response`, `http_error` | An unexpected answer | Open an issue with the log line |
+
+**Token.** `GITHUB_READ_TOKEN` is a fine-grained personal access token scoped to this repository
+only. It needs **Contents: read**, used by `GET /repos/{owner}/{repo}/commits/main`, and
+**Actions: read**, used by the deploy gate's CI read. Metadata: read is always included. It needs
+no write permission and no other repository. For freshness, it must be a **Worker secret**, set
+as in runbook step 4. The Workers Builds build variable of the same name is visible only to the
+deploy gate during a build, never to the running Worker.
+
+## Post-merge refresh
+
+A merge reaches production only through `deploy:guarded`. Workers Builds runs it for each push to
+`main` that touches a watched path (runbook step 7); otherwise the owner runs it from a checkout
+of `main`. Until a new version is active, reads answer from the previous snapshot, labelled
+`behind` (or `unknown` if GitHub cannot be read). There is no promised refresh time. To see
+where a merge stands:
+
+1. GitHub: the merge commit's checks. A connected Workers Builds project posts a
+   `Workers Builds: comforge-knowledge-mcp` check, as the website's `Workers Builds: comforge`
+   does. No such check means no build started.
+2. The build log: `deploy:guarded` prints one JSON decision line (`superseded`, `already active`,
+   `not affected`, `CI has not passed …`, or `advances <old> → <new>`).
+3. `wrangler deployments status --env production --json`, and `versions view <id>` for its tag.
+
+The gate polls CI for at most 15 minutes after the build starts, and then refuses.
+CI on `main` took 11 to 19 minutes from 2026-12-03 to 2026-12-08: 30 completed runs, 683 to
+1129 s, 12 of them over 900 s. A build that started with its push can therefore refuse with
+`CI has not passed (pending …)` even though CI later succeeds. Recovery: re-run the build, or
+run `bun run deploy:guarded` from a clean checkout of `main` once CI has passed. A merge that
+touches no watched path, such as a change under `evidence/` alone, starts no build. That is
+correct: the snapshot only contains `docs/`.
 
 ## Revocation semantics
 
@@ -185,7 +251,7 @@ here has been produced yet; none is claimed.
 | A GitHub OAuth app | Identity only | No scopes requested |
 | `ALLOWED_GITHUB_USER_IDS`, `ALLOWED_REDIRECT_URIS` | Who may sign in, and which clients | Numeric ids; exact https callbacks |
 | Secrets `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` | Sign-in and audit pseudonyms | Set with `wrangler secret put`, never committed |
-| Optional `GITHUB_READ_TOKEN` (Worker secret and Workers Builds variable) | Freshness lookups and the deploy gate's CI read, above the anonymous rate limit | Fine-grained, this repository only, read-only Contents metadata and Actions |
+| `GITHUB_READ_TOKEN` (Worker secret and Workers Builds variable): optional, but without it lookups share the anonymous limit of Cloudflare's addresses (see "Freshness") | Freshness lookups and the deploy gate's CI read, above the anonymous rate limit | Fine-grained, this repository only: Contents read, Actions read |
 | The `mcp.comforge.dev` custom domain in the `comforge.dev` zone | Production origin | — |
 | Workers Builds connection (optional) | Deploys each push to `main` through the same gate; without it the owner runs `deploy:guarded` from a checkout of `main` | Holds the Cloudflare credential; GitHub Actions never does |
 | Each deployment | Activation | Owner decision |
