@@ -1,0 +1,51 @@
+{
+  "subject": "hugo@v0.172.0",
+  "analyzer": "go",
+  "environment": {
+    "os": "darwin 25.5.0 arm64",
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "memoryGiB": 16,
+    "runtime": "bun 1.4.1"
+  },
+  "input": {
+    "files": 965
+  },
+  "graph": {
+    "files": 966,
+    "edges": 17840,
+    "diagnostics": 16,
+    "jsonBytes": 3681102
+  },
+  "coldMs": {
+    "runs": 5,
+    "median": 1001.9,
+    "p90": 1100.9,
+    "max": 1100.9
+  },
+  "coldPeakRssMiB": 212,
+  "warmMs": {
+    "runs": 10,
+    "median": 963.8,
+    "p90": 979.2,
+    "max": 1027.8
+  },
+  "check": {
+    "domains": 37,
+    "skipped": {
+      "outcome": "skipped",
+      "runs": 5,
+      "median": 0,
+      "p90": 0.5,
+      "max": 0.5
+    },
+    "oneGoFile": {
+      "staged": "bufferpool/bufpool.go",
+      "outcome": "pass",
+      "runs": 5,
+      "median": 984.4,
+      "p90": 1006.6,
+      "max": 1006.6
+    }
+  }
+}
