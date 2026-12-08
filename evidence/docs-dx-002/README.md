@@ -202,6 +202,11 @@ all passed.
   types, the template and the anchor rule.
 - **The site's source list** already covers `docs/**`, so the website job runs for a docs-only
   change, as before.
+- **CI impact of this change** (`bun tooling/ci/impact.ts --event pull_request --base 79d62f6 --head <head>`):
+  broad, so every job runs. 78 changed paths, of which 7 are shared (`tests/`, `tooling/docs/`);
+  the classifier narrows nothing it cannot prove. The classifier itself is unchanged.
+  `tooling/docs/inventory.ts` imports the site's pure route function; it is now declared in the
+  isolation test, because no CI job runs it.
 
 ## 8. Limits and open items
 
