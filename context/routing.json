@@ -391,6 +391,34 @@
         "cd apps/website && bun run hosting:check"
       ]
     },
+    "spec-execution": {
+      "label": "Executing a published specification issue as a governed initiative (start, verify, deliver)",
+      "triggers": [
+        "execute",
+        "execute issue",
+        "implement issue",
+        "execute spec",
+        "execute specification",
+        "specification issue",
+        "spec issue",
+        "comforge-spec",
+        "governed initiative",
+        "start initiative"
+      ],
+      "files": [
+        "skills/comforge-lifecycle/SKILL.md",
+        "docs/recipes/01-first-governed-initiative.md"
+      ],
+      "skills": [
+        "comforge-lifecycle"
+      ],
+      "docs": [
+        "docs/reference/cli.md"
+      ],
+      "validation": [
+        "bun run harness -- status <TICKET> --json"
+      ]
+    },
     "knowledge-host": {
       "label": "Remote knowledge MCP host (apps/knowledge-mcp)",
       "triggers": [
