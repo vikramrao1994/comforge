@@ -18,23 +18,8 @@ const decision = (id: string) => policy.scenarios.find((s) => s.id === id);
 const allow = decision("publish-validated");
 const deny = decision("target-diverged");
 
-type Node = "a0" | "a1" | "a2" | "m0" | "m1" | "m2" | "m3" | "d0" | "d1" | "d2";
-interface Stage {
-  title: string;
-  /** The ready state's one line for this stage. */
-  brief: string;
-  summary: string;
-  active: Node[];
-  command: string;
-}
-// Commands are the documented CLI (docs/reference/cli.md); identifiers are fixtures.
-const STAGES: Stage[] = [
-  { title: "Specification", brief: "the plan and its inputs, each hashed", summary: "A planning agent publishes the specification and its design inputs, each with a SHA-256 manifest.", active: ["a0", "m2", "d1"], command: "comforge_publish_specification (MCP over HTTP)\ncomforge artifacts attach --issue 12 inputs/ --purpose input" },
-  { title: "Discovery", brief: "what the repository already decided", summary: "The implementing agent starts an isolated checkout and retrieves what the repository already decided.", active: ["a1", "m0", "d0"], command: "npx comforge start ACME-101 --issue 12 --expect-digest <hex>\nnpx comforge knowledge search \"widget cache\"" },
-  { title: "Governed operation", brief: "every write decided by code", summary: "Every write is decided by code from observed evidence, never by the agent's own report.", active: ["a1", "m1", "d1"], command: "npx comforge verify ACME-101\nnpx comforge publish ACME-101 --title \"…\" --execute" },
-  { title: "Evidence exchange", brief: "results bound to their exact commit", summary: "Screenshots and reports are attached to the pull request, bound to the exact commit they show.", active: ["a2", "m2", "d2"], command: "npx comforge artifacts attach --pr 43 shots/ --purpose evidence --commit HEAD --execute" },
-  { title: "Verification", brief: "integrity checked byte for byte", summary: "The reviewing agent verifies every file byte for byte; the ledger records each write once, so a retry reconciles instead of repeating it.", active: ["a2", "m3", "d2"], command: "npx comforge artifacts verify --pr 43 art_…\nnpx comforge review get 43 latest" },
-];
+type Node = WorkflowNode;
+const STAGES = WORKFLOW_STAGES;
 interface Item {
   id: Node;
   label: string;
@@ -48,9 +33,9 @@ const AGENTS: Item[] = [
 ];
 const MODULES: Item[] = [
   { id: "m0", label: "Context retrieval", icon: "i-lucide-search", role: "committed decisions, fresh" },
-  { id: "m1", label: "Governance", icon: "i-lucide-shield-check", role: "every write decided by code" },
+  { id: "m1", label: "Governance", icon: "i-lucide-shield-check", role: "governed writes decided by code" },
   { id: "m2", label: "Artifacts", icon: "i-lucide-file-check", role: "SHA-256 manifests" },
-  { id: "m3", label: "Durable ledger", icon: "i-lucide-history", role: "each write recorded once" },
+  { id: "m3", label: "Durable ledger", icon: "i-lucide-history", role: "interrupted writes settled, not repeated" },
 ];
 const DESTINATIONS: Item[] = [
   { id: "d0", label: "Knowledge", icon: "i-lucide-book-open" },
@@ -276,11 +261,11 @@ const retrieval = [
 
     <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Workflow controls">
       <!-- A fixed width: the label changes (Run workflow, Pause, Resume, Run again) without moving the other controls. -->
-      <UButton size="sm" class="min-w-34 justify-center" :disabled="!mounted" :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" data-testid="workflow-play" @click="play">
+      <UButton size="sm" class="min-w-34 justify-center pointer-coarse:min-h-11" :disabled="!mounted" :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'" data-testid="workflow-play" @click="play">
         {{ playing ? "Pause" : stage >= STAGES.length - 1 ? "Run again" : stage >= 0 ? "Resume" : "Run workflow" }}
       </UButton>
-      <UButton size="sm" color="neutral" variant="outline" :disabled="!mounted" icon="i-lucide-step-forward" data-testid="workflow-next" @click="next">Next step</UButton>
-      <UButton size="sm" color="neutral" variant="ghost" :disabled="!mounted || stage < 0" icon="i-lucide-rotate-ccw" data-testid="workflow-reset" @click="reset">Reset</UButton>
+      <UButton size="sm" color="neutral" variant="outline" class="pointer-coarse:min-h-11" :disabled="!mounted" icon="i-lucide-step-forward" data-testid="workflow-next" @click="next">Next step</UButton>
+      <UButton size="sm" color="neutral" variant="ghost" class="pointer-coarse:min-h-11" :disabled="!mounted || stage < 0" icon="i-lucide-rotate-ccw" data-testid="workflow-reset" @click="reset">Reset</UButton>
     </div>
     <noscript><p class="mt-2 text-xs text-muted">Step controls need JavaScript; the stages are described in the documentation.</p></noscript>
   </section>

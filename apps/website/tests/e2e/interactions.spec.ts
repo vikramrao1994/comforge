@@ -75,8 +75,12 @@ test("the homepage's primary and secondary actions lead to the quickstart and th
   );
   await expect(page.getByRole("link", { name: "Explore the workflow" })).toHaveAttribute(
     "href",
-    "/showcase",
+    "#workflow",
   );
+  await page.getByRole("link", { name: "Explore the workflow" }).click();
+  await expect(
+    page.getByRole("heading", { name: "From a specification to a verified pull request." }),
+  ).toBeInViewport();
 });
 
 test("a focused button has a full-strength focus ring, set off from the control", async ({

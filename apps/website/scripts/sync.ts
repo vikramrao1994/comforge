@@ -30,6 +30,13 @@ import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
 import { siteUrl } from "../lib/site";
+import {
+  analyzerLanguages,
+  caseProblems,
+  ENGINE,
+  evaluateCase,
+  loadCases,
+} from "../lib/validationDemo";
 
 export const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = path.resolve(SITE, "../..");
@@ -884,8 +891,48 @@ export function generate(): {
   return { files, problems, copies };
 }
 
+/**
+ * The homepage validation demo (lib/validationDemo.ts): recorded graphs re-evaluated by the pinned
+ * published @comforge/validation, and each analyzer language's state. The pin must be the newest
+ * recorded release, so "published" on the page always means a release this repository recorded.
+ */
+export async function generateValidation(): Promise<{
+  content: string;
+  languages: string;
+  problems: string[];
+}> {
+  const problems: string[] = [];
+  const pinned = (
+    JSON.parse(readFileSync(path.join(SITE, "package.json"), "utf8")) as {
+      devDependencies: Record<string, string>;
+    }
+  ).devDependencies[ENGINE] as string;
+  const recorded = [...releasedVersions("validation").keys()].sort(semverCompare).at(-1);
+  if (pinned !== recorded)
+    problems.push(
+      `${ENGINE} is pinned at ${pinned} in apps/website/package.json, but the newest recorded release is ${recorded}: pin the recorded release`,
+    );
+  const dataDir = path.join(SITE, "data", "validation");
+  const cases = [];
+  for (const spec of loadCases(dataDir)) {
+    const result = await evaluateCase(dataDir, spec);
+    problems.push(...caseProblems(result));
+    cases.push(result);
+  }
+  const engine = { package: ENGINE, version: pinned };
+  const states = analyzerLanguages(REPO, pinned);
+  const content = `${JSON.stringify({ engine, languages: states, cases }, null, 2)}\n`;
+  // The homepage's language list on its own, so the page does not load the demo's cases.
+  const languages = `${JSON.stringify({ engine, languages: states }, null, 2)}\n`;
+  return { content, languages, problems };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { files, problems, copies } = generate();
+  const validation = await generateValidation();
+  files.set("data/validation.json", validation.content);
+  files.set("data/validation-languages.json", validation.languages);
+  problems.push(...validation.problems);
   if (problems.length > 0) {
     for (const p of problems) console.error(`sync: ${p}`);
     process.exit(1);

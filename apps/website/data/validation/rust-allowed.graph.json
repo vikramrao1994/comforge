@@ -1,0 +1,112 @@
+{
+  "schema": "comforge-dependency-graph/v1",
+  "analyzers": [
+    {
+      "id": "rust",
+      "language": "rust",
+      "version": "tree-sitter-rust (abi 14)",
+      "status": "complete"
+    }
+  ],
+  "files": [
+    {
+      "path": "Cargo.toml",
+      "analyzer": "rust",
+      "language": "toml",
+      "parsed": true,
+      "sha256": "0011803efd8d0b605bfd43988a026d528fe10621d062a8e47695da3d741c2813"
+    },
+    {
+      "path": "src/api/mod.rs",
+      "analyzer": "rust",
+      "language": "rust",
+      "parsed": true,
+      "sha256": "baa3f4d35d19fc118a08f86cf2e88241d00af32127c5453aba3e92c8d51d30da"
+    },
+    {
+      "path": "src/domain/mod.rs",
+      "analyzer": "rust",
+      "language": "rust",
+      "parsed": true,
+      "sha256": "9cfecbb0f0b63b00eb630bcd3e33fa6d17de249dca4354d37bfd07475f39994b"
+    },
+    {
+      "path": "src/storage/mod.rs",
+      "analyzer": "rust",
+      "language": "rust",
+      "parsed": true,
+      "sha256": "c10be673eb34df03ac472fdff21145915713cc558a0dda95f0b58aa3b05290cd"
+    },
+    {
+      "path": "src/widgets.rs",
+      "analyzer": "rust",
+      "language": "rust",
+      "parsed": true,
+      "sha256": "0526532ba4142318a50ca6a8260222b7ccb701f0cce89f0872eea0afab60d006"
+    }
+  ],
+  "edges": [
+    {
+      "from": "src/api/mod.rs",
+      "specifier": "crate::domain::Widget",
+      "kind": "runtime",
+      "relation": "use",
+      "line": 1,
+      "analyzer": "rust",
+      "to": "src/domain/mod.rs",
+      "resolution": "resolved",
+      "names": [
+        "Widget"
+      ]
+    },
+    {
+      "from": "src/storage/mod.rs",
+      "specifier": "crate::domain::Widget",
+      "kind": "runtime",
+      "relation": "use",
+      "line": 1,
+      "analyzer": "rust",
+      "to": "src/domain/mod.rs",
+      "resolution": "resolved",
+      "names": [
+        "Widget"
+      ]
+    },
+    {
+      "from": "src/widgets.rs",
+      "to": "src/api/mod.rs",
+      "specifier": "mod api",
+      "kind": "runtime",
+      "relation": "module-declaration",
+      "resolution": "resolved",
+      "line": 1,
+      "analyzer": "rust"
+    },
+    {
+      "from": "src/widgets.rs",
+      "to": "src/domain/mod.rs",
+      "specifier": "mod domain",
+      "kind": "runtime",
+      "relation": "module-declaration",
+      "resolution": "resolved",
+      "line": 2,
+      "analyzer": "rust"
+    },
+    {
+      "from": "src/widgets.rs",
+      "to": "src/storage/mod.rs",
+      "specifier": "mod storage",
+      "kind": "runtime",
+      "relation": "module-declaration",
+      "resolution": "resolved",
+      "line": 3,
+      "analyzer": "rust"
+    }
+  ],
+  "diagnostics": [],
+  "provenance": {
+    "producer": "@comforge/validation",
+    "producerVersion": "0.4.0",
+    "policyDigest": "340e130dc5d6e455fa5c9c8edbf51bb30dc60fb4057056c9a00edeca0e503707"
+  }
+}

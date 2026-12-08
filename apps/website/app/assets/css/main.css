@@ -74,9 +74,12 @@
   --motion-slow: 520ms; /* entrance: one-shot reveal, progress */
   --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --motion-ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The homepage ambient scene's one entrance sweep, played once (AmbientField; see
+     docs/contributing/website-frontend.md#ambient-scene). Its only consumer; never a loop. */
+  --motion-ambient: 1800ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; }
+  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-ambient: 0.01ms; }
 }
 
 /* One-shot reading-focus reveal (useReveal): armed only on content that was wholly unseen at

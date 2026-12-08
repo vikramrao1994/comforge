@@ -1,0 +1,81 @@
+{
+  "schema": "comforge-dependency-graph/v1",
+  "analyzers": [
+    {
+      "id": "typescript",
+      "language": "typescript",
+      "version": "ts-morph (typescript 6.0.2)",
+      "status": "complete"
+    }
+  ],
+  "files": [
+    {
+      "path": "src/api/widgets.ts",
+      "analyzer": "typescript",
+      "language": "typescript",
+      "parsed": true,
+      "sha256": "64f91c8f8deea0d8d6f584a30ed53d0559c7279bc06e51c3a72273a7b879405e"
+    },
+    {
+      "path": "src/domain/widget.ts",
+      "analyzer": "typescript",
+      "language": "typescript",
+      "parsed": true,
+      "sha256": "0969dc06cb6449fde7aa384d151f06a909b7bdcb009101a505c24821edb40b0b"
+    },
+    {
+      "path": "src/storage/db.ts",
+      "analyzer": "typescript",
+      "language": "typescript",
+      "parsed": true,
+      "sha256": "13b8e99864e8b3ef95ba8456bf31cccd54b416caa197fef1a51f8e53e1687f74"
+    }
+  ],
+  "edges": [
+    {
+      "from": "src/api/widgets.ts",
+      "kind": "type",
+      "relation": "import",
+      "line": 1,
+      "analyzer": "typescript",
+      "names": [
+        "Widget"
+      ],
+      "specifier": "../domain/widget",
+      "resolution": "resolved",
+      "to": "src/domain/widget.ts"
+    },
+    {
+      "from": "src/domain/widget.ts",
+      "kind": "runtime",
+      "relation": "import",
+      "line": 1,
+      "analyzer": "typescript",
+      "names": [
+        "findWidget"
+      ],
+      "specifier": "../storage/db",
+      "resolution": "resolved",
+      "to": "src/storage/db.ts"
+    },
+    {
+      "from": "src/storage/db.ts",
+      "kind": "type",
+      "relation": "import",
+      "line": 1,
+      "analyzer": "typescript",
+      "names": [
+        "Widget"
+      ],
+      "specifier": "../domain/widget",
+      "resolution": "resolved",
+      "to": "src/domain/widget.ts"
+    }
+  ],
+  "diagnostics": [],
+  "provenance": {
+    "producer": "@comforge/validation",
+    "producerVersion": "0.4.0",
+    "policyDigest": "a0ae51764f93b368d5a4f220b1c445b428467a542da89d23c596f5aa26f0e802"
+  }
+}

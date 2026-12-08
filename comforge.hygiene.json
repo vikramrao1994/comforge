@@ -263,6 +263,10 @@
         "reason": "imports apps/website/.generated/data/*.json, derived by `bun run sync` and never committed"
       },
       {
+        "glob": "apps/website/data/validation/typescript-incomplete/**",
+        "reason": "a homepage validation demo fixture whose unresolved import is the point: it shows the engine returning incomplete (exit 4)"
+      },
+      {
         "glob": "apps/knowledge-mcp/spike/worker.ts",
         "reason": "imports the derived .bundle/comforge.sqlite of a spike, built locally and never committed"
       },
