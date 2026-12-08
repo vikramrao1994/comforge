@@ -286,6 +286,7 @@ function hygieneRepo(): string {
     "comforge.config.json",
     "comforge.architecture.json",
     "comforge.security.json",
+    "comforge.security-baseline.json",
     "harness/package.json",
     "harness/bun.lock",
     "tooling/agent-hook.sh",

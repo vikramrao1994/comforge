@@ -107,6 +107,17 @@ jobs:
         run: bun run typecheck
       - name: Repository validators (routing, skills, docs, boundaries, harness, disclosure, reference drift, invented flags, versions, recipes, benchmarks and charts, capability coverage, links, README excerpts, brand assets, recorded demos)
         run: bun run validate
+      # The change judged by the security policy committed on its base branch, so a change cannot
+      # relax the rules it is judged by (docs/reports/self-governance-001.md#staged-bootstrap).
+      # Advisory by the maintainer's decision: continue-on-error until it is made required.
+      - name: Security against the base branch's policy (advisory)
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Pushes, the schedule and the merge queue have no pull request base to judge against.
+          if [ -z "$BASE_REF" ]; then echo "Not a pull request: no base branch policy to compare with."; exit 0; fi
+          bun harness/node_modules/@comforge/cli/dist/cli.js security check --base "origin/$BASE_REF" --head HEAD --require-trusted-policy
       - name: Repository security (agent hooks, disclosure, ruleset, validators) and the release environment approval
         run: bun test --isolate --timeout 30000 tests/release/environmentApproval.test.ts tests/repository
       - name: CI routing and workflow policy (classifier, gate, test plan, workflow invariants)

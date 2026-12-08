@@ -1,0 +1,29 @@
+{
+  "schema": "comforge-security-baseline/v1",
+  "entries": [
+    {
+      "id": "sec1:94ea23c82aaf4e6f8126",
+      "rule": "manifest",
+      "code": "install-script",
+      "path": "package.json",
+      "reason": "Accepted by the maintainer (issue #107): `prepare: husky` installs the local Git hooks; it runs only the pinned devDependency husky 9.1.7 and no network code. Re-review when the hook installer changes.",
+      "expires": "2027-06-30"
+    },
+    {
+      "id": "sec1:d73669939965ab8a215a",
+      "rule": "manifest",
+      "code": "install-script",
+      "path": "apps/website/package.json",
+      "reason": "Accepted by the maintainer (issue #107): `postinstall: nuxt prepare` generates the Nuxt types of the static website from its own frozen lockfile; the website holds no credential. Re-review with the next Nuxt major upgrade.",
+      "expires": "2027-06-30"
+    },
+    {
+      "id": "sec1:e8b48b799326ee082c01",
+      "rule": "ci",
+      "code": "privileged-trigger",
+      "path": ".github/workflows/release.yml",
+      "reason": "Accepted by the maintainer (issue #107): the release workflow starts from `workflow_run` of CI on pushes to main only (branches: [main]), builds that exact commit without a credential, and publishes only after the owner approves the comforge-release environment (decision 0003, docs/contributing/release-governance.md). Re-review with any change to its triggers.",
+      "expires": "2027-06-30"
+    }
+  ]
+}

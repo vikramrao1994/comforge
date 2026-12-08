@@ -692,7 +692,8 @@
         "packages/validation/src/security",
         "packages/cli/src/commands/security.ts",
         "docs/concepts/agent-security.md",
-        "comforge.security.json"
+        "comforge.security.json",
+        "comforge.security-baseline.json"
       ],
       "skills": [
         "contributor-security-changes",
