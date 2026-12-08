@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3
+
+- Pins @comforge/ledger 0.1.1 and the optional @comforge/validation peer at 0.5.0 (the Go analyzer), released in the same round.
+
 ## 0.18.2
 
 - The optional @comforge/knowledge peer is pinned at 0.1.2 (IN lists chunked at 100 values), released in the same round.
