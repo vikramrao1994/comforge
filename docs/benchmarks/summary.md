@@ -62,7 +62,7 @@ GitHub's full REST payload; *compact output* encodes the same content in fewer t
 
 | Check | Where |
 |---|---|
-| Context routing: 51 cases must route exactly (written with the manifest; a regression check, not an independent benchmark) | `bun run validate routing` |
+| Context routing: 55 cases must route exactly (written with the manifest; a regression check, not an independent benchmark) | `bun run validate routing` |
 | Ledger conformance and concurrency (memory, file, SQLite) | `packages/ledger/test`, `tests/ledger` |
 | Lost answers, interrupted writes, concurrent deliveries | `packages/cli/test/recovery.test.ts` |
 | Executable recipes against the published harness | `tests/docs/recipes.test.ts` |

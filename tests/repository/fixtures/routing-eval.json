@@ -204,6 +204,22 @@
     {
       "task": "the hygiene check reports an import cycle",
       "expect": "validation"
+    },
+    {
+      "task": "delegate a bounded test package to a haiku subagent",
+      "expect": "delegation"
+    },
+    {
+      "task": "the role guard refused a subagent write outside its contract",
+      "expect": "delegation"
+    },
+    {
+      "task": "accept a pre-existing finding in the security policy baseline",
+      "expect": "security"
+    },
+    {
+      "task": "hygiene reports a harness pin drift in the reuse map",
+      "expect": "validation"
     }
   ]
 }

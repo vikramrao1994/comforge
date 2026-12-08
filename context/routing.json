@@ -327,6 +327,42 @@
         "cd harness && bun install --frozen-lockfile"
       ]
     },
+    "delegation": {
+      "label": "Claude Code subagents: plan-level delegation, explorer and implementer roles, contracts, ownership",
+      "triggers": [
+        "delegate",
+        "delegation",
+        "subagent",
+        "subagents",
+        "bounded implementer",
+        "repository explorer",
+        "delegation contract",
+        "ownership escape",
+        "role guard",
+        "haiku worker"
+      ],
+      "files": [
+        ".claude/agents/repository-explorer.md",
+        ".claude/agents/bounded-implementer.md",
+        "tooling/agents/policy.ts",
+        "tooling/agents/roleGuard.ts",
+        "tooling/agents/contract.ts",
+        "tooling/agents/ownership.ts",
+        "tooling/agents/sessionStart.ts"
+      ],
+      "skills": [
+        "contributor-delegation"
+      ],
+      "docs": [
+        "docs/contributing/delegation.md",
+        "docs/contributing/enforcement.md",
+        "docs/reports/self-governance-001.md"
+      ],
+      "validation": [
+        "bun test --isolate tests/repository/roleGuard.test.ts",
+        "bun tooling/validate.ts routing skills enforcement"
+      ]
+    },
     "deployment": {
       "label": "Website deployment and hosting operations",
       "triggers": [
@@ -655,7 +691,8 @@
       "files": [
         "packages/validation/src/security",
         "packages/cli/src/commands/security.ts",
-        "docs/concepts/agent-security.md"
+        "docs/concepts/agent-security.md",
+        "comforge.security.json"
       ],
       "skills": [
         "contributor-security-changes",
@@ -667,7 +704,8 @@
         "docs/recipes/19-secure-agent-changes.md"
       ],
       "validation": [
-        "bun test --isolate packages/validation/test/security.test.ts packages/cli/test/security.test.ts"
+        "bun test --isolate packages/validation/test/security.test.ts packages/cli/test/security.test.ts",
+        "bun test --isolate tests/repository/governancePolicies.test.ts"
       ]
     },
     "security-authorization": {
@@ -796,7 +834,8 @@
         "packages/validation/src",
         "packages/validation/README.md",
         "packages/cli/src/commands/validation.ts",
-        "examples/validation-consumer"
+        "examples/validation-consumer",
+        "comforge.hygiene.json"
       ],
       "skills": [
         "contributor-package-development",
@@ -806,7 +845,8 @@
         "docs/concepts/repository-policy.md"
       ],
       "validation": [
-        "bun test --isolate packages/validation/test tests/validation"
+        "bun test --isolate packages/validation/test tests/validation",
+        "bun tooling/validate.ts hygiene architecture"
       ]
     },
     "website": {

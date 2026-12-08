@@ -28,6 +28,7 @@ Portable agent skills (`SKILL.md` with `name` and `description` frontmatter). Ag
 | [`contributor-package-development`](contributor-package-development/SKILL.md) | Develop a change inside one package with tests, docs and a release intent. |
 | [`contributor-api-compatibility`](contributor-api-compatibility/SKILL.md) | Keep public APIs, exit codes, error codes and protocols compatible across versions. |
 | [`contributor-security-changes`](contributor-security-changes/SKILL.md) | Change authorization, trust boundaries, credentials handling or disclosure rules safely. |
+| [`contributor-delegation`](contributor-delegation/SKILL.md) | Decide DIRECT or DELEGATE per plan, and hand bounded work to the explorer or implementer subagents under a contract. |
 | [`contributor-testing`](contributor-testing/SKILL.md) | Choose and run the right tests; add tests that are credential-free and model-free. |
 | [`contributor-documentation`](contributor-documentation/SKILL.md) | Keep docs, package READMEs, llms.txt and skills accurate and consistent. |
 | [`contributor-knowledge`](contributor-knowledge/SKILL.md) | Maintain this repository's canonical knowledge: classify documents, supersede decisions, keep the manifest, the index and the enforcement map true. |

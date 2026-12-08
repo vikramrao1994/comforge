@@ -256,6 +256,8 @@
         "docs/contributing/contributing.md",
         "docs/contributing/enforcement.md",
         "docs/contributing/reuse.md",
+        "docs/contributing/delegation.md",
+        "skills/contributor-delegation/SKILL.md",
         "docs/contributing/writing.md",
         "docs/reference/compatibility.md",
         "skills/contributor-package-development/SKILL.md",
@@ -263,7 +265,7 @@
         "skills/contributor-api-compatibility/SKILL.md"
       ],
       "sources": ["biome.json", "commitlint.config.ts", "tests/cli/contracts.test.ts"],
-      "routing": ["testing-ci", "docs-and-skills"]
+      "routing": ["testing-ci", "docs-and-skills", "delegation"]
     },
     "security": {
       "title": "Authorization, trust boundaries, disclosure and agent security",

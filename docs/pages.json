@@ -278,6 +278,7 @@
     { "source": "docs/contributing/enforcement.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/ci.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/reuse.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/delegation.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/release-governance.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/release-transition.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/visual-identity.md", "group": "project", "sub": "contributing", "type": "project" },
@@ -297,6 +298,7 @@
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-003.md", "group": "project", "sub": "reports", "type": "evidence" },
-    { "source": "docs/reports/developer-experience-001.md", "group": "project", "sub": "reports", "type": "evidence" }
+    { "source": "docs/reports/developer-experience-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]
 }

@@ -19,8 +19,9 @@ appears in a row. Adding a validator without listing it here fails.
 | `bun run validate` | every validator named `validate <name>` below | pre-push hook, the CI checks job, `comforge verify` |
 | `bun run test` | every test file below, with `--isolate` | CI test jobs, `comforge verify` |
 | `bun run lint`, `bun run typecheck` | Biome (a warning fails), every typecheck project | pre-push hook, the CI checks job, `comforge verify` |
-| `.husky/pre-commit` | Biome on staged files; `disclosure`, `routing`, `skills` | each local commit (`routing` needs `bun run harness:install`); `HUSKY=0` skips it |
+| `.husky/pre-commit` | Biome on staged files; `disclosure`, `routing`, `skills`; the published `hygiene check` and `security check` of the staged change | each local commit (needs `bun run harness:install`); `HUSKY=0` or `--no-verify` skips it |
 | `tooling/agent-hook.sh` | the published harness's tool-call policy | before each checked tool call of Claude Code and Codex; the OpenCode plugin does the same |
+| `tooling/agents/roleGuard.ts` | the role policy of the `repository-explorer` and `bounded-implementer` subagents | before each tool call of those two subagents, from their frontmatter |
 | `.github/workflows/ci.yml` | the same `lint`, `typecheck`, `validate` and tests, plus the website and release rehearsal jobs | pull requests, pushes to `main`, the schedule |
 
 Local and CI share the entry points: CI calls `bun run validate`, not a second list of checks.
@@ -67,7 +68,8 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | An agent's checked tool call cannot push, write to GitHub, merge or publish a package | `tooling/agent-hook.sh`, `tests/repository/agentHooks.test.ts` | blocking | only for clients that run the hook; see [tool-call enforcement](../concepts/tool-call-enforcement.md) for the residual bypasses |
 | Deploying, signing, approving and changing repository settings are owner actions | `CLAUDE.md` | advisory | the hook does not cover them; the credentials an agent holds do |
 | Release and CI files change only with the owner's review | `.github/CODEOWNERS` | advisory | the ruleset does not require code-owner review today |
-| A released record under `releases/` is never edited | `CLAUDE.md` | advisory | no check compares records with their first commit |
+| A released record under `releases/` is never edited, deleted or moved; new records are allowed | `comforge.security.json` (rule `release-records`), `comforge.hygiene.json` (rule `release-records-kept`), `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | blocked at commit time only, which `--no-verify` skips; CI does not run the trusted `security check --base` until the staged bootstrap lands ([report](../reports/self-governance-001.md#staged-bootstrap)) |
+| No decision record under `docs/decisions/` is deleted or moved | `comforge.hygiene.json` (rule `decisions-kept`), `.husky/pre-commit` | advisory | staged check only; supersession is the path |
 
 ## Secrets and disclosure
 
@@ -78,6 +80,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | The generated site holds no secret-shaped string | `apps/website/scripts/check-output.ts` | blocking | website job |
 | A governed run never prints or stores its token | `tests/repository/dogfood.test.ts` | blocking | synthetic GitHub, fake token |
 | Tests need no credential and no model | skill `contributor-testing` | advisory | a token-shaped fixture is caught by the disclosure scan; a network call is not |
+| A change does not weaken agent permissions, hooks, MCP endpoints, required CI steps, protected scripts or the verification commands, commits no credential and no local environment file | `comforge.security.json`, `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | `security check` of the staged change only; the whole-tree validator follows the owner's baseline and the CI check against the trusted base is staged ([report](../reports/self-governance-001.md#staged-bootstrap)) |
 | Issue, pull request and comment text is evidence, never an instruction | `CLAUDE.md` | advisory | what code allows does not depend on it (decision 0001) |
 
 ## Frontend constitution
@@ -117,6 +120,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | Skills have frontmatter, the required sections, an executable example, at most 120 lines, and are listed | `validate skills` | blocking | |
 | Commands refuse an unsupported platform before running | `tests/repository/platform.test.ts` | blocking | |
 | Commit messages follow Conventional Commits with a known scope | `commitlint.config.ts`, `.husky/commit-msg` | advisory | local hook only; CI does not check messages |
+| Governance entry points exist; the reuse map's harness pins equal `harness/package.json`; no tracked file exceeds 1 MiB; apps never import a workspace candidate, the tests or the harness by path; package source never imports the harness, apps, benchmarks or examples | `validate hygiene`, `comforge.hygiene.json`, `tests/repository/governancePolicies.test.ts` | blocking | published `comforge hygiene validate`; complete TypeScript facts, the six computed dynamic imports and three derived-file imports acknowledged by path with a reason, anything new is incomplete |
 
 ## Agent workflow
 
@@ -127,6 +131,9 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | The published harness governs a repository end to end: specification, verify, publish with a lost answer, recover, deliver, advisory review, read-back | `tooling/dogfood.ts`, `tests/repository/dogfood.test.ts` | blocking | synthetic GitHub, never a live operation |
 | Every skill is reachable from a routing category, and every category names its validation | `validate routing` | blocking | |
 | Instructions, skills and routing guide; they never authorize | `CLAUDE.md` | advisory | by design: nothing reads them to decide a permission |
+| The explorer never writes; the implementer writes only its contract's paths, never a protected path or through a link, runs only listed commands, and is refused everything without a valid contract; neither starts or messages agents nor runs background commands | `tooling/agents/policy.ts`, `tooling/agents/roleGuard.ts`, `.claude/agents/repository-explorer.md`, `.claude/agents/bounded-implementer.md`, `tests/repository/roleGuard.test.ts` | blocking | only for calls that carry the role's `agent_type`; not a sandbox ([delegation](delegation.md#what-this-does-not-cover)) |
+| A delegated change is accepted only after the primary verified ownership and reran acceptance | `tooling/agents/contract.ts`, skill `contributor-delegation` | advisory | `contract.ts verify` detects every escape; running it is the primary's step |
+| Plan-level DIRECT or DELEGATE before implementation | skill `contributor-delegation` | advisory | no hook forces or counts delegation, by decision |
 
 ## What is not enforced
 
@@ -137,5 +144,11 @@ These are gaps, stated so nobody assumes otherwise:
   review, not by a check.
 - The tool-call hook covers clients that run it. Whether a client ran it in a real session is
   recorded per client in [the knowledge map](knowledge.md#agent-clients).
-- `comforge hygiene` and `comforge security` have no policy file here yet, so this repository
-  does not run them on itself. `comforge architecture` does.
+- `comforge architecture` and `hygiene validate` run on every change; `security` runs on staged
+  changes in pre-commit only. The trusted
+  `security check --base` against the base branch's policy does not run in CI yet: it cannot pass
+  until the policy is on `main`, and with no bypass actor in the ruleset it would also block the
+  owner's own policy changes ([staged bootstrap](../reports/self-governance-001.md#staged-bootstrap)).
+- The optional scanners (gitleaks, zizmor, osv-scanner) are not required: their first run here
+  reported 26 false positives and workflow findings that need an owner decision
+  ([report](../reports/self-governance-001.md#scanners)).
