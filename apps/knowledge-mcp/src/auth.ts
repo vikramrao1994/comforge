@@ -120,6 +120,19 @@ function scopeProblem(request: AuthRequest, config: HostConfig): string | null {
   return null;
 }
 
+/**
+ * The consent page's Content-Security-Policy. Browsers apply `form-action` to every redirect that
+ * follows the form submission, not only to the form's own target: approving redirects to GitHub,
+ * GitHub may redirect straight back to /callback, and that (or a denial) redirects to the client.
+ * So it names exactly those origins; with `'self'` alone, Chrome silently blocks the redirect to
+ * GitHub after the consent was already used. `redirectUri` must already be allowlisted.
+ */
+export function consentPolicy(redirectUri: string): string {
+  const client = new URL(redirectUri).origin;
+  const github = new URL(GITHUB_AUTHORIZE).origin;
+  return `default-src 'none'; form-action 'self' ${github} ${client}; frame-ancestors 'none'`;
+}
+
 function consentPage(
   details: { clientName: string; redirectHost: string; local: boolean },
   handle: string,
@@ -167,10 +180,7 @@ async function authorizeGet(request: Request, env: Env, config: HostConfig): Pro
   const consent = await oauth.beginConsent(auth);
   consent.headers.set("content-type", "text/html; charset=utf-8");
   consent.headers.set("cache-control", "no-store");
-  consent.headers.set(
-    "content-security-policy",
-    "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
-  );
+  consent.headers.set("content-security-policy", consentPolicy(auth.redirectUri));
   return new Response(
     consentPage(
       {
