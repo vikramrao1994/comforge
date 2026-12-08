@@ -278,7 +278,7 @@ The missing-scanner behaviour is tested (`incomplete`, exit 4).
 
 No public guide or library claim changed.
 
-The retrieval regression suite (`tests/knowledge/retrieval.test.ts`) caught one side effect of this report. Its first draft used "owner" 33 times, which lowered that term's weight across the corpus. Decision 0003 then fell to second place for "single publisher owner signature". The report now says "maintainer" for the person, as the knowledge map does, and the case passes unchanged. The fixture was not loosened.
+The retrieval regression suite (`tests/knowledge/retrieval.test.ts`) caught one side effect of this report: a term it repeated dozens of times lost weight across the corpus, and a decision record dropped from first place in one representative search. The report was reworded, using "maintainer" for the person as the knowledge map does. The case passes with its fixture unchanged.
 
 ## G. CI
 
