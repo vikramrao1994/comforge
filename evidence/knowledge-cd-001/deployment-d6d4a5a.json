@@ -1,0 +1,47 @@
+{
+  "schema": "comforge-knowledge-deployment/v1",
+  "status": "activated",
+  "reason": "advances 2cb2742b2d80 → d6d4a5ac6cd3",
+  "repository": "vikramrao1994/comforge",
+  "revision": "d6d4a5ac6cd3c7f591c2b471c7f06f74c34722a9",
+  "ciRunId": 48153861922,
+  "mainHead": "d6d4a5ac6cd3c7f591c2b471c7f06f74c34722a9",
+  "previous": {
+    "versionId": "a62cd046-4bfe-4e0d-b97e-f1144748b691",
+    "revision": "2cb2742b2d80f5be5648442f24c55e3236679fb4"
+  },
+  "active": {
+    "versionId": "6eabcce7-5d57-4e8a-b1e2-66484dcc792a",
+    "revision": "d6d4a5ac6cd3c7f591c2b471c7f06f74c34722a9"
+  },
+  "uploadedVersionId": "6eabcce7-5d57-4e8a-b1e2-66484dcc792a",
+  "build": {
+    "schema": "comforge-knowledge-build/v1",
+    "repository": "vikramrao1994/comforge",
+    "revision": "d6d4a5ac6cd3c7f591c2b471c7f06f74c34722a9",
+    "host": "0.1.0",
+    "worker": {
+      "file": "worker.js",
+      "sha256": "4374893789ee8606a8daf5e985f5bd5ae97a1b71a0f7e4cc995a9455e82199b8",
+      "bytes": 3670773
+    },
+    "snapshotManifest": {
+      "file": "manifest.json",
+      "sha256": "70db34d2c3cab378e6e615402bc71fe4001cb60084cbae759efd3a3abf1c4f74",
+      "logicalDigest": "3c693106bd3a68c8e9b056805415dbd373c1c0a3921b359f4e71296d0dc12fc6",
+      "policyDigest": "414113192f137030a3691d92ec70ae632611a8fbe4a167e706564c8f4578174a",
+      "documents": 121,
+      "sections": 897
+    }
+  },
+  "probe": {
+    "ok": true,
+    "health": 200,
+    "anonymousMcp": 401,
+    "challenge": true,
+    "attempts": 1
+  },
+  "startedAt": "2026-12-08T20:43:27.949Z",
+  "finishedAt": "2026-12-08T20:43:39.087Z",
+  "retry": ""
+}
