@@ -46,6 +46,10 @@
         "reason": "the security policy, read from the trusted base"
       },
       {
+        "path": "comforge.security-baseline.json",
+        "reason": "the accepted security findings"
+      },
+      {
         "path": ".github/workflows/ci.yml",
         "reason": "the required CI gate"
       },

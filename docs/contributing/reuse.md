@@ -52,7 +52,7 @@ included when the plan says so.
 | Artifact exchange and verified read-back | `@comforge/artifacts@0.2.1`; `comforge artifacts` and `comforge artifact` of the CLI | none in tooling | [recipe 20](../recipes/20-artifact-exchange.md), run against the harness by `tests/docs/recipes.test.ts` |
 | Skills, documentation links, the harness pins | none: repository-specific layout rules | `checkSkills`, `checkDocs`, `checkHarness` in `tooling/checks.ts` | `validate skills`, `validate docs`, `validate harness` |
 | Governance entry points, immutable records and decisions, pin drift, file size, app and package isolation | `comforge hygiene validate` and `check` of `@comforge/cli@0.18.2` with `@comforge/validation@0.4.0` (rules `path-exists`, `protected-change`, `version-pin-consistency`, `import-restriction`, `large-file`) over `comforge.hygiene.json` | `checkHygiene` (`checkPolicy`) in `tooling/enforcement.ts`; `.husky/pre-commit` runs `hygiene check` | `validate hygiene`, `tests/repository/governancePolicies.test.ts`; CI checks job |
-| Agent permissions, MCP endpoints, workflows, package scripts, verification commands, secrets, release records, local environment files | `comforge security validate` and `check` of the same versions (rules `agent-permissions`, `mcp-servers`, `workflows`, `package-manifest`, `json-change`, `instruction-signals`, `secrets`, `protected-path`) over `comforge.security.json` and `comforge.security-baseline.json` | `.husky/pre-commit` runs `security check`; `checkPolicy` in `tooling/enforcement.ts` is ready for the whole-tree validator that follows the owner's baseline | `tests/repository/governancePolicies.test.ts`; the CI step against the trusted base is [staged](../reports/self-governance-001.md#staged-bootstrap) |
+| Agent permissions, MCP endpoints, workflows, package scripts, verification commands, secrets, release records, local environment files | `comforge security validate` and `check` of the same versions (rules `agent-permissions`, `mcp-servers`, `workflows`, `package-manifest`, `json-change`, `instruction-signals`, `secrets`, `protected-path`) over `comforge.security.json` and `comforge.security-baseline.json` | `checkSecurity` (`checkPolicy`) in `tooling/enforcement.ts`; `.husky/pre-commit` runs `security check` | `validate security`, `tests/repository/governancePolicies.test.ts`; CI checks job (whole-tree state; the CI step against the trusted base is [staged](../reports/self-governance-001.md#staged-bootstrap)) |
 | Subagent role policy, delegation contracts, ownership acceptance | none: the published `comforge-hook` judges governed operations, not which agent made a call; no published API reads `agent_type` | `tooling/agents/` (policy, hook entry, contract tool, ownership, session note; about 700 lines) | `tests/repository/roleGuard.test.ts` |
 
 ## Duplication audit
@@ -109,12 +109,12 @@ the agent hooks already did.
 
 Re-measured for issue #107 (self-governance), December 2026:
 
-- 23 validators in `tooling/validate.ts`; 5 need the harness (`routing`, `knowledge`,
-  `architecture`, `demos`, `hygiene`).
+- 24 validators in `tooling/validate.ts`; 6 need the harness (`routing`, `knowledge`,
+  `architecture`, `demos`, `hygiene`, `security`).
 - 152 indexed documents in 20 collections and 9 areas (`bun tooling/knowledge.ts`).
 - 28 routing categories and 55 evaluation tasks.
 - 24 skills; 39 disclosure exceptions, each with a reason.
-- 61 rows in the [enforcement map](enforcement.md): 42 blocking, 19 advisory.
+- 62 rows in the [enforcement map](enforcement.md): 43 blocking, 19 advisory.
 
 ## Not verified here
 

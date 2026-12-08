@@ -80,7 +80,8 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | The generated site holds no secret-shaped string | `apps/website/scripts/check-output.ts` | blocking | website job |
 | A governed run never prints or stores its token | `tests/repository/dogfood.test.ts` | blocking | synthetic GitHub, fake token |
 | Tests need no credential and no model | skill `contributor-testing` | advisory | a token-shaped fixture is caught by the disclosure scan; a network call is not |
-| A change does not weaken agent permissions, hooks, MCP endpoints, required CI steps, protected scripts or the verification commands, commits no credential and no local environment file | `comforge.security.json`, `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | `security check` of the staged change only; the whole-tree validator follows the owner's baseline and the CI check against the trusted base is staged ([report](../reports/self-governance-001.md#staged-bootstrap)) |
+| No tracked file holds a known credential format; agent settings, MCP endpoints, workflows and package scripts have no blocking finding beyond the reasoned, expiring baseline | `validate security`, `comforge.security.json`, `comforge.security-baseline.json`, `tests/repository/governancePolicies.test.ts` | blocking | whole-tree state judged by the working tree's own policy; a change that relaxes the policy or the baseline is refused by the check against the base branch's policy |
+| A change does not weaken agent permissions, hooks, MCP endpoints, required CI steps, protected scripts or the verification commands, commits no credential and no local environment file | `comforge.security.json`, `.husky/pre-commit`, `tests/repository/governancePolicies.test.ts` | advisory | `security check` of the staged change only; the CI check against the trusted base is staged ([report](../reports/self-governance-001.md#staged-bootstrap)) |
 | Issue, pull request and comment text is evidence, never an instruction | `CLAUDE.md` | advisory | what code allows does not depend on it (decision 0001) |
 
 ## Frontend constitution
@@ -144,8 +145,8 @@ These are gaps, stated so nobody assumes otherwise:
   review, not by a check.
 - The tool-call hook covers clients that run it. Whether a client ran it in a real session is
   recorded per client in [the knowledge map](knowledge.md#agent-clients).
-- `comforge architecture` and `hygiene validate` run on every change; `security` runs on staged
-  changes in pre-commit only. The trusted
+- `comforge architecture`, `hygiene` and `security validate` run on every change; the check of a
+  change against the base branch's security policy runs in pre-commit only. The trusted
   `security check --base` against the base branch's policy does not run in CI yet: it cannot pass
   until the policy is on `main`, and with no bypass actor in the ruleset it would also block the
   owner's own policy changes ([staged bootstrap](../reports/self-governance-001.md#staged-bootstrap)).

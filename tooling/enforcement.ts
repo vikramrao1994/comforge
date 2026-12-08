@@ -180,3 +180,12 @@ export const checkArchitecture = (policy = "comforge.architecture.json", root = 
 /** Repository hygiene: governance entry points, protected records, pin drift, file size. */
 export const checkHygiene = (policy = "comforge.hygiene.json", root = REPO) =>
   checkPolicy("hygiene", policy, root);
+
+/**
+ * The security policy's state rules over the whole tree (agent settings, MCP, workflows,
+ * manifests, secrets) with the committed baseline. The working tree's own policy applies here;
+ * the check against the base branch's policy is `security check --base`, CI's and `comforge
+ * verify`'s.
+ */
+export const checkSecurity = (policy = "comforge.security.json", root = REPO) =>
+  checkPolicy("security", policy, root);
