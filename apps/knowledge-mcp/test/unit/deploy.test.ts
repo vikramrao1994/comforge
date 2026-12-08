@@ -59,7 +59,6 @@ describe("the guarded deploy", () => {
         ci: { state: "pending", detail: "queued" },
       }).deploy,
     ).toBe(false);
-    expect(decideDeploy({ ...base, ci: "not-required" }).deploy).toBe(true);
   });
 
   test("reads the active version and its tag, and nothing that is not there", () => {

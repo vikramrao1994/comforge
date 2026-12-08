@@ -26,7 +26,7 @@ const LOOPBACK = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/;
 
 export function parseConfig(env: Env): HostConfig {
   const environment = env.ENVIRONMENT;
-  if (!["development", "staging", "production"].includes(environment))
+  if (!["development", "production"].includes(environment))
     throw new Error("ENVIRONMENT is invalid");
   let url: URL;
   try {

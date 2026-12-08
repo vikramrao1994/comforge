@@ -24,7 +24,7 @@ export interface Env {
   ALLOWED_REDIRECT_URIS: string;
   /** Comma-separated `Origin` values accepted on /mcp. Empty: requests with an Origin are refused. */
   ALLOWED_ORIGINS: string;
-  ENVIRONMENT: "development" | "staging" | "production";
+  ENVIRONMENT: "development" | "production";
 
   /** Secrets. */
   GITHUB_CLIENT_ID: string;
