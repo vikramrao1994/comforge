@@ -202,10 +202,24 @@ Each step is an owner action, and nothing in this repository runs it. The only e
    `env.production` of `wrangler.jsonc`.
 3. **GitHub OAuth app.** Homepage: `https://mcp.comforge.dev`. Callback:
    `https://mcp.comforge.dev/callback`. No scopes are requested.
-4. **Secrets**, with `wrangler secret put <NAME> --env production`: `GITHUB_CLIENT_ID`,
-   `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` (32 or more random characters), and optionally
-   `GITHUB_READ_TOKEN` (a fine-grained, read-only token for the freshness lookup's rate limit).
-   Set the same token as a Workers Builds build variable so the deploy gate can read CI.
+4. **Secrets:** `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUDIT_PEPPER` (32 or more random
+   characters), and optionally `GITHUB_READ_TOKEN` (a fine-grained, read-only token for the
+   freshness lookup's rate limit; set the same token as a Workers Builds build variable so the
+   deploy gate can read CI). Set them after the first deployment (step 7), never with plain
+   `wrangler secret put`: it activates a new version without a commit tag, and the deploy gate
+   then refuses every later deployment. Instead, keep the active version's tag on each secret
+   version, then activate the last one:
+
+   ```sh
+   TAG=<the active version's commit tag>   # wrangler versions view <id> --env production
+   wrangler versions secret put <NAME> --env production --tag "$TAG" --message "secret <NAME>"
+   wrangler versions list --env production --json      # the newest id; check it has every secret
+   wrangler versions deploy <id>@100% --env production --message "activate secrets" -y
+   ```
+
+   Until all three required secrets are active, the Worker answers 503. A secret on a Worker
+   that does not exist yet would create an untagged first version, so a first deployment would
+   then be refused.
 5. **Variables** in `wrangler.jsonc`: `ALLOWED_GITHUB_USER_IDS` (numeric ids;
    `gh api users/<login> --jq .id`) and `ALLOWED_REDIRECT_URIS` (add each approved client's exact
    https callback, for example a hosted connector's).
@@ -214,7 +228,8 @@ Each step is an owner action, and nothing in this repository runs it. The only e
    The file has the shape of `evaluation/control.dev.json`.
 7. **Deploy.** From a clean checkout of `main` at the merged head, after its CI run passed:
    `KNOWLEDGE_FIRST_DEPLOYMENT=1 bun run deploy:guarded` the first time, then
-   `bun run deploy:guarded`. Or let Workers Builds run it (next step).
+   `bun run deploy:guarded`, then set the secrets (step 4). Or let Workers Builds run it (next
+   step).
    **Workers Builds (optional).** Connect the repository to a new Worker named `comforge-knowledge-mcp`. Settings:
    - Root directory: `apps/knowledge-mcp`
    - Build command: `bun install --frozen-lockfile`
@@ -238,7 +253,8 @@ Each step is an owner action, and nothing in this repository runs it. The only e
     "Revocation semantics").
 12. **Remove a user.** Delete the id from `ALLOWED_GITHUB_USER_IDS` and deploy. Their next request
     is refused and their refresh fails.
-13. **Rotate.** For the GitHub secret, set the new one and redeploy. For `AUDIT_PEPPER`, rotating
+13. **Rotate.** Set the new secret as in step 4 (tagged version, then `versions deploy`); no
+    rebuild is needed. For `AUDIT_PEPPER`, rotating
     changes pseudonyms; existing grants stay valid.
 14. **Retention and alerts.** Audit records follow the Workers Logs retention of the account's plan.
     Alert on `knowledge-read-error` records and on `index-unavailable` outcomes in `mcp-tool`
