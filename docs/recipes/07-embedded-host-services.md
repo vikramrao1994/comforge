@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Concept:** [host services](../concepts/host-services.md) explains the model. No separate guide covers this task yet, so this page is both the walk-through and the script CI runs for it.
+
 An application that already has its own server, sessions and storage can call Comforge in
 process, without a subprocess or a loopback call:
 
@@ -12,7 +14,7 @@ process, without a subprocess or a loopback call:
   evidence reads, advisory-review reads and trusted-configuration reads, read-only unless the
   host injects `writes`.
 
-Both are published (`@comforge/cli` 0.14.1, `@comforge/mcp` 0.9.5). The example is TypeScript,
+Both are published; this page is tested with `@comforge/cli` 0.18.2 and `@comforge/mcp` 0.12.2. The example is TypeScript,
 run directly by Node.js ≥ 22.18 (type stripping) or Bun.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone of `acme/widgets`

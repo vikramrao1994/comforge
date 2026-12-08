@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [run a governed change](../guides/govern-writes.md); this page adds a second ticket in parallel. This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 Two agents work on two tickets at once from the same primary clone. Each initiative has its
 own branch, checkout, state record and write identities, so neither can publish the other's
 work. `@comforge/cli` 0.18.2 (published).

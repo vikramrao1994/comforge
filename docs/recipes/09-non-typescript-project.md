@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** the [quickstart](../getting-started/quickstart-cli.md) works in any language; this page governs a Python package. This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 Comforge governs any Git repository: validation and provisioning are argument vectors you
 configure, never a JavaScript toolchain. This recipe governs a Python package with the standard
 library's `unittest`, and shows a failing validation blocking publication. The `comforge`

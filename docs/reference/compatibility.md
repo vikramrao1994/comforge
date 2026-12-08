@@ -25,16 +25,17 @@ its built tarball and run its example under both Node.js and Bun.
 | `@comforge/core` | 0.3.0 | — (`zod` only) |
 | `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
 | `@comforge/ledger` | 0.1.0 | — |
-| `@comforge/knowledge` | 0.1.1 | — (`zod` only) |
-| `@comforge/validation` | 0.3.0 | — (`zod` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
-| `@comforge/artifacts` | 0.1.0 | — (`zod` only) |
-| `@comforge/cli` | 0.16.0 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peers `@comforge/artifacts` 0.1.0, `@comforge/knowledge` 0.1.1, `@comforge/validation` 0.3.0 |
-| `@comforge/mcp` | 0.10.0 | `@comforge/cli` 0.16.0, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peers `@comforge/artifacts` 0.1.0, `@comforge/knowledge` 0.1.1 |
+| `@comforge/knowledge` | 0.1.2 | — (`zod` only) |
+| `@comforge/validation` | 0.4.0 | — (`zod` and `yaml` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24 |
+| `@comforge/artifacts` | 0.2.1 | — (`zod` only) |
+| `@comforge/cli` | 0.18.2 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact); optional peers `@comforge/artifacts` 0.2.1, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.4.0 |
+| `@comforge/mcp` | 0.12.2 | `@comforge/cli` 0.18.2, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.0 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peers `@comforge/artifacts` 0.2.1, `@comforge/knowledge` 0.1.2 |
 
 Every package versions independently. Install `@comforge/cli` and `@comforge/mcp` exactly
 (`--save-exact`); they pin their library versions exactly. The harness this repository governs
-itself with pins the releases before the README patches of `@comforge/cli`, `@comforge/mcp`, `@comforge/knowledge` and
-`@comforge/validation`, plus `ts-morph` for the TypeScript analyzer (`harness/package.json`).
+itself with pins exact releases of `@comforge/cli`, `@comforge/mcp`, `@comforge/knowledge`,
+`@comforge/validation` and `@comforge/artifacts`, plus `ts-morph` for the TypeScript analyzer
+(`harness/package.json`).
 `@comforge/knowledge` 0.1.0, `@comforge/ledger` 0.1.0 and `@comforge/artifacts` 0.1.0 were published by hand, before trusted publishing was set up, without npm
 provenance; every other version above was published with provenance by the release workflow
 ([consumer verification](../recipes/14-consumer-verify-and-update.md)). Pending changes in `main` are

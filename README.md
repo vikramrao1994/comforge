@@ -67,7 +67,7 @@ before it runs. Start in observe mode, which only logs (the install also writes 
 under `.claude/skills/`):
 
 ```sh
-npm install --save-dev --save-exact @comforge/cli@0.17.0
+npm install --save-dev --save-exact @comforge/cli@0.18.2
 npx comforge agent install --client claude-code --hooks --write   # observe mode
 npx comforge agent hooks check                                    # probe the installed hook
 npx comforge agent hooks status                                   # what it would have denied

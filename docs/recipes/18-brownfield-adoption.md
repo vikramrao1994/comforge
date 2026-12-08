@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [adopt existing issues and pull requests](../getting-started/existing-repository.md). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 A repository that already has hand-written issues and open pull requests joins the governed
 lifecycle without rewriting its history or relaxing a control. There are two routes. Section 1
 publishes a new specification and carries the existing commit over with `cherry-pick -x`.

@@ -2,11 +2,13 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Concept:** [authorization and trust](../security/authorization-and-trust.md) explains the modes. No separate guide covers this task yet, so this page is both the walk-through and the script CI runs for it.
+
 In `owner-grant` mode, holding the CLI and a GitHub token is not enough to write: each write
 needs a grant signed by a key the owner put in the trusted configuration. A grant is bound to
 the repository, ticket, issue, unedited specification digest, base commit, exact head and
-branch, with an expiry (at most 7 days) and a number of attempts. `@comforge/cli` 0.14.1
-(published).
+branch, with an expiry (at most 7 days) and a number of attempts. Tested with `@comforge/cli`
+0.18.2 (published).
 
 **operator vs owner-grant.** `{"mode": "operator"}` is policy: whoever runs the CLI with the
 token decides. `owner-grant` is enforcement **only if the agent cannot read the private key**:

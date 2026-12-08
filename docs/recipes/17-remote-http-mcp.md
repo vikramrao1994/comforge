@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Concept:** [host services](../concepts/host-services.md) explains the model. No separate guide covers this task yet, so this page is both the walk-through and the script CI runs for it.
+
 Serve Comforge to agent clients that are not on the repository's machine: ChatGPT-style
 connectors, cloud agents, or a team's shared endpoint. `createHttpHandler` (`@comforge/mcp`) is a
 web-standard `Request → Response` handler. You mount it in your own server, and your server

@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [run the MCP server](../getting-started/quickstart-mcp.md) and [set up your agent](../integrations/README.md). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.12.2, published) for one
 repository and one profile, register it with an agent client, and check what the agent can see
 and call. The server calls the CLI's lifecycle services in process; it adds no authority.

@@ -1,14 +1,38 @@
-# Enforce architecture
+<a id="enforce-architecture"></a>
 
-An agent under time pressure takes the shortest import. A rule in a prompt is a suggestion; a
-rule that fails the check is not. `@comforge/validation` turns your layering, ownership and
-hygiene rules into data that a command checks.
+# Block imports that break your architecture
+
+Turn your layering rules ("the UI never imports storage") into a policy file that a command
+checks, so an agent's shortcut import fails before it is committed. A rule in a prompt is a
+suggestion; a rule that fails the check is not.
+
+```sh
+npm install --save-dev --save-exact @comforge/cli @comforge/validation ts-morph
+npx comforge architecture validate
+```
 
 ![Terminal recording: the policy passes, an edit makes the UI import storage directly and the check fails with the rule's fix, then the edit goes through the API layer and passes](../assets/demos/architecture-check.svg)
 
-## Write the rule once
+## Before you begin
 
-```json
+- **Runtime:** Node.js 22.18 or later, or Bun 1.4 or later; Git.
+- **Packages:** `@comforge/cli` 0.18.2, `@comforge/validation` 0.4.0 and its optional peer
+  `ts-morph` 28.0.0, the TypeScript analyzer (the output on this page comes from those versions).
+- **Repository:** any Git repository with TypeScript or JavaScript source. The examples use three
+  directories, `src/ui`, `src/api` and `src/storage`.
+- **Side effects:** none. The commands read the working tree and Git, never delete, move or fix a
+  file, make no network call and read no credential.
+- **Interfaces:** the CLI (below), and `runArchitecture` from `@comforge/validation` in
+  TypeScript ([step 4](#in-typescript)), run the same engine. There is no MCP tool for it.
+
+<a id="write-the-rule-once"></a>
+
+## 1. Write the rule
+
+Name each layer, the directory it owns, and which layers it may import. Save it as
+`comforge.architecture.json` at the repository root:
+
+```json [comforge.architecture.json]
 {
   "schema": "comforge-architecture-policy/v1",
   "analyzers": { "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" } },
@@ -23,22 +47,73 @@ hygiene rules into data that a command checks.
 }
 ```
 
-Save it as `comforge.architecture.json`, then install the engine and the analyzer you need:
+The `remediation` is the fix printed with every violation, so write it for the agent that will
+read it. Other rule types cover cycles, which module may own a resource (`bun:sqlite`, say) or a
+path literal, and unmapped directories: see the
+[package reference](../../packages/validation/README.md).
+
+## 2. Validate the whole repository
+
+Check that the code you have today satisfies the policy:
 
 ```sh
-npm install --save-dev --save-exact @comforge/validation ts-morph
-npx comforge architecture validate    # the whole repository
-npx comforge architecture check       # only the staged change: put it in a pre-commit hook
+npx comforge architecture validate
 ```
 
-A failure names the file, the line, the import and your remediation text. Other rule types cover
-cycles, which module may own a resource (`bun:sqlite`, say) or a path literal, and unmapped
-directories. `comforge hygiene` checks the repository itself: protected paths, references that
-must resolve, archived files nothing may import, exact version pins.
+```text [output]
+comforge architecture: pass — 0 error(s), 0 warning(s), 1 rule(s)
+coverage typescript: complete, 3/3 parsed, 0 unresolved, 0 unsupported
+```
 
-## In TypeScript
+Commit the policy once it passes. If existing code already breaks a rule, fix it or record a
+reasoned exception in the policy first, so later checks report only new violations.
 
-The same rule from your own code: [`examples/typescript/architecture-validation`](../../examples/typescript/architecture-validation/) (`@comforge/validation` 0.4.0 with its optional peer `ts-morph` 28.0.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both).
+## 3. Check a change before it is committed
+
+`architecture check` checks the staged change. Here an agent makes the UI query storage
+directly:
+
+```ts [src/ui/table.ts]
+import { query } from "../storage/db.ts";
+export const render = () => query("select price from widgets").join("\n");
+```
+
+```sh
+git add src/ui/table.ts
+npx comforge architecture check
+```
+
+```text [output]
+comforge architecture: fail — 1 error(s), 0 warning(s), 1 rule(s)
+ERROR layers src/ui/table.ts:1
+  imports "src/storage/db.ts" (runtime import) — ui -> storage is not in ui's mayImport. Rendering only.
+  fix: Call storage through src/api.
+coverage typescript: complete, 3/3 parsed, 0 unresolved, 0 unsupported
+```
+
+The exit status is 1. The failure names the file, the line, the import and your remediation.
+Apply the fix, going through the API layer, and check again:
+
+```ts [src/ui/table.ts]
+import { prices } from "../api/prices.ts";
+export const render = () => ["price", ...prices()].join("\n");
+```
+
+```sh
+git add src/ui/table.ts
+npx comforge architecture check
+```
+
+```text [output]
+comforge architecture: pass — 0 error(s), 0 warning(s), 1 rule(s)
+coverage typescript: complete, 3/3 parsed, 0 unresolved, 0 unsupported
+```
+
+<a id="in-typescript"></a>
+
+## 4. Or check from TypeScript
+
+The same rule from your own code: [`examples/typescript/architecture-validation`](../../examples/typescript/architecture-validation/) (`@comforge/validation` 0.4.0 with its optional peer `ts-morph` 28.0.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The policy is the same data:
 
 <!-- snippet: examples/typescript/architecture-validation/src/policy.ts#policy -->
 ```ts [src/policy.ts]
@@ -67,6 +142,8 @@ export const policy = {
 };
 ```
 
+`runArchitecture` validates the working tree against it:
+
 <!-- snippet: examples/typescript/architecture-validation/src/check.ts#check -->
 ```ts [src/check.ts]
 import {
@@ -93,6 +170,8 @@ export function errors(report: Report): string[] {
 export { exitStatus }; // 0 pass, 1 fail, 4 incomplete (an analyzer could not load or parse)
 ```
 
+The example's scenario makes the same shortcut and reports it:
+
 <!-- snippet: examples/typescript/architecture-validation/src/main.ts#violation -->
 ```ts [src/main.ts]
 // The agent's shortcut: the UI imports storage, skipping the api layer.
@@ -105,6 +184,61 @@ console.log(`after the shortcut: ${report.outcome} (exit ${exitStatus(report)})`
 for (const line of errors(report)) console.log(`  ${line}`);
 ```
 
+<!-- snippet: examples/typescript/architecture-validation/expected-output.txt -->
+```text [expected-output.txt]
+baseline: pass (exit 0)
+after the shortcut: fail (exit 1)
+  layers src/ui/view.ts:1 Call storage through src/api.
+after the fix: pass (exit 0)
+typescript analyzer: complete, 3/3 files parsed
+```
+
+## 5. Run it where every change passes
+
+Comforge does not install the check for you; put it where it runs on every change:
+
+- **Pre-commit hook:** `npx comforge architecture check`. It checks only the staged change and is
+  `skipped` (exit 0) when nothing staged touches an architecture-relevant path.
+- **`comforge verify`:** list `comforge architecture validate` in `validation.commands` in
+  `comforge.config.json`.
+- **CI:** run `npx comforge architecture validate` in a job on pull requests and make it a
+  required check. Add `--json` for a deterministic `comforge-validation-report/v1` report.
+
+```yaml [.github/workflows/architecture.yml]
+permissions:
+  contents: read
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<full commit SHA> # v5
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npx comforge architecture validate
+```
+
+`comforge hygiene` checks the repository itself with the same `check` and `validate` modes:
+protected paths, references that must resolve, archived files nothing may import, exact version
+pins. It reads its own policy, `comforge.hygiene.json`.
+
+## Verify the analyzer saw every file
+
+A pass is only as good as the facts behind it. Read the `coverage` line of any run:
+
+```text [output]
+coverage typescript: complete, 3/3 parsed, 0 unresolved, 0 unsupported
+```
+
+`complete` with every file parsed means each import was resolved and judged. If the analyzer
+cannot run, the result is `incomplete`, exit 4, never a pass. Without `ts-morph` installed:
+
+```text [output]
+comforge architecture: incomplete — 0 error(s), 0 warning(s), 1 rule(s)
+  incomplete: analyzer typescript is unavailable: the TypeScript analyzer needs the optional peer "ts-morph" (install ts-morph@^28)
+coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
+```
+
 ## What "enforced" means here
 
 - The check runs where you put it: a hook, CI, or both. Comforge doesn't install it for you.
@@ -115,7 +249,23 @@ for (const line of errors(report)) console.log(`  ${line}`);
   hand in a dependency graph you produce; it stays diagnostic unless your policy trusts its
   producer. There is no universal language analysis.
 
-[Recorded demo](../demos/architecture-check.md) ·
-[concept](../concepts/repository-policy.md) ·
-[package reference](../../packages/validation/README.md) ·
-[a TypeScript and Rust example](../../examples/validation-consumer)
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| exit 1, `ERROR <rule> <path>:<line>` | a violation of an `error` rule | apply the printed `fix`; change the policy only in its own reviewed change |
+| exit 4, `analyzer typescript is unavailable` | `ts-morph` is not installed | `npm install --save-dev --save-exact ts-morph` |
+| exit 4, `incomplete`, any other reason | a parse failure, or unresolved imports your policy marks `incomplete` | fix the file or the import; see [repository policy](../concepts/repository-policy.md#a-clean-result-means-complete-facts) |
+| exit 2, `config-missing`: "no architecture policy at comforge.architecture.json" | no policy at the repository root | save `comforge.architecture.json`, or pass `--policy PATH` |
+| `skipped`: "no staged change touches an architecture-relevant path" | `check` sees only staged files | `git add` the change, or run `validate` |
+| exit 2 or 3 on any `architecture` command | `@comforge/validation` is missing, failed to load or is incompatible with this CLI | `npm install --save-dev --save-exact @comforge/validation` |
+
+Every other code: [errors](../reference/errors.md).
+
+## Next steps
+
+- How the policies, analyzers and supplied graphs fit together:
+  [repository policy](../concepts/repository-policy.md).
+- Every `architecture` and `hygiene` command and flag: [CLI reference](../reference/cli.md#repository-policy).
+- The [recorded demo](../demos/architecture-check.md), and
+  [a TypeScript and Rust example](../../examples/validation-consumer).

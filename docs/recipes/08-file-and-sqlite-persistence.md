@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Concept:** [persistence and reconciliation](../concepts/persistence-and-reconciliation.md) explains the model. No separate guide covers this task yet, so this page is both the walk-through and the script CI runs for it.
+
 `@comforge/ledger` 0.1.0 (published) is the write-ahead store behind every GitHub write: each
 operation is recorded before it is sent and settled by what GitHub then shows. It has three
 adapters with one contract: memory, files (atomic, hard-link based) and SQLite (`node:sqlite` or
