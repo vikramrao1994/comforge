@@ -121,34 +121,62 @@ export function checkEnforcement(validateChecks: string[]): string[] {
 
 const HARNESS_CLI = "harness/node_modules/@comforge/cli/dist/cli.js";
 
-/** The published architecture engine over a policy file; `root` is the repository it analyzes. */
-export function checkArchitecture(policy = "comforge.architecture.json", root = REPO): string[] {
+type Engine = "architecture" | "hygiene" | "security";
+
+/**
+ * A published policy engine (`comforge <engine> validate`) over the whole working tree; `root` is
+ * the repository it analyzes. Only `pass` with exit 0 is clean: `fail`, `incomplete` (exit 4), a
+ * missing policy or a missing harness each fail. A finding counts when the engine marks it
+ * blocking (security) or rates it an error (hygiene, architecture); baselined findings do not.
+ */
+export function checkPolicy(engine: Engine, policy: string, root = REPO): string[] {
   if (!existsSync(path.join(REPO, HARNESS_CLI))) return [HARNESS_MISSING];
   const r = spawnSync(
     process.execPath,
-    [path.join(REPO, HARNESS_CLI), "architecture", "validate", "--policy", policy, "--json"],
+    [path.join(REPO, HARNESS_CLI), engine, "validate", "--policy", policy, "--json"],
     { cwd: root, encoding: "utf8" },
   );
   let report: {
     outcome?: string;
     reasons?: string[];
     message?: string;
-    findings?: { severity: string; rule: string; path?: string; line?: number; message: string }[];
+    findings?: {
+      severity: string;
+      rule: string;
+      code?: string;
+      blocking?: boolean;
+      path?: string;
+      line?: number;
+      message: string;
+    }[];
   };
   try {
     report = JSON.parse(r.stdout || r.stderr);
   } catch {
     return [
-      `comforge architecture validate did not answer (exit ${r.status}): ${(r.stderr || r.stdout).slice(0, 200)}`,
+      `comforge ${engine} validate did not answer (exit ${r.status}): ${(r.stderr || r.stdout).slice(0, 200)}`,
     ];
   }
   if (report.outcome === "pass" && r.status === 0) return [];
   const errors = (report.findings ?? [])
-    .filter((f) => f.severity === "error")
-    .map((f) => `${f.path ?? policy}${f.line ? `:${f.line}` : ""} ${f.rule}: ${f.message}`);
+    .filter((f) => (f.blocking ?? f.severity === "error") === true)
+    .map(
+      (f) =>
+        // Security findings are named rule/code (`agent/deny-removed`); hygiene and architecture
+        // findings by rule id alone, the format tests and readers already rely on.
+        `${f.path ?? policy}${f.line ? `:${f.line}` : ""} ${f.rule}${engine === "security" && f.code ? `/${f.code}` : ""}: ${f.message}`,
+    );
   return errors.length
     ? errors
     : [
-        `comforge architecture validate: ${report.outcome ?? report.message ?? `exit ${r.status}`} ${(report.reasons ?? []).join("; ")}`.trim(),
+        `comforge ${engine} validate: ${report.outcome ?? report.message ?? `exit ${r.status}`} ${(report.reasons ?? []).join("; ")}`.trim(),
       ];
 }
+
+/** Package boundaries, judged by the published architecture engine. */
+export const checkArchitecture = (policy = "comforge.architecture.json", root = REPO) =>
+  checkPolicy("architecture", policy, root);
+
+/** Repository hygiene: governance entry points, protected records, pin drift, file size. */
+export const checkHygiene = (policy = "comforge.hygiene.json", root = REPO) =>
+  checkPolicy("hygiene", policy, root);

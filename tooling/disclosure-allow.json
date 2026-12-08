@@ -51,19 +51,7 @@
     {
       "path": "packages/*/test/**",
       "rule": "github-token",
-      "contains": "FAKE",
-      "reason": "obviously fake token fixtures for redaction tests"
-    },
-    {
-      "path": "packages/*/test/**",
-      "rule": "github-token",
       "contains": "SECRET",
-      "reason": "obviously fake token fixtures for redaction tests"
-    },
-    {
-      "path": "packages/*/test/**",
-      "rule": "github-token",
-      "contains": "abcdefghijklmnopqrstuvwxyz",
       "reason": "obviously fake token fixtures for redaction tests"
     },
     {
@@ -162,11 +150,6 @@
     {
       "path": "tests/repository/disclosure.test.ts",
       "rule": "local-path",
-      "reason": "negative fixtures for the repository scan"
-    },
-    {
-      "path": "tests/repository/disclosure.test.ts",
-      "rule": "github-token",
       "reason": "negative fixtures for the repository scan"
     },
     {

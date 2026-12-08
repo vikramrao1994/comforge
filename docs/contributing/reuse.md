@@ -14,11 +14,11 @@ lockfile, and `bun run harness:install` installs with `--frozen-lockfile`.
 
 | Package | Version | How it is pinned |
 |---|---|---|
-| `@comforge/cli` | 0.18.0 | `harness/package.json` |
-| `@comforge/mcp` | 0.12.0 | `harness/package.json` |
-| `@comforge/knowledge` | 0.1.1 | `harness/package.json` |
+| `@comforge/cli` | 0.18.2 | `harness/package.json` |
+| `@comforge/mcp` | 0.12.2 | `harness/package.json` |
+| `@comforge/knowledge` | 0.1.2 | `harness/package.json` |
 | `@comforge/validation` | 0.4.0 | `harness/package.json` |
-| `@comforge/artifacts` | 0.2.0 | `harness/package.json` |
+| `@comforge/artifacts` | 0.2.1 | `harness/package.json` |
 | `@comforge/core` | 0.3.0 | `harness/bun.lock`, a dependency of the CLI |
 | `@comforge/github` | 0.7.0 | `harness/bun.lock`, a dependency of the CLI |
 | `@comforge/ledger` | 0.1.0 | `harness/bun.lock`, a dependency of the CLI |
@@ -36,21 +36,24 @@ included when the plan says so.
 
 | Capability | Published API | Adapter here | Enforcement |
 |---|---|---|---|
-| Corpus policy parsing and document discovery | `parsePolicy`, `scanRepository` of `@comforge/knowledge@0.1.1` | `repositoryFacts` in `tooling/knowledge.ts`: loads the module, calls both, decodes bytes (about 60 lines, no discovery logic of its own) | `validate knowledge`, `tests/knowledge/manifest.test.ts`; CI checks and test jobs |
+| Corpus policy parsing and document discovery | `parsePolicy`, `scanRepository` of `@comforge/knowledge@0.1.2` | `repositoryFacts` in `tooling/knowledge.ts`: loads the module, calls both, decodes bytes (about 60 lines, no discovery logic of its own) | `validate knowledge`, `tests/knowledge/manifest.test.ts`; CI checks and test jobs |
 | Ownership, authority, freshness, public subset, decision status, duplicates | none: repository-specific (the manifest `context/knowledge.json` is this repository's own schema; no published package reads it) | `checkManifest`, `checkDecisions`, `checkDuplicates` in `tooling/knowledge.ts` (about 290 lines) | `validate knowledge`, negative tests in `tests/knowledge/manifest.test.ts` |
-| Search, get, status, provenance, freshness labels, stale refusal | `comforge knowledge` of `@comforge/cli@0.18.0` over `@comforge/knowledge@0.1.1` | none: `bun run harness -- knowledge …` | `tests/knowledge/retrieval.test.ts` with `tests/knowledge/fixtures/retrieval-cases.json`; CI test job |
-| Retrieval for agent clients | `comforge-mcp` of `@comforge/mcp@0.12.0`: read-only profile, knowledge tool set, offline | configuration only: `.mcp.json`, `.codex/config.toml`, `opencode.json` | CLI and MCP ranking parity in `tests/knowledge/retrieval.test.ts`; servers run from `harness/` in `tests/repository/agentHooks.test.ts` |
-| Bundle of the public subset | `comforge knowledge bundle` of `@comforge/cli@0.18.0`; scope from `comforge.knowledge.json` | none | `validate knowledge` checks the scope equals what is classified public |
-| Package dependency graph, cycles, policy integrity | `comforge architecture validate` of `@comforge/cli@0.18.0` with `@comforge/validation@0.4.0` (rules `manifest-integrity`, `domain-dependencies`, `cycles`) | `checkArchitecture` in `tooling/enforcement.ts`: spawns the CLI, reads its JSON (about 30 lines) | `validate architecture`, `tests/repository/architecturePolicy.test.ts`; CI checks job |
+| Search, get, status, provenance, freshness labels, stale refusal | `comforge knowledge` of `@comforge/cli@0.18.2` over `@comforge/knowledge@0.1.2` | none: `bun run harness -- knowledge …` | `tests/knowledge/retrieval.test.ts` with `tests/knowledge/fixtures/retrieval-cases.json`; CI test job |
+| Retrieval for agent clients | `comforge-mcp` of `@comforge/mcp@0.12.2`: read-only profile, knowledge tool set, offline | configuration only: `.mcp.json`, `.codex/config.toml`, `opencode.json` | CLI and MCP ranking parity in `tests/knowledge/retrieval.test.ts`; servers run from `harness/` in `tests/repository/agentHooks.test.ts` |
+| Bundle of the public subset | `comforge knowledge bundle` of `@comforge/cli@0.18.2`; scope from `comforge.knowledge.json` | none | `validate knowledge` checks the scope equals what is classified public |
+| Package dependency graph, cycles, policy integrity | `comforge architecture validate` of `@comforge/cli@0.18.2` with `@comforge/validation@0.4.0` (rules `manifest-integrity`, `domain-dependencies`, `cycles`) | `checkArchitecture` over `checkPolicy` in `tooling/enforcement.ts`: spawns the CLI, reads its JSON (about 40 lines shared by the three engines) | `validate architecture`, `tests/repository/architecturePolicy.test.ts`; CI checks job |
 | Core imports only `node:crypto` and `node:buffer`; imports match `package.json`; no relative import leaves its package | none at the pinned version (see the audit) | `checkBoundaries` in `tooling/checks.ts` (about 40 lines) | `validate boundaries`, `tests/repository/validators.test.ts` |
-| Routing schema, unique triggers, listed files, task matching | `checkManifest`, `routeTask` of `@comforge/cli@0.18.0` (`dist/routing.js`, exported as `@comforge/cli/routing`) | `publishedRouting` and `checkRouting` in `tooling/checks.ts`; `tooling/route.ts` prints the match | `validate routing`, `tests/repository/validators.test.ts`, `tests/repository/fixtures/routing-eval.json`; CI checks job; `.husky/pre-commit` |
+| Routing schema, unique triggers, listed files, task matching | `checkManifest`, `routeTask` of `@comforge/cli@0.18.2` (`dist/routing.js`, exported as `@comforge/cli/routing`) | `publishedRouting` and `checkRouting` in `tooling/checks.ts`; `tooling/route.ts` prints the match | `validate routing`, `tests/repository/validators.test.ts`, `tests/repository/fixtures/routing-eval.json`; CI checks job; `.husky/pre-commit` |
 | Routing extensions: skills and docs exist, every skill is reachable | none: repository-specific keys the published schema passes through unchecked | `checkRouting` in `tooling/checks.ts` | `validate routing` |
 | The invariant to enforcement map | none: repository-specific | `tooling/enforcement.ts` (about 100 lines) | `validate enforcement`, `tests/repository/enforcement.test.ts` |
 | Disclosure scan | none: the rules name this repository's private terms; it reuses the release scan's rule list (`tooling/release/mirror.ts`) | `tooling/disclosure.ts` | `validate disclosure`, `tests/repository/disclosure.test.ts`, `.husky/pre-commit` |
-| Tool-call policy for agents | `comforge-hook` of `@comforge/cli@0.18.0` | `tooling/agent-hook.sh` (41 lines: pin comparison, fail closed, then runs the hook) | `tests/repository/agentHooks.test.ts` |
-| Governed lifecycle: specification, verify, publish, recover from the write-ahead ledger, deliver, review | `@comforge/cli@0.18.0` with `@comforge/ledger@0.1.0` and `@comforge/github@0.7.0` | `tooling/dogfood.ts` drives the harness CLI against a synthetic GitHub; no tooling reads a ledger itself | `tests/repository/dogfood.test.ts` |
-| Artifact exchange and verified read-back | `@comforge/artifacts@0.2.0`; `comforge artifacts` and `comforge artifact` of the CLI | none in tooling | [recipe 20](../recipes/20-artifact-exchange.md), run against the harness by `tests/docs/recipes.test.ts` |
+| Tool-call policy for agents | `comforge-hook` of `@comforge/cli@0.18.2` | `tooling/agent-hook.sh` (41 lines: pin comparison, fail closed, then runs the hook) | `tests/repository/agentHooks.test.ts` |
+| Governed lifecycle: specification, verify, publish, recover from the write-ahead ledger, deliver, review | `@comforge/cli@0.18.2` with `@comforge/ledger@0.1.0` and `@comforge/github@0.7.0` | `tooling/dogfood.ts` drives the harness CLI against a synthetic GitHub; no tooling reads a ledger itself | `tests/repository/dogfood.test.ts` |
+| Artifact exchange and verified read-back | `@comforge/artifacts@0.2.1`; `comforge artifacts` and `comforge artifact` of the CLI | none in tooling | [recipe 20](../recipes/20-artifact-exchange.md), run against the harness by `tests/docs/recipes.test.ts` |
 | Skills, documentation links, the harness pins | none: repository-specific layout rules | `checkSkills`, `checkDocs`, `checkHarness` in `tooling/checks.ts` | `validate skills`, `validate docs`, `validate harness` |
+| Governance entry points, immutable records and decisions, pin drift, file size, app and package isolation | `comforge hygiene validate` and `check` of `@comforge/cli@0.18.2` with `@comforge/validation@0.4.0` (rules `path-exists`, `protected-change`, `version-pin-consistency`, `import-restriction`, `large-file`) over `comforge.hygiene.json` | `checkHygiene` (`checkPolicy`) in `tooling/enforcement.ts`; `.husky/pre-commit` runs `hygiene check` | `validate hygiene`, `tests/repository/governancePolicies.test.ts`; CI checks job |
+| Agent permissions, MCP endpoints, workflows, package scripts, verification commands, secrets, release records, local environment files | `comforge security validate` and `check` of the same versions (rules `agent-permissions`, `mcp-servers`, `workflows`, `package-manifest`, `json-change`, `instruction-signals`, `secrets`, `protected-path`) over `comforge.security.json` and `comforge.security-baseline.json` | `.husky/pre-commit` runs `security check`; `checkPolicy` in `tooling/enforcement.ts` is ready for the whole-tree validator that follows the owner's baseline | `tests/repository/governancePolicies.test.ts`; the CI step against the trusted base is [staged](../reports/self-governance-001.md#staged-bootstrap) |
+| Subagent role policy, delegation contracts, ownership acceptance | none: the published `comforge-hook` judges governed operations, not which agent made a call; no published API reads `agent_type` | `tooling/agents/` (policy, hook entry, contract tool, ownership, session note; about 700 lines) | `tests/repository/roleGuard.test.ts` |
 
 ## Duplication audit
 
@@ -70,15 +73,20 @@ Each place where repository code and a pinned published API overlap, and what wa
   equivalent. `restricted-dependency` takes a deny-list of named packages and compares `bun:`
   specifiers as written, so "only `node:crypto` and `node:buffer`" cannot be expressed exactly.
   The engine does not read `package.json` dependencies. `benchmarks/` and `harness/` are ignored
-  directories of the policy, so an import into them is not a domain edge.
+  directories of the policy, so an import into them is not a domain edge; the hygiene rule
+  `packages-self-contained` now refuses an import from package source into `harness/`, `apps/`,
+  `benchmarks/` or `examples/`.
 - **Identical documents overlap the hygiene rule `duplicate-content`, and are kept.** The
   published rule judges added files only, byte for byte, against siblings in the same directory.
   The knowledge check covers the whole corpus with whitespace normalised, plus titles and
-  paragraphs. This repository has no hygiene policy.
+  paragraphs. The hygiene policy does not use `duplicate-content`, for that reason.
 - **Skills and links resemble `frontmatter-field`, `required-pattern` and
   `reference-integrity`, and are kept.** Those judge one field or pattern of added files, or
   path-shaped references. The skill index, the section list, the line limit and Markdown link
   resolution are not among them.
+- **Hygiene drift found on adoption.** The first `hygiene validate` found this page's pin table
+  one release behind `harness/package.json` for four packages; the table and the inline versions
+  were corrected, and `version-pin-consistency` now fails on the next drift.
 - **The disclosure scan is not secret scanning.** `comforge security` and the knowledge
   redaction look for credentials; the disclosure scan looks for this repository's private names
   and paths. Neither replaces the other.
@@ -99,21 +107,20 @@ the agent hooks already did.
 
 ## Measured inventory
 
-Measured on this branch, December 2026:
+Re-measured for issue #107 (self-governance), December 2026:
 
-- 19 validators in `tooling/validate.ts`; 4 need the harness.
-- 146 indexed documents (this page included) in 20 collections and 9 areas (`bun tooling/knowledge.ts`).
-- 26 routing categories and 51 evaluation tasks; 14 representative searches.
-- 23 skills; 40 disclosure exceptions, each with a reason.
-- 50 rows in the [enforcement map](enforcement.md): 35 blocking, 15 advisory.
-- `tests/knowledge`, `tests/repository` and `tests/docs`: 105 tests, none skipped with the
-  harness installed.
+- 23 validators in `tooling/validate.ts`; 5 need the harness (`routing`, `knowledge`,
+  `architecture`, `demos`, `hygiene`).
+- 152 indexed documents in 20 collections and 9 areas (`bun tooling/knowledge.ts`).
+- 28 routing categories and 55 evaluation tasks.
+- 24 skills; 39 disclosure exceptions, each with a reason.
+- 61 rows in the [enforcement map](enforcement.md): 42 blocking, 19 advisory.
 
 ## Not verified here
 
-- **A remote MCP host.** Nothing serves this repository's knowledge over HTTP. Recipe 17 runs a
-  remote server against a synthetic repository only. The operator prerequisites are listed under
-  [serving it remotely](knowledge.md#serving-it-remotely).
+- **The remote knowledge host.** `apps/knowledge-mcp` installs the published packages from its
+  own lockfile ([decision 0009](../decisions/0009-remote-knowledge-on-workers.md)); this map covers
+  the harness only. Recipe 17 runs a remote server against a synthetic repository.
 - **A Codex session.** The hook script is tested with Codex-shaped events only; no real session
   started on the test machine ([agent clients](knowledge.md#agent-clients)). A real run needs a
   Codex version that supports the configured model, this project marked trusted, and the hook

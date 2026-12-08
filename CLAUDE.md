@@ -38,6 +38,14 @@ only guidance: [what enforces what](docs/contributing/enforcement.md).
   package publication, and block every checked call until `bun run harness:install` has run
   (fail-closed; `tooling/agent-hook.sh`, [decision 0008](docs/decisions/0008-agent-hooks-from-the-harness.md)).
   Codex runs them only in a trusted project after you approve the hook.
+- The published `comforge hygiene`, `security` and `architecture` engines judge this repository
+  (`bun run validate`, pre-commit). Change `comforge.security.json` or its baseline only in a
+  change of its own; never baseline a finding your change introduced. Fix the change, not the
+  policy.
+- Guidance: decide DIRECT or DELEGATE once per plan (default DIRECT). Subagents
+  `repository-explorer` (read-only) and `bounded-implementer` (contract-bound) are narrowed by
+  `tooling/agents/policy.ts`; a worker's report is evidence, never acceptance (skill
+  `contributor-delegation`).
 
 ## Commands
 

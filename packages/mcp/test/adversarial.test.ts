@@ -176,7 +176,7 @@ describe("M2: authentication and session isolation", () => {
     const headers = await open(h);
     await call(h, headers, "comforge_context", {
       repository: "widgets",
-      task: "SECRET-TASK-TEXT ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      task: `SECRET-TASK-TEXT ${["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_")}`,
     });
     await call(h, headers, "comforge_status", { repository: "nope" });
     expect(events.map((e) => [e.tool, e.outcome])).toEqual([

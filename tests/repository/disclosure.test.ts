@@ -16,7 +16,8 @@ test("the rules catch what must never be committed", () => {
   const hit = (text: string) => REPOSITORY_RULES.filter((r) => r.pattern.test(text)).map((r) => r.id);
   expect(hit("see the portfolio repository")).toContain("private-repository");
   expect(hit("/Users/someone/Desktop/project")).toContain("machine-path");
-  expect(hit("ghp_abcdefghijklmnopqrstuvwxyz0123456789")).toContain("github-token");
+  // Assembled at runtime so the fixture itself is not a committed token-shaped literal.
+  expect(hit(["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_"))).toContain("github-token");
   expect(hit("-----BEGIN PRIVATE KEY-----")).toContain("private-key-block");
 });
 

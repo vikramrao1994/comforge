@@ -1,0 +1,291 @@
+{
+  "schema": "comforge-hygiene-policy/v1",
+  "files": {
+    "ignoreDirectories": [
+      "node_modules",
+      ".git",
+      "dist",
+      ".generated",
+      ".nuxt",
+      ".output",
+      ".wrangler"
+    ]
+  },
+  "pathSets": {
+    "governance-entrypoints": [
+      {
+        "path": "harness/package.json",
+        "reason": "the exact published harness pins (decision 0002)"
+      },
+      {
+        "path": "harness/bun.lock",
+        "reason": "the harness lockfile, installed frozen"
+      },
+      {
+        "path": "tooling/agent-hook.sh",
+        "reason": "the fail-closed tool-call hook every agent client runs"
+      },
+      {
+        "path": "tooling/agents/roleGuard.ts",
+        "reason": "the subagent role guard the Claude Code session hook runs"
+      },
+      {
+        "path": ".claude/settings.json",
+        "reason": "the Claude Code hooks"
+      },
+      {
+        "path": "comforge.config.json",
+        "reason": "the trusted lifecycle configuration"
+      },
+      {
+        "path": "comforge.architecture.json",
+        "reason": "the architecture policy"
+      },
+      {
+        "path": "comforge.security.json",
+        "reason": "the security policy, read from the trusted base"
+      },
+      {
+        "path": ".github/workflows/ci.yml",
+        "reason": "the required CI gate"
+      },
+      {
+        "path": ".github/rulesets/protect-main.json",
+        "reason": "the committed copy of the live ruleset"
+      }
+    ],
+    "release-records": [
+      {
+        "glob": "releases/**",
+        "reason": "released records are immutable"
+      }
+    ],
+    "decisions": [
+      {
+        "glob": "docs/decisions/*.md",
+        "reason": "decisions are superseded, never deleted or moved"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "governance-present",
+      "type": "path-exists",
+      "severity": "error",
+      "set": "governance-entrypoints",
+      "remediation": "Restore the file from the base branch; removing a governance entry point is an owner change of its own."
+    },
+    {
+      "id": "release-records-kept",
+      "type": "protected-change",
+      "severity": "error",
+      "set": "release-records",
+      "changes": [
+        "D",
+        "R"
+      ],
+      "remediation": "A released record is never deleted or moved. Content edits are refused by `comforge security check` (rule release-records)."
+    },
+    {
+      "id": "decisions-kept",
+      "type": "protected-change",
+      "severity": "error",
+      "set": "decisions",
+      "changes": [
+        "D",
+        "R"
+      ],
+      "remediation": "Supersede a decision with a new one (docs/contributing/knowledge.md); never delete or move it."
+    },
+    {
+      "id": "harness-pin-cli",
+      "type": "version-pin-consistency",
+      "severity": "error",
+      "subject": "@comforge/cli harness pin",
+      "sources": [
+        {
+          "files": [
+            "harness/package.json"
+          ],
+          "regex": "\"@comforge/cli\": \"([0-9][0-9.]*)\""
+        },
+        {
+          "files": [
+            "docs/contributing/reuse.md"
+          ],
+          "regex": "\\| `@comforge/cli` \\| ([0-9][0-9.]*) \\|"
+        }
+      ],
+      "remediation": "Update the pin table in docs/contributing/reuse.md with the harness upgrade."
+    },
+    {
+      "id": "harness-pin-mcp",
+      "type": "version-pin-consistency",
+      "severity": "error",
+      "subject": "@comforge/mcp harness pin",
+      "sources": [
+        {
+          "files": [
+            "harness/package.json"
+          ],
+          "regex": "\"@comforge/mcp\": \"([0-9][0-9.]*)\""
+        },
+        {
+          "files": [
+            "docs/contributing/reuse.md"
+          ],
+          "regex": "\\| `@comforge/mcp` \\| ([0-9][0-9.]*) \\|"
+        }
+      ],
+      "remediation": "Update the pin table in docs/contributing/reuse.md with the harness upgrade."
+    },
+    {
+      "id": "harness-pin-knowledge",
+      "type": "version-pin-consistency",
+      "severity": "error",
+      "subject": "@comforge/knowledge harness pin",
+      "sources": [
+        {
+          "files": [
+            "harness/package.json"
+          ],
+          "regex": "\"@comforge/knowledge\": \"([0-9][0-9.]*)\""
+        },
+        {
+          "files": [
+            "docs/contributing/reuse.md"
+          ],
+          "regex": "\\| `@comforge/knowledge` \\| ([0-9][0-9.]*) \\|"
+        }
+      ],
+      "remediation": "Update the pin table in docs/contributing/reuse.md with the harness upgrade."
+    },
+    {
+      "id": "harness-pin-validation",
+      "type": "version-pin-consistency",
+      "severity": "error",
+      "subject": "@comforge/validation harness pin",
+      "sources": [
+        {
+          "files": [
+            "harness/package.json"
+          ],
+          "regex": "\"@comforge/validation\": \"([0-9][0-9.]*)\""
+        },
+        {
+          "files": [
+            "docs/contributing/reuse.md"
+          ],
+          "regex": "\\| `@comforge/validation` \\| ([0-9][0-9.]*) \\|"
+        }
+      ],
+      "remediation": "Update the pin table in docs/contributing/reuse.md with the harness upgrade."
+    },
+    {
+      "id": "harness-pin-artifacts",
+      "type": "version-pin-consistency",
+      "severity": "error",
+      "subject": "@comforge/artifacts harness pin",
+      "sources": [
+        {
+          "files": [
+            "harness/package.json"
+          ],
+          "regex": "\"@comforge/artifacts\": \"([0-9][0-9.]*)\""
+        },
+        {
+          "files": [
+            "docs/contributing/reuse.md"
+          ],
+          "regex": "\\| `@comforge/artifacts` \\| ([0-9][0-9.]*) \\|"
+        }
+      ],
+      "remediation": "Update the pin table in docs/contributing/reuse.md with the harness upgrade."
+    },
+    {
+      "id": "apps-isolated",
+      "type": "import-restriction",
+      "severity": "error",
+      "from": [
+        "apps/**"
+      ],
+      "targets": [
+        "packages/**",
+        "tests/**",
+        "harness/**"
+      ],
+      "remediation": "Apps install published @comforge packages from their own lockfile; never import a workspace candidate, the tests or the harness by path."
+    },
+    {
+      "id": "packages-self-contained",
+      "type": "import-restriction",
+      "severity": "error",
+      "from": [
+        "packages/*/src/**"
+      ],
+      "targets": [
+        "harness/**",
+        "apps/**",
+        "benchmarks/**",
+        "examples/**"
+      ],
+      "remediation": "Package source imports only its own files and declared siblings by package name (CLAUDE.md); the harness, apps, benchmarks and examples are outside the packages."
+    },
+    {
+      "id": "large-file",
+      "type": "large-file",
+      "severity": "error",
+      "maxBytes": 1048576,
+      "remediation": "Keep generated or binary output out of Git, or compress it below 1 MiB."
+    }
+  ],
+  "analyzers": {
+    "typescript": {
+      "extensions": [
+        ".ts",
+        ".mts"
+      ],
+      "tsconfig": "tsconfig.json",
+      "workspaces": false
+    }
+  },
+  "coverage": {
+    "unresolved": "incomplete",
+    "unsupported": "incomplete",
+    "parseFailures": "incomplete",
+    "acknowledged": [
+      {
+        "glob": "apps/website/app/composables/*.ts",
+        "reason": "imports apps/website/.generated/data/*.json, derived by `bun run sync` and never committed"
+      },
+      {
+        "glob": "apps/knowledge-mcp/spike/worker.ts",
+        "reason": "imports the derived .bundle/comforge.sqlite of a spike, built locally and never committed"
+      },
+      {
+        "glob": "packages/cli/src/commands/artifacts.ts",
+        "reason": "loads an optional peer (or analyzer) through a computed specifier on purpose, so a missing peer is a clear error instead of a load failure"
+      },
+      {
+        "glob": "packages/cli/src/commands/knowledge.ts",
+        "reason": "loads an optional peer (or analyzer) through a computed specifier on purpose, so a missing peer is a clear error instead of a load failure"
+      },
+      {
+        "glob": "packages/cli/src/commands/validation.ts",
+        "reason": "loads an optional peer (or analyzer) through a computed specifier on purpose, so a missing peer is a clear error instead of a load failure"
+      },
+      {
+        "glob": "packages/knowledge/src/runtime.ts",
+        "reason": "loads an optional peer (or analyzer) through a computed specifier on purpose, so a missing peer is a clear error instead of a load failure"
+      },
+      {
+        "glob": "packages/mcp/src/knowledge.ts",
+        "reason": "loads an optional peer (or analyzer) through a computed specifier on purpose, so a missing peer is a clear error instead of a load failure"
+      },
+      {
+        "glob": "packages/validation/src/analyzers.ts",
+        "reason": "loads an optional peer (or analyzer) through a computed specifier on purpose, so a missing peer is a clear error instead of a load failure"
+      }
+    ]
+  }
+}
