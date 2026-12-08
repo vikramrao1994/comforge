@@ -7,7 +7,7 @@ import { PACKAGES } from "../../tooling/release/packages";
 /**
  * Deployment and publication isolation (docs/contributing/ci.md#website-deployment): the website
  * path can never publish a package, a package change never makes CI build or deploy the site,
- * and nothing on main deploys at all.
+ * and the only deployment from main is the knowledge host's, by CI's knowledge-deploy job.
  */
 const REPO = path.resolve(import.meta.dir, "../..");
 const yaml = (file: string) => Bun.YAML.parse(readFileSync(path.join(REPO, file), "utf8")) as Record<string, unknown>;
@@ -15,10 +15,18 @@ const GRAPH = loadGraph(REPO);
 const onMain = (files: string[]) => decide({ event: "push", ref: "refs/heads/main", base: "a".repeat(40), head: "b".repeat(40), files, graph: GRAPH });
 
 describe("publication", () => {
-  test("main carries two workflows, and neither publishes a package or deploys", () => {
+  test("main carries two workflows; neither publishes a package, and CI deploys only the knowledge host", () => {
     expect(readdirSync(path.join(REPO, ".github/workflows")).sort()).toEqual(["ci.yml", "release.yml"]);
     const ci = readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8");
-    for (const word of ["npm publish", "bun publish", "wrangler deploy", "wrangler pages", "secrets."]) expect(ci).not.toContain(word);
+    for (const word of ["npm publish", "bun publish", "wrangler deploy", "wrangler pages", "NPM_TOKEN", "NODE_AUTH_TOKEN"]) expect(ci).not.toContain(word);
+    // The one secret is the knowledge host's Cloudflare token, in the knowledge-deploy job.
+    const jobs = (yaml(".github/workflows/ci.yml") as { jobs: Record<string, unknown> }).jobs;
+    expect(
+      Object.entries(jobs)
+        .filter(([, job]) => JSON.stringify(job).includes("secrets."))
+        .map(([id]) => id),
+    ).toEqual(["knowledge-deploy"]);
+    expect(ci.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.CLOUDFLARE_API_TOKEN"]);
   });
 
   test("each npm workflow runs only for a tag of its own package, which only the release job creates", () => {

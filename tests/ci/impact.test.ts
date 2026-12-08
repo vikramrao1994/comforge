@@ -242,10 +242,14 @@ describe("routing decisions", () => {
     // The corpus policy is a root comforge.*.json: shared, so everything runs, the host included.
     expect(pr(["comforge.knowledge.json"]).jobs.knowledgeHost.run).toBe(true);
   });
-  test("knowledge host deployment eligibility needs a push to main that changed the host or its corpus", () => {
+  test("knowledge host deployment eligibility: every push to main, never a pull request", () => {
     expect(pr(["apps/knowledge-mcp/src/mcp.ts"], "push", "refs/heads/main").knowledgeHostDeployment.eligible).toBe(true);
     expect(pr(["docs/a.md"], "push", "refs/heads/main").knowledgeHostDeployment.eligible).toBe(true);
-    expect(pr(["apps/website/app/app.vue"], "push", "refs/heads/main").knowledgeHostDeployment.eligible).toBe(false);
+    // A non-document revision still deploys, so the served revision can equal main.
+    expect(pr(["apps/website/app/app.vue"], "push", "refs/heads/main").knowledgeHostDeployment).toEqual({
+      eligible: true,
+      reason: "main changed no knowledge host file and no corpus document: a new revision, same content",
+    });
     expect(pr(["apps/knowledge-mcp/src/mcp.ts"]).knowledgeHostDeployment.eligible).toBe(false);
   });
   test("mixed website and package: the union", () => {

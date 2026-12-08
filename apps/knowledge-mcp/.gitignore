@@ -6,3 +6,4 @@ dist/
 dist-test/
 .dev.vars
 dist-tampered/
+.deploy/

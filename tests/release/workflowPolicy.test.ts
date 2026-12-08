@@ -11,8 +11,11 @@ type Job = {
   env?: Record<string, string>;
   environment?: string;
   needs?: string | string[];
+  "continue-on-error"?: boolean;
+  concurrency?: { group: string; "cancel-in-progress": boolean };
+  defaults?: { run?: { "working-directory"?: string } };
   permissions?: Record<string, string>;
-  steps: { id?: string; if?: string; name?: string; run?: string; uses?: string; env?: Record<string, string> }[];
+  steps: { id?: string; if?: string; name?: string; run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> }[];
 };
 /** A GitHub Actions expression as it appears in the workflow text. */
 const expr = (body: string) => `${"$"}{{ ${body} }}`;
@@ -60,11 +63,13 @@ describe("release.yml", () => {
 describe("ci.yml", () => {
   const wf = load("ci.yml");
   const needs = (job: string) => [wf.jobs[job]?.needs ?? []].flat();
-  test("holds no credential, writes nothing, deploys nothing and publishes nothing", () => {
-    const text = JSON.stringify(wf);
-    expect(text).not.toContain("secrets.");
+  test("writes nothing and publishes nothing; only the knowledge deployment holds a credential", () => {
+    const { "knowledge-deploy": deploy, ...rest } = wf.jobs;
+    expect(JSON.stringify(rest)).not.toContain("secrets.");
+    expect(JSON.stringify(deploy)).toContain("secrets.");
     expect(wf.permissions).toEqual({ contents: "read" });
-    for (const job of Object.values(wf.jobs)) expect(job.permissions).toBeUndefined();
+    for (const job of Object.values(rest)) expect(job.permissions).toBeUndefined();
+    expect(deploy?.permissions).toEqual({ contents: "read", actions: "read" });
     const commands = Object.values(wf.jobs)
       .flatMap((job) => job.steps.map((s) => `${s.run ?? ""} ${s.uses ?? ""}`))
       .join("\n")
@@ -162,11 +167,72 @@ describe("ci.yml", () => {
     const gate = wf.jobs.gate as Job;
     expect(gate.if).toBe("always()");
     expect(needs("gate").sort()).toEqual([...EXPECTED_JOBS].sort());
-    expect(Object.keys(wf.jobs).sort()).toEqual([...EXPECTED_JOBS, "gate"].sort());
+    // The knowledge deployment jobs are outside the gate: they run after it, on main only.
+    expect(Object.keys(wf.jobs).sort()).toEqual([...EXPECTED_JOBS, "gate", "knowledge-build", "knowledge-deploy"].sort());
     const step = gate.steps.at(-1);
     expect(step?.run).toBe("bun tooling/ci/gate.ts");
     expect(step?.env).toEqual({ CI_NEEDS: expr("toJSON(needs)"), CI_DECISION: expr("needs.impact.outputs.decision") });
   });
+  describe("the knowledge host deployment", () => {
+    const build = wf.jobs["knowledge-build"] as Job;
+    const deploy = wf.jobs["knowledge-deploy"] as Job;
+    const MAIN_PUSH =
+      "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'vikramrao1994/comforge' && vars.KNOWLEDGE_DEPLOY == 'enabled'";
+    test("runs only for a push to main of this repository, with the owner's switch on, and the deployment only after the gate", () => {
+      expect(build.if).toBe(expr(MAIN_PUSH));
+      expect(needs("knowledge-build")).toEqual([]);
+      expect(deploy.if).toBe(
+        expr(
+          `${MAIN_PUSH} && needs.gate.result == 'success' && needs.knowledge-build.result == 'success' && needs.knowledge-build.outputs.worker-sha256 != ''`,
+        ),
+      );
+      expect(needs("knowledge-deploy").sort()).toEqual(["gate", "knowledge-build"]);
+    });
+    test("never changes CI's conclusion: both jobs continue on error and the gate does not wait for them", () => {
+      expect(build["continue-on-error"]).toBe(true);
+      expect(deploy["continue-on-error"]).toBe(true);
+      expect(needs("gate")).not.toContain("knowledge-build");
+      expect(needs("gate")).not.toContain("knowledge-deploy");
+    });
+    test("the exact pushed commit is checked out without persisted credentials, and confirmed", () => {
+      for (const job of [build, deploy]) {
+        const checkout = job.steps.find((s) => (s.uses ?? "").startsWith("actions/checkout@"));
+        expect(checkout?.with).toMatchObject({ "persist-credentials": false });
+        expect(checkout?.with?.ref).toBeUndefined();
+        expect(job.steps.map((s) => s.run)).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+        expect(job.defaults?.run?.["working-directory"]).toBe("apps/knowledge-mcp");
+        expect(job.steps.map((s) => s.run)).toContain("bun install --frozen-lockfile");
+        expect(JSON.stringify(job)).not.toContain("harness:install");
+      }
+    });
+    test("only the activation step sees the Cloudflare credential, through the main-restricted environment", () => {
+      expect(JSON.stringify(build)).not.toContain("secrets.");
+      expect(build.environment).toBeUndefined();
+      expect(deploy.environment).toBe("knowledge-production");
+      const withSecret = deploy.steps.filter((s) => JSON.stringify(s).includes("secrets."));
+      expect(withSecret.map((s) => s.name)).toEqual(["Verify, gate, activate, read back, probe"]);
+      const env = withSecret[0]?.env ?? {};
+      expect(Object.entries(env).filter(([, v]) => v.includes("secrets."))).toEqual([["CLOUDFLARE_API_TOKEN", expr("secrets.CLOUDFLARE_API_TOKEN")]]);
+    });
+    test("fixed commands; the bundle checksum travels as a job output, which the artifact cannot change", () => {
+      expect(build.steps.find((s) => s.id === "build")?.run).toBe(
+        'bun scripts/deploy.ts build --revision "$GITHUB_SHA" --out "$RUNNER_TEMP/knowledge-artifact"',
+      );
+      expect(build.outputs).toEqual({ "worker-sha256": expr("steps.build.outputs.worker-sha256") });
+      const activate = deploy.steps.find((s) => (s.run ?? "").includes("deploy.ts activate"));
+      expect(activate?.run).toBe(
+        'bun scripts/deploy.ts activate --revision "$GITHUB_SHA" --ci-run "$GITHUB_RUN_ID" --artifact "$RUNNER_TEMP/knowledge-artifact" --worker-sha256 "$WORKER_SHA256" --record "$RUNNER_TEMP/deployment.json"',
+      );
+      expect(activate?.env?.WORKER_SHA256).toBe(expr("needs.knowledge-build.outputs.worker-sha256"));
+      // Only this run's artifact: no run id, repository or token that would reach another run's.
+      const downloads = deploy.steps.filter((s) => (s.uses ?? "").startsWith("actions/download-artifact@"));
+      expect(downloads.map((s) => s.with)).toEqual([{ name: "knowledge-artifact", path: `${expr("runner.temp")}/knowledge-artifact` }]);
+    });
+    test("activations are serialized, and one in progress is never cancelled", () => {
+      expect(deploy.concurrency).toEqual({ group: "knowledge-production", "cancel-in-progress": false });
+    });
+  });
+
   test("the website's sources name this workflow, the only one that builds the site", () => {
     expect(WEBSITE_SOURCES as readonly string[]).toContain(".github/workflows/ci.yml");
   });
