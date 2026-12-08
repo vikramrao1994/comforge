@@ -162,7 +162,9 @@ export function checkPolicy(engine: Engine, policy: string, root = REPO): string
     .filter((f) => (f.blocking ?? f.severity === "error") === true)
     .map(
       (f) =>
-        `${f.path ?? policy}${f.line ? `:${f.line}` : ""} ${f.rule}${f.code ? `/${f.code}` : ""}: ${f.message}`,
+        // Security findings are named rule/code (`agent/deny-removed`); hygiene and architecture
+        // findings by rule id alone, the format tests and readers already rely on.
+        `${f.path ?? policy}${f.line ? `:${f.line}` : ""} ${f.rule}${engine === "security" && f.code ? `/${f.code}` : ""}: ${f.message}`,
     );
   return errors.length
     ? errors
