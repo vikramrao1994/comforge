@@ -1,34 +1,40 @@
-# Recipes and examples
+<a id="recipes-and-examples"></a>
 
-Task-sized walk-throughs you can run. CI runs every `sh recipe` block on these pages
-(`tests/docs/recipes.test.ts`; `bun tooling/docs/recipes.ts` locally) against the **published**
-packages pinned in [`harness/package.json`](../../harness/package.json), never the unreleased
-workspace sources. GitHub is a local synthetic server and no recipe needs a credential. Two
-reach the network: recipe 14's captured section 4 (not executed in CI), and recipe 16, which
-installs the benchmark's own pins from npm when they are missing. Recipe 20's command-line section
-needs real GitHub and is not executed; its SDK section is.
+# Recipes: end-to-end scripts CI runs
+
+A recipe is the complete script for one task, run in CI exactly as written. Read the
+[guide](../guides/README.md) for a task first: it has the steps and the code to copy. Come here
+to reproduce a result end to end, or to see every command and its expected outcome.
+
+CI runs every `sh recipe` block on these pages (`tests/docs/recipes.test.ts`;
+`bun tooling/docs/recipes.ts` locally) against the **published** packages pinned in
+[`harness/package.json`](../../harness/package.json), never the unreleased workspace sources.
+GitHub is a local synthetic server and no recipe needs a credential. Two reach the network:
+recipe 14's captured section 4 (not executed in CI), and recipe 16, which installs the
+benchmark's own pins from npm when they are missing. Recipe 20's command-line section needs real
+GitHub and is not executed; its SDK section is.
 
 ## By task
 
-| You want to | Start with |
-|---|---|
-| find why something was decided, what was rejected, and the section to cite | [12](12-knowledge-retrieval.md) |
-| add hybrid retrieval with your own embedding provider, and know when it falls back | [12](12-knowledge-retrieval.md) |
-| bring existing issues and pull requests under the lifecycle | [18](18-brownfield-adoption.md) |
-| block a change that widens an agent's permissions or drops a CI check | [19](19-secure-agent-changes.md) |
-| hand a specification and mockups to a coding agent, and get screenshots back bound to a commit | [20](20-artifact-exchange.md) |
-| run a governed change from specification to pull request | [1](01-first-governed-initiative.md), then [5](05-owner-grants.md) |
-| resume an initiative, and tell recorded history from live state | [4](04-interrupted-handover-and-recovery.md) |
-| recover an interrupted write without duplicating it (reconciliation, not exactly-once) | [4](04-interrupted-handover-and-recovery.md) |
-| review a pull request against its specification and exact head | [6](06-specification-review-revision.md) |
-| write a report whose facts can't be edited after the fact | [13](13-evidence-report.md) |
-| give an agent read-only MCP tools, a tool set and skills | [2](02-mcp-for-coding-agents.md), [15](15-agent-setup-and-compact-reads.md) |
-| read less: sections, summaries, `known` digests | [15](15-agent-setup-and-compact-reads.md) |
-| host several repositories behind your own identity and per-repository authorization | [17](17-remote-http-mcp.md), [7](07-embedded-host-services.md) |
-| call the lifecycle from your own TypeScript, with your own adapters | [7](07-embedded-host-services.md), [8](08-file-and-sqlite-persistence.md) |
-| use a package from TypeScript, from a complete runnable project | [`examples/typescript`](../../examples/typescript/) |
-| check what you installed, read a release back before adopting it, roll back | [14](14-consumer-verify-and-update.md) |
-| run the benchmark harness on a public fixture, offline | [16](16-benchmark-fixture.md) |
+| You want to | Read | Reproduce |
+|---|---|---|
+| find why something was decided, what was rejected, and the section to cite | [guide](../guides/find-decisions.md) | [12](12-knowledge-retrieval.md) |
+| add hybrid retrieval with your own embedding provider, and know when it falls back | [guide](../guides/hybrid-retrieval.md) | [12](12-knowledge-retrieval.md) |
+| bring existing issues and pull requests under the lifecycle | [guide](../getting-started/existing-repository.md) | [18](18-brownfield-adoption.md) |
+| block a change that widens an agent's permissions or drops a CI check | [guide](../guides/secure-agent-changes.md) | [19](19-secure-agent-changes.md) |
+| hand a specification and mockups to a coding agent, and get screenshots back bound to a commit | [guide](../guides/exchange-artifacts.md) | [20](20-artifact-exchange.md) |
+| run a governed change from specification to pull request | [guide](../guides/govern-writes.md) | [1](01-first-governed-initiative.md), then [5](05-owner-grants.md) |
+| resume an initiative, and tell recorded history from live state | [guide](../guides/verify-evidence.md) | [4](04-interrupted-handover-and-recovery.md) |
+| recover an interrupted write without duplicating it (reconciliation, not exactly-once) | [concept](../concepts/persistence-and-reconciliation.md) | [4](04-interrupted-handover-and-recovery.md) |
+| review a pull request against its specification and exact head | [guide](../guides/verify-evidence.md) | [6](06-specification-review-revision.md) |
+| write a report whose facts can't be edited after the fact | [guide](../guides/verify-evidence.md) | [13](13-evidence-report.md) |
+| give an agent read-only MCP tools, a tool set and skills | [guide](../integrations/README.md) | [2](02-mcp-for-coding-agents.md), [15](15-agent-setup-and-compact-reads.md) |
+| read less: sections, summaries, `known` digests | [guide](../guides/find-decisions.md) | [15](15-agent-setup-and-compact-reads.md) |
+| host several repositories behind your own identity and per-repository authorization | [concept](../concepts/host-services.md) | [17](17-remote-http-mcp.md), [7](07-embedded-host-services.md) |
+| call the lifecycle from your own TypeScript, with your own adapters | [concept](../concepts/host-services.md) | [7](07-embedded-host-services.md), [8](08-file-and-sqlite-persistence.md) |
+| use a package from TypeScript, from a complete runnable project | [examples](../../examples/typescript/) | |
+| check what you installed, read a release back before adopting it, roll back | [quickstart](../getting-started/quickstart-cli.md#upgrades-rollback-and-credentials) | [14](14-consumer-verify-and-update.md) |
+| run the benchmark harness on a public fixture, offline | [methodology](../benchmarks/methodology.md) | [16](16-benchmark-fixture.md) |
 
 Architecture and hygiene policy has no recipe yet: see the
 [guide](../guides/enforce-architecture.md), the [recorded demo](../demos/architecture-check.md)

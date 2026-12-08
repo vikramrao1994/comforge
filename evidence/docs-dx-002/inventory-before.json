@@ -1,0 +1,2668 @@
+{
+  "schema": "comforge-docs-inventory/v2",
+  "totals": {
+    "pages": 96,
+    "pagesWithSdkCode": 21,
+    "pagesWithHeredocScripts": 8,
+    "heredocScripts": 13,
+    "heredocScriptLines": 380,
+    "typescriptBlocks": 26,
+    "snippets": 27,
+    "titledBlocks": 30,
+    "executedBlocks": 92,
+    "outputBlocks": 0,
+    "pagesWithPrerequisites": 9,
+    "pagesWithTroubleshooting": 21,
+    "typescriptExamples": 8
+  },
+  "pages": [
+    {
+      "page": "docs/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs",
+      "lines": 126,
+      "firstCodeLine": null,
+      "sections": [
+        "Start",
+        "Guides",
+        "Demos",
+        "Recipes",
+        "Evidence",
+        "Concepts",
+        "Reference",
+        "Security and limits",
+        "Contributing"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/README.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks",
+      "lines": 155,
+      "firstCodeLine": 143,
+      "sections": [
+        "Live campaigns",
+        "Component measurements",
+        "Measurements from the reference consumer",
+        "End-to-end: the compact campaign (exploratory, negative)",
+        "How to read a number",
+        "Provenance and reproduction",
+        "Where MCP uses more than the CLI",
+        "Running the measurements"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/agent-integration-001.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks/agent-integration-001",
+      "lines": 276,
+      "firstCodeLine": null,
+      "sections": [
+        "Audit: why agents bypass the tools",
+        "What changed",
+        "Results",
+        "Native tool search (decision)",
+        "Revision 1: owner review of this change",
+        "Gates"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/e2e-001-diagnosis.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks/e2e-001-diagnosis",
+      "lines": 285,
+      "firstCodeLine": null,
+      "sections": [
+        "Reconciliation",
+        "Telemetry for interrupted sessions (P0)",
+        "Arm E's T4 handover failures (P0)",
+        "Evaluator amendment A1 (P1)",
+        "Where the extra tokens went (P1)",
+        "The supplementary governance schedule",
+        "Limitations"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/efficiency-001.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks/efficiency-001",
+      "lines": 309,
+      "firstCodeLine": null,
+      "sections": [
+        "Audit: where context and round trips go",
+        "What changed",
+        "Results",
+        "Costs and negative results",
+        "Not done",
+        "Status per review finding",
+        "Acceptance"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/guided-integration-001.md",
+      "interfaces": [],
+      "blocks": {
+        "mermaid": 1,
+        "sh": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks/guided-integration-001",
+      "lines": 195,
+      "firstCodeLine": 86,
+      "sections": [
+        "What was compared",
+        "Results",
+        "How to read it",
+        "Method",
+        "Every campaign, including the stopped ones",
+        "Limitations",
+        "Run the harness yourself"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/methodology.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks/methodology",
+      "lines": 217,
+      "firstCodeLine": null,
+      "sections": [
+        "The compact schedule",
+        "The governance schedule",
+        "What is compared",
+        "Tasks",
+        "Judging",
+        "Fairness",
+        "Execution",
+        "Metrics",
+        "Analysis",
+        "Gates"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/benchmarks/summary.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/benchmarks/summary",
+      "lines": 69,
+      "firstCodeLine": null,
+      "sections": [
+        "Reproduced now (`@comforge/cli` 0.9.0, `@comforge/knowledge` 0.1.0, `@comforge/mcp` 0.7.1, node v26.3.0)",
+        "Historical (earlier versions; not attributed to the current releases)",
+        "Regression checks (run in CI on every pull request)"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/case-studies/reference-consumer.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/case-studies/reference-consumer",
+      "lines": 97,
+      "firstCodeLine": null,
+      "sections": [
+        "The problem",
+        "What changed",
+        "One feature, two agents",
+        "What it measured on agents",
+        "Lessons",
+        "Limits"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/agent-security.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/agent-security",
+      "lines": 112,
+      "firstCodeLine": null,
+      "sections": [
+        "Protected assets",
+        "Trusted inputs",
+        "The attacker this assumes",
+        "Outcomes",
+        "What this does not do",
+        "Related guidance"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/architecture.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "mermaid": 4
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/architecture",
+      "lines": 128,
+      "firstCodeLine": 20,
+      "sections": [
+        "Packages",
+        "Two consumer interfaces",
+        "Boundaries (machine-checked)",
+        "Repository layout"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/artifact-exchange.md",
+      "interfaces": [
+        "cli",
+        "mcp"
+      ],
+      "blocks": {
+        "mermaid": 1,
+        "sh": 4
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/artifact-exchange",
+      "lines": 170,
+      "firstCodeLine": 12,
+      "sections": [
+        "What is stored where",
+        "The manifest and the comment",
+        "Trust",
+        "Recipes",
+        "Limitations"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/engineering-knowledge.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/engineering-knowledge",
+      "lines": 196,
+      "firstCodeLine": null,
+      "sections": [
+        "What is authoritative",
+        "The corpus policy",
+        "Freshness",
+        "Reading is not citing",
+        "Bundles",
+        "Repository isolation",
+        "Serving several repositories",
+        "Hybrid retrieval",
+        "Security model",
+        "Runtime"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/host-services.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/host-services",
+      "lines": 76,
+      "firstCodeLine": 7,
+      "sections": [
+        "Composing the native tools into an application server"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/persistence-and-reconciliation.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/persistence-and-reconciliation",
+      "lines": 118,
+      "firstCodeLine": null,
+      "sections": [
+        "`@comforge/ledger` adapter requirements"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/protocols-and-authority.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/protocols-and-authority",
+      "lines": 146,
+      "firstCodeLine": null,
+      "sections": [
+        "What `@comforge/core` can and cannot tell you",
+        "Configuring identity",
+        "Grants and command scopes",
+        "Lifecycle decisions",
+        "Reviews, completions and refusal shapes",
+        "Stability and exclusions",
+        "Packaging"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/repository-policy.md",
+      "interfaces": [],
+      "blocks": {
+        "mermaid": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/repository-policy",
+      "lines": 58,
+      "firstCodeLine": 11,
+      "sections": [
+        "Policies are language-independent; analysis is language-specific",
+        "A clean result means complete facts",
+        "Where it runs"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/concepts/tool-call-enforcement.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 1,
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/concepts/tool-call-enforcement",
+      "lines": 237,
+      "firstCodeLine": 60,
+      "sections": [
+        "What it decides",
+        "Modes",
+        "Setup",
+        "Coverage",
+        "Threat model",
+        "Host behaviour, verified",
+        "Cost",
+        "Configuration changes"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos",
+      "lines": 24,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/adopt-existing-work.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/adopt-existing-work",
+      "lines": 50,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/architecture-check.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/architecture-check",
+      "lines": 39,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/artifact-exchange.md",
+      "interfaces": [],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/artifact-exchange",
+      "lines": 69,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript",
+        "What it shows"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/decision-search.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/decision-search",
+      "lines": 34,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/evidence-history.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/evidence-history",
+      "lines": 42,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/first-workflow.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/first-workflow",
+      "lines": 66,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/hybrid-sdk.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/hybrid-sdk",
+      "lines": 47,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/interrupted-recovery.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/interrupted-recovery",
+      "lines": 59,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/parallel-agents.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/parallel-agents",
+      "lines": 46,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/security-blocked-regression.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/security-blocked-regression",
+      "lines": 101,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript",
+        "What it shows"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/demos/tool-call-hook.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "console": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/demos/tool-call-hook",
+      "lines": 78,
+      "firstCodeLine": 19,
+      "sections": [
+        "Text transcript",
+        "What it shows"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/getting-started/existing-repository.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/getting-started/existing-repository",
+      "lines": 63,
+      "firstCodeLine": 11,
+      "sections": [
+        "1. One configuration commit",
+        "2. Adopt the issue",
+        "3. Adopt the pull request",
+        "Or carry the work over",
+        "See it run"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/getting-started/overview.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/getting-started/overview",
+      "lines": 76,
+      "firstCodeLine": null,
+      "sections": [
+        "The lifecycle, if you use it",
+        "What it isn't",
+        "When it doesn't fit",
+        "Packages"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/getting-started/quickstart-cli.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/getting-started/quickstart-cli",
+      "lines": 129,
+      "firstCodeLine": 15,
+      "sections": [
+        "Path 1 — your agent reads your history (read-only)",
+        "Path 2 — governed changes",
+        "What this took on a clean machine",
+        "Upgrades, rollback and credentials"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/getting-started/quickstart-mcp.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/getting-started/quickstart-mcp",
+      "lines": 79,
+      "firstCodeLine": 12,
+      "sections": [
+        "Choose a tool set"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/getting-started/try-it.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/getting-started/try-it",
+      "lines": 48,
+      "firstCodeLine": null,
+      "sections": [
+        "Where to try it",
+        "Pick one",
+        "What we want to hear",
+        "Where to send it"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/guides",
+      "lines": 17,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/enforce-architecture.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "json": 1,
+        "sh": 1,
+        "ts": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 3,
+      "titledBlocks": 3,
+      "executedBlocks": 0,
+      "route": "/docs/guides/enforce-architecture",
+      "lines": 122,
+      "firstCodeLine": 11,
+      "sections": [
+        "Write the rule once",
+        "In TypeScript",
+        "What \"enforced\" means here"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/exchange-artifacts.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 3,
+        "json": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 1,
+      "titledBlocks": 1,
+      "executedBlocks": 0,
+      "route": "/docs/guides/exchange-artifacts",
+      "lines": 138,
+      "firstCodeLine": 16,
+      "sections": [
+        "1. Install and allow writes",
+        "2. Publish, discover, pull",
+        "3. Return evidence, revise",
+        "In TypeScript",
+        "Where files go and who can read them",
+        "What each client receives",
+        "Trust"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/find-decisions.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 2,
+      "titledBlocks": 2,
+      "executedBlocks": 0,
+      "route": "/docs/guides/find-decisions",
+      "lines": 90,
+      "firstCodeLine": 11,
+      "sections": [
+        "Search and cite",
+        "Lexical by default, hybrid if you bring a provider",
+        "In TypeScript",
+        "Limits"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/govern-writes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/guides/govern-writes",
+      "lines": 50,
+      "firstCodeLine": 9,
+      "sections": [
+        "Every write starts as a plan",
+        "Who may execute",
+        "What Comforge never does",
+        "Interrupted writes"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/secure-agent-changes.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "json": 3,
+        "sh": 4,
+        "ts": 2,
+        "text": 1,
+        "yaml": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": -1,
+      "snippets": 3,
+      "titledBlocks": 6,
+      "executedBlocks": 0,
+      "route": "/docs/guides/secure-agent-changes",
+      "lines": 286,
+      "firstCodeLine": 30,
+      "sections": [
+        "1. Write the policy",
+        "2. Run it",
+        "3. Enforce it where the agent cannot skip it",
+        "4. Optional scanners",
+        "5. Adopt it in a repository that already has findings",
+        "When a check fails",
+        "Evidence and limits"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/guides/verify-evidence.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/guides/verify-evidence",
+      "lines": 53,
+      "firstCodeLine": 10,
+      "sections": [
+        "Validation of the exact commit",
+        "Reports whose facts can't drift",
+        "Resume from the record, not from memory",
+        "Old evidence, kept findable"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/integrations/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/integrations",
+      "lines": 28,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/integrations/claude-code.md",
+      "interfaces": [
+        "cli",
+        "mcp"
+      ],
+      "blocks": {
+        "sh": 4,
+        "json": 1,
+        "text": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/integrations/claude-code",
+      "lines": 144,
+      "firstCodeLine": 11,
+      "sections": [
+        "Install",
+        "Agent integration",
+        "Tool-call hook (cli 0.17.0+)",
+        "MCP (stdio)",
+        "CLI instead of MCP",
+        "HTTP",
+        "CLI or MCP?",
+        "Trust boundaries",
+        "Context routing",
+        "Recovery"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/integrations/codex.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2,
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/integrations/codex",
+      "lines": 111,
+      "firstCodeLine": 25,
+      "sections": [
+        "Install",
+        "Trust and review",
+        "What the hook decides",
+        "Modes and failure",
+        "Recovery and handover",
+        "Remove"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/integrations/cursor.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "json": 1,
+        "text": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/integrations/cursor",
+      "lines": 71,
+      "firstCodeLine": 11,
+      "sections": [
+        "MCP (stdio)",
+        "CLI instead of MCP",
+        "CLI or MCP?",
+        "Trust boundaries",
+        "Context routing",
+        "Recovery"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/integrations/generic.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "text": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/integrations/generic",
+      "lines": 73,
+      "firstCodeLine": 18,
+      "sections": [
+        "Over a shell: the CLI",
+        "Over MCP: `comforge-mcp`",
+        "Embedded",
+        "CLI or MCP?",
+        "Trust boundaries",
+        "Context routing",
+        "Recovery"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/integrations/opencode.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/integrations/opencode",
+      "lines": 81,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "How the plugin works",
+        "Native rules or Comforge?",
+        "Remove"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/01-first-governed-initiative.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 7
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 7,
+      "route": "/docs/recipes/01-first-governed-initiative",
+      "lines": 138,
+      "firstCodeLine": 23,
+      "sections": [
+        "1. Configure",
+        "2. Publish the specification",
+        "3. Start, work, verify",
+        "4. Deliver",
+        "Errors you may meet",
+        "Side effects and cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/02-mcp-for-coding-agents.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "blocks": {
+        "sh": 3,
+        "json": 1
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 15,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 3,
+      "route": "/docs/recipes/02-mcp-for-coding-agents",
+      "lines": 120,
+      "firstCodeLine": 21,
+      "sections": [
+        "1. Configure the repository",
+        "2. Register the server with your client",
+        "3. See what the agent sees",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/03-parallel-initiatives.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 6
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 6,
+      "route": "/docs/recipes/03-parallel-initiatives",
+      "lines": 122,
+      "firstCodeLine": 19,
+      "sections": [
+        "1. Configure and publish two specifications",
+        "2. Start both",
+        "3. Work and verify each independently",
+        "4. Deliver both",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/04-interrupted-handover-and-recovery.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 7
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 7,
+      "route": "/docs/recipes/04-interrupted-handover-and-recovery",
+      "lines": 126,
+      "firstCodeLine": 24,
+      "sections": [
+        "1. Configure, specify, start, verify",
+        "2. Agent A: the delivery is interrupted",
+        "3. Agent B: take over from the recorded state",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/05-owner-grants.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2,
+        "sh": 7
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 8,
+      "typescriptBlocks": 0,
+      "snippets": 2,
+      "titledBlocks": 2,
+      "executedBlocks": 7,
+      "route": "/docs/recipes/05-owner-grants",
+      "lines": 202,
+      "firstCodeLine": 27,
+      "sections": [
+        "In TypeScript",
+        "1. Owner: create a signing key",
+        "2. Owner: trust the key in the configuration",
+        "3. Owner: sign a governance grant to publish the specification",
+        "4. Agent: work and verify (no grant needed: nothing is written to GitHub)",
+        "5. Agent: a write without a grant is refused",
+        "6. Owner: sign a grant for exactly this head",
+        "7. Agent: publish with the grant",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/06-specification-review-revision.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 6
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 6,
+      "route": "/docs/recipes/06-specification-review-revision",
+      "lines": 140,
+      "firstCodeLine": 22,
+      "sections": [
+        "1. Configure, with an advisory-review protocol",
+        "2. Specification and implementation",
+        "3. A reviewer publishes an advisory review of that head",
+        "4. The implementer revises the same pull request",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/07-embedded-host-services.md",
+      "interfaces": [
+        "cli",
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2,
+        "sh": 2
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 24,
+      "typescriptBlocks": 0,
+      "snippets": 2,
+      "titledBlocks": 2,
+      "executedBlocks": 2,
+      "route": "/docs/recipes/07-embedded-host-services",
+      "lines": 183,
+      "firstCodeLine": 29,
+      "sections": [
+        "In TypeScript: serve the MCP tools from your own server",
+        "1. A repository with one delivered pull request",
+        "2. The embedding program",
+        "What the host decides, and what callers never can",
+        "Errors, side effects, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/08-file-and-sqlite-persistence.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 3,
+        "sh": 2
+      },
+      "heredocScripts": 2,
+      "heredocScriptLines": 42,
+      "typescriptBlocks": 0,
+      "snippets": 3,
+      "titledBlocks": 3,
+      "executedBlocks": 2,
+      "route": "/docs/recipes/08-file-and-sqlite-persistence",
+      "lines": 199,
+      "firstCodeLine": 20,
+      "sections": [
+        "In TypeScript",
+        "1. One record type, two stores, compare-and-swap",
+        "2. Check your own adapter against the contract",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/09-non-typescript-project.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5,
+      "route": "/docs/recipes/09-non-typescript-project",
+      "lines": 101,
+      "firstCodeLine": 18,
+      "sections": [
+        "1. A Python project and its configuration",
+        "2. A change that breaks a test is refused",
+        "3. Fix, verify, publish",
+        "Errors, side effects, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/10-governed-npm-release.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 1,
+      "route": "/docs/recipes/10-governed-npm-release",
+      "lines": 75,
+      "firstCodeLine": 25,
+      "sections": [
+        "1. Every shipped change has a reviewed release intent",
+        "2. Rehearse without credentials",
+        "3. Approve and publish (owner only)",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/11-context-routing.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 2,
+      "route": "/docs/recipes/11-context-routing",
+      "lines": 37,
+      "firstCodeLine": 12,
+      "sections": [
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/12-knowledge-retrieval.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 6,
+        "sh": 8
+      },
+      "heredocScripts": 4,
+      "heredocScriptLines": 152,
+      "typescriptBlocks": 0,
+      "snippets": 6,
+      "titledBlocks": 6,
+      "executedBlocks": 8,
+      "route": "/docs/recipes/12-knowledge-retrieval",
+      "lines": 500,
+      "firstCodeLine": 32,
+      "sections": [
+        "In TypeScript",
+        "1. Commit some engineering documents",
+        "2. Index and search (lexical, no provider)",
+        "3. Hybrid retrieval with an injected provider, and its fallback",
+        "4. Write an adapter for your provider",
+        "5. When the semantic side cannot answer",
+        "6. Lexical or hybrid: what each finds",
+        "7. What runs where",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/13-evidence-report.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5,
+      "route": "/docs/recipes/13-evidence-report",
+      "lines": 128,
+      "firstCodeLine": 20,
+      "sections": [
+        "1. An initiative with a validated commit",
+        "2. Observe, then generate the skeleton",
+        "3. Write the narrative, hash, commit, verify",
+        "4. A hand-edited fact is caught",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/14-consumer-verify-and-update.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "json": 1,
+        "sh": 3,
+        "console": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 3,
+      "route": "/docs/recipes/14-consumer-verify-and-update",
+      "lines": 172,
+      "firstCodeLine": 30,
+      "sections": [
+        "1. The policy and the lock record",
+        "2. A changed installed file is caught",
+        "3. Provenance is required unless you accept an exact version",
+        "4. Read back and update (network; captured output)",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/15-agent-setup-and-compact-reads.md",
+      "interfaces": [
+        "cli",
+        "mcp"
+      ],
+      "blocks": {
+        "sh": 8
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 13,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 8,
+      "route": "/docs/recipes/15-agent-setup-and-compact-reads",
+      "lines": 170,
+      "firstCodeLine": 29,
+      "sections": [
+        "1. A configured repository with one decision",
+        "2. Install the agent assets (a dry run first)",
+        "3. Route a task before starting it",
+        "4. What the agent's MCP server lists",
+        "5. Read a section, then re-read only if it changed",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/16-benchmark-fixture.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 3
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 3,
+      "route": "/docs/recipes/16-benchmark-fixture",
+      "lines": 89,
+      "firstCodeLine": 26,
+      "sections": [
+        "1. Build the public fixture",
+        "2. Check readiness, with no model",
+        "3. A live stage is separate, and yours to authorize",
+        "4. Clean up",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/17-remote-http-mcp.md",
+      "interfaces": [
+        "cli",
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 1,
+        "sh": 5,
+        "json": 1
+      },
+      "heredocScripts": 2,
+      "heredocScriptLines": 74,
+      "typescriptBlocks": 0,
+      "snippets": 1,
+      "titledBlocks": 1,
+      "executedBlocks": 5,
+      "route": "/docs/recipes/17-remote-http-mcp",
+      "lines": 282,
+      "firstCodeLine": 40,
+      "sections": [
+        "In TypeScript",
+        "1. A configured repository with an open pull request",
+        "2. The host: one handler, two repositories, two principals",
+        "3. Connect as a remote client",
+        "In production",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/18-brownfield-adoption.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5,
+      "route": "/docs/recipes/18-brownfield-adoption",
+      "lines": 198,
+      "firstCodeLine": 36,
+      "sections": [
+        "0. Bootstrap order",
+        "1. Carry existing work over (works with the published CLI)",
+        "2. Adopt a hand-written issue in place",
+        "3. Adopt an open pull request in place",
+        "Errors you may meet",
+        "Side effects and cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/19-secure-agent-changes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 5,
+      "route": "/docs/recipes/19-secure-agent-changes",
+      "lines": 120,
+      "firstCodeLine": 28,
+      "sections": [
+        "1. Commit the policy on the base branch",
+        "2. An agent's change weakens its own guardrails",
+        "3. Relaxing the policy in the same change doesn't help",
+        "4. Fix the change, not the policy",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/20-artifact-exchange.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 4,
+        "sh": 3
+      },
+      "heredocScripts": 1,
+      "heredocScriptLines": 52,
+      "typescriptBlocks": 0,
+      "snippets": 4,
+      "titledBlocks": 4,
+      "executedBlocks": 2,
+      "route": "/docs/recipes/20-artifact-exchange",
+      "lines": 214,
+      "firstCodeLine": 29,
+      "sections": [
+        "In TypeScript",
+        "1. The exchange, end to end (SDK)",
+        "2. The same exchange from the command line (real GitHub, not executed in CI)",
+        "Errors",
+        "Side effects, security, cleanup"
+      ],
+      "prerequisites": true,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/recipes/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/recipes",
+      "lines": 102,
+      "firstCodeLine": null,
+      "sections": [
+        "By task",
+        "Interfaces",
+        "All recipes",
+        "Examples"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/README.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api",
+      "lines": 17,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/api.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/api",
+      "lines": 249,
+      "firstCodeLine": 141,
+      "sections": [
+        "`@comforge/cli`",
+        "`@comforge/mcp`",
+        "`@comforge/core` 0.3.0",
+        "`@comforge/github` 0.7.0",
+        "`@comforge/ledger` 0.1.0",
+        "`@comforge/github` in detail"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/cli.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/cli",
+      "lines": 522,
+      "firstCodeLine": 464,
+      "sections": [
+        "Global flags",
+        "Setup and discovery",
+        "Lifecycle",
+        "Owner grants",
+        "Governance and reads",
+        "Reports and evidence",
+        "Knowledge",
+        "Repository policy",
+        "Artifact exchange",
+        "Security policy",
+        "Consumer verification",
+        "Exit codes",
+        "Known gap",
+        "Requirements and limits",
+        "Output modes",
+        "Trust and configuration sections",
+        "Authorization details",
+        "Completion results, provisioning and verification",
+        "Migrating from an earlier lifecycle",
+        "Embedding the lifecycle services",
+        "Guidance for agents",
+        "Upgrading"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/compatibility.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/compatibility",
+      "lines": 50,
+      "firstCodeLine": null,
+      "sections": [
+        "Runtimes and platforms",
+        "Package versions",
+        "Formats"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/configuration.md",
+      "interfaces": [],
+      "blocks": {
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/configuration",
+      "lines": 76,
+      "firstCodeLine": 51,
+      "sections": [
+        "Example"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/core.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "ts": 8
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 8,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/core",
+      "lines": 309,
+      "firstCodeLine": 15,
+      "sections": [
+        "Configure and verify a specification",
+        "Tasks",
+        "Decisions and errors",
+        "Export reference"
+      ],
+      "prerequisites": false,
+      "troubleshooting": true,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/errors.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/errors",
+      "lines": 73,
+      "firstCodeLine": null,
+      "sections": [
+        "CLI error codes",
+        "MCP error codes"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/inventory/api.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/inventory/api",
+      "lines": 789,
+      "firstCodeLine": null,
+      "sections": [
+        "`@comforge/core` 0.3.0",
+        "`@comforge/github` 0.7.0",
+        "`@comforge/ledger` 0.1.0",
+        "`@comforge/knowledge` 0.1.2",
+        "`@comforge/validation` 0.4.0",
+        "`@comforge/artifacts` 0.2.1",
+        "`@comforge/cli` 0.18.2",
+        "`@comforge/mcp` 0.12.2"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/inventory/cli-commands.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/inventory/cli-commands",
+      "lines": 41,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/inventory/cli-errors.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/inventory/cli-errors",
+      "lines": 40,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/inventory/configuration.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/inventory/configuration",
+      "lines": 28,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/inventory/mcp-errors.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/inventory/mcp-errors",
+      "lines": 27,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/inventory/mcp-tools.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/inventory/mcp-tools",
+      "lines": 34,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/mcp.md",
+      "interfaces": [
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "text": 1,
+        "ts": 5
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 5,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/mcp",
+      "lines": 362,
+      "firstCodeLine": 79,
+      "sections": [
+        "Transports",
+        "Profiles",
+        "Tools",
+        "Results",
+        "Programmatic entry points",
+        "Security model",
+        "Deploying the HTTP handler",
+        "Repositories without a checkout",
+        "Knowledge",
+        "Host services (`@comforge/mcp/host`)",
+        "Signed command scope",
+        "Starting a server",
+        "Limits"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/reference/tool-selection.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/api/tool-selection",
+      "lines": 49,
+      "firstCodeLine": null,
+      "sections": [
+        "CLI, MCP or embedded?",
+        "Which step, which tool",
+        "Rules for agents"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/security/authorization-and-trust.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/security/authorization-and-trust",
+      "lines": 27,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/troubleshooting/known-limitations.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/troubleshooting/known-limitations",
+      "lines": 71,
+      "firstCodeLine": null,
+      "sections": [
+        "Status and roadmap"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/troubleshooting/migration-and-recovery.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/troubleshooting/migration-and-recovery",
+      "lines": 14,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "docs/troubleshooting/troubleshooting.md",
+      "interfaces": [],
+      "blocks": {},
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": "/docs/troubleshooting/troubleshooting",
+      "lines": 36,
+      "firstCodeLine": null,
+      "sections": [],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/artifacts/README.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 2,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 120,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "With the CLI",
+        "Where the bytes go",
+        "The manifest",
+        "Library",
+        "Trust and limits",
+        "License"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/cli/README.md",
+      "interfaces": [
+        "cli"
+      ],
+      "blocks": {
+        "sh": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 0,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 110,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick example",
+        "What it provides",
+        "Compatibility",
+        "Limitations",
+        "Documentation"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/core/README.md",
+      "interfaces": [],
+      "blocks": {
+        "sh": 1,
+        "ts": 2
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 132,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick example",
+        "What it provides",
+        "Compatibility",
+        "Limitations",
+        "Documentation"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/github/README.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 83,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick example",
+        "What it provides",
+        "Compatibility",
+        "Limitations",
+        "Documentation"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/knowledge/README.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 109,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick example",
+        "What it provides",
+        "How it behaves",
+        "Hybrid retrieval",
+        "Compatibility",
+        "Limitations",
+        "Documentation"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/ledger/README.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 1,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 79,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick example",
+        "What it provides",
+        "Compatibility",
+        "Limitations",
+        "Documentation"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/mcp/README.md",
+      "interfaces": [
+        "mcp",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 2,
+        "ts": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 1,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 117,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick example",
+        "What it provides",
+        "Compatibility",
+        "Limitations",
+        "Documentation"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    },
+    {
+      "page": "packages/validation/README.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "blocks": {
+        "sh": 2,
+        "ts": 2,
+        "json": 1
+      },
+      "heredocScripts": 0,
+      "heredocScriptLines": 0,
+      "typescriptBlocks": 2,
+      "snippets": 0,
+      "titledBlocks": 0,
+      "executedBlocks": 0,
+      "route": null,
+      "lines": 276,
+      "firstCodeLine": 21,
+      "sections": [
+        "Install",
+        "Quick start",
+        "The model",
+        "Modes and outcomes",
+        "Hygiene rule types",
+        "Architecture rule types",
+        "Analyzers: exact scope",
+        "Supplied graphs and trust",
+        "Security engine",
+        "Trust boundaries",
+        "Limitations"
+      ],
+      "prerequisites": false,
+      "troubleshooting": false,
+      "outputBlocks": 0,
+      "manifest": null
+    }
+  ]
+}

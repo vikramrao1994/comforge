@@ -1,5 +1,21 @@
 # Agent integrations
 
+Choose your agent. Each page starts read-only (skills and a knowledge-only MCP server), then adds
+the tool-call hook and write tools as separate, optional steps.
+
+- [Claude Code](claude-code.md): `comforge agent install` writes skills, `.mcp.json` and an
+  optional hook.
+- [Codex](codex.md): skills, a block in `.codex/config.toml` and an optional hook, active in a
+  trusted project once you review the hook.
+- [OpenCode](opencode.md): skills, an `opencode.json` entry and an optional plugin (OpenCode 2).
+- [Cursor](cursor.md): a hand-written `.cursor/mcp.json` (untested).
+- ChatGPT: a [remote HTTP MCP server](../recipes/17-remote-http-mcp.md) behind your own
+  authentication.
+- [Any other agent or MCP client](generic.md): the CLI over a shell, or the stdio server.
+- Your own program: the [TypeScript SDK](typescript.md), one package per task, no agent needed.
+
+## What was verified
+
 | Client | Guide | Verified here |
 |---|---|---|
 | Claude Code | [claude-code.md](claude-code.md) | registration (2.1.276); over stdio, the model read artifact images returned as image content (a private trial, December 2026) |

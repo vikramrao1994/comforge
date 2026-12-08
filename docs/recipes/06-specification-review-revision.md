@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [verify evidence](../guides/verify-evidence.md); this page adds advisory reviews and a revision. This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 The full loop: a published specification, an implementation delivered as a pull request, an
 **advisory review** bound to the reviewed head, and a revision of the same pull request.
 `@comforge/cli` 0.18.2 (published).

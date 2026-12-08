@@ -22,6 +22,7 @@ and interactive components live in `apps/website/app/`; the content adapter in
 | `apps/website/data/claims.json` | every number the site states outside the docs, with its source and derivation |
 | `apps/website/data/compare.json` | the comparison register: one sourced, dated record per tool and capability |
 | `apps/website/data/case-study.json` | the self-hosting case study, each step with its source |
+| `docs/pages.json` | each docs page's group, sub-group, type and order: the sidebar, breadcrumbs, previous/next (only inside a sequence) and search's type labels and synonyms (`bun run validate pages`) |
 | `apps/website/lib/sources.ts` | every repository path the site is generated from (the CI path filter) |
 
 ## Check it

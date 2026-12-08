@@ -1,7 +1,6 @@
 <script setup lang="ts">
 const route = useRoute();
 const { site, repository, shortCommit, commit } = useSite();
-const { sections } = useDocsNav();
 const menuOpen = ref(false);
 watch(() => route.path, () => (menuOpen.value = false));
 const path = computed(() => route.path.replace(/\/$/, "") || "/");
@@ -9,9 +8,9 @@ const path = computed(() => route.path.replace(/\/$/, "") || "/");
 const { data: page } = await useAsyncData(`doc:${path.value}`, () => queryCollection("docs").path(path.value).first());
 if (!page.value) throw createError({ statusCode: 404, statusMessage: "Page not found", fatal: true });
 
-const { data: around } = await useAsyncData(`around:${path.value}`, () =>
-  queryCollectionItemSurroundings("docs", path.value, { fields: ["title", "description"] }),
-);
+// Previous and next exist only inside a reading sequence (docs/pages.json marks it).
+const around = computed(() => (page.value?.prev || page.value?.next ? [page.value.prev, page.value.next] : null));
+const crumbs = computed(() => [page.value?.group, page.value?.sub].filter((c): c is string => Boolean(c)));
 
 useSeoMeta({
   title: () => page.value?.title ?? "Documentation",
@@ -39,19 +38,7 @@ const versionContext = computed(() => site.packages.filter((p) => p.released).ma
   <div v-if="page" class="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_13rem]">
     <aside class="hidden lg:block">
       <nav aria-label="Documentation" class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2 text-sm">
-        <div v-for="s in sections" :key="s.id" class="mb-5">
-          <h2 class="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ s.title }}</h2>
-          <ul>
-            <li v-for="d in s.docs" :key="d.route">
-              <NuxtLink
-                :to="d.route"
-                class="block rounded px-2 py-1 text-toned hover:bg-elevated hover:text-highlighted"
-                :class="{ 'bg-elevated font-medium text-highlighted': d.route === path }"
-                :aria-current="d.route === path ? 'page' : undefined"
-              >{{ d.title }}</NuxtLink>
-            </li>
-          </ul>
-        </div>
+        <DocsNavTree :current="path" />
       </nav>
     </aside>
 
@@ -62,18 +49,17 @@ const versionContext = computed(() => site.packages.filter((p) => p.released).ma
         </UButton>
         <template #content>
           <nav aria-label="Documentation (menu)" class="mt-2 max-h-[60vh] overflow-y-auto rounded-md border border-default p-2 text-sm">
-            <div v-for="s in sections" :key="s.id" class="mb-3">
-              <h2 class="px-2 text-xs font-semibold uppercase tracking-wide text-muted">{{ s.title }}</h2>
-              <ul>
-                <li v-for="d in s.docs" :key="d.route">
-                  <NuxtLink :to="d.route" class="block rounded px-2 py-1.5 hover:bg-elevated" :aria-current="d.route === path ? 'page' : undefined">{{ d.title }}</NuxtLink>
-                </li>
-              </ul>
-            </div>
+            <DocsNavTree :current="path" />
           </nav>
         </template>
       </UCollapsible>
-      <p class="mb-2 text-sm font-medium text-primary">{{ page.section }}</p>
+      <nav aria-label="Breadcrumb" class="mb-2 text-sm">
+        <ol class="flex flex-wrap items-center gap-x-1.5 text-muted">
+          <li><NuxtLink to="/docs" class="hover:text-highlighted">Docs</NuxtLink></li>
+          <li v-for="c in crumbs" :key="c" class="flex items-center gap-x-1.5"><UIcon name="i-lucide-chevron-right" class="size-3.5" aria-hidden="true" /><span>{{ c }}</span></li>
+          <li class="flex items-center gap-x-1.5"><UIcon name="i-lucide-chevron-right" class="size-3.5" aria-hidden="true" /><span class="font-medium text-primary">{{ page.pageType }}</span></li>
+        </ol>
+      </nav>
       <div class="prose-content max-w-[75ch]">
         <ContentRenderer :value="page" />
       </div>

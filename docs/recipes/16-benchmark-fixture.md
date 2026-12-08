@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "repository"} -->
 
+> **Guide:** [benchmark methodology](../benchmarks/methodology.md) (contributors to this repository only). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 The [guided-integration-001](../benchmarks/guided-integration-001.md) campaign ran on a private
 repository, so its sessions cannot be replayed. Its harness is public. This recipe builds a public
 synthetic repository with real history and runs the harness's readiness checks against it. The

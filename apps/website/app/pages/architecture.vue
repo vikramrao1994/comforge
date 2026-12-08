@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useSeoMeta({ title: "Architecture", description: "Comforge's packages, their boundaries and dependencies, and the architecture decision records." });
 const { site, repository } = useSite();
-const decisions = useDocsNav().docs.filter((d) => d.section === "decisions");
+const decisions = useDocsNav().docs.filter((d) => d.source.startsWith("docs/decisions/"));
 const optional = new Set(["knowledge", "validation", "artifacts"]);
 </script>
 

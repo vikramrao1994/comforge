@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [run a governed change](../guides/govern-writes.md) and [migration and recovery](../troubleshooting/migration-and-recovery.md); this page interrupts one on purpose. This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 A delivery is interrupted after GitHub applied a write but before its answer arrived. A second
 agent takes over from the recorded state, reconciles, and finishes, without creating a second
 pull request. `@comforge/cli` 0.18.2 (published).

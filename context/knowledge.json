@@ -347,10 +347,6 @@
   "duplicates": {
     "accepted": [
       {
-        "paths": ["docs/integrations/"],
-        "reason": "Each client page is read on its own by someone setting up that one client, so the shared trust and recovery paragraphs are repeated instead of linked."
-      },
-      {
         "paths": ["docs/demos/"],
         "reason": "Generated recordings: the same preamble is printed by the recorder on each page (tooling/demos/demos.ts)."
       }

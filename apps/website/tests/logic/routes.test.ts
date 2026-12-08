@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docRoute, resolveDocLink } from "../../lib/routes";
+import { docRoute, resolveDocLink, siteAnchor } from "../../lib/routes";
 
 const known = new Set([
   "docs/README.md",
@@ -28,6 +28,15 @@ describe("resolveDocLink", () => {
   it("keeps absolute URLs and anchors", () => {
     expect(resolveDocLink("https://x.dev/a", ctx)).toBe("https://x.dev/a");
     expect(resolveDocLink("#top", ctx)).toBe("#top");
+  });
+  it("turns a GitHub heading anchor into the id the site gives the same heading", () => {
+    // "## 2. Run it" is #2-run-it on GitHub and #_2-run-it on the site (Nuxt Content).
+    expect(siteAnchor("2-run-it")).toBe("_2-run-it");
+    // "## Recipe 12 — find" is #recipe-12--find on GitHub, #recipe-12-find on the site.
+    expect(siteAnchor("recipe-12--find")).toBe("recipe-12-find");
+    expect(siteAnchor("plain")).toBe("plain");
+    expect(resolveDocLink("#2-run-it", ctx)).toBe("#_2-run-it");
+    expect(resolveDocLink("../reference/cli.md#1-install", ctx)).toBe("/docs/api/cli#_1-install");
   });
   it("routes doc links and keeps their anchor", () => {
     expect(resolveDocLink("../reference/cli.md#lifecycle", ctx)).toBe("/docs/api/cli#lifecycle");

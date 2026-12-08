@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "repository"} -->
 
+> **Guide:** [release governance](../contributing/release-governance.md) (contributors to this repository only). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 How a Comforge package version is planned, rehearsed, authorized and published. **Most of this
 is this repository's own tooling**, not a public API of the eight packages:
 

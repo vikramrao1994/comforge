@@ -1,0 +1,491 @@
+{
+  "schema": "comforge-docs-recipe-migration/v1",
+  "base": "79d62f6a7900e320cae0369c38e7fd0b28175f87",
+  "recipes": [
+    {
+      "recipe": 1,
+      "source": "docs/recipes/01-first-governed-initiative.md",
+      "url": "/docs/recipes/01-first-governed-initiative",
+      "anchors": [
+        "1-configure",
+        "2-publish-the-specification",
+        "3-start-work-verify",
+        "4-deliver",
+        "errors-you-may-meet",
+        "recipe-1--your-first-governed-initiative",
+        "side-effects-and-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain",
+      "canonical": "docs/guides/govern-writes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 7,
+      "executedBlocksAfter": 7,
+      "note": "the guide owns the task; the recipe is its CI script"
+    },
+    {
+      "recipe": 2,
+      "source": "docs/recipes/02-mcp-for-coding-agents.md",
+      "url": "/docs/recipes/02-mcp-for-coding-agents",
+      "anchors": [
+        "1-configure-the-repository",
+        "2-register-the-server-with-your-client",
+        "3-see-what-the-agent-sees",
+        "errors",
+        "recipe-2--give-a-coding-agent-governed-tools-over-mcp",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 6,
+      "decision": "retain",
+      "canonical": "docs/getting-started/quickstart-mcp.md",
+      "interfaces": [
+        "mcp"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 3,
+      "executedBlocksAfter": 3,
+      "note": "agent setup pages own client configuration"
+    },
+    {
+      "recipe": 3,
+      "source": "docs/recipes/03-parallel-initiatives.md",
+      "url": "/docs/recipes/03-parallel-initiatives",
+      "anchors": [
+        "1-configure-and-publish-two-specifications",
+        "2-start-both",
+        "3-work-and-verify-each-independently",
+        "4-deliver-both",
+        "errors",
+        "recipe-3--parallel-initiatives",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain",
+      "canonical": "docs/guides/govern-writes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 6,
+      "executedBlocksAfter": 6,
+      "note": "adds a second ticket in parallel"
+    },
+    {
+      "recipe": 4,
+      "source": "docs/recipes/04-interrupted-handover-and-recovery.md",
+      "url": "/docs/recipes/04-interrupted-handover-and-recovery",
+      "anchors": [
+        "1-configure-specify-start-verify",
+        "2-agent-a-the-delivery-is-interrupted",
+        "3-agent-b-take-over-from-the-recorded-state",
+        "errors",
+        "recipe-4--interrupted-handover-and-recovery",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 6,
+      "decision": "retain",
+      "canonical": "docs/guides/govern-writes.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 7,
+      "executedBlocksAfter": 7,
+      "note": "interrupts a write on purpose; recovery semantics in concepts/persistence-and-reconciliation"
+    },
+    {
+      "recipe": 5,
+      "source": "docs/recipes/05-owner-grants.md",
+      "url": "/docs/recipes/05-owner-grants",
+      "anchors": [
+        "1-owner-create-a-signing-key",
+        "2-owner-trust-the-key-in-the-configuration",
+        "3-owner-sign-a-governance-grant-to-publish-the-specification",
+        "4-agent-work-and-verify-no-grant-needed-nothing-is-written-to-github",
+        "5-agent-a-write-without-a-grant-is-refused",
+        "6-owner-sign-a-grant-for-exactly-this-head",
+        "7-agent-publish-with-the-grant",
+        "errors",
+        "in-typescript",
+        "recipe-5--owner-authorization-and-scoped-grants",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 11,
+      "decision": "retain-as-task-page",
+      "canonical": "docs/recipes/05-owner-grants.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 7,
+      "executedBlocksAfter": 7,
+      "note": "no separate guide yet; concept: security/authorization-and-trust. Owner signing stays CLI-only"
+    },
+    {
+      "recipe": 6,
+      "source": "docs/recipes/06-specification-review-revision.md",
+      "url": "/docs/recipes/06-specification-review-revision",
+      "anchors": [
+        "1-configure-with-an-advisory-review-protocol",
+        "2-specification-and-implementation",
+        "3-a-reviewer-publishes-an-advisory-review-of-that-head",
+        "4-the-implementer-revises-the-same-pull-request",
+        "errors",
+        "recipe-6--specification-implementation-advisory-review-revision",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain",
+      "canonical": "docs/guides/verify-evidence.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 6,
+      "executedBlocksAfter": 6,
+      "note": "advisory reviews and revise"
+    },
+    {
+      "recipe": 7,
+      "source": "docs/recipes/07-embedded-host-services.md",
+      "url": "/docs/recipes/07-embedded-host-services",
+      "anchors": [
+        "1-a-repository-with-one-delivered-pull-request",
+        "2-the-embedding-program",
+        "errors-side-effects-cleanup",
+        "in-typescript-serve-the-mcp-tools-from-your-own-server",
+        "recipe-7--embed-the-lifecycle-and-host-services-in-your-own-program",
+        "what-the-host-decides-and-what-callers-never-can"
+      ],
+      "anchorsKept": 6,
+      "decision": "retain-as-task-page",
+      "canonical": "docs/recipes/07-embedded-host-services.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 2,
+      "executedBlocksAfter": 2,
+      "note": "no separate guide yet; concept: concepts/host-services"
+    },
+    {
+      "recipe": 8,
+      "source": "docs/recipes/08-file-and-sqlite-persistence.md",
+      "url": "/docs/recipes/08-file-and-sqlite-persistence",
+      "anchors": [
+        "1-one-record-type-two-stores-compare-and-swap",
+        "2-check-your-own-adapter-against-the-contract",
+        "errors",
+        "in-typescript",
+        "recipe-8--durable-state-in-a-file-or-in-sqlite",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 6,
+      "decision": "retain-as-task-page",
+      "canonical": "docs/recipes/08-file-and-sqlite-persistence.md",
+      "interfaces": [
+        "typescript"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 2,
+      "executedBlocksAfter": 2,
+      "note": "no separate guide yet; concept: concepts/persistence-and-reconciliation"
+    },
+    {
+      "recipe": 9,
+      "source": "docs/recipes/09-non-typescript-project.md",
+      "url": "/docs/recipes/09-non-typescript-project",
+      "anchors": [
+        "1-a-python-project-and-its-configuration",
+        "2-a-change-that-breaks-a-test-is-refused",
+        "3-fix-verify-publish",
+        "errors-side-effects-cleanup",
+        "recipe-9--a-non-typescript-project-python"
+      ],
+      "anchorsKept": 5,
+      "decision": "retain",
+      "canonical": "docs/getting-started/quickstart-cli.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 5,
+      "executedBlocksAfter": 5,
+      "note": "a Python project under the same CLI"
+    },
+    {
+      "recipe": 10,
+      "source": "docs/recipes/10-governed-npm-release.md",
+      "url": "/docs/recipes/10-governed-npm-release",
+      "anchors": [
+        "1-every-shipped-change-has-a-reviewed-release-intent",
+        "2-rehearse-without-credentials",
+        "3-approve-and-publish-owner-only",
+        "errors",
+        "recipe-10--a-governed-npm-release",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 6,
+      "decision": "retain (contributor-only)",
+      "canonical": "docs/contributing/release-governance.md",
+      "interfaces": [
+        "repository tooling"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 1,
+      "executedBlocksAfter": 1,
+      "note": "repository tooling, not a released library capability"
+    },
+    {
+      "recipe": 11,
+      "source": "docs/recipes/11-context-routing.md",
+      "url": "/docs/recipes/11-context-routing",
+      "anchors": [
+        "errors",
+        "recipe-11--route-a-task-to-the-right-context",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 3,
+      "decision": "retain (contributor-only)",
+      "canonical": "docs/contributing/knowledge.md",
+      "interfaces": [
+        "repository tooling"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 2,
+      "executedBlocksAfter": 2,
+      "note": "repository tooling"
+    },
+    {
+      "recipe": 12,
+      "source": "docs/recipes/12-knowledge-retrieval.md",
+      "url": "/docs/recipes/12-knowledge-retrieval",
+      "anchors": [
+        "1-commit-some-engineering-documents",
+        "2-index-and-search-lexical-no-provider",
+        "3-hybrid-retrieval-with-an-injected-provider-and-its-fallback",
+        "4-write-an-adapter-for-your-provider",
+        "5-when-the-semantic-side-cannot-answer",
+        "6-lexical-or-hybrid-what-each-finds",
+        "7-what-runs-where",
+        "errors",
+        "in-typescript",
+        "recipe-12--find-prior-decisions-lexical-and-hybrid-retrieval",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 11,
+      "decision": "split",
+      "canonical": "docs/guides/find-decisions.md + docs/guides/hybrid-retrieval.md",
+      "interfaces": [
+        "cli",
+        "mcp",
+        "typescript"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 8,
+      "executedBlocksAfter": 8,
+      "note": "TypeScript snippets moved to the two guides; lexical search (CLI/MCP/SDK) and hybrid (SDK only: adapter, budget, fallback) each have one guide; all sh recipe blocks kept"
+    },
+    {
+      "recipe": 13,
+      "source": "docs/recipes/13-evidence-report.md",
+      "url": "/docs/recipes/13-evidence-report",
+      "anchors": [
+        "1-an-initiative-with-a-validated-commit",
+        "2-observe-then-generate-the-skeleton",
+        "3-write-the-narrative-hash-commit-verify",
+        "4-a-hand-edited-fact-is-caught",
+        "errors",
+        "recipe-13--a-deterministic-evidence-report",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain",
+      "canonical": "docs/guides/verify-evidence.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 5,
+      "executedBlocksAfter": 5,
+      "note": "report generated from recorded facts"
+    },
+    {
+      "recipe": 14,
+      "source": "docs/recipes/14-consumer-verify-and-update.md",
+      "url": "/docs/recipes/14-consumer-verify-and-update",
+      "anchors": [
+        "1-the-policy-and-the-lock-record",
+        "2-a-changed-installed-file-is-caught",
+        "3-provenance-is-required-unless-you-accept-an-exact-version",
+        "4-read-back-and-update-network-captured-output",
+        "errors",
+        "recipe-14--verify-the-comforge-packages-you-installed-and-update-them-safely",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain-as-task-page",
+      "canonical": "docs/recipes/14-consumer-verify-and-update.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 3,
+      "executedBlocksAfter": 3,
+      "note": "summarized in the quickstart's upgrade notes"
+    },
+    {
+      "recipe": 15,
+      "source": "docs/recipes/15-agent-setup-and-compact-reads.md",
+      "url": "/docs/recipes/15-agent-setup-and-compact-reads",
+      "anchors": [
+        "1-a-configured-repository-with-one-decision",
+        "2-install-the-agent-assets-a-dry-run-first",
+        "3-route-a-task-before-starting-it",
+        "4-what-the-agents-mcp-server-lists",
+        "5-read-a-section-then-re-read-only-if-it-changed",
+        "errors",
+        "recipe-15--set-up-an-agent-client-route-its-tasks-and-read-less",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 8,
+      "decision": "retain",
+      "canonical": "docs/integrations/claude-code.md",
+      "interfaces": [
+        "mcp",
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 8,
+      "executedBlocksAfter": 8,
+      "note": "agent setup and compact reads"
+    },
+    {
+      "recipe": 16,
+      "source": "docs/recipes/16-benchmark-fixture.md",
+      "url": "/docs/recipes/16-benchmark-fixture",
+      "anchors": [
+        "1-build-the-public-fixture",
+        "2-check-readiness-with-no-model",
+        "3-a-live-stage-is-separate-and-yours-to-authorize",
+        "4-clean-up",
+        "errors",
+        "recipe-16--run-the-benchmark-harness-on-a-public-fixture-offline",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain (contributor-only)",
+      "canonical": "docs/benchmarks/methodology.md",
+      "interfaces": [
+        "repository tooling"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 3,
+      "executedBlocksAfter": 3,
+      "note": "benchmark harness on the public fixture"
+    },
+    {
+      "recipe": 17,
+      "source": "docs/recipes/17-remote-http-mcp.md",
+      "url": "/docs/recipes/17-remote-http-mcp",
+      "anchors": [
+        "1-a-configured-repository-with-an-open-pull-request",
+        "2-the-host-one-handler-two-repositories-two-principals",
+        "3-connect-as-a-remote-client",
+        "errors",
+        "in-production",
+        "in-typescript",
+        "recipe-17--host-comforge-as-a-remote-mcp-server-over-streamable-http",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 8,
+      "decision": "retain-as-task-page",
+      "canonical": "docs/recipes/17-remote-http-mcp.md",
+      "interfaces": [
+        "mcp",
+        "typescript"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 5,
+      "executedBlocksAfter": 5,
+      "note": "remote host behind your own authentication; no fake public endpoint"
+    },
+    {
+      "recipe": 18,
+      "source": "docs/recipes/18-brownfield-adoption.md",
+      "url": "/docs/recipes/18-brownfield-adoption",
+      "anchors": [
+        "0-bootstrap-order",
+        "1-carry-existing-work-over-works-with-the-published-cli",
+        "2-adopt-a-hand-written-issue-in-place",
+        "3-adopt-an-open-pull-request-in-place",
+        "errors-you-may-meet",
+        "recipe-18--adopt-an-existing-repository-issue-and-pull-request",
+        "side-effects-and-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain",
+      "canonical": "docs/getting-started/existing-repository.md",
+      "interfaces": [
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 5,
+      "executedBlocksAfter": 5,
+      "note": "brownfield adoption"
+    },
+    {
+      "recipe": 19,
+      "source": "docs/recipes/19-secure-agent-changes.md",
+      "url": "/docs/recipes/19-secure-agent-changes",
+      "anchors": [
+        "1-commit-the-policy-on-the-base-branch",
+        "2-an-agents-change-weakens-its-own-guardrails",
+        "3-relaxing-the-policy-in-the-same-change-doesnt-help",
+        "4-fix-the-change-not-the-policy",
+        "errors",
+        "recipe-19--block-a-change-that-weakens-an-agents-guardrails",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 7,
+      "decision": "retain",
+      "canonical": "docs/guides/secure-agent-changes.md",
+      "interfaces": [
+        "cli",
+        "typescript"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 5,
+      "executedBlocksAfter": 5,
+      "note": "no MCP security tool exists; the guide says so"
+    },
+    {
+      "recipe": 20,
+      "source": "docs/recipes/20-artifact-exchange.md",
+      "url": "/docs/recipes/20-artifact-exchange",
+      "anchors": [
+        "1-the-exchange-end-to-end-sdk",
+        "2-the-same-exchange-from-the-command-line-real-github-not-executed-in-ci",
+        "errors",
+        "in-typescript",
+        "recipe-20--hand-files-between-agents-through-an-issue-and-a-pull-request",
+        "side-effects-security-cleanup"
+      ],
+      "anchorsKept": 6,
+      "decision": "retain",
+      "canonical": "docs/guides/exchange-artifacts.md",
+      "interfaces": [
+        "typescript",
+        "cli"
+      ],
+      "type": "reproduction",
+      "executedBlocksBefore": 2,
+      "executedBlocksAfter": 2,
+      "note": "CLI section needs real GitHub and is not executed"
+    }
+  ]
+}

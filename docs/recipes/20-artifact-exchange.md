@@ -2,10 +2,13 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [exchange files between agents](../guides/exchange-artifacts.md). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 A design agent attaches a specification and a mockup to an issue. A coding agent discovers them,
 pulls them verified, picks up a revised mockup, and returns a screenshot bound to the commit it
-shows. A file altered in storage is refused. `@comforge/artifacts` 0.2.0, with `@comforge/cli`
-0.17.0 and `@comforge/mcp` 0.12.2 for the command line and agent tools (published).
+shows. A file altered in storage is refused. Tested with `@comforge/artifacts` 0.2.1,
+with `@comforge/cli` 0.18.2 and `@comforge/mcp` 0.12.2 for the command line and agent tools
+(published).
 
 **Prerequisites**
 - For section 1: Node.js ≥ 22.18 and `npm install --save-exact @comforge/artifacts`.
@@ -22,7 +25,7 @@ in CI, because it needs GitHub.
 
 ## In TypeScript
 
-The complete project is [`examples/typescript/artifact-exchange`](../../examples/typescript/artifact-exchange/) (`@comforge/artifacts` 0.2.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). In production
+The complete project is [`examples/typescript/artifact-exchange`](../../examples/typescript/artifact-exchange/) (`@comforge/artifacts` 0.2.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). In production
 you pass the real `fetch` and a token from the environment:
 
 <!-- snippet: examples/typescript/artifact-exchange/src/exchange.ts#production -->

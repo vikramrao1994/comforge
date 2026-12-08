@@ -182,8 +182,8 @@ Checks a change against a declarative security policy (`comforge.security.json`)
 permissions, MCP endpoints, workflow permissions and required checks, package scripts, JSON
 configuration values, credentials, protected paths, plus optional scanners. Needs the optional
 `@comforge/validation` package (0.3.0 or later). Without it, or with an earlier version, these
-commands exit 2 or 3, as the repository-policy commands do. Status: in the source, not yet
-published. See [agent security](../concepts/agent-security.md) and
+commands exit 2 or 3, as the repository-policy commands do. Status: published (`@comforge/cli`
+0.15.0 and later). See [agent security](../concepts/agent-security.md) and
 [secure agent changes](../guides/secure-agent-changes.md).
 
 | Command and flags | Does | Writes |

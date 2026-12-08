@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [verify evidence](../guides/verify-evidence.md); this page writes a report from the recorded facts. This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 An agent writes the report for its work, but not the facts in it. `comforge report` records what
 Git and the lifecycle know about the candidate commit, generates the report's factual tables from
 those observations, hashes the report and its evidence into a manifest, and verifies all of it

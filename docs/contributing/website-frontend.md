@@ -103,7 +103,8 @@ weight and has `aria-current`.
 |---|---|---|
 | `SiteHeader`, `SiteFooter`, `SiteLogo`, `ThemeToggle` | site chrome | `app.vue` |
 | `DocsSearch` | search modal, lazy index, shortcuts | `SiteHeader` |
-| `DocsPage` | docs layout: sidebar, mobile menu, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
+| `DocsPage` | docs layout: breadcrumb, previous/next inside a sequence, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
+| `DocsNavTree` | the documentation tree from `docs/pages.json`: groups, sub-groups as native `<details>`, the current page | `DocsPage` (sidebar and mobile menu) |
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete) | `/`, `/showcase` |
 | `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `CapabilityList` |
 | `CapabilityList` | the four layers as chapters: what each does, the boundary it keeps, its reference | `/` |
@@ -112,7 +113,7 @@ weight and has `aria-current`.
 | `PolicyExplorer` | real policy decisions over fixtures | `/showcase`, `/security` |
 | `ArtifactLifecycle` | manifest and in-browser SHA-256 verification | `/showcase` |
 | `ComparisonMatrix`, `StatusBadge` | the comparison grid and status labels | `/compare`, `/compare/*` |
-| `useSite`, `useDocsNav` | generated repository facts, docs tree | pages and components |
+| `useSite`, `useDocsNav` | generated repository facts, docs tree (groups and sub-groups in manifest order) | pages and components |
 | `useReducedMotion`, `useReveal` | motion preference, one-shot reveal | motion consumers |
 
 Before adding a component, search this table; extend an owner rather than adding a sibling. A

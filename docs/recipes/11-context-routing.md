@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "repository"} -->
 
+> **Guide:** [the knowledge map](../contributing/knowledge.md) (contributors to this repository only). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 An agent asks which files, skill, documents and validation a task needs, instead of loading the
 whole repository. Routing is guidance only: no command reads it to decide a permission.
 `@comforge/cli` 0.18.2 (published) over this repository's own manifest

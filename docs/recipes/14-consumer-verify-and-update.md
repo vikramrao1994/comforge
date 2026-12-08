@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Concept:** the [quickstart's upgrade notes](../getting-started/quickstart-cli.md#upgrades-rollback-and-credentials) and [migration and recovery](../troubleshooting/migration-and-recovery.md) summarize it. No separate guide covers this task yet, so this page is both the walk-through and the script CI runs for it.
+
 A repository that installs Comforge from npm proves what it installed: each package once, at its
 recorded version and files, resolved by the lockfile with the recorded integrity, and published
 with provenance (or covered by a named exception for that exact version). A new version is read

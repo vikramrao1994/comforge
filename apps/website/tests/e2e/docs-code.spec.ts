@@ -19,8 +19,14 @@ test("interface tabs: labelled by interface and file, arrow keys switch, the cho
   await tabs.focus();
   await page.keyboard.press("ArrowRight");
   await expect(cli).toHaveAttribute("aria-selected", "true");
+  // The CLI panel of this group is now the visible one (the command also appears elsewhere).
   await expect(
-    page.getByText("npx comforge security check --base origin/main --require-trusted-policy"),
+    page
+      .getByRole("tabpanel")
+      .filter({
+        hasText: "npx comforge security check --base origin/main --require-trusted-policy",
+      })
+      .first(),
   ).toBeVisible();
 
   // The install group on the same page follows the remembered choice.
@@ -81,5 +87,28 @@ test("the TypeScript section leads recipe 12, before the shell reproduction", as
   const headings = await page.locator(".prose-content h2").allTextContents();
   expect(headings.findIndex((h) => h.includes("In TypeScript"))).toBeLessThan(
     headings.findIndex((h) => h.includes("Commit some engineering documents")),
+  );
+});
+
+test("package-manager tabs remember their own choice and never switch an interface group", async ({
+  page,
+}) => {
+  await page.goto("/integrations/typescript");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("tab", { name: /^bun · terminal$/ }).click();
+  await expect(page.getByText("bun add --exact @comforge/knowledge")).toBeVisible();
+  await page.goto(GUIDE);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("tab", { name: /TypeScript · src\/check\.ts/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.goto("/integrations/typescript");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("tab", { name: /^bun · terminal$/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
   );
 });

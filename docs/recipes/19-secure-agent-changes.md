@@ -2,9 +2,11 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [block changes that weaken your agents' security](../guides/secure-agent-changes.md). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 Commit a security policy, let an "agent" widen its own permissions and drop a CI check, watch
-the change fail against the policy on `main`, then pass once it is fixed. `@comforge/cli` 0.16.2
-with `@comforge/validation` 0.4.0 (published).
+the change fail against the policy on `main`, then pass once it is fixed. Tested with `@comforge/cli`
+0.18.2 and `@comforge/validation` 0.4.0 (published).
 
 The same check from TypeScript (`runSecurity`, no CLI) is the
 [secure-agent-workflow example](../../examples/typescript/secure-agent-workflow/), shown in the

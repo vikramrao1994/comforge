@@ -2,6 +2,8 @@
 
 <!-- recipe: {"world": "github"} -->
 
+> **Guide:** [set up Claude Code](../integrations/claude-code.md) (or [another agent](../integrations/README.md)). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
+
 Give a coding agent the smallest useful Comforge surface:
 - task-shaped skills;
 - a read-only MCP entry restricted to one tool set;

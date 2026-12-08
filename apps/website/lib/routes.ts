@@ -17,6 +17,16 @@ export function docRoute(source: string): string {
   return `/docs/${rel}`;
 }
 
+/**
+ * The id the site gives a heading whose GitHub anchor is `fragment`. Nuxt Content starts from the
+ * same slug (github-slugger), then collapses repeated hyphens, trims them and prefixes a leading
+ * digit with "_" ("2. Run it" → GitHub `2-run-it`, site `_2-run-it`). A Markdown link keeps the
+ * GitHub form, so it works on GitHub; the site rewrites it with this.
+ */
+export function siteAnchor(fragment: string): string {
+  return fragment.replace(/-+/g, "-").replace(/^-|-$/g, "").replace(/^(\d)/, "_$1");
+}
+
 export interface LinkContext {
   /** The document the link appears in (repository-relative). */
   source: string;
@@ -28,24 +38,25 @@ export interface LinkContext {
 
 /**
  * Resolves one link target:
- * - absolute URLs, mailto and in-page anchors are kept;
- * - a link to another doc becomes its route (anchor kept);
+ * - absolute URLs and mailto are kept; an in-page anchor becomes the site's heading id;
+ * - a link to another doc becomes its route, its anchor the site's heading id;
  * - a link into docs/assets becomes the copied static asset;
  * - any other repository path becomes a GitHub URL on main (a directory a tree URL).
  */
 export function resolveDocLink(href: string, ctx: LinkContext, image = false): string {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("//"))
-    return href;
+  if (href.startsWith("#")) return `#${siteAnchor(href.slice(1))}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")) return href;
   const [rawPath, anchor] = href.split("#", 2);
   const hash = anchor !== undefined ? `#${anchor}` : "";
+  const siteHash = anchor !== undefined ? `#${siteAnchor(anchor)}` : "";
   const target = path.posix.normalize(path.posix.join(path.posix.dirname(ctx.source), rawPath));
   if (target.startsWith("..")) return href;
   if (target.startsWith("docs/assets/"))
     return `/docs-assets/${target.slice("docs/assets/".length)}`;
   const asDoc = target.endsWith(".md") ? target : null;
-  if (asDoc && ctx.known.has(asDoc)) return `${docRoute(asDoc)}${hash}`;
+  if (asDoc && ctx.known.has(asDoc)) return `${docRoute(asDoc)}${siteHash}`;
   const asDir = `${target.replace(/\/$/, "")}/README.md`;
-  if (!asDoc && ctx.known.has(asDir)) return `${docRoute(asDir)}${hash}`;
+  if (!asDoc && ctx.known.has(asDir)) return `${docRoute(asDir)}${siteHash}`;
   const isDir = rawPath.endsWith("/") || !path.posix.extname(target);
   const kind = image ? "raw" : isDir ? "tree" : "blob";
   return `${ctx.github}/${kind}/main/${target}${hash}`;

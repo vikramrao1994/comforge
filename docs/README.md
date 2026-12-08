@@ -1,40 +1,115 @@
 # Comforge documentation
 
 Comforge gives the coding agents you already use your repository's history, rules they can't
-edit, verified files to hand each other, and a governed path to a pull request. Start with the
-[quickstart](getting-started/quickstart-cli.md); if you're deciding whether it fits, read the
-[overview](getting-started/overview.md).
+edit, verified files to hand each other, and a governed path to a pull request. **New here?
+Start with the [quickstart](getting-started/quickstart-cli.md)**: a first search in any Git
+repository takes a few minutes and needs no account or credential.
 
-## Start
+<a id="start"></a>
 
-- [Overview](getting-started/overview.md): what it is, what it isn't, when to use it
-- [Quickstart](getting-started/quickstart-cli.md): read-only search first, then governed changes
-- [Adopting an existing repository](getting-started/existing-repository.md): open issues and pull requests, in place
-- [Try it and tell us](getting-started/try-it.md): one starting point in a throwaway repository, and the questions we want answered
-- [MCP quickstart](getting-started/quickstart-mcp.md): the server and its profiles
-- Agent setup: [overview](integrations/README.md) · [Claude Code](integrations/claude-code.md) ·
-  [Codex](integrations/codex.md) · [OpenCode](integrations/opencode.md) · [Cursor](integrations/cursor.md) · [other MCP clients](integrations/generic.md)
+## Choose what you want to do
+
+| You want to | Start with | Then |
+|---|---|---|
+| **Use Comforge with a coding agent** (Claude Code, Codex, OpenCode) | [set up your agent](integrations/README.md) | [search your decisions](guides/find-decisions.md) · [govern agent writes](guides/govern-writes.md) |
+| **Integrate the TypeScript SDK** in your own program | [use the SDK](integrations/typescript.md) | [hybrid retrieval](guides/hybrid-retrieval.md) · [API reference](reference/api.md) |
+| **Protect your repository** from changes that weaken it | [block security regressions](guides/secure-agent-changes.md) | [enforce architecture](guides/enforce-architecture.md) |
+| **Find and verify evidence** of what was decided and delivered | [search your decisions](guides/find-decisions.md) | [verify evidence](guides/verify-evidence.md) · [exchange files](guides/exchange-artifacts.md) |
+
+Deciding whether it fits? Read the [overview](getting-started/overview.md) and
+[which interface to use](reference/tool-selection.md). Already have open issues and pull
+requests? [Adopt them in place](getting-started/existing-repository.md).
 
 ## Guides
 
-[All guides](guides/README.md) · [find past decisions](guides/find-decisions.md) ·
-[enforce architecture](guides/enforce-architecture.md) · [govern agent writes](guides/govern-writes.md) ·
-[verify evidence](guides/verify-evidence.md) · [secure agent changes](guides/secure-agent-changes.md) ·
-[exchange files between agents](guides/exchange-artifacts.md)
+One task per page, with the steps, real output and fixes: [all guides](guides/README.md).
 
-## Demos
+- [Search your repository's decisions](guides/find-decisions.md) ·
+  [add hybrid retrieval](guides/hybrid-retrieval.md)
+- [Enforce architecture](guides/enforce-architecture.md) ·
+  [block security regressions](guides/secure-agent-changes.md)
+- [Govern agent writes](guides/govern-writes.md) · [verify evidence](guides/verify-evidence.md) ·
+  [exchange files between agents](guides/exchange-artifacts.md)
+- Agent setup: [Claude Code](integrations/claude-code.md) · [Codex](integrations/codex.md) ·
+  [OpenCode](integrations/opencode.md) · [Cursor](integrations/cursor.md) ·
+  [other MCP clients](integrations/generic.md) · [MCP server](getting-started/quickstart-mcp.md) ·
+  [TypeScript SDK](integrations/typescript.md)
 
-Real output, re-recorded in CI against a synthetic GitHub. [Index](demos/README.md):
-[decision search](demos/decision-search.md) · [hybrid SDK](demos/hybrid-sdk.md) ·
-[architecture check](demos/architecture-check.md) · [adopt existing work](demos/adopt-existing-work.md) ·
-[evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
-[parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
-[security regression blocked](demos/security-blocked-regression.md) · [accidental push stopped](demos/tool-call-hook.md) ·
-[artifact exchange](demos/artifact-exchange.md)
+## Concepts
 
-## Recipes
+How it works and why: [architecture](concepts/architecture.md) ·
+[engineering knowledge](concepts/engineering-knowledge.md) ·
+[repository policy](concepts/repository-policy.md) ·
+[agent security](concepts/agent-security.md) ·
+[tool-call enforcement](concepts/tool-call-enforcement.md) ·
+[artifact exchange](concepts/artifact-exchange.md) ·
+[protocols and runtime authority](concepts/protocols-and-authority.md) ·
+[persistence and reconciliation](concepts/persistence-and-reconciliation.md) ·
+[host services](concepts/host-services.md) ·
+[authorization and trust](security/authorization-and-trust.md)
 
-Executable walk-throughs, run in CI against the published packages. [Index by task](recipes/README.md):
+## Reference
+
+Exact and complete: [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
+[TypeScript API](reference/api.md) · [configuration](reference/configuration.md) ·
+[errors and exit codes](reference/errors.md) · [compatibility](reference/compatibility.md) ·
+[core walkthrough](reference/core.md) · [which interface to use](reference/tool-selection.md) ·
+[capability registry](capabilities.json) (every command and tool, mapped to its guide, demo and
+limits) · [index](reference/README.md)
+
+Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md) ·
+[CLI errors](reference/inventory/cli-errors.md) · [MCP tools](reference/inventory/mcp-tools.md) ·
+[MCP errors](reference/inventory/mcp-errors.md) ·
+[configuration keys](reference/inventory/configuration.md) · [API inventory](reference/inventory/api.md)
+
+Per-package references are the package READMEs: [cli](../packages/cli/README.md),
+[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md),
+[validation](../packages/validation/README.md), [artifacts](../packages/artifacts/README.md),
+[core](../packages/core/README.md),
+[github](../packages/github/README.md), [ledger](../packages/ledger/README.md).
+
+<a id="security-and-limits"></a>
+
+## Help and limits
+
+[Troubleshooting](troubleshooting/troubleshooting.md) ·
+[known limitations](troubleshooting/known-limitations.md) ·
+[migration and recovery](troubleshooting/migration-and-recovery.md) ·
+[authorization and trust](security/authorization-and-trust.md) ·
+[try it and tell us what happened](getting-started/try-it.md)
+
+<a id="demos"></a>
+<a id="evidence"></a>
+
+## Recipes, demos and evidence
+
+- **Recipes**: the end-to-end scripts CI runs for each task, against the published packages and
+  a synthetic GitHub. [Index by task](recipes/README.md).
+- **TypeScript examples**: complete projects pinned to published versions, run in CI on Node.js
+  and Bun: [`examples/typescript`](../examples/typescript/).
+- **Demos**: real output, re-recorded in CI against a synthetic GitHub. [Index](demos/README.md):
+  [decision search](demos/decision-search.md) · [hybrid SDK](demos/hybrid-sdk.md) ·
+  [architecture check](demos/architecture-check.md) · [adopt existing work](demos/adopt-existing-work.md) ·
+  [evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
+  [parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
+  [security regression blocked](demos/security-blocked-regression.md) ·
+  [accidental push stopped](demos/tool-call-hook.md) · [artifact exchange](demos/artifact-exchange.md)
+- **Benchmarks**: every measurement with its unit, versions and limits
+  ([index](benchmarks/README.md), [methodology](benchmarks/methodology.md),
+  [generated summary](benchmarks/summary.md)): the
+  [guided agent on a real repository](benchmarks/guided-integration-001.md) (exploratory,
+  blind-scored), a [negative synthetic campaign](benchmarks/e2e-001-diagnosis.md),
+  [context and round trips](benchmarks/efficiency-001.md) and
+  [agent integration](benchmarks/agent-integration-001.md) (offline components).
+- [Case study: the reference consumer](case-studies/reference-consumer.md), including one
+  feature built by two agents through exchanged files.
+- [Security scenarios and timings](../evidence/security-001/) (synthetic fixtures; one private
+  repository for timing).
+
+<a id="recipes"></a>
+
+### All recipes
+
 [1 first initiative](recipes/01-first-governed-initiative.md) ·
 [2 MCP for agents](recipes/02-mcp-for-coding-agents.md) ·
 [3 parallel initiatives](recipes/03-parallel-initiatives.md) ·
@@ -56,59 +131,9 @@ Executable walk-throughs, run in CI against the published packages. [Index by ta
 [19 secure agent changes](recipes/19-secure-agent-changes.md) ·
 [20 artifact exchange](recipes/20-artifact-exchange.md)
 
-## Evidence
-
-- [Benchmarks](benchmarks/README.md): every measurement with its unit, versions and limits
-  - [guided agent on a real repository](benchmarks/guided-integration-001.md) (exploratory, blind-scored)
-  - [synthetic campaign diagnosis](benchmarks/e2e-001-diagnosis.md) (negative)
-  - [context and round trips](benchmarks/efficiency-001.md) · [agent integration](benchmarks/agent-integration-001.md) (offline components)
-  - [generated summary](benchmarks/summary.md) · [methodology](benchmarks/methodology.md)
-- [Case study: the reference consumer](case-studies/reference-consumer.md), including one feature
-  built by two agents through exchanged files
-- [Security scenarios and timings](../evidence/security-001/) (synthetic fixtures; one private
-  repository for timing)
-
-## Concepts
-
-- [Architecture](concepts/architecture.md): the eight packages and how they fit
-- [Artifact exchange](concepts/artifact-exchange.md): files between people and agents on issues and pull requests, verified manifests, native GitHub storage first
-- [Engineering knowledge](concepts/engineering-knowledge.md): the index of committed documents, lexical and hybrid
-- [Repository policy](concepts/repository-policy.md): hygiene and architecture rules as data
-- [Agent security](concepts/agent-security.md): what `comforge security` protects, the threat it assumes, and its limits
-- [Tool-call enforcement](concepts/tool-call-enforcement.md) (cli 0.17.0+): the opt-in Claude Code hook that denies direct pushes and GitHub writes before they run, its threat model and residual bypasses
-- [Protocols and runtime authority](concepts/protocols-and-authority.md): specifications, grants, receipts, reviews, completion records
-- [Persistence and reconciliation](concepts/persistence-and-reconciliation.md): the write ledger and `recover`
-- [Host services](concepts/host-services.md): embedding the services in your own server
-
-## Reference
-
-Exact and complete. [Index](reference/README.md) · [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
-[configuration](reference/configuration.md) · [API](reference/api.md) ·
-[core walkthrough](reference/core.md) · [errors](reference/errors.md) ·
-[which interface to use](reference/tool-selection.md) · [compatibility](reference/compatibility.md) ·
-[capability registry](capabilities.json) (every command and tool, mapped to its guide, demo and limits)
-
-Generated from the contracts: [CLI commands](reference/inventory/cli-commands.md) ·
-[CLI errors](reference/inventory/cli-errors.md) · [MCP tools](reference/inventory/mcp-tools.md) ·
-[MCP errors](reference/inventory/mcp-errors.md) ·
-[configuration keys](reference/inventory/configuration.md) · [API inventory](reference/inventory/api.md)
-
-Per-package references are the package READMEs: [cli](../packages/cli/README.md),
-[mcp](../packages/mcp/README.md), [knowledge](../packages/knowledge/README.md),
-[validation](../packages/validation/README.md), [artifacts](../packages/artifacts/README.md),
-[core](../packages/core/README.md),
-[github](../packages/github/README.md), [ledger](../packages/ledger/README.md).
-
-## Security and limits
-
-[Authorization and trust](security/authorization-and-trust.md) ·
-[known limitations](troubleshooting/known-limitations.md) ·
-[troubleshooting](troubleshooting/troubleshooting.md) ·
-[migration and recovery](troubleshooting/migration-and-recovery.md)
-
 ## Contributing
 
-[Contributing](contributing/contributing.md) · [writing guide](contributing/writing.md) ·
+[Contributing](contributing/contributing.md) · [writing guide and page types](contributing/writing.md) ·
 [visual identity and assets](contributing/visual-identity.md) ·
 [the knowledge map](contributing/knowledge.md) · [what enforces what](contributing/enforcement.md) ·
 [reuse of the published harness](contributing/reuse.md) ·

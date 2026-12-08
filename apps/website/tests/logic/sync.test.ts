@@ -7,9 +7,15 @@ import {
   codeGroups,
   collapseLongShell,
   generate,
+  keptAnchors,
+  type PageManifest,
+  pageKeywords,
   parseChangelog,
+  placeDocs,
   rewriteLinks,
+  sequenceLinks,
   snippetUnder,
+  syncKey,
 } from "../../scripts/sync";
 
 const { files, problems } = generate();
@@ -144,6 +150,97 @@ describe("helpers", () => {
   });
 });
 
+describe("navigation from the page manifest", () => {
+  const manifest: PageManifest = {
+    groups: [
+      { id: "start", title: "Get started", sequence: true },
+      { id: "guides", title: "Guides" },
+      {
+        id: "resources",
+        title: "Resources",
+        subs: [{ id: "recipes", title: "Recipes", sequence: true }],
+      },
+    ],
+    pages: [
+      { source: "docs/r/02.md", group: "resources", sub: "recipes", type: "reproduction" },
+      { source: "docs/a.md", group: "start", type: "index" },
+      { source: "docs/g.md", group: "guides", type: "how-to" },
+      { source: "docs/b.md", group: "start", type: "tutorial" },
+      { source: "docs/r/01.md", group: "resources", sub: "recipes", type: "reproduction" },
+    ],
+  };
+
+  it("orders pages by group, then sub-group, keeping the manifest's order inside each", () => {
+    const sources = manifest.pages.map((p) => p.source);
+    const { placed, problems: missing } = placeDocs(manifest, sources);
+    expect(missing).toEqual([]);
+    expect(placed.map((p) => p.source)).toEqual([
+      "docs/a.md",
+      "docs/b.md",
+      "docs/g.md",
+      "docs/r/02.md",
+      "docs/r/01.md",
+    ]);
+    expect(placed.at(-1)?.subTitle).toBe("Recipes");
+  });
+
+  it("reports a page the manifest does not list", () => {
+    expect(placeDocs(manifest, ["docs/a.md", "docs/new.md"]).problems).toEqual([
+      "docs/pages.json does not list docs/new.md",
+    ]);
+  });
+
+  it("links previous and next only inside a sequence", () => {
+    const { placed } = placeDocs(
+      manifest,
+      manifest.pages.map((p) => p.source),
+    );
+    const docs = placed.map((p) => ({
+      source: p.source,
+      route: `/${p.source}`,
+      title: p.source,
+      label: p.source,
+      description: "",
+      group: p.group,
+      groupTitle: p.groupTitle,
+      sub: p.sub ?? null,
+      subTitle: p.subTitle,
+      type: p.type,
+      keywords: [],
+      interfaces: [],
+    }));
+    const around = sequenceLinks(manifest, docs);
+    expect(around.get("docs/a.md")?.next?.source).toBe("docs/b.md");
+    expect(around.get("docs/b.md")?.prev?.source).toBe("docs/a.md");
+    expect(around.get("docs/b.md")?.next).toBeNull();
+    expect(around.has("docs/g.md")).toBe(false);
+    expect(around.get("docs/r/02.md")?.next?.source).toBe("docs/r/01.md");
+  });
+
+  it("every published doc has a group and a type, and the recipes keep their reading sequence", () => {
+    const nav = data<{ docs: { source: string; group: string; type: string }[] }>("docs");
+    for (const d of nav.docs) {
+      expect(d.group, d.source).toBeTruthy();
+      expect(d.type, d.source).toBeTruthy();
+    }
+    const recipe = files.get("content/docs/recipes/02-mcp-for-coding-agents.md") as string;
+    expect(recipe).toContain('prev: {"path":"/docs/recipes/01-first-governed-initiative"');
+  });
+
+  it("keeps an old anchor in the site's id form", () => {
+    expect(keptAnchors('x\n<a id="2-run-it"></a>\n## Run it')).toBe(
+      'x\n<span id="_2-run-it"></span>\n## Run it',
+    );
+  });
+
+  it("indexes synonyms and the codes a page names, not code inside blocks", () => {
+    const md = "Fails with `authorization-required`.\n\n```sh\nexit `not-this-one`\n```\n";
+    expect(pageKeywords(md, ["permission denied"])).toBe(
+      "permission denied authorization-required",
+    );
+  });
+});
+
 describe("site origin", () => {
   it("defaults to comforge.dev and honours SITE_URL without a trailing slash", () => {
     expect(siteUrl({})).toBe("https://comforge.dev");
@@ -173,6 +270,14 @@ describe("interface tabs and long reproduction scripts", () => {
     expect(out).toContain("```sh [CLI]\nnpx comforge security check\n```");
     expect(out).not.toContain("code-group:");
     expect(out).toMatch(/After\.$/);
+  });
+
+  it("remembers package-manager tabs apart from interface tabs", () => {
+    expect(syncKey(["npm", "bun"])).toBe("package-manager");
+    expect(syncKey(["TypeScript", "CLI"])).toBe("interface");
+    const pm =
+      "<!-- code-group: npm | bun -->\n```sh\nnpm i\n```\n\n```sh\nbun add\n```\n<!-- /code-group -->";
+    expect(codeGroups(pm)).toContain('::code-group{sync="package-manager"}');
   });
 
   it("refuses a group whose labels and blocks do not match", () => {

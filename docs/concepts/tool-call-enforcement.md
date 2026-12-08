@@ -58,7 +58,7 @@ event, the environment and the repository cannot change it.
 ## Setup
 
 ```sh
-npm install --save-dev --save-exact @comforge/cli@0.17.0
+npm install --save-dev --save-exact @comforge/cli@0.18.2
 npx comforge agent install --client claude-code --hooks                       # plan, observe
 npx comforge agent install --client claude-code --hooks --write               # write
 npx comforge agent hooks check                                                # probe the evaluator
