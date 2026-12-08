@@ -53,7 +53,10 @@
         "PUBLIC_ORIGIN": "https://mcp.comforge.dev",
         // Numeric GitHub user ids (`gh api users/<login> --jq .id`): the repository owner.
         "ALLOWED_GITHUB_USER_IDS": "178775109",
-        "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback",
+        // Local clients (Claude Code, Codex, OpenCode) on any loopback port, and ChatGPT's stable
+        // callback, which it uses because this server advertises RFC 9207 issuer identification
+        // (developers.openai.com/plugins/build/auth, "Redirect URL").
+        "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback,http://localhost:*/callback,https://chatgpt.com/connector_platform_oauth_redirect",
         "ALLOWED_ORIGINS": ""
       }
     }

@@ -77,6 +77,33 @@ describe("configuration", () => {
     expect(isRedirectPattern("http://localhost:*/callback")).toBe(true);
     expect(isRedirectPattern("https://a.example/*")).toBe(false);
   });
+
+  test("the committed production configuration parses, and admits exactly its clients", () => {
+    const source = readFileSync(path.join(SRC, "..", "wrangler.jsonc"), "utf8");
+    const json = source
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("//"))
+      .join("\n");
+    const production = JSON.parse(json).env.production.vars as Partial<Env>;
+    const c = parseConfig(env(production));
+    expect(c.origin).toBe("https://mcp.comforge.dev");
+    expect([...c.allowedUsers]).toEqual([178775109]);
+    for (const uri of [
+      "http://127.0.0.1:53211/callback",
+      "http://localhost:53211/callback",
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+    ])
+      expect({ uri, ok: redirectAllowed(uri, c.allowedRedirects) }).toEqual({ uri, ok: true });
+    for (const uri of [
+      "https://chatgpt.com/connector/oauth/abc123",
+      "https://chatgpt.com/connector_platform_oauth_redirect/",
+      "https://chatgpt.com/connector_platform_oauth_redirect?next=https://evil.example",
+      "http://chatgpt.com/connector_platform_oauth_redirect",
+      "https://chatgpt.com.evil.example/connector_platform_oauth_redirect",
+      "https://claude.ai/api/mcp/auth_callback",
+    ])
+      expect({ uri, ok: redirectAllowed(uri, c.allowedRedirects) }).toEqual({ uri, ok: false });
+  });
 });
 
 describe("rate and concurrency", () => {
