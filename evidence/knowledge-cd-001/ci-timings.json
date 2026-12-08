@@ -1,0 +1,296 @@
+{
+  "measuredAt": "2026-12-08T19:31:01.753Z",
+  "runs": 30,
+  "runSeconds": {
+    "n": 30,
+    "min": 683,
+    "median": 872,
+    "max": 1129
+  },
+  "gateDoneSeconds": {
+    "n": 14,
+    "min": 836,
+    "median": 922,
+    "max": 987
+  },
+  "hostSeconds": {
+    "n": 8,
+    "min": 27,
+    "median": 32,
+    "max": 113
+  },
+  "over900": 14,
+  "rows": [
+    {
+      "sha": "2cb2742b2d80",
+      "createdAt": "2026-12-08T18:26:04Z",
+      "conclusion": "success",
+      "runSeconds": 907,
+      "gateDoneSeconds": 907,
+      "hostJob": "success",
+      "hostSeconds": 113
+    },
+    {
+      "sha": "bad62401cdd9",
+      "createdAt": "2026-12-08T16:18:05Z",
+      "conclusion": "success",
+      "runSeconds": 872,
+      "gateDoneSeconds": 872,
+      "hostJob": "success",
+      "hostSeconds": 34
+    },
+    {
+      "sha": "9d0e82f144dd",
+      "createdAt": "2026-12-08T14:07:34Z",
+      "conclusion": "success",
+      "runSeconds": 963,
+      "gateDoneSeconds": 963,
+      "hostJob": "success",
+      "hostSeconds": 30
+    },
+    {
+      "sha": "b6e93033051c",
+      "createdAt": "2026-12-08T12:42:08Z",
+      "conclusion": "success",
+      "runSeconds": 917,
+      "gateDoneSeconds": 916,
+      "hostJob": "success",
+      "hostSeconds": 27
+    },
+    {
+      "sha": "79d62f6a7900",
+      "createdAt": "2026-12-08T10:04:00Z",
+      "conclusion": "success",
+      "runSeconds": 968,
+      "gateDoneSeconds": 967,
+      "hostJob": "success",
+      "hostSeconds": 35
+    },
+    {
+      "sha": "614546bad655",
+      "createdAt": "2026-12-08T09:21:11Z",
+      "conclusion": "success",
+      "runSeconds": 901,
+      "gateDoneSeconds": 900,
+      "hostJob": "success",
+      "hostSeconds": 29
+    },
+    {
+      "sha": "53c03a7708f7",
+      "createdAt": "2026-12-08T08:34:04Z",
+      "conclusion": "success",
+      "runSeconds": 923,
+      "gateDoneSeconds": 922,
+      "hostJob": "success",
+      "hostSeconds": 27
+    },
+    {
+      "sha": "e262304866c7",
+      "createdAt": "2026-12-07T17:49:27Z",
+      "conclusion": "success",
+      "runSeconds": 867,
+      "gateDoneSeconds": 866,
+      "hostJob": "success",
+      "hostSeconds": 32
+    },
+    {
+      "sha": "ac5408fd77f1",
+      "createdAt": "2026-12-07T13:50:36Z",
+      "conclusion": "success",
+      "runSeconds": 959,
+      "gateDoneSeconds": 958,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "37228cfaa64f",
+      "createdAt": "2026-12-07T11:55:04Z",
+      "conclusion": "success",
+      "runSeconds": 987,
+      "gateDoneSeconds": 987,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "b0e77d9bf979",
+      "createdAt": "2026-12-07T10:39:09Z",
+      "conclusion": "success",
+      "runSeconds": 923,
+      "gateDoneSeconds": 922,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "201bca1c482f",
+      "createdAt": "2026-12-07T10:01:37Z",
+      "conclusion": "success",
+      "runSeconds": 937,
+      "gateDoneSeconds": 936,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "eec76eacd107",
+      "createdAt": "2026-12-07T08:42:13Z",
+      "conclusion": "success",
+      "runSeconds": 925,
+      "gateDoneSeconds": 925,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "7c546784139e",
+      "createdAt": "2026-12-07T00:09:23Z",
+      "conclusion": "success",
+      "runSeconds": 839,
+      "gateDoneSeconds": 836,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "2ecfabea6039",
+      "createdAt": "2026-12-06T21:19:23Z",
+      "conclusion": "success",
+      "runSeconds": 801,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "44c48ee3c5e4",
+      "createdAt": "2026-12-06T20:50:29Z",
+      "conclusion": "success",
+      "runSeconds": 1129,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "6b3bb0ed5f87",
+      "createdAt": "2026-12-06T19:25:27Z",
+      "conclusion": "success",
+      "runSeconds": 852,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "d054f283ae09",
+      "createdAt": "2026-12-06T13:00:37Z",
+      "conclusion": "success",
+      "runSeconds": 791,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "54482e8e3659",
+      "createdAt": "2026-12-06T12:07:46Z",
+      "conclusion": "success",
+      "runSeconds": 820,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "9cc2dd993d1e",
+      "createdAt": "2026-12-06T10:31:09Z",
+      "conclusion": "success",
+      "runSeconds": 864,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "c47636c46ff5",
+      "createdAt": "2026-12-05T18:12:34Z",
+      "conclusion": "success",
+      "runSeconds": 796,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "d7e237526654",
+      "createdAt": "2026-12-05T10:35:18Z",
+      "conclusion": "success",
+      "runSeconds": 850,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "eb5ca52c7336",
+      "createdAt": "2026-12-05T09:26:56Z",
+      "conclusion": "success",
+      "runSeconds": 930,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "1ac20340c225",
+      "createdAt": "2026-12-05T08:43:06Z",
+      "conclusion": "success",
+      "runSeconds": 683,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "35eb221a8625",
+      "createdAt": "2026-12-04T20:41:15Z",
+      "conclusion": "success",
+      "runSeconds": 794,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "980aee9e8701",
+      "createdAt": "2026-12-04T19:31:38Z",
+      "conclusion": "success",
+      "runSeconds": 870,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "7059b6337f4b",
+      "createdAt": "2026-12-04T15:38:12Z",
+      "conclusion": "success",
+      "runSeconds": 915,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "9a0caa5321ab",
+      "createdAt": "2026-12-04T14:01:14Z",
+      "conclusion": "success",
+      "runSeconds": 799,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "d14bd2d592f8",
+      "createdAt": "2026-12-04T08:57:49Z",
+      "conclusion": "success",
+      "runSeconds": 782,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    },
+    {
+      "sha": "b6d5d60ceafd",
+      "createdAt": "2026-12-04T08:05:27Z",
+      "conclusion": "success",
+      "runSeconds": 796,
+      "gateDoneSeconds": null,
+      "hostJob": null,
+      "hostSeconds": null
+    }
+  ],
+  "source": "GitHub REST: completed ci.yml runs for pushes to main (30 newest), and their jobs; runSeconds = updated_at - run_started_at; gateDoneSeconds = CI gate completed_at - run_started_at (only runs whose gate has completed_at); hostSeconds = the Knowledge MCP host job when it ran"
+}

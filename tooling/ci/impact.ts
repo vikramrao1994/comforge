@@ -90,7 +90,11 @@ export interface Decision {
   };
   /** Eligibility only. Nothing in this repository deploys; Cloudflare's Git integration does. */
   readonly deployment: { readonly eligible: boolean; readonly reason: string };
-  /** The same for the knowledge host's Worker (apps/knowledge-mcp/README.md, "Deployment"). */
+  /**
+   * The same for the knowledge host's Worker. Every push to main is eligible: the deployment
+   * workflow (.github/workflows/knowledge-deploy.yml) activates each validated main commit, so the
+   * served revision can equal main. The reason says whether the snapshot's content can change.
+   */
   readonly knowledgeHostDeployment: { readonly eligible: boolean; readonly reason: string };
 }
 
@@ -418,7 +422,11 @@ export function decide(input: Input): Decision {
     ? { eligible: false, reason: "only a push to main can be a production deployment" }
     : knowledgeHost.run
       ? { eligible: true, reason: `main changed: ${knowledgeHost.reason}` }
-      : { eligible: false, reason: "main changed no knowledge host file and no corpus document" };
+      : {
+          eligible: true,
+          reason:
+            "main changed no knowledge host file and no corpus document: a new revision, same content",
+        };
 
   return {
     schema: SCHEMA,

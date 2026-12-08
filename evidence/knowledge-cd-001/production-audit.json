@@ -1,0 +1,140 @@
+{
+  "readAt": "2026-12-08T19:37:24.707Z",
+  "method": "wrangler 4.171.0, the owner's existing local login, read-only commands only",
+  "worker": "comforge-knowledge-mcp (env production)",
+  "activeVersion": {
+    "id": "a62cd046-4bfe-4e0d-b97e-f1144748b691",
+    "annotations": {
+      "workers/message": "knowledge snapshot of 2cb2742b2d80f5be5648442f24c55e3236679fb4",
+      "workers/tag": "2cb2742b2d80f5be5648442f24c55e3236679fb4",
+      "workers/triggered_by": "version_upload"
+    }
+  },
+  "activeBindings": [
+    {
+      "name": "ALLOWED_GITHUB_USER_IDS",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALLOWED_ORIGINS",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALLOWED_REDIRECT_URIS",
+      "type": "plain_text"
+    },
+    {
+      "name": "AUDIT_PEPPER",
+      "type": "secret_text"
+    },
+    {
+      "name": "ENVIRONMENT",
+      "type": "plain_text"
+    },
+    {
+      "name": "GITHUB_CLIENT_ID",
+      "type": "secret_text"
+    },
+    {
+      "name": "GITHUB_CLIENT_SECRET",
+      "type": "secret_text"
+    },
+    {
+      "name": "KNOWLEDGE_CONTROL",
+      "type": "kv_namespace"
+    },
+    {
+      "name": "LIMITER",
+      "type": "durable_object_namespace"
+    },
+    {
+      "name": "OAUTH_KV",
+      "type": "kv_namespace"
+    },
+    {
+      "name": "PUBLIC_ORIGIN",
+      "type": "plain_text"
+    },
+    {
+      "name": "SNAPSHOT",
+      "type": "durable_object_namespace"
+    }
+  ],
+  "secretNames": [
+    "AUDIT_PEPPER",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET"
+  ],
+  "versions": [
+    {
+      "id": "e56a943b-041c-4cc1-a198-85a894d1ebcb",
+      "createdOn": "2026-12-08T08:49:57.19194Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "knowledge snapshot of 53c03a7708f76f10f7bd58be346e5f32d81e8bbc",
+        "workers/tag": "53c03a7708f76f10f7bd58be346e5f32d81e8bbc",
+        "workers/triggered_by": "upload"
+      }
+    },
+    {
+      "id": "3b8e8db3-15ec-499f-9b5f-d54738bd970e",
+      "createdOn": "2026-12-08T08:50:20.995201Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "secret AUDIT_PEPPER at 53c03a7",
+        "workers/tag": "53c03a7708f76f10f7bd58be346e5f32d81e8bbc",
+        "workers/triggered_by": "create_version_api"
+      }
+    },
+    {
+      "id": "5d906291-f28d-41a7-a400-7ab7203411d8",
+      "createdOn": "2026-12-08T08:54:29.83353Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "secret GITHUB_CLIENT_ID at 53c03a7",
+        "workers/tag": "53c03a7708f76f10f7bd58be346e5f32d81e8bbc",
+        "workers/triggered_by": "create_version_api"
+      }
+    },
+    {
+      "id": "c8ef6e5b-94dd-4c68-8171-ff743034ba3d",
+      "createdOn": "2026-12-08T08:54:51.094319Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "secret GITHUB_CLIENT_SECRET at 53c03a7",
+        "workers/tag": "53c03a7708f76f10f7bd58be346e5f32d81e8bbc",
+        "workers/triggered_by": "create_version_api"
+      }
+    },
+    {
+      "id": "165701ed-ad62-4abd-a541-ec34260a81d9",
+      "createdOn": "2026-12-08T09:36:58.376006Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "knowledge snapshot of 614546bad6551281416a54c0c0889ee6a1ed9ec1",
+        "workers/tag": "614546bad6551281416a54c0c0889ee6a1ed9ec1",
+        "workers/triggered_by": "version_upload"
+      }
+    },
+    {
+      "id": "24f037e2-f2fb-4500-9ed7-47cdfc638d7a",
+      "createdOn": "2026-12-08T10:20:43.418615Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "knowledge snapshot of 79d62f6a7900e320cae0369c38e7fd0b28175f87",
+        "workers/tag": "79d62f6a7900e320cae0369c38e7fd0b28175f87",
+        "workers/triggered_by": "version_upload"
+      }
+    },
+    {
+      "id": "a62cd046-4bfe-4e0d-b97e-f1144748b691",
+      "createdOn": "2026-12-08T18:41:54.243809Z",
+      "source": "wrangler",
+      "annotations": {
+        "workers/message": "knowledge snapshot of 2cb2742b2d80f5be5648442f24c55e3236679fb4",
+        "workers/tag": "2cb2742b2d80f5be5648442f24c55e3236679fb4",
+        "workers/triggered_by": "version_upload"
+      }
+    }
+  ]
+}

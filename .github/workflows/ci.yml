@@ -4,7 +4,9 @@ name: CI
 # anything here: packages, repository checks and the developer website. It is required by the
 # protect-main ruleset (.github/rulesets/protect-main.json, verified by
 # `bun tooling/verifyRuleset.ts`). Local Husky hooks (.husky) run the fast subset earlier. No job
-# holds a credential, calls a model, deploys, publishes or writes anything outside its runner.
+# calls a model, publishes or writes to the repository. One job holds a credential and deploys:
+# `knowledge-deploy`, on a push to main only, after the gate, in the main-restricted
+# `knowledge-production` environment (docs/decisions/0010-knowledge-host-continuous-delivery.md).
 #
 # Impact routing (docs/contributing/ci.md): job `impact` classifies the change
 # (tooling/ci/impact.ts) and every other job does only the work the change can affect. The
@@ -426,3 +428,119 @@ jobs:
           CI_NEEDS: ${{ toJSON(needs) }}
           CI_DECISION: ${{ needs.impact.outputs.decision }}
         run: bun tooling/ci/gate.ts
+
+  # Knowledge host continuous delivery (docs/decisions/0010-knowledge-host-continuous-delivery.md,
+  # apps/knowledge-mcp/README.md): every push to main of this repository that passes the gate
+  # activates the snapshot of exactly that commit at https://mcp.comforge.dev. Off until the owner
+  # sets the repository variable KNOWLEDGE_DEPLOY to `enabled`. Neither job is evaluated by the
+  # gate, and both continue on error: a deployment never turns this run red, so the release
+  # workflow, which starts from this run's conclusion, does not depend on it. A failed deployment
+  # shows as this job's own failed check and in its deployment record.
+  #
+  # The build holds no credential. It runs in parallel with the other jobs, from exactly
+  # github.sha, with the host's frozen lockfile and the published knowledge package, and reports
+  # the bundle's checksum as an output the artifact cannot change.
+  knowledge-build:
+    name: Knowledge host deployment · build the snapshot (no credential)
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'vikramrao1994/comforge' && vars.KNOWLEDGE_DEPLOY == 'enabled' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      worker-sha256: ${{ steps.build.outputs.worker-sha256 }}
+    defaults:
+      run:
+        working-directory: apps/knowledge-mcp
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # nothing here pushes or fetches with the token
+          fetch-depth: 0 # the snapshot reads committed blobs and their history at this commit
+      - name: The checkout is exactly the pushed commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install (the host's own lockfile only)
+        run: bun install --frozen-lockfile
+      - name: Unit tests (snapshot builder, deploy gate, policy)
+        run: bun run test
+      - name: Build, verify and record the artifact
+        id: build
+        run: bun scripts/deploy.ts build --revision "$GITHUB_SHA" --out "$RUNNER_TEMP/knowledge-artifact"
+      - name: Upload the artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: knowledge-artifact
+          path: ${{ runner.temp }}/knowledge-artifact
+          retention-days: 30
+          if-no-files-found: error
+
+  # The only credential in this workflow: CLOUDFLARE_API_TOKEN, a per-Worker token in the
+  # `knowledge-production` environment, whose deployment branches are main only, so no pull
+  # request or merge-queue run, whatever its copy of this file says, can receive it. Only the
+  # activation step sees it. That step verifies this run's artifact against the build's checksum,
+  # re-reads the gate from GitHub, refuses anything but a forward move from the active version,
+  # activates, reads back, probes, and rolls back a probe failure (apps/knowledge-mcp/scripts/deploy.ts).
+  # Activations are serialized; one in progress is never cancelled.
+  knowledge-deploy:
+    name: Knowledge host deployment · activate (knowledge-production)
+    needs: [gate, knowledge-build]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'vikramrao1994/comforge' && vars.KNOWLEDGE_DEPLOY == 'enabled' && needs.gate.result == 'success' && needs.knowledge-build.result == 'success' && needs.knowledge-build.outputs.worker-sha256 != '' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: knowledge-production
+    concurrency:
+      group: knowledge-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read # the gate reads this run's jobs from the workflow-run API
+    defaults:
+      run:
+        working-directory: apps/knowledge-mcp
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # nothing here pushes or fetches with the token
+          fetch-depth: 0 # the gate checks ancestry against main and the active version
+      - name: The checkout is exactly the pushed commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install (the host's own lockfile only; no credential in this step)
+        run: bun install --frozen-lockfile
+      - name: Download this run's artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: knowledge-artifact
+          path: ${{ runner.temp }}/knowledge-artifact
+      - name: Verify, gate, activate, read back, probe
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          WORKER_SHA256: ${{ needs.knowledge-build.outputs.worker-sha256 }}
+        run: bun scripts/deploy.ts activate --revision "$GITHUB_SHA" --ci-run "$GITHUB_RUN_ID" --artifact "$RUNNER_TEMP/knowledge-artifact" --worker-sha256 "$WORKER_SHA256" --record "$RUNNER_TEMP/deployment.json"
+      - name: Deployment record
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/deployment.json" ]; then
+            { echo '```json'; cat "$RUNNER_TEMP/deployment.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the deployment record
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: knowledge-deployment-record
+          path: ${{ runner.temp }}/deployment.json
+          retention-days: 90
+          if-no-files-found: ignore
