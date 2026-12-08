@@ -73,7 +73,7 @@ the published ones. `tooling/docs/examples.ts` refuses an import that is not a p
   copy. Prerequisites, errors, side effects and cleanup stay where the recipe checker requires
   them.
 - **Interfaces stated, tabs only where equivalent.** The guide has an interface table, and the
-  recipes index has an Interface column. `<!-- code-group: TypeScript | CLI -->` becomes Nuxt UI
+  recipes index has an Interface column. A `code-group: TypeScript | CLI` marker comment becomes Nuxt UI
   tabs on the site (arrow keys move between tabs, every panel stays in the page) and stays
   readable on GitHub. The reader's choice is remembered across pages (`sync="interface"`), and the
   order is fixed: TypeScript, CLI, MCP. The secure-agent-changes guide is the one place two
@@ -117,7 +117,7 @@ and Bun runs with byte-identical output.
 
 ## 4. Single source of truth
 
-- `<!-- snippet: examples/typescript/<name>/<file>#<region> -->` above a fenced block. `bun run
+- A `snippet: examples/typescript/<name>/<file>#<region>` marker comment above a fenced block. `bun run
   docs:snippets` writes the region in, and `validate snippets` fails on drift, a missing region or
   a source outside `examples/`.
 - `validate examples` (offline) checks the following. The run then checks the same against the
