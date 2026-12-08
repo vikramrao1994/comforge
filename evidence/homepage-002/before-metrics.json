@@ -1,0 +1,78 @@
+{
+  "label": "before",
+  "layout": [
+    {
+      "theme": "light",
+      "width": 1440,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "horizontalOverflowPx": 4
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "horizontalOverflowPx": 4
+    }
+  ],
+  "runs": [
+    {
+      "lcpMs": 80,
+      "cls": 0,
+      "domNodes": 531,
+      "runningAnimations": 0,
+      "infiniteAnimations": 0
+    },
+    {
+      "lcpMs": 80,
+      "cls": 0,
+      "domNodes": 531,
+      "runningAnimations": 0,
+      "infiniteAnimations": 0
+    },
+    {
+      "lcpMs": 80,
+      "cls": 0,
+      "domNodes": 531,
+      "runningAnimations": 0,
+      "infiniteAnimations": 0
+    }
+  ]
+}

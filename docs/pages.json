@@ -305,6 +305,7 @@
     { "source": "docs/reports/docs-dx-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/knowledge-freshness-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/knowledge-cd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/homepage-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]

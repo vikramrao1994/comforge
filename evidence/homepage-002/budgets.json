@@ -1,0 +1,28 @@
+{
+  "command": "bun run check:output (apps/website)",
+  "budgets": {
+    "homepageDocumentGzipBytes": 14400
+  },
+  "before": {
+    "commit": "192d079925b65141c2d467a5629400a7df1ade26",
+    "pages": 139,
+    "internalLinks": 22573,
+    "frozenAnchors": 702,
+    "jsGzipBytes": 552191,
+    "largestChunkGzipBytes": 183417,
+    "homepageDocumentGzipBytes": 14237
+  },
+  "firstAttempt": {
+    "homepageDocumentGzipBytes": 16564,
+    "note": "over budget with the workflow server-rendered below the fold; not shipped"
+  },
+  "after": {
+    "pages": 140,
+    "internalLinks": 22885,
+    "frozenAnchors": 702,
+    "jsGzipBytes": 559077,
+    "largestChunkGzipBytes": 183480,
+    "homepageDocumentGzipBytes": 13036,
+    "note": "140 pages: this report is a new page"
+  }
+}
