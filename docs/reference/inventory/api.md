@@ -382,6 +382,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `EvidenceManifestEntry` | schema | — |
 | `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
 | `GRAPH_SCHEMA` | constant | — |
+| `GoAnalyzerSchema` | schema | — |
 | `GraphAnalyzerSchema` | schema | — |
 | `GraphAnnotationSchema` | schema | A language-specific fact a language rule consumes (e.g. |
 | `GraphDiagnosticSchema` | schema | — |
@@ -397,6 +398,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `LIMITS` | constant | — |
 | `MAX_EVIDENCE_BYTES` | constant | Largest original an entry may name; larger evidence belongs in a separate, reviewed store. |
 | `MAX_TEXT_BYTES` | constant | Largest file a rule reads as text; larger files are treated as unreadable. |
+| `METADATA_LANGUAGES` | constant | File languages that are package metadata (Cargo manifests, go.mod, go.work, modules.txt), not source modules: they carry `package-dependency` edges but are n… |
 | `MODES` | constant | — |
 | `PolicyError` | class | — |
 | `REPORT_SCHEMA` | constant | — |
@@ -424,6 +426,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `defaultGitRunner` | function | — |
 | `defaultObjectReader` | function | — |
 | `defaultProcessRunner` | function | — |
+| `dependencyKey` | function | One dependency as written in source. |
 | `detectSecrets` | function | — |
 | `digestCatFileBatch` | function | Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`) without copying contents. |
 | `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
@@ -477,7 +480,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `GraphLiteralSchema` | schema | A string literal found in source; consumed by literal-ownership policies. |
 | `GraphSchema` | schema | — |
 | `LIMITS` | constant | — |
+| `METADATA_LANGUAGES` | constant | File languages that are package metadata (Cargo manifests, go.mod, go.work, modules.txt), not source modules: they carry `package-dependency` edges but are n… |
 | `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
+| `dependencyKey` | function | One dependency as written in source. |
 | `emptyGraph` | function | — |
 | `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
 | `mergeGraphs` | function | Merges per-analyzer graphs into one, in deterministic order. |
@@ -495,6 +500,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `DEFAULT_POLICY_PATHS` | constant | — |
 | `DomainSchema` | schema | — |
 | `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
+| `GoAnalyzerSchema` | schema | — |
 | `GraphImportSchema` | schema | Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the working tree. |
 | `HYGIENE_POLICY_SCHEMA` | constant | — |
 | `HygienePolicySchema` | schema | — |

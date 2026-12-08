@@ -125,7 +125,8 @@ Offline, deterministic, read-only checks of a repository against declarative pol
 installed but failing to load (a missing dependency, an initialization error) or lacking an
 export this CLI needs, they exit 3 (`io`, reason `validation-load-failed` or
 `validation-incompatible`) with the cause. Every other command is unaffected. The TypeScript analyzer needs `ts-morph`, the Rust analyzer
-`web-tree-sitter`, `tree-sitter-rust` and `cargo` on `PATH`; a configured analyzer that is missing
+`web-tree-sitter`, `tree-sitter-rust` and `cargo` on `PATH`, the Go analyzer (not in 0.4.0)
+`web-tree-sitter` and `tree-sitter-go`, and no Go toolchain; a configured analyzer that is missing
 makes the result `incomplete` (exit 4), never a pass. See
 [repository policy](../concepts/repository-policy.md).
 

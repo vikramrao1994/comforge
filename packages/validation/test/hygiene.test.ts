@@ -380,3 +380,37 @@ describe("history-based rules", () => {
     }
   });
 });
+
+describe("import-restriction specifier patterns", () => {
+  test("an anchored specifier pattern fires (the text prefilter is skipped for it)", async () => {
+    const policy = {
+      schema: "comforge-hygiene-policy/v1",
+      analyzers: { typescript: { extensions: [".ts"] } },
+      rules: [
+        {
+          id: "no-lodash",
+          type: "import-restriction",
+          severity: "error",
+          from: ["src/**"],
+          specifier: { regex: "^lodash$" },
+        },
+      ],
+    };
+    const anchored = fixture({
+      "src/a.ts": 'import _ from "lodash";\nexport const a = _;\n',
+      "src/b.ts": 'import fp from "lodash/fp";\nexport const b = fp;\n',
+    });
+    try {
+      const r = await runHygiene({
+        repo: anchored.repo({ git: false }),
+        loaded: parseHygienePolicy(JSON.stringify(policy), "comforge.hygiene.json"),
+        mode: "validate",
+      });
+      expect(r.findings.map((f) => `${f.rule} ${f.path}:${f.line}`)).toEqual([
+        "no-lodash src/a.ts:1",
+      ]);
+    } finally {
+      anchored.cleanup();
+    }
+  });
+});

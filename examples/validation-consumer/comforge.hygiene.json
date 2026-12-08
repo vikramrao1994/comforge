@@ -1,16 +1,16 @@
 {
   "schema": "comforge-hygiene-policy/v1",
   "files": { "ignoreDirectories": ["node_modules", ".git", "target", "pkg"] },
-  "relevantPaths": ["README.md", "web/", "crates/"],
+  "relevantPaths": ["README.md", "web/", "crates/", "services/"],
   "rules": [
     {
       "id": "readme-references",
       "type": "reference-integrity",
       "severity": "error",
       "sources": ["README.md"],
-      "references": { "prefixes": ["web", "crates"], "extensions": ["ts", "rs", "toml"] }
+      "references": { "prefixes": ["web", "crates", "services"], "extensions": ["ts", "rs", "toml", "go", "mod"] }
     },
     { "id": "large-files", "type": "large-file", "severity": "warning", "maxBytes": 1000000 },
-    { "id": "duplicate-sources", "type": "duplicate-content", "severity": "warning", "files": ["web/**", "crates/**"] }
+    { "id": "duplicate-sources", "type": "duplicate-content", "severity": "warning", "files": ["web/**", "crates/**", "services/**"] }
   ]
 }

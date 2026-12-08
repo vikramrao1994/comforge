@@ -245,7 +245,9 @@ coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
 - **Missing facts never pass.** An analyzer that can't load, a parse failure or (if your policy
   says so) an unresolved import makes the run `incomplete`, exit 4.
 - The engines read; they never delete, move or fix a file.
-- Analysis is built in for TypeScript/JavaScript and, bounded, for Rust. For another language,
+- Analysis is built in for TypeScript/JavaScript and, bounded, for Rust. Go analysis is in the
+  repository and not yet published (not in 0.4.0); see the
+  [Go clean-architecture example](../../examples/go-clean-architecture). For another language,
   hand in a dependency graph you produce; it stays diagnostic unless your policy trusts its
   producer. There is no universal language analysis.
 
@@ -255,6 +257,10 @@ coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
 |---|---|---|
 | exit 1, `ERROR <rule> <path>:<line>` | a violation of an `error` rule | apply the printed `fix`; change the policy only in its own reviewed change |
 | exit 4, `analyzer typescript is unavailable` | `ts-morph` is not installed | `npm install --save-dev --save-exact ts-morph` |
+| exit 4, `analyzer go is unavailable` | `web-tree-sitter` or `tree-sitter-go` is not installed (Go is unreleased: not in 0.4.0) | `npm install --save-dev --save-exact web-tree-sitter tree-sitter-go` |
+| `coverage/unsupported-syntax`: "not built: no declared build profile …" (Go) | the file is excluded by `//go:build`, its `_GOOS` name or cgo under every declared profile | add the profile that builds it to `analyzers.go.profiles`, or acknowledge it in `coverage.acknowledged` with a reason |
+| `coverage/unresolved-imports`: "no required module provides it" or "belongs to the nested module" (Go) | the import's module is not in `go.mod` `require`, not in `go.work` `use`, or is a nested module the importer does not require | add the `require` (and a local `replace`, or the module to `go.work`), as the go command needs too |
+| `coverage/unsupported-syntax`: "replaced by a directory outside the repository" (Go) | a `replace` points outside the repository, which is never read | move the module into the repository, or acknowledge the gap with a reason |
 | exit 4, `incomplete`, any other reason | a parse failure, or unresolved imports your policy marks `incomplete` | fix the file or the import; see [repository policy](../concepts/repository-policy.md#a-clean-result-means-complete-facts) |
 | exit 2, `config-missing`: "no architecture policy at comforge.architecture.json" | no policy at the repository root | save `comforge.architecture.json`, or pass `--policy PATH` |
 | `skipped`: "no staged change touches an architecture-relevant path" | `check` sees only staged files | `git add` the change, or run `validate` |
@@ -267,5 +273,6 @@ Every other code: [errors](../reference/errors.md).
 - How the policies, analyzers and supplied graphs fit together:
   [repository policy](../concepts/repository-policy.md).
 - Every `architecture` and `hygiene` command and flag: [CLI reference](../reference/cli.md#repository-policy).
-- The [recorded demo](../demos/architecture-check.md), and
-  [a TypeScript and Rust example](../../examples/validation-consumer).
+- The [recorded demo](../demos/architecture-check.md),
+  [a TypeScript, Rust and Go example](../../examples/validation-consumer) and the
+  [Go clean-architecture example](../../examples/go-clean-architecture).

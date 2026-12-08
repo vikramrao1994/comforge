@@ -7,10 +7,10 @@
 import type { z } from "zod";
 import type { DependencyGraph } from "./graph.ts";
 import { GRAPH_SCHEMA } from "./graph.ts";
-import type { RustAnalyzerSchema, TypeScriptAnalyzerSchema } from "./policy.ts";
+import type { GoAnalyzerSchema, RustAnalyzerSchema, TypeScriptAnalyzerSchema } from "./policy.ts";
 import type { Repository } from "./repository.ts";
 
-export type AnalyzerId = "typescript" | "rust";
+export type AnalyzerId = "typescript" | "rust" | "go";
 
 export interface AnalyzerRequest {
   readonly repo: Repository;
@@ -32,6 +32,7 @@ export interface Analyzer {
 export type AnalyzerOptions = {
   typescript: z.infer<typeof TypeScriptAnalyzerSchema>;
   rust: z.infer<typeof RustAnalyzerSchema>;
+  go: z.infer<typeof GoAnalyzerSchema>;
 };
 
 /** Thrown by an analyzer factory when its optional parser is not installed. */
@@ -66,6 +67,10 @@ export async function loadAnalyzer<K extends AnalyzerId>(
   if (id === "typescript") {
     const { createTypeScriptAnalyzer } = await import("./typescript.ts");
     return createTypeScriptAnalyzer(options as AnalyzerOptions["typescript"]);
+  }
+  if (id === "go") {
+    const { createGoAnalyzer } = await import("./go.ts");
+    return createGoAnalyzer(options as AnalyzerOptions["go"]);
   }
   const { createRustAnalyzer } = await import("./rust.ts");
   return createRustAnalyzer(options as AnalyzerOptions["rust"]);

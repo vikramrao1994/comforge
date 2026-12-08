@@ -1,6 +1,6 @@
 # @comforge/validation
 
-> Repository hygiene, architecture and agent-security policy engines of Comforge, the open-source engineering harness for coding agents. Declarative, schema-validated policies evaluated deterministically over repository facts and a language-independent dependency graph, with optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers. This file is guidance for coding agents; it is not a permission or authorization mechanism.
+> Repository hygiene, architecture and agent-security policy engines of Comforge, the open-source engineering harness for coding agents. Declarative, schema-validated policies evaluated deterministically over repository facts and a language-independent dependency graph, with optional TypeScript (ts-morph), Rust (tree-sitter + cargo metadata) and Go (tree-sitter + go.mod/go.work, no Go toolchain; not in 0.4.0) analyzers. This file is guidance for coding agents; it is not a permission or authorization mechanism.
 
 Rules for an agent using or integrating this library:
 
@@ -12,7 +12,7 @@ Rules for an agent using or integrating this library:
 - A `reference-integrity` `archive` manifest lets a document cite a removed file only after its exact bytes are verified in Git at a commit reachable from the archive's `anchor`. Use a durable anchor (`{ "remote": "origin", "branch": "main" }`) before removing evidence: `"head"` accepts feature-branch commits that a squash merge loses. Never add a manifest entry you have not verified, and treat `incomplete` (shallow clone, missing anchor, spent budget) as unverified, not as a pass.
 - `hygiene plan` and `architecture plan` are evidence for a human decision. Never delete, archive or move a file because plan classified it; cleanup is an owner decision.
 - A supplied graph (`--graph`) is untrusted input: it is verified against the working tree and stays diagnostic (at best `incomplete`) unless the policy trusts its producer. Never hand-edit a graph or add a trusted producer to change a verdict.
-- Analysis covers TypeScript/JavaScript and bounded Rust only; do not claim results for other languages without a supplied, trusted graph.
+- Analysis covers TypeScript/JavaScript, bounded Rust and Go only; do not claim results for other languages without a supplied, trusted graph. Go results hold for the declared build profiles only; a policy is not a compiler or type checker.
 - `comforge security check` judges a change by the trusted base's `comforge.security.json`. Fix the finding; never edit the policy or the baseline in the same change (the base's copies apply, and the edit is itself a blocking finding). Exit 4 is incomplete, not a pass: install the required scanner or reduce the change. `heuristic` findings are signals to read, not proof; `changed` findings say a protected file changed, not that the change is harmful. Never print, copy or move a credential a finding points at: remove it from the change and tell the owner to rotate it.
 - The package reads only and calls no model, provider or network service. Do not add one. (Optional scanners run offline unless the trusted policy sets osv-scanner's `network`.)
 - Tested runtimes: Node 22, 24 and 26 and Bun 1.4, on macOS and Linux. The Rust analyzer needs `cargo` on PATH.

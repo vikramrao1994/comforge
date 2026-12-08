@@ -1,0 +1,1863 @@
+{
+  "summary": {
+    "toolchain": "go1.27.5",
+    "profiles": [
+      "linux/amd64",
+      "windows/amd64+cgo[integration]",
+      "darwin/arm64"
+    ],
+    "fixtures": [
+      "cobra@v1.10.2"
+    ],
+    "comparisons": 202,
+    "agreements": 202,
+    "disagreements": 0,
+    "rowsDigest": "8f0936ee08b1c70b9d08b62c9775affff7dd03974e20f00e4ed517398b6b3d61"
+  },
+  "byCheck": {
+    "go list ./... lists packages": {
+      "agree": 3,
+      "disagree": 0
+    },
+    "built files": {
+      "agree": 6,
+      "disagree": 0
+    },
+    "package imports": {
+      "agree": 6,
+      "disagree": 0
+    },
+    "resolve": {
+      "agree": 175,
+      "disagree": 0
+    },
+    "test imports": {
+      "agree": 6,
+      "disagree": 0
+    },
+    "xtest imports": {
+      "agree": 6,
+      "disagree": 0
+    }
+  },
+  "rows": [
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "built files",
+      "oracle": "active_help.go active_help_test.go args.go args_test.go bash_completions.go bash_completionsV2.go bash_completionsV2_test.go bash_completions_test.go cobra.go cobra_test.go command.go command_notwin.go command_test.go completions.go completions_test.go fish_completions.go fish_completions_test.go flag_groups.go flag_groups_test.go powershell_completions.go powershell_completions_test.go shell_completions.go zsh_completions.go zsh_completions_test.go",
+      "analyzer": "active_help.go active_help_test.go args.go args_test.go bash_completions.go bash_completionsV2.go bash_completionsV2_test.go bash_completions_test.go cobra.go cobra_test.go command.go command_notwin.go command_test.go completions.go completions_test.go fish_completions.go fish_completions_test.go flag_groups.go flag_groups_test.go powershell_completions.go powershell_completions_test.go shell_completions.go zsh_completions.go zsh_completions_test.go",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "package imports",
+      "oracle": "bytes context errors fmt github.com/spf13/pflag io os path/filepath reflect regexp sort strconv strings sync text/template time unicode",
+      "analyzer": "bytes context errors fmt github.com/spf13/pflag io os path/filepath reflect regexp sort strconv strings sync text/template time unicode",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve reflect",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve regexp",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve sort",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve strconv",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve sync",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve text/template",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve time",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve unicode",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "test imports",
+      "oracle": "bytes context errors fmt github.com/spf13/pflag io os os/exec path/filepath reflect regexp runtime strings sync testing text/template",
+      "analyzer": "bytes context errors fmt github.com/spf13/pflag io os os/exec path/filepath reflect regexp runtime strings sync testing text/template",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve os/exec",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve reflect",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve regexp",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve runtime",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve sync",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "resolve text/template",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "built files",
+      "oracle": "cmd_test.go man_docs.go man_docs_test.go man_examples_test.go md_docs.go md_docs_test.go rest_docs.go rest_docs_test.go util.go yaml_docs.go yaml_docs_test.go",
+      "analyzer": "cmd_test.go man_docs.go man_docs_test.go man_examples_test.go md_docs.go md_docs_test.go rest_docs.go rest_docs_test.go util.go yaml_docs.go yaml_docs_test.go",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "package imports",
+      "oracle": "bytes fmt github.com/cpuguy83/go-md2man/v2/md2man github.com/spf13/cobra github.com/spf13/pflag go.yaml.in/yaml/v3 io os path/filepath sort strconv strings time",
+      "analyzer": "bytes fmt github.com/cpuguy83/go-md2man/v2/md2man github.com/spf13/cobra github.com/spf13/pflag go.yaml.in/yaml/v3 io os path/filepath sort strconv strings time",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve github.com/cpuguy83/go-md2man/v2/md2man",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve go.yaml.in/yaml/v3",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve sort",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve strconv",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve time",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "test imports",
+      "oracle": "bufio bytes fmt github.com/spf13/cobra os path/filepath strings testing",
+      "analyzer": "bufio bytes fmt github.com/spf13/cobra os path/filepath strings testing",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve bufio",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "xtest imports",
+      "oracle": "bytes fmt github.com/spf13/cobra github.com/spf13/cobra/doc",
+      "analyzer": "bytes fmt github.com/spf13/cobra github.com/spf13/cobra/doc",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "linux/amd64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra/doc",
+      "oracle": "resolved:doc",
+      "analyzer": "resolved:doc",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "built files",
+      "oracle": "active_help.go active_help_test.go args.go args_test.go bash_completions.go bash_completionsV2.go bash_completionsV2_test.go bash_completions_test.go cobra.go cobra_test.go command.go command_test.go command_win.go completions.go completions_test.go fish_completions.go fish_completions_test.go flag_groups.go flag_groups_test.go powershell_completions.go powershell_completions_test.go shell_completions.go zsh_completions.go zsh_completions_test.go",
+      "analyzer": "active_help.go active_help_test.go args.go args_test.go bash_completions.go bash_completionsV2.go bash_completionsV2_test.go bash_completions_test.go cobra.go cobra_test.go command.go command_test.go command_win.go completions.go completions_test.go fish_completions.go fish_completions_test.go flag_groups.go flag_groups_test.go powershell_completions.go powershell_completions_test.go shell_completions.go zsh_completions.go zsh_completions_test.go",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "package imports",
+      "oracle": "bytes context errors fmt github.com/inconshreveable/mousetrap github.com/spf13/pflag io os path/filepath reflect regexp sort strconv strings sync text/template time unicode",
+      "analyzer": "bytes context errors fmt github.com/inconshreveable/mousetrap github.com/spf13/pflag io os path/filepath reflect regexp sort strconv strings sync text/template time unicode",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve github.com/inconshreveable/mousetrap",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve reflect",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve regexp",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve sort",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve strconv",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve sync",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve text/template",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve time",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve unicode",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "test imports",
+      "oracle": "bytes context errors fmt github.com/spf13/pflag io os os/exec path/filepath reflect regexp runtime strings sync testing text/template",
+      "analyzer": "bytes context errors fmt github.com/spf13/pflag io os os/exec path/filepath reflect regexp runtime strings sync testing text/template",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve os/exec",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve reflect",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve regexp",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve runtime",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve sync",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "resolve text/template",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "built files",
+      "oracle": "cmd_test.go man_docs.go man_docs_test.go man_examples_test.go md_docs.go md_docs_test.go rest_docs.go rest_docs_test.go util.go yaml_docs.go yaml_docs_test.go",
+      "analyzer": "cmd_test.go man_docs.go man_docs_test.go man_examples_test.go md_docs.go md_docs_test.go rest_docs.go rest_docs_test.go util.go yaml_docs.go yaml_docs_test.go",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "package imports",
+      "oracle": "bytes fmt github.com/cpuguy83/go-md2man/v2/md2man github.com/spf13/cobra github.com/spf13/pflag go.yaml.in/yaml/v3 io os path/filepath sort strconv strings time",
+      "analyzer": "bytes fmt github.com/cpuguy83/go-md2man/v2/md2man github.com/spf13/cobra github.com/spf13/pflag go.yaml.in/yaml/v3 io os path/filepath sort strconv strings time",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve github.com/cpuguy83/go-md2man/v2/md2man",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve go.yaml.in/yaml/v3",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve sort",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve strconv",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve time",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "test imports",
+      "oracle": "bufio bytes fmt github.com/spf13/cobra os path/filepath strings testing",
+      "analyzer": "bufio bytes fmt github.com/spf13/cobra os path/filepath strings testing",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve bufio",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "xtest imports",
+      "oracle": "bytes fmt github.com/spf13/cobra github.com/spf13/cobra/doc",
+      "analyzer": "bytes fmt github.com/spf13/cobra github.com/spf13/cobra/doc",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra/doc",
+      "oracle": "resolved:doc",
+      "analyzer": "resolved:doc",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "built files",
+      "oracle": "active_help.go active_help_test.go args.go args_test.go bash_completions.go bash_completionsV2.go bash_completionsV2_test.go bash_completions_test.go cobra.go cobra_test.go command.go command_notwin.go command_test.go completions.go completions_test.go fish_completions.go fish_completions_test.go flag_groups.go flag_groups_test.go powershell_completions.go powershell_completions_test.go shell_completions.go zsh_completions.go zsh_completions_test.go",
+      "analyzer": "active_help.go active_help_test.go args.go args_test.go bash_completions.go bash_completionsV2.go bash_completionsV2_test.go bash_completions_test.go cobra.go cobra_test.go command.go command_notwin.go command_test.go completions.go completions_test.go fish_completions.go fish_completions_test.go flag_groups.go flag_groups_test.go powershell_completions.go powershell_completions_test.go shell_completions.go zsh_completions.go zsh_completions_test.go",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "package imports",
+      "oracle": "bytes context errors fmt github.com/spf13/pflag io os path/filepath reflect regexp sort strconv strings sync text/template time unicode",
+      "analyzer": "bytes context errors fmt github.com/spf13/pflag io os path/filepath reflect regexp sort strconv strings sync text/template time unicode",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve reflect",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve regexp",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve sort",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve strconv",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve sync",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve text/template",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve time",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve unicode",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "test imports",
+      "oracle": "bytes context errors fmt github.com/spf13/pflag io os os/exec path/filepath reflect regexp runtime strings sync testing text/template",
+      "analyzer": "bytes context errors fmt github.com/spf13/pflag io os os/exec path/filepath reflect regexp runtime strings sync testing text/template",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve os/exec",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve reflect",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve regexp",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve runtime",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve sync",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "resolve text/template",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "built files",
+      "oracle": "cmd_test.go man_docs.go man_docs_test.go man_examples_test.go md_docs.go md_docs_test.go rest_docs.go rest_docs_test.go util.go yaml_docs.go yaml_docs_test.go",
+      "analyzer": "cmd_test.go man_docs.go man_docs_test.go man_examples_test.go md_docs.go md_docs_test.go rest_docs.go rest_docs_test.go util.go yaml_docs.go yaml_docs_test.go",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "package imports",
+      "oracle": "bytes fmt github.com/cpuguy83/go-md2man/v2/md2man github.com/spf13/cobra github.com/spf13/pflag go.yaml.in/yaml/v3 io os path/filepath sort strconv strings time",
+      "analyzer": "bytes fmt github.com/cpuguy83/go-md2man/v2/md2man github.com/spf13/cobra github.com/spf13/pflag go.yaml.in/yaml/v3 io os path/filepath sort strconv strings time",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve github.com/cpuguy83/go-md2man/v2/md2man",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/pflag",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve go.yaml.in/yaml/v3",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve io",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve sort",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve strconv",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve time",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "test imports",
+      "oracle": "bufio bytes fmt github.com/spf13/cobra os path/filepath strings testing",
+      "analyzer": "bufio bytes fmt github.com/spf13/cobra os path/filepath strings testing",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve bufio",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve os",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve path/filepath",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "xtest imports",
+      "oracle": "bytes fmt github.com/spf13/cobra github.com/spf13/cobra/doc",
+      "analyzer": "bytes fmt github.com/spf13/cobra github.com/spf13/cobra/doc",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve bytes",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra",
+      "oracle": "resolved:.",
+      "analyzer": "resolved:.",
+      "agree": true
+    },
+    {
+      "fixture": "cobra@v1.10.2",
+      "profile": "darwin/arm64",
+      "dir": "doc",
+      "check": "resolve github.com/spf13/cobra/doc",
+      "oracle": "resolved:doc",
+      "analyzer": "resolved:doc",
+      "agree": true
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "subject": "cobra@v1.10.2",
+  "analyzer": "go",
+  "environment": {
+    "os": "darwin 25.5.0 arm64",
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "memoryGiB": 16,
+    "runtime": "bun 1.4.1"
+  },
+  "input": {
+    "files": 36
+  },
+  "graph": {
+    "files": 37,
+    "edges": 327,
+    "diagnostics": 1,
+    "jsonBytes": 53859
+  },
+  "coldMs": {
+    "runs": 5,
+    "median": 88.6,
+    "p90": 90.8,
+    "max": 90.8
+  },
+  "coldPeakRssMiB": 129,
+  "warmMs": {
+    "runs": 10,
+    "median": 58.3,
+    "p90": 60.3,
+    "max": 60.5
+  },
+  "check": {
+    "domains": 1,
+    "skipped": {
+      "outcome": "skipped",
+      "runs": 5,
+      "median": 0,
+      "p90": 0.4,
+      "max": 0.4
+    },
+    "oneGoFile": {
+      "staged": "doc/cmd_test.go",
+      "outcome": "pass",
+      "runs": 5,
+      "median": 58.5,
+      "p90": 60.4,
+      "max": 60.4
+    }
+  }
+}

@@ -1,0 +1,34 @@
+# Candidate CLI (packages/cli 0.18.2 source, @comforge/validation 0.4.0 source + Go analyzer), on a fresh Git copy of examples/go-clean-architecture
+$ comforge architecture validate
+comforge architecture: pass — 0 error(s), 0 warning(s), 5 rule(s)
+coverage go: complete, 7/7 parsed, 0 unresolved, 0 unsupported
+exit=0
+$ # add internal/domain/audit.go (imports database/sql and internal/infrastructure)
+$ comforge architecture validate
+comforge architecture: fail — 3 error(s), 0 warning(s), 5 rule(s)
+ERROR cycles internal/domain/audit.go
+  file-level dependency cycle: internal/domain/audit.go -> internal/infrastructure/store.go -> internal/domain/audit.go
+ERROR layer-dependencies internal/domain/audit.go:6
+  imports "internal/infrastructure/store.go" (runtime import) — domain -> infrastructure is not in domain's mayImport. The model; imports no other layer.
+  fix: Depend inward: define a port in internal/domain and implement it in internal/infrastructure; cmd/api wires the two.
+ERROR sql-only-in-infrastructure internal/domain/audit.go:4
+  depends on "database/sql", which this policy forbids for cmd/**/*.go, internal/transport/**/*.go, internal/application/**/*.go, internal/domain/**/*.go
+  fix: Only internal/infrastructure talks to the database.
+coverage go: complete, 8/8 parsed, 0 unresolved, 0 unsupported
+exit=1
+$ git add internal/domain/audit.go && comforge architecture check
+comforge architecture: fail — 3 error(s), 0 warning(s), 5 rule(s)
+ERROR cycles internal/domain/audit.go
+  file-level dependency cycle: internal/domain/audit.go -> internal/infrastructure/store.go -> internal/domain/audit.go
+ERROR layer-dependencies internal/domain/audit.go:6
+  imports "internal/infrastructure/store.go" (runtime import) — domain -> infrastructure is not in domain's mayImport. The model; imports no other layer.
+  fix: Depend inward: define a port in internal/domain and implement it in internal/infrastructure; cmd/api wires the two.
+ERROR sql-only-in-infrastructure internal/domain/audit.go:4
+  depends on "database/sql", which this policy forbids for cmd/**/*.go, internal/transport/**/*.go, internal/application/**/*.go, internal/domain/**/*.go
+  fix: Only internal/infrastructure talks to the database.
+coverage go: complete, 8/8 parsed, 0 unresolved, 0 unsupported
+exit=1
+$ git reset internal/domain/audit.go && rm internal/domain/audit.go && comforge architecture validate
+comforge architecture: pass — 0 error(s), 0 warning(s), 5 rule(s)
+coverage go: complete, 7/7 parsed, 0 unresolved, 0 unsupported
+exit=0
