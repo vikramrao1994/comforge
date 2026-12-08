@@ -1,5 +1,5 @@
 /**
- * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|examples|snippets|pages|benchmarks|capabilities|links|excerpts|brand|demos|knowledge|enforcement|architecture ...]`
+ * `bun run validate [routing|skills|docs|boundaries|harness|disclosure|reference|invented|versions|recipes|examples|snippets|pages|benchmarks|capabilities|links|excerpts|brand|demos|knowledge|enforcement|architecture|hygiene ...]`
  * — the repository validators (all of them without arguments). Exit 0 only when every selected
  * check is clean.
  */
@@ -21,7 +21,7 @@ import { checkExamples } from "./docs/examples";
 import { checkLinks } from "./docs/links";
 import { checkPages } from "./docs/pages";
 import { checkSnippets } from "./docs/snippets";
-import { checkArchitecture, checkEnforcement } from "./enforcement";
+import { checkArchitecture, checkEnforcement, checkHygiene } from "./enforcement";
 import { checkKnowledge } from "./knowledge";
 
 export const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
@@ -58,6 +58,8 @@ export const CHECKS: Record<string, () => string[] | Promise<string[]>> = {
   enforcement: () => checkEnforcement(Object.keys(CHECKS)),
   // Package boundaries, judged by the published `comforge architecture validate`.
   architecture: () => checkArchitecture(),
+  // Governance entry points, immutable records, harness pin drift, file size: published hygiene.
+  hygiene: () => checkHygiene(),
 };
 async function main() {
   const selected = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CHECKS);

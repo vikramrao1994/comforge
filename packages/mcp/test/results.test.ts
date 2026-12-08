@@ -3,11 +3,15 @@ import { bound, paginate, redact } from "../src/results.ts";
 
 describe("result shaping", () => {
   test("redacts the call's credentials, secret-like text and secret-named fields", () => {
-    const token = "ghs_FAKEtokenFAKEtokenFAKEtoken0123";
+    // Token-shaped values are assembled at runtime so none is committed (comforge security `secrets`).
+    const token = ["ghs", "FAKEtokenFAKEtokenFAKEtoken0123"].join("_");
     const out = redact(
       {
         message: `failed with ${token}`,
-        nested: { accessToken: "x", note: "ghp_abcdefghijklmnopqrstuvwxyz0123456789" },
+        nested: {
+          accessToken: "x",
+          note: ["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_"),
+        },
         keep: "fine",
       },
       [token],

@@ -4,3 +4,9 @@ set -e
 # Warnings fail too, so they cannot accumulate; `bun run lint:fix` applies the safe fixes.
 bunx biome check --staged --no-errors-on-unmatched --error-on-warnings
 bun tooling/validate.ts disclosure routing skills
+
+# The staged change against the published hygiene and security policies (harness/). Security
+# reads the policy committed at HEAD, never the staged copy; exit 4 (incomplete) blocks too.
+# Advice only: CI judges the change against the trusted base.
+bun harness/node_modules/@comforge/cli/dist/cli.js hygiene check
+bun harness/node_modules/@comforge/cli/dist/cli.js security check

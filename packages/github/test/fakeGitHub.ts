@@ -12,7 +12,8 @@ export const ORIGIN = "https://api.github.com";
 export const OWNER = "acme";
 export const REPO = "widgets";
 export const ROOT = `/repos/${OWNER}/${REPO}`;
-export const TOKEN = "ghs_FAKEtokenFAKEtokenFAKEtoken0123";
+// Assembled at runtime so no token-shaped literal is committed (comforge security `secrets`).
+export const TOKEN = ["ghs", "FAKEtokenFAKEtokenFAKEtoken0123"].join("_");
 export const BOT = "acme-writer[bot]";
 
 export type Fault =

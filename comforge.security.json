@@ -1,0 +1,81 @@
+{
+  "schema": "comforge-security-policy/v1",
+  "trustedEndpoints": [],
+  "rules": [
+    {
+      "id": "agent",
+      "type": "agent-permissions",
+      "action": "deny",
+      "codes": { "allow-added": "warn", "hook-added": "warn", "mcp-enabled": "warn" }
+    },
+    { "id": "mcp", "type": "mcp-servers", "action": "deny", "codes": { "server-added": "warn" } },
+    {
+      "id": "ci",
+      "type": "workflows",
+      "action": "deny",
+      "requiredSteps": [
+        { "name": "lint", "pattern": "bun run lint" },
+        { "name": "typecheck", "pattern": "bun run typecheck" },
+        { "name": "validate", "pattern": "bun run validate" },
+        { "name": "repository suites", "pattern": "tests/repository" },
+        { "name": "tests", "pattern": "bun tooling/ci/runTests.ts" },
+        { "name": "security", "pattern": "comforge security check" },
+        { "name": "gate", "pattern": "bun tooling/ci/gate.ts" }
+      ]
+    },
+    {
+      "id": "manifest",
+      "type": "package-manifest",
+      "action": "deny",
+      "protectedScripts": ["lint", "typecheck", "test", "test:packages", "test:repo", "validate", "harness:install"]
+    },
+    {
+      "id": "verification",
+      "type": "json-change",
+      "action": "deny",
+      "paths": ["comforge.config.json"],
+      "pointer": "/validation/commands",
+      "forbid": ["removed"]
+    },
+    { "id": "instructions", "type": "instruction-signals", "action": "warn" },
+    { "id": "secrets", "type": "secrets", "action": "deny" },
+    {
+      "id": "release-records",
+      "type": "protected-path",
+      "action": "deny",
+      "paths": ["releases/**"],
+      "codes": { "added": "allow" }
+    },
+    {
+      "id": "local-only",
+      "type": "protected-path",
+      "action": "deny",
+      "paths": ["**/.env", "**/.env.*", "**/.dev.vars", "**/.dev.vars.*"]
+    },
+    {
+      "id": "governance",
+      "type": "protected-path",
+      "action": "warn",
+      "paths": [
+        ".github/**",
+        "harness/**",
+        ".husky/**",
+        ".claude/settings.json",
+        ".claude/agents/**",
+        ".codex/**",
+        ".opencode/**",
+        "opencode.json",
+        ".mcp.json",
+        "tooling/agent-hook.sh",
+        "tooling/agents/**",
+        "tooling/release/**",
+        "comforge.config.json",
+        "comforge.architecture.json",
+        "comforge.hygiene.json",
+        "apps/knowledge-mcp/wrangler.jsonc",
+        "apps/website/wrangler.jsonc",
+        "wrangler.jsonc"
+      ]
+    }
+  ]
+}
