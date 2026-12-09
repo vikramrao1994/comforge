@@ -69,7 +69,7 @@ They are part of the suites recorded in
 `goSymbols.ts` walks the tree-sitter syntax tree with Go's scopes. The analyzer binds the raw uses
 to canonical import paths after it resolves the imports. `symbol-usage` in `architecture.ts`
 judges them. The semantics and limits are in decision 0012 and the README. Tests are in
-`packages/validation/test/goSymbols.test.ts` (46 at the first delivery; 48 after the revision).
+`packages/validation/test/goSymbols.test.ts` (46 at the first delivery; 51 after the revision).
 
 - **Blocked:** a direct call; alias; grouped; escaped and raw-string import paths; a
   parenthesized callee; a function value; an assignment; an argument; a dot import; a use before
@@ -111,7 +111,7 @@ exactly the analyzer's file set and compares binding alone.
 
 `rust.ts` phase 3 (`qualifiedPaths`) reuses the `use` resolver (`resolveSegments`). The
 independent review compared the refactor against the base line by line and confirmed it does not
-change `use` results. Tests are in `packages/validation/test/rustPaths.test.ts` (20 at the first delivery; 28 after the revision). They cover:
+change `use` results. Tests are in `packages/validation/test/rustPaths.test.ts` (20 at the first delivery; 35 after the revision). They cover:
 
 - network and process access with no `use`;
 - types, trait bounds, generic arguments, `impl Trait for`, fully qualified syntax and turbofish;
@@ -176,51 +176,53 @@ Rust output changes for every Rust policy:
   - CI and the pre-commit hooks use the same CLI exit path.
   - Dependencies are unchanged: `yaml`, `zod`, and the same optional peers.
 
-**Performance**
-([record](../../evidence/validation-polyglot-hardening-001/performance.json); tokio
-[record](../../evidence/validation-polyglot-hardening-001/performance-tokio.json); Apple Silicon,
-Bun 1.4.1, raw samples included):
+**Performance** (measured, [record](../../evidence/validation-polyglot-hardening-001/performance.json);
+tokio [record](../../evidence/validation-polyglot-hardening-001/performance-tokio.json); Apple
+Silicon, Bun 1.4.1, raw samples included):
 - **Budget,** declared before measuring: candidate warm median within 15% of published on
   unaffected workloads.
-- **Arms:** published 0.5.0 (compiled `dist`), the reviewed head `8c4bb23`, and the candidate.
-  The last two run TypeScript source under the same runtime.
-- **Method:** cold runs alternate between arms; each warm figure is a median of 10 runs after a
-  warm-up.
+- **Run:** candidate commit `45859f7`, tree `3446ccb`. The tokio record says "dirty" only because
+  the first run had just written `performance.json`.
+- **Arms:** published 0.5.0 (compiled `dist`), the reviewed head `8c4bb23`, and the candidate. The
+  last two run TypeScript source under the same runtime.
+- **Method:** every round alternates between arms, with 3 warm children (10 analyses each after a
+  warm-up) and 5 cold children per arm. Each child's peak RSS and retained heap are recorded, with
+  digests of the edges and symbol facts each arm produced.
 
-| Workload | Files | Published warm / cold (ms) | Reviewed head warm / cold (ms) | Candidate warm / cold (ms) | Peak RSS published / reviewed / candidate (MiB) | Retained heap (MiB) | Edges / symbol facts |
-|---|---|---|---|---|---|---|---|
-| TypeScript, this repository's `packages/*/src` (unaffected) | 159 | 291.3 / 530.2 | 298.6 / 531.2 | 291.3 / 530.6 | 355 / 354 / 358 | 31 / 31 / 31 | 817 |
-| Go, 6 GOROOT packages, no symbol rule (unaffected) | 273 | 265.3 / 302.6 | 265.7 / 301.5 | 264.6 / 299.1 | 180 / 185 / 179 | 73 / 73 / 71 | 839 |
-| Go with symbol facts (opt-in) | 273 | — | 410.3 / 411.0 | 365.8 / 416.9 | — / 497 / 398 | — / 78 / 73 | 839 / 6,298 |
-| Rust, `aho-corasick` 1.1.5 | 32 | 115.3 / 151.7 | 146.8 / 173.5 | 136.6 / 186.5 | 338 / 446 / 301 | 70 / 90 / 71 | 296 / 420 / 434 |
-| Rust, `tokio` 1.54.1 | 573 | 555.7 / 603.1 | 654.1 / 705.6 | 629.7 / 704.1 | 560 / 622 / 475 | 283 / 284 / 284 | 1,916 / 3,187 / 3,215 |
+| Workload | Files | Warm median ms (published / reviewed / candidate) | Cold median ms (same) | Peak RSS MiB, warm children (same) | Output |
+|---|---|---|---|---|---|
+| TypeScript, `packages/*/src` (unaffected) | 159 | 287.6 / 289.6 / 291.5 | 528.0 / 520.2 / 528.6 | 355–362 / 354–363 / 346–358 | identical edge digest, 817 edges |
+| Go, 6 GOROOT packages, no symbol rule (unaffected) | 273 | 265.7 / 266.0 / 266.9 | 298.9 / 299.1 / 298.7 | 172–181 / 171–174 / 169–183 | identical edge digest, 839 edges |
+| Go with symbol facts (opt-in) | 273 | — / 372.6 / 366.2 | — / 410.1 / 418.2 | — / 509–529 / 378–393 | identical symbol digest: 6,298 facts, 6,198 resolved, in both |
+| Rust, `aho-corasick` 1.1.5 | 32 | 115.2 / 147.2 / 141.0 | 144.5 / 173.6 / 184.1 | 335–366 / 422–438 / 307–319 | 296 / 420 / 434 edges |
+| Rust, `tokio` 1.54.1 | 573 | 555.7 / 654.1 / 636.1 | 606.7 / 709.9 / 713.6 | 459–588 / 527–624 / 492–518 | 1,916 / 3,187 / 3,215 edges; 331 / 331 / 342 diagnostics |
 
-- **Unaffected workloads** are within budget. TypeScript and Go without the rule are 0.0% and
-  −0.3% against published, with identical graphs.
-- **Go symbol facts (M1):** identical facts. The reviewed head's warm median varied between runs:
-  375–410 ms across the seven A/B runs of this revision, all recorded during development. The
-  latency gain is therefore stated as a range, not a single percentage:
-  - **Same-run comparisons:** 380 → 372 ms (p90 398 → 378) in the last development run, and
-    410 → 366 ms in the final recorded run.
-  - **Peak RSS:** down 20–29% in the same runs (547 → 386, 497 → 398 MiB). The review's target was
-    ≥ 30% against 535 MiB; the measured best is 386 MiB (−28%).
-  - **Cost in isolation:** a per-primitive profile on the same 273 files put the old walk at
-    486 ms of collection per 5 passes, with +339 MiB of node objects. A bare cursor traversal
-    alone costs 64 ms per pass, a floor no cursor-based walk can beat.
-  - **Remaining cost:** about 100 ms per analysis. It is the selector search plus the scope walk of
-    top-level declarations that redeclare a likely import name (34 of 273 files), and it applies
-    only to policies with a `symbol-usage` rule.
-- **Rust (M2):** the cursor rewrite reproduces the reviewed head's graph exactly on both crates.
-  Before the M3 additions, it cut warm time from 150.7 to 139.8 ms (`aho-corasick`) and from 666
-  to 646 ms (`tokio`) in the same runs. With M3, the warm cost against published is +18.5%
-  (`aho-corasick`, 138 more edges) and +13.3% (`tokio`, 1,299 more edges). The review's ≤ 15%
-  target is met on `tokio`. Peak RSS is now below the published release on both crates. Warm Rust
-  runs include one `cargo metadata` each, so the analyzer's own share is higher than these
-  percentages. The remaining cost is the additional dependency edges, which the policies need.
+- **Unaffected workloads** are within budget: TypeScript +1.4% and Go +0.5% against published,
+  with identical output.
+- **Go symbol facts (M1).** The facts are identical to the reviewed head's (the same digest).
+  - **Memory:** peak RSS falls 25–27% in warm children (509–529 → 378–393 MiB) and 31% in cold
+    children (307–322 → 213–222 MiB). The review's target was ≥ 30%: met for cold runs, not quite
+    for warm ones.
+  - **Latency:** essentially unchanged, warm −1.7% and cold +2.0%. A same-run development A/B
+    earlier showed −10.8% warm, but it did not alternate warm runs. With alternation that gain is
+    not reproduced, so no latency gain is claimed.
+  - **Where the time goes:** development profiles (not retained as artifacts) found that a bare
+    tree-sitter cursor traversal of these 273 files alone costs about 64 ms, close to the ~100 ms
+    the facts add. That cost is tree-sitter's per-node call overhead, not this code's.
+- **Rust (M2/M3).**
+  - **Warm time against published:** +22.4% on `aho-corasick` and +14.5% on `tokio`, against
+    +27.8% and +17.7% for the reviewed head in the same runs. The ≤ 15% target is met on `tokio`,
+    not on `aho-corasick`.
+  - **Cold time:** above the reviewed head (+6.0% and +0.5%), because the M3 additions do more
+    work per file.
+  - **Peak RSS:** below the reviewed head on both crates, and below published on `aho-corasick`.
+  - **What the cost buys:** more dependency edges than published (138 on `aho-corasick`, 1,299 on
+    `tokio`), plus 11 explicit `unsupported-syntax` diagnostics on `tokio`, all in the record. Warm
+    Rust runs include one `cargo metadata` each.
 - **Package** ([record](../../evidence/validation-polyglot-hardening-001/package-impact.json)):
   unpacked +113,416 bytes (+18.1%) against published 0.5.0, up from +83,499 (+13.3%) at the
-  reviewed head. The difference is the fast path and the cursor walkers. There is one new module,
-  `dist/goSymbols.{js,d.ts}`, and the dependencies are unchanged.
+  reviewed head. There is one new module, `dist/goSymbols.{js,d.ts}`, and the dependencies are
+  unchanged.
 
 ## F — Revision after review (PR #124)
 
@@ -229,14 +231,19 @@ intermediate approval. What changed, with the measured result:
 
 | Finding | Change | Measured result |
 |---|---|---|
-| **M1** Go symbol traversal allocation | Profiled first: node-object materialization dominated, not fact accumulation. Replaced by a lexical proof of which import names are never declared, a selector search inside tree-sitter, and a one-cursor scope walk only for declarations that redeclare a likely import name. Unproven names bind `ambiguous`. | Same 6,298 facts; `go/types` oracle unchanged (1,400 / 1,400 resolved agree, 13 ambiguous); peak RSS −20–29%, warm −2% to −11% across runs; 48 tests |
-| **M2** Rust qualified-path cost | The `use` pass and the qualified-path pass walk one cursor per module body; a node object is made only for maximal paths, generic items and declaring children; nested token trees keep source order. | Graphs identical to the reviewed head on both crates; `tokio` +13.3% against published (target met), `aho-corasick` +18.5%; peak RSS below published |
-| **M3** Rust incomplete analysis | External globs read as over-approximations; local globs bring child modules and rebased bindings; `macro_rules!` bodies read (`$crate` = `crate`); block-declared modules are local; a path through a glob the analyzer cannot read is `unsupported-syntax`, so `coverage.unsupported` decides. | `aho-corasick` +14 edges; `tokio` +31 / −3 edges (the same three dependencies at an earlier line) and 11 explicit `unsupported-syntax` diagnostics, for tests globbing modules declared inside tokio's `cfg_*!` macros; fixtures in every mode and engine |
+| **M1** Go symbol traversal allocation | Profiled first: node-object materialization dominated, not fact accumulation. Replaced by a lexical proof of which import names are never declared, a selector search inside tree-sitter, and a one-cursor scope walk only for declarations that redeclare a likely import name. Unproven names bind `ambiguous`. | Identical facts (same digest); `go/types` oracle unchanged ([record](../../evidence/validation-polyglot-hardening-001/go-symbol-oracle.json): 26/26 fixtures, 1,400/1,400 resolved agree, 13 ambiguous); peak RSS −25–27% warm, −31% cold; latency unchanged |
+| **M2** Rust qualified-path cost | The `use` pass and the qualified-path pass walk one cursor per module body; a node object is made only for maximal paths, generic items and declaring children; nested token trees keep source order. | Warm `tokio` +14.5% against published (target met), `aho-corasick` +22.4% (not met); both lower than the reviewed head; peak RSS lower than the reviewed head |
+| **M3** Rust incomplete analysis | External globs read as bounded over-approximations; local globs followed transitively with rebased bindings; globs of blocks and function-local modules read; `macro_rules!` bodies read (`$crate` = `crate`); block-declared modules are local; function-local modules' absolute `use` items are edges; a path through a glob the analyzer cannot read is `unsupported-syntax`, so `coverage.unsupported` decides. | `aho-corasick` 420 → 434 edges; `tokio` 3,187 → 3,215 edges and 331 → 342 diagnostics; fixtures in every mode and engine |
 | **L1** Graph compatibility | Additive v1 kept (decision 0012); compatibility measured both ways with the real CLIs. | Table in E; a stale claim fixed: an old reader refuses with exit 1 (`validation-failed`), not exit 2 |
-| **L2** CLI help and documentation | `architecture` help, CLI reference, concept page, package README and `llms.txt` updated; a CLI patch release intent added. The `@comforge/validation` peer pin moves in the release round. | `bun run validate` passes (docs, pages, links, versions, reference) |
-| **L3** Rust semantic verification | `tooling/rust-path-oracle.ts`: stable `rustc` type-identity probes (claim compiles, `()` control fails, fixture legal) over 16 cases covering crate aliases, extern prelude aliases, shadowing, globs, nested modules, `crate`/`self`/`super`, generic arguments and traits. | Candidate 16 / 16 agree; the reviewed head's analyzer 11 / 16. Its five misses are what M3 and the block-module fix address. Function and macro paths are outside the probe. |
+| **L2** CLI help and documentation | `architecture` help, CLI reference, concept pages, package README and `llms.txt`, root `llms.txt`, the repository-policy skill, the architecture diagram and the package version table updated; CLI patch intent and a second validation intent added. The `@comforge/validation` peer pin moves in the release round. | `bun run validate` passes |
+| **L3** Rust semantic verification | `tooling/rust-path-oracle.ts`: stable `rustc` type-identity probes. Each case needs the claim to compile, a negative control to fail with a type error, and the fixture to be legal. 16 cases: crate aliases, extern-prelude aliases, shadowing, globs, nested modules, `crate`/`self`/`super`, a generic argument and a trait. | Candidate 16/16 agree; the reviewed head's analyzer 11/16 ([record](../../evidence/validation-polyglot-hardening-001/rust-path-oracle-reviewed-head.json)). Its five misses are what M3 and the block-module fix address. |
 
-The test files now hold 26 (coverage), 48 (Go symbols) and 28 (Rust paths) tests.
+**Oracle limits.** A resolved claim not spelled `crate::…` is built from the case's module map
+plus the last segment. Spurious glob over-approximation edges are not checked. Function, macro,
+`impl Trait for`, trait-bound and turbofish contexts are outside the probes; the test suites cover
+them.
+
+The test files now hold 26 (coverage), 51 (Go symbols) and 35 (Rust paths) tests.
 
 ## Residual limitations
 
@@ -249,8 +256,10 @@ The test files now hold 26 (coverage), 48 (Go symbols) and 28 (Rust paths) tests
 - An unaliased import of a package the analyzer does not read (another module,
   standard-library `internal`, vendored code) has no known name. A rule restricting it is
   `incomplete` until the import is given an explicit name.
-- Go symbol collection keeps a measured cost of about 100 ms on 273 files. The peak-RSS reduction
-  measured 20–29% against the review's ≥ 30% target.
+- Go symbol collection keeps a measured cost of about 100 ms on 273 files, with latency unchanged
+  against the reviewed head. Peak RSS fell 25–27% in warm runs, short of the review's ≥ 30%
+  target, and 31% in cold runs. An import whose name was not guessed and also occurs undotted
+  binds `ambiguous`, never `resolved`: a precision cost.
 - Rust:
   - no macro expansion, so code that procedural or external macros generate is unseen;
   - no type checking;
@@ -259,7 +268,7 @@ The test files now hold 26 (coverage), 48 (Go symbols) and 28 (Rust paths) tests
     resolved;
   - external globs are read as over-approximations, and paths in macro token trees syntactically:
     both can over-report, the safe direction;
-  - `aho-corasick` analysis stays +18.5% slower than published.
+  - `aho-corasick` analysis stays +22.4% slower than published (warm), above the 15% target.
 - The `@comforge/validation` peer pin of the CLI moves in the release round (skill
   `contributor-release`), not here.
 - Publishing, deploying and merging were not done and are not authorized by this issue.
@@ -297,12 +306,51 @@ Not changed:
   declared profiles, and `coverage.unsupported: "incomplete"` fails closed.
 - `parseFailures: "warn"` remains the consumer's stated choice.
 
+### Second round: the revision
+
+Two new independent read-only reviews ran on the revision diff against `8c4bb23`.
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| A local glob's target's own globs were not followed (`use std::*;` with `mod tests { use super::*; }` passed a `std::net` rule) | blocking | scopes follow globs transitively, guarded against glob cycles; test "R1" |
+| Globs of blocks and function-local modules were dropped | blocking | read per scope; test "R2" |
+| An unreadable glob went unreported when an external glob also applied | blocking | always reported; test "R3" |
+| External-glob reading grew quadratically (2.25M edges, 1.5 GB) | should-fix | bounded to 10,000 paths per file, a `limit` beyond; test "R4" |
+| A float literal ending in `.` hid a local declaration from the lexer (an over-report) | should-fix | `.` counts as a member only after an operand; test "R5" |
+| Type parameters were bound one at a time (an over-report) | should-fix | the whole list binds first; test "R6"; receiver type parameters bound too |
+| `use` items in function-local modules produced no edges (pre-existing) | should-fix | absolute ones are edges, relative ones `unsupported-syntax`; test "R7" |
+| Deep inline-module nesting crashed; trees leaked on a throw (pre-existing) | should-fix | a `limit`; trees released in `finally` (Go too); test "R8" |
+| A binding starting with another binding was not followed (`use std::net; use net::TcpStream;`) | note | substitution repeats (bounded); tested |
+| The validation record and Go oracle evidence predated the revision | blocking | regenerated on the revised tree (see Validation) |
+| "Binding unchanged" was overstated | blocking | measured: identical facts by digest on the corpus; the general precision change is stated in the README, decision 0012 and the second release intent |
+| M1 figures without artifacts; warm runs not alternated; one RSS number per arm; no run identity; cold results missing; output identity unrecorded | should-fix | the benchmark alternates warm and cold children per arm; records per-child RSS, output digests, the commit and the tree; development figures are labelled; cold results reported |
+| Decision 0012 still said `macro_rules!` bodies are not read; the skill, package `llms.txt`, diagram and version table were stale; the release intent missed the revision's changes | should-fix | corrected; a second intent added (the first is immutable once pushed) |
+| The trait probe's negative control was a syntax error | note | now a type mismatch (`&dyn W` to `&dyn Send`) |
+
+Not changed:
+- **Website demo fallback:** it still says "TypeScript and Rust". It describes the demo, which shows
+  those two languages, so it is accurate.
+- **The `ts-go-only` compatibility policy:** it configures Go only.
+- **`Vec::new` under an unreadable glob:** it still counts as unsupported. Suppressing prelude
+  names would hide a re-exported type. This is documented.
+
 ## Validation
 
-Commands and results on the delivered head are in
-[validation.txt](../../evidence/validation-polyglot-hardening-001/validation.txt):
-`bun run lint`, `bun run typecheck`, `bun run validate` and `bun run test`. In an earlier
-full-suite run, `tests/release/multiPackage.test.ts` "a release build refuses the unreleased
-placeholder version" failed once. `npm pack` was killed (status null) after 177 s under
-full-suite load. Rerun alone, it passes. The `@comforge/github` package it builds is untouched by
-this change.
+- **Delivered tree:** commands and results are in
+  [validation.txt](../../evidence/validation-polyglot-hardening-001/validation.txt), covering
+  `bun run lint`, `typecheck`, `validate` and `test`. The suite includes the packed consumer
+  (48 checks each under Node and Bun) and the adoption regression through the CLI.
+- **Verification:** `comforge verify` reran the same gates on the exact delivered commit before
+  publication.
+- **Earlier failures, now resolved:**
+  - In the first delivery, `tests/release/multiPackage.test.ts` "a release build refuses the
+    unreleased placeholder version" failed once. `npm pack` was killed (status null) after 177 s
+    under full-suite load. Rerun alone, it passed, and the `@comforge/github` package it builds is
+    untouched by this change.
+  - During the revision, the disclosure check caught a machine path in two benchmark records.
+    It is fixed, and the tool now names an external arm by its commit.
+- **Native CI at the reviewed head `8c4bb23`** (read after the revision request): 14 checks pass,
+  including Tests on macOS and Ubuntu with Node 22, 24 and 26 plus Bun, release rehearsal, website
+  and TypeScript examples. The 2 knowledge-host deployment jobs are skipped by design. The
+  "3 macOS pending" in the review was a snapshot taken while those jobs ran. CI for the revised
+  head runs after delivery; required-check merge readiness is the owner's to judge.

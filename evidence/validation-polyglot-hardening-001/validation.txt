@@ -1,9 +1,9 @@
-# validation-polyglot-hardening-001: gates on the delivered tree
+# validation-polyglot-hardening-001: gates on the revision tree (parent commit 45859f7; this tree is committed next and verified by comforge verify)
 # environment: Darwin arm64, bun 1.4.1, node v26.3.0, go go1.27.5, cargo 1.99.1 (5f94df478 2026-08-27)
 
 $ bun run lint
 $ biome check --error-on-warnings .
-Checked 549 files in 356ms. No fixes applied.
+Checked 551 files in 347ms. No fixes applied.
 
 $ bun run typecheck
 typecheck passed: 9 projects
@@ -35,23 +35,25 @@ PASS hygiene
 PASS security
 
 $ bun run test
+exit=0
  671 pass
  0 fail
-Ran 677 tests across 38 files. [157.58s]
+Ran 677 tests across 38 files. [154.78s]
  236 pass
  0 fail
-Ran 236 tests across 20 files. [28.83s]
- 1202 pass
+Ran 236 tests across 20 files. [28.38s]
+ 1222 pass
  0 fail
-Ran 1202 tests across 58 files. [59.51s]
+Ran 1222 tests across 58 files. [64.06s]
  3 pass
  0 fail
-Ran 3 tests across 1 file. [1.50s]
+Ran 3 tests across 1 file. [1.64s]
  688 pass
  0 fail
-Ran 688 tests across 53 files. [192.29s]
+Ran 688 tests across 53 files. [191.47s]
  71 pass
  0 fail
-Ran 90 tests across 12 files. [19.85s]
-exit=0
-# tests counted but neither passed nor failed are skipped (environment-gated): 677-671 and 90-71
+Ran 90 tests across 12 files. [19.74s]
+packed consumer: node 26.3.0, 48 checks passed
+packed consumer: bun 1.4.1, 48 checks passed
+# tests counted but neither passed nor failed are skipped (environment-gated)

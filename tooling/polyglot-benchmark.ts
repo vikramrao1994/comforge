@@ -306,7 +306,14 @@ const record = {
       spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).stdout.trim() !==
       "",
   },
-  arms: Object.fromEntries(Object.entries(VERSIONS).map(([k, v]) => [k, path.relative(ROOT, v)])),
+  // An arm outside the repository (an extracted earlier commit) is named by its commit, never by a
+  // machine path.
+  arms: Object.fromEntries(
+    Object.entries(VERSIONS).map(([k, v]) => {
+      const rel = path.relative(ROOT, v);
+      return [k, rel.startsWith("..") ? `${k}: outside the repository (see armCommits)` : rel];
+    }),
+  ),
   armCommits: Object.fromEntries(
     process.argv.flatMap((a, i) =>
       a === "--arm-commit" ? [(process.argv[i + 1] as string).split("=")] : [],

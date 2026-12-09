@@ -6,6 +6,7 @@ Rules for an agent using or integrating this library:
 
 - Run `comforge architecture check` and `comforge hygiene check` before committing, and `validate` before reporting a change complete. Read the JSON report (`--agent`), not the human text.
 - Fix the code, not the policy. Never widen `mayImport`, add an owner, or add an exception or coverage acknowledgement to make a check pass; a policy change is an owner-reviewed decision with a reason.
+- Rust paths written outside `use` and Go package members (`symbol-usage`) are judged too; a required analyzer the policy does not configure is incomplete (exit 4) in every mode (all in the next release). A supplied graph from an older producer is incomplete for rules needing facts it lacks; never strip a graph's `facts` or `symbols` to get it accepted by an older reader.
 - `incomplete` (exit 4) is not a pass. Install the missing analyzer peer, configure the analyzer `coverage.require` names, or fix the coverage gap; never report an incomplete run as green, and never remove an id from `coverage.require` to make it pass.
 - Warnings are review signals. Report new ones you introduced; do not silence them.
 - `policy/unused-exception` and `policy/unused-acknowledgement` mean an allowance matches nothing: propose removing it.

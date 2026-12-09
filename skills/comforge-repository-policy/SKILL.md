@@ -33,6 +33,7 @@ npx comforge hygiene plan --json               # KEEP / SAFE_DELETE_CANDIDATE / 
 
 - Exit 1 is an error finding: fix the code. Exit 4 is incomplete: install the missing analyzer, configure an analyzer `coverage.require` names, or fix the coverage gap. Never remove an id from `coverage.require` to make a run pass. Exit 0 with `skipped` means nothing relevant was staged.
 - A `symbol-usage` finding (Go, next release) names a forbidden package member such as `os.StartProcess`: remove the call or reference; do not route it through a wrapper package, reflection or a `//go:linkname` to evade it. An `ambiguous` use is incomplete: give the import an explicit name or remove the dot import.
+- Rust paths written outside `use` (`std::net::TcpStream::connect`) are dependencies too (next release): a finding on such a path is fixed like an import. An `unsupported-syntax` warning on a Rust path means a glob the analyzer cannot read may bring its first segment; under a strict policy it is incomplete. Name the item explicitly instead of widening the policy.
 - Never report an `incomplete` run as passing, and never call `check` a full regression pass.
 - Read each finding's `rule`, `path`, `line`, `message` and `remediation`; the rule id is the repository's own.
 - Warnings never fail; report new warnings your change introduced.

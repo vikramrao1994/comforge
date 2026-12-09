@@ -83,8 +83,8 @@ its files, and the run is `incomplete`.
   the path it binds, so `use std as s; s::net::…` is `std::net::…`. `crate`/`self`/`super` and
   child modules resolve in the module tree. A workspace crate, the standard library or a
   declared dependency (by its name in code) is the target. Paths in macro arguments and
-  attributes are read from their tokens. `macro_rules!` bodies are not, and macro expansion never
-  happens. There is one edge per file, kind and path. A `use` that names a prefix never hides a
+  attributes are read from their tokens; since the revision below, so are `macro_rules!` bodies.
+  Macro expansion never happens. There is one edge per file, kind and path. A `use` that names a prefix never hides a
   longer path, because a policy pattern may be longer than the `use`. Duplicate findings are
   collapsed in the rules instead: one per file and matched package pattern for `path` edges.
 - **Bounds.** Syntax nesting depth and facts per file and per graph are bounded. Reaching a bound
@@ -130,22 +130,31 @@ The owner's review of the first delivery asked for six refinements. These decisi
     lacks.
 
   Both directions are measured with the published and candidate CLIs (`tooling/graph-compat.ts`).
+  The old reader's refusal exits 1, the same status as a policy `fail`: a CI gate that must tell
+  them apart reads the JSON `error` (`validation-failed`).
 - **Go symbol facts (M1).** These are collected by a lexical proof plus a search inside tree-sitter,
   with the scope walk (one cursor, no node objects) only over top-level declarations where a
-  likely import name also occurs undotted. Facts, binding and the `go/types` comparison are
-  unchanged. A name the proof does not cover binds `ambiguous`, never `resolved`.
+  likely import name also occurs undotted. On the measured corpora the facts are identical to the
+  reviewed head's (the same digest) and the `go/types` comparison is unchanged. Binding is not
+  unchanged in general: an import whose name was not guessed and that also occurs undotted outside
+  the walked declarations now binds `ambiguous` (a rule over it is `incomplete`) where the full
+  walk resolved it — a deliberate precision-for-cost trade that never turns a use into a pass.
 - **Rust traversal (M2).** The `use` pass and the qualified-path pass walk one cursor per module
-  body and make a node only where a rule reads one. The output is identical to the reviewed head
-  on the pinned corpora; nested token trees keep source order.
+  body and make a node only where a rule reads one. Before the M3 additions, the output was
+  checked identical to the reviewed head on both pinned crates (a development check); nested token
+  trees keep source order. With M3 the output deliberately differs (see the report).
 - **Rust incompleteness (M3).**
   - External globs are read as over-approximations.
-  - Local globs bring child modules and rebased bindings.
+  - Local globs bring child modules and rebased bindings, and the target's own globs,
+    transitively; globs of blocks and of modules declared in function bodies are read too.
+  - Paths read through external globs are bounded per file (a `limit` beyond).
   - `macro_rules!` bodies are this crate's code, with `$crate::` read as `crate::`.
   - Block-declared modules are local items.
   - A path that may come from a glob the analyzer cannot read is `unsupported-syntax`, so
     `coverage.unsupported` decides between a warning and `incomplete`.
 
-  A procedural or external macro's output stays unseen. Marking every macro unsupported would make
+  `use` items inside a module declared in a function body become edges when they are absolute,
+  and `unsupported-syntax` otherwise. A procedural or external macro's output stays unseen. Marking every macro unsupported would make
   most Rust files incomplete without any judged relevance.
 - **Rust oracle (L3).** Stable `rustc` has no resolution dump, so `tooling/rust-path-oracle.ts`
   checks the supported subset by type identity instead:

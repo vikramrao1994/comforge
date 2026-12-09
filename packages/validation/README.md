@@ -212,8 +212,9 @@ How the facts are collected, so their cost stays proportional: a linear lexical 
 likely import names never occur except as `name.` (no declaration has that form); every selector
 is then found by a search inside tree-sitter, and only the top-level declarations where a likely
 import name also occurs otherwise get the full scope walk (one cursor, no node objects). A name the
-proof does not cover — an import whose name was not guessed — binds `ambiguous` outside the walked
-declarations, never `resolved`. Files with a dot import or a `//go:linkname` get the full walk.
+proof does not cover — an import whose name was not guessed, also occurring undotted — binds
+`ambiguous` outside the walked declarations, never `resolved` (where a full scope walk might have
+resolved it: a precision cost, never a pass). Files with a dot import or a `//go:linkname` get the full walk.
 The resolved facts are compared with `go/parser` + `go/types` by `tooling/go-symbol-oracle.ts`.
 
 ### Packages, built-ins and repository files
@@ -284,12 +285,13 @@ What syntax alone cannot see is made explicit, never left clean:
 
 | Construct | Handling |
 |---|---|
-| `use std::*` (an external glob), then `net::TcpStream` | read through every external glob of the module (`std::net::TcpStream`): an over-approximation, so a restricted path is never missed |
-| `use super::*`, then a sibling module or a relative binding of the parent | the glob brings the parent's child modules and its `use` bindings, rebased to `crate::…` |
-| a glob whose target is not in the module tree (macro-generated, `include!`d) | a path through an unknown first segment is `unsupported-syntax` (once per file and name): `coverage.unsupported` decides — `warn` by default, `incomplete` to fail closed |
+| `use std::*` (an external glob), then `net::TcpStream` | read through every external glob in scope (`std::net::TcpStream`): an over-approximation, so a restricted path is never missed; bounded to 10,000 such paths per file, a `limit` (incomplete) beyond |
+| `use super::*`, then a sibling module or a relative binding of the parent | the glob brings the parent's child modules and its `use` bindings, rebased to `crate::…`, and the parent's own globs, transitively (so `use std::*;` in a crate root reaches `mod tests { use super::*; }`) |
+| a glob in a block, or in a module declared in a function body | read as the module's are, for the paths of that block |
+| a glob whose target is not in the module tree (macro-generated, `include!`d) | a path through an unknown first segment is `unsupported-syntax` (once per file and name), even when an external glob also applies: `coverage.unsupported` decides — `warn` by default, `incomplete` to fail closed. Every unknown first segment counts, prelude types (`Vec::new`) included: the unreadable module may re-export anything, so a strict policy is incomplete for such a file |
 | a `macro_rules!` body | read as this crate's code: its paths are edges of the defining file; `$crate::` is `crate::`; metavariable paths (`$x::y`) are not paths |
 | `#[cfg(…)]` items | treated as present (an over-approximation, never a miss) |
-| a module or type declared in a block | a local item that shadows a crate of the same name in that block; a module declared in a function body is walked, its `self::`/`super::` paths reported unsupported |
+| a module or type declared in a block | a local item that shadows a crate of the same name in that block; a module declared in a function body is walked, its absolute `use` items are edges, and its relative `use` items and `self::`/`super::` paths are reported unsupported |
 
 Not seen, and documented rather than guessed: code a procedural macro or an external crate's macro
 generates, and names an unread external glob brings that do not reach a path (a bare type). The
