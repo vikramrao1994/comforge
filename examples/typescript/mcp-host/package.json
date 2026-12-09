@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.18.2",
+    "@comforge/cli": "0.18.3",
     "@comforge/knowledge": "0.1.2",
-    "@comforge/mcp": "0.12.2"
+    "@comforge/mcp": "0.12.3"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
