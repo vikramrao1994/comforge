@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Go analyzer (optional peers web-tree-sitter, tree-sitter-go; no Go toolchain): imports, build profiles, go.mod, go.work, replace, vendor. Rules count a dependency resolved to several files once; anchored import-restriction specifiers now fire.
+
 ## 0.4.0
 
 - agent-permissions and mcp-servers read Codex (.codex/config.toml with a strict TOML reader, .codex/hooks.json) and OpenCode (opencode.json(c), plugin files) by default; new code hook-changed reports a guard's onFailure or timeout change.

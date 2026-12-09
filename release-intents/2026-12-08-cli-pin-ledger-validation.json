@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Pins @comforge/ledger 0.1.1 and the optional @comforge/validation peer at 0.5.0 (the Go analyzer), released in the same round.",
+  "breaking": null,
+  "covers": ["6fb993599663449962c582650b6c5ea303cda6a3"]
+}

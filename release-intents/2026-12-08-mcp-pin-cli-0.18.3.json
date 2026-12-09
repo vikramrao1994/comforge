@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.18.3 and @comforge/ledger 0.1.1, released in the same round.",
+  "breaking": null,
+  "covers": ["9a9448a89aabc51b7e71ce1483148e1480a72a42"]
+}

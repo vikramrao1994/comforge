@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- package.json names the package's directory in the Comforge repository (repository.directory), its README (homepage) and the issue tracker (bugs).
+
 ## 0.1.0
 
 - First release: a versioned compare-and-swap ledger contract (structurally @comforge/github's OperationLedger) with immutable-file, caller-connection SQLite and memory adapters, typed errors, namespace isolation, safe retention and shared conformance cases. No dependencies.

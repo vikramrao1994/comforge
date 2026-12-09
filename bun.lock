@@ -41,7 +41,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
@@ -49,13 +49,13 @@
       "dependencies": {
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
-        "@comforge/ledger": "0.1.0",
+        "@comforge/ledger": "0.1.1",
         "zod": "^4.6.6",
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
         "@comforge/knowledge": "0.1.2",
-        "@comforge/validation": "0.4.0",
+        "@comforge/validation": "0.5.0",
       },
       "optionalPeers": [
         "@comforge/artifacts",
@@ -87,19 +87,19 @@
     },
     "packages/ledger": {
       "name": "@comforge/ledger",
-      "version": "0.1.0",
+      "version": "0.1.1",
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.12.2",
+      "version": "0.12.3",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.18.2",
+        "@comforge/cli": "0.18.3",
         "@comforge/core": "0.3.0",
         "@comforge/github": "0.7.0",
-        "@comforge/ledger": "0.1.0",
+        "@comforge/ledger": "0.1.1",
         "@modelcontextprotocol/sdk": "1.32.2",
         "zod": "^4.6.6",
       },
@@ -114,17 +114,19 @@
     },
     "packages/validation": {
       "name": "@comforge/validation",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "yaml": "^2.9.1",
         "zod": "^4.6.6",
       },
       "peerDependencies": {
+        "tree-sitter-go": "^0.25.0",
         "tree-sitter-rust": "^0.24.0",
         "ts-morph": "^28.0.0",
         "web-tree-sitter": "^0.27.2",
       },
       "optionalPeers": [
+        "tree-sitter-go",
         "tree-sitter-rust",
         "ts-morph",
         "web-tree-sitter",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.3
+
+- Pins @comforge/cli 0.18.3 and @comforge/ledger 0.1.1, released in the same round.
+
 ## 0.12.2
 
 - Pins @comforge/cli 0.18.2 (a version literal, so a bundled host such as a Cloudflare Worker can import it) and the optional @comforge/knowledge peer at 0.1.2 (IN lists chunked at 100 values), released in the same round.
