@@ -192,6 +192,25 @@ export function parseGraph(value) {
         throw new GraphError("graph is inconsistent", issues.slice(0, 20));
     return graph;
 }
+/**
+ * File languages that are package metadata (Cargo manifests, go.mod, go.work, modules.txt), not
+ * source modules: they carry `package-dependency` edges but are never domain nodes.
+ */
+export const METADATA_LANGUAGES = new Set([
+    "toml",
+    "go-mod",
+    "go-work",
+    "go-vendor",
+]);
+/**
+ * One dependency as written in source. An analyzer may resolve it to several files — a Go import
+ * names a package, so it becomes one edge per file of that package — and every such edge shares
+ * this key. Rules and counts treat a key as one dependency, so a package is neither missed (each
+ * file is a target) nor counted once per file.
+ */
+export function dependencyKey(e) {
+    return `${e.from}\u0000${e.line ?? 0}\u0000${e.specifier}\u0000${e.relation}\u0000${e.kind}`;
+}
 export function emptyGraph() {
     return { schema: GRAPH_SCHEMA, analyzers: [], files: [], edges: [], diagnostics: [] };
 }

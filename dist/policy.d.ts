@@ -28,6 +28,20 @@ export declare const RustAnalyzerSchema: z.ZodObject<{
     workspace: z.ZodOptional<z.ZodString>;
     grammar: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+export declare const GoAnalyzerSchema: z.ZodObject<{
+    profiles: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        goos: z.ZodString;
+        goarch: z.ZodString;
+        cgo: z.ZodDefault<z.ZodBoolean>;
+        tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>>;
+    goVersion: z.ZodOptional<z.ZodString>;
+    goWork: z.ZodDefault<z.ZodEnum<{
+        auto: "auto";
+        off: "off";
+    }>>;
+    grammar: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
 export declare const AnalyzersSchema: z.ZodDefault<z.ZodObject<{
     typescript: z.ZodOptional<z.ZodObject<{
         extensions: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -43,9 +57,24 @@ export declare const AnalyzersSchema: z.ZodDefault<z.ZodObject<{
         workspace: z.ZodOptional<z.ZodString>;
         grammar: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    go: z.ZodOptional<z.ZodObject<{
+        profiles: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            goos: z.ZodString;
+            goarch: z.ZodString;
+            cgo: z.ZodDefault<z.ZodBoolean>;
+            tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>>;
+        goVersion: z.ZodOptional<z.ZodString>;
+        goWork: z.ZodDefault<z.ZodEnum<{
+            auto: "auto";
+            off: "off";
+        }>>;
+        grammar: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>>;
 export declare const CoverageSchema: z.ZodDefault<z.ZodObject<{
     require: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        go: "go";
         rust: "rust";
         typescript: "typescript";
     }>>>;
@@ -350,9 +379,24 @@ export declare const HygienePolicySchema: z.ZodObject<{
             workspace: z.ZodOptional<z.ZodString>;
             grammar: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        go: z.ZodOptional<z.ZodObject<{
+            profiles: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                goos: z.ZodString;
+                goarch: z.ZodString;
+                cgo: z.ZodDefault<z.ZodBoolean>;
+                tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>>;
+            goVersion: z.ZodOptional<z.ZodString>;
+            goWork: z.ZodDefault<z.ZodEnum<{
+                auto: "auto";
+                off: "off";
+            }>>;
+            grammar: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     coverage: z.ZodDefault<z.ZodObject<{
         require: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            go: "go";
             rust: "rust";
             typescript: "typescript";
         }>>>;
@@ -843,9 +887,24 @@ export declare const ArchitecturePolicySchema: z.ZodObject<{
             workspace: z.ZodOptional<z.ZodString>;
             grammar: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        go: z.ZodOptional<z.ZodObject<{
+            profiles: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                goos: z.ZodString;
+                goarch: z.ZodString;
+                cgo: z.ZodDefault<z.ZodBoolean>;
+                tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>>;
+            goVersion: z.ZodOptional<z.ZodString>;
+            goWork: z.ZodDefault<z.ZodEnum<{
+                auto: "auto";
+                off: "off";
+            }>>;
+            grammar: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     coverage: z.ZodDefault<z.ZodObject<{
         require: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            go: "go";
             rust: "rust";
             typescript: "typescript";
         }>>>;

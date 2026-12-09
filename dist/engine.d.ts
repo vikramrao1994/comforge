@@ -24,6 +24,12 @@ export interface EngineContext {
 }
 /** File extensions the configured analyzers parse; `undefined` when none is configured. */
 export declare function configuredExtensions(analyzers: Partial<AnalyzerOptions>): string[] | undefined;
+/**
+ * Whether a path is metadata a configured analyzer resolves through (go.mod, go.sum, go.work,
+ * go.work.sum, vendor/modules.txt for Go), so a staged change to it is relevant even outside every
+ * domain root: it can change what every import resolves to.
+ */
+export declare function isAnalyzerMetadata(path: string, analyzers: Partial<AnalyzerOptions>): boolean;
 /** The files a complete graph must list: `files` narrowed to the configured analyzers' extensions. */
 export declare function expectedGraphFiles(files: readonly string[], analyzers: Partial<AnalyzerOptions>): string[] | undefined;
 export declare function isArchived(ctx: Pick<EngineContext, "files">, path: string): boolean;

@@ -215,6 +215,18 @@ export declare class GraphError extends Error {
  * diagnostic names a declared analyzer, and a file is listed once.
  */
 export declare function parseGraph(value: unknown): DependencyGraph;
+/**
+ * File languages that are package metadata (Cargo manifests, go.mod, go.work, modules.txt), not
+ * source modules: they carry `package-dependency` edges but are never domain nodes.
+ */
+export declare const METADATA_LANGUAGES: ReadonlySet<string>;
+/**
+ * One dependency as written in source. An analyzer may resolve it to several files — a Go import
+ * names a package, so it becomes one edge per file of that package — and every such edge shares
+ * this key. Rules and counts treat a key as one dependency, so a package is neither missed (each
+ * file is a target) nor counted once per file.
+ */
+export declare function dependencyKey(e: GraphEdge): string;
 export declare function emptyGraph(): DependencyGraph;
 /** Merges per-analyzer graphs into one, in deterministic order. */
 export declare function mergeGraphs(graphs: readonly DependencyGraph[]): DependencyGraph;

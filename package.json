@@ -1,8 +1,8 @@
 {
   "name": "@comforge/validation",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Language-independent repository hygiene and architecture policy engines: declarative schema-validated policies, a normalized dependency graph, optional TypeScript (ts-morph) and Rust (tree-sitter + cargo metadata) analyzers, structured deterministic findings, and explicit incomplete results when facts are missing. Read-only: it never deletes, moves or fixes a file.",
+  "description": "Language-independent repository hygiene and architecture policy engines: declarative schema-validated policies, a normalized dependency graph, optional TypeScript (ts-morph), Rust (tree-sitter + cargo metadata) and Go (tree-sitter + go.mod/go.work, no Go toolchain) analyzers, structured deterministic findings, and explicit incomplete results when facts are missing. Read-only: it never deletes, moves or fixes a file.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -40,11 +40,15 @@
   },
   "peerDependencies": {
     "ts-morph": "^28.0.0",
+    "tree-sitter-go": "^0.25.0",
     "tree-sitter-rust": "^0.24.0",
     "web-tree-sitter": "^0.27.2"
   },
   "peerDependenciesMeta": {
     "ts-morph": {
+      "optional": true
+    },
+    "tree-sitter-go": {
       "optional": true
     },
     "tree-sitter-rust": {

@@ -1,6 +1,6 @@
 import { type Mode, type Report } from "./contracts.ts";
 import { type AnalyzerLoader, type EngineContext } from "./engine.ts";
-import type { DependencyGraph } from "./graph.ts";
+import { type DependencyGraph } from "./graph.ts";
 import type { ArchitecturePolicy, Domain, LoadedPolicy } from "./policy.ts";
 import type { Repository } from "./repository.ts";
 /** The domain owning a path: the longest root that is the path itself or a directory above it. */

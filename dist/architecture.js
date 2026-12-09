@@ -1,7 +1,8 @@
 import { buildReport, VALIDATION_VERSION, } from "./contracts.js";
-import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isArchived, runAnalyzers, scopedFiles, selectFiles, unusedAcknowledgementFindings, } from "./engine.js";
+import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isAnalyzerMetadata, isArchived, runAnalyzers, scopedFiles, selectFiles, unusedAcknowledgementFindings, } from "./engine.js";
+import { dependencyKey, METADATA_LANGUAGES, } from "./graph.js";
 import { checkSuppliedGraph, withProvenance } from "./graphTrust.js";
-import { basenameOf, compareStrings, isWithin, matchesAny } from "./paths.js";
+import { basenameOf, compareStrings, dirnameOf, isWithin, matchesAny } from "./paths.js";
 import { matchesAnySpecifier, specifierPatternProblem } from "./specifiers.js";
 /** The domain owning a path: the longest root that is the path itself or a directory above it. */
 export function domainOf(path, domains) {
@@ -16,6 +17,27 @@ function ownerOf(ctx, path) {
         ctx.owner.set(path, domainOf(path, ctx.policy.domains));
     return ctx.owner.get(path);
 }
+/**
+ * Whether an exception or known-edge target names this edge's target: the file itself, or — for a
+ * Go import, which names a package — the import path, which covers every file of the package.
+ */
+function namesTarget(ctx, target, e) {
+    return target === e.to || (ctx.languages.get(e.from) === "go" && target === e.specifier);
+}
+/** Groups edges by dependency (see `dependencyKey`), keeping graph order. */
+function byDependency(edges) {
+    const groups = new Map();
+    for (const e of edges) {
+        const key = dependencyKey(e);
+        const group = groups.get(key);
+        if (group)
+            group.push(e);
+        else
+            groups.set(key, [e]);
+    }
+    return [...groups.values()];
+}
+const alsoFiles = (n) => n > 1 ? ` and ${n - 1} other file${n > 2 ? "s" : ""} of the same package` : "";
 function edgesFromFiles(ctx, files) {
     const wanted = new Set(files);
     return ctx.graph.edges.filter((e) => wanted.has(e.from));
@@ -69,25 +91,39 @@ function domainDependencies(ctx, rule) {
         ctx.ledger.declare(rule.id, i, `${e.fromDomain} → ${e.toFile}`);
     });
     const out = [];
-    for (const e of ctx.graph.edges) {
-        if (e.resolution !== "resolved" || !e.to || rule.ignoreKinds.includes(e.kind))
-            continue;
-        if (!ctx.analyzed.has(e.from) || !ctx.analyzed.has(e.to))
-            continue;
-        const from = ownerOf(ctx, e.from);
-        const to = ownerOf(ctx, e.to);
-        if (!from || !to || from.id === to.id || from.mayImport.includes(to.id))
-            continue;
-        const exception = rule.exceptions.findIndex((x) => x.fromDomain === from.id && x.toFile === e.to);
-        if (exception !== -1) {
-            ctx.ledger.use(rule.id, exception);
-            continue;
+    const candidates = ctx.graph.edges.filter((e) => e.resolution === "resolved" &&
+        e.to !== undefined &&
+        !rule.ignoreKinds.includes(e.kind) &&
+        ctx.analyzed.has(e.from) &&
+        ctx.analyzed.has(e.to));
+    for (const group of byDependency(candidates)) {
+        // One finding per forbidden target domain of the dependency.
+        const violations = new Map();
+        for (const e of group) {
+            const to = e.to;
+            const from = ownerOf(ctx, e.from);
+            const target = ownerOf(ctx, to);
+            if (!from || !target || from.id === target.id || from.mayImport.includes(target.id))
+                continue;
+            const exception = rule.exceptions.findIndex((x) => x.fromDomain === from.id && namesTarget(ctx, x.toFile, e));
+            if (exception !== -1) {
+                ctx.ledger.use(rule.id, exception);
+                continue;
+            }
+            const seen = violations.get(target.id);
+            if (seen)
+                seen.count++;
+            else
+                violations.set(target.id, { edge: e, count: 1 });
         }
-        out.push(finding(rule, {
-            path: e.from,
-            ...(e.line && { line: e.line }),
-            message: `imports "${e.to}" (${e.kind} ${e.relation}) — ${from.id} -> ${to.id} is not in ${from.id}'s mayImport. ${from.description}`,
-        }));
+        for (const [toId, { edge: e, count }] of violations) {
+            const from = ownerOf(ctx, e.from);
+            out.push(finding(rule, {
+                path: e.from,
+                ...(e.line && { line: e.line }),
+                message: `imports "${e.to}"${alsoFiles(count)} (${e.kind} ${e.relation}) — ${from.id} -> ${toId} is not in ${from.id}'s mayImport. ${from.description}`,
+            }));
+        }
     }
     return out;
 }
@@ -119,7 +155,10 @@ function cycles(ctx, rule) {
                 dfs(next);
             else if (c === 1) {
                 const cycle = [...stack.slice(stack.indexOf(next)), next];
-                const signature = [...new Set(cycle)].sort(compareStrings).join("|");
+                // A Go import names a package (a directory) and reaches each of its files, so one package
+                // cycle runs through many file paths: Go files count as their package.
+                const unit = (p) => ctx.languages.get(p) === "go" ? `${dirnameOf(p)}/` : p;
+                const signature = [...new Set(cycle.map(unit))].sort(compareStrings).join("|");
                 if (reported.has(signature))
                     continue;
                 reported.add(signature);
@@ -142,36 +181,43 @@ function restrictedDependency(ctx, rule) {
         ctx.ledger.declare(rule.id, i, `${e.path} → ${e.target}`);
     });
     const out = [];
-    for (const e of edgesFromFiles(ctx, scopedFiles(ctx, rule.from))) {
-        if (rule.ignoreKinds.includes(e.kind))
-            continue;
-        // A repository target is a resolved file; a package target is the specifier itself. An
-        // external edge never has a file, so it is matched only against `packages`.
-        const target = e.resolution === "resolved" && e.to && matchesAny(e.to, rule.to)
-            ? e.to
-            : e.resolution === "external" &&
-                matchesAnySpecifier(e.specifier, rule.packages, languageOf(ctx, e.from))
-                ? e.specifier
-                : undefined;
-        if (target === undefined)
-            continue;
-        if (e.to && rule.excludeArchivedTargets && isArchived(ctx, e.to))
-            continue;
-        const exception = rule.exceptions.findIndex((x) => x.path === e.from && x.target === target);
-        if (exception !== -1) {
-            ctx.ledger.use(rule.id, exception);
-            continue;
+    const edges = edgesFromFiles(ctx, scopedFiles(ctx, rule.from)).filter((e) => !rule.ignoreKinds.includes(e.kind));
+    for (const group of byDependency(edges)) {
+        let first;
+        let count = 0;
+        for (const e of group) {
+            // A repository target is a resolved file; a package target is the specifier itself. An
+            // external edge never has a file, so it is matched only against `packages`.
+            const target = e.resolution === "resolved" && e.to && matchesAny(e.to, rule.to)
+                ? e.to
+                : e.resolution === "external" &&
+                    matchesAnySpecifier(e.specifier, rule.packages, languageOf(ctx, e.from))
+                    ? e.specifier
+                    : undefined;
+            if (target === undefined)
+                continue;
+            if (e.to && rule.excludeArchivedTargets && isArchived(ctx, e.to))
+                continue;
+            const exception = rule.exceptions.findIndex((x) => x.path === e.from && (x.target === target || namesTarget(ctx, x.target, e)));
+            if (exception !== -1) {
+                ctx.ledger.use(rule.id, exception);
+                continue;
+            }
+            first ??= { edge: e, target };
+            count++;
         }
+        if (!first)
+            continue;
         out.push(finding(rule, {
-            path: e.from,
-            ...(e.line && { line: e.line }),
-            message: `depends on "${target}", which this policy forbids for ${rule.from.join(", ")}`,
+            path: first.edge.from,
+            ...(first.edge.line && { line: first.edge.line }),
+            message: `depends on "${first.target}"${alsoFiles(count)}, which this policy forbids for ${rule.from.join(", ")}`,
         }));
     }
     return out;
 }
 function languageOf(ctx, path) {
-    return ctx.graph.files.find((f) => f.path === path)?.language;
+    return ctx.languages.get(path);
 }
 /**
  * Targets a rule names that exist nowhere in the repository (`validate` only, where every file is
@@ -215,14 +261,14 @@ function resourceOwnership(ctx, rule) {
     const who = rule.owners.length > 0
         ? `only its declared owners may (${rule.owners.map((o) => o.path).join(", ")})`
         : `no file may: ${rule.unowned}`;
-    for (const e of edgesFromFiles(ctx, files)) {
-        if (rule.ignoreKinds.includes(e.kind))
+    const edges = edgesFromFiles(ctx, files).filter((e) => !rule.ignoreKinds.includes(e.kind));
+    for (const group of byDependency(edges)) {
+        const e = group.find((x) => (x.resolution !== "resolved" &&
+            matchesAnySpecifier(x.specifier, rule.specifiers, languageOf(ctx, x.from))) ||
+            (x.to !== undefined && rule.files.includes(x.to)));
+        if (!e)
             continue;
-        const bySpecifier = e.resolution !== "resolved" &&
-            matchesAnySpecifier(e.specifier, rule.specifiers, languageOf(ctx, e.from));
-        const byFile = e.to !== undefined && rule.files.includes(e.to);
-        if (!bySpecifier && !byFile)
-            continue;
+        const bySpecifier = e.resolution !== "resolved";
         out.push(finding(rule, {
             path: e.from,
             ...(e.line && { line: e.line }),
@@ -301,19 +347,24 @@ function unmodeledDependency(ctx, rule) {
     });
     const files = scopedFiles(ctx, rule.watch).filter((f) => !ownerOf(ctx, f));
     const out = [];
-    for (const e of edgesFromFiles(ctx, files)) {
-        if (e.resolution !== "resolved" ||
-            !e.to ||
-            rule.ignoreKinds.includes(e.kind) ||
-            !ctx.analyzed.has(e.to))
-            continue;
+    const edges = edgesFromFiles(ctx, files).filter((e) => e.resolution === "resolved" &&
+        e.to !== undefined &&
+        !rule.ignoreKinds.includes(e.kind) &&
+        ctx.analyzed.has(e.to));
+    const reported = new Set();
+    for (const e of edges) {
         const to = ownerOf(ctx, e.to);
         if (!to)
             continue;
-        const index = rule.knownEdges.findIndex((k) => k.from === e.from && k.to === e.to);
+        const index = rule.knownEdges.findIndex((k) => k.from === e.from && namesTarget(ctx, k.to, e));
         if (index !== -1)
             ctx.ledger.use(rule.id, index);
-        const isKnown = known.has(`${e.from}|${e.to}`);
+        // One finding per dependency and target domain (a Go import fans out to every package file).
+        const once = `${dependencyKey(e)}\u0000${to.id}`;
+        if (reported.has(once))
+            continue;
+        reported.add(once);
+        const isKnown = index !== -1 || known.has(`${e.from}|${e.to}`);
         out.push(finding(rule, {
             path: e.from,
             ...(e.line && { line: e.line }),
@@ -373,6 +424,7 @@ function buildPlan(ctx) {
         matrix[a] = Object.fromEntries(ids.map((b) => [b, 0]));
     const outgoing = new Map();
     const incoming = new Map();
+    const counted = new Set();
     for (const e of ctx.graph.edges) {
         if (e.resolution !== "resolved" ||
             !e.to ||
@@ -384,9 +436,12 @@ function buildPlan(ctx) {
         const to = ownerOf(ctx, e.to);
         if (!from || !to || from.id === to.id)
             continue;
+        // A dependency counts once per domain pair, however many files of a package it reaches.
+        const once = `${dependencyKey(e)}\u0000${to.id}`;
         const row = matrix[from.id];
-        if (row)
+        if (row && !counted.has(once))
             row[to.id] = (row[to.id] ?? 0) + 1;
+        counted.add(once);
         outgoing.set(from.id, (outgoing.get(from.id) ?? new Set()).add(e.from));
         incoming.set(to.id, (incoming.get(to.id) ?? new Set()).add(e.to));
     }
@@ -457,6 +512,7 @@ export async function runArchitecture(options) {
     const base = { repo, mode, files: policy.files, staged };
     if (mode === "check") {
         const relevant = (p) => p === loaded.identity.path ||
+            isAnalyzerMetadata(p, policy.analyzers) ||
             policy.domains.some((d) => isWithin(p, d.root)) ||
             matchesAny(p, policy.relevantPaths) ||
             policy.rules.some((r) => matchesAny(p, PER_FILE_GLOBS(r)));
@@ -479,7 +535,7 @@ export async function runArchitecture(options) {
             expectedFiles: expectedGraphFiles(analysisFiles(base, policy), policy.analyzers),
         })
         : undefined;
-    const analyzed = new Set(graph.files.filter((f) => f.language !== "toml").map((f) => f.path));
+    const analyzed = new Set(graph.files.filter((f) => !METADATA_LANGUAGES.has(f.language)).map((f) => f.path));
     const scope = new Set(mode === "check" ? staged.map((c) => c.path) : analyzed);
     const coverage = evaluateCoverage(graph, policy.coverage, Object.keys(policy.analyzers), mode === "check" ? (p) => scope.has(p) : undefined);
     const ctx = {
@@ -489,6 +545,7 @@ export async function runArchitecture(options) {
         ledger: new ExceptionLedger(),
         analyzed,
         owner: new Map(),
+        languages: new Map(graph.files.map((f) => [f.path, f.language])),
         policyPath: loaded.identity.path,
     };
     const findings = [...coverage.findings];

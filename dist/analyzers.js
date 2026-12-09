@@ -36,6 +36,10 @@ export async function loadAnalyzer(id, options) {
         const { createTypeScriptAnalyzer } = await import("./typescript.js");
         return createTypeScriptAnalyzer(options);
     }
+    if (id === "go") {
+        const { createGoAnalyzer } = await import("./go.js");
+        return createGoAnalyzer(options);
+    }
     const { createRustAnalyzer } = await import("./rust.js");
     return createRustAnalyzer(options);
 }

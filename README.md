@@ -9,10 +9,10 @@
 
 # @comforge/validation
 
-Hygiene, architecture and agent-security rules for a repository, written as data and checked deterministically. Say which directories may import which, who owns a resource, which files must never be deleted, and which changes to an agent's own permissions, MCP servers and CI must never pass; `comforge architecture check`, `comforge hygiene check` and `comforge security check` fail the change that breaks them, the last judged by the policy on the base branch. TypeScript/JavaScript and (bounded) Rust are analyzed out of the box; any other language can supply its own dependency graph. No model, no network, and it never changes a file.
+Hygiene, architecture and agent-security rules for a repository, written as data and checked deterministically. Say which directories may import which, who owns a resource, which files must never be deleted, and which changes to an agent's own permissions, MCP servers and CI must never pass; `comforge architecture check`, `comforge hygiene check` and `comforge security check` fail the change that breaks them, the last judged by the policy on the base branch. TypeScript/JavaScript, (bounded) Rust and Go are analyzed out of the box (Go is new and not in 0.4.0); any other language can supply its own dependency graph. No model, no network, and it never changes a file.
 
-[![npm](https://img.shields.io/npm/v/@comforge/validation?label=npm&color=0b7285)](https://www.npmjs.com/package/@comforge/validation)
-[![License](https://img.shields.io/npm/l/@comforge/validation?color=0b7285)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@comforge/validation?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/validation)
+[![License](https://img.shields.io/npm/l/@comforge/validation?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
 
 Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives coding agents a repository's decisions, its rules and a governed path to a pull request. Optional: with it installed next to [`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli), `comforge hygiene` and `comforge architecture` check a repository. [Concept](https://github.com/vikramrao1994/comforge/blob/main/docs/concepts/repository-policy.md) · [polyglot reference repository](https://github.com/vikramrao1994/comforge/tree/main/examples/validation-consumer)
 
@@ -22,11 +22,12 @@ Part of [Comforge](https://github.com/vikramrao1994/comforge), which gives codin
 npm install --save-exact @comforge/validation             # engines and policies (zod, yaml)
 npm install --save-exact ts-morph                          # TypeScript / JavaScript analyzer
 npm install --save-exact web-tree-sitter tree-sitter-rust  # Rust analyzer (also needs cargo)
+npm install --save-exact web-tree-sitter tree-sitter-go    # Go analyzer (no Go toolchain needed)
 ```
 
 The analyzers' parsers are optional peer dependencies: install only those your policy
-configures. `tree-sitter-rust` is used for its `.wasm` grammar only; installing it with
-`--ignore-scripts` is fine.
+configures. `tree-sitter-rust` and `tree-sitter-go` are used for their `.wasm` grammars only;
+installing them with `--ignore-scripts` is fine.
 
 ## Quick start
 
@@ -52,7 +53,7 @@ process.exitCode = exitStatus(report); // 0 pass/skipped, 1 fail, 4 incomplete
 | Policy (`comforge-*-policy/v1`, JSON) | rules, domains, owners, exceptions with reasons | no |
 | Engines (`runHygiene`, `runArchitecture`) | evaluating rules over facts, deterministic findings | no |
 | Graph (`comforge-dependency-graph/v1`) | files, edges (kind, relation, resolution), diagnostics, literals | no |
-| Analyzers (`typescript`, `rust`) | turning source into the graph | yes |
+| Analyzers (`typescript`, `rust`, `go`) | turning source into the graph | yes |
 
 A policy rule is an *instance* of a rule *type*: you choose its `id` (the stable rule id every
 finding carries), its `severity`, its `remediation` text and its reasoned `exceptions`. The engine
@@ -162,6 +163,7 @@ repository path, so it goes in `packages` (`restricted-dependency`) or `specifie
 | `fs` or `node:fs` | `fs`, `node:fs`, `fs/promises` (one built-in identity) | `fsevents` |
 | `bun:sqlite` | `bun:sqlite` (other schemes as written) | `bun:test` |
 | `serde`, `serde::de` (Rust) | `serde::…`, `serde::de::…` | `serde_json` |
+| `database/sql`, `github.com/lib/pq` (Go) | `database/sql`, `database/sql/driver`; `github.com/lib/pq/…` | `github.com/lib/pqx`; a Go `os` never matches `node:os` |
 
 Refused when the policy loads, never ignored: other wildcards, `node_modules/…` paths, relative
 paths in `packages`/`specifiers`, and a package or `node:` name in `to`. A rule with nothing to
@@ -193,6 +195,44 @@ targets and `path` dependencies; `mod x;` resolves to `x.rs`/`x/mod.rs` with `#[
 module prefix; `#[cfg(test)]` modules and test targets are `test` edges. Not supported, and
 reported: macro-generated modules, `include!`, other `#[cfg]` (treated as present), re-export
 chains. Rust `use` cycles are legal, so the default cycle rule does not count `use` edges.
+
+**Go** (`tree-sitter-go`; reads `go.mod`, `go.work` and `vendor/modules.txt` itself, runs no
+`go` command and downloads nothing): every import form (grouped, alias, `_`, `.`, raw and
+escaped strings); `_test.go` files and external test packages (`test` edges); build constraints
+(`//go:build`, `// +build`, `_GOOS`/`_GOARCH` names, cgo) evaluated for declared target
+profiles; module resolution through the nearest `go.mod`, nested module boundaries, the longest
+module path, `require`, local and remote `replace`, `go.work` `use` and `replace` (the workspace
+wins) and vendor mode; standard library paths from a list generated from Go 1.27.5, never "no
+dot means standard". A Go import names a package, so it becomes one edge per file of that
+package built under the importer's profiles; rules count such a group as one dependency, and an
+exception may name the import path to cover the whole package. Reported, never guessed:
+imports no module, requirement or standard library provides (`unresolved`); invalid import
+paths, GOPATH mode and replacements outside the repository (`unsupported`); files no declared
+profile builds, symlinked Go files, malformed metadata, several packages in one directory and
+imports of another tree's `internal` packages (diagnostics). Not analyzed: `//go:embed`, cgo
+directives and C code, assembly, `go:generate`, external modules' code.
+
+```json
+"analyzers": {
+  "go": {
+    "profiles": [
+      { "goos": "linux", "goarch": "amd64" },
+      { "goos": "windows", "goarch": "amd64", "cgo": true, "tags": ["integration"] }
+    ],
+    "goWork": "auto"
+  }
+}
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `profiles` | one: `linux`/`amd64`, cgo off, no tags | target profiles; a file is built when any profile builds it, and an edge only links files some common profile builds. Never the host's configuration |
+| `goVersion` | `1.27` | release tags `go1.1`…`go1.N` that hold |
+| `goWork` | `auto` | `auto` honours the nearest `go.work` like the go command; `off` is `GOWORK=off` |
+| `grammar` | `tree-sitter-go`'s | a consumer-supplied grammar `.wasm` |
+
+In `check`, a staged `go.mod`, `go.sum`, `go.work`, `go.work.sum` or `vendor/modules.txt` is
+relevant wherever it is, because it can change what every import resolves to.
 
 ## Supplied graphs and trust
 
@@ -261,8 +301,12 @@ and remove it).
 
 ## Limitations
 
-- Analysis is TypeScript/JavaScript and Rust only (scope above). Other languages need a supplied
-  graph, with the trust rules above.
+- Analysis is TypeScript/JavaScript, Rust and Go only (scope above). Other languages need a
+  supplied graph, with the trust rules above.
+- Go: a policy checks dependencies, not compiler legality; the one legality rule reported is
+  `internal` visibility. With several profiles, edges are their union; a file-level path that
+  mixes profiles through files every profile builds is possible in principle, so declare one
+  profile per configuration that must be cycle-free.
 - Cross-service relationships (HTTP, RPC, queues, FFI) are never discovered from source; declare
   them in `declaredRelationships`.
 - Computed specifiers, macro-generated Rust modules, `include!`, conditional compilation other
