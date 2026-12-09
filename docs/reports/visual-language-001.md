@@ -116,11 +116,11 @@ Measured from full-page captures in both themes (identical per theme;
 
 | Width | Page height before → after | Validation heading before → after |
 |---|---|---|
-| 1440 | 5,673 → 6,341 px (+11.8%) | 3,254 → 1,555 px |
-| 1024 | 5,804 → 6,547 px (+12.8%) | 3,321 → 1,569 px |
-| 768 | 7,627 → 8,741 px (+14.6%) | 3,968 → 1,882 px |
-| 390 | 9,207 → 10,683 px (+16.0%) | 4,667 → 2,174 px |
-| 320 | 10,253 → 11,773 px (+14.8%) | 5,374 → 2,402 px |
+| 1440 | 5,673 → 6,340 px (+11.8%) | 3,254 → 1,554 px |
+| 1024 | 5,804 → 6,562 px (+13.1%) | 3,321 → 1,572 px |
+| 768 | 7,627 → 8,756 px (+14.8%) | 3,968 → 1,881 px |
+| 390 | 9,207 → 10,698 px (+16.2%) | 4,667 → 2,173 px |
+| 320 | 10,253 → 11,812 px (+15.2%) | 5,374 → 2,425 px |
 
 The page is longer: the overview and four schematics add content. Duplicated prose was removed
 to keep the increase down (the overview has no descriptions; the validation section lost a
@@ -179,8 +179,8 @@ Chromium through Playwright, local static server, five runs per case, medians
 
 | Case | LCP before → after | CLS | Blocking time before → after |
 |---|---|---|---|
-| mobile 390×844, CPU ×4 | 132 → 140 ms | 0 → 0 | 0 → 3 ms |
-| desktop 1440×900 | 56 → 56 ms | 0 → 0 | 0 → 0 ms |
+| mobile 390×844, CPU ×4 | 132 → 136 ms | 0 → 0 | 0 → 2 ms |
+| desktop 1440×900 | 56 → 60 ms | 0 → 0 | 0 → 0 ms |
 
 Lighthouse is not installed on this machine, so these are not Lighthouse scores. No animation
 runs at idle (the existing motion tests).
@@ -189,8 +189,9 @@ runs at idle (the existing motion tests).
 
 Before and after at 1440, 1024, 768, 390 and 320 px in both themes were captured with the
 `homepage composition` case of `tests/e2e/screenshots.spec.ts` and inspected. They are not
-committed: they are attached to issue #123 as verified artifacts bound to the commit each shows
-([evidence index](../../evidence/visual-language-001/README.md)). The mockups attached to the
+committed: they are attached to issue #123 as verified artifacts bound to the commit each shows:
+[before](https://github.com/vikramrao1994/comforge/issues/123#issuecomment-7561010468) (`25de1aa`) and [after](https://github.com/vikramrao1994/comforge/issues/123#issuecomment-7561161692) (`9b69a7f`); see the
+[evidence index](../../evidence/visual-language-001/README.md). The mockups attached to the
 issue are inputs, not screenshots.
 
 ## Limitations
@@ -200,3 +201,5 @@ issue are inputs, not screenshots.
 - No Lighthouse, manual screen-reader or real-device check.
 - The capability glyphs need JavaScript; the server HTML holds a same-size empty box.
 - The page is 12–16% longer.
+- Performance is a local Chromium measurement; differences of a few milliseconds are within
+  run-to-run noise.
