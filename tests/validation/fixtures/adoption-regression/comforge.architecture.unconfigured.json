@@ -1,0 +1,9 @@
+{
+  "schema": "comforge-architecture-policy/v1",
+  "analyzers": {},
+  "coverage": { "require": ["go"] },
+  "domains": [{ "id": "kernel", "root": "internal/kernel", "description": "Pure kernel: no database." }],
+  "rules": [
+    { "id": "kernel-no-database", "type": "restricted-dependency", "severity": "error", "from": ["internal/kernel/**"], "packages": ["database/sql"] }
+  ]
+}

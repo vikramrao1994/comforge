@@ -37,6 +37,7 @@ import {
   type GraphEdge,
   type GraphFile,
   type GraphLiteral,
+  LIMITS,
 } from "./graph.ts";
 import {
   basenameOf,
@@ -54,8 +55,13 @@ const STD_CRATES = new Set(["std", "core", "alloc", "proc_macro", "test"]);
 interface SyntaxNode {
   readonly type: string;
   readonly text: string;
+  readonly isNamed: boolean;
+  readonly startIndex: number;
+  readonly endIndex: number;
   readonly startPosition: { readonly row: number };
+  readonly children: readonly SyntaxNode[];
   readonly namedChildren: readonly SyntaxNode[];
+  readonly parent: SyntaxNode | null;
   readonly hasError: boolean;
   childForFieldName(name: string): SyntaxNode | null;
   descendantsOfType(types: string | string[]): SyntaxNode[];
@@ -243,12 +249,21 @@ interface UsePath {
 
 function segmentsOf(node: SyntaxNode | null): string[] {
   if (!node) return [];
-  if (node.type === "scoped_identifier") {
-    const path = node.childForFieldName("path");
-    const name = node.childForFieldName("name");
-    return [...(path ? segmentsOf(path) : ["::"]), name?.text ?? ""];
+  // Iterative, so a path of any length cannot overflow the stack; same result as the recursion
+  // `[...(path ? segmentsOf(path) : ["::"]), name]` it replaces.
+  const reversed: string[] = [];
+  let n: SyntaxNode = node;
+  while (n.type === "scoped_identifier") {
+    reversed.push(n.childForFieldName("name")?.text ?? "");
+    const path = n.childForFieldName("path");
+    if (!path) {
+      reversed.push("::");
+      return reversed.reverse();
+    }
+    n = path;
   }
-  return [node.text];
+  reversed.push(n.text);
+  return reversed.reverse();
 }
 
 export function flattenUse(node: SyntaxNode, prefix: readonly string[] = []): UsePath[] {
@@ -345,6 +360,254 @@ function pathAttribute(attrs: readonly SyntaxNode[]): string | undefined {
 
 const isCfgTest = (attrs: readonly SyntaxNode[]): boolean =>
   attrs.some((a) => /^#\[\s*cfg\s*\(\s*test\s*\)\s*\]$/.test(a.text));
+
+// ---------------------------------------------------------------------------------------------
+// Qualified paths
+// ---------------------------------------------------------------------------------------------
+
+const SCOPED = new Set(["scoped_identifier", "scoped_type_identifier"]);
+/**
+ * Items that bind a name in the type namespace, where a path's leading segment is looked up. A
+ * function, constant or static named `std` does not shadow the crate `std` in `std::net::…`.
+ */
+const TYPE_ITEMS = new Set(["struct_item", "enum_item", "union_item", "trait_item", "type_item"]);
+/** Subtrees whose paths are not code of this module: their own scopes, or not paths at all. */
+const NOT_CODE = new Set([
+  "mod_item",
+  "use_declaration",
+  "extern_crate_declaration",
+  "macro_definition",
+  "visibility_modifier",
+]);
+
+const sameNode = (a: SyntaxNode | null, b: SyntaxNode): boolean =>
+  a !== null && a.startIndex === b.startIndex && a.endIndex === b.endIndex && a.type === b.type;
+
+/** The segments of a path node, or `undefined` when its root is not a plain path (`<T as X>::`). */
+export function pathSegments(node: SyntaxNode): string[] | undefined {
+  // Iterative: a path of any length cannot overflow the stack.
+  const reversed: string[] = [];
+  let n: SyntaxNode | null = node;
+  while (n) {
+    switch (n.type) {
+      case "scoped_identifier":
+      case "scoped_type_identifier": {
+        const name = n.childForFieldName("name");
+        if (!name) return undefined;
+        reversed.push(name.text);
+        const path = n.childForFieldName("path");
+        if (!path) {
+          reversed.push("::");
+          return reversed.reverse();
+        }
+        n = path;
+        continue;
+      }
+      case "generic_type":
+      case "generic_function":
+        n = n.childForFieldName(n.type === "generic_type" ? "type" : "function");
+        continue;
+      case "identifier":
+      case "type_identifier":
+        reversed.push(n.text);
+        return reversed.reverse();
+      case "crate":
+      case "self":
+      case "super":
+        reversed.push(n.type);
+        return reversed.reverse();
+      default:
+        return undefined;
+    }
+  }
+  return undefined;
+}
+
+/** Whether a scoped path node is the prefix of a longer path (then the longer one is recorded). */
+function isPathPrefix(node: SyntaxNode): boolean {
+  let n = node;
+  let p = n.parent;
+  if (p && (p.type === "generic_type" || p.type === "generic_function")) {
+    if (!sameNode(p.childForFieldName(p.type === "generic_type" ? "type" : "function"), n))
+      return false;
+    n = p;
+    p = n.parent;
+  }
+  return p !== null && SCOPED.has(p.type) && sameNode(p.childForFieldName("path"), n);
+}
+
+/** `a::b::self` names `a::b`. */
+const withoutSelf = (segments: readonly string[]): string[] =>
+  segments.length > 1 && segments[segments.length - 1] === "self"
+    ? segments.slice(0, -1)
+    : [...segments];
+
+/**
+ * A name bound in a scope: `null` for an item (a local type: a path through it is not a
+ * dependency), or the path a `use` binds it to (`use std::net as n` binds `n` to `std::net`), so a
+ * path through the name is read as the path it stands for.
+ */
+type Binding = readonly string[] | null;
+
+/** Names a `use` tree binds in its scope, each with the path it stands for, and its glob imports. */
+export function useBindings(node: SyntaxNode): {
+  names: Map<string, string[]>;
+  globs: string[][];
+} {
+  const names = new Map<string, string[]>();
+  const globs: string[][] = [];
+  const bind = (name: string | undefined, segments: readonly string[]): void => {
+    if (name && name !== "_" && name !== "self") names.set(name, withoutSelf(segments));
+  };
+  const walk = (n: SyntaxNode, prefix: readonly string[]): void => {
+    switch (n.type) {
+      case "scoped_use_list": {
+        const path = n.childForFieldName("path");
+        const list = n.childForFieldName("list");
+        const base = [...prefix, ...(path ? (pathSegments(path) ?? [path.text]) : [])];
+        if (list) walk(list, base);
+        return;
+      }
+      case "use_list":
+        for (const c of n.namedChildren) {
+          if (c.type === "self") bind(prefix[prefix.length - 1], prefix);
+          else walk(c, prefix);
+        }
+        return;
+      case "use_as_clause": {
+        const path = n.childForFieldName("path");
+        const segments = [...prefix, ...(path ? (pathSegments(path) ?? []) : [])];
+        bind(n.childForFieldName("alias")?.text, segments);
+        return;
+      }
+      case "use_wildcard": {
+        const inner = n.namedChildren[0];
+        globs.push([...prefix, ...(inner ? (pathSegments(inner) ?? []) : [])]);
+        return;
+      }
+      default: {
+        const segments = withoutSelf([...prefix, ...(pathSegments(n) ?? [])]);
+        bind(segments[segments.length - 1], segments);
+      }
+    }
+  };
+  walk(node, []);
+  return { names, globs };
+}
+
+/**
+ * What a body declares directly: type-namespace items, `use` bindings, extern crate aliases (an
+ * unaliased `extern crate x;` binds nothing new: `x::…` is still the crate), and glob imports.
+ */
+function declarationsOf(body: SyntaxNode): {
+  names: Map<string, Binding>;
+  globs: string[][];
+} {
+  const names = new Map<string, Binding>();
+  const globs: string[][] = [];
+  for (const c of body.namedChildren) {
+    if (TYPE_ITEMS.has(c.type)) {
+      const name = c.childForFieldName("name");
+      if (name) names.set(name.text, null);
+    } else if (c.type === "use_declaration") {
+      const arg = c.childForFieldName("argument");
+      if (!arg) continue;
+      const b = useBindings(arg);
+      for (const [n, segments] of b.names) names.set(n, segments);
+      globs.push(...b.globs);
+    } else if (c.type === "extern_crate_declaration") {
+      const name = c.childForFieldName("name")?.text;
+      const alias = c.childForFieldName("alias")?.text;
+      if (name && alias && alias !== "_") names.set(alias, ["::", name]);
+    }
+  }
+  return { names, globs };
+}
+
+/** Items whose generic parameters scope over their body. */
+const GENERIC_ITEMS = new Set([
+  "function_item",
+  "function_signature_item",
+  "struct_item",
+  "enum_item",
+  "union_item",
+  "trait_item",
+  "impl_item",
+  "type_item",
+]);
+
+function typeParameterNames(node: SyntaxNode): string[] {
+  if (!GENERIC_ITEMS.has(node.type)) return [];
+  const params = node.childForFieldName("type_parameters");
+  if (!params) return [];
+  return params.namedChildren.flatMap((p) => {
+    if (p.type === "type_identifier") return [p.text];
+    const name = p.childForFieldName("name") ?? p.childForFieldName("left");
+    return name ? [name.text] : [];
+  });
+}
+
+/** A path as found in source: its segments, line, and whether it came from a macro's tokens. */
+interface FoundPath {
+  readonly segments: readonly string[];
+  readonly line: number;
+}
+
+/**
+ * Paths inside a token tree (macro arguments, attribute arguments): `a::b` sequences of
+ * identifier tokens. Not preceded by `.` (a method or field) or `$` (a macro variable).
+ */
+function tokenPaths(tree: SyntaxNode, out: FoundPath[]): void {
+  const tokens = tree.children;
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i] as SyntaxNode;
+    if (t.type === "token_tree") {
+      tokenPaths(t, out);
+      i++;
+      continue;
+    }
+    const prev = i > 0 ? (tokens[i - 1] as SyntaxNode).type : "";
+    const startsPath =
+      (t.type === "::" && isSegmentToken(tokens[i + 1])) ||
+      (isSegmentToken(t) && tokens[i + 1]?.type === "::");
+    if (
+      !startsPath ||
+      prev === "::" ||
+      prev === "." ||
+      prev === "$" ||
+      isSegmentToken(tokens[i - 1])
+    ) {
+      i++;
+      continue;
+    }
+    const segments: string[] = [];
+    let j = i;
+    if (t.type === "::") {
+      segments.push("::");
+      j++;
+    }
+    while (isSegmentToken(tokens[j])) {
+      segments.push(segmentText(tokens[j] as SyntaxNode));
+      if (tokens[j + 1]?.type === "::" && isSegmentToken(tokens[j + 2])) j += 2;
+      else {
+        j++;
+        break;
+      }
+    }
+    if (segments.filter((x) => x !== "::").length >= 2)
+      out.push({ segments, line: t.startPosition.row + 1 });
+    i = Math.max(j, i + 1);
+  }
+}
+
+function isSegmentToken(t: SyntaxNode | undefined): boolean {
+  return (
+    t !== undefined &&
+    (t.type === "identifier" || t.type === "crate" || t.type === "self" || t.type === "super")
+  );
+}
+const segmentText = (t: SyntaxNode): string => (t.type === "identifier" ? t.text : t.type);
 
 export async function createRustAnalyzer(
   options: AnalyzerOptions["rust"],
@@ -559,38 +822,32 @@ export async function createRustAnalyzer(
         return lib ? indexes.get(lib) : undefined;
       };
 
-      const emitUse = (
-        scope: Pending,
-        use: UsePath,
-        line: number,
-        relation: "use" | "extern-crate",
-      ): void => {
+      type PathTarget =
+        | { kind: "external" }
+        | { kind: "unresolved" }
+        | { kind: "module"; module: Module; rest: string[] };
+      /**
+       * Resolves a path's segments from a module scope, as a `use` path resolves: `::crate`,
+       * `crate::`, `self::`/`super::`, a child module, then a workspace crate, the standard
+       * library or a declared dependency.
+       */
+      const resolveSegments = (scope: Pending, segments: readonly string[]): PathTarget => {
         const { crate, root, module } = scope;
-        const index = indexes.get(root.file);
-        if (!index || use.segments.length === 0) return;
-        const specifier = `${use.segments.join("::").replace(/^::::/, "::")}${use.wildcard ? "::*" : ""}`;
-        const kind = module.kind;
-        const base = { from: module.file, specifier, kind, relation, line, analyzer: ID } as const;
-        let [first, ...rest] = use.segments as string[];
+        const index = indexes.get(root.file) as ModuleIndex;
+        let [first, ...rest] = segments as string[];
         let target: { index: ModuleIndex; path: string[] } | undefined;
         if (first === "::") {
           first = rest.shift() ?? "";
           const idx = crateTarget(crate, root, first);
           if (idx) target = { index: idx, path: rest };
-          else if (STD_CRATES.has(first) || crate.declared.has(first)) {
-            edges.push({ ...base, resolution: "external" });
-            return;
-          }
+          else if (STD_CRATES.has(first) || crate.declared.has(first)) return { kind: "external" };
         } else if (first === "crate") target = { index, path: rest };
         else if (first === "self" || first === "super") {
           const path = [...module.path];
           let segs = [first, ...rest];
           while (segs[0] === "super" || segs[0] === "self") {
             if (segs[0] === "super") {
-              if (path.length === 0) {
-                edges.push({ ...base, resolution: "unresolved" });
-                return;
-              }
+              if (path.length === 0) return { kind: "unresolved" };
               path.pop();
             }
             segs = segs.slice(1);
@@ -601,18 +858,29 @@ export async function createRustAnalyzer(
         } else if (first !== undefined) {
           const idx = crateTarget(crate, root, first);
           if (idx) target = { index: idx, path: rest };
-          else if (STD_CRATES.has(first) || crate.declared.has(first)) {
-            edges.push({ ...base, resolution: "external" });
-            return;
-          }
+          else if (STD_CRATES.has(first) || crate.declared.has(first)) return { kind: "external" };
         }
-        if (!target) {
-          edges.push({ ...base, resolution: "unresolved" });
-          return;
-        }
+        if (!target) return { kind: "unresolved" };
         const found = resolveInIndex(target.index, target.path);
-        if (!found) {
-          edges.push({ ...base, resolution: "unresolved" });
+        if (!found) return { kind: "unresolved" };
+        return { kind: "module", module: found.module, rest: found.rest };
+      };
+
+      const emitUse = (
+        scope: Pending,
+        use: UsePath,
+        line: number,
+        relation: "use" | "extern-crate",
+      ): void => {
+        const { root, module } = scope;
+        const index = indexes.get(root.file);
+        if (!index || use.segments.length === 0) return;
+        const specifier = `${use.segments.join("::").replace(/^::::/, "::")}${use.wildcard ? "::*" : ""}`;
+        const kind = module.kind;
+        const base = { from: module.file, specifier, kind, relation, line, analyzer: ID } as const;
+        const found = resolveSegments(scope, use.segments);
+        if (found.kind !== "module") {
+          edges.push({ ...base, resolution: found.kind });
           return;
         }
         if (found.module.file === module.file) return; // an item of this same file
@@ -665,7 +933,206 @@ export async function createRustAnalyzer(
           visitScope(scope, child);
         }
       };
-      for (const scope of scopes) visitScope(scope, scope.node);
+      for (const scope of scopes) {
+        try {
+          visitScope(scope, scope.node);
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          diagnostics.push({
+            analyzer: ID,
+            kind: "limit",
+            path: scope.module.file,
+            message: `syntax nested too deeply; use declarations of ${scope.module.file} are incomplete`,
+          });
+        }
+      }
+
+      /**
+       * Rust paths written outside `use` declarations — in expressions, types, trait bounds,
+       * generic arguments, attributes and macro arguments — become `path` edges, so a dependency
+       * needs no `use` to be seen (`std::net::TcpStream::connect(…)`). The first segment decides,
+       * as the compiler's lexical lookup in the type namespace does: a local type or generic
+       * parameter is not a dependency; a `use` binding (including a local glob import's names, and
+       * an extern crate alias) stands for the path it binds, so `use std as s; s::net::…` is
+       * `std::net::…`; `crate`/`self`/`super` and child modules resolve in the module tree; then
+       * a workspace crate, the standard library or a declared dependency (by its Cargo name in
+       * code) is the target. Anything else is not a dependency (`Vec::new`, a prelude type) and
+       * yields nothing.
+       *
+       * One edge per file, kind and specifier (a repeated path adds nothing); a path to a module
+       * file a `use` of the same file already reaches adds nothing. A path to an external crate is
+       * kept even when a `use` names a prefix of it (`use std;` does not show `std::net`); the rules
+       * report one finding per file and matched pattern, so a `use` plus references is one
+       * violation. A module declared inside a function body is walked; its `self::`/`super::`
+       * paths are reported unsupported. Not seen: paths produced by macro expansion, `$crate`
+       * paths inside `macro_rules!` bodies, names an external glob import brings into scope.
+       */
+      const qualifiedPaths = (
+        pending: readonly Pending[],
+        resolve: typeof resolveSegments,
+        existing: readonly GraphEdge[],
+      ): GraphEdge[] => {
+        const declared = new Map<string, ReturnType<typeof declarationsOf>>();
+        const moduleKey = (root: CrateRoot, module: Module): string =>
+          `${root.file}|${key(module.path)}`;
+        for (const p of pending) declared.set(moduleKey(p.root, p.module), declarationsOf(p.node));
+        /** Names in scope in a module: its local glob imports' names, then its own declarations. */
+        const visible = (p: Pending): Map<string, Binding> => {
+          const own = declared.get(moduleKey(p.root, p.module));
+          const names = new Map<string, Binding>();
+          for (const glob of own?.globs ?? []) {
+            const target = resolve(p, glob);
+            if (target.kind !== "module" || target.rest.length > 0) continue;
+            for (const [n, b] of declared.get(moduleKey(p.root, target.module))?.names ?? [])
+              names.set(n, b);
+          }
+          for (const [n, b] of own?.names ?? []) names.set(n, b);
+          return names;
+        };
+        // `extern crate x as y;` in a crate root puts `y` in every module's extern prelude.
+        const rootAliases = new Map<string, Map<string, string>>(); // root file → alias → crate
+        for (const p of pending) {
+          if (p.module.path.length > 0) continue;
+          const aliases = new Map<string, string>();
+          for (const c of p.node.namedChildren) {
+            if (c.type !== "extern_crate_declaration") continue;
+            const name = c.childForFieldName("name")?.text;
+            const alias = c.childForFieldName("alias")?.text;
+            if (name && alias) aliases.set(alias, name);
+          }
+          rootAliases.set(p.root.file, aliases);
+        }
+        // Module files each file's `use` edges already reach.
+        const reached = new Set<string>();
+        for (const e of existing)
+          if ((e.relation === "use" || e.relation === "extern-crate") && e.to !== undefined)
+            reached.add(`${e.from}|${e.kind}|${e.to}`);
+
+        const out = new Map<string, GraphEdge>();
+        for (const p of pending) {
+          const found: FoundPath[] = [];
+          let scopeStack: Map<string, Binding>[] = [visible(p)];
+          let localModules = 0;
+          const lookup = (name: string): Binding | undefined => {
+            for (let i = scopeStack.length - 1; i >= 0; i--) {
+              const b = scopeStack[i]?.get(name);
+              if (b !== undefined) return b;
+            }
+            return undefined;
+          };
+          const check = (segments: readonly string[], line: number): void => {
+            const first = segments[0] as string;
+            if (first === "Self" || first.startsWith("$")) return;
+            if (first === "self" || first === "super") {
+              if (localModules > 0) {
+                diagnostics.push({
+                  analyzer: ID,
+                  kind: "unsupported-syntax",
+                  path: p.module.file,
+                  line,
+                  message: `${segments.join("::")} inside a module declared in a function body is not resolved`,
+                });
+                return;
+              }
+            } else if (first !== "::" && first !== "crate") {
+              const binding = lookup(first);
+              if (binding === null) return; // a local type or generic parameter
+              if (binding !== undefined) {
+                found.push({ segments: [...binding, ...segments.slice(1)], line });
+                return;
+              }
+            }
+            found.push({ segments, line });
+          };
+          let tooDeep = false;
+          const walk = (node: SyntaxNode, depth: number): void => {
+            if (depth > 2000) {
+              tooDeep = true;
+              return;
+            }
+            if (node.type === "mod_item") {
+              // A module declared inside a function body is not in the module tree: walk it with
+              // its own scope (it does not see the function's locals).
+              const body = depth > 0 ? node.childForFieldName("body") : null;
+              if (!body) return;
+              const saved = scopeStack;
+              scopeStack = [new Map(declarationsOf(body).names)];
+              localModules++;
+              for (const c of body.namedChildren) walk(c, depth + 1);
+              localModules--;
+              scopeStack = saved;
+              return;
+            }
+            if (NOT_CODE.has(node.type)) return;
+            if (node.type === "token_tree") {
+              const paths: FoundPath[] = [];
+              tokenPaths(node, paths);
+              for (const x of paths) check(x.segments, x.line);
+              return;
+            }
+            if (SCOPED.has(node.type) && !isPathPrefix(node)) {
+              const segments = pathSegments(node);
+              if (segments) check(segments, node.startPosition.row + 1);
+            }
+            const params = typeParameterNames(node);
+            const block = node.type === "block" ? declarationsOf(node).names : undefined;
+            const pushed = params.length > 0 || block !== undefined;
+            if (pushed) {
+              const frame = new Map<string, Binding>(block ?? []);
+              for (const name of params) frame.set(name, null);
+              scopeStack.push(frame);
+            }
+            for (const c of node.namedChildren) walk(c, depth + 1);
+            if (pushed) scopeStack.pop();
+          };
+          try {
+            for (const c of p.node.namedChildren) walk(c, 0);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            tooDeep = true;
+          }
+          if (tooDeep)
+            diagnostics.push({
+              analyzer: ID,
+              kind: "limit",
+              path: p.module.file,
+              message: `syntax nested too deeply; qualified paths of ${p.module.file} are incomplete`,
+            });
+
+          const from = p.module.file;
+          const kind = p.module.kind;
+          const aliases = rootAliases.get(p.root.file);
+          for (const { segments: written, line } of found) {
+            let segments = written;
+            const alias = aliases?.get(written[0] as string);
+            if (alias !== undefined) segments = [alias, ...written.slice(1)];
+            const specifier = segments.filter((x, i) => !(i === 0 && x === "::")).join("::");
+            const base = { from, specifier, kind, relation: "path", line, analyzer: ID } as const;
+            const target =
+              alias !== undefined ? ({ kind: "external" } as const) : resolve(p, segments);
+            if (target.kind === "module") {
+              const to = target.module.file;
+              if (to === from || reached.has(`${from}|${kind}|${to}`)) continue;
+              const k = `${from}|${kind}|to|${to}`;
+              if (!out.has(k)) out.set(k, { ...base, to, resolution: "resolved" });
+              continue;
+            }
+            // An unknown first segment is not a crate: a local item of an unseen scope, a prelude
+            // type. Only explicit roots (`::`, `crate`, `self`, `super`) are reported unresolved.
+            if (
+              target.kind === "unresolved" &&
+              !["::", "crate", "self", "super"].includes(segments[0] as string)
+            )
+              continue;
+            const k = `${from}|${kind}|${target.kind}|${specifier}`;
+            if (!out.has(k)) out.set(k, { ...base, resolution: target.kind });
+          }
+        }
+        return [...out.values()];
+      };
+
+      // Phase 3: qualified paths outside `use` declarations.
+      for (const e of qualifiedPaths(scopes, resolveSegments, edges)) edges.push(e);
 
       // Cargo path dependencies between workspace crates.
       for (const crate of crates) {
@@ -707,8 +1174,18 @@ export async function createRustAnalyzer(
       const unique = new Map<string, GraphEdge>();
       for (const e of edges)
         unique.set(`${e.from}|${e.line ?? 0}|${e.specifier}|${e.relation}|${e.kind}`, e);
+      let edgeList = [...unique.values()];
+      if (edgeList.length > LIMITS.edges) {
+        edgeList = edgeList.slice(0, LIMITS.edges);
+        diagnostics.push({
+          analyzer: ID,
+          kind: "limit",
+          message: `the graph reached ${LIMITS.edges} edges; further Rust edges were not recorded`,
+        });
+      }
       const fileList = [...files.values()].sort((a, b) => compareStrings(a.path, b.path));
       const partial =
+        edgeList.length === LIMITS.edges ||
         fileList.some((f) => !f.parsed) ||
         diagnostics.some((d) => d.kind === "unresolved" && d.message.startsWith("not reachable"));
       return {
@@ -719,10 +1196,11 @@ export async function createRustAnalyzer(
             language: "rust",
             version: `tree-sitter-rust (abi ${abi ?? "unknown"})`,
             status: partial ? "partial" : "complete",
+            facts: ["qualified-paths"],
           },
         ],
         files: fileList,
-        edges: [...unique.values()],
+        edges: edgeList,
         diagnostics,
         ...(literals.length > 0 && { literals }),
       };

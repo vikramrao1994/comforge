@@ -1,0 +1,16 @@
+{
+  "schema": "comforge-architecture-policy/v1",
+  "analyzers": { "go": {}, "rust": { "workspace": "crates/engine" } },
+  "coverage": { "require": ["go", "rust"] },
+  "domains": [
+    { "id": "kernel", "root": "internal/kernel", "description": "Pure kernel: no processes, no database." },
+    { "id": "hostparse", "root": "internal/hostparse", "description": "Host parsing: never dials." },
+    { "id": "engine", "root": "crates/engine", "description": "Pure Rust engine: no network or processes." }
+  ],
+  "rules": [
+    { "id": "kernel-no-database", "type": "restricted-dependency", "severity": "error", "from": ["internal/kernel/**"], "packages": ["database/sql"] },
+    { "id": "kernel-no-process", "type": "symbol-usage", "severity": "error", "language": "go", "from": ["internal/kernel/**"], "symbols": [{ "package": "os", "names": ["StartProcess"] }] },
+    { "id": "hostparse-no-dial", "type": "symbol-usage", "severity": "error", "language": "go", "from": ["internal/hostparse/**"], "symbols": [{ "package": "net", "names": ["Dial", "DialTimeout"] }] },
+    { "id": "engine-no-io", "type": "restricted-dependency", "severity": "error", "from": ["crates/engine/**"], "packages": ["std::net", "std::process"] }
+  ]
+}

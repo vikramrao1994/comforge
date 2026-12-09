@@ -52,7 +52,7 @@ process.exitCode = exitStatus(report); // 0 pass/skipped, 1 fail, 4 incomplete
 |---|---|---|
 | Policy (`comforge-*-policy/v1`, JSON) | rules, domains, owners, exceptions with reasons | no |
 | Engines (`runHygiene`, `runArchitecture`) | evaluating rules over facts, deterministic findings | no |
-| Graph (`comforge-dependency-graph/v1`) | files, edges (kind, relation, resolution), diagnostics, literals | no |
+| Graph (`comforge-dependency-graph/v1`) | files, edges (kind, relation, resolution), diagnostics, literals, symbol facts | no |
 | Analyzers (`typescript`, `rust`, `go`) | turning source into the graph | yes |
 
 A policy rule is an *instance* of a rule *type*: you choose its `id` (the stable rule id every
@@ -63,9 +63,33 @@ owns only the mechanism, so no consumer path or name is built into the package.
 
 `check` evaluates the staged change (and is `skipped` when no staged path is relevant),
 `validate` the whole tree, `plan` produces a read-only inventory. The outcome is `pass`, `fail`
-(an error finding), `incomplete` or `skipped`. **Incomplete facts never pass**: a configured
-analyzer that cannot load, parse failures, or (if the policy says so) unresolved or unsupported
-imports make the run `incomplete` (exit 4). Warnings never fail. Reports are sorted and carry no
+(an error finding), `incomplete` or `skipped`. **Incomplete facts never pass**: a required
+analyzer that is not configured or cannot load, parse failures, a fact a rule needs that the graph
+does not declare, or (if the policy says so) unresolved or unsupported imports make the run
+`incomplete` (exit 4). An error finding takes precedence (`fail`, exit 1), with the
+incompleteness still listed in `reasons`. Warnings never fail.
+
+### Required analyzers (`coverage.require`)
+
+`coverage.require` lists the analyzers that must run (default: every configured one; `[]`
+requires none). Coverage is computed from the policy, never from what a graph happens to contain:
+
+| Required analyzer is… | Outcome | Coverage entry |
+|---|---|---|
+| not configured in `analyzers` | `incomplete` in every mode; `check` never skips it | `missing` |
+| configured, absent from a supplied graph | `incomplete` | `missing` |
+| configured, parser or grammar unavailable | `incomplete` | `unavailable` |
+| configured, ran with parse failures or a limit | per `parseFailures` (default `incomplete`); a limit is always `incomplete` | `partial` |
+| configured, ran over zero source files | `pass`; with an explicit `require`, `validate` warns `coverage/empty-required-analyzer` | `complete`, `files: 0` |
+| configured, ran completely | the rules decide | `complete` |
+
+A duplicate or unknown id in `require` is refused when the policy loads (exit 2). Consumers that
+do not require an analyzer never need its parser installed. The hygiene engine analyzes only the
+files its import rules need; with an explicit `require`, it loads every required analyzer it did
+not otherwise run, to establish availability (coverage `complete`, `files: 0`, reason "loaded to
+establish availability"), so an unavailable one is `incomplete` there too. A supplied graph that
+does not declare a configured analyzer is `incomplete` even without an explicit `require` (the
+default requires every configured analyzer). Reports are sorted and carry no
 timing or host detail, so identical input gives byte-identical output.
 
 ## Hygiene rule types
@@ -147,6 +171,42 @@ verification to hosts.
 | `literal-ownership` | only the owner builds paths from an owned string root |
 | `unmapped-directories`, `documentation-drift`, `unmodeled-dependency` | advisory drift signals |
 | `typescript/bundler-ignore-local` | no local module hidden from the bundler with `webpackIgnore` |
+| `symbol-usage` | files under `from` never call or reference the listed package members (Go) |
+
+### Package members (`symbol-usage`)
+
+`restricted-dependency` restricts a package; `symbol-usage` restricts members of one, so a kernel
+can read `os.Stdin` but never call `os.StartProcess`:
+
+```json
+{
+  "id": "kernel-no-process",
+  "type": "symbol-usage",
+  "severity": "error",
+  "language": "go",
+  "from": ["internal/kernel/**"],
+  "symbols": [{ "package": "os", "names": ["StartProcess"] }],
+  "usages": ["call", "reference"],
+  "exceptions": [{ "path": "internal/kernel/sandbox.go", "package": "os", "name": "StartProcess", "reason": "the one supervised launch" }]
+}
+```
+
+`package` is the canonical import path (`os`, `net`, `github.com/x/y`), never the local name: an
+alias, a grouped, raw or escaped import all bind, and `os` never matches `os/exec` or a local
+package named `os`. `usages`: `call` is the callee of a call (directly, parenthesized, or
+an instantiated generic such as `pkg.F[int]`); `reference` is any other use (a function value, an argument, an
+assignment, a type, `os.Stdin`). One finding per file and member, at the first use, with the
+count. Local declarations shadow an import exactly as Go scopes them (parameters, results,
+receivers, type parameters, `:=`, `var`, range, type switch, `select`), in source order.
+
+Never a silent pass: the rule is `incomplete` when the language's analyzer is not configured or
+unavailable, when a supplied graph does not declare symbol facts, and when a use it would match is
+`ambiguous` — two dot imports, a dot import's composite-literal key, or an unaliased import of a
+package the analyzer does not read (its name comes from that package's source; give the import an
+explicit name to make it judgeable). A dot import binds unbound exported identifiers; a
+`//go:linkname local pkg.name` directive is a reference. Not a dataflow analysis: a wrapper in
+another package (`os/exec`) or reflection reaches a member without naming it — restrict those
+packages with `restricted-dependency`.
 
 ### Packages, built-ins and repository files
 
@@ -196,6 +256,24 @@ module prefix; `#[cfg(test)]` modules and test targets are `test` edges. Not sup
 reported: macro-generated modules, `include!`, other `#[cfg]` (treated as present), re-export
 chains. Rust `use` cycles are legal, so the default cycle rule does not count `use` edges.
 
+Paths written outside `use` are `path` edges: `std::net::TcpStream::connect(…)`,
+`::std::process::Command`, types, trait bounds, generic arguments, `impl Trait for`, fully
+qualified `<T as Trait>::f`, attribute and macro arguments (`#[derive(serde::Serialize)]`,
+`println!("{}", std::process::id())`), and `crate::`/`self::`/`super::` or child-module paths to
+other files. The first segment decides, as Rust's lexical lookup in the type namespace does: a
+local type or generic parameter is skipped (a function, constant or static named `std` does not
+shadow the crate); a `use` binding stands for the path it binds, so `use std as s;
+s::net::TcpStream` and `use std::net; net::TcpStream` are `std::net::TcpStream` (local glob
+imports' names and `extern crate x as y` aliases included); a local module named `std` is that
+module; an external crate is the standard library or a declared dependency, by the name used in
+code (a Cargo `rename`). One edge per file, kind and path; a path to a module file a `use` of the
+same file already reaches adds nothing. `restricted-dependency` and `resource-ownership` report one
+finding per file and matched package pattern for `path` edges, so a `use std::net;` plus paths
+into `std::net` is one violation, while a pattern longer than the `use` (`std::net::TcpStream`)
+still matches the path written through it. A module declared inside a function body is walked;
+its `self::`/`super::` paths are reported unsupported. Not seen: paths produced by macro
+expansion, `$crate` paths inside `macro_rules!`, names an external glob import brings into scope.
+
 **Go** (`tree-sitter-go`; reads `go.mod`, `go.work` and `vendor/modules.txt` itself, runs no
 `go` command and downloads nothing): every import form (grouped, alias, `_`, `.`, raw and
 escaped strings); `_test.go` files and external test packages (`test` edges); build constraints
@@ -210,7 +288,8 @@ imports no module, requirement or standard library provides (`unresolved`); inva
 paths, GOPATH mode and replacements outside the repository (`unsupported`); files no declared
 profile builds, symlinked Go files, malformed metadata, several packages in one directory and
 imports of another tree's `internal` packages (diagnostics). Not analyzed: `//go:embed`, cgo
-directives and C code, assembly, `go:generate`, external modules' code.
+directives and C code, assembly, `go:generate`, external modules' code. Symbol facts (for
+`symbol-usage`, collected only when a policy has the rule) are described above.
 
 ```json
 "analyzers": {
@@ -245,7 +324,17 @@ that its producer kept every edge. So a supplied graph is verified against the w
 - each listed file's `sha256` matches its content now (no digest: freshness is unverifiable);
 - edges start at listed files and resolved targets exist;
 - every declared analyzer is `complete`, every listed file parsed;
-- `provenance.policyDigest`, when present, is this policy's.
+- `provenance.policyDigest`, when present, is this policy's;
+- a fact family a rule needs is declared by its analyzer (`facts: ["symbols"]` for Go symbol
+  facts, `["qualified-paths"]` for Rust `path` edges): a graph from an older producer that lacks
+  the declaration cannot pass those rules.
+
+Graphs stay `comforge-dependency-graph/v1`; `facts`, `symbols` and the `path` relation are
+additive. A reader older than 0.6.0 refuses a graph that carries them (schema error, exit 2) —
+which is every graph with a Rust analyzer, since it always declares `facts`. A graph from an older
+producer is `incomplete` only for rules that read what it lacks: `symbol-usage` without symbol
+facts; edge-reading rules (architecture dependency rules, hygiene `import-restriction`) over Rust
+files without `qualified-paths`.
 
 Even then its facts are *diagnostic* unless the policy names its producer in
 `graphImport.trustedProducers`. That entry records a reviewed decision to trust the channel the
@@ -303,6 +392,12 @@ and remove it).
 
 - Analysis is TypeScript/JavaScript, Rust and Go only (scope above). Other languages need a
   supplied graph, with the trust rules above.
+- Go symbol facts are syntactic: no type checking, no dataflow, no reachability through other
+  packages, reflection, `unsafe`, assembly or cgo. What syntax cannot bind is `ambiguous`, and a
+  rule it would match is `incomplete`. Build-excluded files have no facts; set
+  `coverage.unsupported: "incomplete"` to fail closed on them.
+- Rust qualified paths: no macro expansion, no type checking, no `#[cfg]` evaluation; a static
+  policy is not a sandbox.
 - Go: a policy checks dependencies, not compiler legality; the one legality rule reported is
   `internal` visibility. With several profiles, edges are their union; a file-level path that
   mixes profiles through files every profile builds is possible in principle, so declare one

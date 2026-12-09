@@ -296,6 +296,7 @@
     { "source": "docs/decisions/0009-remote-knowledge-on-workers.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0010-knowledge-host-continuous-delivery.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0011-go-analyzer.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0012-required-coverage-and-symbol-facts.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -307,6 +308,7 @@
     { "source": "docs/reports/knowledge-cd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]
 }

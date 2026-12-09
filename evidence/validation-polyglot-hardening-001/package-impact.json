@@ -1,0 +1,13 @@
+{
+  "measured": "2026-12-09, after the review fixes: bun tooling/release/pack (candidate) against the installed published package (harness/node_modules/@comforge/validation)",
+  "published": { "version": "0.5.0", "files": 76, "unpackedBytes": 639133, "licenseBytes": 11358 },
+  "candidate": {
+    "files": 77,
+    "unpackedBytes": 711274,
+    "tarballBytes": 176623,
+    "addedFiles": { "dist/goSymbols.js": 15567, "dist/goSymbols.d.ts": 4012 },
+    "note": "the installed published package also holds LICENSE, which the registry install adds and the local pack does not; the only file-list difference otherwise is dist/goSymbols.{js,d.ts}"
+  },
+  "unpackedChange": "+83499 bytes (+13.3%) on like-for-like contents (published 639133 less its LICENSE = 627775); the rest is grown go, rust, engine, graph, policy and architecture modules",
+  "dependencies": { "runtime": ["yaml", "zod"], "optionalPeers": ["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"], "changed": "none" }
+}

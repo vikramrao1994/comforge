@@ -1,0 +1,320 @@
+{
+  "tool": "tooling/polyglot-benchmark.ts",
+  "host": {
+    "platform": "darwin arm64",
+    "cpus": 10,
+    "cpu": "Apple M2 Pro",
+    "bun": "1.4.1"
+  },
+  "goPackages": [
+    "net/http",
+    "os",
+    "encoding/json",
+    "go/types",
+    "text/template",
+    "crypto/tls"
+  ],
+  "rustCrate": "aho-corasick-1.1.5",
+  "budget": "candidate warm median within 15% of published on unaffected workloads (typescript, go)",
+  "results": [
+    {
+      "workload": "typescript",
+      "files": 159,
+      "published": {
+        "warm": {
+          "runs": 10,
+          "median": 289.3,
+          "p90": 317.5,
+          "max": 359.9,
+          "samples": [
+            359.9,
+            302.7,
+            317.5,
+            294.4,
+            287,
+            287.3,
+            287.8,
+            289.3,
+            291.3,
+            287.3
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 539.1,
+          "p90": 588.1,
+          "max": 588.1,
+          "samples": [
+            588.1,
+            535.4,
+            537.1,
+            547.3,
+            539.1
+          ]
+        },
+        "peakRssMiB": 362,
+        "retainedHeapMiB": 31,
+        "graph": {
+          "files": 159,
+          "edges": 817,
+          "symbols": 0
+        }
+      },
+      "candidate": {
+        "warm": {
+          "runs": 10,
+          "median": 295.2,
+          "p90": 309.5,
+          "max": 323.2,
+          "samples": [
+            323.2,
+            309.5,
+            295.6,
+            300.3,
+            301.8,
+            295.2,
+            288.2,
+            293.1,
+            292.2,
+            288
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 542.1,
+          "p90": 546.6,
+          "max": 546.6,
+          "samples": [
+            542.1,
+            527.9,
+            540.6,
+            545,
+            546.6
+          ]
+        },
+        "peakRssMiB": 358,
+        "retainedHeapMiB": 32,
+        "graph": {
+          "files": 159,
+          "edges": 817,
+          "symbols": 0
+        }
+      },
+      "warmMedianChange": "2.0%"
+    },
+    {
+      "workload": "go",
+      "files": 273,
+      "published": {
+        "warm": {
+          "runs": 10,
+          "median": 273.4,
+          "p90": 279.8,
+          "max": 280.8,
+          "samples": [
+            272,
+            273.4,
+            271.3,
+            273.1,
+            275.7,
+            273.8,
+            273,
+            280.8,
+            279.8,
+            274.2
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 305.6,
+          "p90": 338.1,
+          "max": 338.1,
+          "samples": [
+            338.1,
+            304.5,
+            307.3,
+            305.6,
+            305.4
+          ]
+        },
+        "peakRssMiB": 179,
+        "retainedHeapMiB": 73,
+        "graph": {
+          "files": 275,
+          "edges": 839,
+          "symbols": 0
+        }
+      },
+      "candidate": {
+        "warm": {
+          "runs": 10,
+          "median": 276.3,
+          "p90": 278.6,
+          "max": 278.9,
+          "samples": [
+            270.8,
+            271.5,
+            271,
+            277.1,
+            276.5,
+            278.9,
+            276.3,
+            276.3,
+            278.6,
+            275.5
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 306,
+          "p90": 307.4,
+          "max": 307.4,
+          "samples": [
+            306.3,
+            307.4,
+            306,
+            303.9,
+            305.1
+          ]
+        },
+        "peakRssMiB": 179,
+        "retainedHeapMiB": 73,
+        "graph": {
+          "files": 275,
+          "edges": 839,
+          "symbols": 0
+        }
+      },
+      "warmMedianChange": "1.1%"
+    },
+    {
+      "workload": "go+symbols",
+      "files": 273,
+      "candidate": {
+        "warm": {
+          "runs": 10,
+          "median": 386.8,
+          "p90": 410.5,
+          "max": 413.9,
+          "samples": [
+            405.5,
+            395.3,
+            413.9,
+            382.5,
+            410.5,
+            386.7,
+            380.3,
+            387.4,
+            386.8,
+            385.4
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 425.3,
+          "p90": 425.9,
+          "max": 425.9,
+          "samples": [
+            425.3,
+            425.5,
+            420.2,
+            425.9,
+            423.3
+          ]
+        },
+        "peakRssMiB": 535,
+        "retainedHeapMiB": 78,
+        "graph": {
+          "files": 275,
+          "edges": 839,
+          "symbols": 6298
+        }
+      }
+    },
+    {
+      "workload": "rust",
+      "files": 32,
+      "published": {
+        "warm": {
+          "runs": 10,
+          "median": 119.7,
+          "p90": 124.7,
+          "max": 126.2,
+          "samples": [
+            119.2,
+            119.7,
+            118,
+            119.4,
+            126.2,
+            120.1,
+            124.7,
+            120.7,
+            119.3,
+            122.9
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 150,
+          "p90": 205.2,
+          "max": 205.2,
+          "samples": [
+            205.2,
+            148.1,
+            152.4,
+            150,
+            148.4
+          ]
+        },
+        "peakRssMiB": 345,
+        "retainedHeapMiB": 70,
+        "graph": {
+          "files": 33,
+          "edges": 296,
+          "symbols": 0
+        }
+      },
+      "candidate": {
+        "warm": {
+          "runs": 10,
+          "median": 150.3,
+          "p90": 158.5,
+          "max": 167.9,
+          "samples": [
+            150.5,
+            167.9,
+            147.9,
+            148,
+            150.3,
+            158.5,
+            155.4,
+            151.4,
+            147.5,
+            147.4
+          ]
+        },
+        "cold": {
+          "runs": 5,
+          "median": 177.9,
+          "p90": 179,
+          "max": 179,
+          "samples": [
+            179,
+            176.3,
+            177.9,
+            176.8,
+            178.5
+          ]
+        },
+        "peakRssMiB": 473,
+        "retainedHeapMiB": 90,
+        "graph": {
+          "files": 33,
+          "edges": 420,
+          "symbols": 0
+        }
+      },
+      "warmMedianChange": "25.6%"
+    }
+  ]
+}

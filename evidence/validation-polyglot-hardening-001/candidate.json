@@ -1,0 +1,37 @@
+{
+  "cli": "packages/cli/src/cli.ts",
+  "runs": [
+    {
+      "command": "comforge architecture validate --json --policy comforge.architecture.unconfigured.json",
+      "exit": 4,
+      "outcome": "incomplete",
+      "reasons": [
+        "required analyzer go is not configured: coverage.require lists \"go\" but analyzers.go is absent, so no go file was analyzed — add \"analyzers\": { \"go\": {} } to the policy, or remove \"go\" from coverage.require"
+      ],
+      "findings": []
+    },
+    {
+      "command": "comforge architecture validate --json --policy comforge.architecture.package-level.json",
+      "exit": 1,
+      "outcome": "fail",
+      "reasons": [],
+      "findings": [
+        "engine-no-io crates/engine/src/engine.rs:8 — depends on \"std::net::TcpStream::connect\", which this policy forbids for crates/engine/**",
+        "hostparse-no-net internal/hostparse/parse.go:3 — depends on \"net\", which this policy forbids for internal/hostparse/**",
+        "kernel-no-os internal/kernel/supervisor.go:5 — depends on \"os\", which this policy forbids for internal/kernel/**"
+      ]
+    },
+    {
+      "command": "comforge architecture validate --json --policy comforge.architecture.json",
+      "exit": 1,
+      "outcome": "fail",
+      "reasons": [],
+      "findings": [
+        "engine-no-io crates/engine/src/engine.rs:8 — depends on \"std::net::TcpStream::connect\", which this policy forbids for crates/engine/**",
+        "hostparse-no-dial internal/hostparse/parse.go:12 — calls net.DialTimeout, which this policy forbids for internal/hostparse/**",
+        "kernel-no-database internal/kernel/store.go:3 — depends on \"database/sql\", which this policy forbids for internal/kernel/**",
+        "kernel-no-process internal/kernel/supervisor.go:12 — calls os.StartProcess, which this policy forbids for internal/kernel/**"
+      ]
+    }
+  ]
+}

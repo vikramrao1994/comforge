@@ -62,12 +62,20 @@ import {
 } from "./goFacts.ts";
 import { GO_STDLIB, GO_STDLIB_VERSION } from "./goStdlib.ts";
 import {
+  collectGoSymbols,
+  type GoNode,
+  linknameTarget,
+  type RawGoSymbols,
+  stdPackageName,
+} from "./goSymbols.ts";
+import {
   type DependencyGraph,
   GRAPH_SCHEMA,
   type GraphDiagnostic,
   type GraphEdge,
   type GraphFile,
   type GraphLiteral,
+  type GraphSymbol,
   LIMITS,
 } from "./graph.ts";
 import { basenameOf, compareStrings, dirnameOf, isWithin, joinRelative } from "./paths.ts";
@@ -153,6 +161,8 @@ async function loadTreeSitter(
 interface ImportSpec {
   /** The decoded import path; undefined when the literal is malformed. */
   readonly path?: string;
+  /** The import's explicit name: an identifier, `.` or `_`; undefined when it has none. */
+  readonly name?: string;
   readonly literal: string;
   readonly line: number;
 }
@@ -173,6 +183,95 @@ interface FileFacts {
   /** The go command never builds it under any configuration (`_`/`.` names, package documentation). */
   readonly neverBuilt?: boolean;
   readonly literals: readonly { line: number; value: string }[];
+  /** Raw symbol uses, collected only for requested files when a rule needs symbol facts. */
+  readonly symbols?: RawGoSymbols;
+}
+
+/** An import as the symbol binder sees it: its path and the name it declares in the file. */
+interface ImportBinding {
+  readonly path: string;
+  readonly line: number;
+  /** The declared name; `undefined` when it cannot be known statically (an unaliased import of a package the analyzer did not read). */
+  readonly name?: string;
+  readonly dot: boolean;
+}
+
+/**
+ * Binds a file's raw symbol uses to canonical import paths. A selector binds through the import
+ * that declares its operand's name; a name two imports declare (the go command rejects that) binds
+ * ambiguously to both. An import whose name is unknown — an unaliased import of a module the
+ * analyzer does not read, whose package clause decides the name — yields one `ambiguous` fact
+ * with symbol `*`: a rule restricting that package cannot judge the file. A dot import binds
+ * unbound exported identifiers: `resolved` when it is the file's only dot import, `ambiguous`
+ * otherwise or for composite literal keys.
+ */
+function bindGoSymbols(
+  file: string,
+  kind: "runtime" | "test",
+  raw: RawGoSymbols,
+  imports: readonly ImportBinding[],
+): GraphSymbol[] {
+  const out = new Map<string, GraphSymbol>();
+  const add = (s: Omit<GraphSymbol, "analyzer" | "path" | "kind">): void => {
+    const fact: GraphSymbol = { path: file, kind, analyzer: ID, ...s };
+    out.set(
+      `${fact.line}|${fact.column ?? 0}|${fact.package}|${fact.symbol}|${fact.usage}|${fact.via}`,
+      fact,
+    );
+  };
+  const byName = new Map<string, string[]>();
+  const dots: string[] = [];
+  for (const i of imports) {
+    if (i.dot) dots.push(i.path);
+    else if (i.name === undefined)
+      add({
+        line: i.line,
+        package: i.path,
+        symbol: "*",
+        usage: "reference",
+        resolution: "ambiguous",
+        via: "selector",
+      });
+    else if (i.name !== "_") byName.set(i.name, [...(byName.get(i.name) ?? []), i.path]);
+  }
+  for (const sel of raw.selectors) {
+    const paths = byName.get(sel.name);
+    if (!paths) continue;
+    for (const pkg of paths)
+      add({
+        line: sel.line,
+        column: sel.column,
+        package: pkg,
+        symbol: sel.symbol,
+        usage: sel.usage,
+        resolution: paths.length === 1 ? "resolved" : "ambiguous",
+        via: "selector",
+      });
+  }
+  for (const use of raw.free)
+    for (const pkg of dots)
+      add({
+        line: use.line,
+        column: use.column,
+        package: pkg,
+        symbol: use.symbol,
+        usage: use.usage,
+        resolution: dots.length === 1 && !use.ambiguous ? "resolved" : "ambiguous",
+        via: "dot-import",
+      });
+  for (const l of raw.linknames) {
+    const target = linknameTarget(l.target);
+    if (target)
+      add({
+        line: l.line,
+        package: target.package,
+        symbol: target.symbol,
+        usage: "reference",
+        resolution: "resolved",
+        via: "linkname",
+      });
+  }
+  return [...out.values()];
 }
 
 const isGoSource = (name: string): boolean => name.endsWith(".go");
@@ -260,9 +359,11 @@ export async function createGoAnalyzer(
       const files = new Map<string, GraphFile>();
       const edges: GraphEdge[] = [];
       const literals: GraphLiteral[] = [];
+      const symbols: GraphSymbol[] = [];
       const requested = new Set(request.files);
       let partial = false;
       let limited = false;
+      let symbolsLimited = false;
       const diag = (d: Omit<GraphDiagnostic, "analyzer">): void => {
         diagnostics.push({ analyzer: ID, ...d });
       };
@@ -304,8 +405,10 @@ export async function createGoAnalyzer(
               const lit = spec.childForFieldName("path");
               if (!lit) continue;
               const value = decodeStringLiteral(lit.text);
+              const alias = spec.childForFieldName("name")?.text;
               imports.push({
                 ...(value !== undefined && { path: value }),
+                ...(alias !== undefined && { name: alias }),
                 literal: lit.text,
                 line: spec.startPosition.row + 1,
               });
@@ -322,6 +425,13 @@ export async function createGoAnalyzer(
                 lits.push({ line: lit.startPosition.row + 1, value });
             }
         }
+        const symbols =
+          root && request.symbols && requested.has(file)
+            ? collectGoSymbols(
+                root as unknown as GoNode,
+                imports.some((i) => i.name === "."),
+              )
+            : undefined;
         const syntaxOk = root !== undefined && !root.hasError && pkg !== undefined;
         tree?.delete();
         let problem = syntaxOk ? undefined : "syntax errors; imports are best effort";
@@ -365,6 +475,7 @@ export async function createGoAnalyzer(
           ...(excluded !== undefined && { excluded }),
           ...(neverBuilt && { neverBuilt }),
           literals: lits,
+          ...(symbols && { symbols }),
         };
         facts.set(file, f);
         return f;
@@ -857,6 +968,18 @@ export async function createGoAnalyzer(
           const ownPackage = packageNameOf(dir, f.built);
           const isXTest =
             f.isTest && f.pkg !== undefined && f.pkg.endsWith("_test") && f.pkg !== ownPackage;
+          const bindings: ImportBinding[] = [];
+          /** Records the name an import declares in this file, for the symbol binder. */
+          const bindImport = (spec: ImportSpec, known: string | undefined): void => {
+            if (!f.symbols || spec.path === undefined || spec.path === "C") return;
+            const name = spec.name ?? known;
+            bindings.push({
+              path: spec.path,
+              line: spec.line,
+              dot: name === ".",
+              ...(name !== undefined && { name }),
+            });
+          };
           for (const spec of f.imports) {
             const kind = f.isTest ? "test" : "runtime";
             const base = {
@@ -889,10 +1012,12 @@ export async function createGoAnalyzer(
               });
             const r = resolveImport(spec.path, main, view);
             if (r.kind === "external") {
+              bindImport(spec, GO_STDLIB.has(spec.path) ? stdPackageName(spec.path) : undefined);
               pushEdge({ ...base, resolution: "external" });
               continue;
             }
             if (r.kind === "unsupported" || r.kind === "unresolved") {
+              bindImport(spec, undefined);
               pushEdge({ ...base, resolution: r.kind });
               if (r.kind === "unsupported" && main !== undefined)
                 once(`${file}|${spec.line}`, {
@@ -913,6 +1038,7 @@ export async function createGoAnalyzer(
             // A local package: every file of it built under a profile this file is built under.
             const { files: candidates, symlinks: targetLinks } = goFilesIn(r.dir);
             const targetPkg = packageNameOf(r.dir, f.built);
+            bindImport(spec, targetPkg);
             const ownTests = isXTest && r.dir === dir;
             const targets = candidates.filter((t) => {
               const tf = factsOf(t);
@@ -961,6 +1087,33 @@ export async function createGoAnalyzer(
               });
             for (const to of targets) if (!pushEdge({ ...base, to, resolution: "resolved" })) break;
           }
+          if (f.symbols) {
+            if (f.symbols.limited)
+              diag({
+                kind: "limit",
+                path: file,
+                message: `symbol facts of ${file} are incomplete: ${f.symbols.limited}`,
+              });
+            for (const fact of bindGoSymbols(
+              file,
+              f.isTest ? "test" : "runtime",
+              f.symbols,
+              bindings,
+            )) {
+              if (symbols.length >= LIMITS.symbols) {
+                if (!symbolsLimited) {
+                  symbolsLimited = true;
+                  partial = true;
+                  diag({
+                    kind: "limit",
+                    message: `the graph reached ${LIMITS.symbols} symbol facts; further Go symbol uses were not recorded`,
+                  });
+                }
+                break;
+              }
+              symbols.push(fact);
+            }
+          }
         }
         if (names.size > 1)
           diag({
@@ -987,12 +1140,14 @@ export async function createGoAnalyzer(
             language: "go",
             version: `tree-sitter-go (abi ${abi ?? "unknown"}); profiles ${profiles.map(profileName).join(", ")}; go1.${minor} build tags; standard library ${GO_STDLIB_VERSION}`,
             status: partial || fileList.some((f) => !f.parsed) ? "partial" : "complete",
+            ...(request.symbols && { facts: ["symbols" as const] }),
           },
         ],
         files: fileList,
         edges,
         diagnostics,
         ...(literals.length > 0 && { literals }),
+        ...(symbols.length > 0 && { symbols }),
       };
     },
   };
