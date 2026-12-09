@@ -16,6 +16,8 @@ import {
   packageVersion,
   REPO,
 } from "./contracts";
+import { anchors } from "./links";
+import { ANCHORS_FIXTURE } from "./pages";
 
 export const GENERATED_DIR = "docs/reference/inventory";
 const HEADER = (source: string) =>
@@ -115,7 +117,47 @@ export async function renderAll(): Promise<Record<string, string>> {
           .join("\n\n"),
     ).join("\n\n") +
     "\n";
+  const frozen = existsSync(path.join(REPO, ANCHORS_FIXTURE))
+    ? (
+        JSON.parse(readFileSync(path.join(REPO, ANCHORS_FIXTURE), "utf8")) as {
+          anchors: Record<string, string[]>;
+        }
+      ).anchors
+    : {};
+  for (const name of Object.keys(out))
+    out[name] = keepAnchors(out[name] as string, frozen[`${GENERATED_DIR}/${name}`] ?? []);
   return out;
+}
+
+const unversioned = (anchor: string) => anchor.replace(/\d+$/, "");
+
+/**
+ * Inventory headings carry package versions, so a release renames their anchors. A link into an
+ * older version's heading must keep working (the frozen anchors fixture): every frozen anchor the
+ * new text lacks is kept as `<a id="…"></a>` on the line above the heading it was renamed to
+ * (same anchor without its version digits), or above the first heading, followed by a blank line.
+ */
+export function keepAnchors(markdown: string, frozen: string[]): string {
+  const have = anchors(markdown);
+  const missing = frozen.filter((a) => !have.has(a));
+  if (missing.length === 0) return markdown;
+  const lines = markdown.split("\n");
+  const headings = lines
+    .map((line, i) => ({ i, a: [...anchors(line)][0] }))
+    .filter((h): h is { i: number; a: string } => h.a !== undefined);
+  const before = new Map<number, string[]>();
+  for (const a of missing) {
+    const target = headings.find((h) => unversioned(h.a) === unversioned(a)) ?? headings[0];
+    const at = target?.i ?? 0;
+    before.set(at, [...(before.get(at) ?? []), `<a id="${a}"></a>`]);
+  }
+  // A blank line ends the HTML block, so the heading below still renders as a heading.
+  return lines
+    .flatMap((line, i) => {
+      const kept = before.get(i);
+      return kept ? [...kept, "", line] : [line];
+    })
+    .join("\n");
 }
 
 export async function checkGenerated(): Promise<string[]> {

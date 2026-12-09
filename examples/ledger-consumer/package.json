@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@comforge/ledger": "0.1.0"
+    "@comforge/ledger": "0.1.1"
   },
   "devDependencies": {
     "@types/node": "*",

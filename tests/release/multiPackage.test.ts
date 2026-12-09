@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkProvenance, PACKAGES as MIRROR_PACKAGES, verifyRelease } from "../../tooling/release/assets/npm-release.mjs";
@@ -154,10 +154,21 @@ describe("the @comforge/cli profile", () => {
     // later with its adoption group: the planner counts it as released (candidates.ts).
     const candidates = candidateDependencies(CLI.name);
     const recorded = (dep: string, version: string) => existsSync(path.join(REPO, "releases", "records", profileOf(dep).id, version, "npm-pin.json"));
+    // Or a sibling versioned in the same release round: a campaign names it at exactly that
+    // version, and the version PR publishes it before the dependent (contributor-release).
+    const campaigns = path.join(REPO, "releases", "campaigns");
+    const inRound = (dep: string, version: string) =>
+      readdirSync(campaigns)
+        .filter((f) => f.endsWith(".json"))
+        .some((f) =>
+          (JSON.parse(readFileSync(path.join(campaigns, f), "utf8")) as { packages: { package: string; version: string }[] }).packages.some(
+            (m) => m.package === dep && m.version === version,
+          ),
+        );
     for (const dep of CLI.dependsOn)
       if (!candidates.includes(dep)) {
         const pin = manifest.dependencies[dep] as string;
-        expect(pin === pinnedVersion(dep) || recorded(dep, pin)).toBe(true);
+        expect(pin === pinnedVersion(dep) || recorded(dep, pin) || inRound(dep, pin)).toBe(true);
       }
     const example = JSON.parse(readFileSync(path.join(REPO, CLI.example, "package.json"), "utf8"));
     expect(example.dependencies).toEqual({ "@comforge/cli": manifest.version });
