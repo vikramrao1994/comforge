@@ -14,7 +14,7 @@ process, without a subprocess or a loopback call:
   evidence reads, advisory-review reads and trusted-configuration reads, read-only unless the
   host injects `writes`.
 
-Both are published; this page is tested with `@comforge/cli` 0.18.2 and `@comforge/mcp` 0.12.2. The example is TypeScript,
+Both are published; this page is tested with `@comforge/cli` 0.18.3 and `@comforge/mcp` 0.12.3. The example is TypeScript,
 run directly by Node.js ≥ 22.18 (type stripping) or Bun.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone of `acme/widgets`
@@ -23,7 +23,7 @@ whose GitHub is a local synthetic server; the program's transport points at it t
 
 ## In TypeScript: serve the MCP tools from your own server
 
-The complete project is [`examples/typescript/mcp-host`](../../examples/typescript/mcp-host/) (`@comforge/mcp` 0.12.2, `@comforge/cli` 0.18.2, `@comforge/knowledge` 0.1.2; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both).
+The complete project is [`examples/typescript/mcp-host`](../../examples/typescript/mcp-host/) (`@comforge/mcp` 0.12.3, `@comforge/cli` 0.18.3, `@comforge/knowledge` 0.1.2; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both).
 Your server authenticates the caller and decides its principal; the handler serves only the tools
 that principal may use:
 

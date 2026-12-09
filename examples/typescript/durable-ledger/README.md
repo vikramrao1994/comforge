@@ -7,7 +7,7 @@ a crash reconcile with what the remote side saw instead of acting again. The rec
 
 | | |
 |---|---|
-| Packages | `@comforge/ledger` 0.1.0 (published) |
+| Packages | `@comforge/ledger` 0.1.1 (published) |
 | Runtime | Node.js ≥ 22.18 (type stripping; `node:sqlite` prints an experimental warning on Node 22 and 24) or Bun ≥ 1.4; a local POSIX filesystem for the file adapter (not Windows) |
 | Side effects | a temporary directory with a SQLite file and a file ledger, removed at the end; no network, no credential |
 

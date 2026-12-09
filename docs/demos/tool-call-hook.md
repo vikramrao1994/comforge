@@ -7,7 +7,7 @@ The opt-in Claude Code hook from the published CLI: installed in observe mode, p
 ![Stop accidental pushes before they run: terminal recording](../assets/demos/tool-call-hook.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.18.2 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.18.3 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../concepts/tool-call-enforcement.md). Normalized: the temporary directory is shown as `~`,
@@ -26,7 +26,7 @@ $ comforge agent install --client claude-code --hooks --write --json | jq '{writ
     "mode": "observe",
     "path": ".claude/settings.json",
     "command": "\"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/comforge-hook claude-code --mode observe",
-    "evaluator": "0.18.2"
+    "evaluator": "0.18.3"
   }
 }
 # Probe the installed evaluator with fixed events; nothing a probe names is run
@@ -64,7 +64,7 @@ $ comforge agent hooks uninstall --write --json | jq -c '{action, removed}'
 
 ## What it shows
 
-- The hook runs the project's own exactly pinned `@comforge/cli` (here 0.18.2), never `npx`
+- The hook runs the project's own exactly pinned `@comforge/cli` (here 0.18.3), never `npx`
   or a download. The entry it writes is the only one `uninstall` removes.
 - Observe mode is the safe first step: the push above is logged as `would-deny` (rule, tool
   and a hash of the call, never its text) and still runs.

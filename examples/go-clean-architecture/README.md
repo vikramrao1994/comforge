@@ -5,10 +5,8 @@ A Go service (`example.com/acme/widgets`) in clean-architecture layers, checked 
 architecture policy, `comforge.architecture.json`. The Go analyzer reads the source and `go.mod`
 itself: no Go toolchain, no module download, no build.
 
-> **Unreleased.** The Go analyzer is in the repository, not yet in a published
-> `@comforge/validation` (the current release, 0.4.0, has the TypeScript and Rust analyzers
-> only; with it this policy is refused as invalid). The output below is from the candidate source
-> build. It will be recaptured from the published packages when the release ships.
+The Go analyzer is published in `@comforge/validation` 0.5.0. The output below was recaptured
+from the published `@comforge/cli` 0.18.3 and `@comforge/validation` 0.5.0, installed from npm.
 
 | Path | Domain | May import |
 |---|---|---|

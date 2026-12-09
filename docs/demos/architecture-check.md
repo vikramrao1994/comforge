@@ -7,7 +7,7 @@ The policy says the UI reaches storage only through the API layer. An edit that 
 ![An architecture rule catches a shortcut: terminal recording](../assets/demos/architecture-check.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.18.2, `@comforge/mcp` 0.12.2 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.18.3, `@comforge/mcp` 0.12.3 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../concepts/repository-policy.md). Normalized: the temporary directory is shown as `~`,

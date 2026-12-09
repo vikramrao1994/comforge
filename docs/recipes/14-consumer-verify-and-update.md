@@ -8,7 +8,7 @@ A repository that installs Comforge from npm proves what it installed: each pack
 recorded version and files, resolved by the lockfile with the recorded integrity, and published
 with provenance (or covered by a named exception for that exact version). A new version is read
 back against its public Git release **by the CLI you already verified** before it is installed,
-so a release never verifies itself. `@comforge/cli` 0.18.2 (published).
+so a release never verifies itself. `@comforge/cli` 0.18.3 (published).
 
 **Prerequisites**
 - A project that installs `@comforge/cli` (and, if you use them, `@comforge/mcp`,
@@ -17,8 +17,8 @@ so a release never verifies itself. `@comforge/cli` 0.18.2 (published).
   `github.com` anonymously (no credential); they are shown in section 4 with captured output.
 
 **How this page is tested.** CI runs sections 1–3 offline in a throwaway directory. The project
-there is the install this repository pins in `harness/` (`@comforge/cli` 0.18.2,
-`@comforge/mcp` 0.12.2, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.4.0,
+there is the install this repository pins in `harness/` (`@comforge/cli` 0.18.3,
+`@comforge/mcp` 0.12.3, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.5.0,
 `@comforge/artifacts` 0.2.1 and their dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
 `comforge consumer readback --write` for each of the eight packages (last on 2026-12-07). Section 4 is not
@@ -82,12 +82,15 @@ node -e 'const f="comforge.consumer.json"; const p=require("./"+f); p.provenance
 comforge consumer verify --json > noexceptions.json; echo "exit $?"
 node -e 'const v=require("./noexceptions.json"); console.log(JSON.stringify({ pass: v.pass, failed: v.checks.filter((c) => !c.pass).map((c) => `${c.package} ${c.check}`) }))'
 ```
-<!-- recipe-expect: {"stdout": "exit 1", "json": {"pass": false, "failed": ["@comforge/ledger provenance"]}} -->
+<!-- recipe-expect: {"stdout": "exit 0", "json": {"pass": true, "failed": []}} -->
 
-`@comforge/ledger` 0.1.0 was the first release of its package and was published by hand,
-without provenance; every later release is published by the release workflow with provenance.
-An exception names one exact version: a new version of the package must have provenance, or a
-new, deliberate exception.
+Every package in this install has provenance, so the check passes with no exception. An exception
+is needed only for an installed version published without it.
+`@comforge/ledger` 0.1.0, the first shipped release of its package, was published by hand, and
+this install needed the exception until it moved to 0.1.1, which the release workflow published
+with provenance. An exception
+names one exact version: a new version of the package must have provenance, or a new, deliberate
+exception.
 
 ## 4. Read back and update (network; captured output)
 
