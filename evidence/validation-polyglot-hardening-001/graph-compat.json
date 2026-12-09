@@ -1,0 +1,110 @@
+{
+  "tool": "tooling/graph-compat.ts",
+  "cases": [
+    {
+      "policy": "rust-dependencies",
+      "writer": "candidate",
+      "reader": "published",
+      "exported": {
+        "exit": 0,
+        "analyzers": [
+          "go",
+          "rust facts=qualified-paths"
+        ]
+      },
+      "read": {
+        "exit": 1,
+        "error": "validation-failed",
+        "issues": [
+          "analyzers.1: Unrecognized key: \"facts\"",
+          "edges.0.relation: Invalid option: expected one of \"import\"|\"reexport\"|\"require\"|\"dynamic-import\"|\"module-declaration\"|\"use\"|\"extern-crate\"|\"package-dependency\"",
+          "edges.1.relation: Invalid option: expected one of \"import\"|\"reexport\"|\"require\"|\"dynamic-import\"|\"module-declaration\"|\"use\"|\"extern-crate\"|\"package-dependency\""
+        ]
+      }
+    },
+    {
+      "policy": "rust-dependencies",
+      "writer": "published",
+      "reader": "candidate",
+      "exported": {
+        "exit": 0,
+        "analyzers": [
+          "go",
+          "rust"
+        ]
+      },
+      "read": {
+        "exit": 4,
+        "outcome": "incomplete",
+        "reasons": [
+          "the supplied graph's rust analyzer does not declare qualified-path facts (a graph from an older producer), so Rust paths outside `use` declarations are unknown"
+        ]
+      }
+    },
+    {
+      "policy": "rust-dependencies",
+      "writer": "candidate",
+      "reader": "candidate",
+      "exported": {
+        "exit": 0,
+        "analyzers": [
+          "go",
+          "rust facts=qualified-paths"
+        ]
+      },
+      "read": {
+        "exit": 1,
+        "outcome": "fail",
+        "reasons": []
+      }
+    },
+    {
+      "policy": "ts-go-only",
+      "writer": "candidate",
+      "reader": "published",
+      "exported": {
+        "exit": 0,
+        "analyzers": [
+          "go"
+        ]
+      },
+      "read": {
+        "exit": 1,
+        "outcome": "fail",
+        "reasons": []
+      }
+    },
+    {
+      "policy": "ts-go-only",
+      "writer": "published",
+      "reader": "candidate",
+      "exported": {
+        "exit": 0,
+        "analyzers": [
+          "go"
+        ]
+      },
+      "read": {
+        "exit": 1,
+        "outcome": "fail",
+        "reasons": []
+      }
+    },
+    {
+      "policy": "ts-go-only",
+      "writer": "candidate",
+      "reader": "candidate",
+      "exported": {
+        "exit": 0,
+        "analyzers": [
+          "go"
+        ]
+      },
+      "read": {
+        "exit": 1,
+        "outcome": "fail",
+        "reasons": []
+      }
+    }
+  ]
+}

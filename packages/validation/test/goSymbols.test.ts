@@ -464,13 +464,24 @@ describe("graph contract", () => {
   });
 });
 
-test("hostile nesting is a limit (incomplete), never a silent stop", async () => {
+test("hostile nesting: the use is found (query path) or the run is incomplete, never a silent pass", async () => {
   const deep = `var _ = ${"(".repeat(3000)}os.StartProcess${")".repeat(3000)}`;
-  const r = await run(kernel(deep));
-  expect(r.outcome).not.toBe("pass");
-  expect(r.reasons.some((x) => x.includes("nested deeper") || x.includes("parse failures"))).toBe(
-    true,
+  const fast = await run(kernel(deep));
+  expect(fast.outcome).not.toBe("pass");
+  expect(
+    found(fast).length > 0 ||
+      fast.reasons.some((x) => x.includes("parse failures") || x.includes("nested deeper")),
+  ).toBe(true);
+  // A local declaration named like an import forces the full scope walk, whose depth is bounded.
+  const walked = await run(
+    kernel(
+      `func g(os int) {\n\t_ = ${"(".repeat(3000)}os${")".repeat(3000)}\n}\n\nvar _ = os.Args`,
+    ),
   );
+  expect(walked.outcome).toBe("incomplete");
+  expect(
+    walked.reasons.some((x) => x.includes("nested deeper") || x.includes("parse failures")),
+  ).toBe(true);
 });
 
 describe("helpers", () => {
@@ -507,5 +518,49 @@ describe("independent review reproductions", () => {
       "calls os.Exit",
       "calls os.StartProcess",
     ]);
+  });
+});
+
+describe("the fast path is sound when an import's name is not guessed (revision M1)", () => {
+  // The package clause names the package `odd`; nothing about its path suggests it.
+  const files = (body: string) => ({
+    "kernel/k.go": `package kernel\n\nimport "example.com/app/weird"\n\n${body}\n`,
+    "weird/w.go": "package odd\n\nfunc Run() {}\n",
+  });
+  const rule = { ...KERNEL_RULE, symbols: [{ package: "example.com/app/weird", names: ["Run"] }] };
+  test("never declared elsewhere: resolved", async () => {
+    expect(found(await run(files("func f() { odd.Run() }"), [rule]))).toEqual([
+      "kernel-no-process kernel/k.go:5 call",
+    ]);
+  });
+  test("also declared locally somewhere: ambiguous, so incomplete — never a silent pass", async () => {
+    const r = await run(files("func f() { odd.Run() }\n\nfunc g(odd int) { _ = odd }"), [rule]);
+    expect(r.outcome).toBe("incomplete");
+  });
+});
+
+describe("independent review of the revision: reproductions", () => {
+  test("R5: a float literal ending in `.` does not hide a local declaration", async () => {
+    const r = await run(
+      kernel(
+        "type T struct{}\n\nfunc (T) StartProcess() {}\n\nfunc f() {\n\tx := 1.\n\tos := T{}\n\tos.StartProcess()\n\t_ = x\n}\n\nvar _ = os.Args",
+      ),
+    );
+    expect(found(r)).toEqual([]);
+  });
+
+  test("R6: every type parameter of a list is in scope across the list", async () => {
+    const r = await run(
+      kernel("func f[S ~[]E, E comparable](s S) {}\n\nvar _ = Args", 'import . "os"'),
+      [{ ...KERNEL_RULE, symbols: [{ package: "os", names: ["E", "S"] }] }],
+    );
+    expect(found(r)).toEqual([]);
+  });
+
+  test("a receiver's type parameter shadows an import inside the method", async () => {
+    const r = await run(
+      kernel("type L[T any] struct{}\n\nfunc (r L[os]) M() { var x os; _ = x }\n\nvar _ = os.Args"),
+    );
+    expect(found(r)).toEqual([]);
   });
 });

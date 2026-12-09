@@ -91,7 +91,8 @@ its files, and the run is `incomplete`.
   is a `limit` diagnostic, which is always incomplete.
 - **Graph compatibility.** The schema stays `comforge-dependency-graph/v1` with additive optional
   fields (`analyzers[].facts`, `symbols`) and one new edge relation (`path`). A reader older than
-  this release refuses such a graph at schema validation (exit 2), never passing it silently. A
+  this release refuses such a graph at schema validation (exit 1, `validation-failed`), never
+  passing it silently. A
   graph from an older producer lacks the declarations, so the rules that need them are
   `incomplete`.
 
@@ -114,3 +115,43 @@ its files, and the run is `incomplete`.
 - The toolchain stays out of normal runs. `tooling/go-symbol-oracle.ts` compares the resolved Go
   facts with `go/parser` + `go/types`, offline with a fixed argv, on controlled fixtures and
   standard-library packages.
+
+## Revision after review (PR #124)
+
+The owner's review of the first delivery asked for six refinements. These decisions were added.
+
+- **Graph versioning (L1).** The schema id stays `comforge-dependency-graph/v1`, and evolution is
+  additive. A `v2` id would make every graph unreadable by 0.5.x readers, TypeScript-only ones
+  included. With additive fields, graphs that carry no new facts remain interchangeable both ways.
+  Readers fail closed in both directions:
+  - an older reader's strict schema refuses `facts`, `symbols` or a `path` edge (exit 1,
+    `validation-failed`);
+  - a newer reader treats an older graph as `incomplete` for every rule needing a fact family it
+    lacks.
+
+  Both directions are measured with the published and candidate CLIs (`tooling/graph-compat.ts`).
+- **Go symbol facts (M1).** These are collected by a lexical proof plus a search inside tree-sitter,
+  with the scope walk (one cursor, no node objects) only over top-level declarations where a
+  likely import name also occurs undotted. Facts, binding and the `go/types` comparison are
+  unchanged. A name the proof does not cover binds `ambiguous`, never `resolved`.
+- **Rust traversal (M2).** The `use` pass and the qualified-path pass walk one cursor per module
+  body and make a node only where a rule reads one. The output is identical to the reviewed head
+  on the pinned corpora; nested token trees keep source order.
+- **Rust incompleteness (M3).**
+  - External globs are read as over-approximations.
+  - Local globs bring child modules and rebased bindings.
+  - `macro_rules!` bodies are this crate's code, with `$crate::` read as `crate::`.
+  - Block-declared modules are local items.
+  - A path that may come from a glob the analyzer cannot read is `unsupported-syntax`, so
+    `coverage.unsupported` decides between a warning and `incomplete`.
+
+  A procedural or external macro's output stays unseen. Marking every macro unsupported would make
+  most Rust files incomplete without any judged relevance.
+- **Rust oracle (L3).** Stable `rustc` has no resolution dump, so `tooling/rust-path-oracle.ts`
+  checks the supported subset by type identity instead:
+  - `fn(W) -> CLAIM` compiles exactly when the written path and the analyzer's claim are one type;
+  - a `()` negative control proves the probe discriminates;
+  - every fixture must compile as written.
+
+  It checks type and trait paths, not function or macro paths.
+

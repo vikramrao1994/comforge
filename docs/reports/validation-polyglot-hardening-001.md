@@ -69,7 +69,7 @@ They are part of the suites recorded in
 `goSymbols.ts` walks the tree-sitter syntax tree with Go's scopes. The analyzer binds the raw uses
 to canonical import paths after it resolves the imports. `symbol-usage` in `architecture.ts`
 judges them. The semantics and limits are in decision 0012 and the README. Tests are in
-`packages/validation/test/goSymbols.test.ts` (46).
+`packages/validation/test/goSymbols.test.ts` (46 at the first delivery; 48 after the revision).
 
 - **Blocked:** a direct call; alias; grouped; escaped and raw-string import paths; a
   parenthesized callee; a function value; an assignment; an argument; a dot import; a use before
@@ -111,7 +111,7 @@ exactly the analyzer's file set and compares binding alone.
 
 `rust.ts` phase 3 (`qualifiedPaths`) reuses the `use` resolver (`resolveSegments`). The
 independent review compared the refactor against the base line by line and confirmed it does not
-change `use` results. Tests are in `packages/validation/test/rustPaths.test.ts` (20). They cover:
+change `use` results. Tests are in `packages/validation/test/rustPaths.test.ts` (20 at the first delivery; 28 after the revision). They cover:
 
 - network and process access with no `use`;
 - types, trait bounds, generic arguments, `impl Trait for`, fully qualified syntax and turbofish;
@@ -147,14 +147,24 @@ Rust output changes for every Rust policy:
 ## E — Compatibility, safety and performance
 
 - **Graph:** still `comforge-dependency-graph/v1`, with additive `analyzers[].facts`, `symbols`
-  and the `path` relation. Readers older than this release refuse graphs carrying them (exit 2).
-  That is every graph with a Rust analyzer. Older graphs are `incomplete` only for rules that read
-  what they lack, and `symbols` paths are covered by the supplied-graph stray-fact check.
+  and the `path` relation. The decision against a schema bump is in decision 0012.
+  Compatibility, measured both ways with the published and candidate CLIs
+  ([record](../../evidence/validation-polyglot-hardening-001/graph-compat.json)):
+
+  | Policy | Writer → reader | Result |
+  |---|---|---|
+  | Go + Rust | candidate → published 0.5.0 | refused: exit 1, `validation-failed`, naming `facts` and `relation` |
+  | Go + Rust | published 0.5.0 → candidate | `incomplete`, exit 4: "the supplied graph's rust analyzer does not declare qualified-path facts" |
+  | Go + Rust | candidate → candidate | judged: `fail`, exit 1, on the real finding |
+  | Go only | candidate ↔ published | readable both ways and judged: exit 1, on the real finding |
+
+  Every graph with a Rust analyzer declares `facts`, so 0.5.x readers refuse it. Stale digests,
+  missing fact families and round trips are covered by the test suites.
 - **Types:** public unions widen (`EdgeRelation`, `AnalyzerCoverage.status`, `ArchitectureRule`).
 - **Safety:** no new process, network or file write. The Rust analyzer still runs only
   `cargo metadata --no-deps --offline`, and the Go analyzer runs nothing. Path extraction is
   iterative. Nesting depth, facts per file and per graph, and Rust edges are bounded, and reaching
-  a bound is a `limit` (incomplete).
+  a bound is a `limit` (incomplete). Cursors are released on every exit.
 - **Consumers:**
   - The packed tarball runs the sanitized fixture under Node and Bun
     (`tests/validation/consumerInstall.test.ts`).
@@ -172,29 +182,61 @@ Rust output changes for every Rust policy:
 Bun 1.4.1, raw samples included):
 - **Budget,** declared before measuring: candidate warm median within 15% of published on
   unaffected workloads.
-- **Measurements** are taken after the review fixes. Cold runs alternate between versions. The
-  published version runs compiled `dist`; the candidate runs TypeScript source, a bias against the
-  candidate.
+- **Arms:** published 0.5.0 (compiled `dist`), the reviewed head `8c4bb23`, and the candidate.
+  The last two run TypeScript source under the same runtime.
+- **Method:** cold runs alternate between arms; each warm figure is a median of 10 runs after a
+  warm-up.
 
-| Workload | Files | Published warm / cold median (ms) | Candidate warm / cold median (ms) | Warm change | Peak RSS published → candidate | Retained heap (MiB) |
-|---|---|---|---|---|---|---|
-| TypeScript, this repository's `packages/*/src` (unaffected) | 159 | 289.3 / 539.1 | 295.2 / 542.1 | +2.0% | 362 → 358 MiB | 31 → 32 |
-| Go, 6 GOROOT packages, no symbol rule (unaffected) | 273 | 273.4 / 305.6 | 276.3 / 306.0 | +1.1% | 179 → 179 MiB | 73 → 73 |
-| Go with symbol facts (new, opt-in) | 273 | — | 386.8 / 425.3 | +40.0% vs. candidate without the rule (derived) | 535 MiB | 78 |
-| Rust, `aho-corasick` 1.1.5 (affected) | 32 | 119.7 / 150.0 | 150.3 / 177.9 | +25.6% | 345 → 473 MiB | 70 → 90 |
-| Rust, `tokio` 1.54.1 (affected) | 573 | 579.7 / 623.7 | 688.0 / 726.6 | +18.7% | 502 → 636 MiB | 283 → 284 |
+| Workload | Files | Published warm / cold (ms) | Reviewed head warm / cold (ms) | Candidate warm / cold (ms) | Peak RSS published / reviewed / candidate (MiB) | Retained heap (MiB) | Edges / symbol facts |
+|---|---|---|---|---|---|---|---|
+| TypeScript, this repository's `packages/*/src` (unaffected) | 159 | 291.3 / 530.2 | 298.6 / 531.2 | 291.3 / 530.6 | 355 / 354 / 358 | 31 / 31 / 31 | 817 |
+| Go, 6 GOROOT packages, no symbol rule (unaffected) | 273 | 265.3 / 302.6 | 265.7 / 301.5 | 264.6 / 299.1 | 180 / 185 / 179 | 73 / 73 / 71 | 839 |
+| Go with symbol facts (opt-in) | 273 | — | 410.3 / 411.0 | 365.8 / 416.9 | — / 497 / 398 | — / 78 / 73 | 839 / 6,298 |
+| Rust, `aho-corasick` 1.1.5 | 32 | 115.3 / 151.7 | 146.8 / 173.5 | 136.6 / 186.5 | 338 / 446 / 301 | 70 / 90 / 71 | 296 / 420 / 434 |
+| Rust, `tokio` 1.54.1 | 573 | 555.7 / 603.1 | 654.1 / 705.6 | 629.7 / 704.1 | 560 / 622 / 475 | 283 / 284 / 284 | 1,916 / 3,187 / 3,215 |
 
-- **Unaffected workloads** are within budget. The TypeScript analyzer is unchanged; its +2.0% is
-  run-to-run variation (the first run, before the review fixes, measured −0.1%).
-- **Rust.** The cost pays for qualified paths, which are dependency facts and so always
-  collected: 124 more edges on `aho-corasick`, 1,271 on `tokio`. Warm Rust runs include one
-  `cargo metadata` each.
-- **Go symbol facts** cost only policies with a `symbol-usage` rule. The peak-RSS growth is
-  transient allocation from materializing tree-sitter nodes: the retained heap grows 5 MiB. A
-  cursor-based walk would lower the peak; it is not done here.
+- **Unaffected workloads** are within budget. TypeScript and Go without the rule are 0.0% and
+  −0.3% against published, with identical graphs.
+- **Go symbol facts (M1):** identical facts. The reviewed head's warm median varied between runs:
+  375–410 ms across the seven A/B runs of this revision, all recorded during development. The
+  latency gain is therefore stated as a range, not a single percentage:
+  - **Same-run comparisons:** 380 → 372 ms (p90 398 → 378) in the last development run, and
+    410 → 366 ms in the final recorded run.
+  - **Peak RSS:** down 20–29% in the same runs (547 → 386, 497 → 398 MiB). The review's target was
+    ≥ 30% against 535 MiB; the measured best is 386 MiB (−28%).
+  - **Cost in isolation:** a per-primitive profile on the same 273 files put the old walk at
+    486 ms of collection per 5 passes, with +339 MiB of node objects. A bare cursor traversal
+    alone costs 64 ms per pass, a floor no cursor-based walk can beat.
+  - **Remaining cost:** about 100 ms per analysis. It is the selector search plus the scope walk of
+    top-level declarations that redeclare a likely import name (34 of 273 files), and it applies
+    only to policies with a `symbol-usage` rule.
+- **Rust (M2):** the cursor rewrite reproduces the reviewed head's graph exactly on both crates.
+  Before the M3 additions, it cut warm time from 150.7 to 139.8 ms (`aho-corasick`) and from 666
+  to 646 ms (`tokio`) in the same runs. With M3, the warm cost against published is +18.5%
+  (`aho-corasick`, 138 more edges) and +13.3% (`tokio`, 1,299 more edges). The review's ≤ 15%
+  target is met on `tokio`. Peak RSS is now below the published release on both crates. Warm Rust
+  runs include one `cargo metadata` each, so the analyzer's own share is higher than these
+  percentages. The remaining cost is the additional dependency edges, which the policies need.
 - **Package** ([record](../../evidence/validation-polyglot-hardening-001/package-impact.json)):
-  unpacked +83,499 bytes (+13.3%), measured after the review fixes. There is one new module,
-  `dist/goSymbols.{js,d.ts}`.
+  unpacked +113,416 bytes (+18.1%) against published 0.5.0, up from +83,499 (+13.3%) at the
+  reviewed head. The difference is the fast path and the cursor walkers. There is one new module,
+  `dist/goSymbols.{js,d.ts}`, and the dependencies are unchanged.
+
+## F — Revision after review (PR #124)
+
+The owner's revision request on #122 reviewed `8c4bb23` and asked for six refinements, with no
+intermediate approval. What changed, with the measured result:
+
+| Finding | Change | Measured result |
+|---|---|---|
+| **M1** Go symbol traversal allocation | Profiled first: node-object materialization dominated, not fact accumulation. Replaced by a lexical proof of which import names are never declared, a selector search inside tree-sitter, and a one-cursor scope walk only for declarations that redeclare a likely import name. Unproven names bind `ambiguous`. | Same 6,298 facts; `go/types` oracle unchanged (1,400 / 1,400 resolved agree, 13 ambiguous); peak RSS −20–29%, warm −2% to −11% across runs; 48 tests |
+| **M2** Rust qualified-path cost | The `use` pass and the qualified-path pass walk one cursor per module body; a node object is made only for maximal paths, generic items and declaring children; nested token trees keep source order. | Graphs identical to the reviewed head on both crates; `tokio` +13.3% against published (target met), `aho-corasick` +18.5%; peak RSS below published |
+| **M3** Rust incomplete analysis | External globs read as over-approximations; local globs bring child modules and rebased bindings; `macro_rules!` bodies read (`$crate` = `crate`); block-declared modules are local; a path through a glob the analyzer cannot read is `unsupported-syntax`, so `coverage.unsupported` decides. | `aho-corasick` +14 edges; `tokio` +31 / −3 edges (the same three dependencies at an earlier line) and 11 explicit `unsupported-syntax` diagnostics, for tests globbing modules declared inside tokio's `cfg_*!` macros; fixtures in every mode and engine |
+| **L1** Graph compatibility | Additive v1 kept (decision 0012); compatibility measured both ways with the real CLIs. | Table in E; a stale claim fixed: an old reader refuses with exit 1 (`validation-failed`), not exit 2 |
+| **L2** CLI help and documentation | `architecture` help, CLI reference, concept page, package README and `llms.txt` updated; a CLI patch release intent added. The `@comforge/validation` peer pin moves in the release round. | `bun run validate` passes (docs, pages, links, versions, reference) |
+| **L3** Rust semantic verification | `tooling/rust-path-oracle.ts`: stable `rustc` type-identity probes (claim compiles, `()` control fails, fixture legal) over 16 cases covering crate aliases, extern prelude aliases, shadowing, globs, nested modules, `crate`/`self`/`super`, generic arguments and traits. | Candidate 16 / 16 agree; the reviewed head's analyzer 11 / 16. Its five misses are what M3 and the block-module fix address. Function and macro paths are outside the probe. |
+
+The test files now hold 26 (coverage), 48 (Go symbols) and 28 (Rust paths) tests.
 
 ## Residual limitations
 
@@ -207,13 +249,18 @@ Bun 1.4.1, raw samples included):
 - An unaliased import of a package the analyzer does not read (another module,
   standard-library `internal`, vendored code) has no known name. A rule restricting it is
   `incomplete` until the import is given an explicit name.
-- Rust: no macro expansion and no `#[cfg]` evaluation. Paths produced by expansion, `$crate`
-  paths in `macro_rules!`, names an external glob brings into scope, and sibling modules reached
-  through a local glob are not seen. `self::`/`super::` inside a module declared in a function
-  body are reported unsupported, not resolved. Paths in macro token trees are read syntactically,
-  which can over-report (the safe direction).
-- The CLI's `architecture --help` text still names TypeScript and Rust only. Its peer pin on
-  `@comforge/validation` moves to the new version in the release round (skill
+- Go symbol collection keeps a measured cost of about 100 ms on 273 files. The peak-RSS reduction
+  measured 20–29% against the review's ≥ 30% target.
+- Rust:
+  - no macro expansion, so code that procedural or external macros generate is unseen;
+  - no type checking;
+  - `#[cfg]` items are treated as present;
+  - `self::`/`super::` inside a module declared in a function body are reported unsupported, not
+    resolved;
+  - external globs are read as over-approximations, and paths in macro token trees syntactically:
+    both can over-report, the safe direction;
+  - `aho-corasick` analysis stays +18.5% slower than published.
+- The `@comforge/validation` peer pin of the CLI moves in the release round (skill
   `contributor-release`), not here.
 - Publishing, deploying and merging were not done and are not authorized by this issue.
 

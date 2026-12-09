@@ -174,7 +174,7 @@ export const COMMANDS = [
     name: "architecture",
     usage: "architecture <check|validate|plan|graph> [--policy PATH] [--graph FILE]",
     summary:
-      "Architecture policy over a language-independent dependency graph (optional @comforge/validation; TypeScript and Rust analyzers): domain boundaries, cycles, ownership. Incomplete facts exit 4, never a pass.",
+      "Architecture policy over a language-independent dependency graph (optional @comforge/validation; TypeScript, Rust and Go analyzers): domain boundaries, cycles, ownership, Go package members (symbol-usage) and Rust paths written outside `use`, from static facts only. Incomplete facts, including a required analyzer the policy does not configure, exit 4, never a pass.",
     writes: "none",
     dryRunByDefault: false,
   },

@@ -11,15 +11,18 @@
  * - `go+symbols`: the same with symbol facts on (candidate only: the new cost);
  * - `rust`: the Rust analyzer (real `cargo metadata --no-deps --offline`) over a crate copied to a
  *   temporary directory (affected: qualified paths are always collected).
- * Each child runs one warm-up analysis then 10 timed ones (warm); 5 fresh children time one
- * analysis each (cold, including runtime start and grammar load), alternating between versions.
- * Raw samples, median, p90, max (milliseconds), the child's peak resident memory and its heap
- * retained after a forced collection are recorded. The published version runs its compiled
+ * Three warm children per arm (one warm-up analysis, then 10 timed ones) and five cold children
+ * (one analysis, including runtime start and grammar load) are run, every round alternating
+ * between arms. Raw samples, median, p90, max (milliseconds), each child's peak resident memory,
+ * the heap retained after a forced collection, and digests of the edges and symbol facts each arm
+ * produced (so arms are compared on their output, not only their counts) are recorded, with the
+ * candidate's commit and tree. The published version runs its compiled
  * `dist`; the candidate runs TypeScript source, so its cold numbers include transpilation (a bias
  * against the candidate). Warm Rust runs include one `cargo metadata` process each. Maintainer
  * tooling.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,10 +32,17 @@ const arg = (name: string): string | undefined => {
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
 const ROOT = path.resolve(import.meta.dir, "..");
-const VERSIONS = {
+const VERSIONS: Record<string, string> = {
   published: path.join(ROOT, "harness/node_modules/@comforge/validation/dist/index.js"),
   candidate: path.join(ROOT, "packages/validation/src/index.ts"),
-} as const;
+};
+/** `--arm name=/abs/path/to/index` adds an arm to every workload (e.g. an earlier candidate). */
+const EXTRA_ARMS = process.argv
+  .flatMap((a, i) => (a === "--arm" ? [process.argv[i + 1] as string] : []))
+  .map((spec) => spec.split("=") as [string, string]);
+for (const [name, entry] of EXTRA_ARMS) VERSIONS[name] = entry;
+/** `--only a,b` runs only the named workloads. */
+const ONLY = arg("--only")?.split(",");
 
 function walk(dir: string, ext: string, out: string[] = [], base = dir): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -68,15 +78,55 @@ if (process.argv.includes("--child")) {
     graph = await analyzer.analyze({ repo, files, ...(symbols && { symbols: true }) });
     samples.push(performance.now() - t0);
   }
+  // What the arm produced, comparable across arms: digests of the sorted edges and symbol facts.
+  const g = graph as unknown as {
+    edges: {
+      from: string;
+      line?: number;
+      specifier: string;
+      relation: string;
+      resolution: string;
+      to?: string;
+      kind: string;
+    }[];
+    symbols?: {
+      path: string;
+      line: number;
+      column?: number;
+      package: string;
+      symbol: string;
+      usage: string;
+      resolution: string;
+      via: string;
+    }[];
+    diagnostics: unknown[];
+    files: unknown[];
+  };
+  const digest = (items: string[]) =>
+    createHash("sha256").update(items.sort().join("\n")).digest("hex").slice(0, 16);
   Bun.gc(true);
   console.log(
     JSON.stringify({
       samples,
       retainedHeap: Math.round(process.memoryUsage().heapUsed / 1048576),
       rss: process.resourceUsage().maxRSS * 1024,
-      files: graph?.files.length,
-      edges: graph?.edges.length,
-      symbols: graph?.symbols?.length ?? 0,
+      files: g.files.length,
+      edges: g.edges.length,
+      diagnostics: g.diagnostics.length,
+      edgeDigest: digest(
+        g.edges.map(
+          (e) =>
+            `${e.from}|${e.line}|${e.kind}|${e.relation}|${e.resolution}|${e.specifier}|${e.to ?? ""}`,
+        ),
+      ),
+      symbols: g.symbols?.length ?? 0,
+      resolvedSymbols: g.symbols?.filter((x) => x.resolution === "resolved").length ?? 0,
+      symbolDigest: digest(
+        (g.symbols ?? []).map(
+          (x) =>
+            `${x.path}|${x.line}|${x.column}|${x.package}|${x.symbol}|${x.usage}|${x.resolution}|${x.via}`,
+        ),
+      ),
     }),
   );
   process.exit(0);
@@ -120,6 +170,10 @@ const child = (
     samples: number[];
     retainedHeap: number;
     rss: number;
+    diagnostics: number;
+    edgeDigest: string;
+    resolvedSymbols: number;
+    symbolDigest: string;
     files: number;
     edges: number;
     symbols: number;
@@ -148,7 +202,7 @@ const workloads = [
       .map((f) => `packages/${f}`)
       .filter((f) => f.includes("/src/")),
     symbols: false,
-    versions: ["published", "candidate"] as const,
+    versions: ["published", "candidate"],
   },
   {
     name: "go",
@@ -156,7 +210,7 @@ const workloads = [
     analyzer: "go",
     files: goFiles,
     symbols: false,
-    versions: ["published", "candidate"] as const,
+    versions: ["published", "candidate"],
   },
   {
     name: "go+symbols",
@@ -164,7 +218,7 @@ const workloads = [
     analyzer: "go",
     files: goFiles,
     symbols: true,
-    versions: ["candidate"] as const,
+    versions: ["candidate"],
   },
   {
     name: "rust",
@@ -172,39 +226,67 @@ const workloads = [
     analyzer: "rust",
     files: walk(crate, ".rs"),
     symbols: false,
-    versions: ["published", "candidate"] as const,
+    versions: ["published", "candidate"],
   },
 ];
 
 const results = [];
-for (const w of workloads) {
+for (const base of workloads) {
+  if (ONLY && !ONLY.includes(base.name)) continue;
+  const w = { ...base, versions: [...base.versions, ...EXTRA_ARMS.map(([n]) => n)] };
   const row: Record<string, unknown> = { workload: w.name, files: w.files.length };
-  // Cold runs alternate between versions, so drift (thermal, cache) affects both alike.
+  // Every child alternates between arms — cold (one analysis) and warm (a warm-up, then 10) — so
+  // drift (thermal, caches) affects each arm alike.
   const cold = new Map<string, ReturnType<typeof child>[]>(w.versions.map((v) => [v, []]));
+  const warm = new Map<string, ReturnType<typeof child>[]>(w.versions.map((v) => [v, []]));
   for (let i = 0; i < 5; i++)
     for (const v of w.versions)
-      cold.get(v)?.push(child(VERSIONS[v], w.root, w.analyzer, w.files, 1, w.symbols));
+      cold.get(v)?.push(child(VERSIONS[v] as string, w.root, w.analyzer, w.files, 1, w.symbols));
+  for (let i = 0; i < 3; i++)
+    for (const v of w.versions)
+      warm.get(v)?.push(child(VERSIONS[v] as string, w.root, w.analyzer, w.files, 11, w.symbols));
+  const mib = (b: number) => Math.round(b / 1048576);
+  const range = (xs: number[]) => [Math.min(...xs), Math.max(...xs)];
   for (const v of w.versions) {
-    const warm = child(VERSIONS[v], w.root, w.analyzer, w.files, 11, w.symbols);
     const c = cold.get(v) ?? [];
+    const ws = warm.get(v) ?? [];
+    const warmSamples = ws.flatMap((x) => x.samples.slice(1));
+    const last = ws[ws.length - 1] as ReturnType<typeof child>;
     row[v] = {
       warm: {
-        ...stats(warm.samples.slice(1)),
-        samples: warm.samples.slice(1).map((x) => Math.round(x * 10) / 10),
+        ...stats(warmSamples),
+        childMedians: ws.map((x) => stats(x.samples.slice(1)).median),
+        samples: warmSamples.map((x) => Math.round(x * 10) / 10),
       },
       cold: {
         ...stats(c.map((x) => x.samples[0] as number)),
         samples: c.map((x) => Math.round((x.samples[0] as number) * 10) / 10),
       },
-      peakRssMiB: Math.round(Math.max(warm.rss, ...c.map((x) => x.rss)) / 1048576),
-      retainedHeapMiB: warm.retainedHeap,
-      graph: { files: warm.files, edges: warm.edges, symbols: warm.symbols },
+      peakRssMiB: {
+        warmChildren: ws.map((x) => mib(x.rss)),
+        coldChildren: c.map((x) => mib(x.rss)),
+        coldRange: range(c.map((x) => mib(x.rss))),
+      },
+      retainedHeapMiB: ws.map((x) => x.retainedHeap),
+      graph: {
+        files: last.files,
+        edges: last.edges,
+        diagnostics: last.diagnostics,
+        edgeDigest: last.edgeDigest,
+        symbols: last.symbols,
+        resolvedSymbols: last.resolvedSymbols,
+        symbolDigest: last.symbolDigest,
+      },
     };
   }
-  const p = row.published as { warm: { median: number } } | undefined;
+  const baseline = row.published ? "published" : EXTRA_ARMS[0]?.[0];
+  const p = (baseline ? row[baseline] : undefined) as { warm: { median: number } } | undefined;
   const c = row.candidate as { warm: { median: number } };
-  if (p)
-    row.warmMedianChange = `${(((c.warm.median - p.warm.median) / p.warm.median) * 100).toFixed(1)}%`;
+  if (p && baseline)
+    row.warmMedianChange = {
+      against: baseline,
+      change: `${(((c.warm.median - p.warm.median) / p.warm.median) * 100).toFixed(1)}%`,
+    };
   results.push(row);
   console.error(`${w.name}: ${JSON.stringify(row.warmMedianChange ?? c.warm.median)}`);
 }
@@ -217,6 +299,19 @@ const record = {
     cpu: os.cpus()[0]?.model,
     bun: Bun.version,
   },
+  candidate: {
+    commit: spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim(),
+    tree: spawnSync("git", ["write-tree"], { cwd: ROOT, encoding: "utf8" }).stdout.trim(),
+    dirty:
+      spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).stdout.trim() !==
+      "",
+  },
+  arms: Object.fromEntries(Object.entries(VERSIONS).map(([k, v]) => [k, path.relative(ROOT, v)])),
+  armCommits: Object.fromEntries(
+    process.argv.flatMap((a, i) =>
+      a === "--arm-commit" ? [(process.argv[i + 1] as string).split("=")] : [],
+    ),
+  ),
   goPackages: GO_PACKAGES,
   rustCrate: path.basename(crateSource),
   budget: "candidate warm median within 15% of published on unaffected workloads (typescript, go)",

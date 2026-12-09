@@ -8,7 +8,8 @@ import { exportArchitectureGraph, runArchitecture } from "../src/architecture.ts
 import { exitStatus } from "../src/contracts.ts";
 import type { AnalyzerLoader } from "../src/engine.ts";
 import type { DependencyGraph, GraphEdge } from "../src/graph.ts";
-import { parseArchitecturePolicy } from "../src/policy.ts";
+import { runHygiene } from "../src/hygiene.ts";
+import { parseArchitecturePolicy, parseHygienePolicy } from "../src/policy.ts";
 import { type CargoRunner, createRustAnalyzer } from "../src/rust.ts";
 import { type Fixture, fixture } from "./fixtures.ts";
 
@@ -93,7 +94,7 @@ describe("qualified paths become dependency edges", () => {
     ]);
   });
 
-  test("attributes and macro arguments, but not strings, comments or macro_rules bodies", async () => {
+  test("attributes, macro arguments and macro_rules bodies, but not strings or comments", async () => {
     const g = await graphOf({
       "src/lib.rs": [
         "#[derive(serde::Serialize)]",
@@ -108,6 +109,9 @@ describe("qualified paths become dependency edges", () => {
     expect(paths(g)).toEqual([
       "1 runtime external serde::Serialize",
       "3 runtime external std::process::id",
+      // A `macro_rules!` body is code of this crate: its paths are the defining file's.
+      // `$crate::x::y` is this crate (here the same file, so no edge).
+      "6 runtime external std::fs::read",
       "7 runtime external serde::log",
     ]);
   });
@@ -381,5 +385,213 @@ describe("dependency rules govern qualified paths", () => {
       loadAnalyzer: loader,
     });
     expect(r.findings.map((f) => `${f.path}:${f.line}`)).toEqual(["src/lib.rs:2"]);
+  });
+});
+
+describe("what Rust syntax alone cannot see is explicit (revision M3)", () => {
+  test("an external glob: a path through a name it may bring is read through the glob", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        'use std::*;\nuse std::process::*;\npub fn f() { let _ = net::TcpStream::connect("x"); let _ = Command::new("sh"); }\n',
+    });
+    // Over-approximated: every unknown first segment is read through every external glob.
+    expect(paths(g)).toContain("3 runtime external std::net::TcpStream::connect");
+    expect(paths(g)).toContain("3 runtime external std::process::Command::new");
+  });
+
+  test("a sibling module and a relative binding reached through a local glob", async () => {
+    const g = await graphOf({
+      "src/lib.rs": "mod net;\nmod a;\nmod tests;\nuse a::Thing;\n",
+      "src/net.rs": "pub fn connect() {}\n",
+      "src/a.rs": "pub struct Thing;\nimpl Thing { pub fn new() -> Self { Thing } }\n",
+      "src/tests.rs": "use super::*;\npub fn t() { net::connect(); let _ = Thing::new(); }\n",
+    });
+    expect(paths(g, "src/tests.rs")).toEqual([
+      "2 runtime resolved crate::net::connect -> src/net.rs",
+      "2 runtime resolved crate::a::Thing::new -> src/a.rs",
+    ]);
+  });
+
+  test("a glob the analyzer cannot read makes a path through it unsupported, once per file and name", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        "use self::generated::*;\npub fn f() { net::connect(); net::listen(); let _ = Vec::<u8>::new(); }\n",
+    });
+    expect(paths(g)).toEqual([]);
+    expect(g.diagnostics.map((d) => `${d.kind} ${d.line} ${d.message}`)).toEqual([
+      "unsupported-syntax 2 net::connect: its first segment may come from the glob import self::generated::*, which the analyzer cannot read",
+      "unsupported-syntax 2 Vec::new: its first segment may come from the glob import self::generated::*, which the analyzer cannot read",
+    ]);
+  });
+
+  test("a macro_rules! body is this crate's code; metavariable paths are not paths", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        'macro_rules! dial { ($m:ident) => { let _ = std::net::TcpStream::connect("x"); $m::run(); $crate::inner::go() } }\nmod inner;\npub fn f() { dial!(x); }\n',
+      "src/inner.rs": "pub fn go() {}\n",
+    });
+    expect(paths(g)).toEqual([
+      "1 runtime external std::net::TcpStream::connect",
+      "1 runtime resolved crate::inner::go -> src/inner.rs",
+    ]);
+  });
+
+  test("#[cfg] items are treated as present (an over-approximation, never a miss)", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        '#[cfg(windows)]\npub fn f() { let _ = std::net::TcpStream::connect("x"); }\n#[cfg(not(windows))]\npub fn f() {}\n',
+    });
+    expect(paths(g)).toEqual(["2 runtime external std::net::TcpStream::connect"]);
+  });
+});
+
+describe("the unsupported diagnostic follows coverage.unsupported in every mode and engine", () => {
+  const files = { "src/lib.rs": "use self::generated::*;\npub fn f() { net::connect(); }\n" };
+  const strict = (over: object = {}) =>
+    parseArchitecturePolicy(
+      JSON.stringify({
+        schema: "comforge-architecture-policy/v1",
+        analyzers: { rust: {} },
+        coverage: { unsupported: "incomplete" },
+        domains: [{ id: "core", root: "src", description: "pure core" }],
+        rules: [
+          {
+            id: "core-no-net",
+            type: "restricted-dependency",
+            severity: "error",
+            from: ["src/**"],
+            packages: ["std::net"],
+          },
+        ],
+        ...over,
+      }),
+      "comforge.architecture.json",
+    );
+  test("architecture validate, check and plan are incomplete; the default warns", async () => {
+    const { fx, loader } = crate(files);
+    for (const mode of ["validate", "check", "plan"] as const) {
+      const r = await runArchitecture({
+        repo: fx.repo(mode === "check" ? { staged: [{ path: "src/lib.rs", status: "M" }] } : {}),
+        loaded: strict(),
+        mode,
+        loadAnalyzer: loader,
+      });
+      expect([mode, r.outcome, exitStatus(r)]).toEqual([mode, "incomplete", 4]);
+    }
+    const lenient = await runArchitecture({
+      repo: fx.repo(),
+      loaded: strict({ coverage: {} }),
+      mode: "validate",
+      loadAnalyzer: loader,
+    });
+    expect([lenient.outcome, lenient.findings.map((f) => f.rule)]).toEqual([
+      "pass",
+      ["coverage/unsupported-syntax"],
+    ]);
+  });
+
+  test("a supplied graph carries the diagnostic: still incomplete", async () => {
+    const { fx, loader } = crate(files);
+    const trusted = strict({
+      graphImport: {
+        trustedProducers: [{ producer: "@comforge/validation", reason: "CI artifact" }],
+      },
+    });
+    const graph = await exportArchitectureGraph(fx.repo(), trusted, loader);
+    const r = await runArchitecture({ repo: fx.repo(), loaded: trusted, mode: "validate", graph });
+    expect(r.outcome).toBe("incomplete");
+  });
+
+  test("hygiene import-restriction over the same file is incomplete", async () => {
+    const { fx, loader } = crate(files);
+    const r = await runHygiene({
+      repo: fx.repo(),
+      loaded: parseHygienePolicy(
+        JSON.stringify({
+          schema: "comforge-hygiene-policy/v1",
+          analyzers: { rust: {} },
+          coverage: { unsupported: "incomplete" },
+          rules: [
+            {
+              id: "no-net",
+              type: "import-restriction",
+              severity: "error",
+              from: ["src/**"],
+              specifier: { regex: "^std::net" },
+            },
+          ],
+        }),
+        "comforge.hygiene.json",
+      ),
+      mode: "validate",
+      loadAnalyzer: loader,
+    });
+    expect([r.outcome, exitStatus(r)]).toEqual(["incomplete", 4]);
+  });
+});
+
+describe("independent review of the revision: reproductions", () => {
+  test("R1: a local glob carries its target's own globs (the test-module pattern)", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        'use std::*;\n#[cfg(test)]\nmod tests { use super::*; pub fn t() { let _ = net::TcpStream::connect("x"); } }\n',
+    });
+    expect(paths(g)).toContain("3 test external std::net::TcpStream::connect");
+    const cross = await graphOf({
+      "src/lib.rs": "pub mod a;\npub mod b;\n",
+      "src/a.rs": "pub use std::*;\n",
+      "src/b.rs": 'use crate::a::*;\npub fn f() { let _ = net::TcpStream::connect("x"); }\n',
+    });
+    expect(paths(cross, "src/b.rs")).toContain("2 runtime external std::net::TcpStream::connect");
+  });
+
+  test("R2: globs of a block and of a module declared in a function body are read", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        'pub fn f() { use std::*; let _ = net::TcpStream::connect("x"); }\npub fn g() { mod m { use std::*; pub fn h() { let _ = net::UdpSocket::bind("x"); } } }\n',
+    });
+    expect(paths(g)).toContain("1 runtime external std::net::TcpStream::connect");
+    expect(paths(g)).toContain("2 runtime external std::net::UdpSocket::bind");
+  });
+
+  test("R3: an unreadable glob is reported even when an external glob also applies", async () => {
+    const g = await graphOf({
+      "src/lib.rs": "mod m;\nuse m::n::*;\nuse std::fmt::*;\npub fn f() { blocking::get(); }\n",
+      "src/m.rs": "pub use ::std as n;\n",
+    });
+    expect(g.diagnostics.map((d) => d.kind)).toContain("unsupported-syntax");
+  });
+
+  test("R4: paths read through external globs are bounded per file (a limit, never unbounded)", async () => {
+    const globs = Array.from({ length: 150 }, (_, i) => `use std::m${i}::*;`).join("\n");
+    const calls = Array.from({ length: 150 }, (_, i) => `q${i}::x();`).join(" ");
+    const g = await graphOf({ "src/lib.rs": `${globs}\npub fn f() { ${calls} }\n` });
+    expect(g.edges.filter((e) => e.relation === "path").length).toBeLessThanOrEqual(10_000);
+    expect(g.diagnostics.some((d) => d.kind === "limit")).toBe(true);
+  });
+
+  test("R7: use items in a module declared in a function body become edges, or unsupported", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        "pub fn f() { mod m { use std::net::TcpStream; use self::x::Y; pub fn g(_s: TcpStream) {} } }\n",
+    });
+    expect(
+      g.edges.filter((e) => e.relation === "use").map((e) => `${e.resolution} ${e.specifier}`),
+    ).toEqual(["external std::net::TcpStream"]);
+    expect(g.diagnostics.map((d) => d.kind)).toEqual(["unsupported-syntax"]);
+  });
+
+  test("a binding that starts with another binding is followed (use std::net; use net::TcpStream;)", async () => {
+    const g = await graphOf({
+      "src/lib.rs":
+        'use std::net;\nuse net::TcpStream;\npub fn f() { let _ = TcpStream::connect("x"); }\n',
+    });
+    expect(paths(g)).toEqual(["3 runtime external std::net::TcpStream::connect"]);
+  });
+
+  test("R8: deeply nested inline modules are a limit, never a crash", async () => {
+    const deep = `${"mod a { ".repeat(20_000)}${"} ".repeat(20_000)}\n`;
+    const g = await graphOf({ "src/lib.rs": deep });
+    expect(g.analyzers[0]?.status).toBeDefined();
   });
 });

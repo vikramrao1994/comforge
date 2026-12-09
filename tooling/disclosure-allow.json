@@ -193,6 +193,12 @@
       "contains": "src/lib.rs"
     },
     {
+      "path": "tooling/rust-path-oracle.ts",
+      "rule": "private-path",
+      "reason": "Cargo's standard library crate root (src/lib.rs) of the oracle's fixtures, not a private repository path",
+      "contains": "src/lib.rs"
+    },
+    {
       "path": "comforge.config.json",
       "rule": "owner-identity",
       "contains": "vikram-portfolio-",

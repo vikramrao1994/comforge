@@ -10,7 +10,7 @@
 | `@comforge/github` | Caller-authorized GitHub transport: reads, evidence, published specifications, verified writes | core | published 0.7.0 |
 | `@comforge/ledger` | Write-ahead operation ledger with file and SQLite adapters and a conformance suite | none | published 0.1.0 |
 | `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.1 |
-| `@comforge/validation` | Optional. Repository hygiene, architecture and agent-security policy engines over a language-independent dependency graph; TypeScript and Rust analyzers and external scanners as optional peers | none | published 0.3.0 |
+| `@comforge/validation` | Optional. Repository hygiene, architecture and agent-security policy engines over a language-independent dependency graph; TypeScript, Rust and Go analyzers and external scanners as optional peers | none | published 0.5.0 |
 | `@comforge/artifacts` | Optional. Files exchanged on issues and pull requests: a verified manifest per file, native GitHub storage first, discovery without download, byte-exact retrieval, revocation | zod | published 0.2.0 |
 | `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, validation and artifacts, optional) | published 0.16.2 |
 | `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge and artifacts, optional) | published 0.11.2 |

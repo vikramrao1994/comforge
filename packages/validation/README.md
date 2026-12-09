@@ -208,6 +208,14 @@ explicit name to make it judgeable). A dot import binds unbound exported identif
 another package (`os/exec`) or reflection reaches a member without naming it — restrict those
 packages with `restricted-dependency`.
 
+How the facts are collected, so their cost stays proportional: a linear lexical pass proves which
+likely import names never occur except as `name.` (no declaration has that form); every selector
+is then found by a search inside tree-sitter, and only the top-level declarations where a likely
+import name also occurs otherwise get the full scope walk (one cursor, no node objects). A name the
+proof does not cover — an import whose name was not guessed — binds `ambiguous` outside the walked
+declarations, never `resolved`. Files with a dot import or a `//go:linkname` get the full walk.
+The resolved facts are compared with `go/parser` + `go/types` by `tooling/go-symbol-oracle.ts`.
+
 ### Packages, built-ins and repository files
 
 `to` and `files` are repository paths, matched against resolved edges. A package is never a
@@ -270,9 +278,23 @@ code (a Cargo `rename`). One edge per file, kind and path; a path to a module fi
 same file already reaches adds nothing. `restricted-dependency` and `resource-ownership` report one
 finding per file and matched package pattern for `path` edges, so a `use std::net;` plus paths
 into `std::net` is one violation, while a pattern longer than the `use` (`std::net::TcpStream`)
-still matches the path written through it. A module declared inside a function body is walked;
-its `self::`/`super::` paths are reported unsupported. Not seen: paths produced by macro
-expansion, `$crate` paths inside `macro_rules!`, names an external glob import brings into scope.
+still matches the path written through it.
+
+What syntax alone cannot see is made explicit, never left clean:
+
+| Construct | Handling |
+|---|---|
+| `use std::*` (an external glob), then `net::TcpStream` | read through every external glob of the module (`std::net::TcpStream`): an over-approximation, so a restricted path is never missed |
+| `use super::*`, then a sibling module or a relative binding of the parent | the glob brings the parent's child modules and its `use` bindings, rebased to `crate::…` |
+| a glob whose target is not in the module tree (macro-generated, `include!`d) | a path through an unknown first segment is `unsupported-syntax` (once per file and name): `coverage.unsupported` decides — `warn` by default, `incomplete` to fail closed |
+| a `macro_rules!` body | read as this crate's code: its paths are edges of the defining file; `$crate::` is `crate::`; metavariable paths (`$x::y`) are not paths |
+| `#[cfg(…)]` items | treated as present (an over-approximation, never a miss) |
+| a module or type declared in a block | a local item that shadows a crate of the same name in that block; a module declared in a function body is walked, its `self::`/`super::` paths reported unsupported |
+
+Not seen, and documented rather than guessed: code a procedural macro or an external crate's macro
+generates, and names an unread external glob brings that do not reach a path (a bare type). The
+resolution subset above is checked against `rustc` by type-identity probes
+(`tooling/rust-path-oracle.ts`).
 
 **Go** (`tree-sitter-go`; reads `go.mod`, `go.work` and `vendor/modules.txt` itself, runs no
 `go` command and downloads nothing): every import form (grouped, alias, `_`, `.`, raw and
@@ -330,7 +352,7 @@ that its producer kept every edge. So a supplied graph is verified against the w
   the declaration cannot pass those rules.
 
 Graphs stay `comforge-dependency-graph/v1`; `facts`, `symbols` and the `path` relation are
-additive. A reader older than 0.6.0 refuses a graph that carries them (schema error, exit 2) —
+additive. A reader older than 0.6.0 refuses a graph that carries them (exit 1, `validation-failed`) —
 which is every graph with a Rust analyzer, since it always declares `facts`. A graph from an older
 producer is `incomplete` only for rules that read what it lacks: `symbol-usage` without symbol
 facts; edge-reading rules (architecture dependency rules, hygiene `import-restriction`) over Rust
@@ -396,7 +418,8 @@ and remove it).
   packages, reflection, `unsafe`, assembly or cgo. What syntax cannot bind is `ambiguous`, and a
   rule it would match is `incomplete`. Build-excluded files have no facts; set
   `coverage.unsupported: "incomplete"` to fail closed on them.
-- Rust qualified paths: no macro expansion, no type checking, no `#[cfg]` evaluation; a static
+- Rust qualified paths: no macro expansion (procedural macros and external `macro_rules!` are
+  unseen), no type checking, no `#[cfg]` evaluation (items are treated as present); a static
   policy is not a sandbox.
 - Go: a policy checks dependencies, not compiler legality; the one legality rule reported is
   `internal` visibility. With several profiles, edges are their union; a file-level path that
