@@ -74,7 +74,7 @@ The language states are generated, never typed by hand (`lib/validationDemo.ts`)
 
 | Language | State at build | Derived from |
 |---|---|---|
-| TypeScript / JavaScript | published | the pinned published `@comforge/validation` 0.5.0's policy schema accepts `typescript` |
+| TypeScript / JavaScript | published | the policy schema of the pinned `@comforge/validation` (release 0.5.0, published and recorded) accepts `typescript` |
 | Rust (bounded) | published | accepts `rust` |
 | Go | published | accepts `go` (released in 0.5.0, #114) |
 | Any other language | your graph | a supplied graph, diagnostic unless the policy trusts its producer |
@@ -94,7 +94,7 @@ domain → storage import with no cycle (Go rejects import cycles).
 
 | Step | Command and engine |
 |---|---|
-| Record | `bun scripts/record-validation.ts`: the published `@comforge/validation` 0.5.0 exports each fixture's graph (`comforge architecture graph`), with `ts-morph` 28.0.0, `web-tree-sitter` 0.27.2, `tree-sitter-rust` 0.24.0, `tree-sitter-go` 0.25.0, `cargo metadata` (Go needs no toolchain) |
+| Record | `bun scripts/record-validation.ts`: the pinned `@comforge/validation` (release 0.5.0, published and recorded) exports each fixture's graph (`comforge architecture graph`), with `ts-morph` 28.0.0, `web-tree-sitter` 0.27.2, `tree-sitter-rust` 0.24.0, `tree-sitter-go` 0.25.0, `cargo metadata` (Go needs no toolchain) |
 | Build | `scripts/sync.ts`: the same engine re-evaluates each recorded graph as a supplied, trusted graph (`comforge architecture validate --graph graph.json`); its own checks verify every fixture file's SHA-256 against the graph |
 | Check | the build fails when a verdict differs from the case or the graph is not accepted; the parity test re-records every graph (Rust with `cargo`) and compares byte for byte |
 
@@ -174,10 +174,12 @@ the overflow reproduced (9 to 77 px). The search button is now icon-only from 10
 (its name stays for assistive technology), and every width from 1024 to 1440 px measures 0 px at
 up to 0.1 em.
 
-The same revision merges `main` (the release round of ledger 0.1.1, validation 0.5.0, cli 0.18.3
-and mcp 0.12.3), adds the four verified release records (`release:record`), and pins
-`@comforge/validation` 0.5.0 on the site with three Go fixtures. After it: homepage document
-13,040 B gzip, JavaScript 559,512 B, Vitest 62 pass, Playwright 158 pass.
+After the release round of ledger 0.1.1, validation 0.5.0, cli 0.18.3 and mcp 0.12.3, the same
+revision adds the four verified release records (`release:record`), and pins
+`@comforge/validation` on the site at release 0.5.0, with three Go fixtures. After it: homepage document
+13,040 B gzip, JavaScript 559,512 B, Vitest 62 pass, Playwright 158 pass. Recipe 10 now plans
+`@comforge/core`: with ledger 0.1.1 recorded, the planner refuses to plan it again
+(`version-published`).
 
 ## Limitations
 

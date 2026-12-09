@@ -25,19 +25,20 @@ A change to anything a package ships needs an intent file in `release-intents/`,
 the change. The planner refuses an ambiguous or unreviewed bump:
 
 ```sh recipe
-bun run release:plan --package @comforge/ledger --json
+bun run release:plan --package @comforge/core --json
 ```
-<!-- recipe-expect: {"json": {"schema": "comforge-release-plan/v1", "package": "@comforge/ledger"}} -->
+<!-- recipe-expect: {"json": {"schema": "comforge-release-plan/v1", "package": "@comforge/core"}} -->
 
 `status` is `no-release`, `version-pr-due` or `release-ready`; anything else is a refusal with a
-stable code (for example `uncovered-change`, `intent-edited`, `version-state-ambiguous`). With an intent
+stable code (for example `uncovered-change`, `intent-edited`, `version-state-ambiguous`, or
+`version-published` when the version's release record is already committed). With an intent
 pending, the next step is the version pull request (`bun run release:version-pr --package
-@comforge/ledger`), reviewed and merged like any change.
+@comforge/core`), reviewed and merged like any change.
 
 ## 2. Rehearse without credentials
 
 ```sh
-bun run release:rehearse --package @comforge/ledger
+bun run release:rehearse --package @comforge/core
 ```
 
 The rehearsal makes the version commit locally, builds the candidate twice and checks the two
