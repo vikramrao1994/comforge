@@ -45,7 +45,7 @@ const chapters: {
       steps: [
         { label: "Trusted base", detail: "the policy as merged, not the change's" },
         { label: "Candidate change", detail: "its exact head" },
-        { label: "Decision by code", detail: "allow, deny or incomplete" },
+        { label: "Decision by code", detail: "allowed or refused" },
       ],
     },
     facts: [

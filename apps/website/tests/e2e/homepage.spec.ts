@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { CAPABILITIES } from "../../app/utils/capabilities";
 
 // The homepage: layout at every width, touch targets, the ambient scene's
 // finite motion and its lifecycle, and the validation demo (docs/contributing/website-frontend.md).
@@ -255,15 +256,30 @@ test.describe("composition and icons", () => {
     page,
   }) => {
     await page.goto("/");
-    const order = await page.evaluate(() =>
-      ["measured", "overview-title", "rules-title", "caps", "workflow-title", "install-title"].map(
-        (id) => {
-          const el = document.getElementById(id) as HTMLElement;
-          return el.getBoundingClientRect().top + window.scrollY;
-        },
-      ),
-    );
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const ids = [
+      "measured",
+      "overview-title",
+      "rules-title",
+      "caps",
+      "workflow-title",
+      "install-title",
+    ];
+    const { onScreen, inDom } = await page.evaluate((ids) => {
+      const els = ids.map((id) => document.getElementById(id) as HTMLElement);
+      return {
+        onScreen: els.map((el) => el.getBoundingClientRect().top + window.scrollY),
+        // Each section follows the previous one in the DOM, the order a screen reader reads.
+        inDom: els
+          .slice(1)
+          .map((el, i) =>
+            Boolean(els[i]?.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
+          ),
+      };
+    }, ids);
+    expect([...onScreen].sort((a, b) => a - b)).toEqual(onScreen);
+    expect(inDom).toEqual(ids.slice(1).map(() => true));
+    for (const anchor of ["capabilities", "validation", "workflow"])
+      await expect(page.locator(`#${anchor}`)).toHaveCount(1);
   });
 
   test("the overview: eight capabilities, a 20 px decorative glyph each, 44 px targets, live anchors", async ({
@@ -284,10 +300,10 @@ test.describe("composition and icons", () => {
           glyph: [...icon.classList].find((c) => c.startsWith("i-lucide")),
           size: [Math.round(box.width), Math.round(box.height)],
           hidden: icon.getAttribute("aria-hidden"),
-          painted: getComputedStyle(icon).maskImage.startsWith("url("),
           target: a.getBoundingClientRect().height,
           name: a.textContent?.trim(),
-          anchor: href.startsWith("#") ? document.getElementById(href.slice(1)) !== null : true,
+          href,
+          anchor: href.startsWith("#") ? document.getElementById(href.slice(1)) !== null : null,
         };
       }),
     );
@@ -295,11 +311,16 @@ test.describe("composition and icons", () => {
     for (const f of facts) {
       expect(f.size).toEqual([20, 20]);
       expect(f.hidden).toBe("true");
-      expect(f.painted).toBe(true);
       expect(f.target).toBeGreaterThanOrEqual(44);
-      expect(f.name?.length).toBeGreaterThan(0);
-      expect(f.anchor).toBe(true);
+      if (f.href.startsWith("#")) expect(f.anchor, f.href).toBe(true);
+      else expect((await page.request.get(f.href)).status(), f.href).toBe(200);
     }
+    expect(facts.map((f) => f.name)).toEqual(CAPABILITIES.map((c) => c.title));
+    // Each glyph paints: its icon CSS (a mask) has arrived, not only the box.
+    for (const icon of await page.getByTestId("capability-overview").locator(".iconify").all())
+      await expect
+        .poll(() => icon.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url(")))
+        .toBe(true);
   });
 
   test("each layer chapter has a stable anchor, a 32 px section glyph and a labelled schematic", async ({
@@ -313,9 +334,9 @@ test.describe("composition and icons", () => {
       await expect(glyph).toBeAttached();
       const box = await glyph.boundingBox();
       expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([32, 32]);
-      expect(await glyph.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url("))).toBe(
-        true,
-      );
+      await expect
+        .poll(() => glyph.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url(")))
+        .toBe(true);
       await expect(chapter.locator("figcaption")).toContainText("(schematic)");
       await expect(chapter.locator("figure ol > li")).toHaveCount(3);
     }

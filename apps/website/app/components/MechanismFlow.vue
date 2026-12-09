@@ -17,7 +17,7 @@ defineProps<{
     <figcaption class="text-xs font-medium uppercase tracking-wide text-muted">{{ caption }} (schematic)</figcaption>
     <ol class="mt-3 grid gap-1 sm:flex sm:gap-0">
       <li v-for="s in steps" :key="s.label" class="relative min-w-0 border-l border-default py-1 pl-3 text-xs text-muted sm:flex-1 sm:rounded-md sm:border sm:px-3 sm:py-2 sm:not-first:ml-6 sm:not-first:before:absolute sm:not-first:before:top-1/2 sm:not-first:before:-left-6 sm:not-first:before:h-px sm:not-first:before:w-6 sm:not-first:before:bg-(--ui-border)">
-        <strong class="block text-sm font-semibold text-highlighted">{{ s.label }}</strong>{{ s.detail }}
+        <strong class="block text-sm font-semibold text-highlighted">{{ s.label }}<span class="sr-only">: </span></strong>{{ s.detail }}
       </li>
     </ol>
     <p v-if="note" class="mt-2 text-xs text-muted">{{ note }}</p>

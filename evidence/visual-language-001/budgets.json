@@ -3,11 +3,11 @@
   "homepageDocumentGzipBytes": {
     "budget": 14400,
     "before": 13042,
-    "after": 14100
+    "after": 14122
   },
   "javascriptGzipBytes": {
     "before": 559482,
-    "after": 561326
+    "after": 561202
   },
   "clientIconBundle": {
     "before": 62,

@@ -44,7 +44,7 @@ const DESTINATIONS: Item[] = [
   // A destination, not a capability: the repository the governed writes land in (governance keeps
   // its own glyph), and the verified record the run leaves.
   { id: "d1", label: "Repository", icon: "i-lucide-git-branch" },
-  { id: "d2", label: "Evidence", icon: "i-lucide-badge-check" },
+  { id: "d2", label: "Evidence", icon: CAPABILITY_ICONS.evidence },
 ];
 
 /** Stage dwell while playing. A signal-specific timing (reading time per stage), not a motion token. */

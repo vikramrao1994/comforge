@@ -62,7 +62,7 @@ const graphFlow = {
   steps: [
     { label: "Language facts", detail: "one analyzer per language" },
     { label: "One graph", detail: "comforge-dependency-graph/v1" },
-    { label: "Architecture and hygiene rules", detail: "the same rules for every language" },
+    { label: "Architecture and hygiene rules", detail: "boundaries, directions, cycles and ownership, for every language" },
   ],
 };
 // Progressive disclosure: three ways further in that the page has not already linked.
@@ -147,7 +147,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
       </div>
     </section>
 
-    <section id="capabilities" ref="overview" class="scroll-mt-20 border-b border-default" aria-labelledby="overview-title">
+    <section id="capabilities" ref="overview" class="scroll-mt-20" aria-labelledby="overview-title">
       <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <p :class="eyebrow">Capabilities</p>
         <h2 id="overview-title" :class="h2">What your agents get besides the code.</h2>

@@ -16,7 +16,7 @@ repository and checked in CI, so none of them can drift from its source.
 | Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving (kept on purpose) |
 | People in diagrams | warm amber-tinted boxes | marks owner and human actions, distinct from software (kept on purpose) |
 | Homepage background | one ambient scene behind the hero only: a low-contrast grid under a neutral light, in the slate tokens, CSS only (`AmbientField`; [its rules](website-frontend.md#ambient-scene)) | requested by the owner for the product-first homepage (#116); it is geometry, not a second illustration: the forge stack stays the only motif, and there is no colour, glow or image asset |
-| Icons | monochrome Lucide line glyphs in `currentColor`, one glyph per capability, three sizes by role (32, 20 and 16 px); decorative, beside the text they mark ([the icon rules](website-frontend.md#icons)) | lets a reader find a capability by shape without adding colour or a second motif; the text, not the glyph, carries the meaning |
+| Icons | monochrome Lucide line glyphs in `currentColor`, one glyph per capability, three sizes by role (32 px section, 20 px feature, 16 px for a link's arrow); decorative, beside the text they mark ([the icon rules](website-frontend.md#icons)) | lets a reader find a capability by shape without adding colour or a second motif; the text, not the glyph, carries the meaning |
 | Schematics | a mechanism in three labelled steps, in text and borders only, marked "(schematic)" | explains how something works without implying a measurement; readable without CSS or a picture |
 
 ## Assets and their sources

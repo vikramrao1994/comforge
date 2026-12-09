@@ -27,7 +27,7 @@ export const CAPABILITY_ICONS = {
   security: "i-lucide-shield-check",
   governance: "i-lucide-git-pull-request",
   evidence: "i-lucide-fingerprint",
-  ledger: "i-lucide-layers",
+  ledger: "i-lucide-history",
 } as const;
 
 export type CapabilityKey = keyof typeof CAPABILITY_ICONS;
@@ -61,7 +61,7 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     key: "retrieval",
-    title: "Hybrid retrieval",
+    title: "Lexical and hybrid retrieval",
     to: "/docs/recipes/12-knowledge-retrieval",
   },
   {

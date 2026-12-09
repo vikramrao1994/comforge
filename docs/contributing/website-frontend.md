@@ -86,17 +86,18 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
 | Role | Size | Where | Rule |
 |---|---|---|---|
 | section | 32 px (`ICON_ROLE.section`) | the kicker of a homepage chapter and of `#validation` | one per section; beside the heading it decorates |
-| feature | 20 px (`ICON_ROLE.feature`) | the capability overview, the workflow's modules and destinations | beside the name it decorates |
-| functional | 16 px (`ICON_ROLE.functional`) | arrows, copy, search, theme | part of a control; the control has an accessible name |
+| feature | 20 px (`ICON_ROLE.feature`) | the capability overview | beside the name it decorates; the workflow takes its glyph names from the registry and keeps its own size |
+| functional | 16 px (`ICON_ROLE.functional`) | a link's arrow; Nuxt UI controls (copy, search, theme) keep their own sizes | part of a control; the control has an accessible name |
 
 - A glyph is decorative and `aria-hidden`: the text beside it carries the meaning, so the page
-  reads the same without it.
+  reads the same without it. `check:design` enforces it for `<UIcon>` in `index.vue`,
+  `CapabilityList`, `MechanismFlow`, `CapabilityGlyph` and `FlagshipWorkflow`.
 - One meaning, one glyph: a registry glyph used elsewhere is the same meaning, and the line says
   so with an `icon-role:` comment (`check:design` refuses it otherwise).
 - On the homepage the capability glyphs render after hydration (`CapabilityGlyph`) into an empty
   box of the same size: inlining each glyph's CSS into the document would exceed the
   first-round-trip budget, and the box keeps the layout from shifting. Without JavaScript the
-  page has the same text, without the decoration.
+  overview and chapters keep their text, without the decoration.
 
 ## Motion
 
@@ -167,9 +168,9 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/` (as a lazy chunk with a five-stage fallback), `/showcase` |
 | `AmbientField` | the homepage's ambient scene ([rules](#ambient-scene)) | `/` |
 | `ValidationDemo` | recorded validation fixtures: source, graph edge, finding, exit status ([the demo](#the-validation-demo)) | `/` |
-| `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `/` (heading the four layers) |
+| `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `/` (heading the four layers, from 640 px) |
 | `CapabilityList` | the four layers as chapters: what each does, its schematic, the boundary it keeps, its reference | `/` |
-| `utils/capabilities.ts` | the capabilities, their glyphs and the icon roles ([icons](#icons)) | `/`, `CapabilityList`, `FlagshipWorkflow`, `ArtifactLifecycle` |
+| `utils/capabilities.ts` | the capabilities, their glyphs and the icon roles ([icons](#icons)) | `/`, `CapabilityList`, `CapabilityGlyph`, `FlagshipWorkflow`, `ArtifactLifecycle` |
 | `CapabilityGlyph` | a capability's glyph at a role, rendered after hydration into a same-size box | `/`, `CapabilityList` |
 | `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList` |
 | `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/` |

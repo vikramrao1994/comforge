@@ -16,7 +16,7 @@
  *   a line marked `motion-exception:`;
  * - icon-owner: a capability's glyph (`CAPABILITY_ICONS` in app/utils/capabilities.ts) is named
  *   only there, so one glyph keeps one meaning; another use needs `icon-role: <reason>` on its line;
- * - icon-hidden: on the homepage composition (index.vue, CapabilityList, MechanismFlow, CapabilityGlyph) every
+ * - icon-hidden: on the homepage composition (index.vue, CapabilityList, MechanismFlow, CapabilityGlyph, FlagshipWorkflow) every
  *   UIcon is decorative and aria-hidden: a link or heading carries the name;
  * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
  *   (AmbientField.vue) uses `--motion-ambient`; the owner is aria-hidden and takes no pointer
@@ -151,6 +151,7 @@ const ICON_HIDDEN_FILES = [
   "app/components/CapabilityList.vue",
   "app/components/MechanismFlow.vue",
   "app/components/CapabilityGlyph.vue",
+  "app/components/FlagshipWorkflow.vue",
 ];
 
 /** The icon grammar (docs/contributing/website-frontend.md#icons). */
@@ -158,25 +159,30 @@ export function checkIcons(sources: SourceFile[]): string[] {
   const problems: string[] = [];
   const registry = sources.find((f) => f.path === ICON_REGISTRY);
   const glyphs = registry
-    ? [...registry.text.matchAll(/^\s+[a-z]+:\s*"(i-lucide-[a-z0-9-]+)",?$/gm)].map(
-        (m) => m[1] as string,
-      )
+    ? [
+        ...registry.text.matchAll(/^\s+["']?[A-Za-z0-9_]+["']?:\s*"i-lucide-([a-z0-9-]+)",?$/gm),
+      ].map((m) => m[1] as string)
     : [];
+  // The site (it has pages) must have the registry; a fragment checked on its own need not.
+  if (glyphs.length === 0 && sources.some((f) => f.path.startsWith("app/pages/")))
+    problems.push(`icon-registry: ${ICON_REGISTRY} is missing or names no glyph`);
   for (const f of sources) {
     if (f.path === ICON_REGISTRY) continue;
     f.text.split("\n").forEach((line, i) => {
-      if (line.includes("icon-role:")) return;
+      if (/icon-role:\s*[A-Za-z]/.test(line)) return;
+      // i-lucide-name, i-lucide:name or lucide:name, in any attribute or string.
       for (const g of glyphs)
-        if (new RegExp(`["'\`]${g}["'\`]`).test(line))
+        if (new RegExp(`(?<![\\w-])(?:i-lucide[-:]|lucide:)${g}(?![\\w-])`).test(line))
           problems.push(
-            `icon-owner: ${f.path}:${i + 1} names the capability glyph ${g}; use CAPABILITY_ICONS, or mark icon-role: <reason> for a control`,
+            `icon-owner: ${f.path}:${i + 1} names the capability glyph i-lucide-${g}; use CAPABILITY_ICONS, or mark icon-role: <reason> for a control`,
           );
     });
   }
   for (const f of sources) {
     if (!ICON_HIDDEN_FILES.includes(f.path)) continue;
-    for (const m of f.text.matchAll(/<UIcon\b[^>]*>/g))
-      if (!m[0].includes('aria-hidden="true"'))
+    // A tag up to its closing >, skipping any > inside a quoted attribute value.
+    for (const m of f.text.matchAll(/<UIcon\b(?:[^>"']|"[^"]*"|'[^']*')*>/g))
+      if (!/(^|\s):?aria-hidden="true"/.test(m[0]))
         problems.push(`icon-hidden: ${f.path} has a UIcon without aria-hidden="true": ${m[0]}`);
   }
   return problems;
