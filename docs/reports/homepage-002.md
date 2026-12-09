@@ -65,8 +65,9 @@ The headline replaces "Keep their work accountable." The new line names the outc
 validation section shows (boundaries), and governance and evidence remain in the sentence and
 the layers. The separate compatibility section folded into the hero's strip, which keeps each
 client's note and link.
-[Screenshots](../../evidence/homepage-002/screenshots/) compare each width and theme before and
-after.
+Screenshots compare each width and theme before and after. They are attached to issue #116 as
+verified artifacts bound to the commit each shows, not committed: [before](https://github.com/vikramrao1994/comforge/issues/116#issuecomment-7545883128),
+[after](https://github.com/vikramrao1994/comforge/issues/116#issuecomment-7545893075) and [ambient motion](https://github.com/vikramrao1994/comforge/issues/116#issuecomment-7545907019).
 
 ## Polyglot validation and language gating
 
