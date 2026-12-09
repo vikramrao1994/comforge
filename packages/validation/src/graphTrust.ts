@@ -132,9 +132,12 @@ export function checkSuppliedGraph(
     );
   const strays = [
     ...new Set(
-      [...(graph.literals ?? []), ...(graph.annotations ?? []), ...graph.diagnostics].flatMap(
-        (x) => (x.path && !listed.has(x.path) ? [x.path] : []),
-      ),
+      [
+        ...(graph.literals ?? []),
+        ...(graph.annotations ?? []),
+        ...(graph.symbols ?? []),
+        ...graph.diagnostics,
+      ].flatMap((x) => (x.path && !listed.has(x.path) ? [x.path] : [])),
     ),
   ];
   if (strays.length > 0)

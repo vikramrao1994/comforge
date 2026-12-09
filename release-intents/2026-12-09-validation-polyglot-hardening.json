@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "Unconfigured, omitted or unavailable required analyzers are now incomplete (exit 4), never pass. New Go symbol-usage rule. Rust paths outside use become path edges (new Rust findings). Graphs add facts, symbols and the path relation; older readers refuse them. See decision 0012.",
+  "breaking": null,
+  "covers": []
+}

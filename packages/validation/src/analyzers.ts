@@ -20,6 +20,11 @@ export interface AnalyzerRequest {
   readonly literalPrefixes?: readonly string[];
   /** Collect language-specific annotations (e.g. bundler directives on imports). */
   readonly annotations?: boolean;
+  /**
+   * Collect symbol facts (package-member references and calls) for the requested files, and
+   * declare the `symbols` fact family. Only analyzers with symbol support honour it (Go).
+   */
+  readonly symbols?: boolean;
 }
 
 export interface Analyzer {

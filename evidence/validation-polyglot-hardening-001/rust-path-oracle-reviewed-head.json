@@ -1,0 +1,177 @@
+{
+  "tool": "tooling/rust-path-oracle.ts",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "summary": {
+    "cases": 16,
+    "agree": 11,
+    "disagree": 5,
+    "inconclusive": 0
+  },
+  "results": [
+    {
+      "case": "use alias of a crate",
+      "written": "s::net::TcpStream",
+      "analyzer": "external std::net::TcpStream",
+      "claim": "::std::net::TcpStream",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "use {self as t}",
+      "written": "t::net::UdpSocket",
+      "analyzer": "external std::net::UdpSocket",
+      "claim": "::std::net::UdpSocket",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "extern crate alias at the root",
+      "written": "estd::net::TcpStream",
+      "analyzer": "external std::net::TcpStream",
+      "claim": "::std::net::TcpStream",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "extern crate alias seen from a submodule",
+      "written": "estd::net::Ipv4Addr",
+      "analyzer": "external std::net::Ipv4Addr",
+      "claim": "::std::net::Ipv4Addr",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "a function named like the crate does not shadow it",
+      "written": "std::net::Ipv4Addr",
+      "analyzer": "external std::net::Ipv4Addr",
+      "claim": "::std::net::Ipv4Addr",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "a module-level module named std shadows the crate",
+      "written": "std::net::TcpStream",
+      "analyzer": "no edge",
+      "claim": "crate::std::net::TcpStream",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "a block-level module named std shadows the crate in its block",
+      "written": "std::io::Error",
+      "analyzer": "external std::io::Error",
+      "claim": "::std::io::Error",
+      "fixtureCompiles": true,
+      "claimCompiles": false,
+      "negativeControlFails": true,
+      "verdict": "DISAGREE",
+      "error": "error[E0308]: mismatched types"
+    },
+    {
+      "case": "a block-level struct shadows only its block",
+      "written": "net::TcpListener",
+      "analyzer": "external std::net::TcpListener",
+      "claim": "::std::net::TcpListener",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "external glob of the crate root",
+      "written": "net::Ipv6Addr",
+      "analyzer": "no edge",
+      "claim": "(no edge and no declared local type)",
+      "fixtureCompiles": true,
+      "claimCompiles": false,
+      "negativeControlFails": true,
+      "verdict": "DISAGREE",
+      "error": "error: expected one of `!`, `(`, `)`, `+`, `,`, `::`, or `<`, found `edge`"
+    },
+    {
+      "case": "external glob of a module",
+      "written": "hash_map::HashMap<u8, u8>",
+      "analyzer": "no edge",
+      "claim": "(no edge and no declared local type)",
+      "fixtureCompiles": true,
+      "claimCompiles": false,
+      "negativeControlFails": true,
+      "verdict": "DISAGREE",
+      "error": "error: expected one of `!`, `(`, `)`, `+`, `,`, `::`, or `<`, found `edge`"
+    },
+    {
+      "case": "super:: from a nested module file",
+      "written": "super::T",
+      "analyzer": "resolved super::T -> src/a.rs",
+      "claim": "crate::a::T",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "crate:: from a deep module",
+      "written": "crate::net::Conn",
+      "analyzer": "resolved crate::net::Conn -> src/net.rs",
+      "claim": "crate::net::Conn",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "a sibling module through a local glob",
+      "written": "net::Conn",
+      "analyzer": "no edge",
+      "claim": "(no edge and no declared local type)",
+      "fixtureCompiles": true,
+      "claimCompiles": false,
+      "negativeControlFails": true,
+      "verdict": "DISAGREE",
+      "error": "error: expected one of `!`, `(`, `)`, `+`, `,`, `::`, or `<`, found `edge`"
+    },
+    {
+      "case": "a relative use binding through a local glob",
+      "written": "inner::X",
+      "analyzer": "no edge",
+      "claim": "(no edge and no declared local type)",
+      "fixtureCompiles": true,
+      "claimCompiles": false,
+      "negativeControlFails": true,
+      "verdict": "DISAGREE",
+      "error": "error: expected one of `!`, `(`, `)`, `+`, `,`, `::`, or `<`, found `edge`"
+    },
+    {
+      "case": "self:: in the same file (a local type, no edge)",
+      "written": "self::T",
+      "analyzer": "no edge",
+      "claim": "crate::m::T",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    },
+    {
+      "case": "a trait through a crate alias",
+      "written": "s::fmt::Debug",
+      "analyzer": "external std::fmt::Debug",
+      "claim": "::std::fmt::Debug",
+      "fixtureCompiles": true,
+      "claimCompiles": true,
+      "negativeControlFails": true,
+      "verdict": "agree"
+    }
+  ]
+}

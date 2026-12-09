@@ -30,10 +30,13 @@ language. An analyzer only produces facts: files, edges with a kind (`runtime`, 
 such as a TypeScript module calling Rust through WebAssembly, are declared in the policy and
 never inferred.
 
-Built-in analysis covers TypeScript/JavaScript and a bounded subset of Rust module resolution.
-Go analysis (module, workspace and build-profile aware; not in the published 0.4.0) is in the
-repository for the next release: a Go import names a package, so it becomes one edge per file of
-that package, and the rules count each import once. Any other language contributes through a
+Built-in analysis covers TypeScript/JavaScript, Go (module, workspace and build-profile aware;
+published in 0.5.0) and a bounded subset of Rust module resolution. A Go import names a package,
+so it becomes one edge per file of that package, and the rules count each import once. In the
+repository for the next release (not in the published 0.5.0): Rust paths written in code, not only
+in `use` (`std::net::TcpStream::connect(…)`), become dependency edges, and Go symbol facts let a
+`symbol-usage` rule restrict members of a package (`os.StartProcess`) while allowing others
+(`os.Stdin`), judged syntactically, never by dataflow. Any other language contributes through a
 supplied graph. A supplied graph is checked against the
 working tree (completeness, content digests, consistency, analyzer status), and it stays
 diagnostic unless the policy trusts its producer, because no check can prove a producer kept
@@ -44,7 +47,11 @@ every edge.
 A check that silently skips what it cannot parse is worse than no check. Every specifier gets a
 resolution; parse failures, unresolved and unsupported imports are counted per analyzer and
 reported. A configured analyzer that is missing, or a coverage gap the policy marks
-`incomplete`, makes the outcome `incomplete` (exit 4): never `pass`. Known gaps can be
+`incomplete`, makes the outcome `incomplete` (exit 4): never `pass`. Required coverage
+(`coverage.require`) is computed from the policy, not from what a graph contains. In the next
+release (not in the published 0.5.0), a required analyzer the policy does not configure is
+`incomplete` in every mode, and `check` cannot skip it. A fact a rule needs that a supplied graph
+does not declare (symbol facts, Rust path facts) is also `incomplete`. Known gaps can be
 acknowledged with a reason, and an acknowledgement or exception that matches nothing is itself
 reported.
 

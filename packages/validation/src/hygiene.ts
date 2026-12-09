@@ -18,14 +18,24 @@ import {
   finding,
   isAnalyzerMetadata,
   isArchived,
+  probeAnalyzers,
+  requiredAnalyzers,
   runAnalyzers,
+  rustPathFactsReason,
   scopedFiles,
   selectFiles,
   stagedFiles,
+  unconfiguredRequired,
   unusedAcknowledgementFindings,
 } from "./engine.ts";
 import { type ManifestVerification, verifyEvidenceManifests } from "./evidenceManifest.ts";
-import { type DependencyGraph, dependencyKey, emptyGraph, type GraphEdge } from "./graph.ts";
+import {
+  type DependencyGraph,
+  dependencyKey,
+  emptyGraph,
+  type GraphEdge,
+  mergeGraphs,
+} from "./graph.ts";
 import { checkSuppliedGraph } from "./graphTrust.ts";
 import { basenameOf, compareStrings, compileRegex, dirnameOf, matchesAny } from "./paths.ts";
 import type { HygienePolicy, HygieneRule, LoadedPolicy } from "./policy.ts";
@@ -697,7 +707,11 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
   const base: EngineContext = { repo, mode, files: policy.files, staged };
   const rules = mode === "plan" ? [] : policy.rules;
 
-  if (mode === "check") {
+  const configured = Object.keys(policy.analyzers);
+  // A required analyzer the policy does not configure is a fault of the policy itself: `check`
+  // never skips it, whatever is staged.
+  const unconfigured = unconfiguredRequired(policy.coverage, configured);
+  if (mode === "check" && unconfigured.length === 0) {
     const relevant = policy.relevantPaths;
     const touchesPolicy = staged.some(
       (c) =>
@@ -729,6 +743,8 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
   const reasons: string[] = [];
   const findings: Finding[] = [];
   let graph = options.graph;
+  /** Whether the graph carries a record per configured analyzer (supplied, or analyzers ran). */
+  let analyzersRan = graph !== undefined;
   let coverage: CoverageOutcome["coverage"] | undefined;
   const graphRules = rules.filter((r) => GRAPH_RULES.has(r.type));
   if (graphRules.length > 0) {
@@ -769,12 +785,14 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
         ),
       });
       reasons.push(...supplied.reasons);
+      const stale = rustPathFactsReason(graph);
+      if (stale && graphRules.some((r) => r.type === "import-restriction")) reasons.push(stale);
     } else if (Object.keys(policy.analyzers).length === 0)
       reasons.push("an import rule is configured but no analyzer is");
     else if (files.size === 0)
       // Nothing can match (e.g. no staged file passes the prefilter): no parser is loaded.
       graph = emptyGraph();
-    else
+    else {
       graph = await runAnalyzers(
         repo,
         policy.analyzers as Partial<AnalyzerOptions>,
@@ -782,12 +800,46 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
         {},
         options.loadAnalyzer,
       );
+      analyzersRan = true;
+    }
+  }
+  // An explicit `coverage.require` promises its analyzers can run. When no import rule needed them
+  // (no graph rule, or nothing to parse), each configured one is loaded to establish that.
+  let probedOnly = false;
+  if (!analyzersRan && policy.coverage.require !== undefined) {
+    const required = requiredAnalyzers(policy.coverage, configured).filter((id) =>
+      configured.includes(id),
+    );
+    if (required.length > 0) {
+      const probed = await probeAnalyzers(
+        policy.analyzers as Partial<AnalyzerOptions>,
+        required,
+        options.loadAnalyzer,
+      );
+      graph = mergeGraphs([graph ?? emptyGraph(), probed]);
+      analyzersRan = true;
+      probedOnly = true;
+    }
   }
   if (graph) {
-    const outcome = evaluateCoverage(graph, policy.coverage, Object.keys(policy.analyzers));
+    const outcome = evaluateCoverage(graph, policy.coverage, {
+      configured,
+      analyzersRan,
+      mode,
+      emptyScopeWarning: !probedOnly,
+    });
     findings.push(...outcome.findings);
     if (mode === "validate")
       findings.push(...unusedAcknowledgementFindings(outcome.unusedAcknowledgements));
+    reasons.push(...outcome.reasons);
+    coverage = outcome.coverage;
+  } else if (unconfigured.length > 0) {
+    // No import rule needs a graph, but the policy still promises coverage it cannot give.
+    const outcome = evaluateCoverage(emptyGraph(), policy.coverage, {
+      configured,
+      analyzersRan: false,
+      mode,
+    });
     reasons.push(...outcome.reasons);
     coverage = outcome.coverage;
   }

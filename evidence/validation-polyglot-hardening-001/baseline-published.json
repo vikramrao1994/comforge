@@ -1,0 +1,34 @@
+{
+  "cli": "harness/node_modules/@comforge/cli/dist/cli.js",
+  "runs": [
+    {
+      "command": "comforge architecture validate --json --policy comforge.architecture.unconfigured.json",
+      "exit": 0,
+      "outcome": "pass",
+      "reasons": [],
+      "findings": []
+    },
+    {
+      "command": "comforge architecture validate --json --policy comforge.architecture.package-level.json",
+      "exit": 1,
+      "outcome": "fail",
+      "reasons": [],
+      "findings": [
+        "hostparse-no-net internal/hostparse/parse.go:3 — depends on \"net\", which this policy forbids for internal/hostparse/**",
+        "kernel-no-os internal/kernel/supervisor.go:5 — depends on \"os\", which this policy forbids for internal/kernel/**"
+      ]
+    },
+    {
+      "command": "comforge architecture validate --json --policy comforge.architecture.json",
+      "exit": 2,
+      "output": [
+        "{",
+        "  \"detail\": {",
+        "    \"issues\": [",
+        "      \"rules.1.type: Invalid discriminator value. Expected 'manifest-integrity' | 'domain-dependencies' | 'cycles' | 'restricted-dependency' | 'resource-ownership' | 'literal-ownership' | 'unmapped-directories' | 'documentation-drift' | 'unmodeled-dependency' | 'typescript/bundler-ignore-local'\",",
+        "      \"rules.2.type: Invalid discriminator value. Expected 'manifest-integrity' | 'domain-dependencies' | 'cycles' | 'restricted-dependency' | 'resource-ownership' | 'literal-ownership' | 'unmapped-directories' | 'documentation-drift' | 'unmodeled-dependency' | 'typescript/bundler-ignore-local'\"",
+        "    ]"
+      ]
+    }
+  ]
+}
