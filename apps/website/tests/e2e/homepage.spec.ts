@@ -248,3 +248,106 @@ test.describe("validation demo", () => {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
   });
 });
+
+// The editorial composition and its icon grammar (#123, docs/contributing/website-frontend.md).
+test.describe("composition and icons", () => {
+  test("sections read in order: proof, overview, validation, the four layers, the workflow", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const order = await page.evaluate(() =>
+      ["measured", "overview-title", "rules-title", "caps", "workflow-title", "install-title"].map(
+        (id) => {
+          const el = document.getElementById(id) as HTMLElement;
+          return el.getBoundingClientRect().top + window.scrollY;
+        },
+      ),
+    );
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  test("the overview: eight capabilities, a 20 px decorative glyph each, 44 px targets, live anchors", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const items = page.getByTestId("capability-overview").locator("li");
+    await expect(items).toHaveCount(8);
+    // The glyphs render after hydration into same-size placeholders (CapabilityGlyph).
+    await expect(page.getByTestId("capability-overview").locator(".iconify")).toHaveCount(8);
+    const facts = await page.getByTestId("capability-overview").evaluate((ul) =>
+      [...ul.querySelectorAll("li")].map((li) => {
+        const a = li.querySelector("a") as HTMLAnchorElement;
+        const icon = a.querySelector(".iconify") as HTMLElement;
+        const box = icon.getBoundingClientRect();
+        const href = a.getAttribute("href") ?? "";
+        return {
+          glyph: [...icon.classList].find((c) => c.startsWith("i-lucide")),
+          size: [Math.round(box.width), Math.round(box.height)],
+          hidden: icon.getAttribute("aria-hidden"),
+          painted: getComputedStyle(icon).maskImage.startsWith("url("),
+          target: a.getBoundingClientRect().height,
+          name: a.textContent?.trim(),
+          anchor: href.startsWith("#") ? document.getElementById(href.slice(1)) !== null : true,
+        };
+      }),
+    );
+    expect(new Set(facts.map((f) => f.glyph)).size).toBe(8);
+    for (const f of facts) {
+      expect(f.size).toEqual([20, 20]);
+      expect(f.hidden).toBe("true");
+      expect(f.painted).toBe(true);
+      expect(f.target).toBeGreaterThanOrEqual(44);
+      expect(f.name?.length).toBeGreaterThan(0);
+      expect(f.anchor).toBe(true);
+    }
+  });
+
+  test("each layer chapter has a stable anchor, a 32 px section glyph and a labelled schematic", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    for (const id of ["knowledge", "governance", "artifacts", "ledger"]) {
+      const chapter = page.locator(`#${id}`);
+      await expect(chapter).toHaveCount(1);
+      const glyph = chapter.locator(".iconify").first();
+      await expect(glyph).toBeAttached();
+      const box = await glyph.boundingBox();
+      expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([32, 32]);
+      expect(await glyph.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url("))).toBe(
+        true,
+      );
+      await expect(chapter.locator("figcaption")).toContainText("(schematic)");
+      await expect(chapter.locator("figure ol > li")).toHaveCount(3);
+    }
+    await expect(page.locator("#validation .iconify").first()).toBeAttached();
+    const validation = await page.locator("#validation .iconify").first().boundingBox();
+    expect(Math.round(validation?.width ?? 0)).toBe(32);
+  });
+
+  test("a schematic stacks on a narrow screen and reads left to right on a wide one", async ({
+    page,
+  }) => {
+    for (const [width, stacked] of [
+      [390, true],
+      [1440, false],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const tops = await page
+        .locator("#knowledge figure ol > li")
+        .evaluateAll((lis) => lis.map((li) => Math.round(li.getBoundingClientRect().top)));
+      expect(new Set(tops).size === 1).toBe(!stacked);
+    }
+  });
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the demo's fallback names every language with recorded fixtures", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("validation-fallback")).toContainText(
+      "TypeScript, Rust (bounded) and Go, each:",
+    );
+    await expect(page.getByTestId("capability-overview").locator("li")).toHaveCount(8);
+  });
+});

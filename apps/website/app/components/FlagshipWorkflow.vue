@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CAPABILITY_ICONS } from "~/utils/capabilities";
 /**
  * The workflow, one implementation for every entry point (hero and showcase). A labelled
  * simulation over verified fixtures: the policy decisions come from the published
@@ -32,14 +33,17 @@ const AGENTS: Item[] = [
   { id: "a2", label: "Codex", icon: "i-lucide-square-code" },
 ];
 const MODULES: Item[] = [
-  { id: "m0", label: "Context retrieval", icon: "i-lucide-search", role: "committed decisions, fresh" },
-  { id: "m1", label: "Governance", icon: "i-lucide-shield-check", role: "governed writes decided by code" },
-  { id: "m2", label: "Artifacts", icon: "i-lucide-file-check", role: "SHA-256 manifests" },
-  { id: "m3", label: "Durable ledger", icon: "i-lucide-history", role: "interrupted writes settled, not repeated" },
+  // The layers' glyphs are the site's capability vocabulary (utils/capabilities.ts).
+  { id: "m0", label: "Context retrieval", icon: CAPABILITY_ICONS.retrieval, role: "committed decisions, fresh" },
+  { id: "m1", label: "Governance", icon: CAPABILITY_ICONS.governance, role: "governed writes decided by code" },
+  { id: "m2", label: "Artifacts", icon: CAPABILITY_ICONS.evidence, role: "SHA-256 manifests" },
+  { id: "m3", label: "Durable ledger", icon: CAPABILITY_ICONS.ledger, role: "interrupted writes settled, not repeated" },
 ];
 const DESTINATIONS: Item[] = [
-  { id: "d0", label: "Knowledge", icon: "i-lucide-book-open" },
-  { id: "d1", label: "Repository", icon: "i-lucide-git-pull-request" },
+  { id: "d0", label: "Knowledge", icon: CAPABILITY_ICONS.knowledge },
+  // A destination, not a capability: the repository the governed writes land in (governance keeps
+  // its own glyph), and the verified record the run leaves.
+  { id: "d1", label: "Repository", icon: "i-lucide-git-branch" },
   { id: "d2", label: "Evidence", icon: "i-lucide-badge-check" },
 ];
 

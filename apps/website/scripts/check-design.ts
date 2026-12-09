@@ -14,6 +14,10 @@
  * - no-react: the site depends on no React or JSX runtime;
  * - no-loop: nothing animates forever (`infinite`, or an iteration count above one); a loop needs
  *   a line marked `motion-exception:`;
+ * - icon-owner: a capability's glyph (`CAPABILITY_ICONS` in app/utils/capabilities.ts) is named
+ *   only there, so one glyph keeps one meaning; another use needs `icon-role: <reason>` on its line;
+ * - icon-hidden: on the homepage composition (index.vue, CapabilityList, MechanismFlow, CapabilityGlyph) every
+ *   UIcon is decorative and aria-hidden: a link or heading carries the name;
  * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
  *   (AmbientField.vue) uses `--motion-ambient`; the owner is aria-hidden and takes no pointer
  *   events; each of its animations runs once, on `--motion-ambient` or `--motion-slow`; its
@@ -132,11 +136,49 @@ export function checkDesign(
         );
     });
   problems.push(...checkAmbient(sources));
+  problems.push(...checkIcons(sources));
 
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   for (const name of Object.keys(deps))
     if (/^(react|react-dom|preact|@types\/react)$/.test(name) || name.includes("kern"))
       problems.push(`no-react: ${name} is a dependency`);
+  return problems;
+}
+
+export const ICON_REGISTRY = "app/utils/capabilities.ts";
+const ICON_HIDDEN_FILES = [
+  "app/pages/index.vue",
+  "app/components/CapabilityList.vue",
+  "app/components/MechanismFlow.vue",
+  "app/components/CapabilityGlyph.vue",
+];
+
+/** The icon grammar (docs/contributing/website-frontend.md#icons). */
+export function checkIcons(sources: SourceFile[]): string[] {
+  const problems: string[] = [];
+  const registry = sources.find((f) => f.path === ICON_REGISTRY);
+  const glyphs = registry
+    ? [...registry.text.matchAll(/^\s+[a-z]+:\s*"(i-lucide-[a-z0-9-]+)",?$/gm)].map(
+        (m) => m[1] as string,
+      )
+    : [];
+  for (const f of sources) {
+    if (f.path === ICON_REGISTRY) continue;
+    f.text.split("\n").forEach((line, i) => {
+      if (line.includes("icon-role:")) return;
+      for (const g of glyphs)
+        if (new RegExp(`["'\`]${g}["'\`]`).test(line))
+          problems.push(
+            `icon-owner: ${f.path}:${i + 1} names the capability glyph ${g}; use CAPABILITY_ICONS, or mark icon-role: <reason> for a control`,
+          );
+    });
+  }
+  for (const f of sources) {
+    if (!ICON_HIDDEN_FILES.includes(f.path)) continue;
+    for (const m of f.text.matchAll(/<UIcon\b[^>]*>/g))
+      if (!m[0].includes('aria-hidden="true"'))
+        problems.push(`icon-hidden: ${f.path} has a UIcon without aria-hidden="true": ${m[0]}`);
+  }
   return problems;
 }
 
@@ -200,6 +242,6 @@ if (import.meta.main) {
   for (const p of problems) console.error(`check-design: ${p}`);
   if (problems.length > 0) process.exit(1);
   console.log(
-    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, no orphan global rules, no React",
+    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the icon grammar, no orphan global rules, no React",
   );
 }

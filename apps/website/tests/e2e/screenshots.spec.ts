@@ -43,3 +43,31 @@ for (const scheme of ["light", "dark"] as const)
         });
       }
     });
+
+// The homepage at the widths the visual-language review compares (#123), full page, with the
+// position of each section heading: page length and where validation first appears, before and
+// after a composition change.
+const HOME_WIDTHS = [1440, 1024, 768, 390, 320];
+for (const scheme of ["light", "dark"] as const)
+  test(`homepage composition ${scheme}`, async ({ page }) => {
+    mkdirSync(DIR as string, { recursive: true });
+    const metrics: Record<string, unknown> = {};
+    for (const width of HOME_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      metrics[width] = await page.evaluate(() => ({
+        height: document.documentElement.scrollHeight,
+        overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        headings: [...document.querySelectorAll("main h2, h2")].map((h) => ({
+          text: h.textContent?.trim().slice(0, 60),
+          id: h.id || h.closest("section")?.id || "",
+          y: Math.round(h.getBoundingClientRect().top + window.scrollY),
+        })),
+      }));
+      await page.screenshot({ path: `${DIR}/home-${width}.${scheme}.png`, fullPage: true });
+    }
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(`${DIR}/home-metrics.${scheme}.json`, `${JSON.stringify(metrics, null, 2)}\n`);
+  });

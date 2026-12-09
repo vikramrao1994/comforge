@@ -60,11 +60,12 @@ not at the end.
 |---|---|---|---|
 | 1 | Hero, centred: outcome headline, one sentence, one primary action (quickstart), one secondary (`#workflow`), the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
 | 2 | Evidence band | `index.vue` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
-| 3 | The workflow (`#workflow`) | `FlagshipWorkflow` | the same component as `/showcase`; on the homepage it loads as its own chunk below the fold, and its server fallback is the five stages from `utils/workflow.ts` |
-| 4 | The four layers (context, governance, artifacts, ledger) | `CapabilityList` | same order as the plates of `ForgeStack`; validation is a capability and the lifecycle gate, not a fifth layer |
-| 5 | Validation (`#validation`): one set of rules for every language, what each check reads, the demo | `index.vue`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
-| 6 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
-| 7 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
+| 3 | Capability overview (`#capabilities`): the eight capabilities, a glyph and a name each, linked to their chapter or page | `index.vue`, `utils/capabilities.ts` | navigation only: the explanation lives in the chapter it links to ([icons](#icons)) |
+| 4 | Validation (`#validation`): one set of rules for every language, a schematic from source to rules, what each check reads, the demo | `index.vue`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
+| 5 | The four layers (`#knowledge`, `#governance`, `#artifacts`, `#ledger`) | `CapabilityList`, `MechanismFlow` | same order as the plates of `ForgeStack`, which heads the section; each chapter has a section glyph, a three-step schematic and its boundary; validation is a capability and the lifecycle gate, not a fifth layer |
+| 6 | The workflow (`#workflow`) | `FlagshipWorkflow` | the same component as `/showcase`; on the homepage it loads as its own chunk below the fold, and its server fallback is the five stages from `utils/workflow.ts` |
+| 7 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
+| 8 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
 
 The homepage document has a first-round-trip budget (`bun run check:output`, 14,400 B gzip). A
 below-the-fold interactive scene that would exceed it loads as its own chunk behind a complete
@@ -72,7 +73,30 @@ server fallback, instead of raising the budget.
 
 The forge motif (`ForgeStack`) is the only illustration. It is drawn with the palette tokens, has
 no gradient or glow, and is never the only carrier of a state: the row beside a plate changes
-weight and has `aria-current`.
+weight and has `aria-current`. The schematics (`MechanismFlow`) are not illustrations: they are
+text in an ordered list, labelled "(schematic)", and say how a mechanism works, never what it
+measured.
+
+## Icons
+
+Icons are monochrome Lucide glyphs from the local bundle (no network request), in
+`currentColor`. Each capability has one glyph, owned by `utils/capabilities.ts`
+(`CAPABILITY_ICONS`); a component imports it from there instead of naming the glyph.
+
+| Role | Size | Where | Rule |
+|---|---|---|---|
+| section | 32 px (`ICON_ROLE.section`) | the kicker of a homepage chapter and of `#validation` | one per section; beside the heading it decorates |
+| feature | 20 px (`ICON_ROLE.feature`) | the capability overview, the workflow's modules and destinations | beside the name it decorates |
+| functional | 16 px (`ICON_ROLE.functional`) | arrows, copy, search, theme | part of a control; the control has an accessible name |
+
+- A glyph is decorative and `aria-hidden`: the text beside it carries the meaning, so the page
+  reads the same without it.
+- One meaning, one glyph: a registry glyph used elsewhere is the same meaning, and the line says
+  so with an `icon-role:` comment (`check:design` refuses it otherwise).
+- On the homepage the capability glyphs render after hydration (`CapabilityGlyph`) into an empty
+  box of the same size: inlining each glyph's CSS into the document would exceed the
+  first-round-trip budget, and the box keeps the layout from shifting. Without JavaScript the
+  page has the same text, without the decoration.
 
 ## Motion
 
@@ -143,8 +167,11 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/` (as a lazy chunk with a five-stage fallback), `/showcase` |
 | `AmbientField` | the homepage's ambient scene ([rules](#ambient-scene)) | `/` |
 | `ValidationDemo` | recorded validation fixtures: source, graph edge, finding, exit status ([the demo](#the-validation-demo)) | `/` |
-| `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `CapabilityList` |
-| `CapabilityList` | the four layers as chapters: what each does, the boundary it keeps, its reference | `/` |
+| `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `/` (heading the four layers) |
+| `CapabilityList` | the four layers as chapters: what each does, its schematic, the boundary it keeps, its reference | `/` |
+| `utils/capabilities.ts` | the capabilities, their glyphs and the icon roles ([icons](#icons)) | `/`, `CapabilityList`, `FlagshipWorkflow`, `ArtifactLifecycle` |
+| `CapabilityGlyph` | a capability's glyph at a role, rendered after hydration into a same-size box | `/`, `CapabilityList` |
+| `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList` |
 | `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/` |
 | `BenchmarkExplorer` | metric/view selection, bars and table | `/benchmarks` |
 | `PolicyExplorer` | real policy decisions over fixtures | `/showcase`, `/security` |
@@ -160,6 +187,6 @@ change to this table belongs in the same pull request as the component change.
 
 ```sh
 cd apps/website
-bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, no orphan global rules, no React
+bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, the icon grammar, no orphan global rules, no React
 bun run test:e2e       # includes no-JS, reduced motion, observer fallback and playback lifecycle
 ```

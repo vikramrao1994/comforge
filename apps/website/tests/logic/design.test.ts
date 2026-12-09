@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
-import { AMBIENT_OWNER, checkAmbient, checkDesign, loadSources } from "../../scripts/check-design";
+import {
+  AMBIENT_OWNER,
+  checkAmbient,
+  checkDesign,
+  checkIcons,
+  loadSources,
+} from "../../scripts/check-design";
 
 const css = (text: string) => ({ path: "app/assets/css/main.css", text });
 const vue = (text: string, p = "app/components/X.vue") => ({ path: p, text });
@@ -116,6 +122,37 @@ describe("check-design", () => {
     ).toMatch(/whole selector inside :global/);
     expect(
       checkAmbient([owner(`${good} :global(.scene:has(a:hover) .p) { opacity: 1; }`)]),
+    ).toEqual([]);
+  });
+});
+
+describe("icon grammar (#123)", () => {
+  const registry = {
+    path: "app/utils/capabilities.ts",
+    text: 'export const CAPABILITY_ICONS = {\n  security: "i-lucide-shield-check",\n} as const;',
+  };
+  it("names a capability glyph only in its registry, unless a control states why", () => {
+    expect(
+      checkIcons([registry, vue('<UButton icon="i-lucide-shield-check">Verify</UButton>')]),
+    ).toEqual([
+      "icon-owner: app/components/X.vue:1 names the capability glyph i-lucide-shield-check; use CAPABILITY_ICONS, or mark icon-role: <reason> for a control",
+    ]);
+    expect(
+      checkIcons([
+        registry,
+        vue('<UButton icon="i-lucide-shield-check"><!-- icon-role: a control --></UButton>'),
+      ]),
+    ).toEqual([]);
+    expect(checkIcons([registry, vue('<UIcon :name="CAPABILITY_ICONS.security" />')])).toEqual([]);
+  });
+  it("keeps every homepage glyph decorative", () => {
+    expect(
+      checkIcons([vue('<UIcon name="i-lucide-arrow-right" />', "app/pages/index.vue")])[0],
+    ).toMatch(/^icon-hidden/);
+    expect(
+      checkIcons([
+        vue('<UIcon name="i-lucide-arrow-right" aria-hidden="true" />', "app/pages/index.vue"),
+      ]),
     ).toEqual([]);
   });
 });
