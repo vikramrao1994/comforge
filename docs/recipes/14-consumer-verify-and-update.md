@@ -82,12 +82,15 @@ node -e 'const f="comforge.consumer.json"; const p=require("./"+f); p.provenance
 comforge consumer verify --json > noexceptions.json; echo "exit $?"
 node -e 'const v=require("./noexceptions.json"); console.log(JSON.stringify({ pass: v.pass, failed: v.checks.filter((c) => !c.pass).map((c) => `${c.package} ${c.check}`) }))'
 ```
-<!-- recipe-expect: {"stdout": "exit 1", "json": {"pass": false, "failed": ["@comforge/ledger provenance"]}} -->
+<!-- recipe-expect: {"stdout": "exit 0", "json": {"pass": true, "failed": []}} -->
 
-`@comforge/ledger` 0.1.0, the first shipped release of its package, was published by hand,
-without provenance; every later release is published by the release workflow with provenance.
-An exception names one exact version: a new version of the package must have provenance, or a
-new, deliberate exception.
+Every package in this install has provenance, so the check passes with no exception. An exception
+is needed only for an installed version published without it.
+`@comforge/ledger` 0.1.0, the first shipped release of its package, was published by hand, and
+this install needed the exception until it moved to 0.1.1, which the release workflow published
+with provenance. An exception
+names one exact version: a new version of the package must have provenance, or a new, deliberate
+exception.
 
 ## 4. Read back and update (network; captured output)
 
