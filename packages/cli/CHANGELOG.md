@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.4
+
+- architecture help names the Go analyzer, Go symbol-usage and Rust qualified paths, and that an unconfigured required analyzer exits 4. The optional @comforge/validation peer pin is raised in the release round.
+- Pins the optional @comforge/validation peer at 0.6.0 (fail-closed required coverage, Go symbol usage, Rust qualified paths), released in the same round.
+
 ## 0.18.3
 
 - Pins @comforge/ledger 0.1.1 and the optional @comforge/validation peer at 0.5.0 (the Go analyzer), released in the same round.
