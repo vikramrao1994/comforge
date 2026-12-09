@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "none",
+  "summary": "Covers the revision commit of PR #124, whose change the Rust globs and macros intent already describes; nothing further changes.",
+  "breaking": null,
+  "covers": ["45859f728739f51ec60c6868d7ce61651ec49a38"]
+}
