@@ -1,0 +1,80 @@
+{
+  "schema": "comforge-dependency-graph/v1",
+  "analyzers": [
+    {
+      "id": "typescript",
+      "language": "typescript",
+      "version": "ts-morph (typescript 6.0.2)",
+      "status": "complete"
+    }
+  ],
+  "files": [
+    {
+      "path": "src/api/widgets.ts",
+      "analyzer": "typescript",
+      "language": "typescript",
+      "parsed": true,
+      "sha256": "03f205d1ade76793fe5ad008438fc7b46a5141d340567c30ce23167afcf7528d"
+    },
+    {
+      "path": "src/domain/widget.ts",
+      "analyzer": "typescript",
+      "language": "typescript",
+      "parsed": true,
+      "sha256": "b4a0a6353026b31bd6416e0a1fb39a6769d14f70ad84093b4e0b96443b63c4ba"
+    },
+    {
+      "path": "src/storage/db.ts",
+      "analyzer": "typescript",
+      "language": "typescript",
+      "parsed": true,
+      "sha256": "13b8e99864e8b3ef95ba8456bf31cccd54b416caa197fef1a51f8e53e1687f74"
+    }
+  ],
+  "edges": [
+    {
+      "from": "src/api/widgets.ts",
+      "kind": "type",
+      "relation": "import",
+      "line": 1,
+      "analyzer": "typescript",
+      "names": [
+        "Widget"
+      ],
+      "specifier": "../domain/widget",
+      "resolution": "resolved",
+      "to": "src/domain/widget.ts"
+    },
+    {
+      "from": "src/api/widgets.ts",
+      "kind": "runtime",
+      "relation": "import",
+      "line": 2,
+      "analyzer": "typescript",
+      "names": [
+        "schema"
+      ],
+      "specifier": "./generated/schema",
+      "resolution": "unresolved"
+    },
+    {
+      "from": "src/storage/db.ts",
+      "kind": "type",
+      "relation": "import",
+      "line": 1,
+      "analyzer": "typescript",
+      "names": [
+        "Widget"
+      ],
+      "specifier": "../domain/widget",
+      "resolution": "resolved",
+      "to": "src/domain/widget.ts"
+    }
+  ],
+  "diagnostics": [],
+  "provenance": {
+    "producer": "@comforge/validation",
+    "producerVersion": "0.5.0",
+    "policyDigest": "a899dd10982c3602541178614413bb9710eb5e7e99dbefb37471a04949b1060f"
+  }
+}

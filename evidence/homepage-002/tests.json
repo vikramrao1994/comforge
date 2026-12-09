@@ -1,0 +1,11 @@
+{
+  "where": "apps/website, on the initiative head before delivery; local macOS arm64, Bun 1.4.1, Playwright Chromium",
+  "sync:check": "pass (136 generated files, claims and comparison records current)",
+  "check:design": "pass (motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, no orphan global rules, no React)",
+  "test (vitest)": { "files": 4, "tests": 56, "failed": 0, "includes": ["design rules incl. no-loop and ambient-scene", "validation demo parity (Rust with cargo) and verdicts", "language states"] },
+  "typecheck": "pass",
+  "check:output": "pass",
+  "test:e2e": { "passed": 158, "failed": 0, "projects": ["desktop 1440x900", "mobile Pixel 7"] },
+  "hosting:check": "pass (wrangler deploy --dry-run)",
+  "record-validation --check": "pass (all six graphs re-recorded byte for byte)"
+}

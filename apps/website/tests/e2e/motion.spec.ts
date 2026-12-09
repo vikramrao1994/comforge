@@ -8,15 +8,25 @@ const ready = async (page: Page) => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("workflow-play")).toBeEnabled();
 };
+// The homepage workflow sits below the fold: bring it on screen and let its one-shot section
+// reveal (--motion-slow) settle, so a measurement or a playback starts from what a reader sees.
+// An IntersectionObserver reports only changes it observes between frames.
+const onScreen = async (page: Page) => {
+  await workflow(page).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(700);
+};
 
 test.describe("progressive enhancement", () => {
   test.use({ javaScriptEnabled: false });
   test("without JavaScript every homepage scene and every doc is readable", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("h1")).toBeVisible();
-    await expect(page.getByTestId("workflow-status")).toContainText("Ready: five stages");
-    for (const name of ["Context retrieval", "Governance", "Artifacts", "Durable ledger"])
-      await expect(workflow(page).getByText(name, { exact: true })).toBeVisible();
+    // The homepage loads the simulation as a chunk; without JavaScript its five stages read in full.
+    await expect(page.getByTestId("workflow-fallback").locator("li")).toHaveCount(5);
+    await expect(page.getByTestId("workflow-fallback")).toContainText("Governed operation");
+    await expect(page.getByTestId("validation-fallback")).toContainText("exit 4");
+    await expect(page.getByTestId("validation-languages")).toContainText("TypeScript / JavaScript");
+    await expect(page.getByTestId("ambient-field")).not.toHaveAttribute("data-armed");
     await expect(
       page.getByRole("heading", { name: "Context, governance and evidence." }),
     ).toBeVisible();
@@ -26,6 +36,11 @@ test.describe("progressive enhancement", () => {
     );
     await expect(page.getByRole("heading", { name: "Measured, not promised." })).toBeVisible();
     await expect(page.getByText("No significance is claimed")).toBeVisible();
+    // The showcase renders the same workflow on the server.
+    await page.goto("/showcase");
+    await expect(page.getByTestId("workflow-status")).toContainText("Ready: five stages");
+    for (const name of ["Context retrieval", "Governance", "Artifacts", "Durable ledger"])
+      await expect(workflow(page).getByText(name, { exact: true })).toBeVisible();
     await page.goto("/docs/getting-started/quickstart-cli");
     await expect(page.getByRole("heading", { name: "Quickstart", level: 1 })).toBeVisible();
   });
@@ -110,10 +125,11 @@ test("playback stops when the scene leaves the viewport or the page is hidden", 
   await page.clock.install();
   await page.goto("/");
   await ready(page);
+  await onScreen(page);
   await page.getByTestId("workflow-play").click();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => playing(page)).toBe(false);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await onScreen(page);
   await page.getByTestId("workflow-play").click();
   expect(await playing(page)).toBe(true);
   await page.evaluate(() => {
@@ -274,6 +290,7 @@ test("the workflow controls stay put across every stage", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await ready(page);
+  await onScreen(page);
   const tops = new Set<number>();
   for (let i = 0; i < 6; i++) {
     const box = await page.getByTestId("workflow-next").boundingBox();
@@ -288,6 +305,7 @@ test("the play control changes its label without moving the other controls", asy
   await page.clock.install();
   await page.goto("/");
   await ready(page);
+  await onScreen(page);
   const position = () =>
     page.getByTestId("workflow-next").evaluate((e) => {
       const box = e.getBoundingClientRect(); // in the page, so a scroll on click does not count

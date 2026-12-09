@@ -1,0 +1,132 @@
+{
+  "schema": "comforge-website-validation-cases/v1",
+  "note": "Fixtures for the homepage validation demo. Each case is a whole repository; scripts/record-validation.ts records its dependency graph with the published @comforge/validation, and the site build re-evaluates that graph with the same engine (scripts/sync.ts).",
+  "cases": [
+    {
+      "id": "typescript-allowed",
+      "language": "typescript",
+      "kind": "allowed",
+      "label": "An allowed import",
+      "focus": {
+        "file": "src/api/widgets.ts",
+        "line": 1
+      },
+      "expected": {
+        "outcome": "pass",
+        "exit": 0
+      }
+    },
+    {
+      "id": "typescript-forbidden",
+      "language": "typescript",
+      "kind": "forbidden",
+      "label": "A forbidden dependency",
+      "focus": {
+        "file": "src/domain/widget.ts",
+        "line": 1
+      },
+      "expected": {
+        "outcome": "fail",
+        "exit": 1
+      }
+    },
+    {
+      "id": "typescript-incomplete",
+      "language": "typescript",
+      "kind": "incomplete",
+      "label": "Incomplete coverage",
+      "focus": {
+        "file": "src/api/widgets.ts",
+        "line": 2
+      },
+      "expected": {
+        "outcome": "incomplete",
+        "exit": 4
+      }
+    },
+    {
+      "id": "rust-allowed",
+      "language": "rust",
+      "kind": "allowed",
+      "label": "An allowed import",
+      "focus": {
+        "file": "src/api/mod.rs",
+        "line": 1
+      },
+      "expected": {
+        "outcome": "pass",
+        "exit": 0
+      }
+    },
+    {
+      "id": "rust-forbidden",
+      "language": "rust",
+      "kind": "forbidden",
+      "label": "A forbidden dependency",
+      "focus": {
+        "file": "src/domain/mod.rs",
+        "line": 1
+      },
+      "expected": {
+        "outcome": "fail",
+        "exit": 1
+      }
+    },
+    {
+      "id": "rust-incomplete",
+      "language": "rust",
+      "kind": "incomplete",
+      "label": "Incomplete coverage",
+      "focus": {
+        "file": "src/api/mod.rs",
+        "line": 2
+      },
+      "expected": {
+        "outcome": "incomplete",
+        "exit": 4
+      }
+    },
+    {
+      "id": "go-allowed",
+      "language": "go",
+      "kind": "allowed",
+      "label": "An allowed import",
+      "focus": {
+        "file": "internal/api/widgets.go",
+        "line": 3
+      },
+      "expected": {
+        "outcome": "pass",
+        "exit": 0
+      }
+    },
+    {
+      "id": "go-forbidden",
+      "language": "go",
+      "kind": "forbidden",
+      "label": "A forbidden dependency",
+      "focus": {
+        "file": "internal/domain/widget.go",
+        "line": 3
+      },
+      "expected": {
+        "outcome": "fail",
+        "exit": 1
+      }
+    },
+    {
+      "id": "go-incomplete",
+      "language": "go",
+      "kind": "incomplete",
+      "label": "Incomplete coverage",
+      "focus": {
+        "file": "internal/api/widgets.go",
+        "line": 5
+      },
+      "expected": {
+        "outcome": "incomplete",
+        "exit": 4
+      }
+    }
+  ]
+}

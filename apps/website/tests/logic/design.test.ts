@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
-import { checkDesign, loadSources } from "../../scripts/check-design";
+import { AMBIENT_OWNER, checkAmbient, checkDesign, loadSources } from "../../scripts/check-design";
 
 const css = (text: string) => ({ path: "app/assets/css/main.css", text });
 const vue = (text: string, p = "app/components/X.vue") => ({ path: p, text });
@@ -63,5 +63,59 @@ describe("check-design", () => {
     expect(checkDesign([], { dependencies: { react: "19.0.0" } })).toEqual([
       "no-react: react is a dependency",
     ]);
+  });
+  it("rejects an animation that loops, unless it is a marked exception", () => {
+    const rm = " @media (prefers-reduced-motion: reduce) { .a { animation: none; } }";
+    expect(
+      checkDesign([vue(`.a { animation: spin var(--motion-base) infinite; }${rm}`)], {}).some((p) =>
+        p.startsWith("no-loop"),
+      ),
+    ).toBe(true);
+    expect(
+      checkDesign([vue(".a { animation-iteration-count: 3; }")], {}).some((p) =>
+        p.startsWith("no-loop"),
+      ),
+    ).toBe(true);
+    expect(
+      checkDesign(
+        [
+          vue(
+            `.a { animation: spin var(--motion-base) infinite; } /* motion-exception: user-started */${rm}`,
+          ),
+        ],
+        {},
+      ).filter((p) => p.startsWith("no-loop")),
+    ).toEqual([]);
+  });
+  it("keeps the ambient scene narrow: one owner, hidden, inert, finite, compositor-only", () => {
+    const owner = (text: string) => vue(text, AMBIENT_OWNER);
+    const good =
+      '<div aria-hidden="true" class="pointer-events-none" /> .s { animation: sweep var(--motion-ambient) ease 1 both; } @keyframes sweep {\n  0% { opacity: 0; transform: none; }\n} @media (prefers-reduced-motion: reduce) { .s { animation: none; } }';
+    expect(checkAmbient([owner(good)])).toEqual([]);
+    expect(checkAmbient([vue(".x { animation-duration: var(--motion-ambient); }")])[0]).toMatch(
+      /only app\/components\/AmbientField/,
+    );
+    expect(checkAmbient([owner(good.replace('aria-hidden="true" ', ""))]).join()).toMatch(
+      /not aria-hidden/,
+    );
+    expect(checkAmbient([owner(good.replace("pointer-events-none", ""))]).join()).toMatch(
+      /pointer events/,
+    );
+    expect(checkAmbient([owner(good.replace(" 1 both", " both"))]).join()).toMatch(/must run once/);
+    expect(
+      checkAmbient([owner(good.replace("var(--motion-ambient)", "var(--motion-base)"))]).join(),
+    ).toMatch(/must run once/);
+    expect(
+      checkAmbient([owner(good.replace("transform: none", "filter: blur(4px)"))]).join(),
+    ).toMatch(/only opacity and transform/);
+    expect(checkAmbient([owner(`${good} const t = setTimeout(f, 1);`)]).join()).toMatch(
+      /timers or frames/,
+    );
+    expect(
+      checkAmbient([owner(`${good} :global(.scene:has(a:hover)) .p { opacity: 1; }`)]).join(),
+    ).toMatch(/whole selector inside :global/);
+    expect(
+      checkAmbient([owner(`${good} :global(.scene:has(a:hover) .p) { opacity: 1; }`)]),
+    ).toEqual([]);
   });
 });

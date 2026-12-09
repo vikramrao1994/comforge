@@ -1,0 +1,69 @@
+{
+  "schema": "comforge-dependency-graph/v1",
+  "analyzers": [
+    {
+      "id": "go",
+      "language": "go",
+      "version": "tree-sitter-go (abi 15); profiles linux/amd64; go1.27 build tags; standard library go1.27.5",
+      "status": "complete"
+    }
+  ],
+  "files": [
+    {
+      "path": "go.mod",
+      "analyzer": "go",
+      "language": "go-mod",
+      "parsed": true,
+      "sha256": "2bce49c5b74107ad5521783e2b207ddfcdc256fd75fcfec23cc795ec30c29e9a"
+    },
+    {
+      "path": "internal/api/widgets.go",
+      "analyzer": "go",
+      "language": "go",
+      "parsed": true,
+      "sha256": "bc991462b9aeacdc856240a7ad830a011e289380300b7499088571a8f0a01529"
+    },
+    {
+      "path": "internal/domain/widget.go",
+      "analyzer": "go",
+      "language": "go",
+      "parsed": true,
+      "sha256": "55e3a141a4b28619f0fa443824cac4d3b9d2928fa18ba56a016f27c3f78bdfbf"
+    },
+    {
+      "path": "internal/storage/store.go",
+      "analyzer": "go",
+      "language": "go",
+      "parsed": true,
+      "sha256": "8b04cd16c36f345e5580fa2be67b26307758114c0a226e352b8f7be6b21ff353"
+    }
+  ],
+  "edges": [
+    {
+      "from": "internal/api/widgets.go",
+      "specifier": "example.com/widgets/internal/domain",
+      "kind": "runtime",
+      "relation": "import",
+      "line": 3,
+      "analyzer": "go",
+      "to": "internal/domain/widget.go",
+      "resolution": "resolved"
+    },
+    {
+      "from": "internal/storage/store.go",
+      "specifier": "example.com/widgets/internal/domain",
+      "kind": "runtime",
+      "relation": "import",
+      "line": 3,
+      "analyzer": "go",
+      "to": "internal/domain/widget.go",
+      "resolution": "resolved"
+    }
+  ],
+  "diagnostics": [],
+  "provenance": {
+    "producer": "@comforge/validation",
+    "producerVersion": "0.5.0",
+    "policyDigest": "84b8a6517f257406e9bed3c5256c7e327dd1678b793f5d92c948741d881bd818"
+  }
+}

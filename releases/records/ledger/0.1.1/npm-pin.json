@@ -1,0 +1,43 @@
+{
+  "schema": "comforge-npm-pin/v1",
+  "package": "@comforge/ledger",
+  "version": "0.1.1",
+  "registry": "https://registry.npmjs.org",
+  "integrity": "sha512-QdnceNRAeoDHE9mUQnB+XgtjbovbrPcSiHMcnLAA+dMyaIcxTXw6HCLuUTcFhw/ntlK6+15HB7VF+W5+qu1Bzw==",
+  "provenance": "verified",
+  "gitRelease": {
+    "repository": "vikramrao1994/comforge",
+    "commit": "34255d798aef3ba0bb06f16170c87d67ab592512",
+    "tag": "ledger/v0.1.1",
+    "releaseRecordSha256": "637bdebf08ebc1cf4e46f74e334f4d8d4b2e067356480b2474927a4efed1f406",
+    "source": {
+      "commit": "c6dfad802f4926a3cf882339fda4a2bf0466bb43",
+      "packageTree": "1d44e3b5f14f0cf1d8bd641ebbcda6c712f580e1",
+      "exampleTree": "7a62f3235963aecf9c6c7bf0829a2e4fbe12a303"
+    }
+  },
+  "manifest": {
+    "transforms": [
+      "remove private"
+    ],
+    "sha256": "b5ed40137822c17f0a013e1a374d26a509d39664d01dca189b382b90ce4e621e"
+  },
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "README.md": "7807c4ea56b929113eff1e24095db16977c6f0f19a0c8ba74fb958256578a6e4",
+    "dist/conformance.d.ts": "11a91cbc40e49d1be135df1a9d9188320999bc8c503c86cc43526eb76cbd6275",
+    "dist/conformance.js": "6afd63522e9a69dc17dcce7891fde89a30c66e80ada4bf2b7f48947f9f18f64d",
+    "dist/contract.d.ts": "0392341d659b1ea69c5fa2f59e57d4d852f1ae54523884b4208c604932edf178",
+    "dist/contract.js": "5a7599a88e259129e57d31b6f305c83d81bb05999686447c637ed0c74ccacb42",
+    "dist/file.d.ts": "e585e1c430e4a94d19eb6b19575b7c8559253968d1005d834e68c688dc9e8c95",
+    "dist/file.js": "e31ace9ff67582de889d7463fe274bffde30b4356f752aff534a913a8f56ab86",
+    "dist/index.d.ts": "e793ac47c406d818190afc2691afad9dc11b41999c74873d58b0c0b2ce9f0402",
+    "dist/index.js": "e594c6575f22307e3daa2c3cb3ab4570361e839f320e4a1b6f64f75000034c1d",
+    "dist/memory.d.ts": "3d611d8670229ce4c466dbb38bb3731ce2f535d1e40de26a19c00a05b9388231",
+    "dist/memory.js": "f72b6210face73baf697389b7536c3e2b88e7366df5a9a145241971070f8ebd9",
+    "dist/sqlite.d.ts": "a3faf7ecfa46296d68472449302665d6163f8a86950c3adb6c6f522330fcfe64",
+    "dist/sqlite.js": "dfff460de3898661440395223cdb316c0a06db2cc7893cb339e09414951af11c",
+    "llms.txt": "b35656693be39c98dd5bc2a8fa367ae899a545a7a6520543ada71c91aaf5f75f",
+    "package.json": "b5ed40137822c17f0a013e1a374d26a509d39664d01dca189b382b90ce4e621e"
+  }
+}

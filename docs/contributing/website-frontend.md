@@ -15,7 +15,8 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
    same component (`FlagshipWorkflow`, `variant="full"` adds commands). Do not fork behaviour or
    chrome for a second page.
 4. **Motion communicates a named state change.** Nothing moves for decoration, and nothing loops
-   unless the user started it.
+   unless the user started it. One narrow exception, by the owner's request (#116): the homepage's
+   [ambient scene](#ambient-scene), whose motion is finite and never carries information.
 5. **Structural detection.** CSS owns layout and breakpoints; `IntersectionObserver` owns
    visibility; composables own behavioural differences (`useReducedMotion`, `useReveal`).
 6. **The user's intent wins.** A manual control stops automation; a motion preference is honoured
@@ -57,12 +58,17 @@ not at the end.
 
 | Order | Section | Owner | Rule |
 |---|---|---|---|
-| 1 | Hero: outcome headline, one sentence, one primary action (quickstart), one secondary (workflow), the install command, the workflow | `index.vue`, `CodeCopy compact`, `FlagshipWorkflow` | the install command is the quickstart's first command, read from the generator |
+| 1 | Hero, centred: outcome headline, one sentence, one primary action (quickstart), one secondary (`#workflow`), the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
 | 2 | Evidence band | `index.vue` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
-| 3 | The four layers (context, governance, artifacts, ledger) | `CapabilityList` | same order as the plates of `ForgeStack` |
-| 4 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
-| 5 | Compatibility | `index.vue` | one row per client, linked to its integration page |
-| 6 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
+| 3 | The workflow (`#workflow`) | `FlagshipWorkflow` | the same component as `/showcase`; on the homepage it loads as its own chunk below the fold, and its server fallback is the five stages from `utils/workflow.ts` |
+| 4 | The four layers (context, governance, artifacts, ledger) | `CapabilityList` | same order as the plates of `ForgeStack`; validation is a capability and the lifecycle gate, not a fifth layer |
+| 5 | Validation (`#validation`): one set of rules for every language, what each check reads, the demo | `index.vue`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
+| 6 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
+| 7 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
+
+The homepage document has a first-round-trip budget (`bun run check:output`, 14,400 B gzip). A
+below-the-fold interactive scene that would exceed it loads as its own chunk behind a complete
+server fallback, instead of raising the budget.
 
 The forge motif (`ForgeStack`) is the only illustration. It is drawn with the palette tokens, has
 no gradient or glow, and is never the only carrier of a state: the row beside a plate changes
@@ -77,11 +83,13 @@ weight and has `aria-current`.
 | `--motion-slow` | 520 ms | entrance: one-shot reveal, progress |
 | `--motion-ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` | state changes |
 | `--motion-ease-entrance` | `cubic-bezier(0.16, 1, 0.3, 1)` | entrances |
+| `--motion-ambient` | 1,800 ms | the homepage ambient scene's one entrance sweep, played once; its only consumer is `AmbientField` ([ambient scene](#ambient-scene)) |
 
 - **Inventory.** Workflow stages (the stage's route, layer plate and panel), retrieval
-  convergence, allow/deny, artifact verification and failure, benchmark metric changes, copy
-  feedback, the docs menu disclosure, and one entrance per homepage section. Nothing else moves,
-  and nothing loops: the workflow has no continuous animation, even while it plays.
+  convergence, allow/deny, artifact verification and failure, validation verdicts, benchmark
+  metric changes, copy feedback, the docs menu disclosure, one entrance per homepage section, and
+  the homepage's [ambient scene](#ambient-scene). Nothing else moves, and nothing loops: the
+  workflow has no continuous animation, even while it plays; `check:design` rejects `infinite`.
 - **Progressive enhancement.** The server HTML is the complete, readable state. `useReveal` arms
   only content that is wholly below the viewport at mount (no visible-hidden-visible flash), uses
   one observer per scene, never replays, and does nothing on narrow screens, with reduced motion or
@@ -97,6 +105,33 @@ weight and has `aria-current`.
   artifact demo's generation counter); busy state is cleared in `finally`; failures and
   unsupported APIs are shown, never swallowed.
 
+## Ambient scene
+
+The one decorative motion on the site, added at the owner's request (#116) and kept narrow, so
+principle 4 holds everywhere else. `check:design` enforces the mechanical parts (`ambient-scene`,
+`no-loop`); `tests/e2e/homepage.spec.ts` the behaviour.
+
+| Rule | Detail |
+|---|---|
+| One owner, one place | `AmbientField`, behind the homepage hero only; `aria-hidden`, no pointer events, behind the content (`-z-10` in an isolated hero), no layout of its own |
+| Geometry, not illustration | a low-contrast grid in `--ui-border` and a neutral radial light in `--ui-text-muted`, both from `main.css`; no colour, glow, image, canvas or WebGL; the forge stack stays the only motif |
+| Finite motion | one entrance sweep on `--motion-ambient` (1,800 ms, its only consumer), played once and never replayed; a short pulse along the grid on `--motion-slow` while the reader points at or focuses a hero action (`.ambient-trigger`), once per interaction; no continuous motion. A continuous ambient default needs a separate owner decision |
+| Compositor only | keyframes change `opacity` and `transform`; no filter, no layout property, no moving text or controls |
+| Armed by script, static otherwise | the motion runs only after mount, with `IntersectionObserver`, and without reduced motion: never without JavaScript; a change to reduced motion disarms it for good |
+| Lifecycle | paused off screen and while the page is hidden; no timer and no frame loop, so nothing runs once the scene settles |
+
+## The validation demo
+
+`ValidationDemo` shows recorded fixtures (`apps/website/data/validation/`), never a second engine:
+`scripts/record-validation.ts` records each fixture's graph with the published
+`@comforge/validation` pinned in `apps/website/package.json`, and the build re-evaluates it with
+the same engine as a supplied graph whose content digests must match the fixture. The pin must be
+the newest recorded release (`releases/records/validation/`), and a language is labelled
+published only when that release's policy schema accepts its analyzer; otherwise it is
+`implemented, not released` or `planned`, with no demo. The parity test re-records every graph
+(Rust where `cargo` is available). Dependency validation only: authorization decisions stay in
+`PolicyExplorer`.
+
 ## Reuse inventory
 
 | Component | Owns | Used by |
@@ -105,7 +140,9 @@ weight and has `aria-current`.
 | `DocsSearch` | search modal, lazy index, shortcuts | `SiteHeader` |
 | `DocsPage` | docs layout: breadcrumb, previous/next inside a sequence, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
 | `DocsNavTree` | the documentation tree from `docs/pages.json`: groups, sub-groups as native `<details>`, the current page | `DocsPage` (sidebar and mobile menu) |
-| `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete) | `/`, `/showcase` |
+| `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/` (as a lazy chunk with a five-stage fallback), `/showcase` |
+| `AmbientField` | the homepage's ambient scene ([rules](#ambient-scene)) | `/` |
+| `ValidationDemo` | recorded validation fixtures: source, graph edge, finding, exit status ([the demo](#the-validation-demo)) | `/` |
 | `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `CapabilityList` |
 | `CapabilityList` | the four layers as chapters: what each does, the boundary it keeps, its reference | `/` |
 | `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/` |
@@ -123,6 +160,6 @@ change to this table belongs in the same pull request as the component change.
 
 ```sh
 cd apps/website
-bun run check:design   # motion tokens only, reduced-motion pairs, no orphan global rules, no React
+bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, no orphan global rules, no React
 bun run test:e2e       # includes no-JS, reduced motion, observer fallback and playback lifecycle
 ```

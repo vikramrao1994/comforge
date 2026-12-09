@@ -11,7 +11,13 @@
  * - palette: colours come from the semantic tokens in main.css (primary, neutral surfaces,
  *   success/error/warning/info) or the neutral slate scale; no raw hex colour in a component and no
  *   other Tailwind colour family, so a palette decision has one owner;
- * - no-react: the site depends on no React or JSX runtime.
+ * - no-react: the site depends on no React or JSX runtime;
+ * - no-loop: nothing animates forever (`infinite`, or an iteration count above one); a loop needs
+ *   a line marked `motion-exception:`;
+ * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
+ *   (AmbientField.vue) uses `--motion-ambient`; the owner is aria-hidden and takes no pointer
+ *   events; each of its animations runs once, on `--motion-ambient` or `--motion-slow`; its
+ *   keyframes change only opacity and transform; and it has no timer or frame loop.
  *
  * Proportionate by design: it reads text, it does not parse CSS. Exit 1 with one line per problem.
  */
@@ -114,10 +120,77 @@ export function checkDesign(
     }
   }
 
+  for (const f of sources)
+    f.text.split("\n").forEach((line, i) => {
+      if (line.includes("motion-exception:")) return;
+      if (
+        /\binfinite\b/.test(line) ||
+        /animation-iteration-count\s*:\s*(?:[2-9]|\d{2,})/.test(line)
+      )
+        problems.push(
+          `no-loop: ${f.path}:${i + 1} animates more than once; motion is finite unless the user starts it (mark motion-exception: <reason>)`,
+        );
+    });
+  problems.push(...checkAmbient(sources));
+
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   for (const name of Object.keys(deps))
     if (/^(react|react-dom|preact|@types\/react)$/.test(name) || name.includes("kern"))
       problems.push(`no-react: ${name} is a dependency`);
+  return problems;
+}
+
+export const AMBIENT_OWNER = "app/components/AmbientField.vue";
+
+/** The narrow ambient-scene exception (docs/contributing/website-frontend.md#ambient-scene). */
+export function checkAmbient(sources: SourceFile[]): string[] {
+  const problems: string[] = [];
+  for (const f of sources) {
+    if (f.path === AMBIENT_OWNER || f.path.endsWith("assets/css/main.css")) continue;
+    if (f.text.includes("--motion-ambient"))
+      problems.push(
+        `ambient-scene: ${f.path} uses --motion-ambient, which only ${AMBIENT_OWNER} may use`,
+      );
+  }
+  const owner = sources.find((f) => f.path === AMBIENT_OWNER);
+  if (!owner) return problems;
+  const t = owner.text;
+  if (!/aria-hidden="true"/.test(t))
+    problems.push(`ambient-scene: ${AMBIENT_OWNER} is not aria-hidden`);
+  if (!/pointer-events-none/.test(t))
+    problems.push(`ambient-scene: ${AMBIENT_OWNER} must not take pointer events`);
+  if (/\bsetTimeout\s*\(|\bsetInterval\s*\(|\brequestAnimationFrame\s*\(/.test(t))
+    problems.push(
+      `ambient-scene: ${AMBIENT_OWNER} schedules timers or frames; its motion is CSS only`,
+    );
+  // Vue drops what follows a :global() part of a scoped selector, which would move the hero itself.
+  for (let at = t.indexOf(":global("); at !== -1; at = t.indexOf(":global(", at + 1)) {
+    let depth = 0;
+    let end = at + ":global".length;
+    for (; end < t.length; end++) {
+      if (t[end] === "(") depth++;
+      else if (t[end] === ")" && --depth === 0) break;
+    }
+    const rest = t.slice(end + 1).trimStart();
+    if (!rest.startsWith("{") && !rest.startsWith(","))
+      problems.push(
+        `ambient-scene: "${rest.split("{")[0]?.trim()}" follows a :global() part; put the whole selector inside :global()`,
+      );
+  }
+  for (const m of t.matchAll(/\banimation\s*:\s*([^;]+);/g)) {
+    const decl = m[1] as string;
+    if (decl.trim() === "none" || decl.includes("none !important")) continue;
+    if (!/var\(--motion-(ambient|slow)\)/.test(decl) || !/\s1\s/.test(` ${decl} `))
+      problems.push(
+        `ambient-scene: "${decl.trim()}" must run once (iteration count 1) on --motion-ambient or --motion-slow`,
+      );
+  }
+  for (const k of t.matchAll(/@keyframes\s+[\w-]+\s*\{([\s\S]*?)\n\}/g))
+    for (const prop of (k[1] as string).matchAll(/([a-z-]+)\s*:/g))
+      if (!["opacity", "transform"].includes(prop[1] as string))
+        problems.push(
+          `ambient-scene: keyframes change "${prop[1]}"; only opacity and transform may move`,
+        );
   return problems;
 }
 
@@ -127,6 +200,6 @@ if (import.meta.main) {
   for (const p of problems) console.error(`check-design: ${p}`);
   if (problems.length > 0) process.exit(1);
   console.log(
-    "check-design passed: motion tokens, reduced-motion pairs, timers, no orphan global rules, no React",
+    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, no orphan global rules, no React",
   );
 }
