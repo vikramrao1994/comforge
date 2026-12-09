@@ -14,7 +14,7 @@
 <text x="16" y="188" fill="#f8fafc" xml:space="preserve">    "mode": "observe",</text>
 <text x="16" y="206" fill="#f8fafc" xml:space="preserve">    "path": ".claude/settings.json",</text>
 <text x="16" y="224" fill="#f8fafc" xml:space="preserve">    "command": "\"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/comforge-hook claude-code --mode observe",</text>
-<text x="16" y="242" fill="#f8fafc" xml:space="preserve">    "evaluator": "0.18.2"</text>
+<text x="16" y="242" fill="#f8fafc" xml:space="preserve">    "evaluator": "0.18.3"</text>
 <text x="16" y="260" fill="#f8fafc" xml:space="preserve">  }</text>
 <text x="16" y="278" fill="#f8fafc" xml:space="preserve">}</text>
 <text x="16" y="296" fill="#94a3b8" xml:space="preserve"># Probe the installed evaluator with fixed events; nothing a probe names is run</text>

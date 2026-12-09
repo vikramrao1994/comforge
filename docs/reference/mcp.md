@@ -1,6 +1,6 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.12.2). The generated [tool inventory](inventory/mcp-tools.md)
+Status: published (`@comforge/mcp` 0.12.3). The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The
 [security model](#security-model) is below.
 

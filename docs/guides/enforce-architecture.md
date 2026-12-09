@@ -113,7 +113,7 @@ coverage typescript: complete, 3/3 parsed, 0 unresolved, 0 unsupported
 
 ## 4. Or check from TypeScript
 
-The same rule from your own code: [`examples/typescript/architecture-validation`](../../examples/typescript/architecture-validation/) (`@comforge/validation` 0.4.0 with its optional peer `ts-morph` 28.0.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The policy is the same data:
+The same rule from your own code: [`examples/typescript/architecture-validation`](../../examples/typescript/architecture-validation/) (`@comforge/validation` 0.5.0 with its optional peer `ts-morph` 28.0.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The policy is the same data:
 
 <!-- snippet: examples/typescript/architecture-validation/src/policy.ts#policy -->
 ```ts [src/policy.ts]
@@ -245,9 +245,8 @@ coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
 - **Missing facts never pass.** An analyzer that can't load, a parse failure or (if your policy
   says so) an unresolved import makes the run `incomplete`, exit 4.
 - The engines read; they never delete, move or fix a file.
-- Analysis is built in for TypeScript/JavaScript and, bounded, for Rust. Go analysis is in the
-  repository and not yet published (not in 0.4.0); see the
-  [Go clean-architecture example](../../examples/go-clean-architecture). For another language,
+- Analysis is built in for TypeScript/JavaScript, Go (published in 0.5.0) and, bounded, for
+  Rust; see the [Go clean-architecture example](../../examples/go-clean-architecture). For another language,
   hand in a dependency graph you produce; it stays diagnostic unless your policy trusts its
   producer. There is no universal language analysis.
 
@@ -257,7 +256,7 @@ coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
 |---|---|---|
 | exit 1, `ERROR <rule> <path>:<line>` | a violation of an `error` rule | apply the printed `fix`; change the policy only in its own reviewed change |
 | exit 4, `analyzer typescript is unavailable` | `ts-morph` is not installed | `npm install --save-dev --save-exact ts-morph` |
-| exit 4, `analyzer go is unavailable` | `web-tree-sitter` or `tree-sitter-go` is not installed (Go is unreleased: not in 0.4.0) | `npm install --save-dev --save-exact web-tree-sitter tree-sitter-go` |
+| exit 4, `analyzer go is unavailable` | `web-tree-sitter` or `tree-sitter-go` is not installed (Go needs 0.5.0 or later) | `npm install --save-dev --save-exact web-tree-sitter tree-sitter-go` |
 | `coverage/unsupported-syntax`: "not built: no declared build profile …" (Go) | the file is excluded by `//go:build`, its `_GOOS` name or cgo under every declared profile | add the profile that builds it to `analyzers.go.profiles`, or acknowledge it in `coverage.acknowledged` with a reason |
 | `coverage/unresolved-imports`: "no required module provides it" or "belongs to the nested module" (Go) | the import's module is not in `go.mod` `require`, not in `go.work` `use`, or is a nested module the importer does not require | add the `require` (and a local `replace`, or the module to `go.work`), as the go command needs too |
 | `coverage/unsupported-syntax`: "replaced by a directory outside the repository" (Go) | a `replace` points outside the repository, which is never read | move the module into the repository, or acknowledge the gap with a reason |

@@ -4,7 +4,7 @@
 
 > **Concept:** [persistence and reconciliation](../concepts/persistence-and-reconciliation.md) explains the model. No separate guide covers this task yet, so this page is both the walk-through and the script CI runs for it.
 
-`@comforge/ledger` 0.1.0 (published) is the write-ahead store behind every GitHub write: each
+`@comforge/ledger` 0.1.1 (published) is the write-ahead store behind every GitHub write: each
 operation is recorded before it is sent and settled by what GitHub then shows. It has three
 adapters with one contract: memory, files (atomic, hard-link based) and SQLite (`node:sqlite` or
 `bun:sqlite`). A host can give the lifecycle a SQLite ledger instead of the default files under
@@ -15,7 +15,7 @@ package. The example is JavaScript (ESM); it needs Node.js ≥ 22.13 or Bun for 
 
 ## In TypeScript
 
-The complete project is [`examples/typescript/durable-ledger`](../../examples/typescript/durable-ledger/) (`@comforge/ledger` 0.1.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both): an external side
+The complete project is [`examples/typescript/durable-ledger`](../../examples/typescript/durable-ledger/) (`@comforge/ledger` 0.1.1; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both): an external side
 effect recorded so that a crash or a retry never repeats it, against both stores.
 
 <!-- snippet: examples/typescript/durable-ledger/src/stores.ts#stores -->

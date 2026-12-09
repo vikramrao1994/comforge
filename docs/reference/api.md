@@ -48,7 +48,9 @@ descriptor is authorized separately, within the configured capabilities), `listA
 `latestAdvisoryReview` and `readSpecificationIssue`. Errors are `GitHubAdapterError` with codes
 in `GITHUB_ERROR_CODES`. See [`examples/github-consumer`](../../examples/github-consumer/).
 
-## `@comforge/ledger` 0.1.0
+<a id="comforgeledger-010"></a>
+
+## `@comforge/ledger` 0.1.1
 
 `createMemoryLedger`, `createFileLedger` (`/file`), `createSQLiteLedger` with
 `ledgerTableStatements` and `statementDriver` (`/sqlite`), and `ledgerConformance` (`/conformance`)
