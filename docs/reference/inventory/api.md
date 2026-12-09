@@ -183,6 +183,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readSpecificationIssue` | function | — |
 | `reconcileSpecification` | function | What already exists for a specification about to be published, from every issue in the repository (refuses `incomplete` beyond the listing limit). |
 
+<a id="comforgeledger-010"></a>
+
 ## `@comforge/ledger` 0.1.1
 
 ### `@comforge/ledger`
@@ -350,6 +352,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | Export | Kind | Summary |
 |---|---|---|
 | `runtimeSqlite` | function | — |
+
+<a id="comforgevalidation-040"></a>
 
 ## `@comforge/validation` 0.5.0
 
@@ -588,6 +592,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
+<a id="comforgecli-0182"></a>
+
 ## `@comforge/cli` 0.18.3
 
 ### `@comforge/cli`
@@ -739,6 +745,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `openCodeCalls` | function | The policy calls one OpenCode tool event holds; null when the event cannot be checked. |
 | `openCodeIdentities` | function | Declared server names in OpenCode's form. |
 | `resolveOpenCodeServer` | function | How an OpenCode MCP tool name (`<server>_<tool>`) is judged. |
+
+<a id="comforgemcp-0122"></a>
 
 ## `@comforge/mcp` 0.12.3
 
