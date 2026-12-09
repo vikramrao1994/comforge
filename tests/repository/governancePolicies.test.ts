@@ -90,6 +90,7 @@ function securityRepo(): string {
     )}\n`,
   );
   write(root, "releases/records/cli/1.0.0/RELEASE.json", '{"version":"1.0.0"}\n');
+  write(root, "releases/baseline/cli/RELEASE.json", '{"version":"1.0.0"}\n');
   write(root, "src/a.ts", "export const a = 1;\n");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "base");
@@ -141,6 +142,14 @@ describe.skipIf(!installed)("security policy: the trusted base judges the change
     root = securityRepo();
     unlinkSync(path.join(root, "releases/records/cli/1.0.0/RELEASE.json"));
     expect(check(root).blocking).toEqual(["release-records/deleted releases/records/cli/1.0.0/RELEASE.json"]);
+  });
+  test("adopting a release as the planning baseline warns and does not block", () => {
+    const root = securityRepo();
+    write(root, "releases/baseline/cli/RELEASE.json", '{"version":"1.0.1"}\n');
+    const r = check(root);
+    expect(r.blocking).toEqual([]);
+    expect(r.status).toBe(0);
+    expect(r.report.findings.map((f) => `${f.rule}/${f.code} ${f.path}`)).toContain("release-baselines/modified releases/baseline/cli/RELEASE.json");
   });
   test("widening agent permissions or removing a guard blocks", () => {
     let root = securityRepo();

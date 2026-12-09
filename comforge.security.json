@@ -43,8 +43,14 @@
       "id": "release-records",
       "type": "protected-path",
       "action": "deny",
-      "paths": ["releases/**"],
+      "paths": ["releases/records/**", "releases/campaigns/**", "releases/*"],
       "codes": { "added": "allow" }
+    },
+    {
+      "id": "release-baselines",
+      "type": "protected-path",
+      "action": "warn",
+      "paths": ["releases/baseline/**"]
     },
     {
       "id": "local-only",
