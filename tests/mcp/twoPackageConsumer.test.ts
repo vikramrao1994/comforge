@@ -4,13 +4,16 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { packDistribution } from "../../tooling/release/pack";
+import { PACKAGES } from "../../tooling/release/packages";
 
 // an ordinary consumer whose only Comforge dependencies are the
 // @comforge/cli and @comforge/mcp candidates, installed fresh from their distribution tarballs
 // with strict (isolated) resolution, so nothing it did not declare is importable. A plain
 // JavaScript host runs under each runtime, and a TypeScript host type-checks against the
 // shipped declarations. The lower-level packages come from the registry as transitive
-// dependencies at the exact versions the candidates' manifests name. No GitHub, no credential.
+// dependencies at the exact versions the candidates' manifests name, except a sibling versioned
+// in the same release round, which is not on npm yet and comes from its own tarball. No GitHub, no
+// credential.
 
 const REPO = path.resolve(import.meta.dir, "../..");
 const RUNTIMES = (process.env.COMFORGE_TEST_RUNTIMES ?? "node,bun").split(",").filter(Boolean);
@@ -22,6 +25,17 @@ beforeAll(() => {
   const cli = packDistribution(path.join(work, "pack"), path.join(REPO, "packages", "cli"));
   const mcp = packDistribution(path.join(work, "pack"), path.join(REPO, "packages", "mcp"));
   const core = packDistribution(path.join(work, "pack"), path.join(REPO, "packages", "core"));
+  // A lower-level sibling whose workspace version is neither its pinned release nor recorded is
+  // a candidate of this round: the cli and mcp candidates pin it, and npm does not have it yet.
+  const versionOf = (file: string) => (existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { version: string }).version : null);
+  const unreleased = Object.values(PACKAGES).filter((p) => {
+    if (["@comforge/cli", "@comforge/mcp", "@comforge/core"].includes(p.name)) return false;
+    const version = versionOf(path.join(REPO, p.dir, "package.json")) as string;
+    return (
+      versionOf(path.join(REPO, p.pinDir, "npm-pin.json")) !== version && !existsSync(path.join(REPO, "releases", "records", p.id, version, "npm-pin.json"))
+    );
+  });
+  const siblings = Object.fromEntries(unreleased.map((p) => [p.name, `file:${packDistribution(path.join(work, "pack"), path.join(REPO, p.dir)).tarball}`]));
   consumer = path.join(work, "consumer");
   cpSync(path.join(import.meta.dir, "fixtures", "two-package-consumer"), consumer, { recursive: true });
   const manifest = JSON.parse(readFileSync(path.join(consumer, "package.json"), "utf8"));
@@ -31,6 +45,7 @@ beforeAll(() => {
   manifest.overrides = {
     "@comforge/cli": `file:${cli.tarball}`,
     "@comforge/core": `file:${core.tarball}`,
+    ...siblings,
   };
   writeFileSync(path.join(consumer, "package.json"), JSON.stringify(manifest));
   const install = spawnSync("bun", ["install", "--linker", "isolated", "--ignore-scripts"], {
