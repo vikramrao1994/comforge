@@ -119,7 +119,7 @@
   "diagnostics": [],
   "provenance": {
     "producer": "@comforge/validation",
-    "producerVersion": "0.4.0",
+    "producerVersion": "0.5.0",
     "policyDigest": "340e130dc5d6e455fa5c9c8edbf51bb30dc60fb4057056c9a00edeca0e503707"
   }
 }

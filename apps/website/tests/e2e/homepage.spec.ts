@@ -185,18 +185,27 @@ test.describe("ambient scene", () => {
 });
 
 test.describe("validation demo", () => {
-  test("states each language from the published release; Go is labelled, not demonstrated", async ({
+  test("states each language from the published release, and demonstrates Go like the others", async ({
     page,
   }) => {
     await page.goto("/");
     const list = page.getByTestId("validation-languages");
     await expect(list).toContainText("TypeScript / JavaScript");
     await expect(list).toContainText("Rust (bounded)");
-    await expect(list).toContainText(/Go\s*implemented, not released/);
+    await expect(list).toContainText(/Go\s*published/);
     await expect(list).toContainText("Any other language");
     const demo = page.getByTestId("validation-demo");
     await demo.scrollIntoViewIfNeeded();
-    await expect(demo.getByRole("radio", { name: /^Go/ })).toBeDisabled();
+    await demo.getByRole("radio", { name: /^Go/ }).check();
+    await expect(page.getByTestId("validation-outcome")).toHaveText("pass");
+    await demo.getByRole("radio", { name: "Forbidden dependency" }).check();
+    await expect(page.getByTestId("validation-outcome")).toHaveText("fail");
+    await expect(demo).toContainText("exit 1");
+    await expect(demo).toContainText("example.com/widgets/internal/storage");
+    await demo.getByRole("radio", { name: "Incomplete coverage" }).check();
+    await expect(page.getByTestId("validation-outcome")).toHaveText("incomplete");
+    await expect(demo).toContainText("exit 4");
+    await expect(demo).toContainText("github.com/acme/telemetry");
   });
 
   test("keyboard selection shows the source, the edge, the finding and the exit status; announced only on change", async ({

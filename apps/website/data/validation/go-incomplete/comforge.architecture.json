@@ -1,0 +1,48 @@
+{
+  "schema": "comforge-architecture-policy/v1",
+  "analyzers": {
+    "go": {}
+  },
+  "coverage": {
+    "unresolved": "incomplete"
+  },
+  "graphImport": {
+    "trustedProducers": [
+      {
+        "producer": "@comforge/validation",
+        "reason": "recorded from this fixture by the published engine (scripts/record-validation.ts)"
+      }
+    ]
+  },
+  "domains": [
+    {
+      "id": "api",
+      "root": "internal/api",
+      "description": "Request handlers.",
+      "mayImport": [
+        "domain"
+      ]
+    },
+    {
+      "id": "domain",
+      "root": "internal/domain",
+      "description": "The model; imports no other layer."
+    },
+    {
+      "id": "storage",
+      "root": "internal/storage",
+      "description": "Database access.",
+      "mayImport": [
+        "domain"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "layer-dependencies",
+      "type": "domain-dependencies",
+      "severity": "error",
+      "remediation": "Depend inward: the domain declares an interface, storage implements it."
+    }
+  ]
+}

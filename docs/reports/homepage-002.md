@@ -74,39 +74,39 @@ The language states are generated, never typed by hand (`lib/validationDemo.ts`)
 
 | Language | State at build | Derived from |
 |---|---|---|
-| TypeScript / JavaScript | published | the pinned published `@comforge/validation` 0.4.0's policy schema accepts `typescript` |
+| TypeScript / JavaScript | published | the pinned published `@comforge/validation` 0.5.0's policy schema accepts `typescript` |
 | Rust (bounded) | published | accepts `rust` |
-| Go | implemented, not released | not accepted by 0.4.0; registered in `packages/validation/src` (#114) |
+| Go | published | accepts `go` (released in 0.5.0, #114) |
 | Any other language | your graph | a supplied graph, diagnostic unless the policy trusts its producer |
 
 The site's pin must equal the newest recorded release in `releases/records/validation/`, or the
-build fails. When the candidate `@comforge/validation` 0.5.0 is released, recorded and pinned, Go turns
-"published" on the next build with no page change. The section separates what reads the graph
+build fails. Go was "implemented, not released" against 0.4.0 at first delivery; once 0.5.0 was
+released and recorded, pinning it turned Go "published" with no page change. The section separates what reads the graph
 (architecture and hygiene import rules) from what does not (hygiene file rules, the security
 policy judged on the trusted base). It also says an advisory CI check does not block.
 
 ## The validation demo
 
-Six fixtures in `apps/website/data/validation/`: TypeScript and Rust, each with an allowed import,
-a domain → storage dependency and an unresolved import the policy marks incomplete. The forbidden
-cases form legal cycles only (a type-only TypeScript cycle and a Rust `use` cycle), never code a
-compiler rejects.
+Nine fixtures in `apps/website/data/validation/`: TypeScript, Rust and Go, each with an allowed
+import, a domain → storage dependency and an unresolved import the policy marks incomplete. The
+forbidden cases are legal code: a type-only TypeScript cycle, a Rust `use` cycle, and a Go
+domain → storage import with no cycle (Go rejects import cycles).
 
 | Step | Command and engine |
 |---|---|
-| Record | `bun scripts/record-validation.ts`: the published `@comforge/validation` 0.4.0 exports each fixture's graph (`comforge architecture graph`), with `ts-morph` 28.0.0, `web-tree-sitter` 0.27.2, `tree-sitter-rust` 0.24.0, `cargo metadata` |
+| Record | `bun scripts/record-validation.ts`: the published `@comforge/validation` 0.5.0 exports each fixture's graph (`comforge architecture graph`), with `ts-morph` 28.0.0, `web-tree-sitter` 0.27.2, `tree-sitter-rust` 0.24.0, `tree-sitter-go` 0.25.0, `cargo metadata` (Go needs no toolchain) |
 | Build | `scripts/sync.ts`: the same engine re-evaluates each recorded graph as a supplied, trusted graph (`comforge architecture validate --graph graph.json`); its own checks verify every fixture file's SHA-256 against the graph |
 | Check | the build fails when a verdict differs from the case or the graph is not accepted; the parity test re-records every graph (Rust with `cargo`) and compares byte for byte |
 
-| Case | TypeScript | Rust |
-|---|---|---|
-| allowed | pass, exit 0 | pass, exit 0 |
-| forbidden | fail, exit 1 (`layer-dependencies`) | fail, exit 1 (`layer-dependencies`) |
-| incomplete | incomplete, exit 4 ("1 unresolved imports") | incomplete, exit 4 |
+| Case | TypeScript | Rust | Go |
+|---|---|---|---|
+| allowed | pass, exit 0 | pass, exit 0 | pass, exit 0 |
+| forbidden | fail, exit 1 (`layer-dependencies`) | fail, exit 1 (`layer-dependencies`) | fail, exit 1 (`layer-dependencies`) |
+| incomplete | incomplete, exit 4 ("1 unresolved imports") | incomplete, exit 4 | incomplete, exit 4 |
 
 The demo is labelled a recorded fixture. It uses radio groups, announces a verdict politely only
 after the reader changes a selection, and states the outcome in text and with an icon. Its
-server fallback summarizes all six results. It runs no code and makes no request.
+server fallback summarizes all nine results. It runs no code and makes no request.
 
 ## Performance and budgets
 
@@ -149,7 +149,7 @@ The new `tests/e2e/homepage.spec.ts` covers:
 - static with reduced motion at startup, disarmed when the preference changes, static without
   `IntersectionObserver`;
 - paused off screen and while hidden;
-- Go labelled and disabled;
+- Go published and demonstrated: pass, fail with exit 1, incomplete with exit 4;
 - keyboard selection with announcement only on change;
 - axe WCAG 2.2 A/AA with motion on, after the lazy chunks load.
 
@@ -164,17 +164,31 @@ selector, so the first pulse rule animated the whole hero. The e2e pulse test ca
 
 Manual screen-reader and real-device checks were not performed.
 
+## Revision: release records, Go and the header at 1024 px
+
+The pull request's first CI run failed one test that passed locally: 30 px of horizontal scroll
+at 1024 px in both themes. The cause was the site header, not the homepage: from 1024 px the main
+nav shares the row with "Search docs ⌘K", the theme toggle and GitHub, and wider Linux font
+metrics pushed the row past the viewport. With letter spacing raised by 0.03 to 0.1 em locally,
+the overflow reproduced (9 to 77 px). The search button is now icon-only from 1024 to 1280 px
+(its name stays for assistive technology), and every width from 1024 to 1440 px measures 0 px at
+up to 0.1 em.
+
+The same revision merges `main` (the release round of ledger 0.1.1, validation 0.5.0, cli 0.18.3
+and mcp 0.12.3), adds the four verified release records (`release:record`), and pins
+`@comforge/validation` 0.5.0 on the site with three Go fixtures. After it: homepage document
+13,040 B gzip, JavaScript 559,512 B, Vitest 62 pass, Playwright 158 pass.
+
 ## Limitations
 
 - The workflow on `/` needs JavaScript; without it the five stages read as text and
   `/showcase` renders the full simulation.
 - Before and after screenshots come from one local environment, not an independent UX study.
-- The demo shows recorded fixtures of published releases only; Go has no demo until a release
-  accepts it.
+- The demo shows recorded fixtures of published releases only.
 
 ## What remains
 
 | Step | Owner |
 |---|---|
 | Review and merge the pull request; the existing hosting builds and deploys it | owner |
-| After the candidate `@comforge/validation` 0.5.0 is released and recorded: pin it in `apps/website/package.json` and record Go fixtures; Go then shows as published | maintainer, with the release records |
+| Adopt the ledger 0.1.1, validation 0.5.0, cli 0.18.3 and mcp 0.12.3 records as planning baselines, then move the harness, example pins and "published" labels: `comforge.security.json` denies modifying `releases/**`, so this needs a policy change of its own first | owner |

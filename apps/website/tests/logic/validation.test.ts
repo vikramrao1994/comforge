@@ -67,7 +67,7 @@ describe("homepage validation demo", () => {
 
   it("derives each language's state from the published package and the source, never by hand", () => {
     const states = Object.fromEntries(
-      analyzerLanguages(REPO, "0.4.0").map((l) => [l.id, l.status]),
+      analyzerLanguages(REPO, "0.5.0").map((l) => [l.id, l.status]),
     );
     const published = new Set(publishedAnalyzers());
     expect(states.typescript).toBe("published");

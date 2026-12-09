@@ -53,8 +53,9 @@ const groups = computed(() => [{ id: "results", label: term.value ? "Results" : 
 <template>
   <UModal v-model:open="open" title="Search documentation" description="Search every page of the documentation" :ui="{ content: 'sm:max-w-2xl' }">
     <UButton color="neutral" variant="outline" icon="i-lucide-search" class="gap-2" aria-keyshortcuts="Meta+K Control+K /" data-testid="search-open">
-      <span class="sr-only md:not-sr-only md:text-muted">Search docs</span>
-      <span class="hidden gap-0.5 md:inline-flex" aria-hidden="true"><UKbd value="meta" /><UKbd value="K" /></span>
+      <!-- Icon only from lg to xl, where the main nav shares the header row. -->
+      <span class="sr-only md:not-sr-only md:text-muted lg:sr-only xl:not-sr-only">Search docs</span>
+      <span class="hidden gap-0.5 md:inline-flex lg:hidden xl:inline-flex" aria-hidden="true"><UKbd value="meta" /><UKbd value="K" /></span>
     </UButton>
     <template #content>
       <UCommandPalette
