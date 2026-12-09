@@ -1,0 +1,44 @@
+{
+  "summary": {
+    "toolchain": "go1.27.5",
+    "profiles": [
+      "linux/amd64",
+      "windows/amd64+cgo[integration]",
+      "darwin/arm64"
+    ],
+    "fixtures": [
+      "hugo@v0.172.0"
+    ],
+    "comparisons": 14785,
+    "agreements": 14785,
+    "disagreements": 0,
+    "rowsDigest": "03a03a40043e04ed646cc05e16979fb5354d45a8f2cfea8a0a8c2047759038c7"
+  },
+  "byCheck": {
+    "go list ./... lists packages": {
+      "agree": 3,
+      "disagree": 0
+    },
+    "built files": {
+      "agree": 687,
+      "disagree": 0
+    },
+    "package imports": {
+      "agree": 687,
+      "disagree": 0
+    },
+    "resolve": {
+      "agree": 12034,
+      "disagree": 0
+    },
+    "test imports": {
+      "agree": 687,
+      "disagree": 0
+    },
+    "xtest imports": {
+      "agree": 687,
+      "disagree": 0
+    }
+  },
+  "disagreements": []
+}

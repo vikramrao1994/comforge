@@ -1,0 +1,11 @@
+{
+  "what": "architecture validate, architecture plan and hygiene validate reports of this repository's own policies (TypeScript), from the base engine and the candidate engine, on the same tree",
+  "base": "packages/validation/src at d6d4a5ac6cd3c7f591c2b471c7f06f74c34722a9",
+  "candidate": "packages/validation/src of this initiative's head",
+  "excludedFields": ["version", "durationMs"],
+  "baseSha256": "2ad85a6dbe5f9a901c5f52414d4c70848875d21c4dd06621644caef250a6c34c",
+  "candidateSha256": "2ad85a6dbe5f9a901c5f52414d4c70848875d21c4dd06621644caef250a6c34c",
+  "identical": true,
+  "architectureValidateSummary": { "errors": 0, "warnings": 14, "rules": 3 },
+  "hygieneValidateSummary": { "errors": 0, "warnings": 0, "rules": 11 }
+}

@@ -16,7 +16,7 @@ Check a repository against its hygiene and architecture policies before committi
 ## Prerequisites
 
 - The optional `@comforge/validation` package; without it these commands exit 2 and name the install line.
-- The analyzers the policy configures: `ts-morph` (TypeScript), `web-tree-sitter` and `tree-sitter-rust` plus `cargo` (Rust).
+- The analyzers the policy configures: `ts-morph` (TypeScript), `web-tree-sitter` and `tree-sitter-rust` plus `cargo` (Rust), `web-tree-sitter` and `tree-sitter-go` (Go; no Go toolchain; not in 0.4.0).
 - Older releases lack these commands; check `comforge capabilities` first.
 
 ## Examples
@@ -55,6 +55,7 @@ npx comforge hygiene validate --json
 - `validation-not-installed`: install `@comforge/validation` (exact version) next to `@comforge/cli`.
 - `config-missing` / `config-invalid`: the policy file is absent or fails its schema; the `issues` list names each problem.
 - `analyzer … is unavailable`: install the named peer, or put `cargo` on PATH for Rust.
+- Go `not built: no declared build profile …`: the file is excluded under every profile in `analyzers.go.profiles`; propose a profile or a reasoned acknowledgement, never delete the constraint to pass.
 - `policy/unused-exception`: the allowance matches nothing; propose removing it.
 
 ## References

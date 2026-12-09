@@ -9,7 +9,7 @@ import { runHygiene } from "../src/hygiene.ts";
 import { parseArchitecturePolicy, parseHygienePolicy } from "../src/policy.ts";
 import { openRepository } from "../src/repository.ts";
 
-// The independent polyglot reference repository: one policy, both analyzers, real `cargo`.
+// The independent polyglot reference repository: one policy, three analyzers, real `cargo`.
 const REFERENCE = resolve(import.meta.dir, "../../../examples/validation-consumer");
 const hasCargo = spawnSync("cargo", ["--version"]).status === 0;
 
@@ -33,7 +33,7 @@ const architecture = (root: string, mode: "validate" | "plan" = "validate"): Pro
 const lines = (r: Report) =>
   r.findings.map((f) => `${f.severity} ${f.rule} ${f.path ?? ""}${f.line ? `:${f.line}` : ""}`);
 
-describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", () => {
+describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust + Go)", () => {
   const clean = copy();
   const dirty = copy();
   const limits = copy();
@@ -46,6 +46,7 @@ describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", 
     expect([r.outcome, exitStatus(r)]).toEqual(["pass", 0]);
     expect(lines(r)).toEqual(["warning coverage/unresolved-imports web/src/api/client.ts:10"]);
     expect(r.coverage?.map((c) => [c.analyzer, c.status, c.failed])).toEqual([
+      ["go", "complete", 0],
       ["rust", "complete", 0],
       ["typescript", "complete", 0],
     ]);
@@ -61,12 +62,16 @@ describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", 
     expect(plan.matrix["rust.cli"]?.["rust.geometry.assets"]).toBe(1);
     expect(plan.matrix["rust.cli"]?.["rust.geometry.math"]).toBe(1);
     expect(plan.matrix["rust.geometry"]?.["rust.geometry.math"]).toBeGreaterThan(0);
+    expect(plan.matrix["go.pricing"]?.["go.quote"]).toBe(1);
+    expect(plan.matrix["go.pricing"]?.["go.store"]).toBe(1);
+    expect(plan.matrix["go.store"]?.["go.quote"]).toBe(1);
     expect(plan.declaredRelationships.map((d) => `${d.from} -> ${d.to} (${d.kind})`)).toEqual([
       "web.api -> rust.geometry (ffi)",
+      "web.api -> go.pricing (service)",
     ]);
   });
 
-  test("the same rules catch violations in both languages", async () => {
+  test("the same rules catch violations in all three languages", async () => {
     const write = (path: string, content: string) => {
       mkdirSync(dirname(join(dirty, path)), { recursive: true });
       writeFileSync(join(dirty, path), content);
@@ -90,14 +95,21 @@ describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", 
       "crates/geometry/src/math/rect.rs",
       'pub fn area(width: f64, height: f64) -> f64 {\n    let _ = "shapes/square";\n    width * height\n}\n',
     );
+    write(
+      "services/pricing/internal/quote/leak.go",
+      'package quote\n\nimport (\n\t"database/sql"\n\n\t"example.com/pricing/internal/store"\n)\n\nvar _ = sql.ErrNoRows\nvar _ = store.Open\n',
+    );
     const r = await architecture(dirty);
     expect([r.outcome, exitStatus(r)]).toEqual(["fail", 1]);
     expect(lines(r)).toEqual([
       "error asset-path-ownership crates/geometry/src/math/rect.rs:2",
+      "error cycles services/pricing/internal/quote/leak.go",
       "error cycles web/src/ui/a.ts",
       "error database-ownership web/src/ui/sql.ts:1",
       "error domain-dependencies crates/geometry/src/math/mod.rs:4",
+      "error domain-dependencies services/pricing/internal/quote/leak.go:6",
       "error domain-dependencies web/src/ui/leak.ts:1",
+      "error go-database-ownership services/pricing/internal/quote/leak.go:4",
       "warning coverage/unresolved-imports web/src/api/client.ts:10",
       "warning unmapped-directories web/src/extra",
     ]);
@@ -120,7 +132,7 @@ describe.skipIf(!hasCargo)("polyglot reference repository (TypeScript + Rust)", 
       );
     const repo = openRepository(clean, { git: () => ({ status: 128, stdout: "" }) });
     const graph = await exportArchitectureGraph(repo, loaded(true));
-    expect(graph.analyzers.map((a) => a.id)).toEqual(["rust", "typescript"]);
+    expect(graph.analyzers.map((a) => a.id)).toEqual(["go", "rust", "typescript"]);
     const trusted = await runArchitecture({ repo, loaded: loaded(true), mode: "validate", graph });
     expect([trusted.outcome, trusted.reasons]).toEqual(["pass", []]);
     const untrusted = await runArchitecture({

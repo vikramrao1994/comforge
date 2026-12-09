@@ -1,0 +1,33 @@
+{
+  "subject": "typescript analyzer, packages/*/src of this repository",
+  "analyzer": "typescript",
+  "environment": {
+    "os": "darwin 25.5.0 arm64",
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "memoryGiB": 16,
+    "runtime": "bun 1.4.1"
+  },
+  "input": {
+    "files": 155
+  },
+  "graph": {
+    "files": 155,
+    "edges": 807,
+    "diagnostics": 0,
+    "jsonBytes": 211307
+  },
+  "coldMs": {
+    "runs": 5,
+    "median": 521.4,
+    "p90": 571.2,
+    "max": 571.2
+  },
+  "coldPeakRssMiB": 226,
+  "warmMs": {
+    "runs": 10,
+    "median": 281.5,
+    "p90": 302.7,
+    "max": 310.4
+  }
+}

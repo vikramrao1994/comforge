@@ -1,0 +1,2441 @@
+{
+  "summary": {
+    "toolchain": "go1.27.5",
+    "profiles": [
+      "linux/amd64",
+      "windows/amd64+cgo[integration]",
+      "darwin/arm64"
+    ],
+    "fixtures": [
+      "single-module",
+      "workspace",
+      "replace-and-vendor"
+    ],
+    "comparisons": 266,
+    "agreements": 266,
+    "disagreements": 0,
+    "rowsDigest": "bc416aaa777f3de33a0a56a265124a54fc1bbe1032e4702b9b02ff244b3dcdb4"
+  },
+  "byCheck": {
+    "go list ./... lists packages": {
+      "agree": 18,
+      "disagree": 0
+    },
+    "built files": {
+      "agree": 39,
+      "disagree": 0
+    },
+    "package imports": {
+      "agree": 39,
+      "disagree": 0
+    },
+    "resolve": {
+      "agree": 92,
+      "disagree": 0
+    },
+    "test imports": {
+      "agree": 39,
+      "disagree": 0
+    },
+    "xtest imports": {
+      "agree": 39,
+      "disagree": 0
+    }
+  },
+  "rows": [
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": ".",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/transport fmt github.com/lib/pq net/http",
+      "analyzer": "example.com/app/internal/transport fmt github.com/lib/pq net/http",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "resolve example.com/app/internal/transport",
+      "oracle": "resolved:internal/transport",
+      "analyzer": "resolved:internal/transport",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "resolve github.com/lib/pq",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "resolve net/http",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "cmd/api",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "built files",
+      "oracle": "service.go",
+      "analyzer": "service.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "package imports",
+      "oracle": "context example.com/app/internal/domain strings",
+      "analyzer": "context example.com/app/internal/domain strings",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/application",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "built files",
+      "oracle": "export_test.go model.go model_ext_test.go model_test.go rules.go",
+      "analyzer": "export_test.go model.go model_ext_test.go model_test.go rules.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "package imports",
+      "oracle": "errors",
+      "analyzer": "errors",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "test imports",
+      "oracle": "testing",
+      "analyzer": "testing",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "xtest imports",
+      "oracle": "example.com/app/internal/domain testing",
+      "analyzer": "example.com/app/internal/domain testing",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/domain",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "built files",
+      "oracle": "db.go db_linux.go raw.go",
+      "analyzer": "db.go db_linux.go raw.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "package imports",
+      "oracle": "database/sql errors example.com/app/internal/domain syscall",
+      "analyzer": "database/sql errors example.com/app/internal/domain syscall",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "resolve database/sql",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "resolve syscall",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/infrastructure",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "built files",
+      "oracle": "nodot.go unrequired.go use.go",
+      "analyzer": "nodot.go unrequired.go use.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/absent github.com/other/thing notstd/pkg",
+      "analyzer": "example.com/app/internal/absent github.com/other/thing notstd/pkg",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "resolve example.com/app/internal/absent",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "resolve github.com/other/thing",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "resolve notstd/pkg",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/missing",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/transport",
+      "check": "built files",
+      "oracle": "http.go",
+      "analyzer": "http.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/transport",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/application",
+      "analyzer": "example.com/app/internal/application",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/transport",
+      "check": "resolve example.com/app/internal/application",
+      "oracle": "resolved:internal/application",
+      "analyzer": "resolved:internal/application",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/transport",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "linux/amd64",
+      "dir": "internal/transport",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": ".",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/transport fmt github.com/lib/pq net/http",
+      "analyzer": "example.com/app/internal/transport fmt github.com/lib/pq net/http",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "resolve example.com/app/internal/transport",
+      "oracle": "resolved:internal/transport",
+      "analyzer": "resolved:internal/transport",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "resolve github.com/lib/pq",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "resolve net/http",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "cmd/api",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "built files",
+      "oracle": "service.go",
+      "analyzer": "service.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "package imports",
+      "oracle": "context example.com/app/internal/domain strings",
+      "analyzer": "context example.com/app/internal/domain strings",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/application",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "built files",
+      "oracle": "export_test.go model.go model_ext_test.go model_test.go rules.go",
+      "analyzer": "export_test.go model.go model_ext_test.go model_test.go rules.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "package imports",
+      "oracle": "errors",
+      "analyzer": "errors",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "test imports",
+      "oracle": "testing",
+      "analyzer": "testing",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "xtest imports",
+      "oracle": "example.com/app/internal/domain testing",
+      "analyzer": "example.com/app/internal/domain testing",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/domain",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "built files",
+      "oracle": "db.go db_windows.go native.go raw.go",
+      "analyzer": "db.go db_windows.go native.go raw.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "package imports",
+      "oracle": "C database/sql errors example.com/app/internal/domain golang.org/x/sys/windows",
+      "analyzer": "C database/sql errors example.com/app/internal/domain golang.org/x/sys/windows",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "resolve database/sql",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "resolve golang.org/x/sys/windows",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/infrastructure",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "built files",
+      "oracle": "nodot.go unrequired.go use.go",
+      "analyzer": "nodot.go unrequired.go use.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/absent github.com/other/thing notstd/pkg",
+      "analyzer": "example.com/app/internal/absent github.com/other/thing notstd/pkg",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "resolve example.com/app/internal/absent",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "resolve github.com/other/thing",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "resolve notstd/pkg",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/missing",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/transport",
+      "check": "built files",
+      "oracle": "http.go",
+      "analyzer": "http.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/transport",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/application",
+      "analyzer": "example.com/app/internal/application",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/transport",
+      "check": "resolve example.com/app/internal/application",
+      "oracle": "resolved:internal/application",
+      "analyzer": "resolved:internal/application",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/transport",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "internal/transport",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": ".",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/transport fmt github.com/lib/pq net/http",
+      "analyzer": "example.com/app/internal/transport fmt github.com/lib/pq net/http",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "resolve example.com/app/internal/transport",
+      "oracle": "resolved:internal/transport",
+      "analyzer": "resolved:internal/transport",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "resolve fmt",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "resolve github.com/lib/pq",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "resolve net/http",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "cmd/api",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "built files",
+      "oracle": "service.go",
+      "analyzer": "service.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "package imports",
+      "oracle": "context example.com/app/internal/domain strings",
+      "analyzer": "context example.com/app/internal/domain strings",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "resolve context",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "resolve strings",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/application",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "built files",
+      "oracle": "export_test.go model.go model_ext_test.go model_test.go rules.go",
+      "analyzer": "export_test.go model.go model_ext_test.go model_test.go rules.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "package imports",
+      "oracle": "errors",
+      "analyzer": "errors",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "test imports",
+      "oracle": "testing",
+      "analyzer": "testing",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "xtest imports",
+      "oracle": "example.com/app/internal/domain testing",
+      "analyzer": "example.com/app/internal/domain testing",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/domain",
+      "check": "resolve testing",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "built files",
+      "oracle": "db.go raw.go",
+      "analyzer": "db.go raw.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "package imports",
+      "oracle": "database/sql errors example.com/app/internal/domain",
+      "analyzer": "database/sql errors example.com/app/internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "resolve database/sql",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "resolve errors",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "resolve example.com/app/internal/domain",
+      "oracle": "resolved:internal/domain",
+      "analyzer": "resolved:internal/domain",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/infrastructure",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "built files",
+      "oracle": "nodot.go unrequired.go use.go",
+      "analyzer": "nodot.go unrequired.go use.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/absent github.com/other/thing notstd/pkg",
+      "analyzer": "example.com/app/internal/absent github.com/other/thing notstd/pkg",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "resolve example.com/app/internal/absent",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "resolve github.com/other/thing",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "resolve notstd/pkg",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/missing",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/transport",
+      "check": "built files",
+      "oracle": "http.go",
+      "analyzer": "http.go",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/transport",
+      "check": "package imports",
+      "oracle": "example.com/app/internal/application",
+      "analyzer": "example.com/app/internal/application",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/transport",
+      "check": "resolve example.com/app/internal/application",
+      "oracle": "resolved:internal/application",
+      "analyzer": "resolved:internal/application",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/transport",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "single-module",
+      "profile": "darwin/arm64",
+      "dir": "internal/transport",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "package imports",
+      "oracle": "example.com/api/handlers example.com/kit/log example.com/shared/model",
+      "analyzer": "example.com/api/handlers example.com/kit/log example.com/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "resolve example.com/api/handlers",
+      "oracle": "resolved:services/api/handlers",
+      "analyzer": "resolved:services/api/handlers",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "resolve example.com/kit/log",
+      "oracle": "resolved:third_party/kit/log",
+      "analyzer": "resolved:third_party/kit/log",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "resolve example.com/shared/model",
+      "oracle": "resolved:libs/shared/model",
+      "analyzer": "resolved:libs/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api/handlers",
+      "check": "built files",
+      "oracle": "leak.go serve.go",
+      "analyzer": "leak.go serve.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api/handlers",
+      "check": "package imports",
+      "oracle": "example.com/shared/internal/secret example.com/shared/model",
+      "analyzer": "example.com/shared/internal/secret example.com/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api/handlers",
+      "check": "resolve example.com/shared/internal/secret",
+      "oracle": "resolved:libs/shared/internal/secret",
+      "analyzer": "resolved:libs/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api/handlers",
+      "check": "resolve example.com/shared/model",
+      "oracle": "resolved:libs/shared/model",
+      "analyzer": "resolved:libs/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api/handlers",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "services/api/handlers",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/internal/secret",
+      "check": "built files",
+      "oracle": "key.go",
+      "analyzer": "key.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/internal/secret",
+      "check": "package imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/internal/secret",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/internal/secret",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/model",
+      "check": "built files",
+      "oracle": "user.go",
+      "analyzer": "user.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/model",
+      "check": "package imports",
+      "oracle": "example.com/shared/internal/secret",
+      "analyzer": "example.com/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/model",
+      "check": "resolve example.com/shared/internal/secret",
+      "oracle": "resolved:libs/shared/internal/secret",
+      "analyzer": "resolved:libs/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/model",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "libs/shared/model",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "tools",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "tools/gen",
+      "check": "built files",
+      "oracle": "gen.go",
+      "analyzer": "gen.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "tools/gen",
+      "check": "package imports",
+      "oracle": "example.com/api/handlers",
+      "analyzer": "example.com/api/handlers",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "tools/gen",
+      "check": "resolve example.com/api/handlers",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "tools/gen",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "linux/amd64",
+      "dir": "tools/gen",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "package imports",
+      "oracle": "example.com/api/handlers example.com/kit/log example.com/shared/model",
+      "analyzer": "example.com/api/handlers example.com/kit/log example.com/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "resolve example.com/api/handlers",
+      "oracle": "resolved:services/api/handlers",
+      "analyzer": "resolved:services/api/handlers",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "resolve example.com/kit/log",
+      "oracle": "resolved:third_party/kit/log",
+      "analyzer": "resolved:third_party/kit/log",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "resolve example.com/shared/model",
+      "oracle": "resolved:libs/shared/model",
+      "analyzer": "resolved:libs/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api/handlers",
+      "check": "built files",
+      "oracle": "leak.go serve.go",
+      "analyzer": "leak.go serve.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api/handlers",
+      "check": "package imports",
+      "oracle": "example.com/shared/internal/secret example.com/shared/model",
+      "analyzer": "example.com/shared/internal/secret example.com/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api/handlers",
+      "check": "resolve example.com/shared/internal/secret",
+      "oracle": "resolved:libs/shared/internal/secret",
+      "analyzer": "resolved:libs/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api/handlers",
+      "check": "resolve example.com/shared/model",
+      "oracle": "resolved:libs/shared/model",
+      "analyzer": "resolved:libs/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api/handlers",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "services/api/handlers",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/internal/secret",
+      "check": "built files",
+      "oracle": "key.go",
+      "analyzer": "key.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/internal/secret",
+      "check": "package imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/internal/secret",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/internal/secret",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/model",
+      "check": "built files",
+      "oracle": "user.go",
+      "analyzer": "user.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/model",
+      "check": "package imports",
+      "oracle": "example.com/shared/internal/secret",
+      "analyzer": "example.com/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/model",
+      "check": "resolve example.com/shared/internal/secret",
+      "oracle": "resolved:libs/shared/internal/secret",
+      "analyzer": "resolved:libs/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/model",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "libs/shared/model",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "tools",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "tools/gen",
+      "check": "built files",
+      "oracle": "gen.go",
+      "analyzer": "gen.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "tools/gen",
+      "check": "package imports",
+      "oracle": "example.com/api/handlers",
+      "analyzer": "example.com/api/handlers",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "tools/gen",
+      "check": "resolve example.com/api/handlers",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "tools/gen",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "tools/gen",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "package imports",
+      "oracle": "example.com/api/handlers example.com/kit/log example.com/shared/model",
+      "analyzer": "example.com/api/handlers example.com/kit/log example.com/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "resolve example.com/api/handlers",
+      "oracle": "resolved:services/api/handlers",
+      "analyzer": "resolved:services/api/handlers",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "resolve example.com/kit/log",
+      "oracle": "resolved:third_party/kit/log",
+      "analyzer": "resolved:third_party/kit/log",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "resolve example.com/shared/model",
+      "oracle": "resolved:libs/shared/model",
+      "analyzer": "resolved:libs/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api/handlers",
+      "check": "built files",
+      "oracle": "leak.go serve.go",
+      "analyzer": "leak.go serve.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api/handlers",
+      "check": "package imports",
+      "oracle": "example.com/shared/internal/secret example.com/shared/model",
+      "analyzer": "example.com/shared/internal/secret example.com/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api/handlers",
+      "check": "resolve example.com/shared/internal/secret",
+      "oracle": "resolved:libs/shared/internal/secret",
+      "analyzer": "resolved:libs/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api/handlers",
+      "check": "resolve example.com/shared/model",
+      "oracle": "resolved:libs/shared/model",
+      "analyzer": "resolved:libs/shared/model",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api/handlers",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "services/api/handlers",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/internal/secret",
+      "check": "built files",
+      "oracle": "key.go",
+      "analyzer": "key.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/internal/secret",
+      "check": "package imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/internal/secret",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/internal/secret",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/model",
+      "check": "built files",
+      "oracle": "user.go",
+      "analyzer": "user.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/model",
+      "check": "package imports",
+      "oracle": "example.com/shared/internal/secret",
+      "analyzer": "example.com/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/model",
+      "check": "resolve example.com/shared/internal/secret",
+      "oracle": "resolved:libs/shared/internal/secret",
+      "analyzer": "resolved:libs/shared/internal/secret",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/model",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "libs/shared/model",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "tools",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "tools/gen",
+      "check": "built files",
+      "oracle": "gen.go",
+      "analyzer": "gen.go",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "tools/gen",
+      "check": "package imports",
+      "oracle": "example.com/api/handlers",
+      "analyzer": "example.com/api/handlers",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "tools/gen",
+      "check": "resolve example.com/api/handlers",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "tools/gen",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "workspace",
+      "profile": "darwin/arm64",
+      "dir": "tools/gen",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "package imports",
+      "oracle": "example.com/app/nested/inner example.com/lib/util example.com/remote/api",
+      "analyzer": "example.com/app/nested/inner example.com/lib/util example.com/remote/api",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "resolve example.com/app/nested/inner",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "resolve example.com/lib/util",
+      "oracle": "resolved:lib/util",
+      "analyzer": "resolved:lib/util",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "resolve example.com/remote/api",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "app",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "package imports",
+      "oracle": "github.com/acme/widget github.com/acme/widget/sub",
+      "analyzer": "github.com/acme/widget github.com/acme/widget/sub",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "resolve github.com/acme/widget",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "resolve github.com/acme/widget/sub",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "linux/amd64",
+      "dir": "vend",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "package imports",
+      "oracle": "example.com/app/nested/inner example.com/lib/util example.com/remote/api",
+      "analyzer": "example.com/app/nested/inner example.com/lib/util example.com/remote/api",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "resolve example.com/app/nested/inner",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "resolve example.com/lib/util",
+      "oracle": "resolved:lib/util",
+      "analyzer": "resolved:lib/util",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "resolve example.com/remote/api",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "app",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "package imports",
+      "oracle": "github.com/acme/widget github.com/acme/widget/sub",
+      "analyzer": "github.com/acme/widget github.com/acme/widget/sub",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "resolve github.com/acme/widget",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "resolve github.com/acme/widget/sub",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "windows/amd64+cgo[integration]",
+      "dir": "vend",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "package imports",
+      "oracle": "example.com/app/nested/inner example.com/lib/util example.com/remote/api",
+      "analyzer": "example.com/app/nested/inner example.com/lib/util example.com/remote/api",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "resolve example.com/app/nested/inner",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "resolve example.com/lib/util",
+      "oracle": "resolved:lib/util",
+      "analyzer": "resolved:lib/util",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "resolve example.com/remote/api",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "app",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "go list ./... lists packages",
+      "oracle": "yes",
+      "analyzer": "yes",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "built files",
+      "oracle": "main.go",
+      "analyzer": "main.go",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "package imports",
+      "oracle": "github.com/acme/widget github.com/acme/widget/sub",
+      "analyzer": "github.com/acme/widget github.com/acme/widget/sub",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "resolve github.com/acme/widget",
+      "oracle": "external",
+      "analyzer": "external",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "resolve github.com/acme/widget/sub",
+      "oracle": "unresolved",
+      "analyzer": "unresolved",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "test imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    },
+    {
+      "fixture": "replace-and-vendor",
+      "profile": "darwin/arm64",
+      "dir": "vend",
+      "check": "xtest imports",
+      "oracle": "",
+      "analyzer": "",
+      "agree": true
+    }
+  ]
+}

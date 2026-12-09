@@ -1,0 +1,32 @@
+{
+  "schema": "comforge-architecture-policy/v1",
+  "analyzers": {
+    "go": { "profiles": [{ "goos": "linux", "goarch": "amd64" }] }
+  },
+  "domains": [
+    { "id": "cmd", "root": "cmd", "description": "Composition root: wires adapters to use cases.", "mayImport": ["transport", "application", "infrastructure"], "language": "go" },
+    { "id": "transport", "root": "internal/transport", "description": "HTTP adapters; call use cases only.", "mayImport": ["application"], "language": "go" },
+    { "id": "application", "root": "internal/application", "description": "Use cases; depend on the domain only.", "mayImport": ["domain"], "language": "go" },
+    { "id": "domain", "root": "internal/domain", "description": "The model; imports no other layer.", "language": "go" },
+    { "id": "infrastructure", "root": "internal/infrastructure", "description": "Implements the domain's ports with real I/O.", "mayImport": ["domain"], "language": "go" }
+  ],
+  "rules": [
+    { "id": "manifest-integrity", "type": "manifest-integrity", "severity": "error" },
+    {
+      "id": "layer-dependencies",
+      "type": "domain-dependencies",
+      "severity": "error",
+      "remediation": "Depend inward: define a port in internal/domain and implement it in internal/infrastructure; cmd/api wires the two."
+    },
+    { "id": "cycles", "type": "cycles", "severity": "error" },
+    {
+      "id": "sql-only-in-infrastructure",
+      "type": "restricted-dependency",
+      "severity": "error",
+      "from": ["cmd/**/*.go", "internal/transport/**/*.go", "internal/application/**/*.go", "internal/domain/**/*.go"],
+      "packages": ["database/sql"],
+      "remediation": "Only internal/infrastructure talks to the database."
+    },
+    { "id": "unmapped-directories", "type": "unmapped-directories", "severity": "warning", "watch": ["internal"], "extensions": [".go"] }
+  ]
+}

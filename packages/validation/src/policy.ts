@@ -148,8 +148,49 @@ export const RustAnalyzerSchema = z
   })
   .strict();
 
+const GoProfileSchema = z
+  .object({
+    goos: z.string().regex(/^[a-z0-9]{1,16}$/),
+    goarch: z.string().regex(/^[a-z0-9]{1,16}$/),
+    /** Whether cgo is enabled: files importing "C" are built only then. Default false. */
+    cgo: z.boolean().default(false),
+    /** Extra build tags (`-tags`), including tool tags such as `goexperiment.x` or `amd64.v3`. */
+    tags: z
+      .array(z.string().regex(/^[\p{L}\p{N}_.]{1,64}$/u))
+      .max(64)
+      .default([]),
+  })
+  .strict();
+
+export const GoAnalyzerSchema = z
+  .object({
+    /**
+     * Target profiles whose build constraints decide which files are built; edges are their
+     * union. Default: one profile, linux/amd64 without cgo — never the host's configuration.
+     */
+    profiles: z
+      .array(GoProfileSchema)
+      .min(1)
+      .max(16)
+      .default([{ goos: "linux", goarch: "amd64", cgo: false, tags: [] }]),
+    /** Go release whose `go1.N` build tags hold (`1.27`). Default: the standard library list's. */
+    goVersion: z
+      .string()
+      .regex(/^1\.\d{1,3}$/)
+      .optional(),
+    /** `auto`: honour the nearest go.work as the go command does; `off`: as with GOWORK=off. */
+    goWork: z.enum(["auto", "off"]).default("auto"),
+    /** A consumer-supplied tree-sitter Go grammar (.wasm), instead of `tree-sitter-go`'s. */
+    grammar: RelPath.optional(),
+  })
+  .strict();
+
 export const AnalyzersSchema = z
-  .object({ typescript: TypeScriptAnalyzerSchema.optional(), rust: RustAnalyzerSchema.optional() })
+  .object({
+    typescript: TypeScriptAnalyzerSchema.optional(),
+    rust: RustAnalyzerSchema.optional(),
+    go: GoAnalyzerSchema.optional(),
+  })
   .strict()
   .default({});
 
@@ -158,7 +199,7 @@ export const CoverageSchema = z
   .object({
     /** Analyzers that must run; one that is unavailable makes the outcome `incomplete`. */
     require: z
-      .array(z.enum(["typescript", "rust"]))
+      .array(z.enum(["typescript", "rust", "go"]))
       .max(8)
       .optional(),
     parseFailures: CoverageAction.default("incomplete"),

@@ -1,0 +1,20 @@
+{
+  "tarball": {
+    "base": { "commit": "d6d4a5ac6cd3c7f591c2b471c7f06f74c34722a9", "bytes": 132179, "files": 69 },
+    "candidate": { "bytes": 154331, "files": 75 },
+    "deltaBytes": 22152,
+    "method": "packDistribution (tooling/release/pack.ts) of packages/validation"
+  },
+  "runtimeDependencies": { "base": ["yaml", "zod"], "candidate": ["yaml", "zod"] },
+  "newOptionalPeer": {
+    "name": "tree-sitter-go",
+    "range": "^0.25.0",
+    "license": "MIT",
+    "unpackedBytes": 3842053,
+    "grammarWasmBytes": 217182,
+    "installScript": "node-gyp-build (native binding, not used: the .wasm grammar is loaded; --ignore-scripts is fine)",
+    "integrity": "sha512-APBc/Dq3xz/e35Xpkhb1blu5UgW+2E3RyGWawZSCNcbGwa7jhSQPS8KsUupuzBla8PCo8+lz9W/JDJjmfRa2tw=="
+  },
+  "sharedOptionalPeer": { "name": "web-tree-sitter", "range": "^0.27.2", "license": "MIT", "alreadyUsedBy": "the Rust analyzer" },
+  "workspaceDevDependency": "tree-sitter-go 0.25.0 (exact), root package.json"
+}

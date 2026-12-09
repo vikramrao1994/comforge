@@ -58,7 +58,23 @@ export function configuredExtensions(analyzers: Partial<AnalyzerOptions>): strin
   const out: string[] = [];
   if (analyzers.typescript) out.push(...analyzers.typescript.extensions);
   if (analyzers.rust) out.push(".rs");
+  if (analyzers.go) out.push(".go");
   return out.length > 0 ? out : undefined;
+}
+
+const GO_METADATA = new Set(["go.mod", "go.sum", "go.work", "go.work.sum"]);
+
+/**
+ * Whether a path is metadata a configured analyzer resolves through (go.mod, go.sum, go.work,
+ * go.work.sum, vendor/modules.txt for Go), so a staged change to it is relevant even outside every
+ * domain root: it can change what every import resolves to.
+ */
+export function isAnalyzerMetadata(path: string, analyzers: Partial<AnalyzerOptions>): boolean {
+  if (!analyzers.go) return false;
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return (
+    GO_METADATA.has(name) || path === "vendor/modules.txt" || path.endsWith("/vendor/modules.txt")
+  );
 }
 
 /** The files a complete graph must list: `files` narrowed to the configured analyzers' extensions. */
@@ -203,6 +219,9 @@ export function evaluateCoverage(
     if (a.status === "unavailable" && required.includes(a.id))
       reasons.push(`analyzer ${a.id} is unavailable: ${a.reason ?? "unknown reason"}`);
   }
+  // A limit truncated the facts themselves: never a coverage choice, always incomplete.
+  for (const d of graph.diagnostics)
+    if (d.kind === "limit") reasons.push(`${d.analyzer}: ${d.message}`);
   const apply = (
     action: CoveragePolicy["parseFailures"],
     what: string,

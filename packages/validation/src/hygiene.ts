@@ -16,6 +16,7 @@ import {
   evaluateCoverage,
   expectedGraphFiles,
   finding,
+  isAnalyzerMetadata,
   isArchived,
   runAnalyzers,
   scopedFiles,
@@ -24,7 +25,7 @@ import {
   unusedAcknowledgementFindings,
 } from "./engine.ts";
 import { type ManifestVerification, verifyEvidenceManifests } from "./evidenceManifest.ts";
-import { type DependencyGraph, emptyGraph, type GraphEdge } from "./graph.ts";
+import { type DependencyGraph, dependencyKey, emptyGraph, type GraphEdge } from "./graph.ts";
 import { checkSuppliedGraph } from "./graphTrust.ts";
 import { basenameOf, compareStrings, compileRegex, dirnameOf, matchesAny } from "./paths.ts";
 import type { HygienePolicy, HygieneRule, LoadedPolicy } from "./policy.ts";
@@ -251,11 +252,16 @@ function importRestriction(ctx: HygieneContext, rule: RuleOf<"import-restriction
   const specifier = rule.specifier ? regex(rule.specifier.regex, rule.specifier.flags) : undefined;
   const out: Finding[] = [];
   for (const [file, edges] of edgesFrom(ctx, files)) {
+    // One finding per dependency: a Go import resolves to every file of the imported package.
+    const seen = new Set<string>();
     for (const e of edges) {
       const archivedTarget = rule.archive && e.to !== undefined && isArchived(ctx, e.to);
       const restrictedTarget = e.to !== undefined && matchesAny(e.to, rule.targets);
       const restrictedSpecifier = specifier?.test(e.specifier) ?? false;
       if (!archivedTarget && !restrictedTarget && !restrictedSpecifier) continue;
+      const key = dependencyKey(e);
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push(
         finding(rule, {
           path: file,
@@ -693,7 +699,13 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
 
   if (mode === "check") {
     const relevant = policy.relevantPaths;
-    const touchesPolicy = staged.some((c) => c.path === loaded.identity.path);
+    const touchesPolicy = staged.some(
+      (c) =>
+        c.path === loaded.identity.path ||
+        isAnalyzerMetadata(c.path, policy.analyzers as Partial<AnalyzerOptions>) ||
+        (c.renamedFrom !== undefined &&
+          isAnalyzerMetadata(c.renamedFrom, policy.analyzers as Partial<AnalyzerOptions>)),
+    );
     if (
       relevant &&
       !touchesPolicy &&
@@ -731,9 +743,19 @@ export async function runHygiene(options: HygieneRunOptions): Promise<Report> {
       let candidates = mode === "check" ? stagedFiles(base, globs) : selectFiles(base, globs);
       // A rule that matches only on specifier text can skip files whose text never contains the
       // pattern: a specifier is a substring of its file, so no edge from such a file can match.
-      if (r.type === "import-restriction" && r.specifier && !r.archive && r.targets.length === 0) {
+      // Unsound, so not applied, for an anchored pattern (`^x$` matches a specifier, never a
+      // whole file) and for Go files (an import path may be written with escapes, `"\x66mt"`).
+      if (
+        r.type === "import-restriction" &&
+        r.specifier &&
+        !r.archive &&
+        r.targets.length === 0 &&
+        !/[\^$]/.test(r.specifier.regex)
+      ) {
         const pattern = regex(r.specifier.regex, r.specifier.flags);
-        candidates = candidates.filter((f) => pattern.test(repo.readText(f) ?? ""));
+        candidates = candidates.filter(
+          (f) => f.endsWith(".go") || pattern.test(repo.readText(f) ?? ""),
+        );
       }
       for (const f of candidates) files.add(f);
     }

@@ -3,7 +3,8 @@
   "files": { "ignoreDirectories": ["node_modules", ".git", "target", "pkg"] },
   "analyzers": {
     "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" },
-    "rust": {}
+    "rust": {},
+    "go": {}
   },
   "domains": [
     { "id": "web.shell", "root": "web/src/shell", "description": "Composition root of the web app.", "mayImport": ["web.api", "web.ui"] },
@@ -13,10 +14,14 @@
     { "id": "rust.geometry", "root": "crates/geometry/src", "description": "The geometry crate's public surface.", "mayImport": ["rust.geometry.math", "rust.geometry.assets"], "language": "rust" },
     { "id": "rust.geometry.math", "root": "crates/geometry/src/math", "description": "Pure arithmetic; no I/O, no asset paths.", "language": "rust" },
     { "id": "rust.geometry.assets", "root": "crates/geometry/src/assets", "description": "The asset-path layout owner.", "language": "rust" },
-    { "id": "rust.cli", "root": "crates/cli", "description": "Command-line front end over the geometry crate.", "mayImport": ["rust.geometry", "rust.geometry.math", "rust.geometry.assets"], "language": "rust" }
+    { "id": "rust.cli", "root": "crates/cli", "description": "Command-line front end over the geometry crate.", "mayImport": ["rust.geometry", "rust.geometry.math", "rust.geometry.assets"], "language": "rust" },
+    { "id": "go.pricing", "root": "services/pricing/cmd", "description": "The pricing service's HTTP composition root.", "mayImport": ["go.quote", "go.store"], "language": "go" },
+    { "id": "go.quote", "root": "services/pricing/internal/quote", "description": "Pure pricing rules; no I/O.", "language": "go" },
+    { "id": "go.store", "root": "services/pricing/internal/store", "description": "The only owner of the price database.", "mayImport": ["go.quote"], "language": "go" }
   ],
   "declaredRelationships": [
-    { "from": "web.api", "to": "rust.geometry", "kind": "ffi", "reason": "nativeArea() loads the geometry crate compiled to WebAssembly; no static import can show it." }
+    { "from": "web.api", "to": "rust.geometry", "kind": "ffi", "reason": "nativeArea() loads the geometry crate compiled to WebAssembly; no static import can show it." },
+    { "from": "web.api", "to": "go.pricing", "kind": "service", "reason": "the UI asks the Go pricing service for prices over HTTP; no static import can show it." }
   ],
   "rules": [
     { "id": "manifest-integrity", "type": "manifest-integrity", "severity": "error" },
@@ -30,6 +35,15 @@
       "specifiers": ["bun:sqlite"],
       "owners": [{ "path": "web/src/storage/", "reason": "storage is the one database owner" }],
       "remediation": "Go through web/src/api, which calls storage."
+    },
+    {
+      "id": "go-database-ownership",
+      "type": "resource-ownership",
+      "severity": "error",
+      "from": ["services/**/*.go"],
+      "specifiers": ["database/sql"],
+      "owners": [{ "path": "services/pricing/internal/store/", "reason": "store is the service's one database owner" }],
+      "remediation": "Go through internal/store, which owns the price table."
     },
     {
       "id": "asset-path-ownership",
