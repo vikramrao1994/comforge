@@ -75,12 +75,17 @@ policy](../concepts/test-driven-development.md).
 | Command and flags | Does | Writes |
 |---|---|---|
 | `tdd status <ID>` | the policy, the cycles with their evidence, the current cycle and the next permitted action | nothing |
-| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests (an identity or a suffix; required in `enforce`); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as baseline | state |
+| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty --reason TEXT --grant FILE]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests (an identity or a suffix; required in `enforce`); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as excused baseline, with an owner grant in `enforce` | state |
 | `tdd red <ID>` | RED: the selected tests executed and failed by assertion (or missing code), nothing skipped or unrelated, production unchanged since `begin`; freezes the protected files | state |
 | `tdd green <ID>` | GREEN: the same tests, and every earlier cycle's, pass; nothing fails, is skipped or fails to load; protected files unchanged | state |
 | `tdd refactor <ID> [--no-op]` | reruns GREEN, or records a no-op when nothing changed since GREEN; completes the cycle | state |
-| `tdd reset <ID> --reason TEXT` | closes the open cycle as `reset` (evidence kept) and reopens the criterion; a verified cycle needs `workflow.tdd.exceptions: "operator"` | state |
-| `tdd exception <ID> --reason TEXT` | records an audited exception for the open cycle, or for the initiative when none is open; needs `workflow.tdd.exceptions: "operator"` in `enforce` | state |
+| `tdd reset <ID> --reason TEXT [--grant FILE]` | closes the open cycle as `reset` (evidence kept) and reopens the criterion with the same production baseline; a verified cycle needs an owner grant | state |
+| `tdd exception <ID> --reason TEXT [--grant FILE]` | excuses the open cycle, or the initiative when none is open, recording the production files it excuses; needs an owner grant in `enforce` | state |
+
+`--grant FILE` here is an owner-signed `command` grant scoping `tdd-exception` with the action and
+the digest of the exact request. Without it the command refuses with `authorization-required` and
+prints the request, its digest and a `grantTemplate` to sign. Operator mode cannot authorize these:
+nothing in it establishes authority independent of the agent running the command.
 
 `verify` adds `tdd` to its result for such an initiative. In `enforce`, any finding (an open cycle,
 a protected file changed, production changed after the last cycle) makes it `FAIL`.

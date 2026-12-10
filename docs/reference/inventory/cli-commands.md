@@ -20,7 +20,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `adopt` | `comforge adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]` | `--execute` `--expect-digest` `--expect-head` `--issue` `--no-provision` `--pr` | local checkout and state, only with --execute | yes |
 | `revise` | `comforge revise <PR> [--reviewed-head SHA] [--no-provision]` | `--no-provision` `--reviewed-head` | local state | — |
 | `status` | `comforge status [TICKET[.phase]]` | — | none | — |
-| `tdd` | `comforge tdd <status\|begin\|red\|green\|refactor\|reset\|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT]` | `--accept-dirty` `--allow-missing` `--criterion` `--expect` `--no-op` `--reason` | local state | — |
+| `tdd` | `comforge tdd <status\|begin\|red\|green\|refactor\|reset\|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT] [--grant FILE]` | `--accept-dirty` `--allow-missing` `--criterion` `--expect` `--grant` `--no-op` `--reason` | local state | — |
 | `verify` | `comforge verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep]` | `--commit` `--keep` `--with` | local state | — |
 | `publish` | `comforge publish <TICKET[.phase]> --title TEXT [--draft] [--grant FILE] [--execute]` | `--closes`* `--draft` `--execute` `--grant` `--title` | git push, GitHub pull request | yes |
 | `complete` | `comforge complete --result FILE [--grant FILE] [--execute] \| complete --template TYPE --outcome OUTCOME \| complete --status ISSUE` | `--execute` `--grant` `--outcome` `--result` `--status` `--template` | GitHub issue comment, PR body | yes |

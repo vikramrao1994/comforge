@@ -28,7 +28,9 @@ separate stored states, because what makes them safe is the evidence that opened
 `begin` records the production baseline: the production files that differ from the
 initiative's base. Production changes that no completed cycle covers are refused, so
 implementation written first cannot be relabelled as RED later. The only way past that check
-is `--accept-dirty`, which records the files on the cycle.
+is `--accept-dirty` with an owner grant for exactly those files (see
+[applicability and exceptions](#applicability-and-exceptions)). The files are then recorded as
+excused, never as test-first work.
 
 After the last cycle, the existing `verify` runs as before, and in enforce mode it also
 requires that the TDD evidence covers the commit:
@@ -109,7 +111,6 @@ revision, so a branch cannot weaken the policy it is judged by.
 | `supportPaths` | `[]` | fixtures and snapshots, protected like tests |
 | `exemptPaths` | `["**/*.md", "docs/**"]` | neither tests nor implementation: never gated |
 | `runner` | `null` | `{ kind, run, timeoutSeconds }`: the trusted test command (required unless `off`) |
-| `exceptions` | `refused` | who may reset a verified cycle or record an exception: nobody, or `operator` |
 
 Runner configuration files are always protected once RED is verified: `bunfig.toml`,
 `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`, `pytest.ini`,
@@ -197,17 +198,38 @@ Every case below is recorded; none is faked or silently skipped:
 
 - **Documentation:** files under `exemptPaths` are never gated.
 - **Existing behaviour:** a regression test for behaviour that already works passes before
-  implementation, so its RED is rejected. Record it with
-  `tdd exception --reason TEXT`, or leave it outside a cycle.
+  implementation, so its RED is rejected. Excuse the criterion with
+  `tdd exception --reason TEXT`, or leave the test outside a cycle.
 - **Untestable work:** an initiative-level exception (`tdd exception` with no open cycle)
   replaces the cycles.
 - **A changed requirement:** `tdd reset --reason TEXT` closes the open cycle as `reset`, keeps
-  its evidence, and opens a new cycle for the criterion.
+  its evidence, and opens a new cycle for the criterion. The new cycle keeps the old production
+  baseline, so implementation written meanwhile is still implementation before RED.
+- **Implementation that predates the cycle:** `tdd begin --accept-dirty --reason TEXT` records
+  the uncovered production files as the cycle's baseline.
 
-A cycle with no accepted evidence can always be reset, because nothing verified is lost.
-Resetting a verified cycle, or recording an exception, needs `workflow.tdd.exceptions:
-"operator"` in the trusted configuration. That is an owner decision, reported as operator
-policy, not as enforcement.
+A cycle with no accepted evidence can always be reset, because nothing verified is lost. In
+`enforce`, three operations need authority established outside the agent:
+
+- resetting a verified cycle;
+- an exception;
+- `--accept-dirty`.
+
+That authority is an owner-signed grant, verified against the trusted keys, scoped to the
+`tdd-exception` command and to a digest of the exact request: initiative, action, cycle,
+criterion, reason, and the production files with their digests. Each grant spends an attempt.
+Without `--grant FILE` the command refuses and prints the `grantTemplate` for the owner to sign
+(`comforge grant sign`).
+
+A configuration setting is not authority, and neither is operator mode: whoever runs the CLI may
+be the agent. So in a repository without `owner-grant` authorization these operations are
+refused. In `observe`, they are recorded with authority `observe`, which never counts as
+authorization.
+
+Every excusal keeps its reason, the files it excused, the request digest and its authority (the
+grant id and key). `tdd status` and `verify` list it under `excused`, apart from the verified
+cycles. An excused file is covered only as it was when excused: a later change to it needs a
+cycle.
 
 ## Minimal implementation
 
