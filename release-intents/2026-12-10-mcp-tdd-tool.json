@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Adds comforge_tdd (executor profile, execution toolset): an initiative's test-driven cycle through the @comforge/cli tdd service. Needs the @comforge/cli release that adds the tdd service.",
+  "breaking": null,
+  "covers": []
+}

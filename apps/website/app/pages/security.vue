@@ -1,10 +1,29 @@
 <script setup lang="ts">
-useSeoMeta({ title: "Security", description: "Comforge's security model: deterministic authorization, enforced hooks versus advisory instructions, and what Comforge never does." });
+useSeoMeta({ title: "Security", description: "Comforge's security model: deterministic authorization, enforced hooks versus advisory instructions, test-first evidence, and what Comforge never does." });
+const { released } = useSite();
+// The TDD policy ships in @comforge/cli 0.19.0; the label follows the recorded releases.
+const TDD_SINCE = [0, 19, 0];
+const tddPublished = computed(() => {
+  const v = released("cli")?.split(".").map(Number);
+  if (!v) return false;
+  for (let i = 0; i < 3; i++) if ((v[i] ?? 0) !== TDD_SINCE[i]) return (v[i] ?? 0) > (TDD_SINCE[i] ?? 0);
+  return true;
+});
+const tddFlow = {
+  caption: "One acceptance criterion, test-first",
+  steps: [
+    { label: "RED", detail: "Comforge runs the new tests: they fail by assertion, then freeze" },
+    { label: "GREEN", detail: "the same tests pass; production may change, tests may not" },
+    { label: "Refactor", detail: "rerun, or a recorded no-op; then verify covers the commit" },
+  ],
+  note: "Out-of-phase edits are denied by the hook before they run; anything else is caught by digest at the next step.",
+};
 const controls = [
   { kind: "Enforced", what: "Authorization of every GitHub write", how: "Operator mode or owner-signed Ed25519 grants, checked in code at the boundary that acts.", to: "/docs/security/authorization-and-trust" },
   { kind: "Enforced", what: "Capability allowlist", how: "Writes such as artifacts:write or issues:update need a capability committed to the base branch's configuration.", to: "/docs/api/configuration" },
   { kind: "Enforced", what: "Exact-head validation", how: "Publication needs a PASS validation of the exact committed head; a moved head is refused.", to: "/docs/guides/govern-writes" },
   { kind: "Enforced (supported clients)", what: "Tool-call hooks", how: "Claude Code, Codex and OpenCode hooks deny direct git push, GitHub writes and package publication before they run.", to: "/docs/concepts/tool-call-enforcement" },
+  { kind: "Enforced (opt-in)", what: "Test-first evidence", how: "With the TDD policy on, RED and GREEN are test runs Comforge executes and judges; verified tests are frozen, and verify refuses a commit the evidence does not cover.", to: "/docs/concepts/test-driven-development" },
   { kind: "Enforced", what: "Security policy checks", how: "comforge security check judges a change against the repository's policy; a blocking finding fails verification.", to: "/docs/guides/secure-agent-changes" },
   { kind: "Advisory", what: "Skills, AGENTS.md, CLAUDE.md", how: "Guide an agent toward the right workflow. They never authorize anything and can be ignored by a model.", to: "/docs/concepts/agent-security" },
 ];
@@ -40,6 +59,17 @@ const controls = [
       </div>
     </section>
 
+    <section class="mt-12" aria-labelledby="test-first">
+      <h2 id="test-first" class="text-2xl font-bold text-highlighted">Test-first, with evidence</h2>
+      <p class="mt-3 max-w-3xl text-muted">An opt-in policy for a repository or one task. A TDD skill asks an agent to watch its test fail; Comforge runs the test itself, keeps the result and the test identities, and lets the commit through only when that evidence covers it. Exceptions need an owner-signed grant.</p>
+      <p class="mt-2 text-sm text-muted">
+        <UBadge :color="tddPublished ? 'success' : 'neutral'" variant="subtle" class="mr-2 font-mono">{{ tddPublished ? `in cli ${released("cli")}` : "candidate: cli 0.19.0, not yet published" }}</UBadge>
+        Bun, Vitest, Pytest and Go runners; Claude Code, Codex and OpenCode hooks.
+      </p>
+      <div class="mt-6"><MechanismFlow :caption="tddFlow.caption" :steps="tddFlow.steps" :note="tddFlow.note" /></div>
+      <div class="mt-6 max-w-3xl"><CodeCopy compact :tabs="[{ label: 'CLI', code: 'npx comforge start ACME-7 --issue 42 --tdd enforce' }]" source="/docs/guides/run-test-first" /></div>
+    </section>
+
     <section class="mt-12" aria-labelledby="explore"><h2 id="explore" class="mb-6 text-2xl font-bold text-highlighted">Try the policy</h2><PolicyExplorer /></section>
 
     <section class="mt-12" aria-labelledby="more">
@@ -49,6 +79,7 @@ const controls = [
         <li><NuxtLink to="/docs/concepts/agent-security" class="text-primary underline underline-offset-2">Agent security</NuxtLink></li>
         <li><NuxtLink to="/docs/guides/govern-writes" class="text-primary underline underline-offset-2">Govern writes</NuxtLink></li>
         <li><NuxtLink to="/docs/troubleshooting/known-limitations" class="text-primary underline underline-offset-2">Known limitations</NuxtLink></li>
+        <li><NuxtLink to="/docs/guides/run-test-first" class="text-primary underline underline-offset-2">Run an initiative test-first</NuxtLink></li>
       </ul>
     </section>
   </div>

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Pins @comforge/core 0.4.0 (the tdd-exception grant scope) and @comforge/github 0.7.1, released in the same round.",
+  "breaking": null,
+  "covers": ["f03279de6ac2d9fc4250ea1687565e8cf1fa218d"]
+}

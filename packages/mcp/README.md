@@ -55,7 +55,7 @@ Tools are grouped into four profiles. A principal can hold several, discovers on
 |---|---|
 | `read-only` | `comforge_capabilities`, `comforge_context`, `comforge_status`, `comforge_evidence`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact` |
 | `reviewer` | Adds patches and full review bodies to reads, and `comforge_publish_review` |
-| `executor` | `comforge_start`, `comforge_revise`, `comforge_verify` |
+| `executor` | `comforge_start`, `comforge_revise`, `comforge_verify`, `comforge_tdd` |
 | `publisher` | `comforge_deliver`, `comforge_recover`, `comforge_cleanup`, `comforge_publish_specification`, `comforge_publish_comment` |
 
 Artifacts (0.10.0 and later): with the optional `@comforge/artifacts` package, `read-only` also gets `comforge_artifacts` and `comforge_artifact_content`, and `publisher` gets `comforge_artifacts_attach` (needs `artifacts:write` in the trusted configuration). `comforge_artifact_content` returns verified bytes as image content by default; `delivery: "resource"` returns them as an embedded resource and `delivery: "link"` as the host's download link, for clients that drop image content (a ChatGPT connector did, in December 2026). Every result also names `web`, the file's durable GitHub browser link, so a client can hand the user the original file.

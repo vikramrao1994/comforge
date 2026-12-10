@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Opt-in TDD policy: trusted workflow.tdd (off by default) and start --tdd; comforge tdd runs each criterion's cycle, judging RED and GREEN from the pinned runner's structured results (Bun, Vitest, Pytest, Go); verify refuses uncovered commits; phase-aware hook codes; tdd service.",
+  "breaking": null,
+  "covers": []
+}

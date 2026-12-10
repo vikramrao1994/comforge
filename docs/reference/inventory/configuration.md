@@ -2,7 +2,7 @@
 
 <a id="configuration-sections-and-keys-comforge-configv1-comforgecli-0182"></a>
 
-# Configuration sections and keys (`comforge-config/v1`, `@comforge/cli` 0.18.4)
+# Configuration sections and keys (`comforge-config/v1`, `@comforge/cli` 0.19.0)
 
 `comforge schema config` prints the full JSON Schema.
 
@@ -23,6 +23,7 @@
 | `verification` | — | `optional`, `security`, `snapshot`, `summary`, `unavailableExitStatuses` |
 | `publication` | — | `bodyCommand`, `checks`, `draftFirst`, `linkMarkerNamespace`, `marker`, `reportPullRequestReason` |
 | `cleanup` | — | `after`, `deleteLocalBranch`, `deleteRemoteBranch`, `fastForwardPrimary` |
+| `workflow` | — | `tdd` |
 | `review` | — | `markerNamespace`, `publishToolName`, `publisherName`, `reviewScheme`, `trustedAuthors` |
 | `discussion` | — | `markerNamespace`, `publishToolName`, `publisherName`, `scheme` |
 | `artifacts` | — | `readable` |

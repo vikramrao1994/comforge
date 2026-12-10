@@ -163,6 +163,13 @@ With `--fail-closed`, a plugin whose adapter cannot load blocks every call it wo
 checked. The hook is registered before the adapter loads, because OpenCode skips a plugin that
 fails to load. Without it, OpenCode prints a warning and runs calls unchecked.
 
+**Test-first initiatives (cli 0.19.0 candidate).** When an initiative runs the
+[TDD policy](../concepts/test-driven-development.md), this same hook enforces its phases. Before
+the cycle's failing tests are verified, it denies production edits. After that, it denies edits
+to the verified tests. Nothing else needs installing. In a real OpenCode 2.4.5 session it
+denied `write` and a shell redirect before RED, and an `edit` after it
+([evidence](../reports/tdd-001.md#real-hosts)).
+
 <a id="native-rules-or-comforge"></a>
 
 ## 6. Keep OpenCode's native rules as well

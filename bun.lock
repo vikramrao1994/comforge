@@ -41,14 +41,14 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.18.4",
+      "version": "0.19.0",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
       },
       "dependencies": {
-        "@comforge/core": "0.3.0",
-        "@comforge/github": "0.7.0",
+        "@comforge/core": "0.4.0",
+        "@comforge/github": "0.7.1",
         "@comforge/ledger": "0.1.1",
         "zod": "^4.6.6",
       },
@@ -65,16 +65,16 @@
     },
     "packages/core": {
       "name": "@comforge/core",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
     },
     "packages/github": {
       "name": "@comforge/github",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
-        "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0",
+        "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0",
         "zod": "^4.6.6",
       },
     },
@@ -91,14 +91,14 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.12.4",
+      "version": "0.13.0",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.18.4",
-        "@comforge/core": "0.3.0",
-        "@comforge/github": "0.7.0",
+        "@comforge/cli": "0.19.0",
+        "@comforge/core": "0.4.0",
+        "@comforge/github": "0.7.1",
         "@comforge/ledger": "0.1.1",
         "@modelcontextprotocol/sdk": "1.32.2",
         "zod": "^4.6.6",

@@ -77,6 +77,7 @@ tool. The vocabulary is `COMMANDS`, scope version `COMMAND_SCOPE_VERSION` (1):
 | `cleanup` | a `command` grant scoping exactly `{ command: "cleanup", pullRequest, mergedHead }` | ticket, issue, specification, base, the merged PR and the head that merged, the ticket's branch |
 | `publish-specification` | a `command` grant scoping `{ command: "publish-specification", target: { kind: "new" } \| { kind: "issue", number } }` | the ticket and digest of the specification being published, and its destination |
 | `publish-review` | a `command` grant scoping `{ command: "publish-review", pullRequest, reviewedHead, reviewDigest? }` | the reviewed ticket's specification, the open PR, its exact current head, the review's digest when named |
+| `tdd-exception` | a `command` grant scoping `{ command: "tdd-exception", action, request }` (unreleased candidate) | the ticket's specification and base, the action and the digest of the exact TDD request |
 
 - **Never by omission.** A grant without a scope never authorizes `cleanup`,
   `publish-specification` or `publish-review` (`SCOPED_ONLY_COMMANDS`). A `command` grant scopes

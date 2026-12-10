@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "TDD excusals (verified-cycle reset, exception, accept-dirty) need an owner-signed tdd-exception grant for the exact request, with provenance recorded and listed apart from verified cycles; resets keep the baseline. Needs @comforge/core with tdd-exception.",
+  "breaking": null,
+  "covers": []
+}

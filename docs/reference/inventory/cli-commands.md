@@ -2,7 +2,7 @@
 
 <a id="cli-commands-comforgecli-0182"></a>
 
-# CLI commands (`@comforge/cli` 0.18.4)
+# CLI commands (`@comforge/cli` 0.19.0)
 
 Global flags: `--agent`, `--compact`, `--cwd`, `--help`, `--json`, `--summary`, `--version`.
 
@@ -16,10 +16,11 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `capabilities` | `comforge capabilities` | — | none | — |
 | `context` | `comforge context [--task TEXT] \| context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] \| context check` | `--expand` `--initiative` `--known` `--task` | none | — |
 | `schema` | `comforge schema <config\|capabilities>` | — | none | — |
-| `start` | `comforge start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision]` | `--expect-digest` `--issue` `--no-provision` `--reopen`* | local checkout and state | — |
+| `start` | `comforge start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision] [--tdd observe\|enforce]` | `--expect-digest` `--issue` `--no-provision` `--reopen`* `--tdd` | local checkout and state | — |
 | `adopt` | `comforge adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]` | `--execute` `--expect-digest` `--expect-head` `--issue` `--no-provision` `--pr` | local checkout and state, only with --execute | yes |
 | `revise` | `comforge revise <PR> [--reviewed-head SHA] [--no-provision]` | `--no-provision` `--reviewed-head` | local state | — |
 | `status` | `comforge status [TICKET[.phase]]` | — | none | — |
+| `tdd` | `comforge tdd <status\|begin\|red\|green\|refactor\|reset\|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT] [--grant FILE]` | `--accept-dirty` `--allow-missing` `--criterion` `--expect` `--grant` `--no-op` `--reason` | local state | — |
 | `verify` | `comforge verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep]` | `--commit` `--keep` `--with` | local state | — |
 | `publish` | `comforge publish <TICKET[.phase]> --title TEXT [--draft] [--grant FILE] [--execute]` | `--closes`* `--draft` `--execute` `--grant` `--title` | git push, GitHub pull request | yes |
 | `complete` | `comforge complete --result FILE [--grant FILE] [--execute] \| complete --template TYPE --outcome OUTCOME \| complete --status ISSUE` | `--execute` `--grant` `--outcome` `--result` `--status` `--template` | GitHub issue comment, PR body | yes |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- comforge_tdd accepts an owner-signed grant envelope for a verified-cycle reset, an exception or acceptDirty, passed to the @comforge/cli tdd service, which verifies it as a tdd-exception command grant.
+- Adds comforge_tdd (executor profile, execution toolset): an initiative's test-driven cycle through the @comforge/cli tdd service. Needs the @comforge/cli release that adds the tdd service.
+- Pins @comforge/cli 0.19.0 (the tdd service), @comforge/core 0.4.0 and @comforge/github 0.7.1, released in the same round.
+
 ## 0.12.4
 
 - Pins @comforge/cli 0.18.4 (architecture help for Go and fail-closed required coverage; optional @comforge/validation 0.6.0), released in the same round.

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "patch",
+  "summary": "Accepts @comforge/core ^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0, so a consumer of core 0.4.0 (the tdd-exception grant scope) shares one core copy with github. No API change.",
+  "breaking": null,
+  "covers": []
+}

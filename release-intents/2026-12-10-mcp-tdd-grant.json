@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_tdd accepts an owner-signed grant envelope for a verified-cycle reset, an exception or acceptDirty, passed to the @comforge/cli tdd service, which verifies it as a tdd-exception command grant.",
+  "breaking": null,
+  "covers": ["092e9e1cac1d567dab4a2619593de53d24d92bde"]
+}

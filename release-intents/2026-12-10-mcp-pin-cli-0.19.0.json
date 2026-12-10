@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.19.0 (the tdd service), @comforge/core 0.4.0 and @comforge/github 0.7.1, released in the same round.",
+  "breaking": null,
+  "covers": ["f3408febe9cf7cfc75a67200d23283af93201248"]
+}

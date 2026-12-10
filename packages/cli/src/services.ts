@@ -21,6 +21,7 @@ import {
 } from "./commands/lifecycle.ts";
 import { migrate } from "./commands/migrate.ts";
 import { report } from "./commands/report.ts";
+import { tdd } from "./commands/tdd.ts";
 import { type ContextOptions, openContext } from "./context.ts";
 import { CliError, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
 import type { Repository } from "./repository.ts";
@@ -151,6 +152,11 @@ export interface LifecycleServices {
    * checkout only; never a publication and never an approval.
    */
   report(options: Parameters<typeof report>[1]): Promise<ServiceResult<EvidenceResult>>;
+  /**
+   * The test-driven cycle of an initiative started with a TDD policy: status, begin, red, green,
+   * refactor, reset, exception. RED and GREEN execute the pinned runner; local state only.
+   */
+  tdd(options: Parameters<typeof tdd>[1]): Promise<ServiceResult<EvidenceResult>>;
 }
 
 export type { DeliveryAttempt };
@@ -208,5 +214,6 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     advisoryReviews: call(advisoryReviews),
     artifact: call(artifact),
     report: call(report),
+    tdd: call(tdd),
   };
 }

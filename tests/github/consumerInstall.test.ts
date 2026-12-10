@@ -59,7 +59,7 @@ describe("@comforge/github installed from its distribution tarball", () => {
       expect(pattern.test(text.replace(/process\.env\.GITHUB_TOKEN/g, ""))).toBe(false);
     const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
     expect(manifest.exports["."]).toEqual({ types: "./dist/index.d.ts", default: "./dist/index.js" });
-    expect(manifest.dependencies).toEqual({ "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0", zod: "^4.6.6" });
+    expect(manifest.dependencies).toEqual({ "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0", zod: "^4.6.6" });
   });
 
   test("the example type-checks against the shipped declarations", () => {

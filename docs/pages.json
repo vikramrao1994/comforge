@@ -103,6 +103,16 @@
       "keywords": ["security check", "runSecurity", "permissions", "weakening", "policy", "credential", "secret"]
     },
     {
+      "source": "docs/guides/run-test-first.md",
+      "label": "Run an initiative test-first",
+      "group": "guides",
+      "type": "how-to",
+      "task": "test-driven-development",
+      "audience": ["maintainer"],
+      "interfaces": ["cli", "mcp"],
+      "keywords": ["tdd", "test-driven", "red green refactor", "tdd red", "tdd green", "workflow.tdd"]
+    },
+    {
       "source": "docs/guides/govern-writes.md",
       "label": "Governed changes",
       "group": "guides",
@@ -200,6 +210,7 @@
     { "source": "docs/concepts/repository-policy.md", "group": "concepts", "type": "explanation" },
     { "source": "docs/concepts/agent-security.md", "group": "concepts", "type": "explanation", "label": "Agent security", "keywords": ["threat model"] },
     { "source": "docs/concepts/tool-call-enforcement.md", "group": "concepts", "type": "explanation", "keywords": ["hooks", "deny git push"] },
+    { "source": "docs/concepts/test-driven-development.md", "group": "concepts", "type": "explanation", "keywords": ["tdd", "test-first", "red green", "evidence", "protected tests"] },
     { "source": "docs/concepts/artifact-exchange.md", "group": "concepts", "type": "explanation" },
     { "source": "docs/concepts/protocols-and-authority.md", "group": "concepts", "type": "explanation", "keywords": ["grants", "receipts", "specification digest"] },
     { "source": "docs/concepts/persistence-and-reconciliation.md", "group": "concepts", "type": "explanation", "keywords": ["ledger", "recover", "exactly once"] },
@@ -310,6 +321,7 @@
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/visual-language-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]
 }

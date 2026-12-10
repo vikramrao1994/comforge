@@ -10,6 +10,7 @@ you control. It has no model and writes no code.
 | an agent that knows why the code looks the way it does | search over committed decisions and reports, with the section to cite | [find past decisions](../guides/find-decisions.md) |
 | rules an agent can't quietly break | architecture and hygiene policy as data, checked in hooks and CI | [enforce architecture](../guides/enforce-architecture.md) |
 | to stop an agent pushing or opening pull requests around your workflow | an opt-in Claude Code hook that denies those calls before they run, observe mode first; it never grants anything | [tool-call enforcement](../concepts/tool-call-enforcement.md) |
+| an agent that proves its tests failed before it wrote the code | an opt-in test-first policy: Comforge runs your tests itself, freezes them once they fail for the right reason, and refuses delivery the evidence does not cover (cli 0.19.0 candidate) | [run an initiative test-first](../guides/run-test-first.md) |
 | to catch an agent weakening its own guardrails | a security check of permissions, MCP servers, CI and secrets, judged by the base branch's policy | [secure agent changes](../guides/secure-agent-changes.md) |
 | agents that hand each other real files | specifications, mockups and screenshots on issues and pull requests, verified on read | [exchange files](../guides/exchange-artifacts.md) |
 | to keep the issues and pull requests you have | adoption of both, in place | [existing repository](existing-repository.md) |

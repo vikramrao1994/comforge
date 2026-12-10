@@ -188,6 +188,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
         "revise",
         "start",
         "status",
+        "tdd",
         "verify",
       ],
       migrate: "function",

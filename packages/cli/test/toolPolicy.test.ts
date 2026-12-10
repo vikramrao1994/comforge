@@ -375,6 +375,12 @@ describe("the hook executable stays small", () => {
       "hooks/policy.ts",
       "hooks/runtime.ts",
       "hooks/shell.ts",
+      // The phase-aware TDD rule: its pure policy and the deterministic JSON it digests with.
+      "hooks/tdd.ts",
+      "hooks/paths.ts",
+      "tdd/policy.ts",
+      "tdd/reports.ts",
+      "json.ts",
     ]);
     for (const f of allowed) {
       const text = readFileSync(path.join(src, f), "utf8");

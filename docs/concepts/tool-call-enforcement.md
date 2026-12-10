@@ -33,10 +33,14 @@ Every call gets one of two answers:
 | redirect | `git-push`, `github-pr-write`, `github-comment`, `github-issue-create`, `github-api-write` | the Comforge command (`publish`, `deliver`, `complete`, `spec publish`, `review publish`), plan first |
 | prohibited | `git-force-push`, `remote-ref-delete`, `github-merge`, `github-review`, `github-close`, `github-release`, `github-admin`, `github-write`, `package-publish`, `credential-exposure`, `hook-config-write` | an owner action; ask the owner (no Comforge command is invented for it) |
 | opaque | `opaque-governed` | the command hides a Git or GitHub operation from the check; run it plainly or use Comforge |
+| test-driven ([TDD policy](test-driven-development.md#where-it-is-enforced)) | `tdd-implementation-before-red`, `tdd-protected-test-write`, `tdd-phase-transition-denied` (redirect); `tdd-policy-write` (prohibited); `tdd-state-unavailable` (opaque) | the cycle's next step (`comforge tdd red`, `tdd reset`); applies only in a checkout whose initiative runs a TDD policy |
 
 Codes are stable: a code is never renamed or reused. The policy is versioned as
 `comforge-tool-policy/v1` and ships inside `@comforge/cli`. It is not configurable, so nothing in
-the repository or the event can loosen it.
+the repository or the event can loosen it. The one input beyond the hook's arguments is an
+initiative's pinned TDD policy (cli 0.19.0+): the hook reads it from Comforge's state in the
+primary checkout's Git directory, never from the working tree. It can only add denials, and
+writes to that state, to the checkout's `.git` and to the configuration are themselves denied.
 
 Local work is not touched. Status, diff, log, commits, tests, builds, `git push --dry-run`,
 `npm publish --dry-run`, reads of the settings file and every `comforge` lifecycle command pass

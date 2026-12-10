@@ -149,7 +149,12 @@ describe("legacy grants (no scope)", () => {
   });
 
   test("it never authorizes a destructive or newly introduced command by omission", () => {
-    for (const command of ["cleanup", "publish-specification", "publish-review"] as const)
+    for (const command of [
+      "cleanup",
+      "publish-specification",
+      "publish-review",
+      "tdd-exception",
+    ] as const)
       refused(
         () => protocol.authorizeCommand(legacy, TRUSTED, publishContext({ command }), NOW),
         /needs a command grant that scopes it/,
@@ -529,3 +534,81 @@ const GOLDEN = {
     "m9dx_FmLUUBuy8Z8W6aPmkJo2_UqegNHc7HpPUOCa49wSgYh_ccs0PKLzIEyUW9CYpMXqG3yFQd4s7aPt0joAA",
   envelopeDigest: "0b5964037b93860d7f2954074c063a67bc113a6f07b7447134f8ef87ec748437",
 };
+
+describe("tdd-exception: an owner's approval of one exact TDD request", () => {
+  const REQUEST = "e".repeat(64);
+  const g = signed(
+    commandGrant({ command: "tdd-exception", action: "accept-dirty", request: REQUEST }),
+  );
+  const ctx = (over: Partial<CommandContext> = {}): CommandContext =>
+    publishContext({
+      command: "tdd-exception",
+      tddException: { action: "accept-dirty", request: REQUEST },
+      ...over,
+    });
+
+  test("authorizes exactly the named action and request", () => {
+    expect(protocol.authorizeCommand(g, TRUSTED, ctx(), NOW).scope).toEqual({
+      command: "tdd-exception",
+      action: "accept-dirty",
+      request: REQUEST,
+    });
+  });
+
+  test("refuses another request, another action, no request, an edited specification or another signer", () => {
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          g,
+          TRUSTED,
+          ctx({ tddException: { action: "accept-dirty", request: "0".repeat(64) } }),
+          NOW,
+        ),
+      /not the one the grant names/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          g,
+          TRUSTED,
+          ctx({ tddException: { action: "reset", request: REQUEST } }),
+          NOW,
+        ),
+      /another TDD action/,
+    );
+    refused(
+      () => protocol.authorizeCommand(g, TRUSTED, ctx({ tddException: undefined }), NOW),
+      /No TDD exception request/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          g,
+          TRUSTED,
+          ctx({ specification: { ...verifiedSpec, digestMatches: false } }),
+          NOW,
+        ),
+      /no longer an unmodified published specification/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          signed(
+            commandGrant({ command: "tdd-exception", action: "accept-dirty", request: REQUEST }),
+            intruder,
+          ),
+          TRUSTED,
+          ctx(),
+          NOW,
+        ),
+      /./,
+    );
+  });
+
+  test("a publication grant never authorizes it", () => {
+    refused(
+      () => protocol.authorizeCommand(signed(publication()), TRUSTED, ctx(), NOW),
+      /needs a command grant that scopes it/,
+    );
+  });
+});

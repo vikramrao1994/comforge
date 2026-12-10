@@ -52,6 +52,7 @@ const chapters: {
       { term: "Never merges, approves, deploys or publishes", detail: "No grant mode can name those actions." },
       { term: "Verify before publish", detail: "Publishing needs a passing validation of its exact head: the repository's configured checks, such as its architecture, hygiene and security policies." },
       { term: "Hooks enforce; skills advise", detail: "Skills and instructions point an agent at the right workflow; only code decides what it may do." },
+      { term: "Test-first, opt-in", detail: "Comforge runs the failing tests itself before code changes, then freezes them." },
     ],
     link: "Authorization and trust",
     to: "/docs/security/authorization-and-trust",
