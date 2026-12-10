@@ -13,7 +13,7 @@ npx comforge agent install --client claude-code --mcp --toolset knowledge --offl
 
 ## Before you begin
 
-- **Packages:** `@comforge/mcp` 0.12.4 (published) with `@comforge/cli` 0.18.4, and
+- **Packages:** `@comforge/mcp` 0.13.0 (published) with `@comforge/cli` 0.19.0, and
   `@comforge/knowledge` 0.1.2 for the knowledge tools. The output on this page comes from those
   versions, on Node.js 26.3.
 - **Tools:** the server exposes 19 lifecycle and evidence tools in four profiles, plus 3

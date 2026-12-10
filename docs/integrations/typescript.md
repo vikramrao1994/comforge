@@ -26,7 +26,7 @@ npm install --save-exact @comforge/knowledge
   | attach files to issues and read them back verified | `@comforge/artifacts` 0.2.1 | [artifact-exchange](../../examples/typescript/artifact-exchange/) | [artifacts](../guides/exchange-artifacts.md) |
   | record a side effect so a crash never repeats it | `@comforge/ledger` 0.1.1 | [durable-ledger](../../examples/typescript/durable-ledger/) | [recipe 8](../recipes/08-file-and-sqlite-persistence.md) |
   | decide lifecycle actions, verify owner-signed grants | `@comforge/core` 0.3.0 | [lifecycle-governance](../../examples/typescript/lifecycle-governance/) | [recipe 5](../recipes/05-owner-grants.md) |
-  | serve the MCP tools from your own HTTP server | `@comforge/mcp` 0.12.4 | [mcp-host](../../examples/typescript/mcp-host/) | [recipe 17](../recipes/17-remote-http-mcp.md) |
+  | serve the MCP tools from your own HTTP server | `@comforge/mcp` 0.13.0 | [mcp-host](../../examples/typescript/mcp-host/) | [recipe 17](../recipes/17-remote-http-mcp.md) |
 
 - **Side effects of this page:** an index under `.comforge/knowledge/` in the repository you
   search (Git ignores it). No network call after install, no credential.
@@ -186,4 +186,4 @@ Every error code: [errors](../reference/errors.md).
   [the API inventory](../reference/inventory/api.md).
 - When a CLI or MCP server fits better than code: [choosing an interface](../reference/tool-selection.md).
 - Test-first initiatives: `services.tdd({ action, id, … })` runs the same cycle as `comforge tdd`
-  (cli 0.19.0 candidate; [guide](../guides/run-test-first.md)).
+  (cli 0.19.0+; [guide](../guides/run-test-first.md)).

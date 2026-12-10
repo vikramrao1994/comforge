@@ -193,7 +193,7 @@ they miss `git -C . push`, `bash -c 'git push'` and `gh api -X POST`; the hook r
 is not a sandbox: [tool-call enforcement](../concepts/tool-call-enforcement.md) covers the
 threat model, the coverage, the residual bypasses, the verified host behaviour and the cost.
 
-**Test-first initiatives (cli 0.19.0 candidate).** When an initiative runs the
+**Test-first initiatives (cli 0.19.0+).** When an initiative runs the
 [TDD policy](../concepts/test-driven-development.md), this same hook enforces its phases. Before
 the cycle's failing tests are verified, it denies production edits. After that, it denies edits
 to the verified tests. Nothing else needs installing. In a real Claude Code 2.1.276

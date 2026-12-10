@@ -8,7 +8,7 @@ A repository that installs Comforge from npm proves what it installed: each pack
 recorded version and files, resolved by the lockfile with the recorded integrity, and published
 with provenance (or covered by a named exception for that exact version). A new version is read
 back against its public Git release **by the CLI you already verified** before it is installed,
-so a release never verifies itself. `@comforge/cli` 0.18.4 (published).
+so a release never verifies itself. `@comforge/cli` 0.19.0 (published).
 
 **Prerequisites**
 - A project that installs `@comforge/cli` (and, if you use them, `@comforge/mcp`,
@@ -17,8 +17,8 @@ so a release never verifies itself. `@comforge/cli` 0.18.4 (published).
   `github.com` anonymously (no credential); they are shown in section 4 with captured output.
 
 **How this page is tested.** CI runs sections 1–3 offline in a throwaway directory. The project
-there is the install this repository pins in `harness/` (`@comforge/cli` 0.18.4,
-`@comforge/mcp` 0.12.4, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.6.0,
+there is the install this repository pins in `harness/` (`@comforge/cli` 0.19.0,
+`@comforge/mcp` 0.13.0, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.6.0,
 `@comforge/artifacts` 0.2.1 and their dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
 `comforge consumer readback --write` for each of the eight packages (last on 2026-12-10). Section 4 is not
