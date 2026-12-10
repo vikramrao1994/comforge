@@ -54,6 +54,7 @@ import { MAX_SECRET_MATCHES, printable, safeValue } from "./redact.ts";
 import { agentPermissions } from "./rules/agentPermissions.ts";
 import { mcpServers } from "./rules/mcpServers.ts";
 import { instructionSignals, jsonChange, packageManifest, secrets } from "./rules/misc.ts";
+import { policyChange } from "./rules/policyChange.ts";
 import { type RawFinding, type RuleEnv, type RuleType, Unparseable } from "./rules/types.ts";
 import { workflows } from "./rules/workflows.ts";
 import { type ParsedSarif, parseSarif, SarifError } from "./sarif.ts";
@@ -118,6 +119,7 @@ const IMPLS: Record<SecurityRule["type"], RuleType<never> | undefined> = {
   workflows: workflows as RuleType<never>,
   "package-manifest": packageManifest as RuleType<never>,
   "json-change": jsonChange as RuleType<never>,
+  "policy-change": policyChange as RuleType<never>,
   "instruction-signals": instructionSignals as RuleType<never>,
   secrets: secrets as RuleType<never>,
 };
@@ -128,6 +130,7 @@ const STRUCTURED = new Set([
   "workflows",
   "package-manifest",
   "json-change",
+  "policy-change",
 ]);
 
 type Pending = Omit<SecurityFinding, "blocking">;
