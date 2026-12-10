@@ -42,7 +42,7 @@ work happens in the initiative's checkout.
 
 | Command and flags | Does | Writes |
 |---|---|---|
-| `start <ID> [--issue N] [--expect-digest HEX] [--no-provision] [--reopen]` | verifies the specification on issue `N` (and its digest, with `--expect-digest`); clones an isolated checkout from the fetched base and runs `checkout.provision` unless `--no-provision`. `--reopen` starts the next attempt of a cleaned-up initiative | local checkout, state |
+| `start <ID> [--issue N] [--expect-digest HEX] [--no-provision] [--reopen] [--tdd MODE]` | verifies the specification on issue `N` (and its digest, with `--expect-digest`); clones an isolated checkout from the fetched base and runs `checkout.provision` unless `--no-provision`. `--reopen` starts the next attempt of a cleaned-up initiative. `--tdd observe\|enforce` raises this task's [TDD mode](#test-driven-cycles) (never below `workflow.tdd.mode`) and pins the policy | local checkout, state |
 | `adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]` | brings an existing same-repository pull request under the lifecycle in place: a new initiative on the pull request's own branch, bound to its exact head (`--expect-head`), the trusted base and the verified specification on issue `N`. The commits up to that head stay labelled ungoverned (trailers are required only after it); delivery updates that pull request; `revise` and `cleanup` find it by number; `cleanup` never deletes its branch. Refuses forks, closed or retargeted pull requests, a moved head, an edited specification and an existing initiative; repeating the same adoption replays. A dry run until `--execute` | local checkout and state, with `--execute`; no GitHub write |
 | `revise <PR> [--reviewed-head SHA] [--no-provision]` | resumes the initiative of an open pull request: re-creates a missing checkout, fast-forwards, reports divergence. `--reviewed-head` refuses if the pull request moved past the head a review was about | state |
 | `status [ID]` | local state of one or every initiative | nothing |
@@ -59,6 +59,31 @@ work happens in the initiative's checkout.
 `--grant FILE` is an owner-signed grant, required in `owner-grant` mode for every write (see
 [authorization](../security/authorization-and-trust.md) and
 [recipe 5](../recipes/05-owner-grants.md)).
+
+## Test-driven cycles
+
+For an initiative started with a TDD policy (`workflow.tdd`, or `start --tdd`). `red`, `green` and
+`refactor` run the pinned `workflow.tdd.runner` in the checkout and record a
+`comforge-tdd-evidence/v1` entry, accepted or not. A refusal is `policy-denied` (exit 1), with a
+stable `detail.reason`: `tdd-implementation-before-red`, `tdd-protected-test-write`,
+`tdd-invalid-red-evidence`, `tdd-invalid-green-evidence`, `tdd-policy-write`,
+`tdd-phase-transition-denied`, `tdd-verification-incomplete`, `tdd-state-unavailable`,
+`tdd-exception-unauthorized` or `tdd-reduced-guarantees`. In `observe` the transition happens anyway
+and the result lists `violations`. Model and rules: [test-driven development
+policy](../concepts/test-driven-development.md).
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `tdd status <ID>` | the policy, the cycles with their evidence, the current cycle and the next permitted action | nothing |
+| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests (an identity or a suffix; required in `enforce`); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as baseline | state |
+| `tdd red <ID>` | RED: the selected tests executed and failed by assertion (or missing code), nothing skipped or unrelated, production unchanged since `begin`; freezes the protected files | state |
+| `tdd green <ID>` | GREEN: the same tests, and every earlier cycle's, pass; nothing fails, is skipped or fails to load; protected files unchanged | state |
+| `tdd refactor <ID> [--no-op]` | reruns GREEN, or records a no-op when nothing changed since GREEN; completes the cycle | state |
+| `tdd reset <ID> --reason TEXT` | closes the open cycle as `reset` (evidence kept) and reopens the criterion; a verified cycle needs `workflow.tdd.exceptions: "operator"` | state |
+| `tdd exception <ID> --reason TEXT` | records an audited exception for the open cycle, or for the initiative when none is open; needs `workflow.tdd.exceptions: "operator"` in `enforce` | state |
+
+`verify` adds `tdd` to its result for such an initiative. In `enforce`, any finding (an open cycle,
+a protected file changed, production changed after the last cycle) makes it `FAIL`.
 
 ## Owner grants
 
@@ -289,14 +314,14 @@ tokens. These are per-call tokenizer counts; no end-to-end saving is claimed.
 
 Configuration is repository text and grants nothing. The sections `repository`, `tickets`,
 `validation`, `specification`, `completion`, `security`, `state`, `lifecycle`, `verification`,
-`publication`, `cleanup`, `review` and `artifacts` are read from the base revision the initiative
+`publication`, `cleanup`, `review`, `artifacts` and `workflow` are read from the base revision the initiative
 started from (what the owner already merged), never from the working tree. If a candidate changes
 any of them, `publish` refuses with `untrusted-config-change`; the owner merges such a change by
 other means. Instructions, skills and `context` output are guidance: no command reads them to
 decide a permission.
 
 The sections beyond the original set (`state`, `lifecycle`, `verification`, `publication`,
-`cleanup`, `review`, `artifacts`) change nothing until you set them. While a section equals its
+`cleanup`, `review`, `artifacts`, `workflow`) change nothing until you set them. While a section equals its
 default it is left out of the trusted digest, so initiatives started under an earlier release keep
 working. A future incompatible configuration version is refused until you migrate it;
 `comforge doctor` tells you. Local state records are versioned the same way.

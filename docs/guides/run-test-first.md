@@ -1,0 +1,191 @@
+# Run an initiative test-first
+
+Turn on the TDD policy and take one acceptance criterion through tests first: verified RED, the
+implementation, verified GREEN, then `verify`. Comforge runs the tests itself at every step. Use
+this when a repository, or one task, should prove its tests failed before code was written.
+
+```sh
+npx comforge start ACME-7 --issue 42 --tdd enforce
+npx comforge tdd begin ACME-7 --criterion AC-1 --expect "sum > adds" --allow-missing
+npx comforge tdd red ACME-7       # after writing the failing test
+npx comforge tdd green ACME-7     # after writing the implementation
+npx comforge tdd refactor ACME-7 --no-op
+npx comforge verify ACME-7
+```
+
+## Before you begin
+
+- `@comforge/cli` 0.19.0 or later (an unreleased candidate), which adds `comforge tdd` and `workflow.tdd`. On Node.js
+  22.18+ or Bun 1.4+.
+- A repository already configured for Comforge, with its base branch pushed, and a published
+  specification issue for the ticket
+  ([first governed initiative](../recipes/01-first-governed-initiative.md)).
+- A test runner Comforge can read: Bun, Vitest, Pytest or Go
+  ([supported runners](../concepts/test-driven-development.md#supported-runners)).
+- The commands below run your tests in the checkout, as you. Nothing is sent to GitHub until
+  `deliver`.
+
+This page uses the CLI. The `comforge_tdd` MCP tool runs the same commands and needs the
+`executor` profile.
+
+## 1. Configure the policy
+
+Add a `workflow.tdd` section to `comforge.config.json` and merge it to the base branch. Without
+a mode it stays `off`, so it changes nothing until a task opts in.
+
+```json [comforge.config.json]
+{
+  "workflow": {
+    "tdd": {
+      "testPaths": ["test/**"],
+      "runner": {
+        "kind": "bun",
+        "run": ["bun", "test", "--reporter=junit", "--reporter-outfile={report}"]
+      }
+    }
+  }
+}
+```
+
+Set `"mode": "enforce"` instead to make every initiative test-first. `{report}` is where the
+runner writes the result Comforge reads. For Vitest use
+`["vitest", "run", "--reporter=json", "--outputFile={report}"]`, for Pytest
+`["pytest", "--junitxml={report}"]`, and for Go `["go", "test", "-json", "./..."]`.
+
+## 2. Start the initiative with TDD
+
+`--tdd enforce` raises this task's mode. It cannot lower a mode the repository already sets.
+
+```sh
+npx comforge start ACME-7 --issue 42 --tdd enforce
+```
+
+The result includes `tdd`, with the pinned `policyDigest` and the next step. Work in the
+checkout that `start` prints.
+
+## 3. Begin a cycle and write the failing test
+
+Name the criterion and the test that proves it. `--allow-missing` accepts a RED in which the
+test cannot load yet, because the code it imports does not exist. The test must be named
+with `--expect`.
+
+```sh
+npx comforge tdd begin ACME-7 --criterion AC-1 --expect "sum > adds" --allow-missing
+```
+
+```text [output]
+comforge tdd
+  initiative: ACME-7
+  cycle: 1
+  criterion: AC-1
+  phase: test-authoring
+  baseline: {"head":"60f755deac962e0d6b67ab24133cf0a73dd50447","production":0,"accepted":[]}
+  next: write failing tests, then comforge tdd red ACME-7
+```
+
+Write `test/sum.test.ts`, which imports `../src/sum.ts`. Do not create `src/sum.ts` yet: with
+the hook installed in enforce mode, that edit is denied with `tdd-implementation-before-red`.
+
+## 4. Verify RED
+
+```sh
+npx comforge tdd red ACME-7
+```
+
+```text [output]
+comforge tdd
+  initiative: ACME-7
+  cycle: 1
+  criterion: AC-1
+  kind: red
+  classification: accepted
+  counts: {"total":0,"passed":0,"failed":0,"errored":0,"skipped":0}
+  tests: ["sum > adds"]
+  problems: []
+  phase: red-verified
+  protectedFiles: 1
+```
+
+The test file is now frozen. A RED with no tests, skipped tests or unrelated failures is
+refused, with the reason under `problems`.
+
+## 5. Implement, then verify GREEN
+
+Write `src/sum.ts`, then run:
+
+```sh
+npx comforge tdd green ACME-7
+```
+
+```text [output]
+comforge tdd
+  initiative: ACME-7
+  cycle: 1
+  criterion: AC-1
+  kind: green
+  classification: accepted
+  counts: {"total":1,"passed":1,"failed":0,"errored":0,"skipped":0}
+  tests: ["test/sum.test.ts::sum > adds"]
+  problems: []
+  phase: green-verified
+  diagnostics: {"productionFilesChanged":1,"paths":["src/sum.ts"]}
+```
+
+`diagnostics` lists what the cycle changed, for review. It never blocks.
+
+## 6. Refactor and complete the cycle
+
+After a refactor, `tdd refactor ACME-7` reruns the tests. With nothing changed since GREEN,
+record a no-op instead:
+
+```sh
+npx comforge tdd refactor ACME-7 --no-op
+```
+
+Repeat steps 3 to 6 for each further criterion. Then commit with the ticket trailer.
+
+## Verify the evidence covers the commit
+
+```sh
+npx comforge verify ACME-7
+```
+
+```text [output]
+comforge verify
+  initiative: ACME-7
+  …
+  status: PASS
+  …
+  tdd: {"mode":"enforce","policyDigest":"b1b4b96689cbd2c88c81033f02dc3b5447d0b36485f81b5980faec0609543919","cycles":1,"findings":[]}
+```
+
+`findings: []` means every cycle is complete and nothing changed after it. In enforce mode, any
+finding makes the result `FAIL`, and `deliver` refuses the commit.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `policy-denied`, `reason: tdd-implementation-before-red` | production files changed before RED | revert them, or at `begin` accept existing ones with `--accept-dirty` (recorded) |
+| `reason: tdd-invalid-red-evidence`, `… passed before implementation` | the behaviour already exists | record it with `tdd exception --reason TEXT`; a passing test is not RED |
+| `reason: tdd-invalid-red-evidence`, `… did not load or build` | a syntax or build error, not missing code | fix the test; only missing code counts, with `--allow-missing` |
+| `reason: tdd-protected-test-write` | a verified test or runner file changed after RED | restore it; a changed requirement needs `tdd reset --reason TEXT` |
+| `reason: tdd-exception-unauthorized` | the trusted policy sets `exceptions: "refused"` | ask the owner; only a cycle with nothing verified can be reset |
+| `reason: tdd-reduced-guarantees` | a `generic` runner, or a runner that wrote no report | use a structured runner and put `{report}` in its command |
+| `verify` FAIL with `tdd-verification-incomplete` | a cycle is open, or production changed after the last cycle | finish the cycle, or begin one for the change |
+
+For the other codes, see [errors](../reference/errors.md).
+
+## Turn it off
+
+Set `"mode": "off"` (or remove `mode`) and merge it to the base. New initiatives then start
+without TDD. Running initiatives keep the policy they pinned until they are cleaned up. Their
+recorded evidence stays in local state.
+
+## Next steps
+
+- [Test-driven development policy](../concepts/test-driven-development.md): the model, the
+  evidence rules and the limits
+- [Tool-call enforcement](../concepts/tool-call-enforcement.md): install the hook that denies
+  writes out of phase
+- [CLI reference](../reference/cli.md#test-driven-cycles)

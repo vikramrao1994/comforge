@@ -28,7 +28,8 @@ One task per page, with the steps, real output and fixes: [all guides](guides/RE
   [add hybrid retrieval](guides/hybrid-retrieval.md)
 - [Enforce architecture](guides/enforce-architecture.md) ·
   [block security regressions](guides/secure-agent-changes.md)
-- [Govern agent writes](guides/govern-writes.md) · [verify evidence](guides/verify-evidence.md) ·
+- [Govern agent writes](guides/govern-writes.md) · [run an initiative test-first](guides/run-test-first.md) ·
+  [verify evidence](guides/verify-evidence.md) ·
   [exchange files between agents](guides/exchange-artifacts.md)
 - Agent setup: [Claude Code](integrations/claude-code.md) · [Codex](integrations/codex.md) ·
   [OpenCode](integrations/opencode.md) · [Cursor](integrations/cursor.md) ·
@@ -42,6 +43,7 @@ How it works and why: [architecture](concepts/architecture.md) ·
 [repository policy](concepts/repository-policy.md) ·
 [agent security](concepts/agent-security.md) ·
 [tool-call enforcement](concepts/tool-call-enforcement.md) ·
+[test-driven development policy](concepts/test-driven-development.md) ·
 [artifact exchange](concepts/artifact-exchange.md) ·
 [protocols and runtime authority](concepts/protocols-and-authority.md) ·
 [persistence and reconciliation](concepts/persistence-and-reconciliation.md) ·
@@ -152,7 +154,8 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [validation-go-001](reports/validation-go-001.md),
 [validation-polyglot-hardening-001](reports/validation-polyglot-hardening-001.md),
 [homepage-002](reports/homepage-002.md),
-[visual-language-001](reports/visual-language-001.md)
+[visual-language-001](reports/visual-language-001.md),
+[tdd-001](reports/tdd-001.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on
 `main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),

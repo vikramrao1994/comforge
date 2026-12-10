@@ -32,7 +32,7 @@ The repository id a tool takes is the configured `repository.name`, lowercased.
 |---|---|
 | `read-only` | the ten reads: capabilities, context, status, evidence, issue, pr, prs, comments, reviews, artifact |
 | `reviewer` | full review bodies and patches in reads; `comforge_publish_review` |
-| `executor` | `comforge_start`, `comforge_revise`, `comforge_verify` |
+| `executor` | `comforge_start`, `comforge_revise`, `comforge_verify`, `comforge_tdd` |
 | `publisher` | `comforge_deliver`, `comforge_recover`, `comforge_cleanup`, `comforge_publish_specification`, `comforge_publish_comment` |
 
 Every profile also gets the three [knowledge reads](#knowledge) for the repositories where the
@@ -64,6 +64,7 @@ checks the profile again.
 | `comforge_start` | executor | `start` | checkout, state |
 | `comforge_revise` | executor | `revise` | state |
 | `comforge_verify` | executor | `verify` | state |
+| `comforge_tdd` | executor | `tdd` (`status`, `begin`, `red`, `green`, `refactor`, `reset`, `exception`) | state |
 | `comforge_deliver` | publisher | `deliver` | push, pull request, comment (`execute: true`) |
 | `comforge_recover` | publisher | `recover` | write ledger |
 | `comforge_cleanup` | publisher | `cleanup` | checkout, state, branch |

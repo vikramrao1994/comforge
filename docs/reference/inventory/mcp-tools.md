@@ -17,6 +17,7 @@ Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `com
 | `comforge_start` | Start an initiative | executor | yes | — | — | Verify the specification and create an isolated checkout on the initiative branch. |
 | `comforge_revise` | Revise a pull request | executor | yes | — | — | Reuse or re-create the checkout of a pull request's initiative and sync it. |
 | `comforge_verify` | Verify a commit | executor | yes | — | — | Run the trusted validation on an exact commit in a clean snapshot and record it. |
+| `comforge_tdd` | Run a test-driven cycle | executor | yes | — | — | An initiative's TDD cycle (workflow.tdd): begin a criterion, verify RED and GREEN by running the pinned test runner, refactor, status. Local state only. |
 | `comforge_deliver` | Deliver an initiative | publisher | yes | yes | — | Push, publish one pull request and record one completion. execute:false plans only. |
 | `comforge_recover` | Recover writes | publisher | yes | yes | — | Settle uncertain writes of an initiative from GitHub. execute:false reports only. |
 | `comforge_cleanup` | Clean up | publisher | yes | yes | yes | Plan, or execute, the cleanup of a merged initiative; owner-grant needs a cleanup-scoped grant. |

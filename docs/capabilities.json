@@ -69,6 +69,17 @@
       "limits": "docs/troubleshooting/known-limitations.md"
     },
     {
+      "id": "test-driven",
+      "label": "Make an agent's work test-first, with verified RED and GREEN",
+      "packages": ["@comforge/cli", "@comforge/mcp"],
+      "cli": ["tdd"],
+      "mcp": ["comforge_tdd"],
+      "guide": "docs/guides/run-test-first.md",
+      "demos": [],
+      "recipes": [],
+      "limits": "docs/concepts/test-driven-development.md#threat-model-and-limits"
+    },
+    {
       "id": "adoption",
       "label": "Adopt existing issues and pull requests",
       "packages": ["@comforge/cli"],

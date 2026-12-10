@@ -167,6 +167,13 @@ evidence manifest, so an edit after delivery fails `comforge report verify`. A n
 resumes a ticket from its recorded state.
 [Guide](docs/guides/verify-evidence.md) · [demo](docs/demos/evidence-history.md)
 
+**Test-first, when you turn it on.** With the opt-in TDD policy, each acceptance criterion's
+tests must fail before the implementation changes and pass after it. Comforge runs the tests
+itself and judges each run deterministically, with no model call, and an agent's own report of a
+run is not evidence. Verified tests are frozen. A commit the evidence does not cover fails
+`verify`. [Guide](docs/guides/run-test-first.md) ·
+[limits](docs/concepts/test-driven-development.md#threat-model-and-limits)
+
 **Bring the issues and pull requests you already have.** `comforge spec adopt` turns a
 hand-written issue into a checked specification; `comforge adopt` takes an open pull request at
 its exact head, and delivery updates that same pull request.

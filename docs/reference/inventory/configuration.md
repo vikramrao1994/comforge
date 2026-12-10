@@ -23,6 +23,7 @@
 | `verification` | — | `optional`, `security`, `snapshot`, `summary`, `unavailableExitStatuses` |
 | `publication` | — | `bodyCommand`, `checks`, `draftFirst`, `linkMarkerNamespace`, `marker`, `reportPullRequestReason` |
 | `cleanup` | — | `after`, `deleteLocalBranch`, `deleteRemoteBranch`, `fastForwardPrimary` |
+| `workflow` | — | `tdd` |
 | `review` | — | `markerNamespace`, `publishToolName`, `publisherName`, `reviewScheme`, `trustedAuthors` |
 | `discussion` | — | `markerNamespace`, `publishToolName`, `publisherName`, `scheme` |
 | `artifacts` | — | `readable` |

@@ -26,6 +26,7 @@ and unknown schema versions are refused. Commands are argument vectors, never sh
 | `review` | — | the advisory-review protocol: `reviewScheme`, `markerNamespace`, `publisherName`, `publishToolName`, `trustedAuthors` |
 | `discussion` | — | discussion comments on published specification issues: `scheme`, `markerNamespace`, `publisherName`, `publishToolName` (marker `<namespace>:issue-comment v1`) |
 | `artifacts` | — | `readable` path prefixes `comforge artifact` may read at a commit |
+| `workflow` | — | `tdd`: the opt-in [test-driven development policy](../concepts/test-driven-development.md#configuration-and-precedence): `mode` (`off` default, `observe`, `enforce`), `protectTests`, `testPaths`, `supportPaths`, `exemptPaths`, `runner` (`kind`, `run` with `{report}`, `timeoutSeconds`) and `exceptions` (cli 0.19.0+) |
 | `security` | — | `capabilities` (`artifacts:write` enables artifact exchange writes; never a default), `authorization` (`operator` or `owner-grant`), `credentials`, `delivery` (assignee), `ledgerNamespace`, `markerNamespace` |
 
 **Trust.** The CLI reads the configuration **from the base branch at the fetched revision**,
