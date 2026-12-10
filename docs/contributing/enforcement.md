@@ -90,7 +90,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 
 | Invariant | Enforced by | Kind | Notes |
 |---|---|---|---|
-| Motion uses the duration tokens with a reduced-motion pair, timers are owned, colours come from the semantic tokens, no orphan style rule, no React runtime | `apps/website/scripts/check-design.ts` | blocking | website job; text-level |
+| Motion uses the duration tokens with a reduced-motion pair, timers are owned, colours come from the semantic tokens, no orphan style rule, no React runtime, nothing loops, the ambient scene keeps one owner, runs once, moves only opacity and transform and draws with CSS gradients only | `apps/website/scripts/check-design.ts` | blocking | website job; text-level: it reads source text, it does not parse Vue templates or CSS |
 | Every claim the site makes equals the value derived from its source | `apps/website/scripts/sync.ts` | blocking | `sync:check` in the website job |
 | Generated pages have no broken internal link and stay inside the script budget | `apps/website/scripts/check-output.ts` | blocking | website job |
 | Art direction, editorial order and component reuse | `docs/contributing/website-frontend.md`, skill `contributor-website` | advisory | review decides |

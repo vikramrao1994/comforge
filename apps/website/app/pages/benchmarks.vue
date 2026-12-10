@@ -9,7 +9,7 @@ const setup = g.setup as Record<string, unknown> & { packages: Record<string, st
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-    <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">Benchmarks</p>
+    <p class="eyebrow">Benchmarks</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">Measure what changes.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">Every number below is read from committed evidence at build time. One end-to-end campaign so far was negative (no saving found) and is published too; no competitive comparison is claimed.</p>
 

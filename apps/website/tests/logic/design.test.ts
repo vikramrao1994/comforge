@@ -96,7 +96,7 @@ describe("check-design", () => {
   it("keeps the ambient scene narrow: one owner, hidden, inert, finite, compositor-only", () => {
     const owner = (text: string) => vue(text, AMBIENT_OWNER);
     const good =
-      '<div aria-hidden="true" class="pointer-events-none" /> .s { animation: sweep var(--motion-ambient) ease 1 both; } @keyframes sweep {\n  0% { opacity: 0; transform: none; }\n} @media (prefers-reduced-motion: reduce) { .s { animation: none; } }';
+      '<div aria-hidden="true" class="pointer-events-none" /> .r { animation: ambient-ripple calc(var(--motion-ambient) * 0.55) ease 1 both; animation-delay: calc(var(--motion-ambient) * 0.15 * var(--i)); mask-image: radial-gradient(circle, black, transparent); } @keyframes ambient-ripple {\n  0% { opacity: 0; transform: scale(0.96); }\n} @media (prefers-reduced-motion: reduce) { .r { animation: none; } }';
     expect(checkAmbient([owner(good)])).toEqual([]);
     expect(checkAmbient([vue(".x { animation-duration: var(--motion-ambient); }")])[0]).toMatch(
       /only app\/components\/AmbientField/,
@@ -112,7 +112,7 @@ describe("check-design", () => {
       checkAmbient([owner(good.replace("var(--motion-ambient)", "var(--motion-base)"))]).join(),
     ).toMatch(/must run once/);
     expect(
-      checkAmbient([owner(good.replace("transform: none", "filter: blur(4px)"))]).join(),
+      checkAmbient([owner(good.replace("transform: scale(0.96)", "filter: blur(4px)"))]).join(),
     ).toMatch(/only opacity and transform/);
     expect(checkAmbient([owner(`${good} const t = setTimeout(f, 1);`)]).join()).toMatch(
       /timers or frames/,
@@ -122,6 +122,59 @@ describe("check-design", () => {
     ).toMatch(/whole selector inside :global/);
     expect(
       checkAmbient([owner(`${good} :global(.scene:has(a:hover) .p) { opacity: 1; }`)]),
+    ).toEqual([]);
+  });
+  it("refuses a second ambient owner, a loop, raw colour, a missing reduced-motion rule and non-CSS drawing (#129)", () => {
+    const owner = (text: string) => vue(text, AMBIENT_OWNER);
+    const good =
+      '<div aria-hidden="true" class="pointer-events-none" /> .r { animation: ambient-ripple var(--motion-ambient) ease 1 both; } @keyframes ambient-ripple {\n  0% { opacity: 0; }\n} @media (prefers-reduced-motion: reduce) { .r { animation: none; } }';
+    // A second owner: ambient keyframes, or the scene placed on another page.
+    expect(
+      checkAmbient([
+        owner(good),
+        vue("@keyframes ambient-twinkle {\n  0% { opacity: 0; }\n}"),
+      ]).join(),
+    ).toMatch(/second ambient scene/);
+    expect(
+      checkAmbient([owner(good), vue("<AmbientField />", "app/pages/showcase.vue")]).join(),
+    ).toMatch(/only app\/pages\/index.vue/);
+    expect(checkAmbient([owner(good), vue("<AmbientField />", "app/pages/index.vue")])).toEqual([]);
+    // Infinite, or a count above one, fails twice: no-loop site-wide and run-once in the owner.
+    const loop = checkDesign([owner(good.replace(" 1 both", " infinite both"))], {});
+    expect(loop.some((p) => p.startsWith("no-loop"))).toBe(true);
+    expect(loop.some((p) => p.includes("must run once"))).toBe(true);
+    expect(checkDesign([owner(good.replace(" 1 both", " 2 both"))], {}).join()).toMatch(
+      /must run once/,
+    );
+    // Colour comes from the tokens.
+    expect(checkDesign([owner(`${good} .d { background: #94a3b8; }`)], {}).join()).toMatch(
+      /^palette|palette:/,
+    );
+    // Its own reduced-motion rule, not only the global token collapse.
+    const noReduced = good.slice(0, good.indexOf(" @media"));
+    expect(checkAmbient([owner(noReduced)]).join()).toMatch(/no reduced-motion rule/);
+    expect(checkDesign([owner(noReduced)], {}).join()).toMatch(/reduced-motion-pair/);
+    // Non-compositor keyframes.
+    expect(
+      checkAmbient([owner(good.replace("opacity: 0; }\n}", "opacity: 0; left: 4px; }\n}"))]).join(),
+    ).toMatch(/only opacity and transform/);
+    // CSS gradients only.
+    for (const [extra, what] of [
+      ["<canvas />", /canvas/],
+      ['const g = c.getContext("2d");', /canvas/],
+      ['<img src="/stars.png">', /an image/],
+      [".d { background: url(/stars.svg); }", /an image/],
+      [".d { filter: blur(2px); }", /a filter/],
+      [".d { backdrop-filter: blur(2px); }", /a filter/],
+      [".d { mix-blend-mode: screen; }", /blend mode/],
+      ["const x = Math.random();", /random number/],
+      ["requestAnimationFrame(step);", /timers or frames/],
+      ["setInterval(step, 16);", /timers or frames/],
+    ] as const)
+      expect(checkAmbient([owner(`${good} ${extra}`)]).join(), extra).toMatch(what);
+    // A mask is not a filter.
+    expect(
+      checkAmbient([owner(`${good} .d { mask-image: radial-gradient(black, transparent); }`)]),
     ).toEqual([]);
   });
 });

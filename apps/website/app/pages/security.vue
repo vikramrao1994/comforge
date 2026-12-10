@@ -31,7 +31,7 @@ const controls = [
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-    <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">Security</p>
+    <p class="eyebrow">Security</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">Code decides. Instructions only guide.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">Comforge's permissions are decided by deterministic code (<NuxtLink to="/docs/decisions/0001-deterministic-governance" class="text-primary underline underline-offset-2">decision 0001</NuxtLink>). This page separates the controls that block from the guidance that does not.</p>
 

@@ -3,6 +3,7 @@
 // pinned published @comforge/validation from a graph its own analyzers recorded
 // (lib/validationDemo.ts). Dependency validation only: authorization decisions are PolicyExplorer's.
 import data from "../../.generated/data/validation.json";
+import { LANGUAGE_STATE_LABEL } from "~/utils/validation";
 
 type Case = (typeof data.cases)[number];
 const languages = data.languages;
@@ -28,11 +29,6 @@ watch([language, kind], () => {
   if (c) announcement.value = `${c.language} ${c.kind}: ${c.outcome}, exit ${c.exit}`;
 });
 const lines = computed(() => (current.value?.source.text ?? "").replace(/\n$/, "").split("\n"));
-const stateLabel: Record<string, string> = {
-  published: "published",
-  implemented: "implemented, not released",
-  planned: "planned",
-};
 </script>
 
 <template>
@@ -50,7 +46,7 @@ const stateLabel: Record<string, string> = {
             <input v-model="language" type="radio" name="validation-language" :value="l.id" :disabled="l.status !== 'published'" class="mt-1 accent-(--ui-primary)">
             <span>
               <span class="block font-medium">{{ l.label }}</span>
-              <span class="text-xs text-muted">{{ stateLabel[l.status] }}<template v-if="l.status !== 'published'"> — not in the published {{ data.engine.version }}; no demo</template></span>
+              <span class="text-xs text-muted">{{ LANGUAGE_STATE_LABEL[l.status] ?? l.status }}<template v-if="l.status !== 'published'"> — not in the published {{ data.engine.version }}; no demo</template></span>
             </span>
           </label>
         </div>

@@ -1,0 +1,478 @@
+{
+  "totals": {
+    "other": {
+      "files": 6,
+      "lines": 129
+    },
+    "handwritten": {
+      "files": 58,
+      "lines": 4608
+    },
+    "fixture/data/generated": {
+      "files": 59,
+      "lines": 3312
+    },
+    "test": {
+      "files": 16,
+      "lines": 2253
+    }
+  },
+  "sfcs": [
+    {
+      "file": "app/components/FlagshipWorkflow.vue",
+      "total": 334,
+      "script": 137,
+      "template": 114,
+      "style": 79,
+      "templateBranches": 15,
+      "scriptBranches": 20,
+      "watchers": 2,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 1
+    },
+    {
+      "file": "app/pages/index.vue",
+      "total": 227,
+      "script": 42,
+      "template": 183,
+      "style": 0,
+      "templateBranches": 8,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/CapabilityList.vue",
+      "total": 120,
+      "script": 94,
+      "template": 24,
+      "style": 0,
+      "templateBranches": 2,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/ValidationDemo.vue",
+      "total": 108,
+      "script": 29,
+      "template": 77,
+      "style": 0,
+      "templateBranches": 10,
+      "scriptBranches": 4,
+      "watchers": 1,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/ArtifactLifecycle.vue",
+      "total": 101,
+      "script": 60,
+      "template": 39,
+      "style": 0,
+      "templateBranches": 3,
+      "scriptBranches": 14,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/DocsPage.vue",
+      "total": 93,
+      "script": 29,
+      "template": 62,
+      "style": 0,
+      "templateBranches": 9,
+      "scriptBranches": 9,
+      "watchers": 2,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/BenchmarkExplorer.vue",
+      "total": 92,
+      "script": 32,
+      "template": 54,
+      "style": 2,
+      "templateBranches": 9,
+      "scriptBranches": 10,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/AmbientField.vue",
+      "total": 86,
+      "script": 22,
+      "template": 13,
+      "style": 47,
+      "templateBranches": 1,
+      "scriptBranches": 2,
+      "watchers": 1,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/CodeCopy.vue",
+      "total": 86,
+      "script": 41,
+      "template": 43,
+      "style": 0,
+      "templateBranches": 3,
+      "scriptBranches": 8,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 1
+    },
+    {
+      "file": "app/pages/security.vue",
+      "total": 80,
+      "script": 28,
+      "template": 50,
+      "style": 0,
+      "templateBranches": 2,
+      "scriptBranches": 6,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/DocsSearch.vue",
+      "total": 73,
+      "script": 44,
+      "template": 27,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 7,
+      "watchers": 1,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/benchmarks.vue",
+      "total": 59,
+      "script": 5,
+      "template": 52,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/SiteHeader.vue",
+      "total": 57,
+      "script": 13,
+      "template": 42,
+      "style": 0,
+      "templateBranches": 3,
+      "scriptBranches": 1,
+      "watchers": 1,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/ForgeStack.vue",
+      "total": 54,
+      "script": 29,
+      "template": 10,
+      "style": 11,
+      "templateBranches": 3,
+      "scriptBranches": 2,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/PolicyExplorer.vue",
+      "total": 48,
+      "script": 8,
+      "template": 38,
+      "style": 0,
+      "templateBranches": 4,
+      "scriptBranches": 2,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/architecture.vue",
+      "total": 48,
+      "script": 4,
+      "template": 42,
+      "style": 0,
+      "templateBranches": 4,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/DocsNavTree.vue",
+      "total": 47,
+      "script": 6,
+      "template": 33,
+      "style": 4,
+      "templateBranches": 5,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/compare/[tool].vue",
+      "total": 44,
+      "script": 8,
+      "template": 34,
+      "style": 0,
+      "templateBranches": 4,
+      "scriptBranches": 2,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/SiteFooter.vue",
+      "total": 40,
+      "script": 1,
+      "template": 37,
+      "style": 0,
+      "templateBranches": 1,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/ComparisonMatrix.vue",
+      "total": 35,
+      "script": 4,
+      "template": 29,
+      "style": 0,
+      "templateBranches": 5,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/changelog.vue",
+      "total": 35,
+      "script": 7,
+      "template": 26,
+      "style": 0,
+      "templateBranches": 4,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/showcase.vue",
+      "total": 30,
+      "script": 4,
+      "template": 24,
+      "style": 0,
+      "templateBranches": 1,
+      "scriptBranches": 3,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/compare/index.vue",
+      "total": 28,
+      "script": 3,
+      "template": 23,
+      "style": 0,
+      "templateBranches": 1,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/MechanismFlow.vue",
+      "total": 24,
+      "script": 11,
+      "template": 11,
+      "style": 0,
+      "templateBranches": 2,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/ThemeToggle.vue",
+      "total": 24,
+      "script": 6,
+      "template": 16,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 2,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/app.vue",
+      "total": 19,
+      "script": 7,
+      "template": 10,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 1,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/CapabilityGlyph.vue",
+      "total": 18,
+      "script": 8,
+      "template": 8,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/SiteLogo.vue",
+      "total": 9,
+      "script": 0,
+      "template": 9,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/components/StatusBadge.vue",
+      "total": 9,
+      "script": 4,
+      "template": 3,
+      "style": 0,
+      "templateBranches": 1,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/layouts/default.vue",
+      "total": 5,
+      "script": 0,
+      "template": 5,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/docs/[...slug].vue",
+      "total": 3,
+      "script": 0,
+      "template": 3,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    },
+    {
+      "file": "app/pages/integrations/[...slug].vue",
+      "total": 3,
+      "script": 0,
+      "template": 3,
+      "style": 0,
+      "templateBranches": 0,
+      "scriptBranches": 0,
+      "watchers": 0,
+      "listeners": 0,
+      "observers": 0,
+      "timers": 0
+    }
+  ],
+  "importCycles": 0,
+  "duplicateScriptLines": [
+    {
+      "line": "const reduced = useReducedMotion();",
+      "files": [
+        "app/components/FlagshipWorkflow.vue",
+        "app/components/AmbientField.vue"
+      ]
+    },
+    {
+      "line": "const root = ref<HTMLElement | null>(null);",
+      "files": [
+        "app/components/FlagshipWorkflow.vue",
+        "app/components/AmbientField.vue"
+      ]
+    },
+    {
+      "line": "const { site, repository } = useSite();",
+      "files": [
+        "app/pages/index.vue",
+        "app/pages/architecture.vue"
+      ]
+    },
+    {
+      "line": "const route = useRoute();",
+      "files": [
+        "app/components/DocsPage.vue",
+        "app/components/SiteHeader.vue",
+        "app/pages/compare/[tool].vue",
+        "app/app.vue"
+      ]
+    },
+    {
+      "line": "const { repository, commit } = useSite();",
+      "files": [
+        "app/pages/benchmarks.vue",
+        "app/pages/showcase.vue"
+      ]
+    }
+  ]
+}

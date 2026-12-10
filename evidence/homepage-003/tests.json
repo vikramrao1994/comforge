@@ -1,0 +1,29 @@
+{
+  "base": "bc8805e",
+  "implementation": "c59dfa2",
+  "date": "2026-12-10",
+  "website": {
+    "sync:check": "pass (144 generated files)",
+    "check:design": "pass",
+    "test": { "files": 6, "passed": 75, "before": 68 },
+    "generate": "pass (147 pages)",
+    "typecheck": "pass",
+    "check:output": {
+      "result": "pass",
+      "homepageDocumentGzipBytes": 14317,
+      "homepageBudgetBytes": 14400,
+      "homepageBefore": 14189,
+      "jsGzipBytes": 564306,
+      "largestChunkGzipBytes": 183491,
+      "frozenAnchors": 702
+    },
+    "hosting:check": "pass (dry run, no deployment)",
+    "test:e2e": { "passed": 165, "skipped": 14, "failed": 0, "before": { "passed": 163, "skipped": 14 } }
+  },
+  "repository": {
+    "lint": "pass",
+    "typecheck": "pass (9 projects)",
+    "validate": "pass",
+    "test": "pass: every suite, 0 failures (790, 237, 1225, 3, 688 and 90 tests, some skipped by design); a first run failed once on this file missing, before it was added"
+  }
+}

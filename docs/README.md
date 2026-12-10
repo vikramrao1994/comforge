@@ -154,6 +154,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [validation-go-001](reports/validation-go-001.md),
 [validation-polyglot-hardening-001](reports/validation-polyglot-hardening-001.md),
 [homepage-002](reports/homepage-002.md),
+[homepage-003](reports/homepage-003.md),
 [visual-language-001](reports/visual-language-001.md),
 [tdd-001](reports/tdd-001.md)
 

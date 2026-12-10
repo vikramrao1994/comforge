@@ -19,9 +19,11 @@
  * - icon-hidden: on the homepage composition (index.vue, CapabilityList, MechanismFlow, CapabilityGlyph, FlagshipWorkflow) every
  *   UIcon is decorative and aria-hidden: a link or heading carries the name;
  * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
- *   (AmbientField.vue) uses `--motion-ambient`; the owner is aria-hidden and takes no pointer
- *   events; each of its animations runs once, on `--motion-ambient` or `--motion-slow`; its
- *   keyframes change only opacity and transform; and it has no timer or frame loop.
+ *   (AmbientField.vue) uses `--motion-ambient` or declares `ambient-` keyframes, and only the
+ *   homepage places it; the owner is aria-hidden and takes no pointer events; each of its
+ *   animations runs once, on `--motion-ambient` or `--motion-slow`; its keyframes change only
+ *   opacity and transform; it has its own reduced-motion rule; it has no timer or frame loop; and
+ *   it draws with CSS only: no canvas, image, filter, blend mode or random number.
  *
  * Proportionate by design: it reads text, it does not parse CSS. Exit 1 with one line per problem.
  */
@@ -189,6 +191,7 @@ export function checkIcons(sources: SourceFile[]): string[] {
 }
 
 export const AMBIENT_OWNER = "app/components/AmbientField.vue";
+export const AMBIENT_PAGE = "app/pages/index.vue";
 
 /** The narrow ambient-scene exception (docs/contributing/website-frontend.md#ambient-scene). */
 export function checkAmbient(sources: SourceFile[]): string[] {
@@ -199,6 +202,12 @@ export function checkAmbient(sources: SourceFile[]): string[] {
       problems.push(
         `ambient-scene: ${f.path} uses --motion-ambient, which only ${AMBIENT_OWNER} may use`,
       );
+    if (/@keyframes\s+ambient-/.test(f.text))
+      problems.push(
+        `ambient-scene: ${f.path} declares ambient keyframes; a second ambient scene needs an owner decision`,
+      );
+    if (f.path !== AMBIENT_PAGE && /<AmbientField\b/.test(f.text))
+      problems.push(`ambient-scene: ${f.path} places AmbientField; only ${AMBIENT_PAGE} may`);
   }
   const owner = sources.find((f) => f.path === AMBIENT_OWNER);
   if (!owner) return problems;
@@ -211,6 +220,19 @@ export function checkAmbient(sources: SourceFile[]): string[] {
     problems.push(
       `ambient-scene: ${AMBIENT_OWNER} schedules timers or frames; its motion is CSS only`,
     );
+  if (!/@media\s*\(prefers-reduced-motion:\s*reduce\)/.test(t))
+    problems.push(`ambient-scene: ${AMBIENT_OWNER} has no reduced-motion rule of its own`);
+  for (const [pattern, what] of [
+    [/<canvas\b|getContext\s*\(|webgl/i, "canvas or WebGL"],
+    [/<img\b|<picture\b|url\(/, "an image"],
+    [/(?:^|[\s;{-])filter\s*:/m, "a filter"],
+    [/mix-blend-mode/, "a blend mode"],
+    [/Math\.random\s*\(/, "a random number (the server and the client would disagree)"],
+  ] as const)
+    if (pattern.test(t))
+      problems.push(
+        `ambient-scene: ${AMBIENT_OWNER} uses ${what}; it draws with CSS gradients only`,
+      );
   // Vue drops what follows a :global() part of a scoped selector, which would move the hero itself.
   for (let at = t.indexOf(":global("); at !== -1; at = t.indexOf(":global(", at + 1)) {
     let depth = 0;

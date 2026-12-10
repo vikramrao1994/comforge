@@ -7,7 +7,7 @@ const optional = new Set(["knowledge", "validation", "artifacts"]);
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-    <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">Architecture</p>
+    <p class="eyebrow">Architecture</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">Three interfaces. One set of services.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">The CLI, the MCP server and the SDK call the same services, built on a pure kernel with no I/O. Package boundaries are enforced by tests.</p>
     <img src="/docs-assets/diagrams/architecture.svg" alt="Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services built on the core, github, ledger, knowledge, validation and artifacts libraries" class="mt-8 w-full rounded-lg border border-default" width="960" height="480" loading="lazy">
