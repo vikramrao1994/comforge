@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Accepts @comforge/core ^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0, so a consumer of core 0.4.0 (the tdd-exception grant scope) shares one core copy with github. No API change.
+
 ## 0.7.0
 
 - Accepts @comforge/core ^0.1.2 || ^0.2.0 || ^0.3.0, so a consumer of core 0.3.0 (the evidence contracts) shares one core copy with github.
