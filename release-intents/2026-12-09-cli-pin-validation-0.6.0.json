@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Pins the optional @comforge/validation peer at 0.6.0 (fail-closed required coverage, Go symbol usage, Rust qualified paths), released in the same round.",
+  "breaking": null,
+  "covers": ["38dd642c2b41cda34c1edb6061b4cddfbd6498c7"]
+}

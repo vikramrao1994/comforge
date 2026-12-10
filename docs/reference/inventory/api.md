@@ -355,7 +355,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgevalidation-040"></a>
 
-## `@comforge/validation` 0.5.0
+## `@comforge/validation` 0.6.0
 
 ### `@comforge/validation`
 
@@ -602,7 +602,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.18.3
+## `@comforge/cli` 0.18.4
 
 ### `@comforge/cli`
 
@@ -756,7 +756,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.12.3
+## `@comforge/mcp` 0.12.4
 
 ### `@comforge/mcp`
 

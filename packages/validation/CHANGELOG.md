@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Unconfigured, omitted or unavailable required analyzers are now incomplete (exit 4), never pass. New Go symbol-usage rule. Rust paths outside use become path edges (new Rust findings). Graphs add facts, symbols and the path relation; older readers refuse them. See decision 0012.
+- Rust: globs (followed transitively) and macro_rules! bodies are read; a path through an unreadable glob is unsupported-syntax (incomplete under a strict policy). Go: an unguessed import name also declared locally binds ambiguously. Lower memory for both analyzers. See decision 0012.
+
 ## 0.5.0
 
 - Go analyzer (optional peers web-tree-sitter, tree-sitter-go; no Go toolchain): imports, build profiles, go.mod, go.work, replace, vendor. Rules count a dependency resolved to several files once; anchored import-restriction specifiers now fire.
