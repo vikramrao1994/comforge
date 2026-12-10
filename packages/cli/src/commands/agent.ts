@@ -86,7 +86,8 @@ export const COMMANDS = [
   },
   {
     name: "start",
-    usage: "start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision]",
+    usage:
+      "start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision] [--tdd observe|enforce]",
     summary: "Verify the specification and create an isolated checkout from the fetched base.",
     writes: "local checkout and state",
     dryRunByDefault: false,
@@ -112,6 +113,15 @@ export const COMMANDS = [
     usage: "status [TICKET[.phase]]",
     summary: "Local state of one or every initiative.",
     writes: "none",
+    dryRunByDefault: false,
+  },
+  {
+    name: "tdd",
+    usage:
+      "tdd <status|begin|red|green|refactor|reset|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT]",
+    summary:
+      "Run the initiative's test-driven cycle: RED and GREEN execute the pinned test runner and record verified evidence.",
+    writes: "local state",
     dryRunByDefault: false,
   },
   {

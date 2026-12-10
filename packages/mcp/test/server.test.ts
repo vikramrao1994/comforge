@@ -42,7 +42,7 @@ describe("discovery is filtered by profile and transport", () => {
     // Publishing an advisory review is the reviewer's alone; it runs no repository command.
     expect(await listed(["reviewer"])).toEqual([...READ, "comforge_publish_review"].sort());
     expect(await listed(["executor"])).toEqual(
-      [...READ, "comforge_start", "comforge_revise", "comforge_verify"].sort(),
+      [...READ, "comforge_start", "comforge_revise", "comforge_verify", "comforge_tdd"].sort(),
     );
     expect(await listed(["publisher"])).toEqual(
       [

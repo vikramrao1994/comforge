@@ -1,0 +1,22 @@
+{"Action":"start","Package":"example.com/demo/calc"}
+{"Action":"run","Package":"example.com/demo/calc","Test":"TestSum"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum","Output":"=== RUN   TestSum\n","OutputType":"frame"}
+{"Action":"run","Package":"example.com/demo/calc","Test":"TestSum/adds"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum/adds","Output":"=== RUN   TestSum/adds\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum/adds","Output":"    calc_test.go:8: Sum(1,2) = 0, want 3\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum/adds","Output":"--- FAIL: TestSum/adds (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/demo/calc","Test":"TestSum/adds","Elapsed":0}
+{"Action":"run","Package":"example.com/demo/calc","Test":"TestSum/zero"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum/zero","Output":"=== RUN   TestSum/zero\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum/zero","Output":"--- PASS: TestSum/zero (0.00s)\n","OutputType":"frame"}
+{"Action":"pass","Package":"example.com/demo/calc","Test":"TestSum/zero","Elapsed":0}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSum","Output":"--- FAIL: TestSum (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/demo/calc","Test":"TestSum","Elapsed":0}
+{"Action":"run","Package":"example.com/demo/calc","Test":"TestSkip"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSkip","Output":"=== RUN   TestSkip\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSkip","Output":"    calc_test.go:18: later\n"}
+{"Action":"output","Package":"example.com/demo/calc","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n","OutputType":"frame"}
+{"Action":"skip","Package":"example.com/demo/calc","Test":"TestSkip","Elapsed":0}
+{"Action":"output","Package":"example.com/demo/calc","Output":"FAIL\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/demo/calc","Output":"FAIL\texample.com/demo/calc\t0.360s\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/demo/calc","Elapsed":0}

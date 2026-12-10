@@ -1,0 +1,6 @@
+{"ImportPath":"example.com/demo/calc [example.com/demo/calc.test]","Action":"build-output","Output":"# example.com/demo/calc [example.com/demo/calc.test]\n"}
+{"ImportPath":"example.com/demo/calc [example.com/demo/calc.test]","Action":"build-output","Output":"calc/calc_test.go:6:5: undefined: Mul\n"}
+{"ImportPath":"example.com/demo/calc [example.com/demo/calc.test]","Action":"build-fail"}
+{"Action":"start","Package":"example.com/demo/calc"}
+{"Action":"output","Package":"example.com/demo/calc","Output":"FAIL\texample.com/demo/calc [build failed]\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/demo/calc","Elapsed":0,"FailedBuild":"example.com/demo/calc [example.com/demo/calc.test]"}

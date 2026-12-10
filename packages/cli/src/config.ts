@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { CliError, fail } from "./errors.ts";
 import { canonical } from "./json.ts";
+import { RUNNER_KINDS, TDD_MODES } from "./tdd/policy.ts";
 
 /**
  * `comforge.config.json`: one versioned, strictly validated file at the repository root.
@@ -128,6 +129,72 @@ const VerificationSection = z
       .optional(),
   })
   .strict();
+/** A repository-relative glob: `**` any number of segments, `*` and `?` within one segment. */
+const GLOB = z
+  .string()
+  .min(1)
+  .max(300)
+  .refine(
+    (p) =>
+      !p.startsWith("/") && !p.includes("\\") && !p.includes("\0") && !p.split("/").includes(".."),
+    "a repository-relative glob",
+  );
+/**
+ * The opt-in test-driven development policy (`workflow.tdd`). Off by default; a task can raise
+ * the mode with `start --tdd MODE` but never lower it. Trusted: read from the base revision, so a
+ * candidate cannot weaken the policy it is judged by.
+ */
+const TddSection = z
+  .object({
+    mode: z.enum(TDD_MODES).default("off"),
+    /** Freeze verified tests, fixtures and runner configuration (required in enforce). */
+    protectTests: z.boolean().default(true),
+    /** Test files: writable while authoring tests, frozen once RED is verified. */
+    testPaths: z.array(GLOB).max(50).default([]),
+    /** Fixtures, snapshots and runner configuration, protected like tests. */
+    supportPaths: z.array(GLOB).max(50).default([]),
+    /** Neither tests nor implementation (documentation): never gated. */
+    exemptPaths: z.array(GLOB).max(50).default(["**/*.md", "docs/**"]),
+    /**
+     * The trusted test command. `{report}` in an argument is replaced by a fresh report path
+     * (JUnit for bun and pytest, JSON for vitest); go reads `go test -json` from stdout.
+     */
+    runner: z
+      .object({
+        kind: z.enum(RUNNER_KINDS),
+        run: COMMAND,
+        timeoutSeconds: z.number().int().min(1).max(86400).default(900),
+      })
+      .strict()
+      .nullable()
+      .default(null),
+    /** Who may reset a verified cycle or record an exception: nobody, or the operator (audited). */
+    exceptions: z.enum(["refused", "operator"]).default("refused"),
+  })
+  .strict()
+  .superRefine((t, issue) => {
+    if (t.mode === "off") return;
+    if (t.testPaths.length === 0)
+      issue.addIssue({
+        code: "custom",
+        message: "testPaths is required when mode is not off",
+        path: ["testPaths"],
+      });
+    if (!t.runner)
+      issue.addIssue({
+        code: "custom",
+        message: "runner is required when mode is not off",
+        path: ["runner"],
+      });
+    if (t.mode === "enforce" && !t.protectTests)
+      issue.addIssue({
+        code: "custom",
+        message: "protectTests must be true in enforce mode",
+        path: ["protectTests"],
+      });
+  });
+const WorkflowSection = z.object({ tdd: TddSection.default(TddSection.parse({})) }).strict();
+
 const PublicationSection = z
   .object({
     /** Trusted checks run in the checkout before anything is pushed (for example evidence or commit-message checks). */
@@ -221,6 +288,7 @@ export const SECTION_DEFAULTS = {
   verification: VerificationSection.parse({}),
   publication: PublicationSection.parse({}),
   cleanup: CleanupSection.parse({}),
+  workflow: WorkflowSection.parse({}),
 } as const;
 
 export const ConfigSchema = z
@@ -335,6 +403,7 @@ export const ConfigSchema = z
     verification: VerificationSection.default(SECTION_DEFAULTS.verification),
     publication: PublicationSection.default(SECTION_DEFAULTS.publication),
     cleanup: CleanupSection.default(SECTION_DEFAULTS.cleanup),
+    workflow: WorkflowSection.default(SECTION_DEFAULTS.workflow),
     review: ReviewSection.default(null),
     discussion: DiscussionSection.default(null),
     artifacts: ArtifactsSection.default(SECTION_DEFAULTS.artifacts),
@@ -445,6 +514,7 @@ export const TRUSTED_SECTIONS = [
   "review",
   "discussion",
   "artifacts",
+  "workflow",
 ] as const satisfies readonly (keyof ComforgeConfig)[];
 
 /** Trusted sections added after 0.1.0: in the digest only when they differ from their default. */

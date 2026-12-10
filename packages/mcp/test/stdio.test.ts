@@ -75,6 +75,7 @@ describe("comforge-mcp over stdio", () => {
       "comforge_recover",
       "comforge_revise",
       "comforge_start",
+      "comforge_tdd",
       "comforge_verify",
     ]);
     expect(client.getInstructions()).toContain("Repositories: widgets.");

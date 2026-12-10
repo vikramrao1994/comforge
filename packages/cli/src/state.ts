@@ -2,6 +2,7 @@ import path from "node:path";
 import { isLedgerError, type Ledger, LedgerError } from "@comforge/ledger";
 import { createFileLedger, type FileLedger } from "@comforge/ledger/file";
 import { CliError, fail } from "./errors.ts";
+import type { TddReason, TddState } from "./tdd/policy.ts";
 
 /**
  * Local state, outside every committed artifact: `<git common dir>/comforge/`. Each
@@ -40,6 +41,16 @@ export interface Validation {
     blocking: number;
     findings: { id: string; rule: string; code: string; path?: string; status: string }[];
     reportSha256: string;
+  };
+  /**
+   * Final TDD verification of this commit (workflow.tdd): the findings that keep the cycles'
+   * evidence from covering it. In enforce mode any finding makes the result FAIL.
+   */
+  tdd?: {
+    mode: "observe" | "enforce";
+    policyDigest: string;
+    cycles: number;
+    findings: { reason: TddReason; message: string }[];
   };
 }
 
@@ -162,6 +173,11 @@ export interface InitiativeRecord {
   attempt?: number;
   /** Earlier attempts of a reopened initiative, each exactly as it ended (append-only). */
   attempts?: ArchivedAttempt[];
+  /**
+   * The test-driven development policy pinned at start and its cycles (workflow.tdd). Absent when
+   * the initiative runs with TDD off, so records written before it existed read unchanged.
+   */
+  tdd?: TddState;
 }
 
 export interface Adoption {

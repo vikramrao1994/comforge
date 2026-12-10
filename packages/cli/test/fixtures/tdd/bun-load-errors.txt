@@ -1,0 +1,22 @@
+bun test v1.4.1 (4661e494f)
+
+t2/div.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+SyntaxError: Export named 'div' not found in module '/work/demo/src/sum.ts'.
+-------------------------------
+
+
+t2/mul.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+error: Cannot find module '../src/mul.ts' from '/work/demo/t2/mul.test.ts'
+-------------------------------
+
+
+ 0 pass
+ 2 fail
+ 2 errors
+Ran 2 tests across 2 files. [4.00ms]

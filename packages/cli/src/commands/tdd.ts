@@ -1,0 +1,589 @@
+/**
+ * `comforge tdd`: the nested test-driven cycle of an initiative started with a TDD policy
+ * (workflow.tdd, or `start --tdd MODE`). Every RED and GREEN judgement reads a run this command
+ * executed itself, with the trusted runner command pinned at start; an agent's own exit status or
+ * JSON is never evidence. State changes are compare-and-swap updates of the initiative record.
+ *
+ * observe: violations are recorded (evidence classification, `violations` in the result) and
+ * the cycle still advances. enforce: a violation refuses the transition (`policy-denied`,
+ * `detail.reason` a stable tdd-* code); the rejected attempt is still recorded.
+ */
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { ComforgeConfig } from "../config.ts";
+import { type CommandContext, loadInitiative, requireCheckout } from "../context.ts";
+import { fail } from "../errors.ts";
+import { childEnv } from "../runtime.ts";
+import { type InitiativeRecord, nowIso } from "../state.ts";
+import {
+  appendEvidence,
+  beginCycle,
+  type Cycle,
+  changedPaths,
+  countTests,
+  digestFiles,
+  type FileDigests,
+  type Judgement,
+  judgeGreen,
+  judgeRed,
+  nextAction,
+  openCycle,
+  type RunEvidence,
+  sha256,
+  TDD_EVIDENCE_SCHEMA,
+  TDD_REASONS,
+  type TddReason,
+  type TddState,
+  tddSummary,
+} from "../tdd/policy.ts";
+import { MAX_REPORT_BYTES, parseReport } from "../tdd/reports.ts";
+import { changedOfClass, protectedFiles, workspaceDigest } from "../tdd/workspace.ts";
+import { type CommandResult, credentialVariables } from "./lifecycle.ts";
+
+type Ctx = CommandContext;
+
+async function loadTdd(
+  ctx: Ctx,
+  id: string,
+): Promise<{ record: InitiativeRecord; trusted: ComforgeConfig; tdd: TddState; checkout: string }> {
+  const { record, trusted } = await loadInitiative(ctx, id);
+  if (!record.tdd)
+    return fail("policy-denied", `${id} runs without a TDD policy; start it with --tdd`, {
+      reason: "tdd-phase-transition-denied",
+      initiative: id,
+    });
+  return { record, trusted, tdd: record.tdd, checkout: requireCheckout(record) };
+}
+
+const refuse = (reason: TddReason, message: string, detail: Record<string, unknown> = {}): never =>
+  fail("policy-denied", message, { reason, meaning: TDD_REASONS[reason], ...detail });
+
+/** The open cycle, which must be in `phase`. */
+function requirePhase(tdd: TddState, phase: Cycle["phase"], action: string, id: string): Cycle {
+  const open = openCycle(tdd);
+  if (!open || open.phase !== phase)
+    return refuse(
+      "tdd-phase-transition-denied",
+      `${action} needs a cycle in ${phase}${open ? `; cycle ${open.number} is ${open.phase}` : "; no cycle is open"}`,
+      { next: nextAction(tdd, id) },
+    );
+  return open;
+}
+
+/** Applies `change` to the open cycle of the stored record, refusing if another process moved it. */
+async function updateCycle(
+  ctx: Ctx,
+  id: string,
+  cycle: Cycle,
+  expectedPhase: Cycle["phase"],
+  change: (c: Cycle, tdd: TddState) => void,
+): Promise<InitiativeRecord> {
+  return ctx.state.update(id, (r) => {
+    const c = r.tdd?.cycles.find((x) => x.number === cycle.number);
+    if (!r.tdd || !c || c.phase !== expectedPhase || c.outcome !== undefined)
+      fail("conflict", `cycle ${cycle.number} changed concurrently; rerun`, { initiative: id });
+    change(c as Cycle, r.tdd as TddState);
+  });
+}
+
+// --- status ------------------------------------------------------------------------------
+
+export async function tddStatus(ctx: Ctx, options: { id: string }): Promise<CommandResult> {
+  const record = await ctx.state.get(options.id);
+  if (!record) return fail("not-found", `${options.id} has no local state; run comforge start`);
+  if (!record.tdd) return { result: { initiative: options.id, tdd: null } };
+  return { result: { initiative: options.id, tdd: tddSummary(record.tdd, options.id) } };
+}
+
+// --- begin -------------------------------------------------------------------------------
+
+export async function tddBegin(
+  ctx: Ctx,
+  options: {
+    id: string;
+    criterion: string;
+    expect: string[];
+    allowMissing?: boolean;
+    acceptDirty?: boolean;
+  },
+): Promise<CommandResult> {
+  const { record, tdd, checkout } = await loadTdd(ctx, options.id);
+  const { head } = workspaceDigest(ctx.rt, checkout);
+  const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
+  const t = beginCycle(tdd, {
+    criterion: options.criterion,
+    expect: options.expect,
+    allowMissing: options.allowMissing === true,
+    head,
+    production,
+    acceptDirty: options.acceptDirty === true,
+    at: nowIso(ctx.rt.now()),
+  });
+  if (!t.ok) {
+    // Pre-existing implementation in observe mode is recorded on the cycle and accepted.
+    if (!(tdd.mode === "observe" && t.reason === "tdd-implementation-before-red"))
+      return refuse(t.reason, t.message, { next: nextAction(tdd, options.id) });
+  }
+  let violations: string[] = [];
+  const updated = await ctx.state.update(options.id, (r) => {
+    const live = r.tdd as TddState;
+    const again = beginCycle(live, {
+      criterion: options.criterion,
+      expect: options.expect,
+      allowMissing: options.allowMissing === true,
+      head,
+      production,
+      acceptDirty: options.acceptDirty === true || live.mode === "observe",
+      at: nowIso(ctx.rt.now()),
+    });
+    if (!again.ok) fail("conflict", `${again.message} (changed concurrently)`);
+    const cycle = (again as { value: Cycle }).value;
+    if (!t.ok) violations = [`${t.reason}: ${t.message}`];
+    live.cycles.push(cycle);
+  });
+  const cycle = (updated.tdd as TddState).cycles.at(-1) as Cycle;
+  return {
+    result: {
+      initiative: options.id,
+      cycle: cycle.number,
+      criterion: cycle.criterion,
+      phase: cycle.phase,
+      baseline: {
+        head,
+        production: Object.keys(production).length,
+        accepted: cycle.baseline.accepted,
+      },
+      ...(violations.length > 0 ? { violations } : {}),
+      next: nextAction(updated.tdd as TddState, options.id),
+    },
+  };
+}
+
+// --- run ---------------------------------------------------------------------------------
+
+/** Executes the pinned runner in the checkout and normalizes what it reported. */
+function execute(
+  ctx: Ctx,
+  trusted: ComforgeConfig,
+  tdd: TddState,
+  checkout: string,
+): {
+  exitStatus: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  report: ReturnType<typeof parseReport>;
+  outputSha256: string;
+  command: string[];
+} {
+  const runner = tdd.policy.runner;
+  if (!runner)
+    return fail("config-invalid", "the pinned TDD policy has no runner", {
+      reason: "tdd-state-unavailable",
+    });
+  const scratch = mkdtempSync(path.join(tmpdir(), "comforge-tdd-"));
+  const reportFile = path.join(scratch, runner.kind === "vitest" ? "report.json" : "report.xml");
+  const argv = runner.run.map((a) => a.replaceAll("{report}", reportFile));
+  try {
+    ctx.checkpoint();
+    const started = ctx.rt.now();
+    const r = ctx.rt.run(argv[0] as string, argv.slice(1), {
+      cwd: checkout,
+      env: {
+        ...childEnv(ctx.rt.env, { dropCredentials: credentialVariables(trusted) }),
+        COMFORGE_TDD: "1",
+      },
+      timeoutMs: runner.timeoutSeconds * 1000,
+    });
+    const durationMs = ctx.rt.now() - started;
+    let reportText: string | null = null;
+    if (existsSync(reportFile) && statSync(reportFile).size <= MAX_REPORT_BYTES)
+      reportText = readFileSync(reportFile, "utf8");
+    const report = parseReport(runner.kind, {
+      stdout: r.stdout,
+      stderr: r.stderr,
+      report: reportText,
+      root: checkout,
+    });
+    return {
+      exitStatus: r.status,
+      timedOut: r.timedOut,
+      durationMs,
+      report,
+      outputSha256: sha256(`${r.stdout}\0${r.stderr}\0${reportText ?? ""}`),
+      command: runner.run,
+    };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+function evidenceOf(
+  ctx: Ctx,
+  record: InitiativeRecord,
+  tdd: TddState,
+  cycle: Cycle,
+  kind: RunEvidence["kind"],
+  run: ReturnType<typeof execute>,
+  judgement: Judgement,
+  workspace: { head: string; digest: string },
+): RunEvidence {
+  return {
+    schema: TDD_EVIDENCE_SCHEMA,
+    kind,
+    initiative: record.operationId,
+    cycle: cycle.number,
+    criterion: cycle.criterion,
+    base: record.base.sha,
+    head: workspace.head,
+    workspace: workspace.digest,
+    policy: tdd.policyDigest,
+    runner: {
+      kind: tdd.policy.runner?.kind ?? "generic",
+      command: run.command,
+      structured: run.report.structured,
+    },
+    exitStatus: run.exitStatus,
+    timedOut: run.timedOut,
+    durationMs: run.durationMs,
+    outputSha256: run.outputSha256,
+    counts: countTests(run.report.tests),
+    tests: judgement.tests,
+    ...(run.report.suiteFailures.length > 0
+      ? { suiteFailures: run.report.suiteFailures.slice(0, 20) }
+      : {}),
+    classification: judgement.classification,
+    problems: judgement.problems.slice(0, 20),
+    at: nowIso(ctx.rt.now()),
+  };
+}
+
+/** Targets of every completed cycle: a later GREEN must keep them passing. */
+const priorTargets = (tdd: TddState, except: number) =>
+  tdd.cycles
+    .filter((c) => c.number !== except && c.outcome === "complete")
+    .flatMap((c) => c.targets ?? []);
+
+function protectedChanges(tdd: TddState, cycle: Cycle, now: FileDigests): string[] {
+  if (!tdd.policy.protectTests || !cycle.protected) return [];
+  return changedPaths(cycle.protected.files, now);
+}
+
+function outcome(
+  tdd: TddState,
+  record: InitiativeRecord,
+  cycle: Cycle,
+  evidence: RunEvidence,
+  extra: Record<string, unknown> = {},
+): CommandResult {
+  const ok = evidence.classification === "accepted";
+  const result = {
+    initiative: record.operationId,
+    cycle: cycle.number,
+    criterion: cycle.criterion,
+    kind: evidence.kind,
+    classification: evidence.classification,
+    counts: evidence.counts,
+    tests: evidence.tests,
+    problems: evidence.problems,
+    ...extra,
+  };
+  if (ok || tdd.mode === "observe")
+    return { result: ok ? result : { ...result, violations: evidence.problems } };
+  return refuse(
+    evidence.classification as TddReason,
+    `${evidence.kind.toUpperCase()} was not verified: ${evidence.problems.slice(0, 3).join("; ")}`,
+    result,
+  );
+}
+
+export async function tddRed(ctx: Ctx, options: { id: string }): Promise<CommandResult> {
+  const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
+  const cycle = requirePhase(tdd, "test-authoring", "tdd red", options.id);
+  const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
+  const early = changedPaths(cycle.baseline.production, production);
+  const workspace = workspaceDigest(ctx.rt, checkout);
+  // The tests as written are what RED freezes: a run that rewrites them (a snapshot update, a
+  // generated fixture) proves nothing about the files it leaves behind.
+  const before = protectedFiles(ctx.rt, checkout, tdd.policy);
+  const run = execute(ctx, trusted, tdd, checkout);
+  let judgement = judgeRed(cycle, run);
+  const rewritten = changedPaths(before, protectedFiles(ctx.rt, checkout, tdd.policy));
+  if (rewritten.length > 0)
+    judgement = {
+      ...judgement,
+      classification: "tdd-invalid-red-evidence",
+      problems: [
+        `the run changed protected files: ${rewritten.slice(0, 10).join(", ")}`,
+        ...judgement.problems,
+      ],
+    };
+  if (early.length > 0)
+    judgement = {
+      ...judgement,
+      classification: "tdd-implementation-before-red",
+      problems: [
+        `production files changed during test authoring: ${early.slice(0, 10).join(", ")}`,
+        ...judgement.problems,
+      ],
+    };
+  const evidence = evidenceOf(ctx, record, tdd, cycle, "red", run, judgement, workspace);
+  const advance = evidence.classification === "accepted" || tdd.mode === "observe";
+  const frozen = advance ? before : null;
+  await updateCycle(ctx, options.id, cycle, "test-authoring", (c) => {
+    appendEvidence(c, evidence);
+    if (!advance) return;
+    c.phase = "red-verified";
+    c.targets = evidence.tests;
+    c.protected = { digest: digestFiles(frozen as FileDigests), files: frozen as FileDigests };
+  });
+  return outcome(tdd, record, cycle, evidence, {
+    ...(advance ? { phase: "red-verified", protectedFiles: Object.keys(frozen ?? {}).length } : {}),
+  });
+}
+
+export async function tddGreen(ctx: Ctx, options: { id: string }): Promise<CommandResult> {
+  const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
+  const cycle = requirePhase(tdd, "red-verified", "tdd green", options.id);
+  return verifyGreen(ctx, record, trusted, tdd, checkout, cycle, "green");
+}
+
+export async function tddRefactor(
+  ctx: Ctx,
+  options: { id: string; noOp?: boolean },
+): Promise<CommandResult> {
+  const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
+  const cycle = requirePhase(tdd, "green-verified", "tdd refactor", options.id);
+  if (options.noOp) {
+    const now = workspaceDigest(ctx.rt, checkout);
+    if (now.digest !== cycle.greenWorkspace)
+      return refuse(
+        "tdd-verification-incomplete",
+        "the checkout changed since GREEN; a refactor needs revalidation (run without --no-op)",
+      );
+    const endProduction = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, [
+      "production",
+    ]);
+    await updateCycle(ctx, options.id, cycle, "green-verified", (c) => {
+      c.phase = "cycle-complete";
+      c.outcome = "complete";
+      c.closedAt = nowIso(ctx.rt.now());
+      c.endProduction = endProduction;
+    });
+    return {
+      result: {
+        initiative: options.id,
+        cycle: cycle.number,
+        criterion: cycle.criterion,
+        kind: "refactor",
+        classification: "accepted",
+        noOp: true,
+        phase: "cycle-complete",
+      },
+    };
+  }
+  return verifyGreen(ctx, record, trusted, tdd, checkout, cycle, "refactor");
+}
+
+async function verifyGreen(
+  ctx: Ctx,
+  record: InitiativeRecord,
+  trusted: ComforgeConfig,
+  tdd: TddState,
+  checkout: string,
+  cycle: Cycle,
+  kind: "green" | "refactor",
+): Promise<CommandResult> {
+  const from = kind === "green" ? "red-verified" : "green-verified";
+  const workspace = workspaceDigest(ctx.rt, checkout);
+  const run = execute(ctx, trusted, tdd, checkout);
+  // Checked after the run too: neither the agent nor the run may change a verified test.
+  const changedTests = protectedChanges(tdd, cycle, protectedFiles(ctx.rt, checkout, tdd.policy));
+  const targets = [...new Set([...(cycle.targets ?? []), ...priorTargets(tdd, cycle.number)])];
+  let judgement = judgeGreen(targets, run);
+  if (changedTests.length > 0)
+    judgement = {
+      ...judgement,
+      classification: "tdd-protected-test-write",
+      problems: [
+        `protected files changed after RED: ${changedTests.slice(0, 10).join(", ")}`,
+        ...judgement.problems,
+      ],
+    };
+  const evidence = evidenceOf(ctx, record, tdd, cycle, kind, run, judgement, workspace);
+  const advance = evidence.classification === "accepted" || tdd.mode === "observe";
+  const endProduction =
+    advance && kind === "refactor"
+      ? changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"])
+      : undefined;
+  await updateCycle(ctx, record.operationId, cycle, from, (c) => {
+    appendEvidence(c, evidence);
+    if (!advance) return;
+    c.greenWorkspace = workspace.digest;
+    // GREEN proved concrete identities: later runs and cycles require exactly these.
+    if (evidence.classification === "accepted")
+      c.targets = [...new Set([...evidence.tests.filter((t) => t.includes("::"))])].sort();
+    if (kind === "green") c.phase = "green-verified";
+    else {
+      c.phase = "cycle-complete";
+      c.outcome = "complete";
+      c.closedAt = nowIso(ctx.rt.now());
+      c.endProduction = endProduction;
+    }
+  });
+  // Nonblocking scope diagnostic: what this cycle changed in production. Whether that is the
+  // minimal implementation is a review judgement; no line or file count is enforced.
+  const scope = changedPaths(
+    cycle.baseline.production,
+    changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]),
+  );
+  return outcome(tdd, record, cycle, evidence, {
+    ...(advance ? { phase: kind === "green" ? "green-verified" : "cycle-complete" } : {}),
+    diagnostics: { productionFilesChanged: scope.length, paths: scope.slice(0, 20) },
+  });
+}
+
+// --- reset and exceptions ---------------------------------------------------------------
+
+/**
+ * Who may discard verified evidence: the trusted policy decides, never the caller. A cycle with no
+ * accepted evidence (still authoring tests) can always be reset: there is nothing to lose.
+ */
+function authorizeException(tdd: TddState, what: string, cycle: Cycle | null): "operator" | null {
+  const verified = cycle ? cycle.evidence.some((e) => e.classification === "accepted") : true;
+  if (!verified) return null;
+  if (tdd.mode === "observe" || tdd.policy.exceptions === "operator") return "operator";
+  return refuse(
+    "tdd-exception-unauthorized",
+    `${what} needs workflow.tdd.exceptions "operator" in the trusted configuration (an owner decision merged to the base)`,
+  );
+}
+
+export async function tddReset(
+  ctx: Ctx,
+  options: { id: string; reason: string },
+): Promise<CommandResult> {
+  const { record, tdd, checkout } = await loadTdd(ctx, options.id);
+  const reason = requireReason(options.reason);
+  const open = openCycle(tdd);
+  if (!open) return refuse("tdd-phase-transition-denied", "no cycle is open to reset");
+  const authorizedBy = authorizeException(tdd, "resetting a verified cycle", open);
+  const at = nowIso(ctx.rt.now());
+  const { head } = workspaceDigest(ctx.rt, checkout);
+  const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
+  const updated = await updateCycle(ctx, options.id, open, open.phase, (c, live) => {
+    c.outcome = "reset";
+    c.closedAt = at;
+    c.exception = { reason, authorizedBy: "operator", at };
+    // The same criterion starts over from today's state; the old cycle stays in history.
+    live.cycles.push({
+      number: live.cycles.length + 1,
+      criterion: c.criterion,
+      expect: c.expect,
+      allowMissing: c.allowMissing,
+      phase: "test-authoring",
+      startedAt: at,
+      baseline: { head, production, accepted: changedPaths(c.baseline.production, production) },
+      evidence: [],
+    });
+  });
+  return {
+    result: {
+      initiative: options.id,
+      reset: open.number,
+      cycle: (updated.tdd as TddState).cycles.length,
+      phase: "test-authoring",
+      authorizedBy: authorizedBy ?? "unverified-cycle",
+      next: nextAction(updated.tdd as TddState, options.id),
+    },
+  };
+}
+
+export async function tddException(
+  ctx: Ctx,
+  options: { id: string; reason: string },
+): Promise<CommandResult> {
+  const { tdd } = await loadTdd(ctx, options.id);
+  const reason = requireReason(options.reason);
+  const open = openCycle(tdd);
+  const authorizedBy = authorizeException(tdd, "an applicability exception", null) ?? "operator";
+  const at = nowIso(ctx.rt.now());
+  await ctx.state.update(options.id, (r) => {
+    const live = r.tdd as TddState;
+    if (open) {
+      const c = live.cycles.find((x) => x.number === open.number) as Cycle;
+      c.outcome = "excepted";
+      c.closedAt = at;
+      c.exception = { reason, authorizedBy, at };
+    } else live.exception = { reason, authorizedBy, at };
+  });
+  return {
+    result: {
+      initiative: options.id,
+      excepted: open ? { cycle: open.number, criterion: open.criterion } : "initiative",
+      authorizedBy,
+      reason,
+    },
+  };
+}
+
+function requireReason(reason: string): string {
+  const r = reason.trim();
+  if (r.length < 10 || r.length > 500)
+    fail("usage", "--reason is required: 10-500 characters saying why");
+  return r;
+}
+
+// --- final verification -----------------------------------------------------------------
+
+export const TDD_ACTIONS = [
+  "status",
+  "begin",
+  "red",
+  "green",
+  "refactor",
+  "reset",
+  "exception",
+] as const;
+export type TddAction = (typeof TDD_ACTIONS)[number];
+
+export interface TddOptions {
+  action: TddAction;
+  id: string;
+  criterion?: string;
+  expect?: string[];
+  allowMissing?: boolean;
+  acceptDirty?: boolean;
+  noOp?: boolean;
+  reason?: string;
+}
+
+/** `comforge tdd <action> <initiative>`: one entry point for the CLI, the services and MCP. */
+export async function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult> {
+  const { id } = options;
+  switch (options.action) {
+    case "status":
+      return tddStatus(ctx, { id });
+    case "begin":
+      if (!options.criterion) return fail("usage", "tdd begin needs --criterion ID");
+      return tddBegin(ctx, {
+        id,
+        criterion: options.criterion,
+        expect: options.expect ?? [],
+        allowMissing: options.allowMissing,
+        acceptDirty: options.acceptDirty,
+      });
+    case "red":
+      return tddRed(ctx, { id });
+    case "green":
+      return tddGreen(ctx, { id });
+    case "refactor":
+      return tddRefactor(ctx, { id, noOp: options.noOp });
+    case "reset":
+      return tddReset(ctx, { id, reason: options.reason ?? "" });
+    case "exception":
+      return tddException(ctx, { id, reason: options.reason ?? "" });
+    default:
+      return fail("usage", `tdd actions: ${TDD_ACTIONS.join(", ")}`);
+  }
+}
