@@ -1,0 +1,29 @@
+{
+  "schema": "comforge-docs-rendering-tests/v1",
+  "base": "fc77d22",
+  "website": {
+    "sync:check": "passed: 145 generated files",
+    "check:design": "passed, including the new scoped-global rule",
+    "test": { "files": 8, "passed": 149, "failed": 0 },
+    "generate": "passed",
+    "typecheck": "passed (nuxt typecheck and tsconfig.tools.json, which now includes renderer/render.ts)",
+    "check:output": "passed: 148 pages, 25,445 internal links, 702 frozen anchors, 7 diagrams",
+    "hosting:check": "passed (Wrangler dry run)",
+    "test:e2e": { "passed": 176, "failed": 0, "projects": ["desktop", "mobile"] },
+    "diagrams": "7 fences, 7 unique, 14 assets; two consecutive runs wrote 0 files"
+  },
+  "repository": {
+    "lint": "passed (Biome, warnings fail)",
+    "typecheck": "passed",
+    "validate": "24 validators passed, including hygiene, architecture and security",
+    "test": [
+      { "suite": "packages/cli", "ran": 790, "passed": 784, "failed": 0 },
+      { "suite": "packages/mcp", "ran": 237, "passed": 237, "failed": 0 },
+      { "suite": "core, github, ledger, knowledge, validation, artifacts", "ran": 1225, "passed": 1225, "failed": 0 },
+      { "suite": "mcp stdio", "ran": 3, "passed": 3, "failed": 0 },
+      { "suite": "tests (repository)", "ran": 688, "passed": 688, "failed": 0 },
+      { "suite": "tests/benchmarks", "ran": 90, "passed": 71, "failed": 0 }
+    ]
+  },
+  "notRun": ["manual screen reader", "physical devices", "CI (runs on the pull request)"]
+}
