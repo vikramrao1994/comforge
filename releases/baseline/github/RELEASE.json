@@ -1,27 +1,27 @@
 {
   "schema": "comforge-release/v1",
   "package": "@comforge/github",
-  "version": "0.7.0",
-  "tag": "github/v0.7.0",
+  "version": "0.7.1",
+  "tag": "github/v0.7.1",
   "source": {
-    "commit": "1ed1178eb5bb131532e012d8af99ae7f0e0045b6",
-    "packageTree": "0fe5b9e07fbcdd8d22802e73deba70e5da71270c",
-    "exampleTree": "c8d0fb138e17c3a7eeb25632c8ea012cde8978cc"
+    "commit": "5fc4f70c2eea140490985ccc9b201903087366a0",
+    "packageTree": "726c064ccd4e840957d8c22f4f9edaf7dd34d3bf",
+    "exampleTree": "a44d2c3da0b984bd0d2c2322cd55f1cc59765111"
   },
   "toolchain": {
     "typescript": "7.0.2"
   },
   "tarball": {
-    "file": "comforge-github-0.7.0.tgz",
-    "sha256": "a9ab4662f5de09012788dcb2d01992af6269b9b1175e9dfd23c1e5d0923e4250",
-    "integrity": "sha512-7aFZZiNUg6NKnjNwpDKXQVvEBS4XHeLOJ0q1IYPdedTIViegTkUYy2LHHeARPr0VXJIEwAoEA+EUPAZwAbRV9A=="
+    "file": "comforge-github-0.7.1.tgz",
+    "sha256": "8397c9a66df7bf499f737ea91829836675a5587ce6c2557270d40d6a45c30455",
+    "integrity": "sha512-FscrkXZ3U+hT5ZqNO/BZ7GyW9SI9sjoMhecrDPwHtawq4347MDfqsY1/j1JGrq4KCsefbkI5sk70eHKz1gLYEQ=="
   },
   "files": {
-    ".github/comforge/npm-release.mjs": "d802ab350e87a164c1d7ae80e3ba5e0aadb96047caa516f15c6a7569728c5027",
+    ".github/comforge/npm-release.mjs": "db718cb47c349916c110b56c677dc0d9d7863571e982acc2ffb46a92550a28ae",
     ".github/workflows/npm-publish-github.yml": "89cdfc1d0b9081732be73e2fb868342eb3e2d1f6af56fb833e68717c7f83b3cb",
-    "CHANGELOG.md": "cc029900e5ada9974c1dacf7a4ab2ac3536de7450e3a6773ecc15407dfb707cd",
+    "CHANGELOG.md": "e871fcb1c37a14a47807e870691dbeffe4c89f51e6a9f758046627d70dd120c9",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "README.md": "9f6a806e96d2485fa805697579eafdc22d6cd0dc463015c24b8e3304f32a9422",
+    "README.md": "7cd22e2a886bad21b6c17ba739b91b867404bd62ea62e721cd22d6ac54576c1c",
     "dist/errors.d.ts": "e3eb1161164ee034d2db0d6460f2a8f50942e7d3ccfdbaf958ca1a73d843af66",
     "dist/errors.js": "9e5582742b3f52815d790dc938bf0006f4fd37d3243c1bc0d210f4684da5ba7b",
     "dist/evidence.d.ts": "cbd33044c487f6cadc884da3dddeed9e5690136c6b7c094367cbffd96940cfad",
@@ -40,13 +40,13 @@
     "dist/transport.js": "32d15549ec2f389857ebf6d7ee924e2a1a41ee2feb4791f9ed241e895d86d706",
     "dist/writer.d.ts": "389beaae2a12c57385954ab0c4f6b359bca036eebe73ef41804a51371f3d7eb1",
     "dist/writer.js": "f4d485e00f72f2d51ce76a309e9bcb083057316772eb080d35a9347d37441f29",
-    "examples/github-consumer/package.json": "dbc8ffd7074d1b0a555c8c658779cdb7ed90c5e462e46e2e96f649806001144a",
+    "examples/github-consumer/package.json": "39ec3da2554888dfaa5ffd4edf7ffc28cceb4301279066bcbbeb7eb3417a7d79",
     "examples/github-consumer/src/fakeGitHub.ts": "ae0e373a68ada072580520ba7e092e18db2b3a82d13704489cea1f2440960a56",
     "examples/github-consumer/src/main.ts": "c3a73d69109b4e338f7a01bf0697254c825797e2e3595248e1eb9e86a263de1d",
     "examples/github-consumer/src/writer.ts": "b5a0fb88931606f0fb1c691f766cbe547fbf5830ea39e4b767b0c1651ff04599",
     "examples/github-consumer/tsconfig.json": "6eb26b5b55a4f91fc253f358bd6929e6e41373a0c967bbf661f58f5c99dc1806",
     "llms.txt": "796318e30d449ddf9f9a38c3aa30249802e78b3d4eee190b32895c5240291c79",
-    "package.json": "a402b2b343145099e2ca4291f08bf59a73b143742fd36f26c29691266182f948",
+    "package.json": "7511aa73e20053a4b6c31dc766510781d6d1716c2a85693504c2493a171ba02b",
     "src/errors.ts": "62efe177ff701c442e50c06f7fbb362979d7b6b1e885ad2e184418570ef39f48",
     "src/evidence.ts": "7436bb5a8da2e85b46fb4e301ca0c3e79572737ab5c2b3d9b61e9164317120f6",
     "src/index.ts": "2d12747b5fbc684fed379bab4d6226a408a0774fb7e18914389cc968c3befbf8",
