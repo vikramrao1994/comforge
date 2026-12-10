@@ -206,6 +206,7 @@ finding makes the result `FAIL`, and `deliver` refuses the commit.
 | `reason: tdd-invalid-red-evidence`, `… did not load or build` | a syntax or build error, not missing code | fix the test; only missing code counts, with `--allow-missing` |
 | `reason: tdd-protected-test-write` | a verified test or runner file changed after RED | restore it; a changed requirement needs `tdd reset --reason TEXT` |
 | `authorization-required`, `reason: tdd-exception-unauthorized` | a verified-cycle reset, an exception or `--accept-dirty` without an owner grant | give the owner the printed `grantTemplate` to sign (`comforge grant sign`), then rerun with `--grant FILE`; operator-mode repositories cannot authorize these |
+| GREEN: `… was not executed` after an `--allow-missing` RED | the `--expect` name does not match the test's identity (`describe > test`); it can only be checked once the file loads | name it exactly at `begin`; to change it after RED, `tdd reset` needs an owner grant |
 | `reason: tdd-reduced-guarantees` | a `generic` runner, or a runner that wrote no report | use a structured runner and put `{report}` in its command |
 | `verify` FAIL with `tdd-verification-incomplete` | a cycle is open, or production changed after the last cycle | finish the cycle, or begin one for the change |
 | a `tdd` command was interrupted, or two ran at once | each transition is one atomic update; the loser changes nothing | run `tdd status`, then the step it names; a repeated transition is refused, never applied twice |
