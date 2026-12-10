@@ -3,7 +3,7 @@
  * coverage handling, and the exception ledger.
  */
 import { AnalyzerUnavailable, loadAnalyzer, unavailableGraph, } from "./analyzers.js";
-import { graphCoverage, mergeGraphs } from "./graph.js";
+import { emptyGraph, graphCoverage, METADATA_LANGUAGES, mergeGraphs, } from "./graph.js";
 import { compareStrings, isWithin, matchesAny } from "./paths.js";
 /** The leading literal segments of a glob — the directory a walk must start from. */
 export function staticPrefix(glob) {
@@ -141,14 +141,129 @@ export async function runAnalyzers(repo, analyzers, files, request, load = loadA
     return mergeGraphs(graphs);
 }
 /**
- * Applies the policy's coverage requirements: a required analyzer that is unavailable, or a
- * coverage gap configured as `incomplete`, makes the run incomplete; `warn`/`error` turn each gap
- * into a finding. A clean result therefore always means complete facts.
+ * Loads analyzers without analyzing anything, to establish that each can run: an `unavailable`
+ * record with the reason, or a `complete` record that lists no file.
  */
-export function evaluateCoverage(graph, policy, configured, inScope = () => true) {
+export async function probeAnalyzers(analyzers, ids, load = loadAnalyzer) {
+    const graph = emptyGraph();
+    for (const id of ids) {
+        try {
+            const analyzer = await load(id, analyzers[id]);
+            graph.analyzers.push({
+                id,
+                language: analyzer.language,
+                status: "complete",
+                reason: "loaded to establish availability; no file needed analysis",
+            });
+        }
+        catch (error) {
+            if (!(error instanceof AnalyzerUnavailable))
+                throw error;
+            graph.analyzers.push({ id, language: id, status: "unavailable", reason: error.message });
+        }
+    }
+    return graph;
+}
+/**
+ * A supplied graph whose rust analyzer does not declare qualified-path facts (an older producer)
+ * proves nothing about Rust paths outside `use`: the reason a rule reading its edges cannot judge.
+ */
+export function rustPathFactsReason(graph) {
+    const rust = graph.analyzers.find((a) => a.id === "rust" && a.status !== "unavailable");
+    if (!rust || (rust.facts ?? []).includes("qualified-paths"))
+        return undefined;
+    if (!graph.files.some((f) => f.language === "rust"))
+        return undefined;
+    return "the supplied graph's rust analyzer does not declare qualified-path facts (a graph from an older producer), so Rust paths outside `use` declarations are unknown";
+}
+/** The analyzers a policy requires: `coverage.require`, or every configured one when omitted. */
+export function requiredAnalyzers(policy, configured) {
+    return [...new Set(policy.require ?? configured)].sort(compareStrings);
+}
+/**
+ * Required analyzers the policy does not configure. A static property of the policy, so it is
+ * judged before anything else — `check` cannot skip it, a supplied graph cannot satisfy it.
+ */
+export function unconfiguredRequired(policy, configured) {
+    return requiredAnalyzers(policy, configured).filter((id) => !configured.includes(id));
+}
+export function unconfiguredReason(id) {
+    const example = id === "typescript" ? `{ "extensions": [".ts"] }` : "{}";
+    return `required analyzer ${id} is not configured: coverage.require lists "${id}" but analyzers.${id} is absent, so no ${id} file was analyzed — add "analyzers": { "${id}": ${example} } to the policy, or remove "${id}" from coverage.require`;
+}
+function missingCoverage(id, reason) {
+    return {
+        analyzer: id,
+        language: id,
+        status: "missing",
+        reason,
+        files: 0,
+        parsed: 0,
+        failed: 0,
+        edges: 0,
+        unresolved: 0,
+        unsupported: 0,
+    };
+}
+/**
+ * Applies the policy's coverage requirements. Required coverage is computed from the policy, never
+ * from the records a graph happens to contain: for each required analyzer id it establishes that
+ * the analyzer is configured, that the graph declares it, and that it ran (`complete` or
+ * `partial`). A required analyzer that is not configured, absent from the graph, or unavailable
+ * makes the run incomplete — absence of records is never successful coverage. Coverage gaps then
+ * follow `parseFailures` / `unresolved` / `unsupported`: `incomplete` makes the run incomplete,
+ * `warn`/`error` turn each gap into a finding. A clean result therefore always means complete facts.
+ *
+ * A required analyzer that ran over zero source files is not a gap (an empty configured scope is
+ * legitimate) but is never reported as scanned coverage: its coverage entry counts zero files, and
+ * `validate` with an explicit `coverage.require` adds a warning saying so.
+ */
+export function evaluateCoverage(graph, policy, inputs) {
     const findings = [];
     const reasons = [];
-    const required = policy.require ?? configured;
+    const inScope = inputs.inScope ?? (() => true);
+    const required = requiredAnalyzers(policy, inputs.configured);
+    const missing = [];
+    for (const id of required) {
+        const record = graph.analyzers.find((a) => a.id === id);
+        if (!inputs.configured.includes(id)) {
+            const reason = unconfiguredReason(id);
+            reasons.push(reason);
+            if (!record)
+                missing.push(missingCoverage(id, `not configured in analyzers.${id}`));
+            continue;
+        }
+        if (!record) {
+            if (!inputs.analyzersRan)
+                continue;
+            const reason = `required analyzer ${id} is configured but the graph declares no ${id} analyzer, so its files were not analyzed`;
+            reasons.push(reason);
+            missing.push(missingCoverage(id, "absent from the graph"));
+            continue;
+        }
+        if (record.status === "unavailable") {
+            reasons.push(`analyzer ${id} is unavailable: ${record.reason ?? "unknown reason"}`);
+            continue;
+        }
+        const sources = graph.files.filter((f) => f.analyzer === id && !METADATA_LANGUAGES.has(f.language));
+        // Only for an explicit `coverage.require`: an implicitly required (merely configured) analyzer
+        // keeps its earlier output.
+        if (inputs.mode === "validate" &&
+            policy.require !== undefined &&
+            inputs.emptyScopeWarning !== false &&
+            sources.length === 0)
+            findings.push({
+                rule: "coverage/empty-required-analyzer",
+                type: "coverage",
+                severity: "warning",
+                message: `required analyzer ${id} ran over zero source files in this policy's scope, so it covered nothing — if ${id} code exists, check the domain roots, \`sources\` and rule globs`,
+            });
+    }
+    // An unavailable analyzer that is configured but not required (an explicit `coverage.require`
+    // that omits it) is a stated choice and does not block. A limit truncated the facts themselves: never a coverage choice, always incomplete.
+    for (const d of graph.diagnostics)
+        if (d.kind === "limit")
+            reasons.push(`${d.analyzer}: ${d.message}`);
     const acknowledgedUsed = new Set();
     const acknowledged = (path) => {
         if (path === undefined)
@@ -160,14 +275,6 @@ export function evaluateCoverage(graph, policy, configured, inScope = () => true
         return true;
     };
     const scoped = (path) => (path === undefined || inScope(path)) && !acknowledged(path);
-    for (const a of graph.analyzers) {
-        if (a.status === "unavailable" && required.includes(a.id))
-            reasons.push(`analyzer ${a.id} is unavailable: ${a.reason ?? "unknown reason"}`);
-    }
-    // A limit truncated the facts themselves: never a coverage choice, always incomplete.
-    for (const d of graph.diagnostics)
-        if (d.kind === "limit")
-            reasons.push(`${d.analyzer}: ${d.message}`);
     const apply = (action, what, items) => {
         if (items.length === 0 || action === "ignore")
             return;
@@ -211,7 +318,8 @@ export function evaluateCoverage(graph, policy, configured, inScope = () => true
     const unusedAcknowledgements = policy.acknowledged
         .filter((_, i) => !acknowledgedUsed.has(i))
         .map((a) => a.glob);
-    return { findings, reasons, coverage: graphCoverage(graph), unusedAcknowledgements };
+    const coverage = [...graphCoverage(graph), ...missing].sort((a, b) => compareStrings(a.analyzer, b.analyzer));
+    return { findings, reasons, coverage, unusedAcknowledgements };
 }
 export function unusedAcknowledgementFindings(globs) {
     return globs.map((glob) => ({

@@ -719,6 +719,7 @@ export declare const ArchitectureRuleSchema: z.ZodDiscriminatedUnion<readonly [z
         import: "import";
         "module-declaration": "module-declaration";
         "package-dependency": "package-dependency";
+        path: "path";
         reexport: "reexport";
         require: "require";
         use: "use";
@@ -838,6 +839,41 @@ export declare const ArchitectureRuleSchema: z.ZodDiscriminatedUnion<readonly [z
     knownEdges: z.ZodDefault<z.ZodArray<z.ZodObject<{
         from: z.ZodString;
         to: z.ZodString;
+        reason: z.ZodString;
+    }, z.core.$strict>>>;
+}, z.core.$strict>, z.ZodObject<{
+    id: z.ZodString;
+    severity: z.ZodEnum<{
+        error: "error";
+        warning: "warning";
+    }>;
+    description: z.ZodOptional<z.ZodString>;
+    remediation: z.ZodOptional<z.ZodString>;
+    type: z.ZodLiteral<"symbol-usage">;
+    language: z.ZodEnum<{
+        go: "go";
+    }>;
+    from: z.ZodArray<z.ZodString>;
+    symbols: z.ZodArray<z.ZodObject<{
+        package: z.ZodString;
+        names: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+    usages: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        call: "call";
+        reference: "reference";
+    }>>>;
+    ignoreKinds: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        build: "build";
+        dynamic: "dynamic";
+        runtime: "runtime";
+        test: "test";
+        type: "type";
+        unknown: "unknown";
+    }>>>;
+    exceptions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        path: z.ZodString;
+        package: z.ZodString;
+        name: z.ZodString;
         reason: z.ZodString;
     }, z.core.$strict>>>;
 }, z.core.$strict>, z.ZodObject<{
@@ -1010,6 +1046,7 @@ export declare const ArchitecturePolicySchema: z.ZodObject<{
             import: "import";
             "module-declaration": "module-declaration";
             "package-dependency": "package-dependency";
+            path: "path";
             reexport: "reexport";
             require: "require";
             use: "use";
@@ -1129,6 +1166,41 @@ export declare const ArchitecturePolicySchema: z.ZodObject<{
         knownEdges: z.ZodDefault<z.ZodArray<z.ZodObject<{
             from: z.ZodString;
             to: z.ZodString;
+            reason: z.ZodString;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>, z.ZodObject<{
+        id: z.ZodString;
+        severity: z.ZodEnum<{
+            error: "error";
+            warning: "warning";
+        }>;
+        description: z.ZodOptional<z.ZodString>;
+        remediation: z.ZodOptional<z.ZodString>;
+        type: z.ZodLiteral<"symbol-usage">;
+        language: z.ZodEnum<{
+            go: "go";
+        }>;
+        from: z.ZodArray<z.ZodString>;
+        symbols: z.ZodArray<z.ZodObject<{
+            package: z.ZodString;
+            names: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>>;
+        usages: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+            call: "call";
+            reference: "reference";
+        }>>>;
+        ignoreKinds: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+            build: "build";
+            dynamic: "dynamic";
+            runtime: "runtime";
+            test: "test";
+            type: "type";
+            unknown: "unknown";
+        }>>>;
+        exceptions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            path: z.ZodString;
+            package: z.ZodString;
+            name: z.ZodString;
             reason: z.ZodString;
         }, z.core.$strict>>>;
     }, z.core.$strict>, z.ZodObject<{

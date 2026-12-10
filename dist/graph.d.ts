@@ -5,7 +5,10 @@
  * (`--graph`), so `parseGraph` treats it as untrusted: strict schema, bounded sizes, contained
  * paths, and every edge must name an analyzer the graph declares.
  *
- * Static source relationships (imports, `use`, module declarations) are the only edges here.
+ * Static source relationships (imports, `use`, module declarations, Rust qualified paths) are the
+ * only edges here. Symbol facts (which package member a file references or calls) are a separate,
+ * optional list an analyzer produces only when a policy asks for them, and declares in its
+ * analyzer record's `facts`, so a graph without them is never mistaken for one without usages.
  * Cross-language relationships (FFI, a service call, an HTTP API) are never inferred from source:
  * a policy declares them explicitly, so a graph cannot invent or hide one.
  */
@@ -16,7 +19,9 @@ export declare const GRAPH_SCHEMA = "comforge-dependency-graph/v1";
 export declare const EDGE_KINDS: readonly ["runtime", "type", "dynamic", "build", "test", "unknown"];
 export type EdgeKind = (typeof EDGE_KINDS)[number];
 /** The syntax that produced an edge, so a policy can include or exclude it precisely. */
-export declare const EDGE_RELATIONS: readonly ["import", "reexport", "require", "dynamic-import", "module-declaration", "use", "extern-crate", "package-dependency"];
+export declare const EDGE_RELATIONS: readonly ["import", "reexport", "require", "dynamic-import", "module-declaration", "use", "extern-crate", "package-dependency", 
+/** A Rust path written in code (`std::net::TcpStream::connect(…)`) rather than in a `use`. */
+"path"];
 export type EdgeRelation = (typeof EDGE_RELATIONS)[number];
 /**
  * `resolved`: `to` is a file in the repository. `external`: a package or built-in outside the
@@ -32,9 +37,18 @@ export declare const LIMITS: {
     readonly diagnostics: 100000;
     readonly literals: 2000000;
     readonly annotations: 100000;
+    readonly symbols: 2000000;
     readonly text: 4096;
     readonly analyzers: 32;
 };
+/**
+ * Optional fact families an analyzer declares it produced completely for the files it lists.
+ * `symbols`: package-member references and calls (`symbols`). `qualified-paths`: Rust paths
+ * outside `use` declarations, as `path` edges. A rule that needs a family treats a graph whose
+ * analyzer does not declare it as incomplete — absence of a declaration is never absence of usage.
+ */
+export declare const FACT_FAMILIES: readonly ["symbols", "qualified-paths"];
+export type FactFamily = (typeof FACT_FAMILIES)[number];
 export declare const GraphAnalyzerSchema: z.ZodObject<{
     id: z.ZodString;
     language: z.ZodString;
@@ -45,6 +59,10 @@ export declare const GraphAnalyzerSchema: z.ZodObject<{
         unavailable: "unavailable";
     }>;
     reason: z.ZodOptional<z.ZodString>;
+    facts: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        "qualified-paths": "qualified-paths";
+        symbols: "symbols";
+    }>>>;
 }, z.core.$strict>;
 export declare const GraphFileSchema: z.ZodObject<{
     path: z.ZodString;
@@ -71,6 +89,7 @@ export declare const GraphEdgeSchema: z.ZodObject<{
         import: "import";
         "module-declaration": "module-declaration";
         "package-dependency": "package-dependency";
+        path: "path";
         reexport: "reexport";
         require: "require";
         use: "use";
@@ -114,6 +133,44 @@ export declare const GraphAnnotationSchema: z.ZodObject<{
     detail: z.ZodOptional<z.ZodString>;
     analyzer: z.ZodString;
 }, z.core.$strict>;
+/**
+ * A reference to a member of a package, as written in source: `os.StartProcess` in Go is
+ * `{ package: "os", symbol: "StartProcess" }` — the canonical import path, never the local name.
+ * `call`: the reference is the callee of a call (directly, parenthesized, or instantiated).
+ * `reference`: any other use (a function value, an assignment, a type, a field of a value).
+ * `resolved`: the analyzer bound the name to that package syntactically. `ambiguous`: the name
+ * may belong to that package but syntax alone cannot tell (two dot imports, a composite literal
+ * key); a rule that would match it cannot judge the file.
+ */
+export declare const GraphSymbolSchema: z.ZodObject<{
+    path: z.ZodString;
+    line: z.ZodNumber;
+    column: z.ZodOptional<z.ZodNumber>;
+    package: z.ZodString;
+    symbol: z.ZodString;
+    usage: z.ZodEnum<{
+        call: "call";
+        reference: "reference";
+    }>;
+    resolution: z.ZodEnum<{
+        ambiguous: "ambiguous";
+        resolved: "resolved";
+    }>;
+    kind: z.ZodEnum<{
+        build: "build";
+        dynamic: "dynamic";
+        runtime: "runtime";
+        test: "test";
+        type: "type";
+        unknown: "unknown";
+    }>;
+    via: z.ZodEnum<{
+        "dot-import": "dot-import";
+        linkname: "linkname";
+        selector: "selector";
+    }>;
+    analyzer: z.ZodString;
+}, z.core.$strict>;
 export declare const GraphSchema: z.ZodObject<{
     schema: z.ZodLiteral<"comforge-dependency-graph/v1">;
     provenance: z.ZodOptional<z.ZodObject<{
@@ -131,6 +188,10 @@ export declare const GraphSchema: z.ZodObject<{
             unavailable: "unavailable";
         }>;
         reason: z.ZodOptional<z.ZodString>;
+        facts: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            "qualified-paths": "qualified-paths";
+            symbols: "symbols";
+        }>>>;
     }, z.core.$strict>>;
     files: z.ZodArray<z.ZodObject<{
         path: z.ZodString;
@@ -157,6 +218,7 @@ export declare const GraphSchema: z.ZodObject<{
             import: "import";
             "module-declaration": "module-declaration";
             "package-dependency": "package-dependency";
+            path: "path";
             reexport: "reexport";
             require: "require";
             use: "use";
@@ -198,6 +260,35 @@ export declare const GraphSchema: z.ZodObject<{
         detail: z.ZodOptional<z.ZodString>;
         analyzer: z.ZodString;
     }, z.core.$strict>>>;
+    symbols: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        path: z.ZodString;
+        line: z.ZodNumber;
+        column: z.ZodOptional<z.ZodNumber>;
+        package: z.ZodString;
+        symbol: z.ZodString;
+        usage: z.ZodEnum<{
+            call: "call";
+            reference: "reference";
+        }>;
+        resolution: z.ZodEnum<{
+            ambiguous: "ambiguous";
+            resolved: "resolved";
+        }>;
+        kind: z.ZodEnum<{
+            build: "build";
+            dynamic: "dynamic";
+            runtime: "runtime";
+            test: "test";
+            type: "type";
+            unknown: "unknown";
+        }>;
+        via: z.ZodEnum<{
+            "dot-import": "dot-import";
+            linkname: "linkname";
+            selector: "selector";
+        }>;
+        analyzer: z.ZodString;
+    }, z.core.$strict>>>;
 }, z.core.$strict>;
 export type DependencyGraph = z.infer<typeof GraphSchema>;
 export type GraphEdge = z.infer<typeof GraphEdgeSchema>;
@@ -206,6 +297,7 @@ export type GraphDiagnostic = z.infer<typeof GraphDiagnosticSchema>;
 export type GraphLiteral = z.infer<typeof GraphLiteralSchema>;
 export type GraphAnnotation = z.infer<typeof GraphAnnotationSchema>;
 export type GraphAnalyzer = z.infer<typeof GraphAnalyzerSchema>;
+export type GraphSymbol = z.infer<typeof GraphSymbolSchema>;
 export declare class GraphError extends Error {
     readonly issues: readonly string[];
     constructor(message: string, issues: readonly string[]);
@@ -230,5 +322,9 @@ export declare function dependencyKey(e: GraphEdge): string;
 export declare function emptyGraph(): DependencyGraph;
 /** Merges per-analyzer graphs into one, in deterministic order. */
 export declare function mergeGraphs(graphs: readonly DependencyGraph[]): DependencyGraph;
+/** Deterministic order of symbol facts: a total order over every field but `column`'s absence. */
+export declare function compareSymbols(a: GraphSymbol, b: GraphSymbol): number;
+/** Whether a graph's analyzer `id` declares it produced fact family `family`. */
+export declare function declaresFacts(graph: DependencyGraph, id: string, family: FactFamily): boolean;
 /** Per-analyzer coverage summary of a graph. */
 export declare function graphCoverage(graph: DependencyGraph): AnalyzerCoverage[];

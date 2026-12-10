@@ -37,6 +37,7 @@ import {
   type GraphEdge,
   type GraphFile,
   type GraphLiteral,
+  LIMITS,
 } from "./graph.ts";
 import {
   basenameOf,
@@ -54,11 +55,60 @@ const STD_CRATES = new Set(["std", "core", "alloc", "proc_macro", "test"]);
 interface SyntaxNode {
   readonly type: string;
   readonly text: string;
+  readonly isNamed: boolean;
+  readonly startIndex: number;
+  readonly endIndex: number;
   readonly startPosition: { readonly row: number };
+  readonly children: readonly SyntaxNode[];
   readonly namedChildren: readonly SyntaxNode[];
+  readonly parent: SyntaxNode | null;
   readonly hasError: boolean;
   childForFieldName(name: string): SyntaxNode | null;
   descendantsOfType(types: string | string[]): SyntaxNode[];
+  walk(): Cursor;
+}
+/** The web-tree-sitter cursor view: walks a tree without materializing a node per step. */
+interface Cursor {
+  readonly nodeType: string;
+  readonly nodeIsNamed: boolean;
+  readonly nodeText: string;
+  readonly startPosition: { readonly row: number };
+  readonly currentFieldName: string | null;
+  readonly currentNode: SyntaxNode;
+  gotoFirstChild(): boolean;
+  gotoNextSibling(): boolean;
+  gotoParent(): boolean;
+  copy(): Cursor;
+  delete(): void;
+}
+
+/**
+ * Pre-order traversal of `root`'s descendants with one cursor: `enter` decides whether to descend
+ * (true pushes a level, matched by one `exit`). The cursor is always released.
+ */
+function traverse(root: SyntaxNode, enter: (cursor: Cursor) => boolean, exit: () => void): void {
+  const cursor = root.walk();
+  try {
+    if (!cursor.gotoFirstChild()) return;
+    let depth = 0;
+    for (;;) {
+      if (enter(cursor)) {
+        if (cursor.gotoFirstChild()) {
+          depth++;
+          continue;
+        }
+        exit();
+      }
+      for (;;) {
+        if (cursor.gotoNextSibling()) break;
+        if (depth === 0 || !cursor.gotoParent()) return;
+        depth--;
+        exit();
+      }
+    }
+  } finally {
+    cursor.delete();
+  }
 }
 interface Tree {
   readonly rootNode: SyntaxNode;
@@ -243,12 +293,21 @@ interface UsePath {
 
 function segmentsOf(node: SyntaxNode | null): string[] {
   if (!node) return [];
-  if (node.type === "scoped_identifier") {
-    const path = node.childForFieldName("path");
-    const name = node.childForFieldName("name");
-    return [...(path ? segmentsOf(path) : ["::"]), name?.text ?? ""];
+  // Iterative, so a path of any length cannot overflow the stack; same result as the recursion
+  // `[...(path ? segmentsOf(path) : ["::"]), name]` it replaces.
+  const reversed: string[] = [];
+  let n: SyntaxNode = node;
+  while (n.type === "scoped_identifier") {
+    reversed.push(n.childForFieldName("name")?.text ?? "");
+    const path = n.childForFieldName("path");
+    if (!path) {
+      reversed.push("::");
+      return reversed.reverse();
+    }
+    n = path;
   }
-  return [node.text];
+  reversed.push(n.text);
+  return reversed.reverse();
 }
 
 export function flattenUse(node: SyntaxNode, prefix: readonly string[] = []): UsePath[] {
@@ -346,6 +405,332 @@ function pathAttribute(attrs: readonly SyntaxNode[]): string | undefined {
 const isCfgTest = (attrs: readonly SyntaxNode[]): boolean =>
   attrs.some((a) => /^#\[\s*cfg\s*\(\s*test\s*\)\s*\]$/.test(a.text));
 
+// ---------------------------------------------------------------------------------------------
+// Qualified paths
+// ---------------------------------------------------------------------------------------------
+
+const SCOPED = new Set(["scoped_identifier", "scoped_type_identifier"]);
+/**
+ * Items that bind a name in the type namespace, where a path's leading segment is looked up. A
+ * function, constant or static named `std` does not shadow the crate `std` in `std::net::…`.
+ */
+const TYPE_ITEMS = new Set(["struct_item", "enum_item", "union_item", "trait_item", "type_item"]);
+/** Subtrees whose paths are not code of this module: their own scopes, or not paths at all. */
+const NOT_CODE = new Set([
+  "mod_item",
+  "use_declaration",
+  "extern_crate_declaration",
+  "visibility_modifier",
+]);
+
+/** The segments of a path node, or `undefined` when its root is not a plain path (`<T as X>::`). */
+export function pathSegments(node: SyntaxNode): string[] | undefined {
+  // Iterative: a path of any length cannot overflow the stack.
+  const reversed: string[] = [];
+  let n: SyntaxNode | null = node;
+  while (n) {
+    switch (n.type) {
+      case "scoped_identifier":
+      case "scoped_type_identifier": {
+        const name = n.childForFieldName("name");
+        if (!name) return undefined;
+        reversed.push(name.text);
+        const path = n.childForFieldName("path");
+        if (!path) {
+          reversed.push("::");
+          return reversed.reverse();
+        }
+        n = path;
+        continue;
+      }
+      case "generic_type":
+      case "generic_function":
+        n = n.childForFieldName(n.type === "generic_type" ? "type" : "function");
+        continue;
+      case "identifier":
+      case "type_identifier":
+        reversed.push(n.text);
+        return reversed.reverse();
+      case "crate":
+      case "self":
+      case "super":
+        reversed.push(n.type);
+        return reversed.reverse();
+      default:
+        return undefined;
+    }
+  }
+  return undefined;
+}
+
+/** `a::b::self` names `a::b`. */
+const withoutSelf = (segments: readonly string[]): string[] =>
+  segments.length > 1 && segments[segments.length - 1] === "self"
+    ? segments.slice(0, -1)
+    : [...segments];
+
+/**
+ * A name bound in a scope: `null` for an item (a local type: a path through it is not a
+ * dependency), or the path a `use` binds it to (`use std::net as n` binds `n` to `std::net`), so a
+ * path through the name is read as the path it stands for.
+ */
+type Binding = readonly string[] | null;
+
+/** Names a `use` tree binds in its scope, each with the path it stands for, and its glob imports. */
+export function useBindings(node: SyntaxNode): {
+  names: Map<string, string[]>;
+  globs: string[][];
+} {
+  const names = new Map<string, string[]>();
+  const globs: string[][] = [];
+  const bind = (name: string | undefined, segments: readonly string[]): void => {
+    if (name && name !== "_" && name !== "self") names.set(name, withoutSelf(segments));
+  };
+  const walk = (n: SyntaxNode, prefix: readonly string[]): void => {
+    switch (n.type) {
+      case "scoped_use_list": {
+        const path = n.childForFieldName("path");
+        const list = n.childForFieldName("list");
+        const base = [...prefix, ...(path ? (pathSegments(path) ?? [path.text]) : [])];
+        if (list) walk(list, base);
+        return;
+      }
+      case "use_list":
+        for (const c of n.namedChildren) {
+          if (c.type === "self") bind(prefix[prefix.length - 1], prefix);
+          else walk(c, prefix);
+        }
+        return;
+      case "use_as_clause": {
+        const path = n.childForFieldName("path");
+        const segments = [...prefix, ...(path ? (pathSegments(path) ?? []) : [])];
+        bind(n.childForFieldName("alias")?.text, segments);
+        return;
+      }
+      case "use_wildcard": {
+        const inner = n.namedChildren[0];
+        globs.push([...prefix, ...(inner ? (pathSegments(inner) ?? []) : [])]);
+        return;
+      }
+      default: {
+        const segments = withoutSelf([...prefix, ...(pathSegments(n) ?? [])]);
+        bind(segments[segments.length - 1], segments);
+      }
+    }
+  };
+  walk(node, []);
+  return { names, globs };
+}
+
+/**
+ * What a body declares directly: type-namespace items, `use` bindings, extern crate aliases (an
+ * unaliased `extern crate x;` binds nothing new: `x::…` is still the crate), and glob imports.
+ */
+function declarationsOf(body: SyntaxNode): {
+  names: Map<string, Binding>;
+  globs: string[][];
+} {
+  const names = new Map<string, Binding>();
+  const globs: string[][] = [];
+  for (const c of body.namedChildren) addDeclaration(c, names, globs);
+  return { names, globs };
+}
+
+const DECLARATIONS = new Set([
+  ...TYPE_ITEMS,
+  "mod_item",
+  "use_declaration",
+  "extern_crate_declaration",
+]);
+
+/**
+ * `declarationsOf` for a block or a module declared in a function body under a cursor,
+ * materializing only its declaring children. Unlike a module in the module tree, a module declared
+ * here is a local item: it shadows a crate of the same name in this block (`mod std {…}`), and a
+ * path through it stays local.
+ */
+function declarationsAt(cursor: Cursor): { names: Map<string, Binding>; globs: string[][] } {
+  const names = new Map<string, Binding>();
+  const globs: string[][] = [];
+  const k = cursor.copy();
+  try {
+    if (k.gotoFirstChild())
+      do {
+        if (DECLARATIONS.has(k.nodeType)) addDeclaration(k.currentNode, names, globs, true);
+      } while (k.gotoNextSibling());
+  } finally {
+    k.delete();
+  }
+  return { names, globs };
+}
+
+function addDeclaration(
+  c: SyntaxNode,
+  names: Map<string, Binding>,
+  globs: string[][],
+  localModules = false,
+): void {
+  if (TYPE_ITEMS.has(c.type) || (localModules && c.type === "mod_item")) {
+    const name = c.childForFieldName("name");
+    if (name) names.set(name.text, null);
+  } else if (c.type === "use_declaration") {
+    const arg = c.childForFieldName("argument");
+    if (!arg) return;
+    const b = useBindings(arg);
+    for (const [n, segments] of b.names) names.set(n, segments);
+    globs.push(...b.globs);
+  } else if (c.type === "extern_crate_declaration") {
+    const name = c.childForFieldName("name")?.text;
+    const alias = c.childForFieldName("alias")?.text;
+    if (name && alias && alias !== "_") names.set(alias, ["::", name]);
+  }
+}
+
+/** Parents whose children's field names the path walk reads. */
+const FIELDED = new Set([...SCOPED, "generic_type", "generic_function", "mod_item"]);
+
+/**
+ * A `use` binding of module `from` as it stands from anywhere in the crate: `self::`/`super::` and
+ * child-module paths become `crate::…`; `crate::`, `::` and crate names are unchanged.
+ */
+function rebase(
+  index: ReadonlyMap<string, unknown> | undefined,
+  from: readonly string[],
+  segments: readonly string[],
+): string[] {
+  const [first, ...rest] = segments;
+  if (first === undefined || first === "::" || first === "crate") return [...segments];
+  if (first === "self" || first === "super") {
+    const path = [...from];
+    let segs = [...segments];
+    while (segs[0] === "self" || segs[0] === "super") {
+      if (segs[0] === "super") path.pop();
+      segs = segs.slice(1);
+    }
+    return ["crate", ...path, ...segs];
+  }
+  if (index?.has([...from, first].join("::"))) return ["crate", ...from, first, ...rest];
+  return [...segments];
+}
+
+/** Paths one file may have read through external glob imports (each is an edge). */
+const GLOB_EXPANSION_LIMIT = 10_000;
+
+/** Items whose generic parameters scope over their body. */
+const GENERIC_ITEMS = new Set([
+  "function_item",
+  "function_signature_item",
+  "struct_item",
+  "enum_item",
+  "union_item",
+  "trait_item",
+  "impl_item",
+  "type_item",
+]);
+
+function typeParameterNames(node: SyntaxNode): string[] {
+  if (!GENERIC_ITEMS.has(node.type)) return [];
+  const params = node.childForFieldName("type_parameters");
+  if (!params) return [];
+  return params.namedChildren.flatMap((p) => {
+    if (p.type === "type_identifier") return [p.text];
+    const name = p.childForFieldName("name") ?? p.childForFieldName("left");
+    return name ? [name.text] : [];
+  });
+}
+
+/** A path as found in source: its segments, line, and whether it came from a macro's tokens. */
+interface FoundPath {
+  readonly segments: readonly string[];
+  readonly line: number;
+  /** Glob imports in scope where the path was written (read only for an unknown first segment). */
+  readonly globs?: {
+    readonly external: readonly string[][];
+    readonly unknown: readonly string[][];
+  };
+}
+
+interface Token {
+  readonly type: string;
+  /** The identifier's text; empty for every other token. */
+  readonly text: string;
+  readonly row: number;
+  /** A nested token tree's paths, emitted at its position so source order is kept. */
+  readonly nested?: FoundPath[];
+}
+
+/**
+ * Paths inside the token tree under the cursor (macro arguments, attribute arguments): `a::b`
+ * sequences of identifier tokens, not preceded by `.` (a method or field) or `$` (a macro
+ * variable). Nested token trees are scanned on their own and break a sequence.
+ */
+function tokenPathsAt(cursor: Cursor, out: FoundPath[]): void {
+  const tokens: Token[] = [];
+  if (cursor.gotoFirstChild()) {
+    do {
+      const type = cursor.nodeType;
+      let nested: FoundPath[] | undefined;
+      if (type === "token_tree") {
+        nested = [];
+        tokenPathsAt(cursor, nested);
+      }
+      // `$crate` in a `macro_rules!` body is this crate; other metavariables never start a path.
+      const text = type === "identifier" || type === "metavariable" ? cursor.nodeText : "";
+      tokens.push({
+        type: type === "metavariable" && text === "$crate" ? "crate" : type,
+        text,
+        row: cursor.startPosition.row,
+        ...(nested && { nested }),
+      });
+    } while (cursor.gotoNextSibling());
+    cursor.gotoParent();
+  }
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i] as Token;
+    const prev = i > 0 ? (tokens[i - 1] as Token).type : "";
+    const startsPath =
+      (t.type === "::" && isSegmentToken(tokens[i + 1])) ||
+      (isSegmentToken(t) && tokens[i + 1]?.type === "::");
+    if (t.nested) out.push(...t.nested);
+    if (
+      t.type === "token_tree" ||
+      !startsPath ||
+      prev === "::" ||
+      prev === "." ||
+      prev === "$" ||
+      isSegmentToken(tokens[i - 1])
+    ) {
+      i++;
+      continue;
+    }
+    const segments: string[] = [];
+    let j = i;
+    if (t.type === "::") {
+      segments.push("::");
+      j++;
+    }
+    while (isSegmentToken(tokens[j])) {
+      segments.push(segmentText(tokens[j] as Token));
+      if (tokens[j + 1]?.type === "::" && isSegmentToken(tokens[j + 2])) j += 2;
+      else {
+        j++;
+        break;
+      }
+    }
+    if (segments.filter((x) => x !== "::").length >= 2) out.push({ segments, line: t.row + 1 });
+    i = Math.max(j, i + 1);
+  }
+}
+
+function isSegmentToken(t: Token | undefined): boolean {
+  return (
+    t !== undefined &&
+    (t.type === "identifier" || t.type === "crate" || t.type === "self" || t.type === "super")
+  );
+}
+const segmentText = (t: Token): string => (t.type === "identifier" ? t.text : t.type);
+
 export async function createRustAnalyzer(
   options: AnalyzerOptions["rust"],
   cargo: CargoRunner = defaultCargoRunner,
@@ -381,351 +766,825 @@ export async function createRustAnalyzer(
       const crates = cratesFromMetadata([repo.root, repo.realRoot], meta.stdout, diagnostics);
       const crateByDir = new Map(crates.map((c) => [c.dir, c]));
       const trees = new Map<string, Tree | null>();
-      const files = new Map<string, GraphFile>();
-      const edges: GraphEdge[] = [];
-      const literals: GraphLiteral[] = [];
+      // Parse trees hold WebAssembly memory: released on every exit, failure included.
+      try {
+        const files = new Map<string, GraphFile>();
+        const edges: GraphEdge[] = [];
+        const literals: GraphLiteral[] = [];
 
-      const parse = (file: string): SyntaxNode | undefined => {
-        if (!trees.has(file)) {
-          const text = repo.readText(file);
-          if (text === undefined) {
-            trees.set(file, null);
-            files.set(file, { path: file, analyzer: ID, language: "rust", parsed: false });
-            diagnostics.push({
-              analyzer: ID,
-              kind: "read-error",
-              path: file,
-              message: "file could not be read",
-            });
-          } else {
-            const tree = parser.parse(text);
-            trees.set(file, tree);
-            const ok = tree !== null && !tree.rootNode.hasError;
-            files.set(file, { path: file, analyzer: ID, language: "rust", parsed: ok });
-            if (!ok)
+        const parse = (file: string): SyntaxNode | undefined => {
+          if (!trees.has(file)) {
+            const text = repo.readText(file);
+            if (text === undefined) {
+              trees.set(file, null);
+              files.set(file, { path: file, analyzer: ID, language: "rust", parsed: false });
               diagnostics.push({
                 analyzer: ID,
-                kind: "parse-error",
+                kind: "read-error",
                 path: file,
-                message: "syntax errors; edges are best effort",
+                message: "file could not be read",
               });
-            if (tree && request.literalPrefixes && request.literalPrefixes.length > 0) {
-              for (const lit of tree.rootNode.descendantsOfType([
-                "string_literal",
-                "raw_string_literal",
-              ])) {
-                const value =
-                  lit.namedChildren.find((c) => c.type === "string_content")?.text ?? "";
-                if (request.literalPrefixes.some((p) => value.startsWith(p)))
-                  literals.push({
-                    analyzer: ID,
-                    path: file,
-                    line: lit.startPosition.row + 1,
-                    value,
-                  });
+            } else {
+              const tree = parser.parse(text);
+              trees.set(file, tree);
+              const ok = tree !== null && !tree.rootNode.hasError;
+              files.set(file, { path: file, analyzer: ID, language: "rust", parsed: ok });
+              if (!ok)
+                diagnostics.push({
+                  analyzer: ID,
+                  kind: "parse-error",
+                  path: file,
+                  message: "syntax errors; edges are best effort",
+                });
+              if (tree && request.literalPrefixes && request.literalPrefixes.length > 0) {
+                for (const lit of tree.rootNode.descendantsOfType([
+                  "string_literal",
+                  "raw_string_literal",
+                ])) {
+                  const value =
+                    lit.namedChildren.find((c) => c.type === "string_content")?.text ?? "";
+                  if (request.literalPrefixes.some((p) => value.startsWith(p)))
+                    literals.push({
+                      analyzer: ID,
+                      path: file,
+                      line: lit.startPosition.row + 1,
+                      value,
+                    });
+                }
               }
             }
           }
-        }
-        return trees.get(file)?.rootNode;
-      };
-
-      // Phase 1: module trees for every crate root.
-      interface Pending {
-        readonly crate: Crate;
-        readonly root: CrateRoot;
-        readonly module: Module;
-        readonly node: SyntaxNode;
-      }
-      const indexes = new Map<string, ModuleIndex>(); // root file → index
-      const scopes: Pending[] = []; // module bodies whose `use` items are resolved in phase 2
-
-      const buildTree = (crate: Crate, root: CrateRoot): void => {
-        const index: ModuleIndex = new Map();
-        indexes.set(root.file, index);
-        const rootKind: Module["kind"] =
-          root.kind === "test" || root.kind === "bench"
-            ? "test"
-            : root.kind === "build"
-              ? "build"
-              : "runtime";
-        const visitFile = (
-          file: string,
-          modPath: string[],
-          childDir: string,
-          kind: Module["kind"],
-        ): void => {
-          const node = parse(file);
-          const module: Module = { path: modPath, file, childDir, kind };
-          index.set(key(modPath), module);
-          if (node) visitBody(node, module, dirnameOf(file), false);
+          return trees.get(file)?.rootNode;
         };
-        const visitBody = (
-          body: SyntaxNode,
-          module: Module,
-          fileDir: string,
-          inInline: boolean,
-        ): void => {
-          scopes.push({ crate, root, module, node: body });
-          const children = body.namedChildren;
-          children.forEach((child, i) => {
-            if (child.type !== "mod_item") return;
-            const name = child.childForFieldName("name")?.text;
-            if (!name) return;
-            const attrs = attributesBefore(children, i);
-            const kind: Module["kind"] = isCfgTest(attrs) ? "test" : module.kind;
-            const inner = child.childForFieldName("body");
-            const modPath = [...module.path, name];
-            if (inner) {
-              const inline: Module = {
-                path: modPath,
-                file: module.file,
-                childDir: rel(module.childDir, name),
-                kind,
-              };
-              index.set(key(modPath), inline);
-              visitBody(inner, inline, fileDir, true);
-              return;
-            }
-            const explicit = pathAttribute(attrs);
-            const candidates = explicit
-              ? [joinRelative(inInline ? module.childDir : fileDir, explicit)]
-              : [rel(module.childDir, `${name}.rs`), rel(module.childDir, `${name}/mod.rs`)];
-            const target = candidates.find(
-              (c): c is string => c !== undefined && repo.size(c) !== undefined,
-            );
-            const edgeKind = kind;
-            const line = child.startPosition.row + 1;
-            if (!target) {
+
+        // Phase 1: module trees for every crate root.
+        interface Pending {
+          readonly crate: Crate;
+          readonly root: CrateRoot;
+          readonly module: Module;
+          readonly node: SyntaxNode;
+        }
+        const indexes = new Map<string, ModuleIndex>(); // root file → index
+        const scopes: Pending[] = []; // module bodies whose `use` items are resolved in phase 2
+
+        const buildTree = (crate: Crate, root: CrateRoot): void => {
+          const index: ModuleIndex = new Map();
+          indexes.set(root.file, index);
+          const rootKind: Module["kind"] =
+            root.kind === "test" || root.kind === "bench"
+              ? "test"
+              : root.kind === "build"
+                ? "build"
+                : "runtime";
+          const visitFile = (
+            file: string,
+            modPath: string[],
+            childDir: string,
+            kind: Module["kind"],
+          ): void => {
+            const node = parse(file);
+            const module: Module = { path: modPath, file, childDir, kind };
+            index.set(key(modPath), module);
+            if (node) visitBody(node, module, dirnameOf(file), false);
+          };
+          const visitBody = (
+            body: SyntaxNode,
+            module: Module,
+            fileDir: string,
+            inInline: boolean,
+          ): void => {
+            scopes.push({ crate, root, module, node: body });
+            const children = body.namedChildren;
+            children.forEach((child, i) => {
+              if (child.type !== "mod_item") return;
+              const name = child.childForFieldName("name")?.text;
+              if (!name) return;
+              const attrs = attributesBefore(children, i);
+              const kind: Module["kind"] = isCfgTest(attrs) ? "test" : module.kind;
+              const inner = child.childForFieldName("body");
+              const modPath = [...module.path, name];
+              if (inner) {
+                const inline: Module = {
+                  path: modPath,
+                  file: module.file,
+                  childDir: rel(module.childDir, name),
+                  kind,
+                };
+                index.set(key(modPath), inline);
+                visitBody(inner, inline, fileDir, true);
+                return;
+              }
+              const explicit = pathAttribute(attrs);
+              const candidates = explicit
+                ? [joinRelative(inInline ? module.childDir : fileDir, explicit)]
+                : [rel(module.childDir, `${name}.rs`), rel(module.childDir, `${name}/mod.rs`)];
+              const target = candidates.find(
+                (c): c is string => c !== undefined && repo.size(c) !== undefined,
+              );
+              const edgeKind = kind;
+              const line = child.startPosition.row + 1;
+              if (!target) {
+                edges.push({
+                  from: module.file,
+                  specifier: `mod ${name}`,
+                  kind: edgeKind,
+                  relation: "module-declaration",
+                  resolution: "unresolved",
+                  line,
+                  analyzer: ID,
+                });
+                return;
+              }
               edges.push({
                 from: module.file,
+                to: target,
                 specifier: `mod ${name}`,
                 kind: edgeKind,
                 relation: "module-declaration",
-                resolution: "unresolved",
+                resolution: "resolved",
                 line,
                 analyzer: ID,
               });
-              return;
-            }
-            edges.push({
-              from: module.file,
-              to: target,
-              specifier: `mod ${name}`,
-              kind: edgeKind,
-              relation: "module-declaration",
-              resolution: "resolved",
-              line,
-              analyzer: ID,
+              // `mod.rs` looks for children beside itself; any other file in a directory named after it.
+              const childDir =
+                basenameOf(target) === "mod.rs"
+                  ? dirnameOf(target)
+                  : rel(dirnameOf(target), basenameOf(target).replace(/\.rs$/, ""));
+              visitFile(target, modPath, childDir, kind);
             });
-            // `mod.rs` looks for children beside itself; any other file in a directory named after it.
-            const childDir =
-              basenameOf(target) === "mod.rs"
-                ? dirnameOf(target)
-                : rel(dirnameOf(target), basenameOf(target).replace(/\.rs$/, ""));
-            visitFile(target, modPath, childDir, kind);
+          };
+          // A crate root and `mod.rs`-style files look for children beside themselves.
+          visitFile(root.file, [], dirnameOf(root.file), rootKind);
+        };
+        for (const crate of crates)
+          for (const root of crate.roots) {
+            try {
+              buildTree(crate, root);
+            } catch (error) {
+              if (!(error instanceof RangeError)) throw error;
+              diagnostics.push({
+                analyzer: ID,
+                kind: "limit",
+                path: root.file,
+                message: `modules nested too deeply under ${root.file}; its module tree is incomplete`,
+              });
+            }
+          }
+
+        // Phase 2: `use`, `extern crate`, `include!` in every module scope.
+        const libRootOf = (dir: string): string | undefined =>
+          crateByDir.get(dir)?.roots.find((r) => r.kind === "lib")?.file;
+        const resolveInIndex = (
+          index: ModuleIndex,
+          segments: readonly string[],
+        ): { module: Module; rest: string[] } | undefined => {
+          for (let n = segments.length; n >= 0; n--) {
+            const m = index.get(key(segments.slice(0, n)));
+            if (m) return { module: m, rest: segments.slice(n) };
+          }
+          return undefined;
+        };
+        const crateTarget = (
+          crate: Crate,
+          root: CrateRoot,
+          name: string,
+        ): ModuleIndex | undefined => {
+          if (name === crate.ident && root.kind !== "lib") {
+            const lib = libRootOf(crate.dir);
+            return lib ? indexes.get(lib) : undefined;
+          }
+          const dep = crate.pathDeps.get(name);
+          if (!dep) return undefined;
+          const lib = libRootOf(dep.dir);
+          return lib ? indexes.get(lib) : undefined;
+        };
+
+        type PathTarget =
+          | { kind: "external" }
+          | { kind: "unresolved" }
+          | { kind: "module"; module: Module; rest: string[] };
+        /**
+         * Resolves a path's segments from a module scope, as a `use` path resolves: `::crate`,
+         * `crate::`, `self::`/`super::`, a child module, then a workspace crate, the standard
+         * library or a declared dependency.
+         */
+        const resolveSegments = (scope: Pending, segments: readonly string[]): PathTarget => {
+          const { crate, root, module } = scope;
+          const index = indexes.get(root.file) as ModuleIndex;
+          let [first, ...rest] = segments as string[];
+          let target: { index: ModuleIndex; path: string[] } | undefined;
+          if (first === "::") {
+            first = rest.shift() ?? "";
+            const idx = crateTarget(crate, root, first);
+            if (idx) target = { index: idx, path: rest };
+            else if (STD_CRATES.has(first) || crate.declared.has(first))
+              return { kind: "external" };
+          } else if (first === "crate") target = { index, path: rest };
+          else if (first === "self" || first === "super") {
+            const path = [...module.path];
+            let segs = [first, ...rest];
+            while (segs[0] === "super" || segs[0] === "self") {
+              if (segs[0] === "super") {
+                if (path.length === 0) return { kind: "unresolved" };
+                path.pop();
+              }
+              segs = segs.slice(1);
+            }
+            target = { index, path: [...path, ...segs] };
+          } else if (first !== undefined && index.has(key([...module.path, first]))) {
+            target = { index, path: [...module.path, first, ...rest] };
+          } else if (first !== undefined) {
+            const idx = crateTarget(crate, root, first);
+            if (idx) target = { index: idx, path: rest };
+            else if (STD_CRATES.has(first) || crate.declared.has(first))
+              return { kind: "external" };
+          }
+          if (!target) return { kind: "unresolved" };
+          const found = resolveInIndex(target.index, target.path);
+          if (!found) return { kind: "unresolved" };
+          return { kind: "module", module: found.module, rest: found.rest };
+        };
+
+        const emitUse = (
+          scope: Pending,
+          use: UsePath,
+          line: number,
+          relation: "use" | "extern-crate",
+        ): void => {
+          const { root, module } = scope;
+          const index = indexes.get(root.file);
+          if (!index || use.segments.length === 0) return;
+          const specifier = `${use.segments.join("::").replace(/^::::/, "::")}${use.wildcard ? "::*" : ""}`;
+          const kind = module.kind;
+          const base = {
+            from: module.file,
+            specifier,
+            kind,
+            relation,
+            line,
+            analyzer: ID,
+          } as const;
+          const found = resolveSegments(scope, use.segments);
+          if (found.kind !== "module") {
+            edges.push({ ...base, resolution: found.kind });
+            return;
+          }
+          if (found.module.file === module.file) return; // an item of this same file
+          const names =
+            !use.wildcard && found.rest.length > 0 ? [found.rest[0] as string] : undefined;
+          edges.push({
+            ...base,
+            to: found.module.file,
+            resolution: "resolved",
+            ...(names && { names }),
           });
         };
-        // A crate root and `mod.rs`-style files look for children beside themselves.
-        visitFile(root.file, [], dirnameOf(root.file), rootKind);
-      };
-      for (const crate of crates) for (const root of crate.roots) buildTree(crate, root);
 
-      // Phase 2: `use`, `extern crate`, `include!` in every module scope.
-      const libRootOf = (dir: string): string | undefined =>
-        crateByDir.get(dir)?.roots.find((r) => r.kind === "lib")?.file;
-      const resolveInIndex = (
-        index: ModuleIndex,
-        segments: readonly string[],
-      ): { module: Module; rest: string[] } | undefined => {
-        for (let n = segments.length; n >= 0; n--) {
-          const m = index.get(key(segments.slice(0, n)));
-          if (m) return { module: m, rest: segments.slice(n) };
-        }
-        return undefined;
-      };
-      const crateTarget = (
-        crate: Crate,
-        root: CrateRoot,
-        name: string,
-      ): ModuleIndex | undefined => {
-        if (name === crate.ident && root.kind !== "lib") {
-          const lib = libRootOf(crate.dir);
-          return lib ? indexes.get(lib) : undefined;
-        }
-        const dep = crate.pathDeps.get(name);
-        if (!dep) return undefined;
-        const lib = libRootOf(dep.dir);
-        return lib ? indexes.get(lib) : undefined;
-      };
-
-      const emitUse = (
-        scope: Pending,
-        use: UsePath,
-        line: number,
-        relation: "use" | "extern-crate",
-      ): void => {
-        const { crate, root, module } = scope;
-        const index = indexes.get(root.file);
-        if (!index || use.segments.length === 0) return;
-        const specifier = `${use.segments.join("::").replace(/^::::/, "::")}${use.wildcard ? "::*" : ""}`;
-        const kind = module.kind;
-        const base = { from: module.file, specifier, kind, relation, line, analyzer: ID } as const;
-        let [first, ...rest] = use.segments as string[];
-        let target: { index: ModuleIndex; path: string[] } | undefined;
-        if (first === "::") {
-          first = rest.shift() ?? "";
-          const idx = crateTarget(crate, root, first);
-          if (idx) target = { index: idx, path: rest };
-          else if (STD_CRATES.has(first) || crate.declared.has(first)) {
-            edges.push({ ...base, resolution: "external" });
-            return;
+        /**
+         * `use`, `extern crate` and `include!` anywhere in a module body (nested module bodies are
+         * their own scopes), in source order, with one cursor: a node is made only for those items.
+         */
+        const visitScope = (scope: Pending, node: SyntaxNode): void => {
+          // Entered nodes; a module among them was declared in a function body.
+          const stack: string[] = [];
+          const index = indexes.get(scope.root.file);
+          /** A path a `use` inside such a module names absolutely, so it resolves from anywhere. */
+          const absoluteUse = (segments: readonly string[]): boolean => {
+            const first = segments[0] as string;
+            if (first === "::" || first === "crate") return true;
+            if (first === "self" || first === "super") return false;
+            if (index?.has(key([...scope.module.path, first]))) return false;
+            return STD_CRATES.has(first) || scope.crate.declared.has(first);
+          };
+          traverse(
+            node,
+            (cursor) => {
+              if (!cursor.nodeIsNamed) return false;
+              const type = cursor.nodeType;
+              const inLocalModule = stack.includes("mod_item");
+              if (type === "mod_item") {
+                // A module-tree module's body is its own scope; one declared in a function body is
+                // not in the tree, so its `use` items are read here.
+                if (stack.length === 0) return false;
+                stack.push(type);
+                return true;
+              }
+              if (type === "use_declaration") {
+                const child = cursor.currentNode;
+                const arg = child.childForFieldName("argument");
+                const line = child.startPosition.row + 1;
+                if (arg)
+                  for (const use of flattenUse(arg)) {
+                    if (!inLocalModule || absoluteUse(use.segments))
+                      emitUse(scope, use, line, "use");
+                    else
+                      diagnostics.push({
+                        analyzer: ID,
+                        kind: "unsupported-syntax",
+                        path: scope.module.file,
+                        line,
+                        message: `use ${use.segments.join("::")} inside a module declared in a function body is not resolved`,
+                      });
+                  }
+                return false;
+              }
+              if (type === "extern_crate_declaration") {
+                const child = cursor.currentNode;
+                const name = child.childForFieldName("name")?.text;
+                if (name)
+                  emitUse(
+                    scope,
+                    { segments: ["::", name], wildcard: false },
+                    child.startPosition.row + 1,
+                    "extern-crate",
+                  );
+                return false;
+              }
+              if (type === "macro_invocation") {
+                const child = cursor.currentNode;
+                if (child.childForFieldName("macro")?.text === "include") {
+                  edges.push({
+                    from: scope.module.file,
+                    specifier: child.text.slice(0, 200),
+                    kind: scope.module.kind,
+                    relation: "module-declaration",
+                    resolution: "unsupported",
+                    line: child.startPosition.row + 1,
+                    analyzer: ID,
+                  });
+                  return false;
+                }
+              }
+              stack.push(type);
+              return true;
+            },
+            () => {
+              stack.pop();
+            },
+          );
+        };
+        for (const scope of scopes) {
+          try {
+            visitScope(scope, scope.node);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            diagnostics.push({
+              analyzer: ID,
+              kind: "limit",
+              path: scope.module.file,
+              message: `syntax nested too deeply; use declarations of ${scope.module.file} are incomplete`,
+            });
           }
-        } else if (first === "crate") target = { index, path: rest };
-        else if (first === "self" || first === "super") {
-          const path = [...module.path];
-          let segs = [first, ...rest];
-          while (segs[0] === "super" || segs[0] === "self") {
-            if (segs[0] === "super") {
-              if (path.length === 0) {
-                edges.push({ ...base, resolution: "unresolved" });
+        }
+
+        /**
+         * Rust paths written outside `use` declarations — in expressions, types, trait bounds,
+         * generic arguments, attributes and macro arguments — become `path` edges, so a dependency
+         * needs no `use` to be seen (`std::net::TcpStream::connect(…)`). The first segment decides,
+         * as the compiler's lexical lookup in the type namespace does: a local type or generic
+         * parameter is not a dependency; a `use` binding (including a local glob import's names, and
+         * an extern crate alias) stands for the path it binds, so `use std as s; s::net::…` is
+         * `std::net::…`; `crate`/`self`/`super` and child modules resolve in the module tree; then
+         * a workspace crate, the standard library or a declared dependency (by its Cargo name in
+         * code) is the target. Anything else is not a dependency (`Vec::new`, a prelude type) and
+         * yields nothing.
+         *
+         * One edge per file, kind and specifier (a repeated path adds nothing); a path to a module
+         * file a `use` of the same file already reaches adds nothing. A path to an external crate is
+         * kept even when a `use` names a prefix of it (`use std;` does not show `std::net`); the rules
+         * report one finding per file and matched pattern, so a `use` plus references is one
+         * violation. A module declared inside a function body is walked; its `self::`/`super::`
+         * paths are reported unsupported. Not seen: paths produced by macro expansion, `$crate`
+         * paths inside `macro_rules!` bodies, names an external glob import brings into scope.
+         */
+        const qualifiedPaths = (
+          pending: readonly Pending[],
+          resolve: typeof resolveSegments,
+          existing: readonly GraphEdge[],
+        ): GraphEdge[] => {
+          const declared = new Map<string, ReturnType<typeof declarationsOf>>();
+          const moduleKey = (root: CrateRoot, module: Module): string =>
+            `${root.file}|${key(module.path)}`;
+          for (const p of pending)
+            declared.set(moduleKey(p.root, p.module), declarationsOf(p.node));
+          interface Scope {
+            names: Map<string, Binding>;
+            external: string[][];
+            unknown: string[][];
+          }
+          const pendingByKey = new Map(pending.map((p) => [moduleKey(p.root, p.module), p]));
+          /** Child modules per parent module, per crate root: `root|parent` → modules. */
+          const children = new Map<string, Module[]>();
+          for (const [rootFile, index] of indexes)
+            for (const m of index.values()) {
+              if (m.path.length === 0) continue;
+              const k = `${rootFile}|${key(m.path.slice(0, -1))}`;
+              children.set(k, [...(children.get(k) ?? []), m]);
+            }
+          /**
+           * A binding of module `p` as it stands from anywhere in the crate: leading names bound in
+           * the same module are substituted (`use std::net; use net::TcpStream;`), then `self::`,
+           * `super::` and child-module paths become `crate::…`.
+           */
+          const absolute = (
+            p: Pending,
+            binding: readonly string[],
+            own: ReadonlyMap<string, Binding>,
+          ): string[] => {
+            let segs = [...binding];
+            for (let guard = 0; guard < 8; guard++) {
+              const next = own.get(segs[0] as string);
+              if (!next || next[0] === segs[0]) break;
+              segs = [...next, ...segs.slice(1)];
+            }
+            return rebase(indexes.get(p.root.file), p.module.path, segs);
+          };
+          /**
+           * Adds what glob imports bring into `scope`, resolved from module `p`. A local glob brings
+           * the target module's whole scope (its own glob imports included, transitively), with
+           * bindings standing from anywhere in the crate, and its child modules. An external glob
+           * (`use std::*`) may bring any name: a path through an unknown first segment is read
+           * through it. A glob whose target is not found, or a relative glob inside a module
+           * declared in a function body, brings names nobody can read.
+           */
+          const addGlobs = (
+            p: Pending,
+            globs: readonly string[][],
+            scope: Scope,
+            local: boolean,
+          ): void => {
+            for (const glob of globs) {
+              if (local && (glob[0] === "self" || glob[0] === "super")) {
+                scope.unknown.push(glob);
+                continue;
+              }
+              const target = resolve(p, glob);
+              if (target.kind === "external") {
+                scope.external.push(glob.filter((x, i) => !(i === 0 && x === "::")));
+                continue;
+              }
+              if (target.kind !== "module") {
+                scope.unknown.push(glob);
+                continue;
+              }
+              if (target.rest.length > 0) {
+                // A declared type's items (an enum's variants) are never path roots; a module that
+                // is not in the tree (generated, `include!`d) brings names nobody can read.
+                const item = declared
+                  .get(moduleKey(p.root, target.module))
+                  ?.names.get(target.rest[0] as string);
+                if (item !== null || target.rest.length > 1) scope.unknown.push(glob);
+                continue;
+              }
+              for (const m of children.get(`${p.root.file}|${key(target.module.path)}`) ?? [])
+                scope.names.set(m.path[m.path.length - 1] as string, ["crate", ...m.path]);
+              const t = pendingByKey.get(moduleKey(p.root, target.module));
+              if (!t) continue;
+              const inner = summary(t);
+              for (const [n, b] of inner.names) scope.names.set(n, b);
+              scope.external.push(...inner.external);
+              scope.unknown.push(...inner.unknown);
+            }
+          };
+          const summaries = new Map<string, Scope>();
+          /** A module's scope: its glob imports' names, then its own declarations, which win. */
+          function summary(p: Pending): Scope {
+            const k = moduleKey(p.root, p.module);
+            const cached = summaries.get(k);
+            if (cached) return cached; // also breaks glob cycles, which Rust allows
+            const scope: Scope = { names: new Map(), external: [], unknown: [] };
+            summaries.set(k, scope);
+            const own = declared.get(k);
+            addGlobs(p, own?.globs ?? [], scope, false);
+            for (const [n, b] of own?.names ?? [])
+              scope.names.set(n, b === null ? null : absolute(p, b, own?.names ?? new Map()));
+            return scope;
+          }
+          // `extern crate x as y;` in a crate root puts `y` in every module's extern prelude.
+          const rootAliases = new Map<string, Map<string, string>>(); // root file → alias → crate
+          for (const p of pending) {
+            if (p.module.path.length > 0) continue;
+            const aliases = new Map<string, string>();
+            for (const c of p.node.namedChildren) {
+              if (c.type !== "extern_crate_declaration") continue;
+              const name = c.childForFieldName("name")?.text;
+              const alias = c.childForFieldName("alias")?.text;
+              if (name && alias) aliases.set(alias, name);
+            }
+            rootAliases.set(p.root.file, aliases);
+          }
+          // Module files each file's `use` edges already reach.
+          const reached = new Set<string>();
+          for (const e of existing)
+            if ((e.relation === "use" || e.relation === "extern-crate") && e.to !== undefined)
+              reached.add(`${e.from}|${e.kind}|${e.to}`);
+
+          const out = new Map<string, GraphEdge>();
+          const reportedGlobs = new Set<string>();
+          for (const p of pending) {
+            const found: FoundPath[] = [];
+            const moduleScope = summary(p);
+            let scopeStack: Scope[] = [moduleScope];
+            let localModules = 0;
+            const lookup = (name: string): Binding | undefined => {
+              for (let i = scopeStack.length - 1; i >= 0; i--) {
+                const b = scopeStack[i]?.names.get(name);
+                if (b !== undefined) return b;
+              }
+              return undefined;
+            };
+            const globsInScope = () => ({
+              external: scopeStack.flatMap((x) => x.external),
+              unknown: scopeStack.flatMap((x) => x.unknown),
+            });
+            const check = (segments: readonly string[], line: number): void => {
+              const first = segments[0] as string;
+              if (first === "Self" || first.startsWith("$")) return;
+              if (first === "self" || first === "super") {
+                if (localModules > 0) {
+                  diagnostics.push({
+                    analyzer: ID,
+                    kind: "unsupported-syntax",
+                    path: p.module.file,
+                    line,
+                    message: `${segments.join("::")} inside a module declared in a function body is not resolved`,
+                  });
+                  return;
+                }
+              } else if (first !== "::" && first !== "crate") {
+                // Substitute bound names until the path starts at a root (bounded: a binding may
+                // itself start with a name bound in scope).
+                let segs: readonly string[] = segments;
+                for (let guard = 0; guard < 8; guard++) {
+                  const head = segs[0] as string;
+                  if (head === "::" || head === "crate" || head === "self" || head === "super")
+                    break;
+                  const binding = lookup(head);
+                  if (binding === null) return; // a local type or generic parameter
+                  if (binding === undefined) {
+                    found.push({ segments: segs, line, globs: globsInScope() });
+                    return;
+                  }
+                  const repeats = binding[0] === head;
+                  segs = [...binding, ...segs.slice(1)];
+                  if (repeats) break;
+                }
+                found.push({ segments: segs, line, globs: globsInScope() });
                 return;
               }
-              path.pop();
-            }
-            segs = segs.slice(1);
-          }
-          target = { index, path: [...path, ...segs] };
-        } else if (first !== undefined && index.has(key([...module.path, first]))) {
-          target = { index, path: [...module.path, first, ...rest] };
-        } else if (first !== undefined) {
-          const idx = crateTarget(crate, root, first);
-          if (idx) target = { index: idx, path: rest };
-          else if (STD_CRATES.has(first) || crate.declared.has(first)) {
-            edges.push({ ...base, resolution: "external" });
-            return;
-          }
-        }
-        if (!target) {
-          edges.push({ ...base, resolution: "unresolved" });
-          return;
-        }
-        const found = resolveInIndex(target.index, target.path);
-        if (!found) {
-          edges.push({ ...base, resolution: "unresolved" });
-          return;
-        }
-        if (found.module.file === module.file) return; // an item of this same file
-        const names =
-          !use.wildcard && found.rest.length > 0 ? [found.rest[0] as string] : undefined;
-        edges.push({
-          ...base,
-          to: found.module.file,
-          resolution: "resolved",
-          ...(names && { names }),
-        });
-      };
-
-      const visitScope = (scope: Pending, node: SyntaxNode): void => {
-        for (const child of node.namedChildren) {
-          if (child.type === "mod_item") continue; // its body is its own scope
-          if (child.type === "use_declaration") {
-            const arg = child.childForFieldName("argument");
-            if (arg)
-              for (const use of flattenUse(arg))
-                emitUse(scope, use, child.startPosition.row + 1, "use");
-            continue;
-          }
-          if (child.type === "extern_crate_declaration") {
-            const name = child.childForFieldName("name")?.text;
-            if (name)
-              emitUse(
-                scope,
-                { segments: ["::", name], wildcard: false },
-                child.startPosition.row + 1,
-                "extern-crate",
+              found.push({ segments, line });
+            };
+            let tooDeep = false;
+            try {
+              // One cursor per module body; a node object is made only where a rule reads one (a
+              // maximal path, a generic item, the declarations of a block or local module).
+              const frames: {
+                type: string;
+                field: string | null;
+                pushed: boolean;
+                saved?: typeof scopeStack;
+              }[] = [];
+              traverse(
+                p.node,
+                (cursor) => {
+                  if (!cursor.nodeIsNamed) return false;
+                  const type = cursor.nodeType;
+                  const parent = frames[frames.length - 1];
+                  const field = parent && FIELDED.has(parent.type) ? cursor.currentFieldName : null;
+                  if (frames.length > 2000) {
+                    tooDeep = true;
+                    return false;
+                  }
+                  if (type === "mod_item") {
+                    // A module body is its own pending scope; one declared inside a function body is
+                    // not in the module tree, so it is walked here, with its own scope.
+                    if (frames.length === 0) return false;
+                    frames.push({ type, field, pushed: false });
+                    return true;
+                  }
+                  if (
+                    type === "declaration_list" &&
+                    parent?.type === "mod_item" &&
+                    field === "body"
+                  ) {
+                    const saved = scopeStack;
+                    const decls = declarationsAt(cursor);
+                    const scope: Scope = { names: new Map(decls.names), external: [], unknown: [] };
+                    addGlobs(p, decls.globs, scope, true);
+                    scopeStack = [scope];
+                    localModules++;
+                    frames.push({ type, field, pushed: false, saved });
+                    return true;
+                  }
+                  if (NOT_CODE.has(type)) return false;
+                  if (type === "token_tree") {
+                    const paths: FoundPath[] = [];
+                    tokenPathsAt(cursor, paths);
+                    for (const x of paths) check(x.segments, x.line);
+                    return false;
+                  }
+                  if (SCOPED.has(type)) {
+                    const grand = frames[frames.length - 2];
+                    const prefix =
+                      (parent !== undefined && SCOPED.has(parent.type) && field === "path") ||
+                      (parent !== undefined &&
+                        ((parent.type === "generic_type" && field === "type") ||
+                          (parent.type === "generic_function" && field === "function")) &&
+                        grand !== undefined &&
+                        SCOPED.has(grand.type) &&
+                        parent.field === "path");
+                    if (!prefix) {
+                      const segments = pathSegments(cursor.currentNode);
+                      if (segments) check(segments, cursor.startPosition.row + 1);
+                    }
+                  }
+                  const params = GENERIC_ITEMS.has(type)
+                    ? typeParameterNames(cursor.currentNode)
+                    : [];
+                  const block = type === "block" ? declarationsAt(cursor) : undefined;
+                  const pushed = params.length > 0 || block !== undefined;
+                  if (pushed) {
+                    const scope: Scope = {
+                      names: new Map(block?.names ?? []),
+                      external: [],
+                      unknown: [],
+                    };
+                    if (block) addGlobs(p, block.globs, scope, localModules > 0);
+                    for (const name of params) scope.names.set(name, null);
+                    scopeStack.push(scope);
+                  }
+                  frames.push({ type, field, pushed });
+                  return true;
+                },
+                () => {
+                  const f = frames.pop();
+                  if (f?.pushed) scopeStack.pop();
+                  if (f?.saved) {
+                    scopeStack = f.saved;
+                    localModules--;
+                  }
+                },
               );
-            continue;
-          }
-          if (
-            child.type === "macro_invocation" &&
-            child.childForFieldName("macro")?.text === "include"
-          ) {
-            edges.push({
-              from: scope.module.file,
-              specifier: child.text.slice(0, 200),
-              kind: scope.module.kind,
-              relation: "module-declaration",
-              resolution: "unsupported",
-              line: child.startPosition.row + 1,
-              analyzer: ID,
-            });
-            continue;
-          }
-          visitScope(scope, child);
-        }
-      };
-      for (const scope of scopes) visitScope(scope, scope.node);
+            } catch (error) {
+              if (!(error instanceof RangeError)) throw error;
+              tooDeep = true;
+            }
+            if (tooDeep)
+              diagnostics.push({
+                analyzer: ID,
+                kind: "limit",
+                path: p.module.file,
+                message: `syntax nested too deeply; qualified paths of ${p.module.file} are incomplete`,
+              });
 
-      // Cargo path dependencies between workspace crates.
-      for (const crate of crates) {
-        files.set(crate.manifest, {
-          path: crate.manifest,
-          analyzer: ID,
-          language: "toml",
-          parsed: true,
-        });
-        for (const [name, dep] of crate.pathDeps) {
-          const depCrate = crateByDir.get(dep.dir);
-          const kind = dep.kind;
-          edges.push({
-            from: crate.manifest,
-            specifier: name,
-            kind,
-            relation: "package-dependency",
+            const from = p.module.file;
+            const kind = p.module.kind;
+            const aliases = rootAliases.get(p.root.file);
+            let expanded = 0;
+            let expansionLimited = false;
+            for (const { segments: written, line, globs } of found) {
+              let segments = written;
+              const alias = aliases?.get(written[0] as string);
+              if (alias !== undefined) segments = [alias, ...written.slice(1)];
+              const specifier = segments.filter((x, i) => !(i === 0 && x === "::")).join("::");
+              const base = { from, specifier, kind, relation: "path", line, analyzer: ID } as const;
+              const target =
+                alias !== undefined ? ({ kind: "external" } as const) : resolve(p, segments);
+              if (target.kind === "module") {
+                const to = target.module.file;
+                if (to === from || reached.has(`${from}|${kind}|${to}`)) continue;
+                const k = `${from}|${kind}|to|${to}`;
+                if (!out.has(k)) out.set(k, { ...base, to, resolution: "resolved" });
+                continue;
+              }
+              // An unknown first segment is not a crate: a name an external glob brought (read
+              // through each such glob), one an unreadable glob may have brought (unsupported), or
+              // else a prelude type or an item of an unseen scope (nothing). Only explicit roots
+              // (`::`, `crate`, `self`, `super`) are reported unresolved.
+              if (
+                target.kind === "unresolved" &&
+                !["::", "crate", "self", "super"].includes(segments[0] as string)
+              ) {
+                for (const glob of globs?.external ?? []) {
+                  if (expanded >= GLOB_EXPANSION_LIMIT) {
+                    if (!expansionLimited) {
+                      expansionLimited = true;
+                      diagnostics.push({
+                        analyzer: ID,
+                        kind: "limit",
+                        path: from,
+                        message: `more than ${GLOB_EXPANSION_LIMIT} paths read through external glob imports in ${from}; further ones were not recorded`,
+                      });
+                    }
+                    break;
+                  }
+                  const through = [...glob, ...segments].join("::");
+                  const k = `${from}|${kind}|external|${through}`;
+                  if (!out.has(k)) {
+                    expanded++;
+                    out.set(k, { ...base, specifier: through, resolution: "external" });
+                  }
+                }
+                // Reported whether or not an external glob also applies: the unreadable one may be
+                // where the name comes from.
+                const unknown = globs?.unknown[0];
+                if (unknown) {
+                  const k = `${from}|unknown-glob|${segments[0]}`;
+                  if (!reportedGlobs.has(k)) {
+                    reportedGlobs.add(k);
+                    diagnostics.push({
+                      analyzer: ID,
+                      kind: "unsupported-syntax",
+                      path: from,
+                      line,
+                      message: `${specifier}: its first segment may come from the glob import ${unknown.join("::")}::*, which the analyzer cannot read`,
+                    });
+                  }
+                }
+                continue;
+              }
+              const k = `${from}|${kind}|${target.kind}|${specifier}`;
+              if (!out.has(k)) out.set(k, { ...base, resolution: target.kind });
+            }
+          }
+          return [...out.values()];
+        };
+
+        // Phase 3: qualified paths outside `use` declarations.
+        for (const e of qualifiedPaths(scopes, resolveSegments, edges)) edges.push(e);
+
+        // Cargo path dependencies between workspace crates.
+        for (const crate of crates) {
+          files.set(crate.manifest, {
+            path: crate.manifest,
             analyzer: ID,
-            ...(depCrate
-              ? { to: depCrate.manifest, resolution: "resolved" as const }
-              : { resolution: "unresolved" as const }),
+            language: "toml",
+            parsed: true,
+          });
+          for (const [name, dep] of crate.pathDeps) {
+            const depCrate = crateByDir.get(dep.dir);
+            const kind = dep.kind;
+            edges.push({
+              from: crate.manifest,
+              specifier: name,
+              kind,
+              relation: "package-dependency",
+              analyzer: ID,
+              ...(depCrate
+                ? { to: depCrate.manifest, resolution: "resolved" as const }
+                : { resolution: "unresolved" as const }),
+            });
+          }
+        }
+
+        // Requested files no crate root reaches cannot be resolved: say so, never pretend.
+        for (const file of request.files) {
+          if (files.has(file)) continue;
+          parse(file);
+          diagnostics.push({
+            analyzer: ID,
+            kind: "unresolved",
+            path: file,
+            message: "not reachable from any crate root; its paths were not resolved",
           });
         }
-      }
 
-      // Requested files no crate root reaches cannot be resolved: say so, never pretend.
-      for (const file of request.files) {
-        if (files.has(file)) continue;
-        parse(file);
-        diagnostics.push({
-          analyzer: ID,
-          kind: "unresolved",
-          path: file,
-          message: "not reachable from any crate root; its paths were not resolved",
-        });
+        const unique = new Map<string, GraphEdge>();
+        for (const e of edges)
+          unique.set(`${e.from}|${e.line ?? 0}|${e.specifier}|${e.relation}|${e.kind}`, e);
+        let edgeList = [...unique.values()];
+        if (edgeList.length > LIMITS.edges) {
+          edgeList = edgeList.slice(0, LIMITS.edges);
+          diagnostics.push({
+            analyzer: ID,
+            kind: "limit",
+            message: `the graph reached ${LIMITS.edges} edges; further Rust edges were not recorded`,
+          });
+        }
+        const fileList = [...files.values()].sort((a, b) => compareStrings(a.path, b.path));
+        const partial =
+          edgeList.length === LIMITS.edges ||
+          fileList.some((f) => !f.parsed) ||
+          diagnostics.some((d) => d.kind === "unresolved" && d.message.startsWith("not reachable"));
+        return {
+          schema: GRAPH_SCHEMA,
+          analyzers: [
+            {
+              id: ID,
+              language: "rust",
+              version: `tree-sitter-rust (abi ${abi ?? "unknown"})`,
+              status: partial ? "partial" : "complete",
+              facts: ["qualified-paths"],
+            },
+          ],
+          files: fileList,
+          edges: edgeList,
+          diagnostics,
+          ...(literals.length > 0 && { literals }),
+        };
+      } finally {
+        for (const tree of trees.values()) tree?.delete();
       }
-
-      for (const tree of trees.values()) tree?.delete();
-      const unique = new Map<string, GraphEdge>();
-      for (const e of edges)
-        unique.set(`${e.from}|${e.line ?? 0}|${e.specifier}|${e.relation}|${e.kind}`, e);
-      const fileList = [...files.values()].sort((a, b) => compareStrings(a.path, b.path));
-      const partial =
-        fileList.some((f) => !f.parsed) ||
-        diagnostics.some((d) => d.kind === "unresolved" && d.message.startsWith("not reachable"));
-      return {
-        schema: GRAPH_SCHEMA,
-        analyzers: [
-          {
-            id: ID,
-            language: "rust",
-            version: `tree-sitter-rust (abi ${abi ?? "unknown"})`,
-            status: partial ? "partial" : "complete",
-          },
-        ],
-        files: fileList,
-        edges: [...unique.values()],
-        diagnostics,
-        ...(literals.length > 0 && { literals }),
-      };
     },
   };
 }

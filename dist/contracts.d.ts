@@ -1,5 +1,5 @@
 /** This package's version; the release version step rewrites it. */
-export declare const VALIDATION_VERSION = "0.5.0";
+export declare const VALIDATION_VERSION = "0.6.0";
 export declare const REPORT_SCHEMA = "comforge-validation-report/v1";
 export type Engine = "hygiene" | "architecture";
 /** `check` = staged changes only, `validate` = the whole tree, `plan` = read-only inventory. */
@@ -7,9 +7,12 @@ export type Mode = "check" | "validate" | "plan";
 export type Severity = "error" | "warning";
 /**
  * `pass`: every configured rule ran on complete facts and no error was found.
- * `fail`: at least one error finding. `incomplete`: a fact a rule needs was unavailable (an
- * analyzer missing, parse failures over the configured budget), so the absence of findings
- * proves nothing. `skipped`: `check` found no staged change on a relevant path.
+ * `fail`: at least one error finding. `incomplete`: a fact a rule needs was unavailable (a
+ * required analyzer not configured or unavailable, parse failures over the configured budget, a
+ * fact family a rule needs that the graph does not declare), so the absence of findings proves
+ * nothing. An error finding takes precedence: a run with errors and missing facts is `fail`
+ * (exit 1), with the incompleteness still listed in `reasons`. `skipped`: `check` found no staged
+ * change on a relevant path.
  */
 export type Outcome = "pass" | "fail" | "incomplete" | "skipped";
 export declare const MODES: readonly Mode[];
@@ -35,7 +38,11 @@ export interface PolicyIdentity {
 export interface AnalyzerCoverage {
     readonly analyzer: string;
     readonly language: string;
-    readonly status: "complete" | "partial" | "unavailable";
+    /**
+     * `missing`: the policy requires this analyzer (`coverage.require`) but it did not run — it is
+     * not configured in `analyzers`, or a supplied graph does not declare it. Always incomplete.
+     */
+    readonly status: "complete" | "partial" | "unavailable" | "missing";
     readonly version?: string;
     readonly reason?: string;
     readonly files: number;

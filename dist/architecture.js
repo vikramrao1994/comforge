@@ -1,6 +1,6 @@
 import { buildReport, VALIDATION_VERSION, } from "./contracts.js";
-import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isAnalyzerMetadata, isArchived, runAnalyzers, scopedFiles, selectFiles, unusedAcknowledgementFindings, } from "./engine.js";
-import { dependencyKey, METADATA_LANGUAGES, } from "./graph.js";
+import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isAnalyzerMetadata, isArchived, runAnalyzers, rustPathFactsReason, scopedFiles, selectFiles, unconfiguredRequired, unusedAcknowledgementFindings, } from "./engine.js";
+import { declaresFacts, dependencyKey, METADATA_LANGUAGES, } from "./graph.js";
 import { checkSuppliedGraph, withProvenance } from "./graphTrust.js";
 import { basenameOf, compareStrings, dirnameOf, isWithin, matchesAny } from "./paths.js";
 import { matchesAnySpecifier, specifierPatternProblem } from "./specifiers.js";
@@ -208,12 +208,54 @@ function restrictedDependency(ctx, rule) {
         }
         if (!first)
             continue;
-        out.push(finding(rule, {
-            path: first.edge.from,
-            ...(first.edge.line && { line: first.edge.line }),
-            message: `depends on "${first.target}"${alsoFiles(count)}, which this policy forbids for ${rule.from.join(", ")}`,
-        }));
+        const pattern = first.edge.resolution === "external"
+            ? rule.packages.find((p) => matchesAnySpecifier(first.edge.specifier, [p], languageOf(ctx, first.edge.from)))
+            : undefined;
+        out.push({
+            edge: first.edge,
+            ...(pattern !== undefined && { pattern }),
+            finding: finding(rule, {
+                path: first.edge.from,
+                ...(first.edge.line && { line: first.edge.line }),
+                message: `depends on "${first.target}"${alsoFiles(count)}, which this policy forbids for ${rule.from.join(", ")}`,
+            }),
+        });
     }
+    return collapsePathFindings(out);
+}
+/**
+ * Rust `path` edges name a dependency once per distinct path written, so a file with
+ * `use std::net;` and `std::net::TcpStream::connect(…)` holds two edges matching `std::net`. One
+ * finding per file and matched package pattern: a `path` finding is dropped when another edge of
+ * the file already matched that pattern, and further `path` findings of the pattern are counted on
+ * the first. Every other finding is unchanged.
+ */
+function collapsePathFindings(items) {
+    const keyOf = (x) => `${x.edge.from}\u0000${x.edge.kind}\u0000${x.pattern}`;
+    const covered = new Set(items.filter((x) => x.pattern !== undefined && x.edge.relation !== "path").map(keyOf));
+    const firstPath = new Map();
+    const out = [];
+    for (const x of items) {
+        if (x.pattern === undefined || x.edge.relation !== "path") {
+            out.push(x.finding);
+            continue;
+        }
+        const k = keyOf(x);
+        if (covered.has(k))
+            continue;
+        const seen = firstPath.get(k);
+        if (seen)
+            seen.more++;
+        else
+            firstPath.set(k, { finding: x.finding, more: 0 });
+    }
+    for (const { finding: f, more } of firstPath.values())
+        out.push(more === 0
+            ? f
+            : {
+                ...f,
+                message: `${f.message} (and ${more} more path${more > 1 ? "s" : ""} into it in this file)`,
+            });
     return out;
 }
 function languageOf(ctx, path) {
@@ -262,6 +304,7 @@ function resourceOwnership(ctx, rule) {
         ? `only its declared owners may (${rule.owners.map((o) => o.path).join(", ")})`
         : `no file may: ${rule.unowned}`;
     const edges = edgesFromFiles(ctx, files).filter((e) => !rule.ignoreKinds.includes(e.kind));
+    const items = [];
     for (const group of byDependency(edges)) {
         const e = group.find((x) => (x.resolution !== "resolved" &&
             matchesAnySpecifier(x.specifier, rule.specifiers, languageOf(ctx, x.from))) ||
@@ -269,12 +312,20 @@ function resourceOwnership(ctx, rule) {
         if (!e)
             continue;
         const bySpecifier = e.resolution !== "resolved";
-        out.push(finding(rule, {
-            path: e.from,
-            ...(e.line && { line: e.line }),
-            message: `${bySpecifier ? `uses the resource "${e.specifier}" directly` : `depends on the resource "${e.to}"`}${e.kind === "dynamic" ? " via a dynamic import" : ""} — ${who}`,
-        }));
+        const pattern = bySpecifier
+            ? rule.specifiers.find((p) => matchesAnySpecifier(e.specifier, [p], languageOf(ctx, e.from)))
+            : undefined;
+        items.push({
+            edge: e,
+            ...(pattern !== undefined && { pattern }),
+            finding: finding(rule, {
+                path: e.from,
+                ...(e.line && { line: e.line }),
+                message: `${bySpecifier ? `uses the resource "${e.specifier}" directly` : `depends on the resource "${e.to}"`}${e.kind === "dynamic" ? " via a dynamic import" : ""} — ${who}`,
+            }),
+        });
     }
+    out.push(...collapsePathFindings(items));
     return out;
 }
 function literalOwnership(ctx, rule) {
@@ -393,6 +444,86 @@ function bundlerIgnoreLocal(ctx, rule) {
     }
     return out;
 }
+const SYMBOL_EXTENSIONS = {
+    go: ".go",
+};
+const sampleOf = (items) => `${items.slice(0, 5).join(", ")}${items.length > 5 ? `, … (${items.length} in all)` : ""}`;
+/**
+ * `symbol-usage`: files in `from` (of the rule's language) may not call or reference the listed
+ * package members. Facts come from the graph's symbol list and are trusted only when the
+ * language's analyzer declares the `symbols` fact family; otherwise — analyzer not configured,
+ * unavailable, or a graph produced without symbol facts — the rule cannot judge its files and the
+ * run is incomplete. A fact the analyzer marks `ambiguous` that the rule would match makes the run
+ * incomplete too: never a silent pass. One finding per file and member, at its first use.
+ */
+function symbolUsage(ctx, rule) {
+    rule.exceptions.forEach((e, i) => {
+        ctx.ledger.declare(rule.id, i, `${e.path} → ${e.package}.${e.name}`);
+    });
+    const extension = SYMBOL_EXTENSIONS[rule.language];
+    const files = new Set(scopedFiles(ctx, rule.from).filter((f) => f.endsWith(extension)));
+    if (files.size === 0)
+        return [];
+    if (!declaresFacts(ctx.graph, rule.language, "symbols")) {
+        ctx.reasons.push(`rule "${rule.id}" needs ${rule.language} symbol facts for ${files.size} file(s), but the graph's ${rule.language} analyzer does not declare them (not configured, unavailable, or a graph produced without them)`);
+        return [];
+    }
+    // Several entries may name one package: their members are merged, never overwritten.
+    const wanted = new Map();
+    for (const s of rule.symbols) {
+        const names = wanted.get(s.package) ?? new Set();
+        for (const n of s.names)
+            names.add(n);
+        wanted.set(s.package, names);
+    }
+    const exceptionIndex = new Map();
+    rule.exceptions.forEach((x, i) => {
+        const k = `${x.path}\u0000${x.package}\u0000${x.name}`;
+        if (!exceptionIndex.has(k))
+            exceptionIndex.set(k, i);
+    });
+    const out = [];
+    const unjudged = [];
+    const groups = new Map();
+    for (const s of ctx.graph.symbols ?? []) {
+        if (!files.has(s.path) || s.analyzer !== rule.language)
+            continue;
+        const names = wanted.get(s.package);
+        if (!names || (s.symbol !== "*" && !names.has(s.symbol)))
+            continue;
+        if (s.symbol !== "*" && !rule.usages.includes(s.usage))
+            continue;
+        if (rule.ignoreKinds.includes(s.kind))
+            continue;
+        const exception = exceptionIndex.get(`${s.path}\u0000${s.package}\u0000${s.symbol}`) ?? -1;
+        if (exception !== -1) {
+            ctx.ledger.use(rule.id, exception);
+            continue;
+        }
+        if (s.resolution === "ambiguous") {
+            unjudged.push(`${s.path}:${s.line} ${s.package}.${s.symbol} (${s.symbol === "*" ? "the import's name is not known statically — give it an explicit name" : s.via === "dot-import" ? "dot import" : "ambiguous name"})`);
+            continue;
+        }
+        const key = `${s.path}\u0000${s.package}\u0000${s.symbol}`;
+        const group = groups.get(key);
+        if (group)
+            group.count++;
+        else
+            groups.set(key, { first: s, count: 1 });
+    }
+    if (unjudged.length > 0)
+        ctx.reasons.push(`rule "${rule.id}" cannot judge ${unjudged.length} use(s) syntax alone does not bind: ${sampleOf(unjudged)}`);
+    for (const { first: s, count } of groups.values()) {
+        const more = count > 1 ? ` (and ${count - 1} more use${count > 2 ? "s" : ""} in this file)` : "";
+        out.push(finding(rule, {
+            path: s.path,
+            line: s.line,
+            code: s.usage,
+            message: `${s.usage === "call" ? "calls" : "references"} ${s.package}.${s.symbol}${s.via === "selector" ? "" : ` via a ${s.via === "dot-import" ? "dot import" : "go:linkname directive"}`}${more}, which this policy forbids for ${rule.from.join(", ")}`,
+        }));
+    }
+    return out;
+}
 function runRule(ctx, rule) {
     switch (rule.type) {
         case "manifest-integrity":
@@ -415,6 +546,8 @@ function runRule(ctx, rule) {
             return unmodeledDependency(ctx, rule);
         case "typescript/bundler-ignore-local":
             return bundlerIgnoreLocal(ctx, rule);
+        case "symbol-usage":
+            return symbolUsage(ctx, rule);
     }
 }
 function buildPlan(ctx) {
@@ -464,6 +597,7 @@ const PER_FILE_GLOBS = (rule) => {
         case "resource-ownership":
         case "literal-ownership":
         case "typescript/bundler-ignore-local":
+        case "symbol-usage":
             return rule.from;
         case "unmodeled-dependency":
             return rule.watch;
@@ -471,6 +605,14 @@ const PER_FILE_GLOBS = (rule) => {
             return [];
     }
 };
+/** Rule types that read dependency edges (and so Rust `path` edges). */
+const EDGE_RULES = new Set([
+    "domain-dependencies",
+    "cycles",
+    "restricted-dependency",
+    "resource-ownership",
+    "unmodeled-dependency",
+]);
 /** Files the analyzers parse: every domain root's files, `sources`, and per-file rule scopes. */
 export function analysisFiles(base, policy) {
     const globs = [
@@ -503,6 +645,7 @@ export async function buildArchitectureGraph(repo, policy, mode, load) {
     return runAnalyzers(repo, policy.analyzers, analysisFiles(base, policy), {
         ...(literalPrefixes.length > 0 && { literalPrefixes }),
         annotations: policy.rules.some((r) => r.type === "typescript/bundler-ignore-local"),
+        symbols: policy.rules.some((r) => r.type === "symbol-usage"),
     }, load);
 }
 export async function runArchitecture(options) {
@@ -510,7 +653,11 @@ export async function runArchitecture(options) {
     const policy = loaded.policy;
     const staged = mode === "check" ? repo.staged() : [];
     const base = { repo, mode, files: policy.files, staged };
-    if (mode === "check") {
+    const configured = Object.keys(policy.analyzers);
+    // A required analyzer the policy does not configure is a fault of the policy itself, judged
+    // before anything is staged-scoped: `check` never skips it.
+    const unconfigured = unconfiguredRequired(policy.coverage, configured);
+    if (mode === "check" && unconfigured.length === 0) {
         const relevant = (p) => p === loaded.identity.path ||
             isAnalyzerMetadata(p, policy.analyzers) ||
             policy.domains.some((d) => isWithin(p, d.root)) ||
@@ -537,7 +684,18 @@ export async function runArchitecture(options) {
         : undefined;
     const analyzed = new Set(graph.files.filter((f) => !METADATA_LANGUAGES.has(f.language)).map((f) => f.path));
     const scope = new Set(mode === "check" ? staged.map((c) => c.path) : analyzed);
-    const coverage = evaluateCoverage(graph, policy.coverage, Object.keys(policy.analyzers), mode === "check" ? (p) => scope.has(p) : undefined);
+    const coverage = evaluateCoverage(graph, policy.coverage, {
+        configured,
+        analyzersRan: true,
+        mode,
+        ...(mode === "check" && { inScope: (p) => scope.has(p) }),
+    });
+    const reasons = [...coverage.reasons, ...(supplied?.reasons ?? [])];
+    // A graph from elsewhere may predate Rust qualified-path facts: its absence of `path` edges
+    // proves nothing, so dependency rules over its Rust files cannot be judged.
+    const stale = options.graph ? rustPathFactsReason(graph) : undefined;
+    if (stale && policy.rules.some((r) => EDGE_RULES.has(r.type)))
+        reasons.push(stale);
     const ctx = {
         ...base,
         policy,
@@ -547,6 +705,7 @@ export async function runArchitecture(options) {
         owner: new Map(),
         languages: new Map(graph.files.map((f) => [f.path, f.language])),
         policyPath: loaded.identity.path,
+        reasons,
     };
     const findings = [...coverage.findings];
     for (const rule of policy.rules)
@@ -559,7 +718,7 @@ export async function runArchitecture(options) {
         policy: loaded.identity,
         findings,
         rules: policy.rules.length,
-        reasons: [...coverage.reasons, ...(supplied?.reasons ?? [])],
+        reasons,
         coverage: coverage.coverage,
         ...(mode === "plan" && { plan: buildPlan(ctx) }),
     });

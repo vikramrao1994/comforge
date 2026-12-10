@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { PolicyIdentity } from "./contracts.ts";
 import { isSafeRefPart, MAX_EVIDENCE_BYTES } from "./evidenceManifest.ts";
+import { importPathProblem } from "./goFacts.ts";
 import { EDGE_KINDS, EDGE_RELATIONS } from "./graph.ts";
 import { compileRegex, isSafeRelativePath } from "./paths.ts";
 import { specifierPatternProblem } from "./specifiers.ts";
@@ -197,10 +198,15 @@ export const AnalyzersSchema = z
 const CoverageAction = z.enum(["ignore", "warn", "incomplete", "error"]);
 export const CoverageSchema = z
   .object({
-    /** Analyzers that must run; one that is unavailable makes the outcome `incomplete`. */
+    /**
+     * Analyzers that must run (default: every configured one). A required analyzer that is not
+     * configured in `analyzers`, unavailable, or absent from a supplied graph makes the outcome
+     * `incomplete` — never `pass`. `[]` requires none.
+     */
     require: z
       .array(z.enum(["typescript", "rust", "go"]))
       .max(8)
+      .refine((ids) => new Set(ids).size === ids.length, "lists an analyzer more than once")
       .optional(),
     parseFailures: CoverageAction.default("incomplete"),
     unresolved: CoverageAction.default("warn"),
@@ -510,6 +516,17 @@ export type HygienePolicy = z.infer<typeof HygienePolicySchema>;
 // ---------------------------------------------------------------------------------------------
 
 const DomainId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/);
+const GoPackagePath = z
+  .string()
+  .min(1)
+  .max(1024)
+  .superRefine((value, ctx) => {
+    const problem = importPathProblem(value);
+    if (problem) ctx.addIssue({ code: "custom", message: `"${value}": ${problem}` });
+  });
+const GoIdentifier = z
+  .string()
+  .regex(/^[\p{L}_][\p{L}\p{N}_]{0,255}$/u, "must be a Go identifier (a member name, no package)");
 const EdgeKinds = z.array(z.enum(EDGE_KINDS)).max(EDGE_KINDS.length);
 
 const ArchitectureRules = [
@@ -633,6 +650,45 @@ const ArchitectureRules = [
       /** Reviewed edges; still reported, as `known`, so the list never hides growth. */
       knownEdges: z
         .array(z.object({ from: RelPath, to: RelPath, reason: Reason }).strict())
+        .max(4096)
+        .default([]),
+    })
+    .strict(),
+  z
+    .object({
+      ...RuleBase,
+      type: z.literal("symbol-usage"),
+      /**
+       * The language whose symbol facts the rule reads; it applies to that language's files in
+       * `from`. Go is the language with symbol facts today.
+       */
+      language: z.enum(["go"]),
+      from: Globs.min(1),
+      /** Package members `from` may not use: canonical import path and member names. */
+      symbols: z
+        .array(
+          z
+            .object({
+              package: GoPackagePath,
+              names: z.array(GoIdentifier).min(1).max(256),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(256),
+      /** `call`: callee of a call. `reference`: any other use (a function value, a type…). */
+      usages: z
+        .array(z.enum(["call", "reference"]))
+        .min(1)
+        .max(2)
+        .default(["call", "reference"]),
+      ignoreKinds: EdgeKinds.default([]),
+      exceptions: z
+        .array(
+          z
+            .object({ path: RelPath, package: GoPackagePath, name: GoIdentifier, reason: Reason })
+            .strict(),
+        )
         .max(4096)
         .default([]),
     })

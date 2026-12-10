@@ -81,7 +81,12 @@ export function checkSuppliedGraph(graph, repo, options) {
     if (dangling.length > 0)
         reasons.push(`${dangling.length} resolved edge(s) point at files that do not exist: ${sample(dangling)}`);
     const strays = [
-        ...new Set([...(graph.literals ?? []), ...(graph.annotations ?? []), ...graph.diagnostics].flatMap((x) => (x.path && !listed.has(x.path) ? [x.path] : []))),
+        ...new Set([
+            ...(graph.literals ?? []),
+            ...(graph.annotations ?? []),
+            ...(graph.symbols ?? []),
+            ...graph.diagnostics,
+        ].flatMap((x) => (x.path && !listed.has(x.path) ? [x.path] : []))),
     ];
     if (strays.length > 0)
         reasons.push(`facts name ${strays.length} file(s) the graph does not list: ${sample(strays)}`);

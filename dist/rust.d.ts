@@ -3,13 +3,35 @@ import { type GraphDiagnostic } from "./graph.ts";
 interface SyntaxNode {
     readonly type: string;
     readonly text: string;
+    readonly isNamed: boolean;
+    readonly startIndex: number;
+    readonly endIndex: number;
     readonly startPosition: {
         readonly row: number;
     };
+    readonly children: readonly SyntaxNode[];
     readonly namedChildren: readonly SyntaxNode[];
+    readonly parent: SyntaxNode | null;
     readonly hasError: boolean;
     childForFieldName(name: string): SyntaxNode | null;
     descendantsOfType(types: string | string[]): SyntaxNode[];
+    walk(): Cursor;
+}
+/** The web-tree-sitter cursor view: walks a tree without materializing a node per step. */
+interface Cursor {
+    readonly nodeType: string;
+    readonly nodeIsNamed: boolean;
+    readonly nodeText: string;
+    readonly startPosition: {
+        readonly row: number;
+    };
+    readonly currentFieldName: string | null;
+    readonly currentNode: SyntaxNode;
+    gotoFirstChild(): boolean;
+    gotoNextSibling(): boolean;
+    gotoParent(): boolean;
+    copy(): Cursor;
+    delete(): void;
 }
 interface CrateRoot {
     readonly file: string;
@@ -47,5 +69,12 @@ interface UsePath {
     readonly wildcard: boolean;
 }
 export declare function flattenUse(node: SyntaxNode, prefix?: readonly string[]): UsePath[];
+/** The segments of a path node, or `undefined` when its root is not a plain path (`<T as X>::`). */
+export declare function pathSegments(node: SyntaxNode): string[] | undefined;
+/** Names a `use` tree binds in its scope, each with the path it stands for, and its glob imports. */
+export declare function useBindings(node: SyntaxNode): {
+    names: Map<string, string[]>;
+    globs: string[][];
+};
 export declare function createRustAnalyzer(options: AnalyzerOptions["rust"], cargo?: CargoRunner): Promise<Analyzer>;
 export {};
