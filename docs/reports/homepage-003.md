@@ -149,7 +149,7 @@ Fewer lines was not the goal; one owner per decision and tested derivations were
 
 ## Verification
 
-On the tested head, in `apps/website`: `sync:check`, `check:design`, `test` (76 passed, 68
+On the tested head, in `apps/website`: `sync:check`, `check:design`, `test` (75 passed, 68
 before), `generate`, `typecheck`, `check:output`, `test:e2e` (165 passed and 14 skipped; 163 and
 14 before) and `hosting:check`; at the root, `lint`, `typecheck`, `validate` and `test`. Results:
 [tests.json](../../evidence/homepage-003/tests.json).
@@ -167,8 +167,9 @@ New and changed tests:
   existing reduced-motion, disarm, pause and no-observer cases stay; the hidden-page case now
   sets `visibilityState`, the property both scenes read.
 - `tests/logic/homepage.test.ts`: the hero's command, the four figures and their conditions,
-  clients and links, the schematic, the language states and the Go gating against the generated
-  release data.
+  clients and links, the schematic and the language states, on fixtures (the unit tests run
+  before the site is synced). Go's gating on the pinned release stays covered by the e2e
+  validation-demo test.
 
 Unchanged and passing: both themes under axe (WCAG AA), 44 px touch targets, no third-party
 request, the content-security policy, the quickstart's exact copy, claim and fixture parity, the

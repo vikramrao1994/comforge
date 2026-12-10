@@ -5,7 +5,7 @@
   "website": {
     "sync:check": "pass (144 generated files)",
     "check:design": "pass",
-    "test": { "files": 6, "passed": 76, "before": 68 },
+    "test": { "files": 6, "passed": 75, "before": 68 },
     "generate": "pass (147 pages)",
     "typecheck": "pass",
     "check:output": {
