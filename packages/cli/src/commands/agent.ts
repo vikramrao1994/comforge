@@ -32,7 +32,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export const PACKAGE_VERSION = "0.18.4";
+export const PACKAGE_VERSION = "0.19.0";
 
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [

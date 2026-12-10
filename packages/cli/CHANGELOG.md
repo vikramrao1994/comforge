@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0
+
+- TDD excusals (verified-cycle reset, exception, accept-dirty) need an owner-signed tdd-exception grant for the exact request, with provenance recorded and listed apart from verified cycles; resets keep the baseline. Needs @comforge/core with tdd-exception.
+- Opt-in TDD policy: trusted workflow.tdd (off by default) and start --tdd; comforge tdd runs each criterion's cycle, judging RED and GREEN from the pinned runner's structured results (Bun, Vitest, Pytest, Go); verify refuses uncovered commits; phase-aware hook codes; tdd service.
+- Pins @comforge/core 0.4.0 (the tdd-exception grant scope) and @comforge/github 0.7.1, released in the same round.
+
 ## 0.18.4
 
 - architecture help names the Go analyzer, Go symbol-usage and Rust qualified paths, and that an unconfigured required analyzer exits 4. The optional @comforge/validation peer pin is raised in the release round.
