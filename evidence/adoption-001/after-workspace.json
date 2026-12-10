@@ -1,0 +1,214 @@
+[
+  {
+    "fixture": "empty",
+    "baseBranch": "main",
+    "branch": {
+      "source": "local",
+      "status": "inferred",
+      "remoteEmpty": true
+    },
+    "languages": [],
+    "validation": [
+      "configure-validation"
+    ],
+    "policies": [
+      {
+        "kind": "architecture",
+        "state": "unsupported"
+      },
+      {
+        "kind": "hygiene",
+        "state": "absent"
+      },
+      {
+        "kind": "security",
+        "state": "absent"
+      }
+    ],
+    "doctorState": "uninitialized",
+    "capabilities": [
+      "validation=recommended",
+      "agent-skills=recommended",
+      "architecture=unsupported",
+      "hygiene=recommended",
+      "security=recommended",
+      "policy-governance=blocked",
+      "knowledge=available",
+      "mcp=blocked",
+      "agent-hooks=blocked",
+      "governed-delivery=blocked"
+    ]
+  },
+  {
+    "fixture": "readme",
+    "baseBranch": "trunk",
+    "branch": {
+      "source": "remote",
+      "status": "confirmed",
+      "remoteEmpty": false
+    },
+    "languages": [],
+    "validation": [
+      "configure-validation"
+    ],
+    "policies": [
+      {
+        "kind": "architecture",
+        "state": "unsupported"
+      },
+      {
+        "kind": "hygiene",
+        "state": "absent"
+      },
+      {
+        "kind": "security",
+        "state": "absent"
+      }
+    ],
+    "doctorState": "uninitialized",
+    "capabilities": [
+      "validation=recommended",
+      "agent-skills=recommended",
+      "architecture=unsupported",
+      "hygiene=recommended",
+      "security=recommended",
+      "policy-governance=blocked",
+      "knowledge=available",
+      "mcp=blocked",
+      "agent-hooks=blocked",
+      "governed-delivery=blocked"
+    ]
+  },
+  {
+    "fixture": "go",
+    "baseBranch": "main",
+    "branch": {
+      "source": "remote",
+      "status": "confirmed",
+      "remoteEmpty": false
+    },
+    "languages": [
+      "go"
+    ],
+    "validation": [
+      "gofmt",
+      "vet",
+      "test"
+    ],
+    "policies": [
+      {
+        "kind": "architecture",
+        "state": "absent"
+      },
+      {
+        "kind": "hygiene",
+        "state": "absent"
+      },
+      {
+        "kind": "security",
+        "state": "absent"
+      }
+    ],
+    "doctorState": "uninitialized",
+    "capabilities": [
+      "validation=recommended",
+      "agent-skills=recommended",
+      "architecture=recommended",
+      "hygiene=recommended",
+      "security=recommended",
+      "policy-governance=blocked",
+      "knowledge=available",
+      "mcp=blocked",
+      "agent-hooks=blocked",
+      "governed-delivery=blocked"
+    ]
+  },
+  {
+    "fixture": "added",
+    "baseBranch": "main",
+    "branch": {
+      "source": "remote",
+      "status": "confirmed",
+      "remoteEmpty": false
+    },
+    "languages": [
+      "go"
+    ],
+    "validation": [
+      "gofmt",
+      "vet",
+      "test"
+    ],
+    "policies": [
+      {
+        "kind": "architecture",
+        "state": "absent"
+      },
+      {
+        "kind": "hygiene",
+        "state": "absent"
+      },
+      {
+        "kind": "security",
+        "state": "absent"
+      }
+    ],
+    "doctorState": "uninitialized",
+    "capabilities": [
+      "validation=recommended",
+      "agent-skills=recommended",
+      "architecture=recommended",
+      "hygiene=recommended",
+      "security=recommended",
+      "policy-governance=blocked",
+      "knowledge=available",
+      "mcp=blocked",
+      "agent-hooks=blocked",
+      "governed-delivery=blocked"
+    ]
+  },
+  {
+    "fixture": "ts",
+    "baseBranch": "main",
+    "branch": {
+      "source": "remote",
+      "status": "confirmed",
+      "remoteEmpty": false
+    },
+    "languages": [
+      "typescript"
+    ],
+    "validation": [
+      "lint",
+      "typecheck",
+      "test"
+    ],
+    "policies": [
+      {
+        "kind": "architecture",
+        "state": "absent"
+      },
+      {
+        "kind": "hygiene",
+        "state": "absent"
+      },
+      {
+        "kind": "security",
+        "state": "absent"
+      }
+    ],
+    "doctorState": "uninitialized",
+    "capabilities": [
+      "validation=recommended",
+      "agent-skills=recommended",
+      "architecture=recommended",
+      "hygiene=recommended",
+      "security=recommended",
+      "policy-governance=blocked",
+      "knowledge=available",
+      "mcp=available",
+      "agent-hooks=blocked",
+      "governed-delivery=blocked"
+    ]
+  }
+]

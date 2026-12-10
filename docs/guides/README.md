@@ -14,8 +14,6 @@ may hit. The end-to-end script CI runs for each task is a [recipe](../recipes/RE
 | [Run an initiative test-first](run-test-first.md) | each acceptance criterion's tests are proven to fail before the code is written and to pass after, by runs Comforge executes |
 | [Verify evidence](verify-evidence.md) | delivered work you can check and resume weeks later |
 | [Exchange files between agents](exchange-artifacts.md) | specifications, mockups and screenshots move through issues and pull requests, verified byte for byte, with what each client receives |
-| [Set up a repository](../getting-started/onboarding.md) | a new or existing repository gets a configuration and starting policies that keep its conventions, merged through the owner's review |
-| [Govern policy changes](govern-policy-changes.md) | a change that relaxes an architecture, hygiene or security policy blocks until the owner accepts it for that exact commit |
 | [Adopt existing work](../getting-started/existing-repository.md) | open issues and pull requests join the lifecycle in place |
 
 Setting up a coding agent or the SDK: [integrations](../integrations/README.md). New to

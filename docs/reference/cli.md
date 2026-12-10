@@ -46,7 +46,7 @@ work happens in the initiative's checkout.
 | `adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]` | brings an existing same-repository pull request under the lifecycle in place: a new initiative on the pull request's own branch, bound to its exact head (`--expect-head`), the trusted base and the verified specification on issue `N`. The commits up to that head stay labelled ungoverned (trailers are required only after it); delivery updates that pull request; `revise` and `cleanup` find it by number; `cleanup` never deletes its branch. Refuses forks, closed or retargeted pull requests, a moved head, an edited specification and an existing initiative; repeating the same adoption replays. A dry run until `--execute` | local checkout and state, with `--execute`; no GitHub write |
 | `revise <PR> [--reviewed-head SHA] [--no-provision]` | resumes the initiative of an open pull request: re-creates a missing checkout, fast-forwards, reports divergence. `--reviewed-head` refuses if the pull request moved past the head a review was about | state |
 | `status [ID]` | local state of one or every initiative | nothing |
-| `verify <ID> [--commit SHA] [--with NAME[,NAME]] [--keep] [--reason TEXT [--grant FILE]]` | runs the trusted validation commands on the clean, committed head (or `--commit`); `--with` adds named `verification.optional` commands; `--keep` keeps the snapshot directory. When the only blocking security findings are `policy-change` findings, `--reason` records why the change is safe and the owner accepts them for this exact head ([policy changes](../guides/govern-policy-changes.md); cli 0.20.0+, implemented, unreleased) | state |
+| `verify <ID> [--commit SHA] [--with NAME[,NAME]] [--keep] [--reason TEXT [--grant FILE]]` | runs the trusted validation commands on the clean, committed head (or `--commit`); `--with` adds named `verification.optional` commands; `--keep` keeps the snapshot directory. When the only blocking security findings are `policy-change` findings, `--reason` records why the change is safe and the owner accepts them for this exact head ([policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves); cli 0.20.0+, implemented, unreleased) | state |
 | `publish <ID> --title TEXT [--draft] [--closes N] [--grant FILE] [--execute]` | runs `publication.checks`, pushes the validated head, creates or updates its pull request; `--draft` opens it as a draft, `--closes N` adds a closing reference | push, pull request |
 | `complete --result FILE [--grant FILE] [--execute]` | publishes a completion record as one issue comment, linked from the pull request | comment, PR body |
 | `complete --template TYPE --outcome OUTCOME` | a completion result skeleton for the issue type and outcome, under the trusted contract and runner | nothing |
@@ -246,7 +246,7 @@ initiative's base to the candidate's head. A blocking finding makes the validati
 incomplete run makes it `UNAVAILABLE`. The result is recorded under `security`. If every blocking
 finding is a `policy-change` finding, `verify --reason TEXT` (plus `--grant FILE` in owner-grant
 mode) records the owner's acceptance under `security.approval`, bound to the head; any other
-blocking finding keeps the result `FAIL` ([policy changes](../guides/govern-policy-changes.md)).
+blocking finding keeps the result `FAIL` ([policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves)).
 
 ## Consumer verification
 

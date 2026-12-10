@@ -1,0 +1,28 @@
+{
+  "repository": {
+    "bun run test": { "pass": 3067, "fail": 0, "skip": 25, "tests": 3092 },
+    "bun run typecheck": "passed: 9 projects",
+    "bun run lint": "passed",
+    "bun run validate": "passed (24 validators) once this file is committed"
+  },
+  "new tests": {
+    "packages/validation/test/policyDiff.test.ts": 25,
+    "packages/validation/test/scaffold.test.ts": 4,
+    "packages/cli/test/onboarding.test.ts": 17,
+    "packages/cli/test/policyApproval.test.ts": 4,
+    "tests/docs/adoption.test.ts": 4,
+    "apps/website/tests/logic/setupPrompt.test.ts": 13,
+    "apps/website/tests/e2e/start.spec.ts": 8
+  },
+  "website": {
+    "sync:check": "passed",
+    "check:design": "passed",
+    "vitest": { "pass": 88, "fail": 0 },
+    "playwright": { "pass": 177, "skip": 14, "fail": 0 },
+    "typecheck": "passed",
+    "generate": "passed",
+    "check:output": "passed: JS 601127 B gzip (largest 184312 B), homepage document 14358 B gzip, search index 104920 B gzip",
+    "hosting:check": "passed"
+  },
+  "reproduction": "evidence/adoption-001/reproduce.sh against the published 0.19.0 harness and the workspace sources"
+}

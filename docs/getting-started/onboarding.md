@@ -47,7 +47,7 @@ tooling, with both pinned and its lockfile committed, checks integrity and also 
 [MCP server](quickstart-mcp.md) and the [tool-call hook](../concepts/tool-call-enforcement.md).
 The rest of this page writes `npx comforge` for either form.
 
-## 2. See where the repository is
+## 2. Check the state
 
 ```sh
 npx comforge doctor --json | jq -c '.onboarding | {state, next}'
@@ -59,7 +59,7 @@ npx comforge doctor --json | jq -c '.onboarding | {state, next}'
 
 The state is one of the [setup states](#setup-states). `next` is the one thing to do now.
 
-## 3. Preview the configuration and policies
+## 3. Preview
 
 ```sh
 npx comforge init --policies recommended --json | jq -c '.repository | {defaultBranch, branchSource, branchStatus, languages: [.languages[].id], layout}'
@@ -102,7 +102,7 @@ already has, through its package manager. The `content` of each policy is in the
   the imports you do not want, and from then on each new dependency is a policy change.
 - **Hygiene:** the Comforge files must not disappear; files over 1 MiB are refused.
 - **Security:** agent permissions, MCP servers, CI workflows (when there are any), validation
-  commands, secrets and [policy changes](../guides/govern-policy-changes.md), judged by the
+  commands, secrets and [policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves), judged by the
   policy on the base branch.
 
 Choose fewer with `--policies security` or `--policies architecture,hygiene`; leave the flag out
@@ -123,7 +123,7 @@ every value you set: `changes` lists what it would `add`, the values it `keep`s 
 validation commands it only `suggest`s. An existing policy is never replaced. `--force`
 replaces the configuration, and only that.
 
-## 5. Merge the setup through your normal review
+## 5. Merge through review
 
 Commit the files on a branch and open a pull request to the base branch, or commit them there
 if that is how your repository works. This first change is the owner's: Comforge trusts only
@@ -155,7 +155,7 @@ npx comforge agent install --client claude-code --write
 
 Another agent uses the CLI directly; it needs no install.
 
-## 7. Let the owner decide about writes
+## 7. Owner decisions
 
 Governed delivery (specification issues, pull requests, completion records) needs two owner
 decisions on the base branch. `doctor` lists them under `onboarding.authorization.guidance`:
@@ -233,7 +233,7 @@ Recommendations are advice: `doctor` never enables, grants or installs anything.
 ## Next steps
 
 - [Search your decisions](../guides/find-decisions.md) before the agent starts work.
-- [Govern policy changes](../guides/govern-policy-changes.md): what happens when a change
+- [Govern policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves): what happens when a change
   relaxes a policy.
 - [Run a governed change](../guides/govern-writes.md) once the owner set authorization.
 - [Adopt existing issues and pull requests](existing-repository.md).

@@ -146,7 +146,7 @@ Two more findings follow, and the remediated change passes
 way: which code may import which, written as data and checked in CI
 ([guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)). A
 change that relaxes any of these policies blocks until the owner accepts it for that commit
-([guide](docs/guides/govern-policy-changes.md)).
+([guide](docs/guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves)).
 These are checks, not a sandbox, so run them on a CI runner the agent does not control.
 [Guide and threat model](docs/guides/secure-agent-changes.md)
 

@@ -195,7 +195,7 @@ export const ADOPTION_CAPABILITIES: readonly AdoptionCapability[] = [
     languages: "any",
     profiles: ["recommended"],
     prerequisites: ["the security policy on the base branch includes a policy-change rule"],
-    docs: "docs/guides/govern-policy-changes.md",
+    docs: "docs/guides/secure-agent-changes.md",
   },
   {
     id: "knowledge",

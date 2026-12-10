@@ -48,7 +48,7 @@
       "task": "onboard-repository",
       "audience": ["maintainer", "agent-user"],
       "interfaces": ["cli"],
-      "keywords": ["init", "doctor", "onboarding", "setup prompt", "base branch", "go", "policies", "greenfield"]
+      "keywords": ["init", "doctor", "setup prompt", "greenfield"]
     },
     {
       "source": "docs/getting-started/quickstart-mcp.md",
@@ -111,16 +111,6 @@
       "audience": ["maintainer"],
       "interfaces": ["cli", "typescript", "ci"],
       "keywords": ["security check", "runSecurity", "permissions", "weakening", "policy", "credential", "secret"]
-    },
-    {
-      "source": "docs/guides/govern-policy-changes.md",
-      "label": "Govern policy changes",
-      "group": "guides",
-      "type": "how-to",
-      "task": "policy-change",
-      "audience": ["maintainer"],
-      "interfaces": ["cli", "ci"],
-      "keywords": ["policy change", "relaxed", "tightened", "policy diff", "accept-validation-changes", "trusted base"]
     },
     {
       "source": "docs/guides/run-test-first.md",
@@ -338,6 +328,7 @@
     { "source": "docs/reports/knowledge-freshness-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/knowledge-cd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-002.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/adoption-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-003.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
