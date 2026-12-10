@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.4
+
+- Pins @comforge/cli 0.18.4 (architecture help for Go and fail-closed required coverage; optional @comforge/validation 0.6.0), released in the same round.
+
 ## 0.12.3
 
 - Pins @comforge/cli 0.18.3 and @comforge/ledger 0.1.1, released in the same round.

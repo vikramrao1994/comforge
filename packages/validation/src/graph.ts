@@ -5,7 +5,10 @@
  * (`--graph`), so `parseGraph` treats it as untrusted: strict schema, bounded sizes, contained
  * paths, and every edge must name an analyzer the graph declares.
  *
- * Static source relationships (imports, `use`, module declarations) are the only edges here.
+ * Static source relationships (imports, `use`, module declarations, Rust qualified paths) are the
+ * only edges here. Symbol facts (which package member a file references or calls) are a separate,
+ * optional list an analyzer produces only when a policy asks for them, and declares in its
+ * analyzer record's `facts`, so a graph without them is never mistaken for one without usages.
  * Cross-language relationships (FFI, a service call, an HTTP API) are never inferred from source:
  * a policy declares them explicitly, so a graph cannot invent or hide one.
  */
@@ -29,6 +32,8 @@ export const EDGE_RELATIONS = [
   "use",
   "extern-crate",
   "package-dependency",
+  /** A Rust path written in code (`std::net::TcpStream::connect(…)`) rather than in a `use`. */
+  "path",
 ] as const;
 export type EdgeRelation = (typeof EDGE_RELATIONS)[number];
 
@@ -54,6 +59,7 @@ export const LIMITS = {
   diagnostics: 100_000,
   literals: 2_000_000,
   annotations: 100_000,
+  symbols: 2_000_000,
   text: 4096,
   analyzers: 32,
 } as const;
@@ -66,6 +72,15 @@ const Text = z.string().max(LIMITS.text);
 const AnalyzerId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const Line = z.number().int().min(1).max(10_000_000);
 
+/**
+ * Optional fact families an analyzer declares it produced completely for the files it lists.
+ * `symbols`: package-member references and calls (`symbols`). `qualified-paths`: Rust paths
+ * outside `use` declarations, as `path` edges. A rule that needs a family treats a graph whose
+ * analyzer does not declare it as incomplete — absence of a declaration is never absence of usage.
+ */
+export const FACT_FAMILIES = ["symbols", "qualified-paths"] as const;
+export type FactFamily = (typeof FACT_FAMILIES)[number];
+
 export const GraphAnalyzerSchema = z
   .object({
     id: AnalyzerId,
@@ -73,6 +88,7 @@ export const GraphAnalyzerSchema = z
     version: Text.optional(),
     status: z.enum(["complete", "partial", "unavailable"]),
     reason: Text.optional(),
+    facts: z.array(z.enum(FACT_FAMILIES)).max(FACT_FAMILIES.length).optional(),
   })
   .strict();
 
@@ -135,6 +151,31 @@ export const GraphAnnotationSchema = z
   })
   .strict();
 
+/**
+ * A reference to a member of a package, as written in source: `os.StartProcess` in Go is
+ * `{ package: "os", symbol: "StartProcess" }` — the canonical import path, never the local name.
+ * `call`: the reference is the callee of a call (directly, parenthesized, or instantiated).
+ * `reference`: any other use (a function value, an assignment, a type, a field of a value).
+ * `resolved`: the analyzer bound the name to that package syntactically. `ambiguous`: the name
+ * may belong to that package but syntax alone cannot tell (two dot imports, a composite literal
+ * key); a rule that would match it cannot judge the file.
+ */
+export const GraphSymbolSchema = z
+  .object({
+    path: RelPath,
+    line: Line,
+    column: z.number().int().min(1).max(10_000_000).optional(),
+    package: Text,
+    symbol: z.string().min(1).max(256),
+    usage: z.enum(["call", "reference"]),
+    resolution: z.enum(["resolved", "ambiguous"]),
+    kind: z.enum(EDGE_KINDS),
+    /** How the name was bound: a selector on an import name, a dot import, a linkname directive. */
+    via: z.enum(["selector", "dot-import", "linkname"]),
+    analyzer: AnalyzerId,
+  })
+  .strict();
+
 export const GraphSchema = z
   .object({
     schema: z.literal(GRAPH_SCHEMA),
@@ -156,6 +197,7 @@ export const GraphSchema = z
     diagnostics: z.array(GraphDiagnosticSchema).max(LIMITS.diagnostics),
     literals: z.array(GraphLiteralSchema).max(LIMITS.literals).optional(),
     annotations: z.array(GraphAnnotationSchema).max(LIMITS.annotations).optional(),
+    symbols: z.array(GraphSymbolSchema).max(LIMITS.symbols).optional(),
   })
   .strict();
 
@@ -166,6 +208,7 @@ export type GraphDiagnostic = z.infer<typeof GraphDiagnosticSchema>;
 export type GraphLiteral = z.infer<typeof GraphLiteralSchema>;
 export type GraphAnnotation = z.infer<typeof GraphAnnotationSchema>;
 export type GraphAnalyzer = z.infer<typeof GraphAnalyzerSchema>;
+export type GraphSymbol = z.infer<typeof GraphSymbolSchema>;
 
 export class GraphError extends Error {
   readonly issues: readonly string[];
@@ -206,6 +249,7 @@ export function parseGraph(value: unknown): DependencyGraph {
     ...graph.diagnostics,
     ...(graph.literals ?? []),
     ...(graph.annotations ?? []),
+    ...(graph.symbols ?? []),
   ];
   for (const item of owners) {
     if (!ids.has(item.analyzer)) {
@@ -247,6 +291,7 @@ export function mergeGraphs(graphs: readonly DependencyGraph[]): DependencyGraph
   const merged = emptyGraph();
   const literals: GraphLiteral[] = [];
   const annotations: GraphAnnotation[] = [];
+  const symbols: GraphSymbol[] = [];
   for (const g of graphs) {
     merged.analyzers.push(...g.analyzers);
     merged.files.push(...g.files);
@@ -254,6 +299,7 @@ export function mergeGraphs(graphs: readonly DependencyGraph[]): DependencyGraph
     merged.diagnostics.push(...g.diagnostics);
     literals.push(...(g.literals ?? []));
     annotations.push(...(g.annotations ?? []));
+    symbols.push(...(g.symbols ?? []));
   }
   merged.analyzers.sort((a, b) => compareStrings(a.id, b.id));
   merged.files.sort((a, b) => compareStrings(a.path, b.path));
@@ -278,7 +324,34 @@ export function mergeGraphs(graphs: readonly DependencyGraph[]): DependencyGraph
     annotations.sort((a, b) => compareStrings(a.path, b.path) || a.line - b.line);
     merged.annotations = annotations;
   }
+  if (symbols.length > 0) {
+    symbols.sort(compareSymbols);
+    merged.symbols = symbols;
+  }
   return merged;
+}
+
+/** Deterministic order of symbol facts: a total order over every field but `column`'s absence. */
+export function compareSymbols(a: GraphSymbol, b: GraphSymbol): number {
+  return (
+    compareStrings(a.path, b.path) ||
+    a.line - b.line ||
+    (a.column ?? 0) - (b.column ?? 0) ||
+    compareStrings(a.package, b.package) ||
+    compareStrings(a.symbol, b.symbol) ||
+    compareStrings(a.usage, b.usage) ||
+    compareStrings(a.via, b.via) ||
+    compareStrings(a.resolution, b.resolution) ||
+    compareStrings(a.kind, b.kind) ||
+    compareStrings(a.analyzer, b.analyzer)
+  );
+}
+
+/** Whether a graph's analyzer `id` declares it produced fact family `family`. */
+export function declaresFacts(graph: DependencyGraph, id: string, family: FactFamily): boolean {
+  return graph.analyzers.some(
+    (a) => a.id === id && a.status !== "unavailable" && (a.facts ?? []).includes(family),
+  );
 }
 
 /** Per-analyzer coverage summary of a graph. */

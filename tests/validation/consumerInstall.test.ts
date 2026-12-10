@@ -76,7 +76,7 @@ describe("@comforge/validation installed from its distribution tarball", () => {
   test("compiled code imports parsers only dynamically and ships nothing private", () => {
     const shipped = packed.files.map((f) => f.replace(/^package\//, "")).filter((f) => f.endsWith(".js"));
     const text = shipped.map((f) => readFileSync(path.join(installed, f), "utf8")).join("\n");
-    for (const pattern of [/vikramrao1994\/portfolio/, /\/Users\//, /gh[pousr]_[A-Za-z0-9]{20,}/]) expect(pattern.test(text)).toBe(false);
+    for (const pattern of [/vikramrao1994\/adoption/, /\/Users\//, /gh[pousr]_[A-Za-z0-9]{20,}/]) expect(pattern.test(text)).toBe(false);
     expect(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)["'](?:ts-morph|web-tree-sitter|tree-sitter-rust|tree-sitter-go)["']/.test(text)).toBe(false);
     expect(/import\(["']\.\/[a-z]+\.ts["']\)/.test(text)).toBe(false); // relative extensions rewritten
   });
@@ -91,6 +91,27 @@ describe("@comforge/validation installed from its distribution tarball", () => {
     expect(r.stdout.trim().split("\n")).toEqual(["retained: verified -", "feature-only: failed entry-not-retained", "tampered: failed entry-mismatch"]);
     expect(r.status).toBe(0);
   }, 60_000);
+
+  test.skipIf(!hasCargo).each(RUNTIMES)(
+    "the sanitized adoption regression fails and is incomplete, never pass, under %s",
+    (runtime) => {
+      const regression = path.join(work, `regression-${path.basename(runtime)}`);
+      cpSync(path.join(import.meta.dir, "fixtures", "adoption-regression"), regression, { recursive: true });
+      cpSync(path.join(consumer, "node_modules"), path.join(regression, "node_modules"), { recursive: true });
+      spawnSync("git", ["init", "-q"], { cwd: regression });
+      const r = spawnSync(runtime, ["check.mjs"], {
+        cwd: regression,
+        encoding: "utf8",
+        env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", TMPDIR: process.env.TMPDIR ?? "" },
+      });
+      expect(r.stderr.split("\n").filter((l) => l.trim() && !/ExperimentalWarning|--trace-warnings/.test(l))).toEqual([]);
+      expect(r.stdout.trim().split("\n")).toEqual([
+        "comforge.architecture.json: fail exit=1 coverage=go=complete,rust=complete findings=engine-no-io@crates/engine/src/engine.rs:8,hostparse-no-dial@internal/hostparse/parse.go:12,kernel-no-database@internal/kernel/store.go:3,kernel-no-process@internal/kernel/supervisor.go:12",
+        "comforge.architecture.unconfigured.json: incomplete exit=4 coverage=go=missing findings=",
+      ]);
+    },
+    180_000,
+  );
 
   test.skipIf(!hasCargo).each(RUNTIMES)(
     "the reference repository validates under %s",

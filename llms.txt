@@ -32,7 +32,7 @@
 - [@comforge/github](packages/github/README.md): GitHub transport
 - [@comforge/ledger](packages/ledger/README.md): operation ledger
 - [@comforge/knowledge](packages/knowledge/README.md): optional index of committed engineering documents · [llms.txt](packages/knowledge/llms.txt)
-- [@comforge/validation](packages/validation/README.md): optional repository hygiene, architecture and security policy engines with TypeScript and Rust analyzers (Go analyzer unreleased, in the repository) · [llms.txt](packages/validation/llms.txt)
+- [@comforge/validation](packages/validation/README.md): optional repository hygiene, architecture and security policy engines with TypeScript, Rust and Go analyzers (Go symbol-usage rule and Rust qualified paths in the repository, not yet released) · [llms.txt](packages/validation/llms.txt)
 - [@comforge/artifacts](packages/artifacts/README.md): optional bidirectional file exchange on issues and pull requests with verified manifests · [llms.txt](packages/artifacts/llms.txt)
 
 ## Contribute

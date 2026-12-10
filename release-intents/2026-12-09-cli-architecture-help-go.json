@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "architecture help names the Go analyzer, Go symbol-usage and Rust qualified paths, and that an unconfigured required analyzer exits 4. The optional @comforge/validation peer pin is raised in the release round.",
+  "breaking": null,
+  "covers": []
+}

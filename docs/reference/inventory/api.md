@@ -355,7 +355,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgevalidation-040"></a>
 
-## `@comforge/validation` 0.5.0
+## `@comforge/validation` 0.6.0
 
 ### `@comforge/validation`
 
@@ -384,6 +384,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `EXIT` | constant | Exit statuses, aligned with `comforge`'s own: 0 ok, 1 refused (fail), 4 incomplete. |
 | `EvidenceManifest` | schema | — |
 | `EvidenceManifestEntry` | schema | — |
+| `FACT_FAMILIES` | constant | Optional fact families an analyzer declares it produced completely for the files it lists. |
 | `FilesSchema` | schema | Shared by both policies: how the working tree is enumerated and what counts as archived. |
 | `GRAPH_SCHEMA` | constant | — |
 | `GoAnalyzerSchema` | schema | — |
@@ -396,6 +397,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `GraphImportSchema` | schema | Producers whose supplied graphs (`--graph`) may count as authoritative once they bind to the working tree. |
 | `GraphLiteralSchema` | schema | A string literal found in source; consumed by literal-ownership policies. |
 | `GraphSchema` | schema | — |
+| `GraphSymbolSchema` | schema | A reference to a member of a package, as written in source: `os.StartProcess` in Go is `{ package: "os", symbol: "StartProcess" }` — the canonical import pat… |
 | `HYGIENE_POLICY_SCHEMA` | constant | — |
 | `HygienePolicySchema` | schema | — |
 | `HygieneRuleSchema` | schema | — |
@@ -426,6 +428,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `checkSuppliedGraph` | function | Checks a supplied graph against the repository and the policy. |
 | `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
 | `compareFindings` | function | — |
+| `compareSymbols` | function | Deterministic order of symbol facts: a total order over every field but `column`'s absence. |
+| `declaresFacts` | function | Whether a graph's analyzer `id` declares it produced fact family `family`. |
 | `defaultBlobReader` | function | — |
 | `defaultGitRunner` | function | — |
 | `defaultObjectReader` | function | — |
@@ -474,6 +478,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `DIAGNOSTIC_KINDS` | constant | — |
 | `EDGE_KINDS` | constant | What an edge costs at runtime. |
 | `EDGE_RELATIONS` | constant | The syntax that produced an edge, so a policy can include or exclude it precisely. |
+| `FACT_FAMILIES` | constant | Optional fact families an analyzer declares it produced completely for the files it lists. |
 | `GRAPH_SCHEMA` | constant | — |
 | `GraphAnalyzerSchema` | schema | — |
 | `GraphAnnotationSchema` | schema | A language-specific fact a language rule consumes (e.g. |
@@ -483,9 +488,12 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `GraphFileSchema` | schema | — |
 | `GraphLiteralSchema` | schema | A string literal found in source; consumed by literal-ownership policies. |
 | `GraphSchema` | schema | — |
+| `GraphSymbolSchema` | schema | A reference to a member of a package, as written in source: `os.StartProcess` in Go is `{ package: "os", symbol: "StartProcess" }` — the canonical import pat… |
 | `LIMITS` | constant | — |
 | `METADATA_LANGUAGES` | constant | File languages that are package metadata (Cargo manifests, go.mod, go.work, modules.txt), not source modules: they carry `package-dependency` edges but are n… |
 | `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
+| `compareSymbols` | function | Deterministic order of symbol facts: a total order over every field but `column`'s absence. |
+| `declaresFacts` | function | Whether a graph's analyzer `id` declares it produced fact family `family`. |
 | `dependencyKey` | function | One dependency as written in source. |
 | `emptyGraph` | function | — |
 | `graphCoverage` | function | Per-analyzer coverage summary of a graph. |
@@ -594,7 +602,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.18.3
+## `@comforge/cli` 0.18.4
 
 ### `@comforge/cli`
 
@@ -748,7 +756,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.12.3
+## `@comforge/mcp` 0.12.4
 
 ### `@comforge/mcp`
 

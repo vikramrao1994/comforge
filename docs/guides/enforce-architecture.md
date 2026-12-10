@@ -243,7 +243,14 @@ coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
 
 - The check runs where you put it: a hook, CI, or both. Comforge doesn't install it for you.
 - **Missing facts never pass.** An analyzer that can't load, a parse failure or (if your policy
-  says so) an unresolved import makes the run `incomplete`, exit 4.
+  says so) an unresolved import makes the run `incomplete`, exit 4. In the next release (not in
+  the published 0.5.0), so does an analyzer named in `coverage.require` that the policy does not
+  configure, in `check` as well.
+- A rule restricts what it names. `restricted-dependency` restricts a whole package. The
+  `symbol-usage` rule (next release, Go) restricts members such as `os.StartProcess` and leaves
+  `os.Stdin` allowed. Neither is a sandbox or a compiler: wrappers in other packages, reflection
+  and dataflow are outside them. See the
+  [package reference](../../packages/validation/README.md#package-members-symbol-usage).
 - The engines read; they never delete, move or fix a file.
 - Analysis is built in for TypeScript/JavaScript, Go (published in 0.5.0) and, bounded, for
   Rust; see the [Go clean-architecture example](../../examples/go-clean-architecture). For another language,
@@ -260,6 +267,7 @@ coverage typescript: unavailable, 0/0 parsed, 0 unresolved, 0 unsupported
 | `coverage/unsupported-syntax`: "not built: no declared build profile …" (Go) | the file is excluded by `//go:build`, its `_GOOS` name or cgo under every declared profile | add the profile that builds it to `analyzers.go.profiles`, or acknowledge it in `coverage.acknowledged` with a reason |
 | `coverage/unresolved-imports`: "no required module provides it" or "belongs to the nested module" (Go) | the import's module is not in `go.mod` `require`, not in `go.work` `use`, or is a nested module the importer does not require | add the `require` (and a local `replace`, or the module to `go.work`), as the go command needs too |
 | `coverage/unsupported-syntax`: "replaced by a directory outside the repository" (Go) | a `replace` points outside the repository, which is never read | move the module into the repository, or acknowledge the gap with a reason |
+| exit 4, `required analyzer go is not configured` (next release) | `coverage.require` names an analyzer `analyzers` does not configure | add `"analyzers": { "go": {} }`; never drop the id from `require` to pass |
 | exit 4, `incomplete`, any other reason | a parse failure, or unresolved imports your policy marks `incomplete` | fix the file or the import; see [repository policy](../concepts/repository-policy.md#a-clean-result-means-complete-facts) |
 | exit 2, `config-missing`: "no architecture policy at comforge.architecture.json" | no policy at the repository root | save `comforge.architecture.json`, or pass `--policy PATH` |
 | `skipped`: "no staged change touches an architecture-relevant path" | `check` sees only staged files | `git add` the change, or run `validate` |

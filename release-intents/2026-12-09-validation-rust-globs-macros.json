@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "Rust: globs (followed transitively) and macro_rules! bodies are read; a path through an unreadable glob is unsupported-syntax (incomplete under a strict policy). Go: an unguessed import name also declared locally binds ambiguously. Lower memory for both analyzers. See decision 0012.",
+  "breaking": null,
+  "covers": []
+}
