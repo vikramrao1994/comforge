@@ -185,3 +185,5 @@ Every error code: [errors](../reference/errors.md).
 - Every export, with its types: [TypeScript API](../reference/api.md) and
   [the API inventory](../reference/inventory/api.md).
 - When a CLI or MCP server fits better than code: [choosing an interface](../reference/tool-selection.md).
+- Test-first initiatives: `services.tdd({ action, id, … })` runs the same cycle as `comforge tdd`
+  (cli 0.19.0 candidate; [guide](../guides/run-test-first.md)).

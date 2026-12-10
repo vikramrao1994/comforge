@@ -172,8 +172,8 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `CapabilityList` | the four layers as chapters: what each does, its schematic, the boundary it keeps, its reference | `/` |
 | `utils/capabilities.ts` | the capabilities, their glyphs and the icon roles ([icons](#icons)) | `/`, `CapabilityList`, `CapabilityGlyph`, `FlagshipWorkflow`, `ArtifactLifecycle` |
 | `CapabilityGlyph` | a capability's glyph at a role, rendered after hydration into a same-size box | `/`, `CapabilityList` |
-| `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList` |
-| `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/` |
+| `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList`, `/security` (test-first) |
+| `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/`, `/security` (test-first) |
 | `BenchmarkExplorer` | metric/view selection, bars and table | `/benchmarks` |
 | `PolicyExplorer` | real policy decisions over fixtures | `/showcase`, `/security` |
 | `ArtifactLifecycle` | manifest and in-browser SHA-256 verification | `/showcase` |

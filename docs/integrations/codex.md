@@ -187,6 +187,15 @@ npx comforge agent install --client codex --hooks --mode enforce --fail-closed -
 Codex reads the same deny answer as Claude Code, and it showed the agent the reason before the
 call ran.
 
+**Test-first initiatives (cli 0.19.0 candidate).** When an initiative runs the
+[TDD policy](../concepts/test-driven-development.md), this same hook enforces its phases. Before
+the cycle's failing tests are verified, it denies production edits. After that, it denies edits
+to the verified tests. Nothing else needs installing. In real Codex 0.144.6 sessions it denied `apply_patch` and a shell
+redirect before RED, and an `apply_patch` of the verified test after it. Those sessions ran with
+the hook review bypassed (`--dangerously-bypass-hook-trust`), because Codex could not list hooks
+in that environment ([evidence](../reports/tdd-001.md#real-hosts)). Codex's `workspace-write`
+sandbox keeps `.git` read-only, so run `comforge tdd` and `verify` outside it.
+
 ## Verify the server Codex will start
 
 Start the server with the same arguments as `.codex/config.toml`, from the repository root, and

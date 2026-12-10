@@ -325,6 +325,8 @@ repository stood in for GitHub.
 
 - [Set up your agent](../integrations/README.md): Claude Code, Codex, OpenCode, Cursor or any MCP
   client.
+- [Run an initiative test-first](../guides/run-test-first.md): turn on the opt-in TDD policy for a
+  repository or one task.
 - [Search your repository's decisions](../guides/find-decisions.md) in depth, and
   [run the MCP server](quickstart-mcp.md) with the profile and tool set a task needs.
 - Reference: [configuration](../reference/configuration.md), [CLI](../reference/cli.md),

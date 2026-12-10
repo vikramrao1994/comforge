@@ -15,8 +15,10 @@ npx comforge verify ACME-7
 
 ## Before you begin
 
-- `@comforge/cli` 0.19.0 or later (an unreleased candidate), which adds `comforge tdd` and `workflow.tdd`. On Node.js
-  22.18+ or Bun 1.4+.
+- `@comforge/cli` 0.19.0 or later (an unreleased candidate), which adds `comforge tdd` and
+  `workflow.tdd`, on Node.js 22.18+ or Bun 1.4+. Once it is released, install it exactly:
+  `npm install --save-dev --save-exact @comforge/cli@0.19.0`. The hook and the commands come
+  from the project's own `node_modules`.
 - A repository already configured for Comforge, with its base branch pushed, and a published
   specification issue for the ticket
   ([first governed initiative](../recipes/01-first-governed-initiative.md)).
@@ -47,7 +49,9 @@ a mode it stays `off`, so it changes nothing until a task opts in.
 }
 ```
 
-Set `"mode": "enforce"` instead to make every initiative test-first. `{report}` is where the
+Set `"mode": "observe"` to try it: violations are recorded and nothing is blocked. Set
+`"mode": "enforce"` to make every initiative test-first. Either way the policy is read from the
+base branch, so a branch cannot weaken it. `{report}` is where the
 runner writes the result Comforge reads. For Vitest use
 `["vitest", "run", "--reporter=json", "--outputFile={report}"]`, for Pytest
 `["pytest", "--junitxml={report}"]`, and for Go `["go", "test", "-json", "./..."]`.
@@ -62,6 +66,21 @@ npx comforge start ACME-7 --issue 42 --tdd enforce
 
 The result includes `tdd`, with the pinned `policyDigest` and the next step. Work in the
 checkout that `start` prints.
+
+### Let the hook deny out-of-phase edits
+
+The commands below check the evidence at each step. To stop an agent's edits before they happen
+as well, install the tool-call hook in enforce mode, commit it, and approve it in your agent
+([Claude Code](../integrations/claude-code.md), [Codex](../integrations/codex.md),
+[OpenCode](../integrations/opencode.md)):
+
+```sh
+npx comforge agent install --client claude-code --hooks --mode enforce --fail-closed --write
+```
+
+The same hook then denies production edits before RED and edits to the verified tests after it,
+with the next step in the message. `npx comforge tdd status ACME-7` shows the current cycle and
+what is permitted next.
 
 ## 3. Begin a cycle and write the failing test
 
@@ -144,6 +163,22 @@ npx comforge tdd refactor ACME-7 --no-op
 
 Repeat steps 3 to 6 for each further criterion. Then commit with the ticket trailer.
 
+## When a criterion can't go test-first
+
+Some work has no honest RED: behaviour that already exists, a criterion that cannot be tested
+here, or code written before the policy applied. Comforge records these instead of faking a
+failing test, and only the owner can let them through:
+
+```sh
+npx comforge tdd exception ACME-7 --reason "negative numbers already work; regression test only"
+```
+
+The command refuses and prints the exact request, its digest and a `grantTemplate`. The owner
+signs it (`npx comforge grant sign ACME-7 --grant template.json --key owner.pem`) and you rerun
+with `--grant FILE`. `tdd reset` (after RED) and `begin --accept-dirty` work the same way. Excused
+work is listed under `excused` in `tdd status` and `verify`, never as a verified cycle. Without
+owner-grant authorization in the repository, these are refused.
+
 ## Verify the evidence covers the commit
 
 ```sh
@@ -173,6 +208,7 @@ finding makes the result `FAIL`, and `deliver` refuses the commit.
 | `authorization-required`, `reason: tdd-exception-unauthorized` | a verified-cycle reset, an exception or `--accept-dirty` without an owner grant | give the owner the printed `grantTemplate` to sign (`comforge grant sign`), then rerun with `--grant FILE`; operator-mode repositories cannot authorize these |
 | `reason: tdd-reduced-guarantees` | a `generic` runner, or a runner that wrote no report | use a structured runner and put `{report}` in its command |
 | `verify` FAIL with `tdd-verification-incomplete` | a cycle is open, or production changed after the last cycle | finish the cycle, or begin one for the change |
+| a `tdd` command was interrupted, or two ran at once | each transition is one atomic update; the loser changes nothing | run `tdd status`, then the step it names; a repeated transition is refused, never applied twice |
 
 For the other codes, see [errors](../reference/errors.md).
 

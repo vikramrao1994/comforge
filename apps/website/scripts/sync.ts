@@ -674,7 +674,7 @@ export const STATIC_PAGES = [
   {
     route: "/security",
     title: "Security",
-    text: "Security boundaries, deterministic authorization, hooks versus advisory instructions, and the policy explorer.",
+    text: "Security boundaries, deterministic authorization, hooks versus advisory instructions, test-first (TDD) evidence, and the policy explorer.",
   },
   {
     route: "/showcase",

@@ -11,6 +11,12 @@ The policy is deterministic. Every decision is code over recorded facts: file di
 structured results of the test runner the trusted configuration names. No step calls a model,
 the network or a service, and nothing an agent reports about its own runs is evidence.
 
+That is the difference from instruction-only TDD. A skill or a prompt asks the agent to watch its
+test fail, and trusts that it did. Here, Comforge runs the failing test itself, records which
+tests failed and why, and freezes them. A commit whose evidence is missing or stale does not
+pass `verify`. The instructions still help the agent work well; the evidence is what a reviewer
+can check.
+
 ## The cycle
 
 Each acceptance criterion gets one cycle, nested inside the initiative:
