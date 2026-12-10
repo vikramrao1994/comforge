@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { LanguageId } from "./adoption.ts";
 import { AGENT_CLIENTS, type AgentClient, agentInstall } from "./agentAssets.ts";
 import {
   COMMANDS,
@@ -15,7 +16,7 @@ import { ARTIFACT_ACTIONS, type ArtifactAction, artifacts } from "./commands/art
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
-import { init } from "./commands/init.ts";
+import { INIT_LANGUAGES, init, POLICY_CHOICES, type PolicyChoice } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
 import { BRIEF_EXPANSIONS, type BriefExpansion, type CommandResult } from "./commands/lifecycle.ts";
 import { REPORT_ACTIONS } from "./commands/report.ts";
@@ -67,6 +68,9 @@ interface Parsed {
 
 const VALUE_FLAGS = new Set([
   "--grant",
+  "--base-branch",
+  "--language",
+  "--policies",
   "--tdd",
   "--criterion",
   "--expect",
@@ -154,8 +158,16 @@ export function parseArgs(argv: readonly string[]): Parsed {
 }
 
 const KNOWN_FLAGS: Record<string, readonly string[]> = {
-  init: ["--write", "--force", "--governed"],
-  doctor: [],
+  init: [
+    "--write",
+    "--force",
+    "--governed",
+    "--base-branch",
+    "--language",
+    "--policies",
+    "--offline",
+  ],
+  doctor: ["--offline"],
   capabilities: [],
   context: ["--task", "--initiative", "--expand", "--known"],
   agent: [
@@ -187,7 +199,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
   revise: ["--reviewed-head", "--no-provision"],
   status: [],
-  verify: ["--commit", "--with", "--keep"],
+  verify: ["--commit", "--with", "--keep", "--grant", "--reason"],
   publish: ["--title", "--draft", "--closes", "--execute", "--grant"],
   grant: ["--grant", "--key", "--hours", "--command"],
   complete: ["--result", "--execute", "--grant", "--template", "--outcome", "--status"],
@@ -318,14 +330,38 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       fail("usage", `${flag} is not an option of ${p.command}`);
   const execute = p.flags.has("--execute");
   switch (p.command) {
-    case "init":
+    case "init": {
+      const languages = (str(p, "--language") ?? "").split(",").filter(Boolean);
+      for (const l of languages)
+        if (!INIT_LANGUAGES.includes(l as LanguageId))
+          fail("usage", `--language takes ${INIT_LANGUAGES.join(", ")} (comma-separated)`);
+      const policies = str(p, "--policies");
+      const chosen = policies?.split(",").filter(Boolean) ?? [];
+      if (
+        policies !== undefined &&
+        policies !== "recommended" &&
+        (chosen.length === 0 || chosen.some((x) => !POLICY_CHOICES.includes(x as PolicyChoice)))
+      )
+        fail("usage", `--policies takes recommended or a list of ${POLICY_CHOICES.join(", ")}`);
+      const branch = str(p, "--base-branch");
+      if (branch !== undefined && !/^[A-Za-z0-9._/-]{1,200}$/.test(branch))
+        fail("usage", "--base-branch takes a branch name");
       return init(rt, {
         write: p.flags.has("--write"),
         force: p.flags.has("--force"),
         governed: p.flags.has("--governed"),
+        offline: p.flags.has("--offline"),
+        ...(branch ? { baseBranch: branch } : {}),
+        ...(languages.length ? { languages: languages as LanguageId[] } : {}),
+        ...(policies === "recommended"
+          ? { policies: "recommended" as const }
+          : chosen.length
+            ? { policies: chosen as PolicyChoice[] }
+            : {}),
       });
+    }
     case "doctor":
-      return doctor(rt);
+      return doctor(rt, { offline: p.flags.has("--offline") });
     case "capabilities":
       return capabilities();
     case "schema": {
@@ -650,6 +686,8 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           commit: str(p, "--commit"),
           with: str(p, "--with")?.split(",").filter(Boolean),
           keep: p.flags.has("--keep"),
+          grant: str(p, "--grant"),
+          reason: str(p, "--reason"),
         }),
       );
     case "publish":

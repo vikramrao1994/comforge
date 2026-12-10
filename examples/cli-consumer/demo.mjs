@@ -1,7 +1,7 @@
 // Drives the installed `comforge` executable (found on PATH through node_modules/.bin) in a
 // throwaway repository. Prints {runtime, checks, failed} as JSON; exits 1 if a check failed.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +63,10 @@ try {
   // A non-GitHub remote: the owner fills in the repository, as the preview's note says.
   const config = { ...preview.json.content, repository: { ...preview.json.content.repository, owner: "acme", name: "gadget" } };
   writeFileSync(path.join(repo, "comforge.config.json"), `${JSON.stringify(config, null, 2)}\n`);
-  check("init-keeps-edited-config", comforge(repo, "init", "--write").json?.error === "would-overwrite");
+  // A rerun keeps every value the owner set: nothing is missing here, so nothing is written.
+  const edited = readFileSync(path.join(repo, "comforge.config.json"), "utf8");
+  const rerun = comforge(repo, "init", "--write");
+  check("init-keeps-edited-config", rerun.code === 0 && rerun.json?.written === false && readFileSync(path.join(repo, "comforge.config.json"), "utf8") === edited);
   sh(repo, "git", "add", "comforge.config.json");
   sh(repo, "git", "commit", "--quiet", "-m", "chore: configure comforge");
   sh(repo, "git", "push", "--quiet", "origin", "main");

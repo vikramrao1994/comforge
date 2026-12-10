@@ -1,6 +1,7 @@
 import path from "node:path";
 import { isLedgerError, type Ledger, LedgerError } from "@comforge/ledger";
 import { createFileLedger, type FileLedger } from "@comforge/ledger/file";
+import type { PolicyApproval } from "./authorization.ts";
 import { CliError, fail } from "./errors.ts";
 import type { excusals, TddReason, TddState } from "./tdd/policy.ts";
 
@@ -39,8 +40,23 @@ export interface Validation {
     head: string;
     policy: { path: string; digest: string; source: string };
     blocking: number;
-    findings: { id: string; rule: string; code: string; path?: string; status: string }[];
+    /** Rule type of each finding (absent in records written before 0.20.0). */
+    findings: {
+      id: string;
+      rule: string;
+      type?: string;
+      code: string;
+      path?: string;
+      status: string;
+    }[];
     reportSha256: string;
+    /** Every blocking finding is a policy-change finding, so the owner may accept them. */
+    policyChangeOnly?: boolean;
+    /**
+     * The owner's acceptance of the policy-change findings for this exact head: a rationale
+     * (evidence) and the authority that accepted it (an owner grant, or the operator).
+     */
+    approval?: PolicyApproval & { findings: string[] };
   };
   /**
    * Final TDD verification of this commit (workflow.tdd): the findings that keep the cycles'

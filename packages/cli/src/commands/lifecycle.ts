@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { readSpecificationIssue } from "@comforge/github";
-import { authorizeWrites } from "../authorization.ts";
+import { authorizePolicyRelaxation, authorizeWrites } from "../authorization.ts";
 import type { ComforgeConfig } from "../config.ts";
 import { type CommandContext, loadInitiative, requireCheckout } from "../context.ts";
 import { EXIT, fail } from "../errors.ts";
@@ -1154,7 +1154,16 @@ export async function brief(
 
 export async function verify(
   ctx: CommandContext,
-  options: { id: string; commit?: string; with?: string[]; keep?: boolean },
+  options: {
+    id: string;
+    commit?: string;
+    with?: string[];
+    keep?: boolean;
+    /** Accepting policy-change findings: the owner's grant (owner-grant mode). */
+    grant?: string;
+    /** Accepting policy-change findings: why the change is safe (always required). */
+    reason?: string;
+  },
 ): Promise<CommandResult> {
   const { rt } = ctx;
   const { record, trusted } = await loadInitiative(ctx, options.id);
@@ -1286,14 +1295,41 @@ export async function verify(
         head,
         trusted.verification.security.policy,
       );
+      // Only policy-change findings can be accepted, and only by the owner's approval for this
+      // exact head; any other blocking finding keeps the result FAIL.
+      if (
+        securityResult.outcome === "fail" &&
+        securityResult.policyChangeOnly &&
+        (options.grant !== undefined || options.reason !== undefined)
+      ) {
+        const approval = await authorizePolicyRelaxation(ctx, trusted, record, {
+          head,
+          ...(options.reason !== undefined ? { reason: options.reason } : {}),
+          ...(options.grant !== undefined ? { grantFile: options.grant } : {}),
+        });
+        securityResult = {
+          ...securityResult,
+          approval: {
+            ...approval,
+            findings: securityResult.findings
+              .filter((f) => f.type === "policy-change")
+              .map((f) => f.id),
+          },
+        };
+      }
+      const accepted = securityResult.outcome === "fail" && securityResult.approval !== undefined;
       commands.push({
         name: "security",
         exitStatus:
-          securityResult.outcome === "fail" ? 1 : securityResult.outcome === "incomplete" ? 4 : 0,
+          securityResult.outcome === "fail" && !accepted
+            ? 1
+            : securityResult.outcome === "incomplete"
+              ? 4
+              : 0,
         timedOut: false,
         durationMs: rt.now() - started,
       });
-      if (securityResult.outcome === "fail") status = "FAIL";
+      if (securityResult.outcome === "fail" && !accepted) status = "FAIL";
       else if (securityResult.outcome === "incomplete")
         throw new Unavailable(
           "the security check is incomplete: required facts were missing (see security)",
@@ -1391,21 +1427,25 @@ async function securityGate(
     report.findings as {
       id: string;
       rule: string;
+      type: string;
       code: string;
       path?: string;
       status: string;
       blocking: boolean;
     }[]
   ).filter((f) => f.blocking || f.status === "unknown");
+  const blocking = findings.filter((f) => f.blocking);
   return {
     outcome: report.outcome as NonNullable<Validation["security"]>["outcome"],
     base,
     head,
     policy: binding.policy,
     blocking: (report.summary as { blocking: number }).blocking,
+    policyChangeOnly: blocking.length > 0 && blocking.every((f) => f.type === "policy-change"),
     findings: findings.slice(0, 50).map((f) => ({
       id: f.id,
       rule: f.rule,
+      type: f.type,
       code: f.code,
       ...(f.path !== undefined && { path: f.path }),
       status: f.status,
