@@ -2,7 +2,7 @@
 
 <a id="mcp-error-codes-comforgemcp-0122"></a>
 
-# MCP error codes (`@comforge/mcp` 0.12.4)
+# MCP error codes (`@comforge/mcp` 0.13.0)
 
 MCP results also carry every CLI error code (see [cli-errors.md](cli-errors.md)); these are the server's own.
 

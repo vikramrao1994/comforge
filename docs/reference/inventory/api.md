@@ -4,7 +4,9 @@
 
 Every runtime export of every published subpath. Types are exported alongside and listed in each package's `dist/*.d.ts`. Summaries are the first sentence of the source doc comment.
 
-## `@comforge/core` 0.3.0
+<a id="comforgecore-030"></a>
+
+## `@comforge/core` 0.4.0
 
 ### `@comforge/core`
 
@@ -163,7 +165,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `serializeManifest` | function | The manifest file's bytes: sorted keys, two-space indent, one trailing newline. |
 | `verifyManifest` | function | Compares manifest entries with what the caller found at the same paths: `null` for a path that does not exist there, else its size and SHA-256. |
 
-## `@comforge/github` 0.7.0
+<a id="comforgegithub-070"></a>
+
+## `@comforge/github` 0.7.1
 
 ### `@comforge/github`
 
@@ -602,7 +606,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.18.4
+## `@comforge/cli` 0.19.0
 
 ### `@comforge/cli`
 
@@ -756,7 +760,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.12.4
+## `@comforge/mcp` 0.13.0
 
 ### `@comforge/mcp`
 
