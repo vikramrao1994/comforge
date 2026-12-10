@@ -1,0 +1,136 @@
+{
+  "label": "after",
+  "base": "http://127.0.0.1:4183/",
+  "date": "2026-12-10T17:55:22.108Z",
+  "layout": [
+    {
+      "theme": "light",
+      "width": 1440,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 612,
+      "pageHeightPx": 7373
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 587,
+      "pageHeightPx": 7571
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 547,
+      "pageHeightPx": 9294
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 618,
+      "pageHeightPx": 11160
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 730,
+      "pageHeightPx": 12318
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 612,
+      "pageHeightPx": 7373
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 587,
+      "pageHeightPx": 7571
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 547,
+      "pageHeightPx": 9294
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 618,
+      "pageHeightPx": 11160
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "horizontalOverflowPx": 0,
+      "installCopyBottomPx": 730,
+      "pageHeightPx": 12318
+    }
+  ],
+  "zoom": [
+    {
+      "zoom": "200%",
+      "cssWidth": 640,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "zoom": "400%",
+      "cssWidth": 320,
+      "horizontalOverflowPx": 0
+    }
+  ],
+  "runs": [
+    {
+      "domElements": 741,
+      "lcpMs": 92,
+      "cls": 0,
+      "runningAnimationsAfter3s": 0,
+      "infiniteAnimations": 0,
+      "reducedMotionChangeListeners": 2,
+      "intersectionObservers": 5,
+      "visibilityListeners": 3,
+      "idleWindow2s": {
+        "layouts": 0,
+        "styleRecalcs": 0,
+        "scriptMs": 0
+      }
+    },
+    {
+      "domElements": 741,
+      "lcpMs": 92,
+      "cls": 0,
+      "runningAnimationsAfter3s": 0,
+      "infiniteAnimations": 0,
+      "reducedMotionChangeListeners": 2,
+      "intersectionObservers": 5,
+      "visibilityListeners": 3,
+      "idleWindow2s": {
+        "layouts": 0,
+        "styleRecalcs": 0,
+        "scriptMs": 0
+      }
+    },
+    {
+      "domElements": 741,
+      "lcpMs": 92,
+      "cls": 0,
+      "runningAnimationsAfter3s": 0,
+      "infiniteAnimations": 0,
+      "reducedMotionChangeListeners": 2,
+      "intersectionObservers": 5,
+      "visibilityListeners": 3,
+      "idleWindow2s": {
+        "layouts": 0,
+        "styleRecalcs": 0,
+        "scriptMs": 0
+      }
+    }
+  ]
+}

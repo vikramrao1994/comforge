@@ -18,7 +18,8 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
    unless the user started it. One narrow exception, by the owner's request (#116): the homepage's
    [ambient scene](#ambient-scene), whose motion is finite and never carries information.
 5. **Structural detection.** CSS owns layout and breakpoints; `IntersectionObserver` owns
-   visibility; composables own behavioural differences (`useReducedMotion`, `useReveal`).
+   visibility; composables own behavioural differences (`useReducedMotion`, `useReveal`,
+   `useSceneVisibility`).
 6. **The user's intent wins.** A manual control stops automation; a motion preference is honoured
    at startup and when it changes; the page never scrolls by itself.
 7. **Deviations carry evidence.** A rule broken on purpose has a comment at the exception saying
@@ -34,6 +35,7 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 | Focus ring of Nuxt UI controls (full-strength action colour, 2 px offset) | `main.css` (one rule; Nuxt UI's own halo is 25% alpha and under 3:1) |
 | Long-form documentation typography | `.prose-content` in `main.css` (the only consumer is `DocsPage`) |
 | Shared in-place value change (`<Transition name="state">`), one-shot reveal | `main.css` |
+| A page's or section's kicker (`.eyebrow`: mono, uppercase, tracked, action colour) | `main.css` (every page with a kicker) |
 | A component's chrome (borders, local states, its one exceptional animation) | that component's `<style scoped>` |
 | Placement and spacing between components | the page that places them |
 
@@ -58,14 +60,18 @@ not at the end.
 
 | Order | Section | Owner | Rule |
 |---|---|---|---|
-| 1 | Hero, centred: outcome headline, one sentence, one primary action (quickstart), one secondary (`#workflow`), the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
-| 2 | Evidence band | `index.vue` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
+| 1 | Hero, centred: outcome headline, one sentence, one primary action (quickstart), one secondary (`#workflow`), the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `utils/homepage.ts`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
+| 2 | Evidence band: the heading and its limits beside the four figures, set large | `index.vue`, `utils/homepage.ts` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
 | 3 | Capability overview (`#capabilities`): the eight capabilities, a glyph and a name each, linked to their chapter or page | `index.vue`, `utils/capabilities.ts` | navigation only: the explanation lives in the chapter it links to ([icons](#icons)) |
-| 4 | Validation (`#validation`): one set of rules for every language, a schematic from source to rules, what each check reads, the demo | `index.vue`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
+| 4 | Validation (`#validation`): one set of rules for every language, a schematic from source to rules, what each check reads, the demo | `index.vue`, `utils/validation.ts`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
 | 5 | The four layers (`#knowledge`, `#governance`, `#artifacts`, `#ledger`) | `CapabilityList`, `MechanismFlow` | same order as the plates of `ForgeStack`, which heads the section; each chapter has a section glyph, a three-step schematic and its boundary; validation is a capability and the lifecycle gate, not a fifth layer |
 | 6 | The workflow (`#workflow`) | `FlagshipWorkflow` | the same component as `/showcase`; on the homepage it loads as its own chunk below the fold, and its server fallback is the five stages from `utils/workflow.ts` |
 | 7 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
 | 8 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
+
+`index.vue` places the sections and owns their scale: one heading size and one vertical rhythm
+for every section below the hero, generous whitespace, hairlines instead of cards. Its content and
+derivations live in `utils/homepage.ts` and `utils/validation.ts`, where they are unit-tested.
 
 The homepage document has a first-round-trip budget (`bun run check:output`, 14,400 B gzip). A
 below-the-fold interactive scene that would exceed it loads as its own chunk behind a complete
@@ -108,7 +114,7 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
 | `--motion-slow` | 520 ms | entrance: one-shot reveal, progress |
 | `--motion-ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` | state changes |
 | `--motion-ease-entrance` | `cubic-bezier(0.16, 1, 0.3, 1)` | entrances |
-| `--motion-ambient` | 1,800 ms | the homepage ambient scene's one entrance sweep, played once; its only consumer is `AmbientField` ([ambient scene](#ambient-scene)) |
+| `--motion-ambient` | 1,800 ms | the homepage ambient scene's one radial ripple, played once; its only consumer is `AmbientField` ([ambient scene](#ambient-scene)) |
 
 - **Inventory.** Workflow stages (the stage's route, layer plate and panel), retrieval
   convergence, allow/deny, artifact verification and failure, validation verdicts, benchmark
@@ -117,7 +123,7 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
   workflow has no continuous animation, even while it plays; `check:design` rejects `infinite`.
 - **Progressive enhancement.** The server HTML is the complete, readable state. `useReveal` arms
   only content that is wholly below the viewport at mount (no visible-hidden-visible flash), uses
-  one observer per scene, never replays, and does nothing on narrow screens, with reduced motion or
+  one observer for all of a page's sections, never replays, and does nothing on narrow screens, with reduced motion or
   without `IntersectionObserver`. Controls render disabled until mounted, so nothing shifts.
 - **Separate mechanisms.** Mount (`onMounted`), viewport (`IntersectionObserver`), load (`fetch`
   on demand, e.g. the search index) and product state (component refs) are never mixed.
@@ -132,18 +138,18 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
 
 ## Ambient scene
 
-The one decorative motion on the site, added at the owner's request (#116) and kept narrow, so
-principle 4 holds everywhere else. `check:design` enforces the mechanical parts (`ambient-scene`,
-`no-loop`); `tests/e2e/homepage.spec.ts` the behaviour.
+The one decorative motion on the site, added at the owner's request (#116, revised in #129) and
+kept narrow, so principle 4 holds everywhere else. `check:design` enforces the mechanical parts
+(`ambient-scene`, `no-loop`); `tests/e2e/homepage.spec.ts` the behaviour.
 
 | Rule | Detail |
 |---|---|
-| One owner, one place | `AmbientField`, behind the homepage hero only; `aria-hidden`, no pointer events, behind the content (`-z-10` in an isolated hero), no layout of its own |
-| Geometry, not illustration | a low-contrast grid in `--ui-border` and a neutral radial light in `--ui-text-muted`, both from `main.css`; no colour, glow, image, canvas or WebGL; the forge stack stays the only motif |
-| Finite motion | one entrance sweep on `--motion-ambient` (1,800 ms, its only consumer), played once and never replayed; a short pulse along the grid on `--motion-slow` while the reader points at or focuses a hero action (`.ambient-trigger`), once per interaction; no continuous motion. A continuous ambient default needs a separate owner decision |
-| Compositor only | keyframes change `opacity` and `transform`; no filter, no layout property, no moving text or controls |
-| Armed by script, static otherwise | the motion runs only after mount, with `IntersectionObserver`, and without reduced motion: never without JavaScript; a change to reduced motion disarms it for good |
-| Lifecycle | paused off screen and while the page is hidden; no timer and no frame loop, so nothing runs once the scene settles |
+| One owner, one place | `AmbientField`, placed only by the homepage, behind its hero; `aria-hidden`, no pointer events, behind the content (`-z-10` in an isolated hero), no layout of its own; no other file declares `ambient-` keyframes |
+| Geometry, not illustration | a sparse, irregular field of star-like dots in `--ui-text-muted`, fading out towards the edges: eight dots, each repeating on its own tile whose sizes share no factor, so the field does not visibly repeat. CSS gradients only: no canvas, WebGL, image, filter, blend mode or colour, and no random number, so the server and the client draw the same field. The forge stack stays the only motif |
+| Finite motion | one ripple from the centre of the hero outwards on `--motion-ambient` (1,800 ms, its only consumer): four rings of the same field, brighter (`--ui-text-toned`), light up in turn and fade, so no dot moves. Played once and never replayed: not on hover, focus, a theme change, a resize or a return to the top. No interaction pulse, and no continuous motion: a continuous ambient default needs a separate owner decision |
+| Compositor only | keyframes change `opacity` and `transform`; no filter, no layout property, no moving text or controls; nothing runs once the ripple settles (the idle window records no layout, style recalculation or script) |
+| Armed by script, static otherwise | the ripple runs only after mount, with `IntersectionObserver`, and without reduced motion; without JavaScript, with reduced motion or without the observer the field is drawn and nothing moves. A change to reduced motion disarms it for good. The scene has its own `prefers-reduced-motion` rule |
+| Lifecycle | `useSceneVisibility` pauses it off screen and while the page is hidden; no timer and no frame loop |
 
 ## The validation demo
 
@@ -166,6 +172,8 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `DocsPage` | docs layout: breadcrumb, previous/next inside a sequence, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
 | `DocsNavTree` | the documentation tree from `docs/pages.json`: groups, sub-groups as native `<details>`, the current page | `DocsPage` (sidebar and mobile menu) |
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/` (as a lazy chunk with a five-stage fallback), `/showcase` |
+| `utils/homepage.ts` | the homepage's own content (clients, the validation schematic, links further in) and its pure derivations from the generated facts (the hero's command, the evidence figures) | `/` |
+| `utils/validation.ts` | the wording of a language's validation state, the homepage's language list and the fallback's list of published languages | `/`, `ValidationDemo` |
 | `AmbientField` | the homepage's ambient scene ([rules](#ambient-scene)) | `/` |
 | `ValidationDemo` | recorded validation fixtures: source, graph edge, finding, exit status ([the demo](#the-validation-demo)) | `/` |
 | `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `/` (heading the four layers, from 640 px) |
@@ -179,7 +187,9 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `ArtifactLifecycle` | manifest and in-browser SHA-256 verification | `/showcase` |
 | `ComparisonMatrix`, `StatusBadge` | the comparison grid and status labels | `/compare`, `/compare/*` |
 | `useSite`, `useDocsNav` | generated repository facts, docs tree (groups and sub-groups in manifest order) | pages and components |
-| `useReducedMotion`, `useReveal` | motion preference, one-shot reveal | motion consumers |
+| `useReducedMotion` | the motion preference: one media-query listener for the page | motion consumers |
+| `useReveal` | the one-shot reveal of a page's sections: one observer for all of them | `/` |
+| `useSceneVisibility` | whether a moving scene can be seen: one observer for the scene and the page's visibility | `AmbientField`, `FlagshipWorkflow` |
 
 Before adding a component, search this table; extend an owner rather than adding a sibling. A
 change to this table belongs in the same pull request as the component change.
