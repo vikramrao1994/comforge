@@ -74,7 +74,7 @@
       "name": "@comforge/github",
       "version": "0.7.0",
       "dependencies": {
-        "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0",
+        "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0",
         "zod": "^4.6.6",
       },
     },
