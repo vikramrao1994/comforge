@@ -80,7 +80,7 @@
   ],
   "provenance": {
     "producer": "@comforge/validation",
-    "producerVersion": "0.5.0",
+    "producerVersion": "0.6.0",
     "policyDigest": "6a4142a5700255e826286b1faf34f08cd6379e3fb4f354ec7e72e821b86f73c9"
   }
 }

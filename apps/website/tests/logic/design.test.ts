@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
-import { AMBIENT_OWNER, checkAmbient, checkDesign, loadSources } from "../../scripts/check-design";
+import {
+  AMBIENT_OWNER,
+  checkAmbient,
+  checkDesign,
+  checkIcons,
+  loadSources,
+} from "../../scripts/check-design";
 
 const css = (text: string) => ({ path: "app/assets/css/main.css", text });
 const vue = (text: string, p = "app/components/X.vue") => ({ path: p, text });
@@ -117,5 +123,69 @@ describe("check-design", () => {
     expect(
       checkAmbient([owner(`${good} :global(.scene:has(a:hover) .p) { opacity: 1; }`)]),
     ).toEqual([]);
+  });
+});
+
+describe("icon grammar (#123)", () => {
+  const registry = {
+    path: "app/utils/capabilities.ts",
+    text: 'export const CAPABILITY_ICONS = {\n  security: "i-lucide-shield-check",\n} as const;',
+  };
+  it("names a capability glyph only in its registry, unless a control states why", () => {
+    expect(
+      checkIcons([registry, vue('<UButton icon="i-lucide-shield-check">Verify</UButton>')]),
+    ).toEqual([
+      "icon-owner: app/components/X.vue:1 names the capability glyph i-lucide-shield-check; use CAPABILITY_ICONS, or mark icon-role: <reason> for a control",
+    ]);
+    expect(
+      checkIcons([
+        registry,
+        vue('<UButton icon="i-lucide-shield-check"><!-- icon-role: a control --></UButton>'),
+      ]),
+    ).toEqual([]);
+    expect(checkIcons([registry, vue('<UIcon :name="CAPABILITY_ICONS.security" />')])).toEqual([]);
+    // Any spelling, inside a class list too; an empty reason is no reason.
+    for (const line of [
+      '<span class="i-lucide-shield-check size-5" />',
+      '<UIcon name="i-lucide:shield-check" />',
+      'const g = "lucide:shield-check";',
+      '<UButton icon="i-lucide-shield-check"><!-- icon-role: --></UButton>',
+    ])
+      expect(checkIcons([registry, vue(line)])[0], line).toMatch(/^icon-owner/);
+    // A longer glyph name that starts with a registry glyph is a different glyph.
+    expect(checkIcons([registry, vue('<UIcon name="i-lucide-shield-check-2" />')])).toEqual([]);
+  });
+  it("refuses a missing or empty registry instead of passing", () => {
+    expect(checkIcons([vue("<div />", "app/pages/index.vue")])).toEqual([
+      "icon-registry: app/utils/capabilities.ts is missing or names no glyph",
+    ]);
+    expect(
+      checkIcons([
+        {
+          path: "app/utils/capabilities.ts",
+          text: 'export const CAPABILITY_ICONS = {\n  "workflowStep2": "i-lucide-shield-check",\n};',
+        },
+        vue('<UIcon name="i-lucide-shield-check" />'),
+      ])[0],
+    ).toMatch(/^icon-owner/);
+  });
+  it("keeps every homepage glyph decorative", () => {
+    const page = (text: string) => checkIcons([registry, vue(text, "app/pages/index.vue")]);
+    expect(page('<UIcon name="i-lucide-arrow-right" />')[0]).toMatch(/^icon-hidden/);
+    expect(page('<UIcon name="i-lucide-arrow-right" aria-hidden="false" />')[0]).toMatch(
+      /^icon-hidden/,
+    );
+    expect(page('<UIcon name="i-lucide-arrow-right" aria-hidden="true" />')).toEqual([]);
+    expect(page('<UIcon :aria-hidden="true" name="i-lucide-arrow-right" />')).toEqual([]);
+    // A > inside an attribute value does not end the tag early.
+    expect(page('<UIcon v-if="n > 0" name="i-lucide-arrow-right" aria-hidden="true" />')).toEqual(
+      [],
+    );
+    expect(
+      checkIcons([
+        registry,
+        vue('<UIcon name="i-lucide-play" />', "app/components/FlagshipWorkflow.vue"),
+      ])[0],
+    ).toMatch(/^icon-hidden/);
   });
 });

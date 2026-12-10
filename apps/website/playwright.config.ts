@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 4173;
+// PORT moves the local server, so two checkouts' suites never share (and reuse) one server.
+const port = Number(process.env.PORT ?? 4173);
 /** LIVE_URL runs the suite against a deployed site (a Cloudflare preview) instead of a local build. */
 const live = process.env.LIVE_URL;
 export default defineConfig({

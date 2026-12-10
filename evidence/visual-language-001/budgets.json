@@ -1,0 +1,18 @@
+{
+  "command": "bun run check:output",
+  "homepageDocumentGzipBytes": {
+    "budget": 14400,
+    "before": 13042,
+    "after": 14122
+  },
+  "javascriptGzipBytes": {
+    "before": 559482,
+    "after": 561202
+  },
+  "clientIconBundle": {
+    "before": 62,
+    "after": 69,
+    "unit": "icons"
+  },
+  "note": "Budget unchanged. Inlining the eight capability glyphs' CSS in the document measured 15,004 B; they render after hydration instead (CapabilityGlyph)."
+}

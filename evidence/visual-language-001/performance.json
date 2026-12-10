@@ -1,0 +1,43 @@
+{
+  "base": "25de1aa",
+  "method": "Chromium (Playwright), local static server of the generated site, five runs per case, medians; mobile 390x844 with 4x CPU throttling, desktop 1440x900 unthrottled; PerformanceObserver for largest-contentful-paint, layout-shift and longtask (blocking = sum of longtask time beyond 50 ms) until network idle + 1.5 s. Lighthouse was not available on this machine.",
+  "results": {
+    "before.mobile": {
+      "runs": 5,
+      "cpuThrottle": 4,
+      "lcpMs": 132,
+      "cls": 0,
+      "blockingMs": 0,
+      "dclMs": 168.2,
+      "loadMs": 168.2
+    },
+    "before.desktop": {
+      "runs": 5,
+      "cpuThrottle": 1,
+      "lcpMs": 56,
+      "cls": 0,
+      "blockingMs": 0,
+      "dclMs": 46.3,
+      "loadMs": 46.3
+    },
+    "after.mobile": {
+      "runs": 5,
+      "cpuThrottle": 4,
+      "lcpMs": 136,
+      "cls": 0,
+      "blockingMs": 2,
+      "dclMs": 172.8,
+      "loadMs": 172.9
+    },
+    "after.desktop": {
+      "runs": 5,
+      "cpuThrottle": 1,
+      "lcpMs": 60,
+      "cls": 0,
+      "blockingMs": 0,
+      "dclMs": 47.5,
+      "loadMs": 47.5
+    }
+  },
+  "after": "9b69a7f"
+}

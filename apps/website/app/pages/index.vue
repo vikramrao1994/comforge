@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import validation from "../../.generated/data/validation-languages.json";
+import { CAPABILITIES } from "~/utils/capabilities";
 
 const { site, repository } = useSite();
 const headline = "Give agents context. Give their work boundaries.";
@@ -48,6 +49,22 @@ const languages = [
   ...validation.languages.map((l) => ({ label: l.label, state: stateLabel[l.status] ?? l.status, published: l.status === "published", note: l.analysis })),
   { label: "Any other language", state: "your graph", published: false, note: "supply a comforge-dependency-graph/v1 (--graph): diagnostic unless your policy trusts its producer" },
 ];
+// The languages with a published analyzer have recorded fixtures (data/validation): the demo's
+// no-JavaScript fallback names them from the same generated list, never by hand.
+const demoLanguages = validation.languages
+  .filter((l) => l.status === "published")
+  .map((l) => l.label.split(" / ")[0])
+  .join(", ")
+  .replace(/, ([^,]*)$/, " and $1");
+// How dependency facts reach the rules (a schematic); the list below it says what reads other facts.
+const graphFlow = {
+  caption: "From source to rules",
+  steps: [
+    { label: "Language facts", detail: "one analyzer per language" },
+    { label: "One graph", detail: "comforge-dependency-graph/v1" },
+    { label: "Architecture and hygiene rules", detail: "boundaries, directions, cycles and ownership, for every language" },
+  ],
+};
 // Progressive disclosure: three ways further in that the page has not already linked.
 const deeper = [
   { label: "Security model", to: "/security", note: "Code decides; instructions only guide. The controls that block, apart from the guidance that does not." },
@@ -55,12 +72,14 @@ const deeper = [
   { label: "Case study", to: "/showcase#case-study", note: "This repository is governed by its own published release, with each check listed as blocking or advisory." },
 ];
 const evidence = ref<HTMLElement | null>(null);
+const overview = ref<HTMLElement | null>(null);
 const workflow = ref<HTMLElement | null>(null);
 const capabilities = ref<HTMLElement | null>(null);
 const rules = ref<HTMLElement | null>(null);
 const install = ref<HTMLElement | null>(null);
 const more = ref<HTMLElement | null>(null);
 useReveal(evidence);
+useReveal(overview);
 useReveal(workflow);
 useReveal(capabilities);
 useReveal(rules);
@@ -128,45 +147,31 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
       </div>
     </section>
 
-    <section id="workflow" ref="workflow" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6" aria-labelledby="workflow-title">
-      <div class="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
-        <div>
-          <p :class="eyebrow">The workflow</p>
-          <h2 id="workflow-title" :class="h2">From a specification to a verified pull request.</h2>
-          <p class="mt-3 text-muted">Five stages, step by step or played through: what each one reads, what code decides and what it leaves behind. A simulation on fixture data; nothing here touches a repository.</p>
-          <NuxtLink to="/showcase" prefetch-on="interaction" class="mt-4 inline-block text-sm" :class="inline">The same workflow with its commands, and the case study</NuxtLink>
-        </div>
-        <!-- Below the fold: the simulation loads as its own chunk, so the homepage document stays in
-             its first-round-trip budget. Without JavaScript the five stages read in full. -->
-        <ClientOnly>
-          <LazyFlagshipWorkflow class="min-w-0" />
-          <template #fallback>
-            <ol class="min-w-0 border-t border-default text-sm" data-testid="workflow-fallback">
-              <li v-for="(s, i) in WORKFLOW_STAGES" :key="s.title" class="border-b border-default py-3">
-                <span class="font-mono text-xs text-muted">0{{ i + 1 }}</span>
-                <span class="ml-2 font-semibold text-highlighted">{{ s.title }}</span>
-                <span class="mt-0.5 block text-muted">{{ s.summary }}</span>
-              </li>
-            </ol>
-          </template>
-        </ClientOnly>
-      </div>
-    </section>
-
-    <section ref="capabilities" class="border-t border-default" aria-labelledby="caps">
-      <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <p :class="eyebrow">Four layers, one infrastructure</p>
-        <h2 id="caps" :class="h2">Context, governance and evidence.</h2>
-        <p class="mt-3 max-w-2xl text-muted">Comforge is not an agent. It is what an agent stands on. Validation is not a fifth layer: it is a check you run anywhere, and the gate governance puts before publishing.</p>
-        <div class="mt-8"><CapabilityList /></div>
+    <section id="capabilities" ref="overview" class="scroll-mt-20" aria-labelledby="overview-title">
+      <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+        <p :class="eyebrow">Capabilities</p>
+        <h2 id="overview-title" :class="h2">What your agents get besides the code.</h2>
+        <ul class="mt-8 grid grid-cols-2 gap-x-4 sm:gap-x-8 lg:grid-cols-4" data-testid="capability-overview">
+          <li v-for="c in CAPABILITIES" :key="c.key" class="border-t border-default py-2">
+            <NuxtLink :to="c.to" class="group inline-flex min-h-11 items-center gap-2 font-semibold text-highlighted underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-primary)">
+              <CapabilityGlyph :capability="c.key" role="feature" />
+              {{ c.title }}
+            </NuxtLink>
+          </li>
+        </ul>
       </div>
     </section>
 
     <section id="validation" ref="rules" class="scroll-mt-20 border-t border-default bg-muted/40" aria-labelledby="rules-title">
       <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <p :class="eyebrow">Deterministic validation</p>
+        <p class="flex items-center gap-3 text-highlighted">
+          <CapabilityGlyph capability="architecture" role="section" />
+          <span :class="eyebrow">Deterministic validation</span>
+        </p>
         <h2 id="rules-title" :class="h2">Different languages. One set of rules.</h2>
-        <p class="mt-3 max-w-3xl text-muted">Write a domain boundary, an ownership rule or a protected path once, as data. Hygiene and security rules read the repository, its configuration and the change, whatever the language. Dependency rules need facts: an analyzer turns source into one graph, and the same architecture and hygiene rules judge every language in it. When a fact is missing, the result is <span class="font-semibold text-highlighted">incomplete</span> (exit 4), never a pass.</p>
+        <p class="mt-3 max-w-3xl text-muted">Write a domain boundary, an ownership rule or a protected path once, as data. Hygiene and security rules read the repository, its configuration and the change, whatever the language. When a fact is missing, the result is <span class="font-semibold text-highlighted">incomplete</span> (exit 4), never a pass.</p>
+
+        <MechanismFlow class="mt-8" :caption="graphFlow.caption" :steps="graphFlow.steps" />
 
         <div class="mt-10 grid gap-10 lg:grid-cols-[1fr_1.3fr]">
           <div>
@@ -183,10 +188,6 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
           <div>
             <h3 class="text-sm font-semibold text-highlighted">What each check reads</h3>
             <dl class="mt-3 border-t border-default text-sm">
-              <div class="border-b border-default py-3">
-                <dt class="font-semibold text-highlighted">Architecture and hygiene import rules</dt>
-                <dd class="mt-0.5 text-muted">Analyzers → <code class="font-mono text-xs">comforge-dependency-graph/v1</code> → domain boundaries, permitted directions, cycles, resource and import ownership.</dd>
-              </div>
               <div class="border-b border-default py-3">
                 <dt class="font-semibold text-highlighted">Hygiene file rules</dt>
                 <dd class="mt-0.5 text-muted">Protected paths, references that must resolve, archived evidence, large or duplicate files: read from the tree and Git, not the graph.</dd>
@@ -210,7 +211,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
             <ClientOnly>
               <LazyValidationDemo />
               <template #fallback>
-                <p class="border-y border-default py-3 text-sm text-muted" data-testid="validation-fallback">TypeScript and Rust, each: an allowed import passes (exit 0); a domain importing storage fails (exit 1); an unresolved import the policy marks incomplete is incomplete (exit 4).</p>
+                <p class="border-y border-default py-3 text-sm text-muted" data-testid="validation-fallback">{{ demoLanguages }}, each: an allowed import passes (exit 0); a domain importing storage fails (exit 1); an unresolved import the policy marks incomplete is incomplete (exit 4).</p>
               </template>
             </ClientOnly>
           </div>
@@ -221,6 +222,45 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
           <NuxtLink to="/docs/concepts/repository-policy" :class="linkRow">Repository policy<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
           <NuxtLink to="/security" :class="linkRow">Security checks<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
         </p>
+      </div>
+    </section>
+
+    <section ref="capabilities" class="border-t border-default" aria-labelledby="caps">
+      <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div class="flex items-start gap-8">
+          <ForgeStack class="hidden h-28 w-14 shrink-0 sm:block" />
+          <div>
+            <p :class="eyebrow">Four layers, one infrastructure</p>
+            <h2 id="caps" :class="h2">Context, governance and evidence.</h2>
+            <p class="mt-3 max-w-2xl text-muted">Comforge is not an agent. It is what an agent stands on. Validation is not a fifth layer: it is a check you run anywhere, and the gate governance puts before publishing.</p>
+          </div>
+        </div>
+        <div class="mt-8"><CapabilityList /></div>
+      </div>
+    </section>
+
+    <section id="workflow" ref="workflow" class="scroll-mt-20 border-t border-default" aria-labelledby="workflow-title">
+      <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
+        <div>
+          <p :class="eyebrow">The workflow</p>
+          <h2 id="workflow-title" :class="h2">From a specification to a verified pull request.</h2>
+          <p class="mt-3 text-muted">Five stages, step by step or played through: what each one reads, what code decides and what it leaves behind. A simulation on fixture data; nothing here touches a repository.</p>
+          <NuxtLink to="/showcase" prefetch-on="interaction" class="mt-4 inline-block text-sm" :class="inline">The same workflow with its commands, and the case study</NuxtLink>
+        </div>
+        <!-- Below the fold: the simulation loads as its own chunk, so the homepage document stays in
+             its first-round-trip budget. Without JavaScript the five stages read in full. -->
+        <ClientOnly>
+          <LazyFlagshipWorkflow class="min-w-0" />
+          <template #fallback>
+            <ol class="min-w-0 border-t border-default text-sm" data-testid="workflow-fallback">
+              <li v-for="(s, i) in WORKFLOW_STAGES" :key="s.title" class="border-b border-default py-3">
+                <span class="font-mono text-xs text-muted">0{{ i + 1 }}</span>
+                <span class="ml-2 font-semibold text-highlighted">{{ s.title }}</span>
+                <span class="mt-0.5 block text-muted">{{ s.summary }}</span>
+              </li>
+            </ol>
+          </template>
+        </ClientOnly>
       </div>
     </section>
 

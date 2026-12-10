@@ -5,7 +5,7 @@
 > **Guide:** [run a governed change from specification to pull request](../guides/govern-writes.md). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
 
 One ticket from a published specification to a pull request with a completion record, with
-`@comforge/cli` 0.18.3 (published). About ten commands.
+`@comforge/cli` 0.18.4 (published). About ten commands.
 
 **Prerequisites**
 - A GitHub repository you can write to, its clone as the current directory, Node.js ≥ 22.18 or

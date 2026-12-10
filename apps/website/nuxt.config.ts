@@ -26,8 +26,17 @@ export default defineNuxtConfig({
       link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
     },
   },
-  // Icons are bundled at build time: no runtime request to an icon API.
-  icon: { provider: "none", serverBundle: "local", clientBundle: { scan: true, sizeLimitKb: 256 } },
+  // Icons are bundled at build time: no runtime request to an icon API. The scan reads templates
+  // by default; the capability registry (a .ts file) names glyphs too, so it is scanned as well,
+  // or its glyphs would render as empty boxes.
+  icon: {
+    provider: "none",
+    serverBundle: "local",
+    clientBundle: {
+      scan: { globInclude: ["**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml}", "**/utils/capabilities.ts"] },
+      sizeLimitKb: 256,
+    },
+  },
   colorMode: { preference: "system", fallback: "dark", storageKey: "comforge-color-mode" },
   ui: {
     fonts: false,
