@@ -3,9 +3,11 @@
  * over one or more calls, and the redacted local decision log. An adapter only turns its client's
  * event into `ToolCall`s and the outcome into its client's answer; nothing here knows a client.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
+import { gitCommonDir } from "./paths.js";
 import { decide, fingerprint, MODES, POLICY_VERSION, } from "./policy.js";
+import { lookupTdd, tddFindings, tddMessage } from "./tdd.js";
 export const MAX_EVENT_BYTES = 1024 * 1024;
 const TELEMETRY_CAP_BYTES = 1024 * 1024;
 /** A server name the hook arguments may declare: what an MCP configuration key can hold. */
@@ -45,48 +47,6 @@ export function parseHookArgs(argv) {
         return { error: "a server cannot be declared both --github-server and --other-server" };
     return { mode: mode, failClosed, servers: { github, other } };
 }
-/** The repository's Git directory shared by its worktrees, found without running git. */
-export function gitCommonDir(start) {
-    let dir = path.resolve(start || ".");
-    for (let i = 0; i < 64; i++) {
-        const dotgit = path.join(dir, ".git");
-        if (existsSync(dotgit)) {
-            try {
-                if (statSync(dotgit).isDirectory())
-                    return dotgit;
-                const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotgit, "utf8"));
-                if (!m)
-                    return null;
-                const gitdir = path.resolve(dir, m[1].trim());
-                const common = path.join(gitdir, "commondir");
-                return existsSync(common)
-                    ? path.resolve(gitdir, readFileSync(common, "utf8").trim())
-                    : gitdir;
-            }
-            catch {
-                return null;
-            }
-        }
-        const parent = path.dirname(dir);
-        if (parent === dir)
-            return null;
-        dir = parent;
-    }
-    return null;
-}
-/** The working tree root above `start` (the directory holding `.git`), found without running git. */
-export function worktreeRoot(start) {
-    let dir = path.resolve(start || ".");
-    for (let i = 0; i < 64; i++) {
-        if (existsSync(path.join(dir, ".git")))
-            return dir;
-        const parent = path.dirname(dir);
-        if (parent === dir)
-            return null;
-        dir = parent;
-    }
-    return null;
-}
 export const telemetryFile = (commonDir) => path.join(commonDir, "comforge", "hook-decisions.jsonl");
 /**
  * One redacted line per decision in the repository's Git directory: never the command, the
@@ -109,6 +69,7 @@ function record(projectDir, entry) {
     }
 }
 const RANK = { prohibited: 3, redirect: 2, opaque: 1 };
+const mayWrite = (c) => c.kind === "file-write" || c.kind === "shell";
 /**
  * The outcome for one client tool call, which may hold several policy calls (a patch that
  * touches several files): the most severe denial wins, otherwise the first outcome. Records the
@@ -118,12 +79,30 @@ export function decideEvent(client, tool, calls, projectDir, options, started, n
     const outcomes = calls.map((c) => decide(c, options.mode, options.servers));
     const denying = outcomes.filter((o) => o.decision.action === "deny");
     const rank = (o) => o.decision.action === "deny" ? RANK[o.decision.class] : Number.NEGATIVE_INFINITY;
-    const outcome = denying.length
+    let outcome = denying.length
         ? denying.sort((a, b) => rank(b) - rank(a))[0]
         : outcomes[0];
+    // The initiative's TDD phase, read only for calls that may write (and never for mode off).
+    let tddWouldDeny = false;
+    if (options.mode !== "off" && outcome.decision.action === "pass" && calls.some(mayWrite)) {
+        const lookup = lookupTdd(projectDir);
+        const findings = calls.flatMap((c) => tddFindings(c, projectDir, lookup));
+        const top = findings.sort((a, b) => RANK[b.class] - RANK[a.class])[0];
+        if (top) {
+            const decision = { action: "deny", ...top, findings };
+            // Both the hook and the task's TDD policy must enforce for a denial; otherwise it is recorded.
+            const enforce = options.mode === "enforce" && (lookup.kind !== "active" || lookup.state.mode === "enforce");
+            if (enforce)
+                outcome = { effect: "deny", decision, message: tddMessage(top.code, top.matched, lookup) };
+            else {
+                outcome = { effect: options.mode === "observe" ? "observe" : "pass-through", decision };
+                tddWouldDeny = true;
+            }
+        }
+    }
     const d = outcome.decision;
     const first = calls[0];
-    if (options.mode === "observe" || d.action === "deny")
+    if (options.mode === "observe" || d.action === "deny" || tddWouldDeny)
         record(projectDir, {
             schema: "comforge-hook-decision/v1",
             policy: POLICY_VERSION,
@@ -138,4 +117,5 @@ export function decideEvent(client, tool, calls, projectDir, options, started, n
         });
     return outcome;
 }
+export { gitCommonDir, worktreeRoot } from "./paths.js";
 export { patchTargets } from "./policy.js";

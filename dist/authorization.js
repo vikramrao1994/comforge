@@ -62,6 +62,7 @@ export async function authorizeWrites(ctx, trusted, record, options) {
             candidateSha: options.head,
             branch: record.branch,
             ...(options.pullRequest ? { pullRequest: options.pullRequest } : {}),
+            ...(options.tddException ? { tddException: options.tddException } : {}),
         }, new Date(ctx.rt.now())));
     }
     catch (error) {

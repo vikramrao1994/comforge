@@ -1,4 +1,5 @@
 import { type Ledger } from "@comforge/ledger";
+import type { excusals, TddReason, TddState } from "./tdd/policy.ts";
 /**
  * Local state, outside every committed artifact: `<git common dir>/comforge/`. Each
  * initiative is one versioned record in the `initiatives` namespace of a @comforge/ledger
@@ -54,6 +55,21 @@ export interface Validation {
             status: string;
         }[];
         reportSha256: string;
+    };
+    /**
+     * Final TDD verification of this commit (workflow.tdd): the findings that keep the cycles'
+     * evidence from covering it. In enforce mode any finding makes the result FAIL.
+     */
+    tdd?: {
+        mode: "observe" | "enforce";
+        policyDigest: string;
+        cycles: number;
+        /** Work let through without test-first evidence, with its authority: never counted as verified. */
+        excused?: ReturnType<typeof excusals>;
+        findings: {
+            reason: TddReason;
+            message: string;
+        }[];
     };
 }
 /** One provisioning step: a configured command and what it reported (verification evidence). */
@@ -189,6 +205,11 @@ export interface InitiativeRecord {
     attempt?: number;
     /** Earlier attempts of a reopened initiative, each exactly as it ended (append-only). */
     attempts?: ArchivedAttempt[];
+    /**
+     * The test-driven development policy pinned at start and its cycles (workflow.tdd). Absent when
+     * the initiative runs with TDD off, so records written before it existed read unchanged.
+     */
+    tdd?: TddState;
 }
 export interface Adoption {
     pullRequest: number;

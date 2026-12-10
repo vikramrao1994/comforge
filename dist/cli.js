@@ -13,6 +13,7 @@ import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.js";
 import { BRIEF_EXPANSIONS } from "./commands/lifecycle.js";
 import { REPORT_ACTIONS } from "./commands/report.js";
 import { renderSecurity, SECURITY_ACTIONS, security, } from "./commands/security.js";
+import { TDD_ACTIONS } from "./commands/tdd.js";
 import { ARCHITECTURE_ACTIONS, HYGIENE_ACTIONS, renderValidation, validation, } from "./commands/validation.js";
 import { configJsonSchema } from "./config.js";
 import { openContext } from "./context.js";
@@ -24,8 +25,12 @@ import { compactJson, stableJson, summarize } from "./json.js";
 import { locateRepository } from "./repository.js";
 import { defaultRuntime } from "./runtime.js";
 import { createLifecycleServices } from "./services.js";
+import { TDD_MODES } from "./tdd/policy.js";
 const VALUE_FLAGS = new Set([
     "--grant",
+    "--tdd",
+    "--criterion",
+    "--expect",
     "--policy",
     "--graph",
     "--template",
@@ -133,7 +138,16 @@ const KNOWN_FLAGS = {
         "--other-servers",
     ],
     schema: [],
-    start: ["--issue", "--expect-digest", "--no-provision", "--reopen"],
+    start: ["--issue", "--expect-digest", "--no-provision", "--reopen", "--tdd"],
+    tdd: [
+        "--criterion",
+        "--expect",
+        "--allow-missing",
+        "--accept-dirty",
+        "--no-op",
+        "--reason",
+        "--grant",
+    ],
     adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
     revise: ["--reviewed-head", "--no-provision"],
     status: [],
@@ -535,6 +549,7 @@ export async function runCommand(p, rt) {
                 expectDigest: str(p, "--expect-digest"),
                 provision: !p.flags.has("--no-provision"),
                 ...(p.flags.has("--reopen") ? { reopen: true } : {}),
+                ...(p.flags.has("--tdd") ? { tdd: tddModeArg(str(p, "--tdd")) } : {}),
             }));
         case "adopt":
             return unwrap(services.adopt({
@@ -556,6 +571,25 @@ export async function runCommand(p, rt) {
             if (p.positional.length > 1)
                 fail("usage", "status takes at most one initiative id");
             return unwrap(services.status({ id: p.positional[0] }));
+        case "tdd": {
+            const [action, id, ...extra] = p.positional;
+            if (!action ||
+                !id ||
+                extra.length > 0 ||
+                !TDD_ACTIONS.includes(action))
+                fail("usage", `usage: comforge tdd <${TDD_ACTIONS.join("|")}> <initiative>`);
+            return unwrap(services.tdd({
+                action: action,
+                id: id,
+                criterion: str(p, "--criterion"),
+                expect: str(p, "--expect")?.split(",").filter(Boolean),
+                allowMissing: p.flags.has("--allow-missing"),
+                acceptDirty: p.flags.has("--accept-dirty"),
+                noOp: p.flags.has("--no-op"),
+                reason: str(p, "--reason"),
+                grantFile: str(p, "--grant"),
+            }));
+        }
         case "verify":
             return unwrap(services.verify({
                 id: needOne(p, "initiative id"),
@@ -819,3 +853,8 @@ const invoked = (() => {
 })();
 if (invoked)
     process.exitCode = await main(process.argv.slice(2));
+function tddModeArg(value) {
+    if (!value || !TDD_MODES.includes(value))
+        fail("usage", `--tdd takes one of ${TDD_MODES.join(", ")}`);
+    return value;
+}

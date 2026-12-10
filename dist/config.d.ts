@@ -93,6 +93,20 @@ export declare const SECTION_DEFAULTS: {
             run: string[];
         }[];
     };
+    readonly workflow: {
+        tdd: {
+            mode: "enforce" | "observe" | "off";
+            protectTests: boolean;
+            testPaths: string[];
+            supportPaths: string[];
+            exemptPaths: string[];
+            runner: {
+                kind: "bun" | "generic" | "go" | "pytest" | "vitest";
+                run: string[];
+                timeoutSeconds: number;
+            } | null;
+        };
+    };
 };
 export declare const ConfigSchema: z.ZodObject<{
     $schema: z.ZodOptional<z.ZodString>;
@@ -191,6 +205,30 @@ export declare const ConfigSchema: z.ZodObject<{
             run: z.ZodArray<z.ZodString>;
         }, z.core.$strict>>>;
     }, z.core.$strict>>;
+    workflow: z.ZodDefault<z.ZodObject<{
+        tdd: z.ZodDefault<z.ZodObject<{
+            mode: z.ZodDefault<z.ZodEnum<{
+                enforce: "enforce";
+                observe: "observe";
+                off: "off";
+            }>>;
+            protectTests: z.ZodDefault<z.ZodBoolean>;
+            testPaths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            supportPaths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            exemptPaths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            runner: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                kind: z.ZodEnum<{
+                    bun: "bun";
+                    generic: "generic";
+                    go: "go";
+                    pytest: "pytest";
+                    vitest: "vitest";
+                }>;
+                run: z.ZodArray<z.ZodString>;
+                timeoutSeconds: z.ZodDefault<z.ZodNumber>;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
     review: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         reviewScheme: z.ZodString;
         markerNamespace: z.ZodString;
@@ -247,7 +285,7 @@ export declare const ConfigSchema: z.ZodObject<{
 export type ComforgeConfig = z.infer<typeof ConfigSchema>;
 export type ConfigInput = z.input<typeof ConfigSchema>;
 /** Sections a candidate revision may not change for its own publication. */
-export declare const TRUSTED_SECTIONS: readonly ["schema", "repository", "tickets", "validation", "specification", "completion", "security", "state", "lifecycle", "verification", "publication", "cleanup", "review", "discussion", "artifacts"];
+export declare const TRUSTED_SECTIONS: readonly ["schema", "repository", "tickets", "validation", "specification", "completion", "security", "state", "lifecycle", "verification", "publication", "cleanup", "review", "discussion", "artifacts", "workflow"];
 export declare function parseConfig(text: string, source: string): ComforgeConfig;
 /** The working tree's configuration (candidate text: guidance and local settings only). */
 export declare function readWorkingConfig(root: string): ComforgeConfig;
@@ -295,6 +333,19 @@ export declare const trustedPart: (config: ComforgeConfig) => {
             name: string;
             run: string[];
         }[];
+    } | {
+        tdd: {
+            mode: "enforce" | "observe" | "off";
+            protectTests: boolean;
+            testPaths: string[];
+            supportPaths: string[];
+            exemptPaths: string[];
+            runner: {
+                kind: "bun" | "generic" | "go" | "pytest" | "vitest";
+                run: string[];
+                timeoutSeconds: number;
+            } | null;
+        };
     } | {
         pattern: string;
         branchPrefix: string;

@@ -93,6 +93,26 @@ export const RULES = {
         class: "opaque",
         guidance: "This command hides a Git or GitHub operation from the check (an inline script, a here-document, a variable used as a command, or quoting the checker cannot follow). Run the git or gh command directly so it can be checked, or use the Comforge command for it.",
     },
+    "tdd-implementation-before-red": {
+        class: "redirect",
+        guidance: "The initiative runs test-first (workflow.tdd): production code may change only after the cycle's failing tests are verified. Write the tests, run `comforge tdd red <TICKET>`, then implement. No cycle open: `comforge tdd begin <TICKET> --criterion ID --expect TEST`.",
+    },
+    "tdd-protected-test-write": {
+        class: "redirect",
+        guidance: "Tests, fixtures and runner configuration are frozen once RED is verified (workflow.tdd.protectTests). Make the implementation pass them as they are; a changed requirement needs `comforge tdd reset <TICKET> --reason TEXT` with an owner-signed grant.",
+    },
+    "tdd-policy-write": {
+        class: "prohibited",
+        guidance: "The TDD policy (comforge.config.json) and Comforge's local state are not writable while a test-first task is active. Policy changes are owner decisions merged to the base branch.",
+    },
+    "tdd-phase-transition-denied": {
+        class: "redirect",
+        guidance: "No TDD cycle is open for this initiative, so tests have no baseline yet. Open one with `comforge tdd begin <TICKET> --criterion ID --expect TEST`, then write the failing tests.",
+    },
+    "tdd-state-unavailable": {
+        class: "opaque",
+        guidance: "The initiative's TDD state could not be read, so this write cannot be checked against its phase and is blocked (fail-safe). Run `comforge tdd status <TICKET>` and `comforge doctor` to find the cause.",
+    },
 };
 const SEVERITY = { prohibited: 3, redirect: 2, opaque: 1 };
 /** The largest command line the adapter hands to the policy. */
@@ -737,6 +757,80 @@ function classifySimple(cmd, depth, out, line) {
         f = classifyComforge(words);
     if (f)
         out.push(f);
+}
+/**
+ * The paths a command line writes, moves or removes, as written (relative or absolute), found by
+ * the same parsing and write model the settings rule uses; `opaque` when part of the line could
+ * not be read (an inline script, an unparsable or too deeply nested line). Best effort, never a
+ * shell: a script file or an unmodelled program writes without being seen here.
+ */
+export function writeTargets(line) {
+    const out = { targets: [], opaque: false, cwd: "" };
+    collectTargets(line, 0, out);
+    return { targets: out.targets, opaque: out.opaque };
+}
+function collectTargets(text, depth, out) {
+    // A `cd` earlier on the line moves where later relative targets are (best effort, in order).
+    const at = (t) => out.cwd && !path.posix.isAbsolute(t) ? path.posix.join(out.cwd, t) : t;
+    if (depth > MAX_DEPTH) {
+        out.opaque = true;
+        return;
+    }
+    const parsed = splitCommandLine(text);
+    if (parsed.incomplete)
+        out.opaque = true;
+    for (const cmd of parsed.commands) {
+        out.targets.push(...cmd.writes.map(at));
+        const { words } = unwrap(cmd.words);
+        if (words.length === 0)
+            continue;
+        const name = basename(words[0]);
+        const args = words.slice(1);
+        if (name === "cd") {
+            const dir = args.find((a) => !a.startsWith("-"));
+            if (dir === undefined || dir.includes("$") || dir === "~" || dir.startsWith("~/"))
+                out.opaque = true;
+            else
+                out.cwd = path.posix.isAbsolute(dir) ? dir : path.posix.join(out.cwd, dir);
+            continue;
+        }
+        if (SHELLS.has(name)) {
+            const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+            if (c >= 0 && args[c + 1] !== undefined)
+                collectTargets(args[c + 1], depth + 1, out);
+            else
+                for (const body of cmd.heredocs)
+                    collectTargets(body, depth + 1, out);
+            continue;
+        }
+        if (name === "eval") {
+            collectTargets(args.join(" "), depth + 1, out);
+            continue;
+        }
+        if (name === "apply_patch" || name === "applypatch") {
+            for (const t of [...cmd.heredocs, ...args])
+                out.targets.push(...patchTargets(t).map(at));
+            continue;
+        }
+        const inline = INTERPRETERS[name] ?? (/^python3?(\.\d+)?$/.test(name) ? ["-c"] : undefined);
+        if (inline && (args.some((a) => inline.includes(a)) || cmd.heredocs.length > 0))
+            out.opaque = true;
+        // sed's first operand is its script unless the script is given with -e.
+        const operands = (name === "sed" || name === "gsed") &&
+            !args.some((a) => a === "-e" || a.startsWith("--expression"))
+            ? dropFirstOperand(args)
+            : args;
+        writesFile(name, operands, (a) => {
+            out.targets.push(at(a));
+            return false;
+        });
+    }
+    for (const sub of parsed.substitutions)
+        collectTargets(sub, depth + 1, out);
+}
+function dropFirstOperand(args) {
+    const i = args.findIndex((a) => !a.startsWith("-"));
+    return i < 0 ? [...args] : [...args.slice(0, i), ...args.slice(i + 1)];
 }
 function classifyText(text, depth, out) {
     if (depth > MAX_DEPTH) {

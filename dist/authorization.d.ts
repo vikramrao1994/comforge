@@ -53,6 +53,11 @@ export declare function authorizeWrites(ctx: CommandContext, trusted: ComforgeCo
         open: boolean;
         merged: boolean;
     };
+    /** tdd-exception: the exact request the grant must name. */
+    tddException?: {
+        action: "reset" | "exception" | "accept-dirty";
+        request: string;
+    };
 }): Promise<Authorized>;
 /**
  * Spends one attempt of a grant, atomically. The count is checked inside the compare-and-swap of

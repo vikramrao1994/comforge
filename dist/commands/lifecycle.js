@@ -13,6 +13,8 @@ import { provision } from "../provision.js";
 import { checkoutDir, checkoutParent, fetchBase, initiativeFromBranch, noLocalState, PRIMARY_CHECKOUT_KEY, parseInitiative, trustedBase, } from "../repository.js";
 import { childEnv, git, gitOk, gitRun } from "../runtime.js";
 import { nowIso, stateDir, } from "../state.js";
+import { excusals, finalFindings, initialState, nextAction, policyProblems, resolveMode, tddSummary, } from "../tdd/policy.js";
+import { finalFacts } from "../tdd/workspace.js";
 import { legacyUnmigrated } from "./migrate.js";
 import { loadSecurity } from "./security.js";
 // --- start ------------------------------------------------------------------------------
@@ -20,6 +22,7 @@ export async function start(ctx, options) {
     const { rt, repo } = ctx;
     const { base: baseSha, config: trusted, digest } = trustedBase(rt, repo.root, ctx.working());
     const initiative = parseInitiative(options.id, trusted);
+    const tddState = pinTddPolicy(trusted, options.tdd);
     if (await legacyUnmigrated(ctx, trusted, initiative.id))
         fail("conflict", `${initiative.id} belongs to the earlier lifecycle; run comforge migrate first`, {
             initiative: initiative.id,
@@ -85,6 +88,7 @@ export async function start(ctx, options) {
         cleanedAt: null,
         provisioning,
         ...(ctx.host.checkoutParent ? { hostCheckoutParent: ctx.host.checkoutParent } : {}),
+        ...(tddState ? { tdd: tddState } : {}),
     };
     let record;
     try {
@@ -108,8 +112,40 @@ export async function start(ctx, options) {
             provisioning,
             primaryCheckout: primaryReport(ctx),
             ...(record.attempt ? { attempt: record.attempt } : {}),
+            ...(record.tdd
+                ? {
+                    tdd: {
+                        mode: record.tdd.mode,
+                        source: record.tdd.source,
+                        policyDigest: record.tdd.policyDigest,
+                        next: nextAction(record.tdd, record.operationId),
+                    },
+                }
+                : {}),
         },
     };
+}
+/**
+ * Resolves the TDD policy from the trusted configuration and the per-task request, refusing a
+ * request that would weaken the owner's policy or a policy that cannot run. Pinned on the record:
+ * later edits to the working configuration do not change the policy this initiative runs under.
+ */
+function pinTddPolicy(trusted, requested) {
+    const policy = trusted.workflow.tdd;
+    const resolved = resolveMode(policy.mode, requested);
+    if ("refused" in resolved)
+        return fail("policy-denied", resolved.refused, {
+            reason: "tdd-policy-write",
+            trustedMode: policy.mode,
+        });
+    if (resolved.mode === "off")
+        return null;
+    const problems = policyProblems(policy, resolved.mode);
+    if (problems.length > 0)
+        return fail("config-invalid", `the trusted workflow.tdd policy cannot run: ${problems[0]}`, {
+            problems,
+        });
+    return initialState(policy, resolved.mode, resolved.source);
 }
 /**
  * Turns a cleaned initiative into its next attempt, by compare-and-swap on the version start
@@ -637,6 +673,7 @@ const summary = (r) => ({
     lastPublication: r.publications.at(-1) ?? null,
     lastCompletion: r.completions.at(-1) ?? null,
     cleanedAt: r.cleanedAt,
+    ...(r.tdd ? { tdd: tddSummary(r.tdd, r.operationId) } : {}),
 });
 export async function status(ctx, options) {
     if (options.id) {
@@ -943,6 +980,16 @@ export async function verify(ctx, options) {
     // A host validation policy replaces the configured commands; optional ones still add.
     const commandsToRun = [...(ctx.host.validation ?? trusted.validation.commands), ...optional];
     const snapshot = trusted.verification.snapshot;
+    // The TDD evidence must cover exactly this clean commit: judged before any command runs.
+    const tdd = record.tdd
+        ? {
+            mode: record.tdd.mode,
+            policyDigest: record.tdd.policyDigest,
+            cycles: record.tdd.cycles.filter((c) => c.outcome === "complete").length,
+            excused: excusals(record.tdd),
+            findings: finalFindings(record.tdd, finalFacts(rt, checkout, record.base.sha, record.tdd.policy)),
+        }
+        : undefined;
     ctx.checkpoint();
     // Validation runs the candidate's code: never with the GitHub credential, never with the
     // developer's gh login. The CLI is not a sandbox; see the README's security section.
@@ -1008,7 +1055,10 @@ export async function verify(ctx, options) {
             changed === "";
         if (after !== head || changed)
             note = "validation changed the checkout; the result is FAIL";
-        status = passed ? "PASS" : "FAIL";
+        const tddBlocks = tdd?.mode === "enforce" && tdd.findings.length > 0;
+        if (passed && tddBlocks)
+            note = `the TDD evidence does not cover this commit: ${tdd.findings[0]?.message}`;
+        status = passed && !tddBlocks ? "PASS" : "FAIL";
         if (passed && trusted.verification.summary) {
             summary = readSummary(runDir, trusted.verification.summary);
             if (!summary)
@@ -1059,6 +1109,7 @@ export async function verify(ctx, options) {
         ...(reason ? { reason } : {}),
         ...(ctx.host.validation ? { policy: "host" } : {}),
         ...(securityResult ? { security: securityResult } : {}),
+        ...(tdd ? { tdd } : {}),
     };
     await ctx.state.update(record.operationId, (r) => {
         r.validations.push(validation);

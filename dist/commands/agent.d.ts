@@ -7,7 +7,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export declare const PACKAGE_VERSION = "0.18.4";
+export declare const PACKAGE_VERSION = "0.19.0";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";
@@ -47,7 +47,7 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: false;
 }, {
     readonly name: "start";
-    readonly usage: "start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision]";
+    readonly usage: "start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision] [--tdd observe|enforce]";
     readonly summary: "Verify the specification and create an isolated checkout from the fetched base.";
     readonly writes: "local checkout and state";
     readonly dryRunByDefault: false;
@@ -68,6 +68,12 @@ export declare const COMMANDS: readonly [{
     readonly usage: "status [TICKET[.phase]]";
     readonly summary: "Local state of one or every initiative.";
     readonly writes: "none";
+    readonly dryRunByDefault: false;
+}, {
+    readonly name: "tdd";
+    readonly usage: "tdd <status|begin|red|green|refactor|reset|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT] [--grant FILE]";
+    readonly summary: "Run the initiative's test-driven cycle: RED and GREEN execute the pinned test runner and record verified evidence.";
+    readonly writes: "local state";
     readonly dryRunByDefault: false;
 }, {
     readonly name: "verify";

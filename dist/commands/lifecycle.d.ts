@@ -1,6 +1,7 @@
 import type { ComforgeConfig } from "../config.ts";
 import { type CommandContext } from "../context.ts";
 import { type InitiativeRecord } from "../state.ts";
+import { type TddMode } from "../tdd/policy.ts";
 /** A command's result; `exit` overrides the default 0 for a result that is not an error (e.g. verify FAIL). */
 export interface CommandResult {
     result: Record<string, unknown>;
@@ -13,6 +14,8 @@ export declare function start(ctx: CommandContext, options: {
     provision?: boolean;
     /** Starts a cleaned initiative again as its next attempt, keeping every earlier one. */
     reopen?: boolean;
+    /** Per-task TDD opt-in: may raise the trusted workflow.tdd.mode, never lower it. */
+    tdd?: TddMode;
 }): Promise<CommandResult>;
 export declare const credentialVariables: (config: ComforgeConfig) => string[];
 /**

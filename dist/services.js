@@ -3,6 +3,7 @@ import { adoptSpecification, advisoryReviews, artifact, issueComments, publishCo
 import { adopt, brief, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 import { migrate } from "./commands/migrate.js";
 import { report } from "./commands/report.js";
+import { tdd } from "./commands/tdd.js";
 import { openContext } from "./context.js";
 import { CliError, EXIT } from "./errors.js";
 /** A thrown command error as a value; anything that is not a CliError is `internal`. */
@@ -55,5 +56,6 @@ export function createLifecycleServices(options) {
         advisoryReviews: call(advisoryReviews),
         artifact: call(artifact),
         report: call(report),
+        tdd: call(tdd),
     };
 }

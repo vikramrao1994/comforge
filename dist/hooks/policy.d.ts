@@ -97,6 +97,26 @@ export declare const RULES: {
         readonly class: "opaque";
         readonly guidance: "This command hides a Git or GitHub operation from the check (an inline script, a here-document, a variable used as a command, or quoting the checker cannot follow). Run the git or gh command directly so it can be checked, or use the Comforge command for it.";
     };
+    readonly "tdd-implementation-before-red": {
+        readonly class: "redirect";
+        readonly guidance: "The initiative runs test-first (workflow.tdd): production code may change only after the cycle's failing tests are verified. Write the tests, run `comforge tdd red <TICKET>`, then implement. No cycle open: `comforge tdd begin <TICKET> --criterion ID --expect TEST`.";
+    };
+    readonly "tdd-protected-test-write": {
+        readonly class: "redirect";
+        readonly guidance: "Tests, fixtures and runner configuration are frozen once RED is verified (workflow.tdd.protectTests). Make the implementation pass them as they are; a changed requirement needs `comforge tdd reset <TICKET> --reason TEXT` with an owner-signed grant.";
+    };
+    readonly "tdd-policy-write": {
+        readonly class: "prohibited";
+        readonly guidance: "The TDD policy (comforge.config.json) and Comforge's local state are not writable while a test-first task is active. Policy changes are owner decisions merged to the base branch.";
+    };
+    readonly "tdd-phase-transition-denied": {
+        readonly class: "redirect";
+        readonly guidance: "No TDD cycle is open for this initiative, so tests have no baseline yet. Open one with `comforge tdd begin <TICKET> --criterion ID --expect TEST`, then write the failing tests.";
+    };
+    readonly "tdd-state-unavailable": {
+        readonly class: "opaque";
+        readonly guidance: "The initiative's TDD state could not be read, so this write cannot be checked against its phase and is blocked (fail-safe). Run `comforge tdd status <TICKET>` and `comforge doctor` to find the cause.";
+    };
 };
 export type ReasonCode = keyof typeof RULES;
 export interface Finding {
@@ -139,6 +159,16 @@ export declare const MAX_COMMAND_BYTES: number;
 export declare function inDirectory(command: string, dir: string | undefined, projectDir: string): string;
 /** The files an apply_patch-format patch adds, updates, deletes or moves to. */
 export declare function patchTargets(patch: string): string[];
+/**
+ * The paths a command line writes, moves or removes, as written (relative or absolute), found by
+ * the same parsing and write model the settings rule uses; `opaque` when part of the line could
+ * not be read (an inline script, an unparsable or too deeply nested line). Best effort, never a
+ * shell: a script file or an unmodelled program writes without being seen here.
+ */
+export declare function writeTargets(line: string): {
+    targets: string[];
+    opaque: boolean;
+};
 /**
  * MCP server identities the owner declares in the hook's own configuration: `github` servers are
  * judged as GitHub whatever their name; `other` servers are never judged as GitHub.

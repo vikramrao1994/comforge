@@ -15,7 +15,7 @@ import { openState } from "../state.js";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export const PACKAGE_VERSION = "0.18.4";
+export const PACKAGE_VERSION = "0.19.0";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [
     {
@@ -62,7 +62,7 @@ export const COMMANDS = [
     },
     {
         name: "start",
-        usage: "start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision]",
+        usage: "start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision] [--tdd observe|enforce]",
         summary: "Verify the specification and create an isolated checkout from the fetched base.",
         writes: "local checkout and state",
         dryRunByDefault: false,
@@ -86,6 +86,13 @@ export const COMMANDS = [
         usage: "status [TICKET[.phase]]",
         summary: "Local state of one or every initiative.",
         writes: "none",
+        dryRunByDefault: false,
+    },
+    {
+        name: "tdd",
+        usage: "tdd <status|begin|red|green|refactor|reset|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT] [--grant FILE]",
+        summary: "Run the initiative's test-driven cycle: RED and GREEN execute the pinned test runner and record verified evidence.",
+        writes: "local state",
         dryRunByDefault: false,
     },
     {

@@ -13,10 +13,6 @@ export interface HookOptions {
 export declare function parseHookArgs(argv: readonly string[]): HookOptions | {
     error: string;
 };
-/** The repository's Git directory shared by its worktrees, found without running git. */
-export declare function gitCommonDir(start: string): string | null;
-/** The working tree root above `start` (the directory holding `.git`), found without running git. */
-export declare function worktreeRoot(start: string): string | null;
 export declare const telemetryFile: (commonDir: string) => string;
 /**
  * The outcome for one client tool call, which may hold several policy calls (a patch that
@@ -24,4 +20,5 @@ export declare const telemetryFile: (commonDir: string) => string;
  * decision like the single-call path.
  */
 export declare function decideEvent(client: string, tool: string, calls: readonly ToolCall[], projectDir: string, options: HookOptions, started: number, now: () => number): Outcome;
+export { gitCommonDir, worktreeRoot } from "./paths.ts";
 export { patchTargets } from "./policy.ts";
