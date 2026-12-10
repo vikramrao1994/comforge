@@ -47,6 +47,12 @@ Rules for diagrams, charts, demos and brand files are in
 in CI, legible in light and dark, with alt text that states what the picture shows, and small.
 Prefer one good picture to decorating every section.
 
+A diagram that is mostly boxes and arrows can be a Mermaid fence in the page itself: GitHub draws
+it, and the site renders it to a static image. Give it an `accTitle` and an `accDescr` that says
+what it shows, use only the [supported types and syntax](website.md#diagrams), and run
+`bun run diagrams` in `apps/website` before committing. Do not use GitHub alerts
+(`> [!NOTE]`); write `> **Note:** …` ([Markdown on the site](website.md#markdown-on-the-site)).
+
 ## Page types
 
 Every page under `docs/` has one type, declared in [`docs/pages.json`](../pages.json) with its

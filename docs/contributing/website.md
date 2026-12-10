@@ -24,21 +24,90 @@ and interactive components live in `apps/website/app/`; the content adapter in
 | `apps/website/data/case-study.json` | the self-hosting case study, each step with its source |
 | `docs/pages.json` | each docs page's group, sub-group, type and order: the sidebar, breadcrumbs, previous/next (only inside a sequence) and search's type labels and synonyms (`bun run validate pages`) |
 | `apps/website/lib/sources.ts` | every repository path the site is generated from (the CI path filter) |
+| `apps/website/lib/markdown.ts` | how the site parses a doc (GitHub-flavoured Markdown) and the constructs it refuses ([Markdown on the site](#markdown-on-the-site)) |
+| `apps/website/lib/diagrams.ts`, `apps/website/renderer/`, `docs/assets/mermaid/` | Mermaid diagrams: the accepted sources, the renderer and the committed SVGs ([diagrams](#diagrams)) |
 
 ## Check it
 
 ```sh
 bun run sync:check     # claims equal their sources; the comparison register validates
-bun run check:design   # motion tokens, reduced-motion pairs, timers, orphan global rules
+bun run check:design   # motion tokens, reduced-motion pairs, timers, orphan global rules, scoped :global
 bun run test           # unit tests (Vitest)
 bun run generate       # static build into .output/public
 bun run typecheck
-bun run check:output   # secrets, internal links, bundle budgets
+bun run check:output   # secrets, internal links, raw Mermaid, bundle budgets
 bun run test:e2e       # Playwright: routes, search, demos, motion lifecycle, no-JS, axe (light and dark)
 ```
 
 The same steps run as job `website` of `.github/workflows/ci.yml` whenever the site or one of its
 sources changes, or the change is broad ([CI and impact routing](ci.md)).
+
+## Diagrams
+
+A diagram is a Mermaid fence in the doc, the only source. GitHub renders the fence; the site shows
+committed SVGs rendered from it, light and dark, as static images: no Mermaid or other script in
+the browser, visible without JavaScript, nothing fetched from elsewhere.
+
+````md
+```mermaid
+flowchart LR
+  accTitle: How artifacts move between people and agents
+  accDescr: A person attaches a mockup to an issue; the agent pulls it and attaches screenshots to the pull request.
+  P[Person] -- mockup --> I[Issue]
+  I -- pull --> A[Agent]
+```
+````
+
+- **Types:** `flowchart`, `sequenceDiagram`, `stateDiagram-v2` and `xychart-beta`, the ones the
+  docs use. Another type is refused until it is rendered, checked and themed on purpose.
+- **Required:** `accTitle` (the image's name) and `accDescr` (what it shows, in words, announced
+  with the image and indexed for search). GitHub uses both too.
+- **Refused:** directives and front-matter configuration, `click` and `call`, URLs, HTML other than
+  `<br/>`, `style`, `classDef` and `:::` (colours come from the palette), `;` outside quotes (it
+  ends the statement, on GitHub too), more than 8 000 bytes or 120 lines, and a fence inside a
+  list or quote.
+- **Render** after changing a diagram, then commit `docs/assets/mermaid/`:
+
+  ```sh
+  cd apps/website
+  bun run diagrams   # installs the renderer's own lockfile, renders, deletes assets no fence names
+  ```
+
+  It needs the Chromium that Playwright installs (`bunx playwright install chromium`); the site
+  build does not. A failure names the doc's file and line.
+
+How it works. `lib/diagrams.ts` finds each fence with the Markdown parser and names its assets by
+a digest of everything that decides the picture: the source, the Mermaid version, both themes'
+configuration and the post-processing. `renderer/render.ts` renders with the pinned Mermaid in
+headless Chromium with every request refused, removes what an image never reads (unused
+definitions, animation, data attributes), draws the diagram's own panel, and writes an SVG only
+if it passes the allowlist (no script, `foreignObject`, link, external reference or event
+attribute). `scripts/sync.ts` checks the committed assets on every build: a changed fence names
+an asset that does not exist yet, so the build fails with the file, line and command above instead
+of shipping a stale or raw diagram. `DocsDiagram` places both images (the theme class shows one),
+a native disclosure with the source, and a full-size link; a wide diagram scrolls inside a
+labelled frame at three quarters of its size or more.
+
+The SVG bytes depend on the fonts of the machine that rendered them, so they are not compared
+between machines: the digest names the input, and the allowlist and budget check the output.
+Each SVG has a budget of 10 KB ([visual identity](visual-identity.md)); an exception names its
+diagram and reason in `BUDGET_EXCEPTIONS`.
+
+## Markdown on the site
+
+The site renders the docs with Nuxt Content, not GitHub. What the docs use renders the same:
+tables (including `\|` in code cells), nested lists, blockquotes, relative links and images,
+kept anchors (`<a id>`), fenced code, `<sub>` and `<br/>`. Footnotes, task lists, strikethrough,
+autolinks and `<details>` render too. The differences:
+
+| Markdown | GitHub | Site |
+|---|---|---|
+| ` ```mermaid ` | a diagram | a diagram ([diagrams](#diagrams)) |
+| GitHub alerts (`> [!NOTE]`) | a labelled callout | refused by the build: write `> **Note:** …` |
+| raw HTML other than `a`, `br`, `sub`, `sup`, `kbd`, `details`, `summary` | mostly stripped | refused by the build: use Markdown |
+| math (`$…$`, `$$…$$`) | typeset | shown as text (not used in the docs) |
+| ` ```console ` and other languages outside the highlighter's list | highlighted | plain code |
+| a long code line | scrolls | scrolls; a scrolling block is focusable |
 
 ## Manual accessibility and device checklist
 
@@ -103,7 +172,7 @@ name in your wrangler.jsonc file … must match the name of your Worker".
 
 | Setting | Value |
 |---|---|
-| Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
+| Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `tooling/brand/brand.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
 | Custom domain | `comforge.dev` (Settings → Domains & Routes → Custom domain); optionally `www.comforge.dev` with a Redirect Rule from www to the bare domain |
 | Build variables | none required: the site's origin is `https://comforge.dev` (`apps/website/lib/site.ts`); `SITE_URL` overrides it for another host; optionally `WRANGLER_SEND_METRICS` = `false` |
 

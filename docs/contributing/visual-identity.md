@@ -26,6 +26,7 @@ repository and checked in CI, so none of them can drift from its source.
 | `docs/assets/brand/comforge-logo-{light,dark}.svg`, `comforge-mark.svg`, `social-preview.svg` | `tooling/brand/brand.ts` | `bun run brand` | `bun run validate brand` |
 | `docs/assets/brand/social-preview.png` (1280×640) | rasterized from `social-preview.svg` | `bun tooling/brand/social.ts` (needs agent-browser) | presence only |
 | `docs/assets/diagrams/*.svg` | `tooling/brand/diagrams.ts` | `bun run brand` | `bun run validate brand` |
+| `docs/assets/mermaid/*-{light,dark}.svg` | the Mermaid fences in `docs/`, rendered by `apps/website/renderer/render.ts` ([diagrams](website.md#diagrams)) | `bun run diagrams` in `apps/website` | every site build (`scripts/sync.ts`): present, allowlisted, in budget, none unused |
 | `docs/assets/charts/*.svg` | `tooling/benchmarks/charts.ts`, from `evidence/benchmarks/*.json` and `evidence/case-study/*.json` | `bun run benchmarks:summary` | `bun run validate benchmarks` |
 | `docs/demos/*.md`, `docs/assets/demos/*.svg` | `tooling/demos/demos.ts`, by running each scenario | `bun run demos` | `bun run validate demos` (re-records) |
 | output shown in the root README | copied from a demo transcript | — | `bun run validate excerpts` |
@@ -34,11 +35,14 @@ Rules for new assets:
 
 - **Generated, not drawn by hand.** Add a generator and a check, as above.
 - **Own background.** Diagrams and charts draw their own panel and switch palette with
-  `prefers-color-scheme`, so they stay legible on either GitHub theme and on npm.
+  `prefers-color-scheme`, so they stay legible on either GitHub theme and on npm. Mermaid
+  diagrams are the exception: GitHub draws the fence itself, and the site has one SVG per theme
+  that follows its theme toggle.
 - **Accessible.** Every SVG has a `<title>` and a `<desc>` that states its content in words;
   Markdown images have alt text; every demo has a text transcript.
 - **Small.** SVG over raster; the only raster image is the social preview GitHub requires.
-  Budget: 10 KB per diagram, chart or demo SVG.
+  Budget: 10 KB per diagram, chart or demo SVG; an exception is named with its reason next to the
+  generator (one today: the lifecycle state diagram, 16 KB, about 3 KB as served).
 - **Honest.** A demo shows recorded output only, names its synthetic GitHub and lists every
   normalized value. A chart reads every number from evidence and names its unit, versions and
   kind of comparison.

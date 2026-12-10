@@ -65,6 +65,14 @@ describe("check-design", () => {
     ).toEqual([]);
     expect(checkDesign([vue('<a href="#main">skip</a>')], {})).toEqual([]);
   });
+  it("refuses a scoped selector that continues after :global(…), which Vue reduces to the global part", () => {
+    expect(checkDesign([vue(":global(.dark) .x { display: none; }")], {})[0]).toMatch(
+      /^scoped-global/,
+    );
+    expect(
+      checkDesign([vue(".dark .x { display: none; } :global(.y) { color: red; }")], {}),
+    ).toEqual([]);
+  });
   it("refuses React", () => {
     expect(checkDesign([], { dependencies: { react: "19.0.0" } })).toEqual([
       "no-react: react is a dependency",
