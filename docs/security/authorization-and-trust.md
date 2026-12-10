@@ -22,5 +22,32 @@ Boundaries the code enforces:
 - Release authorization for this repository's own packages is a separate, owner-signed authority
   ([release governance](../contributing/release-governance.md)).
 
+## The first trusted baseline
+
+A repository has no trusted configuration until `comforge.config.json` is on its base branch.
+Until then nothing governed runs: `start` and `publish` refuse with `config-missing`, the MCP
+server refuses, and `doctor` reports `onboarding.state` as `local-plan` or
+`awaiting-trusted-baseline`. Comforge never creates that first commit for you and never trusts a
+working tree, a local commit or a pull request's head in its place. The owner merges it through
+the repository's normal review, the same as any other change; from then on the base branch's copy
+decides. A local plan, `init`'s detection and `doctor` work before it, and write nothing remote
+([setting up a repository](../getting-started/onboarding.md); cli 0.20.0+, implemented,
+unreleased).
+
+## Accepting a relaxed policy
+
+A change that weakens an architecture, hygiene or security policy (a `policy-change` finding)
+needs the owner's acceptance for that exact commit, and a rationale, which is evidence, not the
+acceptance ([govern policy changes](../guides/govern-policy-changes.md)):
+
+| `security.authorization` | Who can accept it at `verify` |
+|---|---|
+| unset / `null` | nobody |
+| `operator` | the operator, with `--reason` (policy, not enforcement) |
+| `owner-grant` | the owner: a `validation` grant for the exact head with the `accept-validation-changes` capability, with `--reason` |
+
+The policy that judges the change is the base branch's, so a candidate cannot remove the rule
+that judges it.
+
 What it does not protect against: anyone with write access using other tools. Use branch
 rulesets for enforcement ([known limitations](../troubleshooting/known-limitations.md)).

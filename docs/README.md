@@ -11,6 +11,7 @@ repository takes a few minutes and needs no account or credential.
 
 | You want to | Start with | Then |
 |---|---|---|
+| **Set up a repository**, new or existing, with your agent | [set up a repository](getting-started/onboarding.md) | [setup prompt generator](https://comforge.dev/start) · [govern policy changes](guides/govern-policy-changes.md) |
 | **Use Comforge with a coding agent** (Claude Code, Codex, OpenCode) | [set up your agent](integrations/README.md) | [search your decisions](guides/find-decisions.md) · [govern agent writes](guides/govern-writes.md) |
 | **Integrate the TypeScript SDK** in your own program | [use the SDK](integrations/typescript.md) | [hybrid retrieval](guides/hybrid-retrieval.md) · [API reference](reference/api.md) |
 | **Protect your repository** from changes that weaken it | [block security regressions](guides/secure-agent-changes.md) | [enforce architecture](guides/enforce-architecture.md) |
@@ -27,7 +28,8 @@ One task per page, with the steps, real output and fixes: [all guides](guides/RE
 - [Search your repository's decisions](guides/find-decisions.md) ·
   [add hybrid retrieval](guides/hybrid-retrieval.md)
 - [Enforce architecture](guides/enforce-architecture.md) ·
-  [block security regressions](guides/secure-agent-changes.md)
+  [block security regressions](guides/secure-agent-changes.md) ·
+  [govern policy changes](guides/govern-policy-changes.md)
 - [Govern agent writes](guides/govern-writes.md) · [run an initiative test-first](guides/run-test-first.md) ·
   [verify evidence](guides/verify-evidence.md) ·
   [exchange files between agents](guides/exchange-artifacts.md)

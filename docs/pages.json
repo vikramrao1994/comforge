@@ -41,6 +41,16 @@
       "keywords": ["install", "getting started", "first command", "npm", "setup"]
     },
     {
+      "source": "docs/getting-started/onboarding.md",
+      "label": "Set up a repository",
+      "group": "start",
+      "type": "how-to",
+      "task": "onboard-repository",
+      "audience": ["maintainer", "agent-user"],
+      "interfaces": ["cli"],
+      "keywords": ["init", "doctor", "onboarding", "setup prompt", "base branch", "go", "policies", "greenfield"]
+    },
+    {
       "source": "docs/getting-started/quickstart-mcp.md",
       "label": "MCP server",
       "group": "start",
@@ -101,6 +111,16 @@
       "audience": ["maintainer"],
       "interfaces": ["cli", "typescript", "ci"],
       "keywords": ["security check", "runSecurity", "permissions", "weakening", "policy", "credential", "secret"]
+    },
+    {
+      "source": "docs/guides/govern-policy-changes.md",
+      "label": "Govern policy changes",
+      "group": "guides",
+      "type": "how-to",
+      "task": "policy-change",
+      "audience": ["maintainer"],
+      "interfaces": ["cli", "ci"],
+      "keywords": ["policy change", "relaxed", "tightened", "policy diff", "accept-validation-changes", "trusted base"]
     },
     {
       "source": "docs/guides/run-test-first.md",

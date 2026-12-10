@@ -359,6 +359,10 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
       source: "comforge.hygiene.json",
     });
   const notes = [...branch.notes, ...detection.notes];
+  if (commands.some((c) => c.run[0] === "npx"))
+    notes.push(
+      "the comforge checks run through npx with exact versions and install scripts off; npx fetches them from the registry without a lockfile's integrity check. A package.json with @comforge/cli and @comforge/validation pinned (and its lockfile) checks integrity and also enables the MCP server and the tool-call hook",
+    );
   if (!remote.repository)
     notes.push(
       `no GitHub remote detected (${remote.name ?? "no remote"}: ${remote.url || "none"}); set repository.owner and repository.name`,

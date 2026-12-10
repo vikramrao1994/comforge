@@ -66,3 +66,15 @@ reported.
 
 See the [CLI reference](../reference/cli.md#repository-policy) and the
 [polyglot reference repository](../../examples/validation-consumer/README.md).
+
+## A policy is changed like code, and judged against the base
+
+The hygiene and architecture engines read the policy in the working tree: that is what makes a
+policy editable. What keeps an edit honest is the security policy's `policy-change` rule, read
+from the trusted base: it compares the candidate's policy with the base's and classifies the
+change as tightened, relaxed, equivalent, mixed or unknown. A relaxation, such as a new
+`mayImport` entry, an exception or a removed rule, blocks until the owner accepts it for that
+commit; anything the schema cannot prove safe is unknown and blocks too
+([govern policy changes](../guides/govern-policy-changes.md); validation 0.7.0+, implemented,
+unreleased). `comforge init --policies` proposes starting policies whose architecture domains
+allow exactly today's imports ([setting up a repository](../getting-started/onboarding.md)).

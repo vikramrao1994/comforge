@@ -5,6 +5,8 @@
 ## Use Comforge
 - [Overview](docs/getting-started/overview.md): what it is and is not
 - [CLI quickstart](docs/getting-started/quickstart-cli.md): install, configure, one initiative end to end
+- [Set up a repository](docs/getting-started/onboarding.md): doctor's setup states and capability statuses, init's base-branch and language detection, merge-safe reruns, starting policies; cli 0.20.0+ (implemented, unreleased); prompt generator at https://comforge.dev/start
+- [Govern policy changes](docs/guides/govern-policy-changes.md): tightened, relaxed, mixed or unknown against the trusted base; owner acceptance per head; validation 0.7.0+ (implemented, unreleased)
 - [Adopting an existing repository](docs/getting-started/existing-repository.md): spec adopt and adopt, in place
 - [Guides](docs/guides/README.md): find decisions, enforce architecture, govern writes, verify evidence, secure agent changes, exchange files between agents
 - [Run an initiative test-first](docs/guides/run-test-first.md) · [TDD policy](docs/concepts/test-driven-development.md): opt-in, evidence-backed RED → GREEN → refactor; cli 0.19.0+
