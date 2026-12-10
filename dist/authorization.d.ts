@@ -24,8 +24,8 @@ export declare const ACTION_MODES: Readonly<Record<RuntimeAction, readonly Grant
  */
 export declare const COMMAND_SCOPE_VERSION: 1;
 export declare const PUBLICATION_COMMANDS: readonly ["publish", "complete", "deliver", "recover"];
-export declare const SCOPED_ONLY_COMMANDS: readonly ["cleanup", "publish-specification", "publish-review"];
-export declare const COMMANDS: readonly ["publish", "complete", "deliver", "recover", "cleanup", "publish-specification", "publish-review"];
+export declare const SCOPED_ONLY_COMMANDS: readonly ["cleanup", "publish-specification", "publish-review", "tdd-exception"];
+export declare const COMMANDS: readonly ["publish", "complete", "deliver", "recover", "cleanup", "publish-specification", "publish-review", "tdd-exception"];
 export type Command = (typeof COMMANDS)[number];
 export type PublicationCommand = (typeof PUBLICATION_COMMANDS)[number];
 export type ScopedOnlyCommand = (typeof SCOPED_ONLY_COMMANDS)[number];

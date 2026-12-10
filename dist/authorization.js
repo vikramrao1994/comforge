@@ -43,7 +43,12 @@ export const ACTION_MODES = {
  */
 export const COMMAND_SCOPE_VERSION = 1;
 export const PUBLICATION_COMMANDS = ["publish", "complete", "deliver", "recover"];
-export const SCOPED_ONLY_COMMANDS = ["cleanup", "publish-specification", "publish-review"];
+export const SCOPED_ONLY_COMMANDS = [
+    "cleanup",
+    "publish-specification",
+    "publish-review",
+    "tdd-exception",
+];
 export const COMMANDS = [...PUBLICATION_COMMANDS, ...SCOPED_ONLY_COMMANDS];
 /** Commands whose remote effect cannot be undone by a later write. */
 export const DESTRUCTIVE_COMMANDS = ["cleanup"];

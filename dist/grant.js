@@ -29,7 +29,9 @@ const Positive = z.number().int().positive();
  * One scoped command. Each scoped-only command carries the bindings it is checked against:
  * cleanup names the merged pull request and the head that merged; a specification publication
  * names whether it creates a new issue or replaces one; a review publication names the pull
- * request and the exact head that was reviewed (and optionally the review's digest).
+ * request and the exact head that was reviewed (and optionally the review's digest); a TDD
+ * exception names its action and the digest of the exact request (initiative, cycle, criterion,
+ * reason and the production files it excuses), so it authorizes that request and nothing else.
  */
 const CommandScopeEntrySchema = z.discriminatedUnion("command", [
     z.object({ command: z.literal("publish") }).strict(),
@@ -52,6 +54,13 @@ const CommandScopeEntrySchema = z.discriminatedUnion("command", [
         pullRequest: Positive,
         reviewedHead: Sha40,
         reviewDigest: Sha64.optional(),
+    })
+        .strict(),
+    z
+        .object({
+        command: z.literal("tdd-exception"),
+        action: z.enum(["reset", "exception", "accept-dirty"]),
+        request: Sha64,
     })
         .strict(),
 ]);
@@ -102,7 +111,7 @@ function buildGrantSchema(grantScheme, ticketPattern) {
         if (g.mode === "command") {
             if (names.length !== 1 ||
                 !SCOPED_ONLY_COMMANDS.includes(names[0] ?? ""))
-                issue("a command grant scopes exactly one of cleanup, publish-specification, publish-review");
+                issue("a command grant scopes exactly one of cleanup, publish-specification, publish-review, tdd-exception");
         }
         else if (g.mode === "publication") {
             if (names.some((n) => !PUBLICATION_COMMANDS.includes(n)))
@@ -380,6 +389,24 @@ export function createGrantProtocol(config) {
                 return deny("The review is not for the pull request and head the grant names");
             if (entry.reviewDigest && entry.reviewDigest !== r.digest)
                 return deny("The review is not the one the grant names");
+        }
+        else if (entry.command === "tdd-exception") {
+            verifiedSpecification(grant, context);
+            if (grant.base.kind === "exact" && context.baseSha && context.baseSha !== grant.base.sha)
+                return deny("The base revision is not the authorized one");
+            const t = context.tddException;
+            if (!t)
+                return deny("No TDD exception request was verified");
+            if (t.action !== entry.action)
+                return deny("The grant authorizes another TDD action", {
+                    authorized: entry.action,
+                    requested: t.action,
+                });
+            if (t.request !== entry.request)
+                return deny("The TDD request is not the one the grant names", {
+                    authorized: entry.request,
+                    requested: t.request,
+                });
         }
         else
             return deny("The grant's scope is not a scoped-only command");

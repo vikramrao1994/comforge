@@ -2,6 +2,10 @@
 
 `@comforge/core`, the governance kernel of Comforge. Every release is tagged `core/vMAJOR.MINOR.PATCH` on the `releases/core` branch of the public Comforge repository and carries a `RELEASE.json` naming its source commit, the TypeScript version that compiled it, the SHA-256 of every file and of the npm tarball. Released versions are never changed; a correction is a new version.
 
+## 0.4.0
+
+- Adds the scoped-only command tdd-exception: a command grant naming an action (reset, exception, accept-dirty) and the digest of one exact TDD request, checked with the specification and base. Additive: scope version 1 and existing grants verify unchanged.
+
 ## 0.3.0
 
 - Evidence contracts (./evidence): observed facts of a candidate, a report skeleton rendered from them with machine-filled regions, the check that a report still matches them, and an evidence manifest (v2) verified against digests the caller supplies. Pure; the first manifest shape is still read.

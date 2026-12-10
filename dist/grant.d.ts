@@ -22,7 +22,9 @@ export declare const CLOCK_SKEW_MS: number;
  * One scoped command. Each scoped-only command carries the bindings it is checked against:
  * cleanup names the merged pull request and the head that merged; a specification publication
  * names whether it creates a new issue or replaces one; a review publication names the pull
- * request and the exact head that was reviewed (and optionally the review's digest).
+ * request and the exact head that was reviewed (and optionally the review's digest); a TDD
+ * exception names its action and the digest of the exact request (initiative, cycle, criterion,
+ * reason and the production files it excuses), so it authorizes that request and nothing else.
  */
 declare const CommandScopeEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     command: z.ZodLiteral<"publish">;
@@ -49,6 +51,14 @@ declare const CommandScopeEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pullRequest: z.ZodNumber;
     reviewedHead: z.ZodString;
     reviewDigest: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>, z.ZodObject<{
+    command: z.ZodLiteral<"tdd-exception">;
+    action: z.ZodEnum<{
+        "accept-dirty": "accept-dirty";
+        exception: "exception";
+        reset: "reset";
+    }>;
+    request: z.ZodString;
 }, z.core.$strict>], "command">;
 export type CommandScopeEntry = z.infer<typeof CommandScopeEntrySchema>;
 declare function buildGrantSchema(grantScheme: string, ticketPattern: RegExp): z.ZodObject<{
@@ -121,6 +131,14 @@ declare function buildGrantSchema(grantScheme: string, ticketPattern: RegExp): z
             pullRequest: z.ZodNumber;
             reviewedHead: z.ZodString;
             reviewDigest: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>, z.ZodObject<{
+            command: z.ZodLiteral<"tdd-exception">;
+            action: z.ZodEnum<{
+                "accept-dirty": "accept-dirty";
+                exception: "exception";
+                reset: "reset";
+            }>;
+            request: z.ZodString;
         }, z.core.$strict>], "command">>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
@@ -210,6 +228,11 @@ export interface CommandContext {
         pullRequest: number;
         reviewedHead: string;
         digest: string;
+    };
+    /** tdd-exception: the request being authorized, as its action and canonical digest. */
+    tddException?: {
+        action: "reset" | "exception" | "accept-dirty";
+        request: string;
     };
 }
 export interface CommandAuthorization {
