@@ -168,8 +168,6 @@ const TddSection = z
       .strict()
       .nullable()
       .default(null),
-    /** Who may reset a verified cycle or record an exception: nobody, or the operator (audited). */
-    exceptions: z.enum(["refused", "operator"]).default("refused"),
   })
   .strict()
   .superRefine((t, issue) => {

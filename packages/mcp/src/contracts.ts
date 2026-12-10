@@ -214,7 +214,10 @@ export const INPUTS = {
       allowMissing: z.boolean().optional(),
       acceptDirty: z.boolean().optional(),
       noOp: z.boolean().optional().describe("refactor: nothing changed since GREEN"),
-      reason: z.string().min(10).max(500).optional().describe("reset, exception: why"),
+      reason: z.string().min(10).max(500).optional().describe("reset, exception, acceptDirty: why"),
+      grant: GrantEnvelope.optional().describe(
+        "Owner-grant: a tdd-exception command grant for this exact request (a verified-cycle reset, an exception, acceptDirty)",
+      ),
     })
     .strict(),
   comforge_verify: z

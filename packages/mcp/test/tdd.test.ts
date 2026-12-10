@@ -66,6 +66,14 @@ test("comforge_tdd drives the CLI's cycle; status and refusals are shared", asyn
   const red = await call({ action: "red" });
   expect([red.isError, red.body.data.classification]).toEqual([false, "accepted"]);
 
+  // Discarding verified evidence needs authority this operator-mode host cannot establish.
+  const reset = await call({ action: "reset", reason: "the requirement changed" });
+  expect([reset.isError, reset.body.code, reset.body.detail.reason]).toEqual([
+    true,
+    "authorization-required",
+    "tdd-exception-unauthorized",
+  ]);
+
   // The CLI reads the state MCP wrote.
   const cli = await world.cli(["tdd", "status", TICKET]);
   expect(cli.json.tdd.currentCycle.phase).toBe("red-verified");

@@ -44,10 +44,65 @@ export const TDD_REASONS = {
   "tdd-phase-transition-denied": "the transition is not permitted from the cycle's current state",
   "tdd-verification-incomplete": "a cycle is open or its evidence is missing or stale",
   "tdd-state-unavailable": "the TDD state could not be read; fail-safe",
-  "tdd-exception-unauthorized": "the trusted policy does not authorize this reset or exception",
+  "tdd-exception-unauthorized":
+    "a verified-cycle reset, an exception or accepted pre-existing implementation needs an owner-signed grant for that exact request",
   "tdd-reduced-guarantees": "the runner reports no structured results; RED cannot be classified",
 } as const;
 export type TddReason = keyof typeof TDD_REASONS;
+
+export const TDD_REQUEST_SCHEMA = "comforge-tdd-request/v1";
+export type ExcusalAction = "reset" | "exception" | "accept-dirty";
+
+/**
+ * Where the authority for an excusal came from. Only an owner grant is authority: it is verified
+ * by the @comforge/core grant protocol against keys in the trusted configuration, scoped to this
+ * exact request, and spends an attempt. `unverified-cycle`: a reset that discards nothing verified
+ * (no authority needed). `observe`: recorded in observe mode, where nothing is enforced; never
+ * authority.
+ */
+export type Authority =
+  | {
+      mode: "owner-grant";
+      grantId: string;
+      keyId: string;
+      envelopeDigest: string;
+      expiresAt: string;
+    }
+  | { mode: "unverified-cycle" }
+  | { mode: "observe" };
+
+/** Work let through without test-first evidence: kept apart from verified cycles everywhere. */
+export interface Excusal {
+  action: ExcusalAction;
+  reason: string;
+  /** Production files it excuses, with their digests when it was granted. */
+  paths: FileDigests;
+  /** Digest of the canonical request the authority was given for. */
+  request: string;
+  authority: Authority;
+  at: string;
+}
+
+/** The canonical request an owner grant authorizes, and its digest. */
+export function tddRequest(input: {
+  initiative: string;
+  action: ExcusalAction;
+  cycle: number | null;
+  criterion: string | null;
+  reason: string;
+  paths: FileDigests;
+}): { body: Record<string, unknown>; digest: string } {
+  const body = {
+    schema: TDD_REQUEST_SCHEMA,
+    ...input,
+    paths: Object.fromEntries(Object.entries(input.paths).sort(([a], [b]) => (a < b ? -1 : 1))),
+  };
+  return { body, digest: sha256(canonical(body)) };
+}
+
+/** The entries of `files` whose path is listed. */
+export const pick = (files: FileDigests, paths: readonly string[]): FileDigests =>
+  Object.fromEntries(paths.map((p) => [p, files[p] ?? "deleted"]));
 
 /** The policy an initiative runs under, resolved and pinned when it starts. */
 export interface TddPolicy {
@@ -57,7 +112,6 @@ export interface TddPolicy {
   supportPaths: string[];
   exemptPaths: string[];
   runner: { kind: RunnerKind; run: string[]; timeoutSeconds: number } | null;
-  exceptions: "refused" | "operator";
 }
 
 /** Runner and tool configuration files always protected once tests are verified. */
@@ -122,7 +176,7 @@ export interface Cycle {
    * failing tests were verified cannot be relabelled as RED. `accepted`: production changes made
    * outside any cycle that the operator explicitly accepted as baseline (`--accept-dirty`).
    */
-  baseline: { head: string; production: FileDigests; accepted: string[] };
+  baseline: { head: string; production: FileDigests; accepted: string[]; acceptance?: Excusal };
   /** Production files differing from the base when the cycle completed. */
   endProduction?: FileDigests;
   /** Test, support and runner configuration files, frozen when RED was verified. */
@@ -134,7 +188,8 @@ export interface Cycle {
   evidence: RunEvidence[];
   outcome?: "complete" | "reset" | "excepted";
   closedAt?: string;
-  exception?: { reason: string; authorizedBy: "operator"; at: string };
+  /** Why the cycle was reset or excepted, what it excused and on whose authority. */
+  exception?: Excusal;
 }
 
 export interface TddState {
@@ -146,7 +201,7 @@ export interface TddState {
   policyDigest: string;
   cycles: Cycle[];
   /** Initiative-level applicability exception (documentation-only or untestable work). */
-  exception?: { reason: string; authorizedBy: "operator"; at: string };
+  exception?: Excusal;
 }
 
 const MAX_EVIDENCE_PER_CYCLE = 25;
@@ -572,8 +627,24 @@ export function finalFindings(
   state: TddState,
   facts: { protectedNow: FileDigests; production: FileDigests },
 ): { reason: TddReason; message: string }[] {
-  if (state.exception) return [];
   const findings: { reason: TddReason; message: string }[] = [];
+  // Production covered: by completed or excepted cycles, and by an initiative-level exception.
+  const covered = (() => {
+    const last = [...state.cycles].reverse().find((c) => c.endProduction)?.endProduction ?? {};
+    return { ...last, ...(state.exception?.paths ?? {}) };
+  })();
+  if (state.exception) {
+    // An excused file is covered only as it was when the exception was granted.
+    const changed = changedPaths(covered, facts.production);
+    return changed.length === 0
+      ? []
+      : [
+          {
+            reason: "tdd-verification-incomplete",
+            message: `production files changed beyond the initiative's exception: ${changed.slice(0, 10).join(", ")}`,
+          },
+        ];
+  }
   const live = state.cycles.filter((c) => c.outcome !== "reset");
   const open = openCycle(state);
   if (open)
@@ -607,12 +678,12 @@ export function finalFindings(
         message: `protected files changed after cycle ${last.number}: ${changed.slice(0, 10).join(", ")}`,
       });
   }
-  if (last?.endProduction) {
-    const changed = changedPaths(last.endProduction, facts.production);
+  if (live.some((c) => c.endProduction)) {
+    const changed = changedPaths(covered, facts.production);
     if (changed.length > 0)
       findings.push({
         reason: "tdd-verification-incomplete",
-        message: `production files changed after cycle ${last.number} completed: ${changed.slice(0, 10).join(", ")}; begin a cycle for them`,
+        message: `production files changed after the last cycle: ${changed.slice(0, 10).join(", ")}; begin a cycle for them`,
       });
   }
   return findings;
@@ -644,6 +715,27 @@ export function tddSummary(tdd: TddState, id: string) {
       ...(c.exception ? { exception: c.exception } : {}),
     })),
     ...(tdd.exception ? { exception: tdd.exception } : {}),
+    verifiedCycles: tdd.cycles.filter((c) => c.outcome === "complete").map((c) => c.number),
+    excused: excusals(tdd),
     next: nextAction(tdd, id),
   };
+}
+
+/** Every excusal, with where it applies: work that is not verified test-first. */
+export function excusals(tdd: TddState) {
+  const out: (Excusal & { scope: string })[] = [];
+  for (const c of tdd.cycles) {
+    if (c.baseline.acceptance)
+      out.push({ scope: `cycle ${c.number} baseline`, ...c.baseline.acceptance });
+    if (c.exception) out.push({ scope: `cycle ${c.number}`, ...c.exception });
+  }
+  if (tdd.exception) out.push({ scope: "initiative", ...tdd.exception });
+  return out.map(({ scope, action, reason, paths, authority, at }) => ({
+    scope,
+    action,
+    reason,
+    paths: Object.keys(paths).sort(),
+    authority,
+    at,
+  }));
 }

@@ -11,30 +11,36 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { authorizeWrites, commandGrantTemplate } from "../authorization.ts";
 import type { ComforgeConfig } from "../config.ts";
 import { type CommandContext, loadInitiative, requireCheckout } from "../context.ts";
 import { fail } from "../errors.ts";
-import { childEnv } from "../runtime.ts";
+import { childEnv, git } from "../runtime.ts";
 import { type InitiativeRecord, nowIso } from "../state.ts";
 import {
+  type Authority,
   appendEvidence,
   beginCycle,
   type Cycle,
   changedPaths,
   countTests,
   digestFiles,
+  type Excusal,
+  type ExcusalAction,
   type FileDigests,
   type Judgement,
   judgeGreen,
   judgeRed,
   nextAction,
   openCycle,
+  pick,
   type RunEvidence,
   sha256,
   TDD_EVIDENCE_SCHEMA,
   TDD_REASONS,
   type TddReason,
   type TddState,
+  tddRequest,
   tddSummary,
 } from "../tdd/policy.ts";
 import { MAX_REPORT_BYTES, parseReport } from "../tdd/reports.ts";
@@ -106,40 +112,74 @@ export async function tddBegin(
     expect: string[];
     allowMissing?: boolean;
     acceptDirty?: boolean;
+    reason?: string;
+    grantFile?: string;
   },
 ): Promise<CommandResult> {
-  const { record, tdd, checkout } = await loadTdd(ctx, options.id);
+  const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
   const { head } = workspaceDigest(ctx.rt, checkout);
   const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
-  const t = beginCycle(tdd, {
+  const input = {
     criterion: options.criterion,
     expect: options.expect,
     allowMissing: options.allowMissing === true,
     head,
     production,
-    acceptDirty: options.acceptDirty === true,
     at: nowIso(ctx.rt.now()),
-  });
+  };
+  const t = beginCycle(tdd, { ...input, acceptDirty: false });
+  let acceptance: Excusal | undefined;
+  const violations: string[] = [];
   if (!t.ok) {
-    // Pre-existing implementation in observe mode is recorded on the cycle and accepted.
-    if (!(tdd.mode === "observe" && t.reason === "tdd-implementation-before-red"))
+    if (t.reason !== "tdd-implementation-before-red")
       return refuse(t.reason, t.message, { next: nextAction(tdd, options.id) });
+    // Production changes no completed cycle covers. Enforce: they are refused, or let through
+    // only by an owner grant for exactly these files. Observe: recorded, never authorized.
+    const previous = [...tdd.cycles].reverse().find((c) => c.endProduction)?.endProduction ?? {};
+    const paths = pick(production, changedPaths(previous, production));
+    if (tdd.mode === "observe") {
+      violations.push(`${t.reason}: ${t.message}`);
+      acceptance = excusal(
+        "accept-dirty",
+        "recorded in observe mode",
+        paths,
+        "",
+        { mode: "observe" },
+        input.at,
+      );
+    } else {
+      if (!options.acceptDirty)
+        return refuse(t.reason, t.message, {
+          paths: Object.keys(paths),
+          next: "revert them, or ask the owner for a tdd-exception grant and rerun with --accept-dirty --reason TEXT --grant FILE",
+        });
+      const reason = requireReason(options.reason ?? "");
+      const request = tddRequest({
+        initiative: record.operationId,
+        action: "accept-dirty",
+        cycle: tdd.cycles.length + 1,
+        criterion: options.criterion,
+        reason,
+        paths,
+      });
+      const authority = await authorizeTdd(
+        ctx,
+        trusted,
+        record,
+        checkout,
+        "accept-dirty",
+        request,
+        options.grantFile,
+      );
+      acceptance = excusal("accept-dirty", reason, paths, request.digest, authority, input.at);
+    }
   }
-  let violations: string[] = [];
   const updated = await ctx.state.update(options.id, (r) => {
     const live = r.tdd as TddState;
-    const again = beginCycle(live, {
-      criterion: options.criterion,
-      expect: options.expect,
-      allowMissing: options.allowMissing === true,
-      head,
-      production,
-      acceptDirty: options.acceptDirty === true || live.mode === "observe",
-      at: nowIso(ctx.rt.now()),
-    });
+    const again = beginCycle(live, { ...input, acceptDirty: acceptance !== undefined });
     if (!again.ok) fail("conflict", `${again.message} (changed concurrently)`);
     const cycle = (again as { value: Cycle }).value;
-    if (!t.ok) violations = [`${t.reason}: ${t.message}`];
+    if (acceptance) cycle.baseline.acceptance = acceptance;
     live.cycles.push(cycle);
   });
   const cycle = (updated.tdd as TddState).cycles.at(-1) as Cycle;
@@ -153,6 +193,7 @@ export async function tddBegin(
         head,
         production: Object.keys(production).length,
         accepted: cycle.baseline.accepted,
+        ...(acceptance ? { authority: acceptance.authority } : {}),
       },
       ...(violations.length > 0 ? { violations } : {}),
       next: nextAction(updated.tdd as TddState, options.id),
@@ -445,37 +486,113 @@ async function verifyGreen(
 
 // --- reset and exceptions ---------------------------------------------------------------
 
+const excusal = (
+  action: ExcusalAction,
+  reason: string,
+  paths: FileDigests,
+  request: string,
+  authority: Authority,
+  at: string,
+): Excusal => ({ action, reason, paths, request, authority, at });
+
 /**
- * Who may discard verified evidence: the trusted policy decides, never the caller. A cycle with no
- * accepted evidence (still authoring tests) can always be reset: there is nothing to lose.
+ * Authority for an excusal, established independently of whoever runs this command: an owner
+ * grant (`--grant FILE`) verified by the @comforge/core grant protocol against the trusted keys,
+ * scoped to `tdd-exception` and to this exact request, spending one of its attempts. Without
+ * one, or in a repository without owner-grant authorization, the request is refused: a
+ * configuration value or the operator running the CLI is not proof of authority. Observe mode
+ * records the request as unauthorized instead, because it enforces nothing.
  */
-function authorizeException(tdd: TddState, what: string, cycle: Cycle | null): "operator" | null {
-  const verified = cycle ? cycle.evidence.some((e) => e.classification === "accepted") : true;
-  if (!verified) return null;
-  if (tdd.mode === "observe" || tdd.policy.exceptions === "operator") return "operator";
-  return refuse(
-    "tdd-exception-unauthorized",
-    `${what} needs workflow.tdd.exceptions "operator" in the trusted configuration (an owner decision merged to the base)`,
-  );
+async function authorizeTdd(
+  ctx: Ctx,
+  trusted: ComforgeConfig,
+  record: InitiativeRecord,
+  checkout: string,
+  action: ExcusalAction,
+  request: { body: Record<string, unknown>; digest: string },
+  grantFile: string | undefined,
+): Promise<Authority> {
+  const tdd = record.tdd as TddState;
+  if (tdd.mode === "observe") return { mode: "observe" };
+  const what = { request: request.body, requestDigest: request.digest };
+  const a = trusted.security.authorization;
+  if (a?.mode !== "owner-grant")
+    return fail(
+      "authorization-required",
+      `tdd ${action} needs an owner-signed grant; with security.authorization ${a ? `"${a.mode}"` : "unset"} nothing establishes authority independent of the agent running this command`,
+      { reason: "tdd-exception-unauthorized", ...what },
+    );
+  if (!grantFile) {
+    const grantTemplate = record.specification
+      ? commandGrantTemplate(trusted, {
+          ticket: record.ticket,
+          issue: record.specification.issueNumber,
+          specDigest: record.specification.digest,
+          scope: { command: "tdd-exception", action, request: request.digest },
+          now: ctx.rt.now(),
+        })
+      : null;
+    return fail(
+      "authorization-required",
+      `tdd ${action} needs --grant FILE: an owner-signed tdd-exception grant for exactly this request`,
+      {
+        reason: "tdd-exception-unauthorized",
+        ...what,
+        ...(grantTemplate ? { grantTemplate } : {}),
+      },
+    );
+  }
+  const head = git(ctx.rt, checkout, ["rev-parse", "HEAD"]);
+  const granted = await authorizeWrites(ctx, trusted, record, {
+    head,
+    grantFile,
+    command: "tdd-exception",
+    tddException: { action, request: request.digest },
+  });
+  if (granted.mode !== "owner-grant")
+    return fail("authorization-required", `tdd ${action} needs an owner grant`, {
+      reason: "tdd-exception-unauthorized",
+    });
+  return {
+    mode: "owner-grant",
+    grantId: granted.grantId,
+    keyId: granted.keyId,
+    envelopeDigest: granted.envelopeDigest,
+    expiresAt: granted.expiresAt,
+  };
 }
 
+/**
+ * Closes the open cycle as `reset` and reopens its criterion. The new cycle keeps the old cycle's
+ * production baseline: production written meanwhile is still implementation before RED, so a
+ * reset can never relabel it. Discarding a cycle with no accepted evidence needs no authority;
+ * discarding verified evidence needs an owner grant.
+ */
 export async function tddReset(
   ctx: Ctx,
-  options: { id: string; reason: string },
+  options: { id: string; reason: string; grantFile?: string },
 ): Promise<CommandResult> {
-  const { record, tdd, checkout } = await loadTdd(ctx, options.id);
+  const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
   const reason = requireReason(options.reason);
   const open = openCycle(tdd);
   if (!open) return refuse("tdd-phase-transition-denied", "no cycle is open to reset");
-  const authorizedBy = authorizeException(tdd, "resetting a verified cycle", open);
+  const verified = open.evidence.some((e) => e.classification === "accepted");
+  const request = tddRequest({
+    initiative: record.operationId,
+    action: "reset",
+    cycle: open.number,
+    criterion: open.criterion,
+    reason,
+    paths: {},
+  });
+  const authority: Authority = verified
+    ? await authorizeTdd(ctx, trusted, record, checkout, "reset", request, options.grantFile)
+    : { mode: "unverified-cycle" };
   const at = nowIso(ctx.rt.now());
-  const { head } = workspaceDigest(ctx.rt, checkout);
-  const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
   const updated = await updateCycle(ctx, options.id, open, open.phase, (c, live) => {
     c.outcome = "reset";
     c.closedAt = at;
-    c.exception = { reason, authorizedBy: "operator", at };
-    // The same criterion starts over from today's state; the old cycle stays in history.
+    c.exception = excusal("reset", reason, {}, request.digest, authority, at);
     live.cycles.push({
       number: live.cycles.length + 1,
       criterion: c.criterion,
@@ -483,7 +600,7 @@ export async function tddReset(
       allowMissing: c.allowMissing,
       phase: "test-authoring",
       startedAt: at,
-      baseline: { head, production, accepted: changedPaths(c.baseline.production, production) },
+      baseline: { ...c.baseline, head: c.baseline.head },
       evidence: [],
     });
   });
@@ -493,35 +610,71 @@ export async function tddReset(
       reset: open.number,
       cycle: (updated.tdd as TddState).cycles.length,
       phase: "test-authoring",
-      authorizedBy: authorizedBy ?? "unverified-cycle",
+      authority,
       next: nextAction(updated.tdd as TddState, options.id),
     },
   };
 }
 
+/**
+ * An audited applicability exception: for the open cycle (behaviour that already exists, a
+ * criterion that cannot be tested), or for the initiative when no cycle is open. It records the
+ * production files it excuses, as they are now; a later change to them is not excused.
+ */
 export async function tddException(
   ctx: Ctx,
-  options: { id: string; reason: string },
+  options: { id: string; reason: string; grantFile?: string },
 ): Promise<CommandResult> {
-  const { tdd } = await loadTdd(ctx, options.id);
+  const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
   const reason = requireReason(options.reason);
+  if (tdd.exception)
+    return refuse("tdd-phase-transition-denied", "the initiative already has an exception");
   const open = openCycle(tdd);
-  const authorizedBy = authorizeException(tdd, "an applicability exception", null) ?? "operator";
+  const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
+  const covered = open
+    ? open.baseline.production
+    : ([...tdd.cycles].reverse().find((c) => c.endProduction)?.endProduction ?? {});
+  const paths = pick(production, changedPaths(covered, production));
+  const request = tddRequest({
+    initiative: record.operationId,
+    action: "exception",
+    cycle: open?.number ?? null,
+    criterion: open?.criterion ?? null,
+    reason,
+    paths,
+  });
+  const authority = await authorizeTdd(
+    ctx,
+    trusted,
+    record,
+    checkout,
+    "exception",
+    request,
+    options.grantFile,
+  );
   const at = nowIso(ctx.rt.now());
+  const granted = excusal("exception", reason, paths, request.digest, authority, at);
   await ctx.state.update(options.id, (r) => {
     const live = r.tdd as TddState;
     if (open) {
       const c = live.cycles.find((x) => x.number === open.number) as Cycle;
+      if (c.outcome !== undefined || c.phase !== open.phase)
+        fail("conflict", `cycle ${open.number} changed concurrently; rerun`);
       c.outcome = "excepted";
       c.closedAt = at;
-      c.exception = { reason, authorizedBy, at };
-    } else live.exception = { reason, authorizedBy, at };
+      c.exception = granted;
+      c.endProduction = production;
+    } else {
+      if (live.exception) fail("conflict", "the initiative already has an exception");
+      live.exception = granted;
+    }
   });
   return {
     result: {
       initiative: options.id,
       excepted: open ? { cycle: open.number, criterion: open.criterion } : "initiative",
-      authorizedBy,
+      paths: Object.keys(paths).sort(),
+      authority,
       reason,
     },
   };
@@ -556,6 +709,8 @@ export interface TddOptions {
   acceptDirty?: boolean;
   noOp?: boolean;
   reason?: string;
+  /** An owner-signed tdd-exception grant: --accept-dirty, a verified-cycle reset, an exception. */
+  grantFile?: string;
 }
 
 /** `comforge tdd <action> <initiative>`: one entry point for the CLI, the services and MCP. */
@@ -572,6 +727,8 @@ export async function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult>
         expect: options.expect ?? [],
         allowMissing: options.allowMissing,
         acceptDirty: options.acceptDirty,
+        reason: options.reason,
+        grantFile: options.grantFile,
       });
     case "red":
       return tddRed(ctx, { id });
@@ -580,9 +737,9 @@ export async function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult>
     case "refactor":
       return tddRefactor(ctx, { id, noOp: options.noOp });
     case "reset":
-      return tddReset(ctx, { id, reason: options.reason ?? "" });
+      return tddReset(ctx, { id, reason: options.reason ?? "", grantFile: options.grantFile });
     case "exception":
-      return tddException(ctx, { id, reason: options.reason ?? "" });
+      return tddException(ctx, { id, reason: options.reason ?? "", grantFile: options.grantFile });
     default:
       return fail("usage", `tdd actions: ${TDD_ACTIONS.join(", ")}`);
   }

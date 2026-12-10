@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { keyIdFor } from "@comforge/core";
 import { openContext } from "../src/context.ts";
 import { baseConfig, createWorld, type World } from "./harness.ts";
 
@@ -19,7 +21,7 @@ const BUN_RUNNER = {
 const tddConfig = (tdd: Record<string, unknown>) =>
   baseConfig({
     workflow: {
-      tdd: { testPaths: ["test/**"], runner: BUN_RUNNER, exceptions: "operator", ...tdd },
+      tdd: { testPaths: ["test/**"], runner: BUN_RUNNER, ...tdd },
     },
   });
 
@@ -174,23 +176,16 @@ describe("TypeScript reference (bun test, enforce)", () => {
 
   test("a second cycle keeps the first cycle's tests passing", async () => {
     world = createWorld({ config: tddConfig({ mode: "enforce" }) });
-    const { checkout } = await started(world);
+    // The stub is on the base branch: it is not this initiative's implementation.
     world.commitFile(
-      checkout,
+      world.primary,
       "src/sum.ts",
       "export const sum = (a: number, b: number) => 0;\n",
       "stub",
     );
-    await world.cli([
-      "tdd",
-      "begin",
-      TICKET,
-      "--criterion",
-      "AC-1",
-      "--expect",
-      "sum > adds",
-      "--accept-dirty",
-    ]);
+    world.sh(world.primary, "git", "push", "--quiet", "origin", "main");
+    const { checkout } = await started(world);
+    await world.cli(["tdd", "begin", TICKET, "--criterion", "AC-1", "--expect", "sum > adds"]);
     write(checkout, "test/sum.test.ts", SUM_TEST);
     expect((await world.cli(["tdd", "red", TICKET])).json.classification).toBe("accepted");
     write(checkout, "src/sum.ts", SUM_IMPL);
@@ -210,18 +205,21 @@ describe("TypeScript reference (bun test, enforce)", () => {
     const red2 = await world.cli(["tdd", "red", TICKET]);
     expect([red2.code, red2.json.detail.reason]).toEqual([1, "tdd-invalid-red-evidence"]);
     expect(red2.json.detail.problems.join(" ")).toMatch(/passed before implementation/);
-    // The honest path for existing behaviour is an audited exception, never a fake RED.
+    // An exception is the honest path, but it needs authority this operator-mode repository
+    // cannot establish: the agent running the command cannot approve itself.
     const ex = await world.cli([
       "tdd",
       "exception",
       TICKET,
       "--reason",
-      "negative numbers already work; regression test only",
+      "negative numbers already work",
     ]);
-    expect(ex.json).toMatchObject({
-      excepted: { cycle: 2, criterion: "AC-2" },
-      authorizedBy: "operator",
-    });
+    expect([ex.code, ex.json.error, ex.json.detail.reason]).toEqual([
+      1,
+      "authorization-required",
+      "tdd-exception-unauthorized",
+    ]);
+    expect(ex.json.message).toMatch(/"operator"/);
   }, 120_000);
 });
 
@@ -290,36 +288,6 @@ describe("observe, off and precedence", () => {
     const r = await world.cli(["start", TICKET, "--issue", String(issue)]);
     expect([r.code, r.json.error]).toEqual([2, "config-invalid"]);
   });
-
-  test("a verified cycle is reset only when the trusted policy authorizes it", async () => {
-    world = createWorld({ config: tddConfig({ mode: "enforce", exceptions: "refused" }) });
-    const { checkout } = await started(world);
-    await world.cli([
-      "tdd",
-      "begin",
-      TICKET,
-      "--criterion",
-      "AC-1",
-      "--expect",
-      "sum > adds",
-      "--allow-missing",
-    ]);
-    // Nothing verified yet: discarding the cycle loses no evidence.
-    const free = await world.cli(["tdd", "reset", TICKET, "--reason", "wrong criterion wording"]);
-    expect([free.code, free.json.authorizedBy]).toEqual([0, "unverified-cycle"]);
-    write(checkout, "test/sum.test.ts", SUM_TEST);
-    expect((await world.cli(["tdd", "red", TICKET])).code).toBe(0);
-    const denied = await world.cli([
-      "tdd",
-      "reset",
-      TICKET,
-      "--reason",
-      "requirement changed by owner",
-    ]);
-    expect([denied.code, denied.json.detail.reason]).toEqual([1, "tdd-exception-unauthorized"]);
-    const ex = await world.cli(["tdd", "exception", TICKET, "--reason", "cannot be tested here"]);
-    expect(ex.json.detail.reason).toBe("tdd-exception-unauthorized");
-  }, 60_000);
 });
 
 describe("recovery and concurrency", () => {
@@ -446,5 +414,277 @@ describe("a run cannot change what it is judged by", () => {
     expect(red.json.detail.problems[0]).toMatch(
       /the run changed protected files: test\/sum\.test\.ts/,
     );
+  }, 60_000);
+});
+
+// M1 and M2 of the PR #128 review: discarding verified evidence, excusing a criterion and
+// accepting implementation written first each need authority established outside the agent: an
+// owner-signed grant scoped to tdd-exception and to that exact request.
+describe("excusals need an owner grant for the exact request", () => {
+  const owner = (() => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    return {
+      publicKeyPem,
+      privateKeyPem: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      keyId: keyIdFor(publicKeyPem),
+    };
+  })();
+  const ownerGrantConfig = () =>
+    baseConfig({
+      workflow: { tdd: { mode: "enforce", testPaths: ["test/**"], runner: BUN_RUNNER } },
+      security: {
+        credentials: { source: "env", variable: "ACME_TOKEN" },
+        authorization: {
+          mode: "owner-grant",
+          grantScheme: "acme-grant/v1",
+          trustedKeys: [{ keyId: owner.keyId, publicKeyPem: owner.publicKeyPem, label: "owner" }],
+        },
+      },
+    });
+  /** The owner signs a refusal's grant template, out of the agent's process. */
+  async function sign(template: unknown, key = owner.privateKeyPem) {
+    const grantFile = path.join(world.root, `grant-${Math.random().toString(36).slice(2)}.json`);
+    const keyFile = path.join(world.root, "owner.pem");
+    writeFileSync(grantFile, JSON.stringify(template));
+    writeFileSync(keyFile, key);
+    const envelope = (
+      await world.cli(["grant", "sign", TICKET, "--grant", grantFile, "--key", keyFile])
+    ).json;
+    const out = path.join(world.root, `envelope-${Math.random().toString(36).slice(2)}.json`);
+    writeFileSync(out, JSON.stringify(envelope));
+    return out;
+  }
+
+  test("M1: a verified reset is refused without the grant, with another request's grant or a foreign key", async () => {
+    world = createWorld({ config: ownerGrantConfig() });
+    const { checkout } = await started(world);
+    await world.cli([
+      "tdd",
+      "begin",
+      TICKET,
+      "--criterion",
+      "AC-1",
+      "--expect",
+      "sum > adds",
+      "--allow-missing",
+    ]);
+    // Nothing verified: no authority needed, and the provenance says so.
+    const free = await world.cli(["tdd", "reset", TICKET, "--reason", "wrong criterion wording"]);
+    expect([free.code, free.json.authority]).toEqual([0, { mode: "unverified-cycle" }]);
+    write(checkout, "test/sum.test.ts", SUM_TEST);
+    expect((await world.cli(["tdd", "red", TICKET])).code).toBe(0);
+
+    const reason = "the owner changed the requirement";
+    const denied = await world.cli(["tdd", "reset", TICKET, "--reason", reason]);
+    expect([denied.code, denied.json.error, denied.json.detail.reason]).toEqual([
+      1,
+      "authorization-required",
+      "tdd-exception-unauthorized",
+    ]);
+    const template = denied.json.detail.grantTemplate;
+    expect(template.scope.commands).toEqual([
+      { command: "tdd-exception", action: "reset", request: denied.json.detail.requestDigest },
+    ]);
+    // A grant for another request (another reason) does not authorize this one.
+    const other = (
+      await world.cli(["tdd", "reset", TICKET, "--reason", "a different reason entirely"])
+    ).json.detail.grantTemplate;
+    const wrong = await world.cli([
+      "tdd",
+      "reset",
+      TICKET,
+      "--reason",
+      reason,
+      "--grant",
+      await sign(other),
+    ]);
+    expect([wrong.code, wrong.json.error]).toEqual([1, "unauthorized"]);
+    const stranger = generateKeyPairSync("ed25519")
+      .privateKey.export({ type: "pkcs8", format: "pem" })
+      .toString();
+    const foreign = await world.cli([
+      "tdd",
+      "reset",
+      TICKET,
+      "--reason",
+      reason,
+      "--grant",
+      await sign(template, stranger),
+    ]);
+    expect([foreign.code, foreign.json.error]).toEqual([1, "unauthorized"]);
+
+    const granted = await world.cli([
+      "tdd",
+      "reset",
+      TICKET,
+      "--reason",
+      reason,
+      "--grant",
+      await sign(template),
+    ]);
+    expect(granted.code).toBe(0);
+    expect(granted.json.authority).toMatchObject({
+      mode: "owner-grant",
+      grantId: template.grantId,
+      keyId: owner.keyId,
+    });
+    const status = (await world.cli(["tdd", "status", TICKET])).json.tdd;
+    expect(
+      status.excused.map((e: { action: string; authority: { mode: string } }) => [
+        e.action,
+        e.authority.mode,
+      ]),
+    ).toEqual([
+      ["reset", "unverified-cycle"],
+      ["reset", "owner-grant"],
+    ]);
+    // The grant was spent: the same envelope cannot authorize anything again.
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.grantUses?.map((u) => u.command)).toEqual(["tdd-exception"]);
+  }, 120_000);
+
+  test("M2: implementation written first is never presented as test-first", async () => {
+    world = createWorld({ config: ownerGrantConfig() });
+    const { checkout } = await started(world);
+    world.commitFile(checkout, "src/sum.ts", SUM_IMPL, `feat: sum first\n\nTicket: ${TICKET}`);
+    const refused = await world.cli([
+      "tdd",
+      "begin",
+      TICKET,
+      "--criterion",
+      "AC-1",
+      "--expect",
+      "sum > adds",
+    ]);
+    expect([refused.code, refused.json.detail.reason, refused.json.detail.paths]).toEqual([
+      1,
+      "tdd-implementation-before-red",
+      ["src/sum.ts"],
+    ]);
+    const args = [
+      "tdd",
+      "begin",
+      TICKET,
+      "--criterion",
+      "AC-1",
+      "--expect",
+      "sum > adds",
+      "--accept-dirty",
+      "--reason",
+      "written before TDD was enabled",
+    ];
+    const noGrant = await world.cli(args);
+    expect([noGrant.code, noGrant.json.error]).toEqual([1, "authorization-required"]);
+    expect(Object.keys(noGrant.json.detail.request.paths)).toEqual(["src/sum.ts"]);
+    const begun = await world.cli([
+      ...args,
+      "--grant",
+      await sign(noGrant.json.detail.grantTemplate),
+    ]);
+    expect([begun.code, begun.json.baseline.accepted, begun.json.baseline.authority.mode]).toEqual([
+      0,
+      ["src/sum.ts"],
+      "owner-grant",
+    ]);
+    // The accepted implementation already passes, so it cannot become RED.
+    write(checkout, "test/sum.test.ts", SUM_TEST);
+    const red = await world.cli(["tdd", "red", TICKET]);
+    expect(red.json.detail.problems.join(" ")).toMatch(/passed before implementation/);
+    // Excusing the criterion needs its own grant, for the files as they are now.
+    const exArgs = [
+      "tdd",
+      "exception",
+      TICKET,
+      "--reason",
+      "implemented before the policy applied",
+    ];
+    const ex = await world.cli([
+      ...exArgs,
+      "--grant",
+      await sign((await world.cli(exArgs)).json.detail.grantTemplate),
+    ]);
+    expect(ex.code).toBe(0);
+    world.sh(checkout, "git", "add", "-A");
+    world.sh(checkout, "git", "commit", "--quiet", "-m", `test: sum\n\nTicket: ${TICKET}`);
+    const v = await world.cli(["verify", TICKET]);
+    // Delivered, but as excused work: no verified cycle is claimed.
+    expect([v.code, v.json.status, v.json.tdd.cycles, v.json.tdd.findings]).toEqual([
+      0,
+      "PASS",
+      0,
+      [],
+    ]);
+    expect(
+      v.json.tdd.excused.map((e: { action: string; paths: string[] }) => [e.action, e.paths]),
+    ).toEqual([
+      ["accept-dirty", ["src/sum.ts"]],
+      ["exception", []],
+    ]);
+    // A later change to excused production is not excused.
+    world.commitFile(
+      checkout,
+      "src/sum.ts",
+      "export const sum = () => 0;\n",
+      `fix: x\n\nTicket: ${TICKET}`,
+    );
+    const stale = await world.cli(["verify", TICKET]);
+    expect([stale.code, stale.json.tdd.findings[0].message]).toEqual([
+      1,
+      expect.stringContaining("src/sum.ts"),
+    ]);
+  }, 120_000);
+
+  test("M2: a reset cannot relabel implementation written during test authoring", async () => {
+    world = createWorld({ config: tddConfig({ mode: "enforce" }) });
+    const { checkout } = await started(world);
+    await world.cli([
+      "tdd",
+      "begin",
+      TICKET,
+      "--criterion",
+      "AC-1",
+      "--expect",
+      "sum > adds",
+      "--allow-missing",
+    ]);
+    write(checkout, "src/sum.ts", SUM_IMPL);
+    write(checkout, "test/sum.test.ts", SUM_TEST);
+    expect(
+      (await world.cli(["tdd", "reset", TICKET, "--reason", "start the criterion over"])).code,
+    ).toBe(0);
+    const red = await world.cli(["tdd", "red", TICKET]);
+    expect([red.code, red.json.detail.reason]).toEqual([1, "tdd-implementation-before-red"]);
+  }, 60_000);
+
+  test("operator mode cannot establish the authority: every excusal is refused", async () => {
+    world = createWorld({ config: tddConfig({ mode: "enforce" }) });
+    const { checkout } = await started(world);
+    world.commitFile(checkout, "src/sum.ts", SUM_IMPL, `feat: sum first\n\nTicket: ${TICKET}`);
+    const begin = await world.cli([
+      "tdd",
+      "begin",
+      TICKET,
+      "--criterion",
+      "AC-1",
+      "--expect",
+      "sum > adds",
+      "--accept-dirty",
+      "--reason",
+      "I approve this myself",
+    ]);
+    expect([begin.code, begin.json.error, begin.json.detail.grantTemplate]).toEqual([
+      1,
+      "authorization-required",
+      undefined,
+    ]);
+    const ex = await world.cli([
+      "tdd",
+      "exception",
+      TICKET,
+      "--reason",
+      "nothing here can be tested",
+    ]);
+    expect([ex.code, ex.json.error]).toEqual([1, "authorization-required"]);
   }, 60_000);
 });

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/core",
+  "bump": "minor",
+  "summary": "Adds the scoped-only command tdd-exception: a command grant naming an action (reset, exception, accept-dirty) and the digest of one exact TDD request, checked with the specification and base. Additive: scope version 1 and existing grants verify unchanged.",
+  "breaking": null,
+  "covers": []
+}

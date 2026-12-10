@@ -86,6 +86,8 @@ export async function authorizeWrites(
     consume?: boolean;
     /** Cleanup: the merged pull request, as cleanup proved it. */
     pullRequest?: { number: number; headSha: string; open: boolean; merged: boolean };
+    /** tdd-exception: the exact request the grant must name. */
+    tddException?: { action: "reset" | "exception" | "accept-dirty"; request: string };
   },
 ): Promise<Authorized> {
   const a = trusted.security.authorization;
@@ -137,6 +139,7 @@ export async function authorizeWrites(
         candidateSha: options.head,
         branch: record.branch,
         ...(options.pullRequest ? { pullRequest: options.pullRequest } : {}),
+        ...(options.tddException ? { tddException: options.tddException } : {}),
       },
       new Date(ctx.rt.now()),
     ));

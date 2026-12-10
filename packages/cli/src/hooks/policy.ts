@@ -135,7 +135,7 @@ export const RULES = {
   "tdd-protected-test-write": {
     class: "redirect",
     guidance:
-      "Tests, fixtures and runner configuration are frozen once RED is verified (workflow.tdd.protectTests). Make the implementation pass them as they are; a changed requirement needs `comforge tdd reset <TICKET> --reason TEXT`, which the trusted policy must authorize.",
+      "Tests, fixtures and runner configuration are frozen once RED is verified (workflow.tdd.protectTests). Make the implementation pass them as they are; a changed requirement needs `comforge tdd reset <TICKET> --reason TEXT` with an owner-signed grant.",
   },
   "tdd-policy-write": {
     class: "prohibited",

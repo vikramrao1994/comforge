@@ -41,6 +41,7 @@ import {
   type Validation,
 } from "../state.ts";
 import {
+  excusals,
   finalFindings,
   initialState,
   nextAction,
@@ -1191,6 +1192,7 @@ export async function verify(
         mode: record.tdd.mode,
         policyDigest: record.tdd.policyDigest,
         cycles: record.tdd.cycles.filter((c) => c.outcome === "complete").length,
+        excused: excusals(record.tdd),
         findings: finalFindings(
           record.tdd,
           finalFacts(rt, checkout, record.base.sha, record.tdd.policy),

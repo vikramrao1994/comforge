@@ -14,6 +14,7 @@ import {
   resolveMode,
   type TddPolicy,
   type TddState,
+  tddRequest,
 } from "../src/tdd/policy.ts";
 import type { TestCase } from "../src/tdd/reports.ts";
 
@@ -28,7 +29,6 @@ const POLICY: TddPolicy = {
     run: ["bun", "test", "--reporter=junit", "--reporter-outfile={report}"],
     timeoutSeconds: 60,
   },
-  exceptions: "refused",
 };
 
 const state = (mode: "observe" | "enforce" = "enforce"): TddState =>
@@ -355,9 +355,49 @@ describe("final verification", () => {
       })[0]?.message,
     ).toMatch(/src\/new\.ts/);
   });
-  test("an authorized applicability exception is recorded instead of fake RED", () => {
+  test("an initiative exception covers exactly the files it excused, as they were", () => {
     const s = state();
-    s.exception = { reason: "documentation only", authorizedBy: "operator", at: "t" };
+    s.exception = {
+      action: "exception",
+      reason: "untestable integration",
+      paths: { "src/sum.ts": "sha256:i" },
+      request: "r",
+      authority: {
+        mode: "owner-grant",
+        grantId: "g",
+        keyId: "k",
+        envelopeDigest: "e",
+        expiresAt: "t",
+      },
+      at: "t",
+    };
     expect(finalFindings(s, facts)).toEqual([]);
+    expect(
+      finalFindings(s, { ...facts, production: { "src/sum.ts": "sha256:changed" } })[0]?.reason,
+    ).toBe("tdd-verification-incomplete");
+    expect(
+      finalFindings(s, { ...facts, production: { ...facts.production, "src/b.ts": "sha256:b" } }),
+    ).toHaveLength(1);
+  });
+
+  test("the request an owner grant authorizes is canonical: order-independent, any change changes it", () => {
+    const base = {
+      initiative: "T",
+      action: "accept-dirty" as const,
+      cycle: 1,
+      criterion: "AC-1",
+      reason: "why it is so",
+    };
+    const a = tddRequest({ ...base, paths: { "b.ts": "sha256:2", "a.ts": "sha256:1" } });
+    const b = tddRequest({ ...base, paths: { "a.ts": "sha256:1", "b.ts": "sha256:2" } });
+    expect(a.digest).toBe(b.digest);
+    expect(tddRequest({ ...base, paths: { "a.ts": "sha256:1" } }).digest).not.toBe(a.digest);
+    expect(
+      tddRequest({
+        ...base,
+        reason: "another reason",
+        paths: { "a.ts": "sha256:1", "b.ts": "sha256:2" },
+      }).digest,
+    ).not.toBe(a.digest);
   });
 });

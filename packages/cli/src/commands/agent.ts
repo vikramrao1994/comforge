@@ -118,7 +118,7 @@ export const COMMANDS = [
   {
     name: "tdd",
     usage:
-      "tdd <status|begin|red|green|refactor|reset|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT]",
+      "tdd <status|begin|red|green|refactor|reset|exception> <TICKET[.phase]> [--criterion ID] [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty] [--no-op] [--reason TEXT] [--grant FILE]",
     summary:
       "Run the initiative's test-driven cycle: RED and GREEN execute the pinned test runner and record verified evidence.",
     writes: "local state",

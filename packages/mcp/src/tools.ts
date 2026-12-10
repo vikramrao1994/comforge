@@ -996,25 +996,28 @@ export const HANDLERS: {
   },
 
   async comforge_tdd(c, input) {
-    const r = await services(c).tdd({
-      action: input.action,
-      id: input.initiative,
-      ...(input.criterion ? { criterion: input.criterion } : {}),
-      ...(input.expect ? { expect: input.expect } : {}),
-      ...(input.allowMissing ? { allowMissing: true } : {}),
-      ...(input.acceptDirty ? { acceptDirty: true } : {}),
-      ...(input.noOp ? { noOp: true } : {}),
-      ...(input.reason ? { reason: input.reason } : {}),
+    return withGrantFile(input.grant, async (grantFile) => {
+      const r = await services(c).tdd({
+        action: input.action,
+        id: input.initiative,
+        ...(input.criterion ? { criterion: input.criterion } : {}),
+        ...(input.expect ? { expect: input.expect } : {}),
+        ...(input.allowMissing ? { allowMissing: true } : {}),
+        ...(input.acceptDirty ? { acceptDirty: true } : {}),
+        ...(input.noOp ? { noOp: true } : {}),
+        ...(input.reason ? { reason: input.reason } : {}),
+        ...(grantFile ? { grantFile } : {}),
+      });
+      return settle(r, (v, exit) =>
+        success(
+          "comforge_tdd",
+          `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : ""}`,
+          bound(v) as Record<string, unknown>,
+          undefined,
+          exit,
+        ),
+      );
     });
-    return settle(r, (v, exit) =>
-      success(
-        "comforge_tdd",
-        `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : ""}`,
-        bound(v) as Record<string, unknown>,
-        undefined,
-        exit,
-      ),
-    );
   },
 
   async comforge_deliver(c, input) {

@@ -2,7 +2,7 @@ import path from "node:path";
 import { isLedgerError, type Ledger, LedgerError } from "@comforge/ledger";
 import { createFileLedger, type FileLedger } from "@comforge/ledger/file";
 import { CliError, fail } from "./errors.ts";
-import type { TddReason, TddState } from "./tdd/policy.ts";
+import type { excusals, TddReason, TddState } from "./tdd/policy.ts";
 
 /**
  * Local state, outside every committed artifact: `<git common dir>/comforge/`. Each
@@ -50,6 +50,8 @@ export interface Validation {
     mode: "observe" | "enforce";
     policyDigest: string;
     cycles: number;
+    /** Work let through without test-first evidence, with its authority: never counted as verified. */
+    excused?: ReturnType<typeof excusals>;
     findings: { reason: TddReason; message: string }[];
   };
 }

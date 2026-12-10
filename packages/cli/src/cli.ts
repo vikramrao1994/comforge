@@ -175,7 +175,15 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   ],
   schema: [],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen", "--tdd"],
-  tdd: ["--criterion", "--expect", "--allow-missing", "--accept-dirty", "--no-op", "--reason"],
+  tdd: [
+    "--criterion",
+    "--expect",
+    "--allow-missing",
+    "--accept-dirty",
+    "--no-op",
+    "--reason",
+    "--grant",
+  ],
   adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
   revise: ["--reviewed-head", "--no-provision"],
   status: [],
@@ -631,6 +639,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           acceptDirty: p.flags.has("--accept-dirty"),
           noOp: p.flags.has("--no-op"),
           reason: str(p, "--reason"),
+          grantFile: str(p, "--grant"),
         }),
       );
     }
