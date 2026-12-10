@@ -74,7 +74,7 @@
   "diagnostics": [],
   "provenance": {
     "producer": "@comforge/validation",
-    "producerVersion": "0.5.0",
+    "producerVersion": "0.6.0",
     "policyDigest": "a899dd10982c3602541178614413bb9710eb5e7e99dbefb37471a04949b1060f"
   }
 }

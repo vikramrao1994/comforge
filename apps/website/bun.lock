@@ -17,7 +17,7 @@
       "devDependencies": {
         "@axe-core/playwright": "4.14.1",
         "@comforge/core": "0.3.0",
-        "@comforge/validation": "0.5.0",
+        "@comforge/validation": "0.6.0",
         "@iconify-json/lucide": "^1.2.164",
         "@iconify-json/simple-icons": "^1.2.105",
         "@playwright/test": "1.65.2",
@@ -120,7 +120,7 @@
 
     "@comforge/core": ["@comforge/core@0.3.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-saC0jFycBR2E7bc5IABmkwi7oZZyNgGNwlQPZgI42BgICqws89J2sAtwS7i9yGRTHB4ronEGaDT1WJ7O8JmzVQ=="],
 
-    "@comforge/validation": ["@comforge/validation@0.5.0", "", { "dependencies": { "yaml": "^2.9.1", "zod": "^4.6.6" }, "peerDependencies": { "tree-sitter-go": "^0.25.0", "tree-sitter-rust": "^0.24.0", "ts-morph": "^28.0.0", "web-tree-sitter": "^0.27.2" }, "optionalPeers": ["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"] }, "sha512-m0YAGGmxdxsix7GBaXAbBPleYPffRIiZ86Wl4J9r0+tGdqtvbwFhSRSFTB5eEXqlmLcrN7w13XFZIfD7irfKRQ=="],
+    "@comforge/validation": ["@comforge/validation@0.6.0", "", { "dependencies": { "yaml": "^2.9.1", "zod": "^4.6.6" }, "peerDependencies": { "tree-sitter-go": "^0.25.0", "tree-sitter-rust": "^0.24.0", "ts-morph": "^28.0.0", "web-tree-sitter": "^0.27.2" }, "optionalPeers": ["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"] }, "sha512-wAcHJzN/dswic2pC6rYX0LJ6n3s8r0exNO/ncBatdPSbXfiaY6z1FYz0yYK6fk5ZDaV84Z7KWkE5b7nDmWN2gg=="],
 
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
 

@@ -5,7 +5,10 @@
       "id": "rust",
       "language": "rust",
       "version": "tree-sitter-rust (abi 14)",
-      "status": "complete"
+      "status": "complete",
+      "facts": [
+        "qualified-paths"
+      ]
     }
   ],
   "files": [
@@ -119,7 +122,7 @@
   "diagnostics": [],
   "provenance": {
     "producer": "@comforge/validation",
-    "producerVersion": "0.5.0",
+    "producerVersion": "0.6.0",
     "policyDigest": "340e130dc5d6e455fa5c9c8edbf51bb30dc60fb4057056c9a00edeca0e503707"
   }
 }
