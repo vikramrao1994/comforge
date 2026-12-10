@@ -10,7 +10,7 @@ const md = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 
 <template>
   <div class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-    <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">Changelog</p>
+    <p class="eyebrow">Changelog</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">What changed, package by package.</h1>
     <p class="mt-4 text-muted">Generated from each package's <code>CHANGELOG.md</code>. A version marked “npm” has a release record with an npm pin in this repository.</p>
     <div class="mt-8">

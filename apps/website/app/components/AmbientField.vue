@@ -1,42 +1,25 @@
 <script setup lang="ts">
 // The homepage's one ambient scene (docs/contributing/website-frontend.md#ambient-scene): a
-// low-contrast grid under a neutral light, drawn with the slate tokens, behind the hero's content.
-// Decorative only (aria-hidden, no pointer events, never moves text or controls).
+// sparse, irregular field of star-like dots in the slate tokens, behind the hero's content.
+// Decorative only (aria-hidden, no pointer events, never moves text or controls). The field is
+// deterministic CSS: no random numbers, so the server and the client draw the same field.
 //
-// Motion, all finite: one entrance sweep (--motion-ambient, once, never replayed) and a short pulse
-// along the grid while the reader points at or focuses one of the hero's actions (.ambient-trigger,
-// --motion-slow, once per interaction). Both run only when armed here: never without JavaScript,
-// with reduced motion (at startup or when the preference changes) or without IntersectionObserver;
-// paused while the scene is off screen or the page is hidden. No timer and no frame loop.
+// Motion, finite: one ripple from the centre outwards (--motion-ambient), played once and never
+// replayed (not on hover, focus, theme change, resize or a return to the top). Four rings of the
+// same field light up in turn and fade; the dots themselves never move. It runs only when armed
+// here: never without JavaScript, with reduced motion (at startup or when the preference changes)
+// or without IntersectionObserver; it is paused while the scene is off screen or the page is
+// hidden. No timer and no frame loop.
 const root = ref<HTMLElement | null>(null);
 const reduced = useReducedMotion();
+const { observed, visible } = useSceneVisibility(root);
+// Armed once, after mount; a change to reduced motion disarms it for good (it settles, static).
 const armed = ref(false);
-const offscreen = ref(false);
-const hidden = ref(false);
-let observer: IntersectionObserver | null = null;
-const onVisibility = () => {
-  hidden.value = document.hidden;
-};
-
 onMounted(() => {
-  const el = root.value;
-  if (!el || typeof IntersectionObserver !== "function") return;
-  if (reduced.value || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-  observer = new IntersectionObserver((entries) => {
-    offscreen.value = !entries.some((e) => e.isIntersecting);
-  });
-  observer.observe(el);
-  document.addEventListener("visibilitychange", onVisibility);
-  armed.value = true;
+  armed.value = observed.value && !reduced.value;
 });
-// A preference that changes to reduced motion disarms the scene for good: it settles, static.
 watch(reduced, (r) => {
   if (r) armed.value = false;
-});
-onBeforeUnmount(() => {
-  observer?.disconnect();
-  observer = null;
-  document.removeEventListener("visibilitychange", onVisibility);
 });
 </script>
 
@@ -47,61 +30,57 @@ onBeforeUnmount(() => {
     aria-hidden="true"
     data-testid="ambient-field"
     :data-armed="armed ? '' : undefined"
-    :data-paused="offscreen || hidden ? '' : undefined"
+    :data-paused="visible ? undefined : ''"
   >
-    <div class="ambient-light absolute inset-0" />
-    <div class="ambient-grid absolute inset-0" />
-    <div class="ambient-sweep absolute inset-y-0 left-0 w-1/3" />
-    <div class="ambient-pulse absolute left-1/2 top-[168px] h-px w-28" />
+    <div class="ambient-stars absolute inset-0" />
+    <div v-for="i in 4" :key="i" class="ambient-ring ambient-stars absolute inset-0" />
   </div>
 </template>
 
 <style scoped>
-.ambient-light {
-  background: radial-gradient(ellipse 55% 45% at 50% 0%, color-mix(in srgb, var(--ui-text-muted) 12%, transparent), transparent 72%);
+.ambient {
+  /* Where the ripple starts: the centre of the hero's text. */
+  --origin: 50% 38%;
 }
-.ambient-grid {
-  background-image:
-    linear-gradient(to right, var(--ui-border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--ui-border) 1px, transparent 1px);
-  background-size: 56px 56px;
-  background-position: center top;
-  mask-image: radial-gradient(ellipse 65% 60% at 50% 0%, black 25%, transparent 78%);
-  opacity: 0.55;
+/* The field: eight dots, each repeating on its own tile; the tiles' sizes share no factor, so
+   the pattern does not visibly repeat. Drawn once; a ring is the same field, brighter. */
+.ambient-stars {
+  --star: color-mix(in srgb, var(--ui-text-muted) 42%, transparent);
+  --s: radial-gradient(var(--star) 0.75px, transparent 1.25px);
+  --m: radial-gradient(var(--star) 1.1px, transparent 1.6px);
+  --fade: radial-gradient(ellipse 62% 70% at var(--origin), black 35%, transparent 82%);
+  background-image: var(--s), var(--m), var(--s), var(--s), var(--m), var(--s), var(--s), var(--m);
+  background-size: 173px 173px, 197px 197px, 229px 229px, 251px 251px, 283px 283px, 313px 313px, 347px 347px, 379px 379px;
+  background-position: 23px 41px, 97px 13px, 151px 88px, 61px 172px, 211px 59px, 7px 251px, 289px 117px, 131px 301px;
+  mask-image: var(--fade);
 }
-/* Invisible at rest: they appear only while their one animation runs. */
-.ambient-sweep {
+/* A ring of the ripple: the field, brighter, inside one band around the origin; invisible at rest. */
+.ambient-ring {
+  --star: color-mix(in srgb, var(--ui-text-toned) 85%, transparent);
+  --fade: radial-gradient(circle at var(--origin), transparent calc(var(--r) - 90px), black var(--r), transparent calc(var(--r) + 90px));
+  background-color: color-mix(in srgb, var(--ui-text-muted) 5%, transparent);
+  transform-origin: var(--origin);
   opacity: 0;
-  background: linear-gradient(to right, transparent, color-mix(in srgb, var(--ui-text-muted) 10%, transparent), transparent);
 }
-.ambient-pulse {
-  opacity: 0;
-  background: linear-gradient(to right, transparent, var(--ui-text-muted), transparent);
-}
-[data-armed] .ambient-sweep {
-  animation: ambient-sweep var(--motion-ambient) var(--motion-ease-entrance) 1 both;
-}
-/* Whole selector global: Vue drops anything after the global part, which would animate the hero. */
-:global(.ambient-scene:has(.ambient-trigger:hover, .ambient-trigger:focus-visible) .ambient[data-armed] .ambient-pulse) {
-  animation: ambient-pulse var(--motion-slow) var(--motion-ease-standard) 1 both;
+.ambient-ring:nth-of-type(2) { --r: 110px; --i: 0; }
+.ambient-ring:nth-of-type(3) { --r: 290px; --i: 1; }
+.ambient-ring:nth-of-type(4) { --r: 490px; --i: 2; }
+.ambient-ring:nth-of-type(5) { --r: 720px; --i: 3; }
+[data-armed] .ambient-ring {
+  animation: ambient-ripple calc(var(--motion-ambient) * 0.55) var(--motion-ease-standard) 1 both;
+  animation-delay: calc(var(--motion-ambient) * 0.15 * var(--i));
 }
 [data-paused] * {
   animation-play-state: paused;
 }
-@keyframes ambient-sweep {
-  0% { opacity: 0; transform: translateX(-100%); }
-  35% { opacity: 1; }
-  100% { opacity: 0; transform: translateX(300%); }
+@keyframes ambient-ripple {
+  0% { opacity: 0; transform: scale(0.96); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1); }
 }
-@keyframes ambient-pulse {
-  0% { opacity: 0; transform: translateX(-140%); }
-  40% { opacity: 0.7; }
-  100% { opacity: 0; transform: translateX(40%); }
-}
-/* Reduced motion: no ambient animation at all, the grid and light stay as drawn. */
+/* Reduced motion: no ambient animation at all, the field stays as drawn. */
 @media (prefers-reduced-motion: reduce) {
-  .ambient-sweep,
-  .ambient-pulse {
+  .ambient-ring {
     animation: none !important;
     opacity: 0;
   }

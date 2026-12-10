@@ -111,32 +111,102 @@ test.describe("ambient scene", () => {
     expect(loops).toBe(0);
   });
 
-  test("pointing at a hero action pulses once along the grid", async ({ page, isMobile }) => {
-    test.skip(isMobile, "no hover on touch screens; focus is covered below");
+  test("the ripple starts at the centre and lights rings of a static field, outwards in turn", async ({
+    page,
+  }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     await expect(ambient(page)).toHaveAttribute("data-armed", "");
-    await page.waitForTimeout(2300);
-    await page.getByRole("link", { name: "Get started" }).hover();
-    const pulse = (await ambientAnimations(page)).filter(([name]) =>
-      String(name).includes("pulse"),
+    // One owner, four rings, each animated once, each starting later than the one inside it.
+    expect(await page.locator("[data-testid=ambient-field]").count()).toBe(1);
+    const rings = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-testid=ambient-field] .ambient-ring")].map((r) => {
+        const a = r.getAnimations()[0];
+        return a ? [a.effect?.getTiming().iterations, Number(a.effect?.getTiming().delay)] : null;
+      }),
     );
-    expect(pulse.length).toBe(1);
-    expect(pulse[0]?.[1]).toBe(1);
+    expect(rings).toHaveLength(4);
+    for (const r of rings) expect(r?.[0]).toBe(1);
+    const delays = rings.map((r) => r?.[1] ?? -1);
+    expect([...delays].sort((x, y) => x - y)).toEqual(delays);
+    expect(new Set(delays).size).toBe(4);
   });
 
-  test("focusing a hero action pulses too (keyboard)", async ({ page }) => {
+  test("hover, focus, a theme change, a resize or a return to the top never replays it", async ({
+    page,
+    isMobile,
+  }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     await expect(ambient(page)).toHaveAttribute("data-armed", "");
-    await page.waitForTimeout(2300);
+    await page.waitForTimeout(2300); // --motion-ambient is 1800 ms
+    const running = async () =>
+      (await ambientAnimations(page)).filter(([, , state]) => state === "running");
+    if (!isMobile) await page.getByRole("link", { name: "Get started" }).hover();
     await page.getByRole("link", { name: "Explore the workflow" }).focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    const pulse = (await ambientAnimations(page)).filter(([name]) =>
-      String(name).includes("pulse"),
-    );
-    expect(pulse.length).toBe(1);
+    expect(await running()).toEqual([]);
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 800, height: 700 });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(ambient(page)).toHaveAttribute("data-paused", "");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(ambient(page)).not.toHaveAttribute("data-paused");
+    expect(await running()).toEqual([]);
+  });
+
+  test("without JavaScript the field is drawn and nothing is armed", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(ambient(page)).toHaveAttribute("aria-hidden", "true");
+    await expect(ambient(page)).not.toHaveAttribute("data-armed");
+    expect(
+      await page
+        .locator("[data-testid=ambient-field] .ambient-stars")
+        .first()
+        .evaluate((e) => getComputedStyle(e).backgroundImage),
+    ).toContain("radial-gradient");
+    await context.close();
+  });
+
+  test("the page listens for the motion preference once, and observes each moving scene once", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { mq: number; watched: Record<string, Set<unknown>> };
+      w.mq = 0;
+      w.watched = { ambient: new Set(), workflow: new Set(), sections: new Set() };
+      const add = MediaQueryList.prototype.addEventListener;
+      MediaQueryList.prototype.addEventListener = function (
+        this: MediaQueryList,
+        ...a: Parameters<typeof add>
+      ) {
+        if (a[0] === "change" && this.media.includes("reduced-motion")) w.mq++;
+        return add.apply(this, a);
+      };
+      const observe = IntersectionObserver.prototype.observe;
+      IntersectionObserver.prototype.observe = function (this: IntersectionObserver, el: Element) {
+        const id = el.getAttribute("data-testid");
+        if (id === "ambient-field") w.watched.ambient?.add(this);
+        else if (id === "flagship-workflow") w.watched.workflow?.add(this);
+        else if (el.tagName === "SECTION") w.watched.sections?.add(this);
+        return observe.call(this, el);
+      };
+    });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("flagship-workflow").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("flagship-workflow")).toBeVisible();
+    const counts = await page.evaluate(() => {
+      const w = window as unknown as { mq: number; watched: Record<string, Set<unknown>> };
+      return {
+        mq: w.mq,
+        ...Object.fromEntries(Object.entries(w.watched).map(([k, v]) => [k, v.size])),
+      };
+    });
+    // One preference listener for the page; one observer per moving scene; one for every reveal.
+    expect(counts).toEqual({ mq: 1, ambient: 1, workflow: 1, sections: 1 });
   });
 
   test("with reduced motion at startup it is static: not armed, no animation", async ({ page }) => {
@@ -167,7 +237,7 @@ test.describe("ambient scene", () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(ambient(page)).not.toHaveAttribute("data-paused");
     await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await expect(ambient(page)).toHaveAttribute("data-paused", "");

@@ -55,8 +55,8 @@ const playing = ref(false);
 const mounted = ref(false);
 const reduced = useReducedMotion();
 const root = ref<HTMLElement | null>(null);
+const { visible } = useSceneVisibility(root);
 let timer: ReturnType<typeof setTimeout> | null = null;
-let observer: IntersectionObserver | null = null;
 
 const current = computed(() => (stage.value >= 0 ? STAGES[stage.value] : undefined));
 const isActive = (n: Node) => current.value?.active.includes(n) ?? false;
@@ -120,10 +120,6 @@ function reset() {
   pause();
   stage.value = -1;
 }
-function onVisibility() {
-  if (document.visibilityState === "hidden") pause();
-}
-
 watch(reduced, (r) => {
   if (r && playing.value) {
     pause();
@@ -131,21 +127,19 @@ watch(reduced, (r) => {
   }
 });
 
+// Leaving the viewport or hiding the page stops playback; it does not resume by itself.
+watch(
+  visible,
+  (v) => {
+    if (!v) pause();
+  },
+  { flush: "sync" },
+);
+
 onMounted(() => {
   mounted.value = true;
-  document.addEventListener("visibilitychange", onVisibility);
-  if (typeof IntersectionObserver === "function" && root.value) {
-    observer = new IntersectionObserver((entries) => {
-      if (entries.every((e) => !e.isIntersecting)) pause();
-    });
-    observer.observe(root.value);
-  }
 });
-onBeforeUnmount(() => {
-  pause();
-  document.removeEventListener("visibilitychange", onVisibility);
-  observer?.disconnect();
-});
+onBeforeUnmount(pause);
 
 const retrieval = [
   { path: "docs/decisions/0002-published-harness.md", lane: "both" },

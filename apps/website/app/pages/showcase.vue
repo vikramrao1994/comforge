@@ -7,7 +7,7 @@ const href = (s: string) => (s.startsWith("https://") ? s : `${repository}/blob/
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-    <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">Showcase</p>
+    <p class="eyebrow">Showcase</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">Follow the work. Verify the evidence.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">Deterministic simulations with public fixtures. Nothing on this page calls a server or touches a repository.</p>
 
