@@ -1,25 +1,25 @@
 {
   "schema": "comforge-release/v1",
   "package": "@comforge/cli",
-  "version": "0.18.3",
-  "tag": "cli/v0.18.3",
+  "version": "0.18.4",
+  "tag": "cli/v0.18.4",
   "source": {
-    "commit": "c6dfad802f4926a3cf882339fda4a2bf0466bb43",
-    "packageTree": "5666992aed179f834a4e70d4a0cde205f999d553",
-    "exampleTree": "8716dac82c9e5962744b13ab1fbb79835d7f8fee"
+    "commit": "83c284a1fffb5ef46b2fe676072542cb6250cecb",
+    "packageTree": "3440839d775ccd5b8c69eefeca73c2014ef5f082",
+    "exampleTree": "5a0bbcf4dd108a6fb13650412f10a0e12ddbdaea"
   },
   "toolchain": {
     "typescript": "7.0.2"
   },
   "tarball": {
-    "file": "comforge-cli-0.18.3.tgz",
-    "sha256": "a29616be8c1b099b071b35f495ec4a0639d6e088c71444288e79f166da1eaad7",
-    "integrity": "sha512-asXEWIioWRlLBL/xAQz1z4wCJPSnRFDrPmF8owct1CcIZ8nbm1Nc435yqYXnNujIa5hIlFP3jJTrdooKZu6Bhw=="
+    "file": "comforge-cli-0.18.4.tgz",
+    "sha256": "bf29e53cfe0abcb3bc7f9df4e382e5385b4277cab8502cee5481a77f8b900455",
+    "integrity": "sha512-E2OnajNB48kpv/1BO/ywQUYQaYj/CLYY0ZIPpraehgholWn0N0NSt6I/30NFUrZ/I6w54LTVMyzPsvp9qEgrEA=="
   },
   "files": {
     ".github/comforge/npm-release.mjs": "db718cb47c349916c110b56c677dc0d9d7863571e982acc2ffb46a92550a28ae",
     ".github/workflows/npm-publish-cli.yml": "244761a018382ea1a467275c9224a17fb924b6c12ea5695e9729639ce00993e6",
-    "CHANGELOG.md": "97f2850e94ab703832e6ad32eaf4fa32b4c28006e926504b19bf7eda03d4128a",
+    "CHANGELOG.md": "08a393e94d8065a23d415bfc26e4cdf07762b3ccac2b0a986cbe9d59f8e763c4",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "README.md": "26f379cee33be1254507dbfc9aed44de7f7041fdd5082e1e3f22c69a7a2342d5",
     "dist/agentAssets.d.ts": "5b3be772e7065fd79f11ce06247548c8c3683032b37355962d45ef70aceb1c6e",
@@ -30,8 +30,8 @@
     "dist/authorization.js": "d78c9644e7f269c6e645113d03d0d350f6e9afe1930221ee44d560804f10091e",
     "dist/cli.d.ts": "2d1a5fc3e226d11b25be665385aa49a2f4e8edee0503483e32552920cbc905ed",
     "dist/cli.js": "5a3174022f51959aa047dc373095e1415c84b82d06afc2aa4b6481061d46f7cd",
-    "dist/commands/agent.d.ts": "03503055d59b3d5580a16f2191d4403ce495dfce1e676d8ab9010adb6efe08fa",
-    "dist/commands/agent.js": "d797519c9c639abaf97f84c5cf39cd1740ed110423f738dcfb19f88f51dda70a",
+    "dist/commands/agent.d.ts": "97d3e188596c3b6288a50c891218d3a43ae2128c51b924573eb0ce42411c7034",
+    "dist/commands/agent.js": "a0f793ec3929b0b276e71b4bc769fa1a6bb36df67a989a5173167acbfa28daf0",
     "dist/commands/artifacts.d.ts": "372d1073a72ff0f09c6b51f88fc130080f0d17956a729d3294826b4d1f17cb52",
     "dist/commands/artifacts.js": "31d6b01686e1190759b27aa90554071b3fe7494c45f60a55db523df07e9a3b5c",
     "dist/commands/consumer.d.ts": "bfb322f8433846144d06897ef2861dc99d1fa6698e794efa39838fa555ed516f",
@@ -110,14 +110,14 @@
     "dist/state.js": "71857c6213265b39c2aef62f7d815acf2bc63e37d0f1609687f70f8fbb224575",
     "examples/cli-consumer/README.md": "1d76ff8e720479dcb1bb1bcb31a03f4ee669e1b7a7f12f43ab80d9fc75b4df76",
     "examples/cli-consumer/demo.mjs": "5d1eef853f51a5db1835acd2495661c251587d19fd033f18f662dffed64b8a27",
-    "examples/cli-consumer/package.json": "a191f813345b153f5cdd90a0b426a92442e0c6dd3e468d153380c004bbbb398d",
+    "examples/cli-consumer/package.json": "f1775228c513e732b5aa03c126a711c130ce5652093ea0f1973555c3d1da077f",
     "llms.txt": "2690a9f86e237fe3bc3085b0c6a1ebbdc33f40d5ea391d8d3f6160aeb5ab3764",
-    "package.json": "544cdae2da96a637864020310113f7bb1f324c715a29b9552f674690529d1923",
+    "package.json": "c47370ce67511d813fe4a6bb154e5807ef4aa2116df2598d7eef8022f22e4ac7",
     "src/agentAssets.ts": "9ae3a5284d02f993b03b4bd2a763bc0e035b6bb103c54064ce77255b7c7c4f66",
     "src/authority.ts": "5f69dd27aba796a6268cf780f13374dc464f617b9435bf0301ff9344a6c41940",
     "src/authorization.ts": "630634afab5878c20e801d244e1264f6f44bc444eccab716049d87de8236b3ab",
     "src/cli.ts": "f14f7118114d3024142ccd1c0911e6e11f29640ade9315660435d33f19053df2",
-    "src/commands/agent.ts": "ca12b1456a3e4fd2fa7dad93ca9c1075365cbb032022bb3264c3ea05ea10119c",
+    "src/commands/agent.ts": "287fde742c221ad343158e222b90209269d5e869d49b777703aaf634b56abb75",
     "src/commands/artifacts.ts": "8d351414a298d246648d41b9dea8855c64020344a17cc0b5a47ba43acaeaa374",
     "src/commands/consumer.ts": "b966189edf7cea362a5c8aa40b345882090d1add96c37c1620d5e1d278d6f470",
     "src/commands/delivery.ts": "69de085b3319ae2e8f7ebdbc6277416e49b7cad14f8c69e8ca94f86b26f55e11",
