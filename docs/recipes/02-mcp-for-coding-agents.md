@@ -4,7 +4,7 @@
 
 > **Guide:** [run the MCP server](../getting-started/quickstart-mcp.md) and [set up your agent](../integrations/README.md). This page is the script CI runs for that task: run it to reproduce the result; the guide has the steps and the code to copy.
 
-Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.12.4, published) for one
+Run the published `comforge-mcp` stdio server (`@comforge/mcp` 0.13.0, published) for one
 repository and one profile, register it with an agent client, and check what the agent can see
 and call. The server calls the CLI's lifecycle services in process; it adds no authority.
 
@@ -94,10 +94,10 @@ comments, reviews and artifact; because `@comforge/artifacts` is installed,
 ```sh recipe
 node "$WORK/probe.mjs" read-only executor publisher
 ```
-<!-- recipe-expect: {"json": {"tools.length": 24}} -->
+<!-- recipe-expect: {"json": {"tools.length": 25}} -->
 
 With `executor` and `publisher` the agent also sees `comforge_start`, `comforge_revise`,
-`comforge_verify`, `comforge_deliver`, `comforge_recover`, `comforge_cleanup`,
+`comforge_verify`, `comforge_tdd` (mcp 0.13.0+), `comforge_deliver`, `comforge_recover`, `comforge_cleanup`,
 `comforge_publish_specification`, `comforge_publish_comment` and `comforge_artifacts_attach`,
 which plans an upload and stores nothing unless called with `execute`. The reviewer's
 `comforge_publish_review` needs `reviewer`.

@@ -187,7 +187,7 @@ npx comforge agent install --client codex --hooks --mode enforce --fail-closed -
 Codex reads the same deny answer as Claude Code, and it showed the agent the reason before the
 call ran.
 
-**Test-first initiatives (cli 0.19.0 candidate).** When an initiative runs the
+**Test-first initiatives (cli 0.19.0+).** When an initiative runs the
 [TDD policy](../concepts/test-driven-development.md), this same hook enforces its phases. Before
 the cycle's failing tests are verified, it denies production edits. After that, it denies edits
 to the verified tests. Nothing else needs installing. In real Codex 0.144.6 sessions it denied `apply_patch` and a shell

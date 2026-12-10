@@ -1,6 +1,6 @@
 # CLI reference — `comforge`
 
-Status: published (`@comforge/cli` 0.18.4). The generated
+Status: published (`@comforge/cli` 0.19.0). The generated
 [command inventory](inventory/cli-commands.md) is the authoritative list of commands and of the
 flags the parser accepts; this page explains them. `comforge capabilities --json` prints the
 same at runtime, and `comforge <command> --help` prints one command's usage.
@@ -188,7 +188,7 @@ and videos through the GitHub CLI, issue artifacts for Markdown and HTML), a dra
 any other file, each with a verified `comforge-artifact/v1` manifest in one idempotent comment.
 Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` in the trusted
 `security.capabilities` and operator-mode authorization; reads need only read access. See
-[artifact exchange](../concepts/artifact-exchange.md). Status: published in `@comforge/cli` 0.18.4 with `@comforge/artifacts` 0.2.1.
+[artifact exchange](../concepts/artifact-exchange.md). Status: published in `@comforge/cli` 0.19.0 with `@comforge/artifacts` 0.2.1.
 
 | Command and flags | Does | Writes |
 |---|---|---|

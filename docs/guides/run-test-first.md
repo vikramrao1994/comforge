@@ -15,8 +15,8 @@ npx comforge verify ACME-7
 
 ## Before you begin
 
-- `@comforge/cli` 0.19.0 or later (an unreleased candidate), which adds `comforge tdd` and
-  `workflow.tdd`, on Node.js 22.18+ or Bun 1.4+. Once it is released, install it exactly:
+- `@comforge/cli` 0.19.0 or later (published), which adds `comforge tdd` and `workflow.tdd`,
+  on Node.js 22.18+ or Bun 1.4+. Install it exactly:
   `npm install --save-dev --save-exact @comforge/cli@0.19.0`. The hook and the commands come
   from the project's own `node_modules`.
 - A repository already configured for Comforge, with its base branch pushed, and a published

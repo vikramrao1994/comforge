@@ -388,7 +388,16 @@ export interface Ports {
   probe(): Promise<ProbeResult>;
   now(): string;
   log(line: string): void;
+  /** Waits between readbacks of a just-activated version (Cloudflare's read-after-write lag). */
+  sleep(ms: number): Promise<void>;
 }
+
+/**
+ * Right after `wrangler deploy`, Cloudflare can report the upload as active before its version
+ * metadata (the tag and message annotations) reads back. Bounded: about 20 seconds in all.
+ */
+export const READBACK_ATTEMPTS = 8;
+export const READBACK_DELAY_MS = 2500;
 
 export interface Active {
   versionId: string | null;
@@ -517,20 +526,33 @@ export async function activate(
     );
   }
 
-  // Readback: the active version must be the upload, with this commit and this bundle.
-  const after = readActive(ports);
+  // Readback: the active version must be the upload, with this commit and this bundle. The
+  // metadata of a just-activated version can lag behind its activation, so while the active
+  // version is the upload (or the previous one is still reported) it is read again, bounded.
+  const message = versionMessageFor(input.build.worker.sha256);
+  const matches = (a: Active) =>
+    a.tag === input.commit &&
+    a.message === message &&
+    (uploaded === null || a.versionId === uploaded);
+  const settling = (a: Active) =>
+    a.versionId === null ||
+    a.versionId === before.versionId ||
+    (uploaded !== null && a.versionId === uploaded);
+  let after = readActive(ports);
+  for (let i = 1; i < READBACK_ATTEMPTS && !matches(after) && settling(after); i++) {
+    await ports.sleep(READBACK_DELAY_MS);
+    after = readActive(ports);
+  }
   const activeNow = { versionId: after.versionId, revision: after.tag };
-  const ours =
-    after.tag === input.commit &&
-    after.message === versionMessageFor(input.build.worker.sha256) &&
-    (uploaded === null || after.versionId === uploaded);
-  if (!ours)
+  if (!matches(after))
     return record(
       "failed",
       `readback mismatch: ${
-        after.versionId !== null && after.versionId === before.versionId
-          ? "the upload did not become active; the previous version still is"
-          : "another version is active (a concurrent activation?); nothing is rolled back over it"
+        uploaded !== null && after.versionId === uploaded
+          ? "the upload is active, but its tag and message did not read back; it was not probed"
+          : after.versionId !== null && after.versionId === before.versionId
+            ? "the upload did not become active; the previous version still is"
+            : "another version is active (a concurrent activation?); nothing is rolled back over it"
       }`,
       { ...known, uploadedVersionId: uploaded, active: activeNow },
     );
@@ -680,6 +702,7 @@ function realPorts(): Ports {
     probe: probeProduction,
     now: () => new Date().toISOString(),
     log: (line) => console.log(line),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
 }
 

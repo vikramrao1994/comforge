@@ -7,7 +7,7 @@ acts, from your own TypeScript, with `@comforge/core`. The concepts:
 
 | | |
 |---|---|
-| Packages | `@comforge/core` 0.3.0 (published) |
+| Packages | `@comforge/core` 0.4.0 (published) |
 | Runtime | Node.js ≥ 22.18 (type stripping) or Bun ≥ 1.4 |
 | Side effects | none: pure functions, no file, no network; keys exist in memory for one run |
 

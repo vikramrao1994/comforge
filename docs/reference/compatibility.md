@@ -22,14 +22,14 @@ its built tarball and run its example under both Node.js and Bun.
 
 | Package | Published | Depends on |
 |---|---|---|
-| `@comforge/core` | 0.3.0 | — (`zod` only) |
-| `@comforge/github` | 0.7.0 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0` |
+| `@comforge/core` | 0.4.0 | — (`zod` only) |
+| `@comforge/github` | 0.7.1 | `@comforge/core` `^0.1.2 \|\| ^0.2.0 \|\| ^0.3.0 \|\| ^0.4.0` |
 | `@comforge/ledger` | 0.1.0 | — |
 | `@comforge/knowledge` | 0.1.2 | — (`zod` only) |
 | `@comforge/validation` | 0.6.0 | — (`zod` and `yaml` only); optional peers `ts-morph` ^28, `web-tree-sitter` ^0.27.2, `tree-sitter-rust` ^0.24, `tree-sitter-go` ^0.25 |
 | `@comforge/artifacts` | 0.2.1 | — (`zod` only) |
-| `@comforge/cli` | 0.18.4 | `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.1 (exact); optional peers `@comforge/artifacts` 0.2.1, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.6.0 |
-| `@comforge/mcp` | 0.12.4 | `@comforge/cli` 0.18.4, `@comforge/core` 0.3.0, `@comforge/github` 0.7.0, `@comforge/ledger` 0.1.1 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peers `@comforge/artifacts` 0.2.1, `@comforge/knowledge` 0.1.2 |
+| `@comforge/cli` | 0.19.0 | `@comforge/core` 0.4.0, `@comforge/github` 0.7.1, `@comforge/ledger` 0.1.1 (exact); optional peers `@comforge/artifacts` 0.2.1, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.6.0 |
+| `@comforge/mcp` | 0.13.0 | `@comforge/cli` 0.19.0, `@comforge/core` 0.4.0, `@comforge/github` 0.7.1, `@comforge/ledger` 0.1.1 (exact), `@modelcontextprotocol/sdk` 1.32.2; optional peers `@comforge/artifacts` 0.2.1, `@comforge/knowledge` 0.1.2 |
 
 Every package versions independently. Install `@comforge/cli` and `@comforge/mcp` exactly
 (`--save-exact`); they pin their library versions exactly. The harness this repository governs

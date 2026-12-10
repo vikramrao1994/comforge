@@ -340,6 +340,8 @@ describe("activation against a fake Cloudflare and GitHub", () => {
       probe?: ProbeResult[];
       rollbackFails?: boolean;
       wranglerDown?: boolean;
+      /** A new version's metadata reads back only after this many `versions view` calls. */
+      viewLag?: number;
     } = {},
   ) {
     const versions = new Map<string, { tag: string | null; message: string | null }>();
@@ -351,6 +353,7 @@ describe("activation against a fake Cloudflare and GitHub", () => {
     const calls: string[][] = [];
     const probes = [...(opts.probe ?? [OK_PROBE])];
     let n = 0;
+    let viewCalls = 0;
     const ports: Ports = {
       wrangler(args) {
         calls.push(args);
@@ -367,6 +370,8 @@ describe("activation against a fake Cloudflare and GitHub", () => {
           };
         }
         if (cmd === "versions" && sub === "view") {
+          if (args[2] !== "v-prev" && opts.viewLag !== undefined && viewCalls++ < opts.viewLag)
+            return { ok: false, out: "", err: "version not found" };
           const v = versions.get(args[2] as string);
           return v
             ? {
@@ -415,6 +420,7 @@ describe("activation against a fake Cloudflare and GitHub", () => {
       probe: async () => probes.shift() ?? OK_PROBE,
       now: () => "2026-12-08T00:00:00.000Z",
       log: () => {},
+      sleep: async () => {},
     };
     return {
       ports,
@@ -577,6 +583,23 @@ describe("activation against a fake Cloudflare and GitHub", () => {
     const concurrent = await run(f);
     expect(concurrent).toMatchObject({ status: "failed", active: { revision: C } });
     expect(concurrent.reason).toContain("another version is active");
+    expect(f.calls.some((c) => c[0] === "rollback")).toBe(false);
+  });
+
+  test("an upload whose metadata reads back late is retried, then activated and probed", async () => {
+    const f = fake({ active: A, viewLag: 2 });
+    const r = await run(f);
+    expect(r.status).toBe("activated");
+    expect(r.probe).toEqual(OK_PROBE);
+  });
+
+  test("an active upload whose metadata never reads back fails as exactly that, unprobed", async () => {
+    const f = fake({ active: A, viewLag: 1000 });
+    const r = await run(f);
+    expect(r).toMatchObject({ status: "failed", probe: null });
+    expect(r.reason).toContain("the upload is active, but its tag and message did not read back");
+    expect(r.reason).not.toContain("another version");
+    expect(r.active.versionId).toBe(r.uploadedVersionId);
     expect(f.calls.some((c) => c[0] === "rollback")).toBe(false);
   });
 
