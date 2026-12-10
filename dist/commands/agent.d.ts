@@ -7,7 +7,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export declare const PACKAGE_VERSION = "0.18.3";
+export declare const PACKAGE_VERSION = "0.18.4";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";
@@ -114,7 +114,7 @@ export declare const COMMANDS: readonly [{
 }, {
     readonly name: "architecture";
     readonly usage: "architecture <check|validate|plan|graph> [--policy PATH] [--graph FILE]";
-    readonly summary: "Architecture policy over a language-independent dependency graph (optional @comforge/validation; TypeScript and Rust analyzers): domain boundaries, cycles, ownership. Incomplete facts exit 4, never a pass.";
+    readonly summary: "Architecture policy over a language-independent dependency graph (optional @comforge/validation; TypeScript, Rust and Go analyzers): domain boundaries, cycles, ownership, Go package members (symbol-usage) and Rust paths written outside `use`, from static facts only. Incomplete facts, including a required analyzer the policy does not configure, exit 4, never a pass.";
     readonly writes: "none";
     readonly dryRunByDefault: false;
 }, {
