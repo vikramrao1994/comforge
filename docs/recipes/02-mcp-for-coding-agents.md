@@ -94,10 +94,10 @@ comments, reviews and artifact; because `@comforge/artifacts` is installed,
 ```sh recipe
 node "$WORK/probe.mjs" read-only executor publisher
 ```
-<!-- recipe-expect: {"json": {"tools.length": 24}} -->
+<!-- recipe-expect: {"json": {"tools.length": 25}} -->
 
 With `executor` and `publisher` the agent also sees `comforge_start`, `comforge_revise`,
-`comforge_verify`, `comforge_deliver`, `comforge_recover`, `comforge_cleanup`,
+`comforge_verify`, `comforge_tdd` (mcp 0.13.0+), `comforge_deliver`, `comforge_recover`, `comforge_cleanup`,
 `comforge_publish_specification`, `comforge_publish_comment` and `comforge_artifacts_attach`,
 which plans an upload and stores nothing unless called with `execute`. The reviewer's
 `comforge_publish_review` needs `reviewer`.
