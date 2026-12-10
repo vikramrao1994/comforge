@@ -156,6 +156,10 @@ Some writes are only detected later, not denied before the call:
 Their writes show up as changed digests at the next transition, or at `verify`. Running tests
 and scripts stays possible in every phase.
 
+Codex's `workspace-write` sandbox keeps `.git` read-only, Comforge's state included. An agent
+inside it is still checked by the hook, but it cannot run `comforge tdd` or `verify`. Run those
+outside the sandbox, or with a sandbox that can write the primary checkout's Git directory.
+
 ## Threat model and limits
 
 The policy guards against a cooperating agent taking shortcuts, not against a malicious agent
