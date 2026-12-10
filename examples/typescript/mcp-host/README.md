@@ -8,7 +8,7 @@ the tools and profiles: [MCP reference](../../../docs/reference/mcp.md).
 
 | | |
 |---|---|
-| Packages | `@comforge/mcp` 0.12.4, `@comforge/cli` 0.18.4 (`defaultRuntime`), `@comforge/knowledge` 0.1.2 (optional: the knowledge tools), all published |
+| Packages | `@comforge/mcp` 0.13.0, `@comforge/cli` 0.19.0 (`defaultRuntime`), `@comforge/knowledge` 0.1.2 (optional: the knowledge tools), all published |
 | Runtime | Node.js ≥ 22.18 (type stripping) or Bun ≥ 1.4; Git on `PATH` |
 | Side effects | a temporary Git repository with a local bare origin, removed at the end; no port is opened, no network, no credential |
 
