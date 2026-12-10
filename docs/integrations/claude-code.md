@@ -200,6 +200,12 @@ to the verified tests. Nothing else needs installing. In a real Claude Code 2.1.
 session it denied a Write and a shell redirect before RED, and an Edit after it
 ([evidence](../reports/tdd-001.md#real-hosts)).
 
+To deny only the out-of-phase TDD writes while the general rules stay in `observe`, install the
+hook with `--mode observe --tdd-mode enforce` (next release; not in the published cli 0.19.0).
+The TDD rules then deny for an initiative pinned to `enforce`, and only record for one pinned to
+`observe`; `agent hooks status` shows both effective modes
+([precedence](../concepts/test-driven-development.md#where-it-is-enforced)).
+
 ## 7. Give the agent write tools, only when it needs them
 
 The read-only server cannot start, verify or deliver. When a session should, add
