@@ -12,7 +12,7 @@ authenticates every request. This recipe runs a real HTTP listener and covers:
 - one repository served from a checkout;
 - one served **without a checkout**, from GitHub only.
 
-`@comforge/cli` 0.18.3 and `@comforge/mcp` 0.12.3 (published).
+`@comforge/cli` 0.18.4 and `@comforge/mcp` 0.12.4 (published).
 
 **What the handler does and what your host does.**
 
@@ -35,7 +35,7 @@ TypeScript SDK, standing in for a remote agent client.
 
 The handler in your own server, with your authentication deciding the principal: the complete
 project is [`examples/typescript/mcp-host`](../../examples/typescript/mcp-host/) (`@comforge/mcp`
-0.12.3, `@comforge/cli` 0.18.3, `@comforge/knowledge` 0.1.2; Node.js ≥ 22.18 or Bun ≥ 1.4; CI
+0.12.4, `@comforge/cli` 0.18.4, `@comforge/knowledge` 0.1.2; Node.js ≥ 22.18 or Bun ≥ 1.4; CI
 installs it from npm and runs it on both). It answers in-process, without opening a port.
 
 <!-- snippet: examples/typescript/mcp-host/src/host.ts#host -->

@@ -113,7 +113,7 @@ coverage typescript: complete, 3/3 parsed, 0 unresolved, 0 unsupported
 
 ## 4. Or check from TypeScript
 
-The same rule from your own code: [`examples/typescript/architecture-validation`](../../examples/typescript/architecture-validation/) (`@comforge/validation` 0.5.0 with its optional peer `ts-morph` 28.0.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The policy is the same data:
+The same rule from your own code: [`examples/typescript/architecture-validation`](../../examples/typescript/architecture-validation/) (`@comforge/validation` 0.6.0 with its optional peer `ts-morph` 28.0.0; Node.js ≥ 22.18 or Bun ≥ 1.4; CI installs it from npm and runs it on both). The policy is the same data:
 
 <!-- snippet: examples/typescript/architecture-validation/src/policy.ts#policy -->
 ```ts [src/policy.ts]

@@ -6,7 +6,7 @@
 
 Commit a security policy, let an "agent" widen its own permissions and drop a CI check, watch
 the change fail against the policy on `main`, then pass once it is fixed. Tested with `@comforge/cli`
-0.18.2 and `@comforge/validation` 0.5.0 (published).
+0.18.4 and `@comforge/validation` 0.6.0 (published).
 
 The same check from TypeScript (`runSecurity`, no CLI) is the
 [secure-agent-workflow example](../../examples/typescript/secure-agent-workflow/), shown in the
