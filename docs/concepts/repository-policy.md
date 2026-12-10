@@ -10,6 +10,8 @@ and never change a file. The engines are in the optional
 
 ```mermaid
 flowchart LR
+  accTitle: From policy and analyzers to a validation report
+  accDescr: Language analyzers for TypeScript, Rust, Go or any tool's graph file produce one dependency graph. The hygiene and architecture engines read that graph, the JSON policy and the working tree, and write a validation report with findings, coverage and an outcome.
   policy["Policy (JSON)<br/>domains, rules, owners,<br/>reasoned exceptions"] --> engine
   subgraph analyzers["Analyzers (optional peers)"]
     ts["TypeScript<br/>ts-morph"]
@@ -17,8 +19,8 @@ flowchart LR
     go["Go (unreleased)<br/>tree-sitter + go.mod/go.work"]
     other["any tool<br/>--graph FILE"]
   end
-  ts & rs & go & other --> graph["comforge-dependency-graph/v1"]
-  graph --> engine["Engines<br/>hygiene · architecture"]
+  ts & rs & go & other --> depgraph["comforge-dependency-graph/v1"]
+  depgraph --> engine["Engines<br/>hygiene · architecture"]
   repo["Working tree and Git"] --> engine
   engine --> report["comforge-validation-report/v1<br/>findings · coverage · outcome"]
 ```

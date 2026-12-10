@@ -385,6 +385,7 @@ describe("the website's sources", () => {
       "packages/cli/package.json",
       "packages/cli/CHANGELOG.md",
       "tooling/benchmarks/guided.ts",
+      "tooling/brand/brand.ts",
       "wrangler.jsonc",
       ".node-version",
       ".github/workflows/ci.yml",
@@ -398,6 +399,9 @@ describe("the website's sources", () => {
     // The repository directories sync.ts reads, by its own path literals.
     for (const literal of ['walk("docs"', '"evidence/benchmarks/', '"releases"', '"packages"', "tooling/benchmarks/guided"])
       expect([literal, sync.includes(literal)]).toEqual([literal, true]);
+    // The palette reaches the site through the diagram configuration, not sync.ts itself.
+    const diagrams = readFileSync(path.join(REPO, "apps/website/lib/diagrams.ts"), "utf8");
+    expect(diagrams.includes('from "../../../tooling/brand/brand"')).toBe(true);
     // The site's own @comforge dependency is a published version from its own lockfile, never
     // the workspace: a package source change cannot change the site.
     const site = JSON.parse(readFileSync(path.join(REPO, "apps/website/package.json"), "utf8")) as Record<string, Record<string, string>>;
@@ -408,7 +412,7 @@ describe("the website's sources", () => {
       WEBSITE_SOURCES.filter((s) => !s.startsWith("apps/website"))
         .map((s) => s.split("/")[0])
         .sort(),
-    ).toEqual([".github", ".node-version", "docs", "evidence", "packages", "packages", "releases", "releases", "tooling", "wrangler.jsonc"].sort());
+    ).toEqual([".github", ".node-version", "docs", "evidence", "packages", "packages", "releases", "releases", "tooling", "tooling", "wrangler.jsonc"].sort());
   });
 });
 

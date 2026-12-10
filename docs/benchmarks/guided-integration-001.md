@@ -85,9 +85,11 @@ traces stay private. This page publishes only per-run numbers and the method.
 
 ```mermaid
 xychart-beta
+  accTitle: Input-equivalent tokens per task, by configuration
+  accDescr: Thousands of input-equivalent tokens for vanilla (A), passive (B) and guided (C). G1: A 3329, B 3979, C 2871. G2: A 516, B 376, C 433. G3: A 1417, B 583, C 1224. G4: A 1440, B 1234, C 908. G5: A 2218, B 1431, C 1065. G6: A 2644, B 2957, C 961.
   title "Input-equivalent tokens per task (thousands): A vanilla, B passive, C guided"
   x-axis ["G1 A", "G1 B", "G1 C", "G2 A", "G2 B", "G2 C", "G3 A", "G3 B", "G3 C", "G4 A", "G4 B", "G4 C", "G5 A", "G5 B", "G5 C", "G6 A", "G6 B", "G6 C"]
-  y-axis "thousand tokens"
+  y-axis "thousand tokens" 0 --> 4000
   bar [3329, 3979, 2871, 516, 376, 433, 1417, 583, 1224, 1440, 1234, 908, 2218, 1431, 1065, 2644, 2957, 961]
 ```
 <!-- guided:end -->

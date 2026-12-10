@@ -214,23 +214,26 @@ export function renderGuided(e: Evidence = loadGuided()): string {
     ]);
   }
   lines.push("");
+  // Thousands of input-equivalent tokens per task and arm: the bars, and the same values in words
+  // for the chart's accessible description.
+  const bars = Object.keys(e.tasks).map((t) => ({
+    task: t,
+    values: ARMS.map((a) =>
+      Math.round(inputEquivalent(e.runs.find((r) => r.task === t && r.arm === a) as Run) / 1000),
+    ),
+  }));
   lines.push(
     "```mermaid",
     "xychart-beta",
+    "  accTitle: Input-equivalent tokens per task, by configuration",
+    `  accDescr: Thousands of input-equivalent tokens for vanilla (A), passive (B) and guided (C). ${bars
+      .map((b) => `${b.task}: ${ARMS.map((a, i) => `${a} ${b.values[i]}`).join(", ")}.`)
+      .join(" ")}`,
     '  title "Input-equivalent tokens per task (thousands): A vanilla, B passive, C guided"',
-    `  x-axis [${Object.keys(e.tasks)
-      .flatMap((t) => ARMS.map((a) => `"${t} ${a}"`))
-      .join(", ")}]`,
-    '  y-axis "thousand tokens"',
-    `  bar [${Object.keys(e.tasks)
-      .flatMap((t) =>
-        ARMS.map((a) =>
-          Math.round(
-            inputEquivalent(e.runs.find((r) => r.task === t && r.arm === a) as Run) / 1000,
-          ),
-        ),
-      )
-      .join(", ")}]`,
+    `  x-axis [${bars.flatMap((b) => ARMS.map((a) => `"${b.task} ${a}"`)).join(", ")}]`,
+    // Bars start at zero, or their heights overstate the differences (Mermaid auto-ranges).
+    `  y-axis "thousand tokens" 0 --> ${Math.ceil(Math.max(...bars.flatMap((b) => b.values)) / 500) * 500}`,
+    `  bar [${bars.flatMap((b) => b.values).join(", ")}]`,
     "```",
   );
   return lines.join("\n");

@@ -145,6 +145,26 @@ describe("helpers", () => {
     expect(out).toContain("[a](/docs/api/cli)");
     expect(out).toContain("[b](../reference/cli.md)");
   });
+  it("rewrites links between a fence written in inline code and a real fence, never inside code", () => {
+    const md = [
+      "A ` ```mermaid ` fence renders; see [the guide](../reference/cli.md).",
+      "",
+      "Literal `[x](../reference/cli.md)` stays as written; [`code` text](../reference/cli.md) is a link.",
+      "",
+      "```sh",
+      "echo [c](../reference/cli.md)",
+      "```",
+    ].join("\n");
+    const out = rewriteLinks(md, {
+      source: "docs/getting-started/x.md",
+      known: new Set(["docs/reference/cli.md"]),
+      github: "https://g",
+    });
+    expect(out).toContain("see [the guide](/docs/api/cli).");
+    expect(out).toContain("`[x](../reference/cli.md)`");
+    expect(out).toContain("[`code` text](/docs/api/cli)");
+    expect(out).toContain("echo [c](../reference/cli.md)");
+  });
   it("fails loudly when a quickstart heading disappears", () => {
     expect(() => snippetUnder("# x\n", "## missing")).toThrow();
   });

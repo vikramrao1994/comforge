@@ -251,6 +251,7 @@ releases/baseline/**
 packages/*/package.json
 packages/*/CHANGELOG.md
 tooling/benchmarks/guided.ts
+tooling/brand/brand.ts
 .github/workflows/ci.yml
 wrangler.jsonc
 .node-version
