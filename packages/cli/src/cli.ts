@@ -128,6 +128,7 @@ const VALUE_FLAGS = new Set([
   "--output",
   "--audience",
   "--mode",
+  "--tdd-mode",
   "--scope",
   "--event",
   "--github-servers",
@@ -167,6 +168,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--force",
     "--hooks",
     "--mode",
+    "--tdd-mode",
     "--fail-closed",
     "--scope",
     "--event",
@@ -179,6 +181,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--criterion",
     "--expect",
     "--allow-missing",
+    "--no-allow-missing",
+    "--abandon",
     "--accept-dirty",
     "--no-op",
     "--reason",
@@ -348,6 +352,14 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           fail("usage", `--mode takes ${MODES.join(", ")}`);
         return v as Mode;
       };
+      // The TDD rules' own mode; omitted, they follow --mode and the hook entry is unchanged.
+      const tddMode = (): { tddMode?: Mode } => {
+        const v = str(p, "--tdd-mode");
+        if (v === undefined) return {};
+        if (!(MODES as readonly string[]).includes(v))
+          fail("usage", `--tdd-mode takes ${MODES.join(", ")}`);
+        return { tddMode: v as Mode };
+      };
       if (p.positional[0] === "hooks") {
         const action = p.positional[1];
         if (p.positional.length !== 2 || !HOOK_ACTIONS.includes(action as HookAction))
@@ -387,8 +399,10 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           return fail("usage", file ? `${file} is not readable` : "no event on stdin");
         }
         const m = mode();
+        const t = tddMode();
         const hookOptions = {
           mode: m,
+          ...t,
           failClosed: p.flags.has("--fail-closed"),
           servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
         };
@@ -398,6 +412,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
             schema: "comforge-agent-hooks-evaluate/v1",
             policy: POLICY_VERSION,
             mode: m,
+            ...t,
             hookExit: r.exit,
             effect: r.outcome?.effect ?? (r.exit === 0 ? "not-applicable" : "not-checked"),
             decision: r.outcome?.decision ?? null,
@@ -409,7 +424,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (p.positional[0] !== "install" || p.positional.length !== 1)
         fail(
           "usage",
-          "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]",
+          "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]",
         );
       const client = str(p, "--client");
       if (!(AGENT_CLIENTS as readonly string[]).includes(client ?? ""))
@@ -421,7 +436,14 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       )
         fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
       const hooks = p.flags.has("--hooks");
-      for (const f of ["--mode", "--fail-closed", "--scope", "--github-servers", "--other-servers"])
+      for (const f of [
+        "--mode",
+        "--tdd-mode",
+        "--fail-closed",
+        "--scope",
+        "--github-servers",
+        "--other-servers",
+      ])
         if (!hooks && p.flags.has(f)) fail("usage", `${f} belongs to --hooks`);
       const dir = root();
       // Every refusal happens before anything is written: the hook plan first, then the skills.
@@ -431,6 +453,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
             servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
             scope: scope(),
             mode: mode("observe"),
+            ...tddMode(),
             failClosed: p.flags.has("--fail-closed"),
             force: p.flags.has("--force"),
           })
@@ -629,17 +652,26 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         !(TDD_ACTIONS as readonly string[]).includes(action)
       )
         fail("usage", `usage: comforge tdd <${TDD_ACTIONS.join("|")}> <initiative>`);
+      // An option is passed only when given, so an action can refuse one it does not read, and
+      // a reset can tell omitted (keep) apart from an explicit value (--expect "", --no-allow-missing).
+      if (p.flags.has("--allow-missing") && p.flags.has("--no-allow-missing"))
+        fail("usage", "--allow-missing and --no-allow-missing contradict each other");
+      const has = (flag: string) => p.flags.has(flag);
       return unwrap(
         services.tdd({
           action: action as TddAction,
           id: id as string,
-          criterion: str(p, "--criterion"),
-          expect: str(p, "--expect")?.split(",").filter(Boolean),
-          allowMissing: p.flags.has("--allow-missing"),
-          acceptDirty: p.flags.has("--accept-dirty"),
-          noOp: p.flags.has("--no-op"),
-          reason: str(p, "--reason"),
-          grantFile: str(p, "--grant"),
+          ...(p.flags.has("--criterion") ? { criterion: str(p, "--criterion") } : {}),
+          ...(p.flags.has("--expect")
+            ? { expect: (str(p, "--expect") ?? "").split(",").filter(Boolean) }
+            : {}),
+          ...(has("--allow-missing") ? { allowMissing: true } : {}),
+          ...(has("--no-allow-missing") ? { allowMissing: false } : {}),
+          ...(has("--accept-dirty") ? { acceptDirty: true } : {}),
+          ...(has("--no-op") ? { noOp: true } : {}),
+          ...(has("--abandon") ? { abandon: true } : {}),
+          ...(p.flags.has("--reason") ? { reason: str(p, "--reason") } : {}),
+          ...(p.flags.has("--grant") ? { grantFile: str(p, "--grant") } : {}),
         }),
       );
     }

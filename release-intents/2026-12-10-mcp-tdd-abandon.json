@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_tdd: `abandon` (reset of a cycle with no accepted evidence), `expect` and `allowMissing` on reset correct an unverified cycle, and an explicit `allowMissing: false` is passed through instead of dropped. Needs the @comforge/cli release that adds them.",
+  "breaking": null,
+  "covers": []
+}
