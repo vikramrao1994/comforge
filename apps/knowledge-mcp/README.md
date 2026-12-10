@@ -147,7 +147,7 @@ Every validated main commit deploys, a commit that changes no document included,
 | `activated` | the version for this commit is active, read back and probed |
 | `skipped` | nothing to do: already active, a newer commit already active, or superseded by a newer main head whose gate passed (its own job follows) |
 | `refused` | a check failed before anything changed: CI, not on `main`, an untagged or unreadable active version, a missing credential, an artifact mismatch |
-| `failed` | the upload, activation, readback or probe failed; `active` says what is active now |
+| `failed` | the upload, activation, readback or probe failed; `active` says what is active now. A just-activated upload whose tag and message read back late is read again for about 20 seconds first; if they never do, the reason says the upload is active but unprobed |
 | `rolled-back` | the new version failed its probe and the version it replaced is active again; still a failure |
 
 Expected lag: the merge's CI run, then the activation job, then Cloudflare's propagation. The
