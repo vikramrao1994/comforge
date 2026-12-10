@@ -16,6 +16,7 @@ const ROUTES = [
   "/compare",
   "/compare/github-mcp-server",
   "/changelog",
+  "/start",
 ];
 
 for (const scheme of ["light", "dark"] as const) {

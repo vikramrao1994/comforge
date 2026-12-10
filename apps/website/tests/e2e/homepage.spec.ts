@@ -76,7 +76,7 @@ test.describe("layout", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       /Give agents context\.\s*Give their work boundaries\./,
     );
-    for (const name of ["Get started", "Explore the workflow"])
+    for (const name of ["Generate setup prompt", "Read the quickstart", "Explore the workflow"])
       await expect(page.getByRole("link", { name })).toBeInViewport();
     await expect(page.getByRole("group", { name: "Install command" })).toBeInViewport();
     // The evidence band starts within the first two screens.
@@ -142,7 +142,7 @@ test.describe("ambient scene", () => {
     await page.waitForTimeout(2300); // --motion-ambient is 1800 ms
     const running = async () =>
       (await ambientAnimations(page)).filter(([, , state]) => state === "running");
-    if (!isMobile) await page.getByRole("link", { name: "Get started" }).hover();
+    if (!isMobile) await page.getByRole("link", { name: "Generate setup prompt" }).hover();
     await page.getByRole("link", { name: "Explore the workflow" }).focus();
     expect(await running()).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });

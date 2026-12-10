@@ -1,0 +1,249 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_OPTIONS,
+  INSTALL_GUIDE,
+  ONBOARDING_GUIDE,
+  type PromptOptions,
+  parseOptions,
+  renderPrompt,
+  toQuery,
+  unavailableReason,
+} from "../../app/utils/setupPrompt";
+import { buildAdoption, type CatalogInput, semverAtLeast } from "../../lib/adoption";
+
+// The catalog as the CLI ships it, with fixed release states: these tests do not depend on which
+// versions happen to be recorded.
+// The catalog the CLI generates into the docs (docs/reference/inventory/adoption.json).
+const catalog = JSON.parse(
+  readFileSync(
+    new URL("../../../../docs/reference/inventory/adoption.json", import.meta.url),
+    "utf8",
+  ),
+) as CatalogInput;
+const FIRST = catalog.capabilities[0] as CatalogInput["capabilities"][number];
+const released = (cli: string, validation: string) =>
+  buildAdoption(catalog, [
+    { name: "@comforge/cli", released: cli },
+    { name: "@comforge/validation", released: validation },
+    { name: "@comforge/knowledge", released: "0.1.2" },
+    { name: "@comforge/mcp", released: "0.13.0" },
+  ]).data;
+/** Everything released: the onboarding CLI and validation are on npm. */
+const ALL = released("0.20.0", "0.7.0");
+/** Today's npm: the onboarding release is not out yet. */
+const OLD = released("0.19.0", "0.6.0");
+const opts = (o: Partial<PromptOptions> = {}): PromptOptions => ({
+  ...DEFAULT_OPTIONS,
+  capabilities: [],
+  ...o,
+});
+
+describe("the catalog (lib/adoption.ts)", () => {
+  it("marks a capability released only when every required version is on npm", () => {
+    const state = Object.fromEntries(OLD.capabilities.map((c) => [c.id, c.released]));
+    expect(state).toMatchObject({
+      "agent-skills": true,
+      knowledge: true,
+      architecture: false,
+      validation: false,
+    });
+    expect(ALL.capabilities.every((c) => c.released)).toBe(true);
+    expect(semverAtLeast("0.10.0", "0.9.9")).toBe(true);
+    expect(semverAtLeast("0.9.9", "0.10.0")).toBe(false);
+  });
+
+  it("refuses an unknown package and never carries test-driven development", () => {
+    const { problems } = buildAdoption(
+      { ...catalog, capabilities: [{ ...FIRST, requires: { "@comforge/nope": "1.0.0" } }] },
+      [],
+    );
+    expect(problems.join("\n")).toContain("@comforge/nope");
+    expect(JSON.stringify(ALL).toLowerCase()).not.toMatch(/tdd|test-driven/);
+    const tdd = buildAdoption({ ...catalog, capabilities: [{ ...FIRST, id: "tdd" as never }] }, []);
+    expect(tdd.problems.join("\n")).toContain("never offers");
+  });
+});
+
+describe("renderPrompt", () => {
+  it("recommended, existing (fixture B shape): inspect, docs, preview before write, owner decides", () => {
+    expect(renderPrompt(opts(), ALL)).toMatchInlineSnapshot(`
+      "Adopt Comforge in this existing repository, following its official documentation:
+      - Onboarding guide: https://comforge.dev/docs/getting-started/onboarding
+      - Installation: https://comforge.dev/docs/getting-started/quickstart-cli
+
+      Repository: existing; keep its conventions, files and validation commands.
+      Language: detect it from the repository's files.
+      Coding agent: Claude Code.
+      Setup: Recommended.
+
+      Steps:
+      1. Inspect the repository first: languages, manifests, build and test commands, CI and any existing Comforge files. Do not run a script you have not read.
+      2. Install the Comforge CLI as the installation documentation describes, pinned to an exact version.
+      3. Run \`comforge doctor\` and read what it reports.
+      4. Run \`comforge init --policies recommended\` to preview the configuration and the proposed policies. Review the preview, then rerun the same command with \`--write\`.
+      5. Run \`comforge agent install --client claude-code\` to preview the agent integration, then rerun it with \`--write\`.
+      6. Decide which of these released capabilities give this repository practical value, set up only those, and explain each choice:
+         - Validation commands: The repository's own checks, proposed from its files and run on the exact committed head.
+         - Agent skills: Task-shaped instructions that tell the agent when and how to use Comforge.
+         - Architecture rules: Domain boundaries and cycles over a static dependency graph, from a starting policy that records today's imports.
+         - Repository hygiene: Protected files that must not disappear and a size limit, as an editable policy.
+         - Agent security policy: Refuses changes that weaken agent permissions, CI checks, validation commands or secrets handling, judged by the trusted base's policy.
+         - Policy change governance: Classifies every policy change against the trusted base as tightened, relaxed, mixed or unknown; relaxations need the owner's approval.
+         - Decision search: Searches the repository's committed decisions and reports before the agent starts work.
+         - MCP server: Read-only Comforge tools in the agent, reading the trusted configuration.
+         - Tool-call hook: Denies direct git push, GitHub writes and package publication before the agent runs them.
+         - Governed delivery: Specification issues, isolated checkouts, exact-head validation and pull requests written only with the owner's authorization.
+      7. Verify: run \`comforge doctor\` again and run the validation commands.
+
+      Rules:
+      - Preserve the repository's conventions, existing files and validation commands: propose changes, never overwrite them.
+      - Run only commands from the official documentation or commands you have read and verified.
+      - Never push to the base branch or bypass the trusted baseline: commit the configuration on a branch and leave the first merge to the owner.
+      - Never create, request, paste or store a credential, and never grant yourself a permission. Ask the owner for any authorization and say what it minimally needs.
+      - This prompt authorizes nothing: every write permission is the owner's decision in the repository's trusted configuration.
+
+      Finish with a summary: what you set up, what you skipped and why, the limitations, and the manual steps left for the owner.
+      "
+    `);
+  });
+
+  it("new Go repository, Claude Code, recommended (fixture A shape): --language and Go validation", () => {
+    const p = renderPrompt(opts({ repo: "new", language: "go" }), ALL);
+    expect(p).toContain("Adopt Comforge in this new repository");
+    expect(p).toContain("Language: Go (validation from a gofmt check, go vet and go test).");
+    expect(p).toContain("`comforge init --language go --policies recommended`");
+    // Rust-only or TypeScript-only capabilities stay; architecture applies to Go.
+    expect(p).toContain("Architecture rules");
+  });
+
+  it("minimal: validation and skills only, no policies, no extra infrastructure", () => {
+    const p = renderPrompt(opts({ profile: "minimal" }), ALL);
+    expect(p).toContain("4. Run `comforge init` to preview the configuration.");
+    expect(p).toContain("Set up only the minimal configuration, nothing else:");
+    expect(p).toContain("- Validation commands:");
+    expect(p).toContain("- Agent skills:");
+    expect(p).not.toContain("--policies");
+    expect(p).not.toContain("MCP server");
+  });
+
+  it("custom: exactly the selected capabilities, policies named in canonical order", () => {
+    const p = renderPrompt(
+      opts({ profile: "custom", capabilities: ["security", "architecture", "knowledge"] }),
+      ALL,
+    );
+    expect(p).toContain("`comforge init --policies architecture,security`");
+    expect(p).toContain("Set up exactly these capabilities, nothing else:");
+    const listed = p
+      .split("\n")
+      .filter((l) => l.startsWith("   - "))
+      .map((l) => l.trim().split(":")[0]);
+    expect(listed).toEqual([
+      "- Architecture rules",
+      "- Agent security policy",
+      "- Decision search",
+    ]);
+  });
+
+  it("custom with nothing selected falls back to minimal, and says so", () => {
+    const p = renderPrompt(opts({ profile: "custom" }), ALL);
+    expect(p).toContain("No capability was selected, so set up only the minimal configuration:");
+    expect(p).toContain("- Validation commands:");
+  });
+
+  it("another agent: the CLI directly, no agent install, no hook or MCP promise", () => {
+    const p = renderPrompt(opts({ agent: "other" }), ALL);
+    expect(p).toContain(
+      "Another coding agent (no Comforge integration: use the comforge CLI directly)",
+    );
+    expect(p).not.toContain("agent install");
+    expect(p).not.toContain("Tool-call hook");
+    expect(p).not.toContain("MCP server");
+  });
+
+  it("never offers an unreleased capability or flag", () => {
+    const p = renderPrompt(opts({ repo: "new", language: "go" }), OLD);
+    expect(p).not.toContain("--policies");
+    expect(p).not.toContain("--language");
+    expect(p).not.toContain("Architecture rules");
+    expect(p).not.toContain("gofmt");
+    expect(p).toContain("If the repository has no Go files yet");
+    const custom = renderPrompt(opts({ profile: "custom", capabilities: ["architecture"] }), OLD);
+    expect(custom).not.toContain("Architecture rules");
+    expect(custom).toContain("No capability was selected");
+  });
+
+  it("is deterministic, links the docs, solicits no credential and authorizes nothing", () => {
+    for (const data of [ALL, OLD])
+      for (const repo of ["new", "existing"] as const)
+        for (const profile of ["recommended", "minimal", "custom"] as const)
+          for (const agent of ["claude-code", "codex", "opencode", "other"]) {
+            const o = opts({ repo, profile, agent, capabilities: ["knowledge", "mcp"] });
+            const p = renderPrompt(o, data);
+            expect(renderPrompt(o, data)).toBe(p);
+            expect(p).toContain(ONBOARDING_GUIDE);
+            expect(p).toContain(INSTALL_GUIDE);
+            expect(p).toContain("This prompt authorizes nothing");
+            expect(p).toContain("Never create, request, paste or store a credential");
+            expect(p).not.toMatch(/\b(token|password|api key)\s*[:=]/i);
+            expect(p.toLowerCase()).not.toMatch(/tdd|test-driven/);
+          }
+  });
+});
+
+describe("URL state", () => {
+  it("round-trips through the query, defaults omitted", () => {
+    const o = opts({
+      repo: "new",
+      language: "rust",
+      agent: "codex",
+      profile: "custom",
+      capabilities: ["architecture", "knowledge"],
+    });
+    const q = toQuery(o);
+    expect(q).toEqual({
+      repo: "new",
+      language: "rust",
+      agent: "codex",
+      profile: "custom",
+      capabilities: "architecture,knowledge",
+    });
+    expect(parseOptions(q, ALL)).toEqual(o);
+    expect(toQuery(DEFAULT_OPTIONS)).toEqual({});
+  });
+
+  it("invalid values fall back to the defaults; unknown, unavailable and unreleased ids are dropped", () => {
+    expect(
+      parseOptions({ repo: "x", language: "cobol", agent: "<script>", profile: "all" }, ALL),
+    ).toEqual(opts());
+    const q = {
+      profile: "custom",
+      agent: "other",
+      capabilities: "knowledge,mcp,nope,agent-hooks,architecture",
+    };
+    expect(parseOptions(q, ALL).capabilities).toEqual(["architecture", "knowledge"]);
+    expect(parseOptions(q, OLD).capabilities).toEqual(["knowledge"]);
+    expect(parseOptions({ capabilities: "knowledge" }, ALL).capabilities).toEqual([]);
+    expect(parseOptions({ repo: ["new", "existing"] }, ALL).repo).toBe("new");
+  });
+
+  it("says why a capability cannot be chosen", () => {
+    const cap = (data: typeof ALL, id: string) => {
+      const c = data.capabilities.find((x) => x.id === id);
+      if (!c) throw new Error(`no ${id}`);
+      return c;
+    };
+    const mcp = cap(ALL, "mcp");
+    expect(unavailableReason(mcp, { agent: "other", language: "auto" }, ALL)).toBe(
+      "not available for Another coding agent",
+    );
+    const arch = cap(OLD, "architecture");
+    expect(unavailableReason(arch, { agent: "codex", language: "auto" }, OLD)).toContain(
+      "next release",
+    );
+    const archAll = cap(ALL, "architecture");
+    expect(unavailableReason(archAll, { agent: "codex", language: "python" }, ALL)).toBe(
+      "not available for Python",
+    );
+  });
+});
