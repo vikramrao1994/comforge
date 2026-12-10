@@ -6,7 +6,7 @@ engine of `@comforge/validation`. The guide that explains it:
 
 | | |
 |---|---|
-| Packages | `@comforge/validation` 0.5.0 (published) |
+| Packages | `@comforge/validation` 0.6.0 (published) |
 | Runtime | Node.js ≥ 22.18 (type stripping) or Bun ≥ 1.4; Git on `PATH` |
 | Side effects | a temporary Git repository, removed at the end; no network, no credential |
 
