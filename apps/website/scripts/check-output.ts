@@ -44,8 +44,10 @@ export const BUDGETS = {
   /**
    * Raised from 90 000 by the owner (PR #111): main measured 87 116 B at bad6240, and three report
    * pages (858–1 042 B each) took it to 90 125 B. Each new report adds about 1 KB.
+   * Raised from 100 000 by the owner (PR #128): the TDD policy's guide, concept page and report
+   * (about 1 KB each) took it to 101 589 B; the rest of the site measured 97 793 B.
    */
-  searchIndexGzip: 100_000,
+  searchIndexGzip: 105_000,
   /**
    * The homepage document. Past about 14.6 KB on the wire (ten 1460-byte segments, the usual
    * initial congestion window) a first visit pays one more round trip before first paint:
