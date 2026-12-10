@@ -1,0 +1,180 @@
+{
+  "schema": "comforge-docs-rendering-inventory/v1",
+  "files": 132,
+  "diagrams": [
+    {
+      "path": "docs/benchmarks/guided-integration-001.md",
+      "line": 86,
+      "heading": "Per task",
+      "type": "xychart-beta",
+      "title": "Input-equivalent tokens per task, by configuration",
+      "digest": "0e2a93fc3c4dbe60cd1d4697580b5546e6ada7f9e692129348595ea5d33a8e5f",
+      "route": "/docs/benchmarks/guided-integration-001",
+      "light": "/docs-assets/mermaid/0e2a93fc3c4dbe60-light.svg",
+      "dark": "/docs-assets/mermaid/0e2a93fc3c4dbe60-dark.svg",
+      "budget": 10240,
+      "problems": []
+    },
+    {
+      "path": "docs/concepts/architecture.md",
+      "line": 20,
+      "heading": "Package dependencies",
+      "type": "flowchart",
+      "title": "Package dependencies",
+      "digest": "f8a6af2a484b916caaa19f636cf9b3cc82e6ad76448048c915ab3a19051a44bc",
+      "route": "/docs/concepts/architecture",
+      "light": "/docs-assets/mermaid/f8a6af2a484b916c-light.svg",
+      "dark": "/docs-assets/mermaid/f8a6af2a484b916c-dark.svg",
+      "budget": 10240,
+      "problems": []
+    },
+    {
+      "path": "docs/concepts/architecture.md",
+      "line": 49,
+      "heading": "Knowledge investigation",
+      "type": "sequenceDiagram",
+      "title": "Answering why something was decided",
+      "digest": "82a0d8a8596d35e00a2dc065549e4c7df214b597e1f9db51beb18a7dcbe1f625",
+      "route": "/docs/concepts/architecture",
+      "light": "/docs-assets/mermaid/82a0d8a8596d35e0-light.svg",
+      "dark": "/docs-assets/mermaid/82a0d8a8596d35e0-dark.svg",
+      "budget": 10240,
+      "problems": []
+    },
+    {
+      "path": "docs/concepts/architecture.md",
+      "line": 68,
+      "heading": "Governed lifecycle",
+      "type": "stateDiagram-v2",
+      "title": "Stages of a governed initiative",
+      "digest": "3c6aefb851a422f2d4dd147b4bb197e82b75477375b154327bcd1daf184cec69",
+      "route": "/docs/concepts/architecture",
+      "light": "/docs-assets/mermaid/3c6aefb851a422f2-light.svg",
+      "dark": "/docs-assets/mermaid/3c6aefb851a422f2-dark.svg",
+      "budget": 16384,
+      "problems": []
+    },
+    {
+      "path": "docs/concepts/architecture.md",
+      "line": 91,
+      "heading": "Adoption layers",
+      "type": "flowchart",
+      "title": "Adoption layers",
+      "digest": "e5aa87d321542e527a059bd6120e2f712f6c8d964b28bea30cc0023838c8b365",
+      "route": "/docs/concepts/architecture",
+      "light": "/docs-assets/mermaid/e5aa87d321542e52-light.svg",
+      "dark": "/docs-assets/mermaid/e5aa87d321542e52-dark.svg",
+      "budget": 10240,
+      "problems": []
+    },
+    {
+      "path": "docs/concepts/artifact-exchange.md",
+      "line": 12,
+      "heading": "Artifact exchange",
+      "type": "flowchart",
+      "title": "How artifacts move between people and agents",
+      "digest": "158c39a74c5b26305a68e239da67e136cfa4fd56d913c41674a2159ecf62a768",
+      "route": "/docs/concepts/artifact-exchange",
+      "light": "/docs-assets/mermaid/158c39a74c5b2630-light.svg",
+      "dark": "/docs-assets/mermaid/158c39a74c5b2630-dark.svg",
+      "budget": 10240,
+      "problems": []
+    },
+    {
+      "path": "docs/concepts/repository-policy.md",
+      "line": 11,
+      "heading": "Policies are language-independent; analysis is language-specific",
+      "type": "flowchart",
+      "title": "From policy and analyzers to a validation report",
+      "digest": "cde72eb67a886ab4c6d549dff91536f8e89a99f75bcd4190223fda50050267f1",
+      "route": "/docs/concepts/repository-policy",
+      "light": "/docs-assets/mermaid/cde72eb67a886ab4-light.svg",
+      "dark": "/docs-assets/mermaid/cde72eb67a886ab4-dark.svg",
+      "budget": 10240,
+      "problems": []
+    }
+  ],
+  "features": {
+    "table": {
+      "files": 109,
+      "examples": [
+        "docs/README.md",
+        "docs/benchmarks/README.md",
+        "docs/benchmarks/agent-integration-001.md"
+      ]
+    },
+    "code line over 120 characters": {
+      "files": 49,
+      "examples": [
+        "docs/benchmarks/guided-integration-001.md",
+        "docs/concepts/architecture.md",
+        "docs/concepts/artifact-exchange.md"
+      ]
+    },
+    "HTML comment": {
+      "files": 46,
+      "examples": [
+        "docs/benchmarks/guided-integration-001.md",
+        "docs/benchmarks/summary.md",
+        "docs/demos/adopt-existing-work.md"
+      ]
+    },
+    "HTML <a>": {
+      "files": 26,
+      "examples": [
+        "docs/README.md",
+        "docs/concepts/test-driven-development.md",
+        "docs/getting-started/existing-repository.md"
+      ]
+    },
+    "nested list": {
+      "files": 24,
+      "examples": [
+        "docs/benchmarks/agent-integration-001.md",
+        "docs/benchmarks/e2e-001-diagnosis.md",
+        "docs/benchmarks/guided-integration-001.md"
+      ]
+    },
+    "image (relative)": {
+      "files": 22,
+      "examples": [
+        "docs/benchmarks/README.md",
+        "docs/benchmarks/summary.md",
+        "docs/case-studies/reference-consumer.md"
+      ]
+    },
+    "blockquote": {
+      "files": 20,
+      "examples": [
+        "docs/recipes/01-first-governed-initiative.md",
+        "docs/recipes/02-mcp-for-coding-agents.md",
+        "docs/recipes/03-parallel-initiatives.md"
+      ]
+    },
+    "code block inside listItem": {
+      "files": 2,
+      "examples": [
+        "docs/contributing/website.md",
+        "docs/reports/self-governance-001.md"
+      ]
+    },
+    "HTML <sub>": {
+      "files": 1,
+      "examples": [
+        "docs/guides/exchange-artifacts.md"
+      ]
+    }
+  },
+  "languages": {
+    "sh": 231,
+    "text": 85,
+    "ts": 52,
+    "json": 19,
+    "console": 14,
+    "mermaid": 7,
+    "yaml": 2,
+    "md": 1,
+    "toml": 1
+  },
+  "markdownProblems": []
+}

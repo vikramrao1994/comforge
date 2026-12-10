@@ -8,8 +8,10 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const OUT = path.resolve(import.meta.dir, "../../docs/assets/brand");
+// Not Bun's import.meta.dir: the website's unit tests (Node) import PALETTE from here.
+const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/assets/brand");
 
 /**
  * The one palette of every generated asset (brand, diagrams, charts, demos) and of the website's

@@ -25,6 +25,10 @@
  *   opacity and transform; it has its own reduced-motion rule; it has no timer or frame loop; and
  *   it draws with CSS only: no canvas, image, filter, blend mode or random number.
  *
+ * - scoped-global: a scoped style never writes `:global(…)` followed by more selector. Vue keeps
+ *   only the `:global` part, so `:global(.dark) .x { display: none }` becomes `.dark { display:
+ *   none }` and hides the whole page; an ancestor class needs no `:global` (`.dark .x`).
+ *
  * Proportionate by design: it reads text, it does not parse CSS. Exit 1 with one line per problem.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -135,6 +139,13 @@ export function checkDesign(
       )
         problems.push(
           `no-loop: ${f.path}:${i + 1} animates more than once; motion is finite unless the user starts it (mark motion-exception: <reason>)`,
+        );
+    });
+  for (const f of sources.filter((s) => s.path.endsWith(".vue")))
+    f.text.split("\n").forEach((line, i) => {
+      if (/:global\([^)]*\)\s*[^\s,{]/.test(line))
+        problems.push(
+          `scoped-global: ${f.path}:${i + 1} continues a selector after :global(…); Vue drops the rest (write the ancestor class without :global)`,
         );
     });
   problems.push(...checkAmbient(sources));
@@ -270,6 +281,6 @@ if (import.meta.main) {
   for (const p of problems) console.error(`check-design: ${p}`);
   if (problems.length > 0) process.exit(1);
   console.log(
-    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the icon grammar, no orphan global rules, no React",
+    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the icon grammar, no orphan global rules, no React, no selector after :global",
   );
 }

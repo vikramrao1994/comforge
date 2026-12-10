@@ -170,6 +170,7 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `SiteHeader`, `SiteFooter`, `SiteLogo`, `ThemeToggle` | site chrome | `app.vue` |
 | `DocsSearch` | search modal, lazy index, shortcuts | `SiteHeader` |
 | `DocsPage` | docs layout: breadcrumb, previous/next inside a sequence, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
+| `content/DocsDiagram` | a Mermaid diagram in a doc: both themes' images, its description, the source disclosure, the scrolling frame ([diagrams](website.md#diagrams)); `app/components/content/` holds the components Markdown blocks name | docs pages (`::docs-diagram`, written by `scripts/sync.ts`) |
 | `DocsNavTree` | the documentation tree from `docs/pages.json`: groups, sub-groups as native `<details>`, the current page | `DocsPage` (sidebar and mobile menu) |
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/` (as a lazy chunk with a five-stage fallback), `/showcase` |
 | `utils/homepage.ts` | the homepage's own content (clients, the validation schematic, links further in) and its pure derivations from the generated facts (the hero's command, the evidence figures) | `/` |
@@ -198,6 +199,6 @@ change to this table belongs in the same pull request as the component change.
 
 ```sh
 cd apps/website
-bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, the icon grammar, no orphan global rules, no React
+bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, the icon grammar, no orphan global rules, no React, no selector after :global
 bun run test:e2e       # includes no-JS, reduced motion, observer fallback and playback lifecycle
 ```

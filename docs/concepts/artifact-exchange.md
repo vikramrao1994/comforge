@@ -11,6 +11,8 @@ Status: published in `@comforge/artifacts` 0.2.1, `@comforge/cli` 0.19.0 and `@c
 
 ```mermaid
 flowchart LR
+  accTitle: How artifacts move between people and agents
+  accDescr: A person or assistant attaches a mockup or specification to an issue. The coding agent lists and pulls it, then attaches screenshots, reports and data to the pull request. A reviewing assistant reads that content and can attach a revised mockup to the same pull request.
   P[Person or assistant] -- mockup, spec --> I[Issue]
   I -- comforge artifacts list / pull --> A[Coding agent]
   A -- screenshots, report, data --> PR[Pull request]

@@ -92,6 +92,9 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 |---|---|---|---|
 | Motion uses the duration tokens with a reduced-motion pair, timers are owned, colours come from the semantic tokens, no orphan style rule, no React runtime, nothing loops, the ambient scene keeps one owner, runs once, moves only opacity and transform and draws with CSS gradients only | `apps/website/scripts/check-design.ts` | blocking | website job; text-level: it reads source text, it does not parse Vue templates or CSS |
 | Every claim the site makes equals the value derived from its source | `apps/website/scripts/sync.ts` | blocking | `sync:check` in the website job |
+| A scoped style never continues a selector after `:global(…)` | `apps/website/scripts/check-design.ts` | blocking | website job; Vue keeps only the global part |
+| Every Mermaid fence is an accepted source with committed, allowlisted, in-budget light and dark SVGs, and no unused SVG is committed; docs use no GitHub alert and no raw HTML outside the allowlist | `apps/website/lib/diagrams.ts`, `apps/website/lib/markdown.ts`, run by `apps/website/scripts/sync.ts` | blocking | `sync:check` and every build, including Cloudflare's |
+| No page shows a Mermaid fence as code, and every diagram has both images with an accessible name | `apps/website/scripts/check-output.ts` | blocking | website job |
 | Generated pages have no broken internal link and stay inside the script budget | `apps/website/scripts/check-output.ts` | blocking | website job |
 | Art direction, editorial order and component reuse | `docs/contributing/website-frontend.md`, skill `contributor-website` | advisory | review decides |
 

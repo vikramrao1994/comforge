@@ -8,6 +8,8 @@
  *   link with a #fragment into a page lands on an id that page has;
  * - anchors: every heading anchor frozen in tests/docs/fixtures/doc-anchors.json is an id on its
  *   page's route, in the site's id form (lib/routes.ts siteAnchor): old links keep working;
+ * - diagrams: no page shows a Mermaid fence as code (`language-mermaid`), and every diagram
+ *   block has its light and dark images with an accessible name (their files are links above);
  * - budgets: the entry script, total client JavaScript, the search index and the homepage
  *   document stay within the recorded budgets.
  *
@@ -15,10 +17,12 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { docRoute, siteAnchor } from "../lib/routes";
 
-const SITE = path.resolve(import.meta.dir, "..");
+// Not Bun's import.meta.dir: the unit tests (Node) import diagramProblems from here.
+const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.join(SITE, ".output", "public");
 const ANCHORS = path.resolve(SITE, "../../tests/docs/fixtures/doc-anchors.json");
 
@@ -71,6 +75,33 @@ export const SECRET_PATTERNS: { id: string; pattern: RegExp }[] = [
   { id: "private-key", pattern: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/ },
 ];
 
+/**
+ * A page's diagram problems: a fence the build did not turn into a diagram (raw Mermaid shown as
+ * code), or a diagram block without both themes' images or an accessible name.
+ */
+export function diagramProblems(html: string): { count: number; problems: string[] } {
+  const problems: string[] = [];
+  // An element's class, not text that mentions it (text is escaped: `class=&quot;`).
+  if (/\sclass="[^"]*\blanguage-mermaid\b/.test(html))
+    problems.push("shows raw Mermaid source as code");
+  const figures = html.split('<figure class="docs-diagram"').slice(1);
+  for (const [i, f] of figures.entries()) {
+    const body = f.slice(0, f.indexOf("</figure>"));
+    const imgs = [...body.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
+    const theme = (t: string) =>
+      imgs.find(
+        (im) =>
+          im.includes(`docs-diagram__${t}`) &&
+          /src="\/docs-assets\/mermaid\/[0-9a-f]{16}-/.test(im),
+      );
+    for (const t of ["light", "dark"])
+      if (!theme(t)) problems.push(`diagram ${i + 1} has no ${t} image from docs-assets/mermaid`);
+    if (imgs.some((im) => !/\salt="[^"]+"/.test(im)))
+      problems.push(`diagram ${i + 1} has an image without an accessible name`);
+  }
+  return { count: figures.length, problems };
+}
+
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
     const p = path.join(dir, n);
@@ -119,8 +150,12 @@ if (import.meta.main) {
     }
     return idCache.get(route);
   };
+  let diagrams = 0;
   for (const f of all.filter((x) => x.endsWith(".html"))) {
     const html = readFileSync(f, "utf8");
+    const pageDiagrams = diagramProblems(html);
+    diagrams += pageDiagrams.count;
+    for (const p of pageDiagrams.problems) problems.push(`${path.relative(ROOT, f)} ${p}`);
     for (const m of html.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)) {
       const href = m[1] as string;
       if (href.startsWith("//")) continue;
@@ -186,6 +221,7 @@ if (import.meta.main) {
     internalLinksChecked: checkedLinks,
     fragmentLinksChecked: checkedFragments,
     frozenAnchorsChecked: checkedAnchors,
+    diagrams,
     javascript: { files: js.length, totalGzip: totalJs, largest: sizes.slice(0, 5) },
     searchIndexGzip: searchIndex,
     homeDocumentGzip: homeDocument,
@@ -203,6 +239,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links (${checkedFragments} with a fragment), ${checkedAnchors} frozen anchors, JS ${totalJs} B gzip (largest ${largest} B), homepage document ${homeDocument} B gzip, no secret-shaped strings`,
+    `check-output passed: ${report.htmlPages} pages, ${checkedLinks} internal links (${checkedFragments} with a fragment), ${checkedAnchors} frozen anchors, ${diagrams} diagrams, JS ${totalJs} B gzip (largest ${largest} B), homepage document ${homeDocument} B gzip, no secret-shaped strings`,
   );
 }

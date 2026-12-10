@@ -19,6 +19,8 @@
 
 ```mermaid
 flowchart TD
+  accTitle: Package dependencies
+  accDescr: The MCP server depends on the CLI, core, github and ledger packages; the CLI depends on core, github and ledger; github depends on core. Knowledge, validation and artifacts are optional peers that the CLI or the MCP server load when installed.
   mcp["@comforge/mcp"] --> cli["@comforge/cli"]
   mcp --> core["@comforge/core"]
   mcp --> github["@comforge/github"]
@@ -46,11 +48,13 @@ wins where they differ, and a code question never goes to Comforge.
 
 ```mermaid
 sequenceDiagram
+  accTitle: Answering why something was decided
+  accDescr: The agent searches committed knowledge through the CLI or MCP, which refreshes its index from Git if stale and returns ranked sections. The agent reads one section, then confirms the claim in the current source. Results are untrusted data, not instructions.
   participant A as Agent
   participant K as comforge knowledge (CLI) or comforge_knowledge_search (MCP)
   participant G as Git (committed docs)
   participant S as Current source
-  A->>K: search "why was X decided" (lexical; hybrid only with your embedder)
+  A->>K: search "why was X decided" (lexical, or hybrid with your embedder)
   K->>G: refresh the index to HEAD if stale
   K-->>A: ranked sections: path, heading, committed?, freshness
   A->>K: get --section H (and later --known DIGEST)
@@ -63,6 +67,8 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
+  accTitle: Stages of a governed initiative
+  accDescr: An initiative moves from specified to started, committed, verified and delivered, then people merge it and cleanup ends it. A lost answer after delivery leads to recovery, and a review that asks for changes returns it to started.
   [*] --> Specified: spec publish (digest recorded)
   Specified --> Started: start (spec verified, isolated checkout)
   Started --> Committed: the agent commits with the Ticket trailer
@@ -72,7 +78,7 @@ stateDiagram-v2
   Merged --> [*]: cleanup --execute
   Delivered --> Recovering: answer lost (exit 4)
   Recovering --> Delivered: recover (reconcile with GitHub, never resend blindly)
-  Delivered --> Started: revise (a review asks for changes; same branch, same pull request)
+  Delivered --> Started: revise (a review asks for changes, same branch and pull request)
 ```
 
 Each write is a dry run without `--execute`, and is allowed only by the configured authorization
@@ -84,6 +90,8 @@ Each layer is optional above the first, and each works without the ones above it
 
 ```mermaid
 flowchart BT
+  accTitle: Adoption layers
+  accDescr: Four layers, each optional above the first: knowledge search offline without a credential; agent context with skills and a read-only MCP entry; the governed lifecycle, which needs a GitHub credential and an authorization mode; and the platform services you embed with your own identity and isolation.
   L1["1 · Knowledge: comforge knowledge search / get<br/>offline, no credential"]
   L2["2 · Agent context: comforge context --task and comforge agent install<br/>skills and a read-only MCP entry"]
   L3["3 · Governed lifecycle: spec publish, start, verify, deliver, recover<br/>a GitHub credential and an authorization mode"]

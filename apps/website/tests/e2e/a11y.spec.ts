@@ -8,6 +8,9 @@ const ROUTES = [
   // Interface tabs, filenames, copy buttons and a collapsed reproduction script.
   "/docs/guides/secure-agent-changes",
   "/docs/recipes/12-knowledge-retrieval",
+  // Mermaid diagrams: images, their descriptions, the scrolling frame and the source disclosure.
+  "/docs/concepts/architecture",
+  "/docs/concepts/artifact-exchange",
   "/integrations",
   "/benchmarks",
   "/security",
