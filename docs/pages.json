@@ -319,6 +319,7 @@
     { "source": "docs/reports/knowledge-cd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-003.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/docs-rendering-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },
