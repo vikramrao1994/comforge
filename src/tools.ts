@@ -97,7 +97,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.12.4";
+export const SERVER_VERSION = "0.13.0";
 
 export interface CallContext {
   principal: Principal;
@@ -993,6 +993,31 @@ export const HANDLERS: {
         exit,
       ),
     );
+  },
+
+  async comforge_tdd(c, input) {
+    return withGrantFile(input.grant, async (grantFile) => {
+      const r = await services(c).tdd({
+        action: input.action,
+        id: input.initiative,
+        ...(input.criterion ? { criterion: input.criterion } : {}),
+        ...(input.expect ? { expect: input.expect } : {}),
+        ...(input.allowMissing ? { allowMissing: true } : {}),
+        ...(input.acceptDirty ? { acceptDirty: true } : {}),
+        ...(input.noOp ? { noOp: true } : {}),
+        ...(input.reason ? { reason: input.reason } : {}),
+        ...(grantFile ? { grantFile } : {}),
+      });
+      return settle(r, (v, exit) =>
+        success(
+          "comforge_tdd",
+          `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : ""}`,
+          bound(v) as Record<string, unknown>,
+          undefined,
+          exit,
+        ),
+      );
+    });
   },
 
   async comforge_deliver(c, input) {

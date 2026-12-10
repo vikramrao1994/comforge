@@ -28,7 +28,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.12.4";
+export const SERVER_VERSION = "0.13.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -694,6 +694,22 @@ export const HANDLERS = {
             ...(input.with ? { with: input.with } : {}),
         });
         return settle(r, (v, exit) => success("comforge_verify", `${v.initiative} ${v.status} at ${String(v.commit).slice(0, 12)}`, bound(v), undefined, exit));
+    },
+    async comforge_tdd(c, input) {
+        return withGrantFile(input.grant, async (grantFile) => {
+            const r = await services(c).tdd({
+                action: input.action,
+                id: input.initiative,
+                ...(input.criterion ? { criterion: input.criterion } : {}),
+                ...(input.expect ? { expect: input.expect } : {}),
+                ...(input.allowMissing ? { allowMissing: true } : {}),
+                ...(input.acceptDirty ? { acceptDirty: true } : {}),
+                ...(input.noOp ? { noOp: true } : {}),
+                ...(input.reason ? { reason: input.reason } : {}),
+                ...(grantFile ? { grantFile } : {}),
+            });
+            return settle(r, (v, exit) => success("comforge_tdd", `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : ""}`, bound(v), undefined, exit));
+        });
     },
     async comforge_deliver(c, input) {
         if (JSON.stringify(input.result).length > 200_000)

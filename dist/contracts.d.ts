@@ -109,6 +109,30 @@ export declare const INPUTS: {
         pr: z.ZodNumber;
         reviewedHead: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
+    readonly comforge_tdd: z.ZodObject<{
+        repository: z.ZodString;
+        initiative: z.ZodString;
+        action: z.ZodEnum<{
+            begin: "begin";
+            exception: "exception";
+            green: "green";
+            red: "red";
+            refactor: "refactor";
+            reset: "reset";
+            status: "status";
+        }>;
+        criterion: z.ZodOptional<z.ZodString>;
+        expect: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        allowMissing: z.ZodOptional<z.ZodBoolean>;
+        acceptDirty: z.ZodOptional<z.ZodBoolean>;
+        noOp: z.ZodOptional<z.ZodBoolean>;
+        reason: z.ZodOptional<z.ZodString>;
+        grant: z.ZodOptional<z.ZodObject<{
+            grant: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+            keyId: z.ZodString;
+            signature: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
     readonly comforge_verify: z.ZodObject<{
         repository: z.ZodString;
         initiative: z.ZodString;
@@ -347,7 +371,7 @@ export declare const TOOLSETS: {
     readonly knowledge: readonly ["comforge_capabilities", "comforge_knowledge_search", "comforge_knowledge_get", "comforge_knowledge_status"];
     readonly investigation: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_issue", "comforge_pr", "comforge_prs", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_knowledge_search", "comforge_knowledge_get"];
     readonly review: readonly ["comforge_capabilities", "comforge_issue", "comforge_pr", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_artifacts", "comforge_artifact_content", "comforge_publish_review", "comforge_knowledge_search", "comforge_knowledge_get"];
-    readonly execution: readonly ["comforge_capabilities", "comforge_context", "comforge_issue", "comforge_start", "comforge_revise", "comforge_verify", "comforge_deliver", "comforge_recover"];
+    readonly execution: readonly ["comforge_capabilities", "comforge_context", "comforge_issue", "comforge_start", "comforge_revise", "comforge_verify", "comforge_tdd", "comforge_deliver", "comforge_recover"];
     readonly artifacts: readonly ["comforge_capabilities", "comforge_artifacts", "comforge_artifact_content", "comforge_artifacts_attach"];
     readonly maintenance: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_pr", "comforge_prs", "comforge_recover", "comforge_cleanup"];
 };

@@ -192,6 +192,34 @@ export const INPUTS = {
       reviewedHead: Sha.optional(),
     })
     .strict(),
+  comforge_tdd: z
+    .object({
+      repository: RepositoryId,
+      initiative: InitiativeId,
+      action: z
+        .enum(["status", "begin", "red", "green", "refactor", "reset", "exception"])
+        .describe(
+          "status reads; red, green and refactor execute the pinned test runner and record verified evidence",
+        ),
+      criterion: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/)
+        .optional()
+        .describe("begin: the acceptance criterion id"),
+      expect: z
+        .array(z.string().min(1).max(300))
+        .max(20)
+        .optional()
+        .describe("begin: test identities (or suffixes) the criterion is about"),
+      allowMissing: z.boolean().optional(),
+      acceptDirty: z.boolean().optional(),
+      noOp: z.boolean().optional().describe("refactor: nothing changed since GREEN"),
+      reason: z.string().min(10).max(500).optional().describe("reset, exception, acceptDirty: why"),
+      grant: GrantEnvelope.optional().describe(
+        "Owner-grant: a tdd-exception command grant for this exact request (a verified-cycle reset, an exception, acceptDirty)",
+      ),
+    })
+    .strict(),
   comforge_verify: z
     .object({
       repository: RepositoryId,
@@ -570,6 +598,16 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     writes: false,
     destructive: false,
   },
+  comforge_tdd: {
+    name: "comforge_tdd",
+    title: "Run a test-driven cycle",
+    description:
+      "An initiative's TDD cycle (workflow.tdd): begin a criterion, verify RED and GREEN by running the pinned test runner, refactor, status. Local state only.",
+    profiles: EXECUTOR,
+    executes: true,
+    writes: false,
+    destructive: false,
+  },
   comforge_deliver: {
     name: "comforge_deliver",
     title: "Deliver an initiative",
@@ -774,6 +812,7 @@ export const TOOLSETS = {
     "comforge_start",
     "comforge_revise",
     "comforge_verify",
+    "comforge_tdd",
     "comforge_deliver",
     "comforge_recover",
   ],
