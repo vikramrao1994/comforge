@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.20.0 (tdd cycle recovery, focused selection and the hook's TDD mode behind comforge_tdd; onboarding), released in the same round.",
+  "breaking": null,
+  "covers": []
+}

@@ -41,7 +41,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.19.0",
+      "version": "0.20.0",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
@@ -55,7 +55,7 @@
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
         "@comforge/knowledge": "0.1.2",
-        "@comforge/validation": "0.6.0",
+        "@comforge/validation": "0.7.0",
       },
       "optionalPeers": [
         "@comforge/artifacts",
