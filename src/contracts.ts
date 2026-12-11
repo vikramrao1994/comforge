@@ -197,9 +197,9 @@ export const INPUTS = {
       repository: RepositoryId,
       initiative: InitiativeId,
       action: z
-        .enum(["status", "begin", "red", "green", "refactor", "reset", "exception"])
+        .enum(["status", "begin", "red", "green", "refactor", "reset", "exception", "recommend"])
         .describe(
-          "status reads; red, green and refactor execute the pinned test runner and record verified evidence",
+          "status reads; red, green and refactor execute the pinned test runner and record verified evidence; recommend is advisory and read-only (initiative: the ticket, started or not)",
         ),
       criterion: z
         .string()
@@ -211,7 +211,7 @@ export const INPUTS = {
         .max(20)
         .optional()
         .describe(
-          "begin: test identities (or suffixes) the criterion is about; reset of a cycle without accepted evidence: corrected identities (omitted keeps them)",
+          "begin: test identities (or suffixes) the criterion is about, each item one full identity kept verbatim (commas included, never split); reset of a cycle without accepted evidence: corrected identities (omitted keeps them)",
         ),
       allowMissing: z
         .boolean()
@@ -231,6 +231,29 @@ export const INPUTS = {
       grant: GrantEnvelope.optional().describe(
         "Owner-grant: a tdd-exception command grant for this exact request (a verified-cycle reset, an exception, acceptDirty)",
       ),
+      issue: Positive.optional().describe(
+        "recommend: the published specification issue to bind the advice to",
+      ),
+      expectDigest: Digest.optional().describe("recommend: the specification digest expected"),
+      taskType: z
+        .string()
+        .regex(/^[a-z][a-z0-9-]{0,39}$/)
+        .optional()
+        .describe(
+          "recommend: declared task type, one the repository's workflow.tddRecommendation lists (untrusted classification)",
+        ),
+      deterministic: z
+        .enum(["yes", "no", "unknown"])
+        .optional()
+        .describe("recommend: declared: the behaviour under change is deterministic"),
+      meaningfulRed: z
+        .enum(["yes", "no", "unknown"])
+        .optional()
+        .describe("recommend: declared: a test can fail for the right reason before the change"),
+      mixedScope: z
+        .enum(["yes", "no", "unknown"])
+        .optional()
+        .describe("recommend: declared: the task mixes testable and untestable work"),
     })
     .strict(),
   comforge_verify: z

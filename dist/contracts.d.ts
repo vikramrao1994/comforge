@@ -116,6 +116,7 @@ export declare const INPUTS: {
             begin: "begin";
             exception: "exception";
             green: "green";
+            recommend: "recommend";
             red: "red";
             refactor: "refactor";
             reset: "reset";
@@ -133,6 +134,24 @@ export declare const INPUTS: {
             keyId: z.ZodString;
             signature: z.ZodString;
         }, z.core.$strict>>;
+        issue: z.ZodOptional<z.ZodNumber>;
+        expectDigest: z.ZodOptional<z.ZodString>;
+        taskType: z.ZodOptional<z.ZodString>;
+        deterministic: z.ZodOptional<z.ZodEnum<{
+            no: "no";
+            unknown: "unknown";
+            yes: "yes";
+        }>>;
+        meaningfulRed: z.ZodOptional<z.ZodEnum<{
+            no: "no";
+            unknown: "unknown";
+            yes: "yes";
+        }>>;
+        mixedScope: z.ZodOptional<z.ZodEnum<{
+            no: "no";
+            unknown: "unknown";
+            yes: "yes";
+        }>>;
     }, z.core.$strict>;
     readonly comforge_verify: z.ZodObject<{
         repository: z.ZodString;

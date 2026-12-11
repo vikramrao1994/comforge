@@ -28,7 +28,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.14.0";
+export const SERVER_VERSION = "0.15.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -708,8 +708,14 @@ export const HANDLERS = {
                 ...(input.abandon ? { abandon: true } : {}),
                 ...(input.reason ? { reason: input.reason } : {}),
                 ...(grantFile ? { grantFile } : {}),
+                ...(input.issue !== undefined ? { issue: input.issue } : {}),
+                ...(input.expectDigest !== undefined ? { expectDigest: input.expectDigest } : {}),
+                ...(input.taskType !== undefined ? { taskType: input.taskType } : {}),
+                ...(input.deterministic !== undefined ? { deterministic: input.deterministic } : {}),
+                ...(input.meaningfulRed !== undefined ? { meaningfulRed: input.meaningfulRed } : {}),
+                ...(input.mixedScope !== undefined ? { mixedScope: input.mixedScope } : {}),
             });
-            return settle(r, (v, exit) => success("comforge_tdd", `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : ""}`, bound(v), undefined, exit));
+            return settle(r, (v, exit) => success("comforge_tdd", `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : input.action === "recommend" ? `: ${String(v.recommendedMode ?? "none")} (advisory)` : ""}`, bound(v), undefined, exit));
         });
     },
     async comforge_deliver(c, input) {
