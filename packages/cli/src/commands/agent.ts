@@ -40,7 +40,7 @@ export const COMMANDS = [
   {
     name: "init",
     usage:
-      "init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended|LIST] [--offline] [--write] [--force]",
+      "init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended|LIST] [--tdd off|observe|enforce] [--offline] [--write] [--force]",
     summary:
       "Detect the base branch (asking the remote), languages, CI and validation commands, and preview (or write) comforge.config.json; a rerun adds only missing settings and keeps every value the owner set. --policies proposes editable architecture, hygiene and security policies, written only where none exists. --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted). Never runs a script it finds.",
     writes: "repository file, only with --write",

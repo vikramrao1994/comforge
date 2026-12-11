@@ -106,6 +106,74 @@ describe("operator mode", () => {
   });
 });
 
+describe("negative cases", () => {
+  async function changed(w: World, edit: (checkout: string) => void) {
+    const issue = w.specIssue(TICKET);
+    const { checkout } = (await w.cli(["start", TICKET, "--issue", String(issue)])).json;
+    edit(checkout);
+    w.sh(checkout, "git", "add", "-A");
+    w.sh(checkout, "git", "commit", "--quiet", "-m", `chore: policies\n\nTicket: ${TICKET}`);
+    return checkout as string;
+  }
+  const codes = (r: { json: { security: { findings: { code: string }[] } } }) =>
+    r.json.security.findings.map((f) => f.code);
+  const operator = () => governedWorld({ credentials, authorization: { mode: "operator" } });
+
+  test("an operator's acceptance is for one head: a new commit is FAIL again until accepted again", async () => {
+    world = operator();
+    const { checkout } = await relaxed(world);
+    const ok = await world.cli(["verify", TICKET, "--reason", "shared builder"]);
+    expect(ok.json.status).toBe("PASS");
+    write(checkout, "NOTE.md", "more\n");
+    world.sh(checkout, "git", "add", "-A");
+    world.sh(checkout, "git", "commit", "--quiet", "-m", `chore: note\n\nTicket: ${TICKET}`);
+    const again = await world.cli(["verify", TICKET]);
+    expect([again.code, again.json.status]).toEqual([1, "FAIL"]);
+    expect(again.json.security.approval).toBeUndefined();
+  });
+
+  test("deleting or renaming a policy is a finding, never a quiet removal", async () => {
+    world = operator();
+    await changed(world, (c) =>
+      world.sh(c, "git", "mv", "comforge.architecture.json", "architecture.json"),
+    );
+    const r = await world.cli(["verify", TICKET]);
+    expect(r.json.status).toBe("FAIL");
+    expect(codes(r)).toContain("deleted");
+  });
+
+  test("the candidate cannot lower the gate that judges it: the base's policy-change rule still runs", async () => {
+    world = operator();
+    await changed(world, (c) => {
+      // Remove the policy-change rule and relax architecture in the same commit.
+      write(
+        c,
+        "comforge.security.json",
+        JSON.stringify({
+          schema: "comforge-security-policy/v1",
+          rules: [{ id: "agent", type: "agent-permissions", action: "deny" }],
+        }),
+      );
+      write(c, "comforge.architecture.json", ARCH(["service"]));
+    });
+    const r = await world.cli(["verify", TICKET]);
+    expect([r.code, r.json.status]).toEqual([1, "FAIL"]);
+    expect(codes(r).length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("reordering rules and domains is equivalent: nothing to accept", async () => {
+    world = operator();
+    await changed(world, (c) => {
+      const p = JSON.parse(ARCH([]));
+      p.domains.reverse();
+      write(c, "comforge.architecture.json", `${JSON.stringify(p, null, 4)}\n`);
+    });
+    const r = await world.cli(["verify", TICKET]);
+    expect([r.code, r.json.status]).toEqual([0, "PASS"]);
+    expect(r.json.security.approval).toBeUndefined();
+  });
+});
+
 test("without security.authorization nobody can accept a relaxation", async () => {
   world = governedWorld({ credentials });
   await relaxed(world);

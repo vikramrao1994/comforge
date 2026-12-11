@@ -367,3 +367,181 @@ export function proposeValidation(root: string, detection: Detection): Validatio
     add({ name: "test", run: ["make", "test"], source: "Makefile:test" });
   return { commands, provision, recommendations };
 }
+
+// --- test-driven development (opt-in) ---------------------------------------------------------
+
+/**
+ * What `init --tdd MODE` would write to `workflow.tdd`. Never written without that explicit
+ * choice, never activated by detection, and never a recommendation: TDD stays off unless the
+ * owner picks a mode, and the section only takes effect once merged to the base branch.
+ */
+export interface TddProposal {
+  /**
+   * focused: a Bun or Vitest runner with `{changed}` (only the changed test files run).
+   * fixed-command: a supported runner that runs its whole command (Go, pytest).
+   * unsupported: no runner adapter fits (Jest, Mocha, Playwright, Rust, or no test command).
+   */
+  readonly status: "focused" | "fixed-command" | "unsupported";
+  readonly reason: string;
+  readonly evidence: readonly string[];
+  readonly section: {
+    readonly protectTests: true;
+    readonly testPaths: readonly string[];
+    readonly supportPaths: readonly string[];
+    readonly runner: {
+      readonly kind: "bun" | "vitest" | "go" | "pytest";
+      readonly run: readonly string[];
+    };
+  } | null;
+}
+
+const TEST_FILE = /\.(test|spec)\.(m?[jt]sx?|c[jt]s)$/;
+
+/** `**\/*.test.ts`-style globs for the test files that exist (bounded walk, no dependencies). */
+function testFileGlobs(root: string): string[] {
+  const found = new Set<string>();
+  const visit = (dir: string, depth: number) => {
+    let entries: { name: string; isDirectory(): boolean; isFile(): boolean }[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.isFile()) {
+        const m = TEST_FILE.exec(e.name);
+        if (m) found.add(`**/*.${m[1]}.${m[2]}`);
+      } else if (e.isDirectory() && depth < 5 && !SKIP.has(e.name) && !e.name.startsWith("."))
+        visit(path.join(dir, e.name), depth + 1);
+    }
+  };
+  visit(root, 0);
+  return [...found].sort();
+}
+
+const unsupported = (reason: string, evidence: string[] = []): TddProposal => ({
+  status: "unsupported",
+  reason,
+  evidence,
+  section: null,
+});
+
+export function proposeTddRunner(root: string, detection: Detection): TddProposal {
+  const has = (id: LanguageId) => detection.languages.some((l) => l.id === id && l.root);
+  if (existsSync(path.join(root, "package.json"))) {
+    let pkg: { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object } =
+      {};
+    try {
+      pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+    } catch {
+      return unsupported("package.json is not valid JSON; no runner was read", ["package.json"]);
+    }
+    const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+    const dep = (name: string) => name in deps;
+    const test = pkg.scripts?.test ?? "";
+    const bunLock =
+      existsSync(path.join(root, "bun.lock")) || existsSync(path.join(root, "bun.lockb"));
+    const globs = testFileGlobs(root);
+    const ts = has("typescript");
+    const testPaths =
+      globs.length > 0 ? globs : ts ? ["**/*.test.ts", "**/*.spec.ts"] : ["**/*.test.js"];
+    const evidenceFiles =
+      globs.length > 0 ? [] : ["no test files yet: testPaths is a default to review"];
+    const usesVitest = /\bvitest\b/.test(test) || (dep("vitest") && !/\bbun\s+test\b/.test(test));
+    if (usesVitest) {
+      if (!dep("vitest"))
+        return unsupported(
+          "the test script runs vitest, but vitest is not a dependency in package.json; add it, then rerun",
+          ["package.json:scripts.test"],
+        );
+      return {
+        status: "focused",
+        reason: "Vitest is a dependency: each cycle runs only the changed test files ({changed})",
+        evidence: [
+          "package.json:vitest",
+          ...(test ? ["package.json:scripts.test"] : []),
+          ...evidenceFiles,
+        ],
+        section: {
+          protectTests: true,
+          testPaths,
+          supportPaths: [],
+          runner: {
+            kind: "vitest",
+            // The installed binary: never npx, so a cycle never downloads a runner.
+            run: [
+              "node_modules/.bin/vitest",
+              "run",
+              "--reporter=json",
+              "--outputFile={report}",
+              "{changed}",
+            ],
+          },
+        },
+      };
+    }
+    const others: [string, RegExp][] = [
+      ["jest", /\bjest\b/],
+      ["mocha", /\bmocha\b/],
+      ["ava", /\bava\b/],
+      ["@playwright/test", /\bplaywright\b/],
+    ];
+    const other = others.find(([d, script]) => dep(d) || script.test(test))?.[0];
+    if (/\bbun\s+test\b/.test(test) || (bunLock && !other)) {
+      return {
+        status: "focused",
+        reason: "Bun runs the tests: each cycle runs only the changed test files ({changed})",
+        evidence: [
+          /\bbun\s+test\b/.test(test) ? "package.json:scripts.test" : "bun.lock",
+          ...evidenceFiles,
+        ],
+        section: {
+          protectTests: true,
+          testPaths,
+          supportPaths: [],
+          runner: {
+            kind: "bun",
+            run: ["bun", "test", "--reporter=junit", "--reporter-outfile={report}", "{changed}"],
+          },
+        },
+      };
+    }
+    if (other)
+      return unsupported(
+        `${other} has no TDD runner adapter (supported: bun, vitest, go, pytest); configure workflow.tdd.runner by hand, or leave TDD off`,
+        [`package.json:${other}`],
+      );
+  }
+  if (has("go"))
+    return {
+      status: "fixed-command",
+      reason:
+        "go test -json runs every package: Go has no file selection, so each cycle runs the whole command",
+      evidence: ["go.mod"],
+      section: {
+        protectTests: true,
+        testPaths: ["**/*_test.go"],
+        supportPaths: ["**/testdata/**"],
+        runner: { kind: "go", run: ["go", "test", "-json", "./..."] },
+      },
+    };
+  if (
+    has("python") &&
+    (existsSync(path.join(root, "pytest.ini")) || existsSync(path.join(root, "pyproject.toml")))
+  )
+    return {
+      status: "fixed-command",
+      reason:
+        "pytest runs its whole command; focused selection is only proposed for Bun and Vitest",
+      evidence: [existsSync(path.join(root, "pytest.ini")) ? "pytest.ini" : "pyproject.toml"],
+      section: {
+        protectTests: true,
+        testPaths: ["**/test_*.py", "**/*_test.py"],
+        supportPaths: [],
+        runner: { kind: "pytest", run: ["python3", "-m", "pytest", "--junitxml={report}"] },
+      },
+    };
+  return unsupported(
+    "no supported test runner detected (bun, vitest, go, pytest); TDD stays off until workflow.tdd.runner is configured",
+  );
+}

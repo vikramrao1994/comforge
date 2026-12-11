@@ -4,7 +4,9 @@
  * prerequisites) and the website's setup prompt generator (which shows a capability only once its
  * required versions are released, so the site never promises what npm does not have).
  *
- * Test-driven development is deliberately absent: it is never recommended or set up by onboarding.
+ * Test-driven development is opt-in: its entries are in no profile (`optIn`), so neither the
+ * recommended nor the minimal setup includes them; only an explicit choice does, and even then the
+ * policy stays off until the owner merges `workflow.tdd` to the base branch.
  */
 
 export const ADOPTION_CATALOG_SCHEMA = "comforge-adoption-catalog/v1";
@@ -44,6 +46,8 @@ export interface AdoptionCapability {
   readonly languages: readonly LanguageId[] | "any";
   /** Setup profiles that include it by default. */
   readonly profiles: readonly Exclude<ProfileId, "custom">[];
+  /** Only an explicit choice includes it: never in a profile, never recommended. */
+  readonly optIn?: true;
   /** What must be true before it works, in plain words. */
   readonly prerequisites: readonly string[];
   /** The guide, relative to the repository root. */
@@ -61,6 +65,9 @@ export const CAPABILITY_IDS = [
   "mcp",
   "agent-hooks",
   "governed-delivery",
+  "tdd",
+  "tdd-recovery",
+  "tdd-focused-runs",
 ] as const;
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 
@@ -260,6 +267,51 @@ export const ADOPTION_CAPABILITIES: readonly AdoptionCapability[] = [
       "a fine-grained token for that repository where GitHub commands run",
     ],
     docs: "docs/guides/govern-writes.md",
+  },
+  {
+    id: "tdd",
+    label: "Test-driven development (opt-in)",
+    summary:
+      "Test-first cycles with RED and GREEN evidence the CLI runs itself. Off by default: the owner configures a runner, and each task opts in with start --tdd observe or enforce.",
+    catalog: "governed-writes",
+    requires: { [CLI]: "0.19.0" },
+    agents: "any",
+    languages: ["go", "typescript", "javascript", "python"],
+    profiles: [],
+    optIn: true,
+    prerequisites: [
+      "governed delivery (cycles belong to an initiative)",
+      "workflow.tdd with a runner merged to the base branch (comforge init --tdd off proposes one)",
+    ],
+    docs: "docs/concepts/test-driven-development.md",
+  },
+  {
+    id: "tdd-recovery",
+    label: "TDD recovery and hook mode",
+    summary:
+      "Correct or abandon a cycle that holds no accepted evidence, a tool-call hook TDD mode independent of its general mode, and runner files pinned to the base.",
+    catalog: "governed-writes",
+    requires: { [CLI]: "0.20.0" },
+    agents: "any",
+    languages: ["go", "typescript", "javascript", "python"],
+    profiles: [],
+    optIn: true,
+    prerequisites: ["test-driven development configured"],
+    docs: "docs/concepts/test-driven-development.md",
+  },
+  {
+    id: "tdd-focused-runs",
+    label: "Focused TDD runs",
+    summary:
+      "Each cycle runs only the test files that changed ({changed}) through Bun or Vitest, instead of the whole suite or a wrapper script.",
+    catalog: "governed-writes",
+    requires: { [CLI]: "0.20.0" },
+    agents: "any",
+    languages: ["typescript", "javascript"],
+    profiles: [],
+    optIn: true,
+    prerequisites: ["test-driven development configured", "a Bun or Vitest test runner"],
+    docs: "docs/concepts/test-driven-development.md",
   },
 ];
 

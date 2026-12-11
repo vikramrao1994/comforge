@@ -10,10 +10,12 @@ import {
   detectRepository,
   discoverBaseBranch,
   type ProposedCommand,
+  proposeTddRunner,
   proposeValidation,
 } from "../onboarding.ts";
 import { locateRepository } from "../repository.ts";
 import { gitRun, type Runtime } from "../runtime.ts";
+import type { TddMode } from "../tdd/policy.ts";
 import { PACKAGE_VERSION } from "./agent.ts";
 import type { CommandResult } from "./lifecycle.ts";
 import {
@@ -59,6 +61,11 @@ export interface InitOptions {
   policies?: readonly PolicyChoice[] | "recommended";
   /** Do not ask the remote for its default branch. */
   offline?: boolean;
+  /**
+   * The owner's explicit opt-in to `workflow.tdd` with this repository default (`off` configures
+   * the runner and leaves each task to opt in with `start --tdd`). Omitted, nothing is written.
+   */
+  tdd?: TddMode;
   /** Tests: how @comforge/validation is loaded. */
   validationLoader?: ValidationLoader;
 }
@@ -318,6 +325,41 @@ async function planPolicies(
   return out;
 }
 
+// --- test-driven development (opt-in) ---------------------------------------------------------
+
+/**
+ * What init says about `workflow.tdd`: the configured mode, and what `--tdd MODE` would write.
+ * Informational only: TDD is never recommended, enabled or written without the owner's choice.
+ */
+function tddReport(
+  current: Record<string, unknown> | null,
+  proposal: ReturnType<typeof proposeTddRunner>,
+  chosen: TddMode | undefined,
+) {
+  const workflow = isObject(current?.workflow) ? current.workflow : null;
+  const existing = workflow && isObject(workflow.tdd) ? workflow.tdd : null;
+  return {
+    configured: existing
+      ? {
+          mode: typeof existing.mode === "string" ? existing.mode : "off",
+          runner: existing.runner ?? null,
+        }
+      : null,
+    chosen: chosen ?? null,
+    proposal: {
+      status: proposal.status,
+      reason: proposal.reason,
+      evidence: proposal.evidence,
+      ...(proposal.section
+        ? { runner: proposal.section.runner, testPaths: proposal.section.testPaths }
+        : {}),
+    },
+    note: existing
+      ? "workflow.tdd is kept as you set it: init never changes, lowers or raises its mode or runner"
+      : "off unless you choose it: --tdd off configures the runner and lets each task opt in (start --tdd observe|enforce); --tdd observe or enforce sets the repository default. workflow.tdd is trusted: it applies once merged to the base branch",
+  };
+}
+
 // --- init -------------------------------------------------------------------------------------
 
 export async function init(rt: Runtime, options: InitOptions): Promise<CommandResult> {
@@ -330,6 +372,7 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
   });
   const detection = detectRepository(root, options.languages ?? []);
   const validation = proposeValidation(root, detection);
+  const tddProposal = proposeTddRunner(root, detection);
   const analyzerLanguages = detection.languages
     .filter((l) => l.root)
     .map((l) => l.id)
@@ -382,7 +425,12 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
       present("security"),
     ),
     ...(options.governed ? governedSections(remote.repository, root) : {}),
+    ...(options.tdd && tddProposal.section
+      ? { workflow: { tdd: { mode: options.tdd, ...tddProposal.section } } }
+      : {}),
   } as ConfigInput;
+  if (options.tdd && !tddProposal.section)
+    notes.push(`--tdd ${options.tdd}: nothing written to workflow.tdd: ${tddProposal.reason}`);
   const text = stableJson(config);
   parseConfig(text, "the proposed configuration"); // never propose what the schema refuses
   const file = path.join(root, CONFIG_FILE);
@@ -441,6 +489,7 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
     content: config,
     ...(merge ? { changes: merge.changes } : {}),
     ...(options.governed ? { ownerDecisions: OWNER_DECISIONS } : {}),
+    tdd: tddReport(current, tddProposal, options.tdd),
   };
   const shownPolicies = (list: readonly PolicyResult[], withContent: boolean) =>
     list.length

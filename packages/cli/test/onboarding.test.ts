@@ -350,7 +350,11 @@ describe("doctor onboarding", () => {
     expect(ids(first)).toEqual([...CAPABILITY_IDS]);
     for (const c of first.json.onboarding.capabilities)
       expect(CAPABILITY_STATUSES).toContain(c.status);
-    expect(ids(first)).not.toContain("tdd");
+    // TDD is listed for the owner to choose, but never recommended or active by default.
+    for (const c of first.json.onboarding.capabilities.filter((c: { id: string }) =>
+      c.id.startsWith("tdd"),
+    ))
+      expect(["available", "unsupported"]).toContain(c.status);
     await f.cli(["init", "--write"]);
     const plan = await f.cli(["doctor"]);
     expect(plan.json.onboarding.state).toBe("local-plan");
@@ -395,5 +399,172 @@ describe("doctor onboarding", () => {
     expect(status(r, "agent-hooks")).toBe("HOOK_NEEDS_PACKAGE_JSON");
     expect(status(r, "architecture")).toBe("POLICY_MISSING");
     expect(status(r, "policy-governance")).toBe("SECURITY_POLICY_MISSING");
+  });
+});
+
+describe("test-driven development is opt-in", () => {
+  const TS_TESTED = { ...TS, "src/store/index.test.ts": "import { test } from 'bun:test';\n" };
+  const tddOf = (f: Fixture) =>
+    JSON.parse(readFileSync(path.join(f.repo, "comforge.config.json"), "utf8")).workflow?.tdd;
+  const capabilityOf = (
+    r: { json: { onboarding: { capabilities: { id: string }[] } } },
+    id: string,
+    // biome-ignore lint/suspicious/noExplicitAny: tests read command JSON by path
+  ): any => r.json.onboarding.capabilities.find((c) => c.id === id);
+
+  test("without --tdd nothing is written or recommended; the proposal is information only", async () => {
+    const f = fixture(TS_TESTED);
+    const r = await f.cli(["init", "--write", "--offline"]);
+    expect(r.code).toBe(0);
+    expect(tddOf(f)).toBeUndefined();
+    expect(r.json.tdd).toMatchObject({ configured: null, chosen: null });
+    expect(r.json.tdd.proposal.status).toBe("focused");
+    expect(JSON.stringify(r.json.recommendations)).not.toMatch(/tdd|test-driven/i);
+    expect(existsSync(path.join(f.repo, "RAN-A-SCRIPT"))).toBe(false);
+    const d = await f.cli(["doctor", "--offline"]);
+    expect(capabilityOf(d, "tdd")).toMatchObject({ status: "available", reasonCode: "TDD_OFF" });
+  });
+
+  test("--tdd off on Bun: a {changed} runner from the files that exist, off for every task until it opts in", async () => {
+    const f = fixture(TS_TESTED);
+    const r = await f.cli(["init", "--tdd", "off", "--write", "--offline"]);
+    expect(r.code).toBe(0);
+    expect(tddOf(f)).toEqual({
+      mode: "off",
+      protectTests: true,
+      testPaths: ["**/*.test.ts"],
+      supportPaths: [],
+      runner: {
+        kind: "bun",
+        run: ["bun", "test", "--reporter=junit", "--reporter-outfile={report}", "{changed}"],
+      },
+    });
+    parseConfig(readFileSync(path.join(f.repo, "comforge.config.json"), "utf8"), "test");
+    expect(existsSync(path.join(f.repo, "RAN-A-SCRIPT"))).toBe(false);
+  });
+
+  test("Vitest: the installed binary with its JSON report, never npx", async () => {
+    const f = fixture({
+      "package.json": `${JSON.stringify({
+        name: "web",
+        scripts: { test: "vitest run" },
+        devDependencies: { vitest: "3.2.7" },
+      })}\n`,
+      "tsconfig.json": "{}\n",
+      "src/a.spec.ts": "",
+    });
+    await f.cli(["init", "--tdd", "observe", "--write", "--offline"]);
+    expect(tddOf(f)).toMatchObject({
+      mode: "observe",
+      testPaths: ["**/*.spec.ts"],
+      runner: {
+        kind: "vitest",
+        run: [
+          "node_modules/.bin/vitest",
+          "run",
+          "--reporter=json",
+          "--outputFile={report}",
+          "{changed}",
+        ],
+      },
+    });
+  });
+
+  test("Go gets the whole command, never a file selection; Jest and Playwright are not guessed", async () => {
+    const go = fixture(GO);
+    const r = await go.cli(["init", "--tdd", "off", "--write", "--offline"]);
+    expect(r.json.tdd.proposal.status).toBe("fixed-command");
+    expect(tddOf(go).runner).toEqual({ kind: "go", run: ["go", "test", "-json", "./..."] });
+    expect(JSON.stringify(tddOf(go))).not.toContain("{changed}");
+    for (const dep of ["jest", "@playwright/test"]) {
+      const f = fixture({
+        "package.json": `${JSON.stringify({ name: "x", devDependencies: { [dep]: "1.0.0" } })}\n`,
+      });
+      const j = await f.cli(["init", "--tdd", "off", "--write", "--offline"]);
+      expect(j.code).toBe(0);
+      expect(j.json.tdd.proposal.status).toBe("unsupported");
+      expect(j.json.notes.join("\n")).toContain("nothing written to workflow.tdd");
+      expect(tddOf(f)).toBeUndefined();
+    }
+  });
+
+  test("a rerun keeps the owner's TDD policy: never lowered, never switched to {changed}", async () => {
+    const f = fixture(TS_TESTED);
+    await f.cli(["init", "--write", "--offline"]);
+    const file = path.join(f.repo, "comforge.config.json");
+    const config = JSON.parse(readFileSync(file, "utf8"));
+    const owner = {
+      mode: "enforce",
+      protectTests: true,
+      testPaths: ["test/**/*.test.ts"],
+      supportPaths: [],
+      runner: {
+        kind: "bun",
+        run: ["bun", "test", "--reporter=junit", "--reporter-outfile={report}"],
+      },
+    };
+    config.workflow = { tdd: owner };
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+    const r = await f.cli(["init", "--tdd", "off", "--write", "--offline"]);
+    expect(r.code).toBe(0);
+    expect(tddOf(f)).toEqual(owner);
+    const kept = r.json.changes
+      .filter((c: { kind: string }) => c.kind === "keep")
+      .map((c: { path: string }) => c.path);
+    expect(kept).toEqual(
+      expect.arrayContaining([
+        "/workflow/tdd/mode",
+        "/workflow/tdd/runner/run",
+        "/workflow/tdd/testPaths",
+      ]),
+    );
+    expect(r.json.tdd.configured.mode).toBe("enforce");
+  });
+
+  test("doctor: a working-copy policy waits for the base; a trusted {changed} runner is active", async () => {
+    const f = fixture(TS_TESTED);
+    await f.cli(["init", "--tdd", "off", "--write", "--offline"]);
+    const pending = await f.cli(["doctor", "--offline"]);
+    expect(capabilityOf(pending, "tdd")).toMatchObject({
+      status: "blocked",
+      reasonCode: "TDD_NOT_ON_BASE",
+    });
+    f.sh(f.repo, "git", "add", "-A");
+    f.sh(f.repo, "git", "commit", "--quiet", "-m", "adopt");
+    f.sh(f.repo, "git", "push", "--quiet", "origin", "HEAD:main");
+    f.sh(f.repo, "git", "fetch", "--quiet", "origin");
+    const trusted = await f.cli(["doctor", "--offline"]);
+    expect(capabilityOf(trusted, "tdd")).toMatchObject({
+      status: "active",
+      reasonCode: "TDD_TASK_OPT_IN",
+    });
+    expect(capabilityOf(trusted, "tdd-recovery").status).toBe("active");
+    expect(capabilityOf(trusted, "tdd-focused-runs")).toMatchObject({
+      status: "active",
+      reasonCode: "FOCUSED_SELECTION",
+    });
+  });
+});
+
+describe("diagnostics never confer authority", () => {
+  test("an uncommitted authorization in the working copy does not make doctor ready-governed", async () => {
+    world = createWorld({
+      config: baseConfig({ security: { credentials: { source: "env", variable: "ACME_TOKEN" } } }),
+    });
+    const file = path.join(world.primary, "comforge.config.json");
+    const config = JSON.parse(readFileSync(file, "utf8"));
+    config.security.authorization = { mode: "operator" };
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+    const r = await world.cli(["doctor"]);
+    expect(r.json.onboarding.state).toBe("awaiting-owner-authorization");
+    expect(r.json.onboarding.authorization).toMatchObject({
+      mode: null,
+      writes: "refused",
+      workingMode: "operator",
+    });
+    const governed = r.json.onboarding.capabilities.find(
+      (c: { id: string }) => c.id === "governed-delivery",
+    );
+    expect(governed.reasonCode).toBe("AUTHORIZATION_MISSING");
   });
 });

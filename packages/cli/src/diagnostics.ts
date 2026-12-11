@@ -10,8 +10,13 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ADOPTION_CAPABILITIES, type CapabilityId } from "./adoption.ts";
-import { CONFIG_FILE, type ComforgeConfig } from "./config.ts";
-import { type BranchDiscovery, detectRepository, discoverBaseBranch } from "./onboarding.ts";
+import { CONFIG_FILE, type ComforgeConfig, parseConfig } from "./config.ts";
+import {
+  type BranchDiscovery,
+  detectRepository,
+  discoverBaseBranch,
+  proposeTddRunner,
+} from "./onboarding.ts";
 import { gitRun, type Runtime } from "./runtime.ts";
 
 export const ONBOARDING_STATES = [
@@ -114,6 +119,113 @@ const depends = (pkg: Record<string, unknown> | null, name: string) =>
     (k) => typeof pkg[k] === "object" && pkg[k] !== null && name in (pkg[k] as object),
   );
 
+type Reporter = (
+  id: CapabilityId,
+  status: CapabilityStatus,
+  reasonCode: string,
+  reason: string,
+  remediation: string | null,
+  evidence?: string[],
+) => CapabilityReport;
+
+/**
+ * The opt-in TDD capabilities. Never `recommended`: TDD is the owner's choice, so the best status
+ * an unconfigured repository gets is `available`. Judged by the trusted base's workflow.tdd, the
+ * policy every task pins; a working-copy section is reported as waiting for the merge.
+ */
+function tddCapabilities(
+  root: string,
+  trusted: ComforgeConfig | null,
+  working: ComforgeConfig | null,
+  report: Reporter,
+): CapabilityReport[] {
+  const tdd = trusted?.workflow.tdd ?? null;
+  const pending = !tdd?.runner && !!working?.workflow.tdd.runner;
+  const detection = detectRepository(root);
+  const proposal = proposeTddRunner(root, detection);
+  const out: CapabilityReport[] = [];
+  if (tdd?.runner) {
+    out.push(
+      report(
+        "tdd",
+        "active",
+        tdd.mode === "off" ? "TDD_TASK_OPT_IN" : `TDD_${tdd.mode.toUpperCase()}`,
+        tdd.mode === "off"
+          ? `a ${tdd.runner.kind} runner is configured and the default is off: a task opts in with start --tdd observe|enforce`
+          : `every task runs under ${tdd.mode} (a task can raise it, never lower it)`,
+        null,
+        ["workflow.tdd"],
+      ),
+    );
+  } else
+    out.push(
+      report(
+        "tdd",
+        pending ? "blocked" : proposal.section ? "available" : "unsupported",
+        pending ? "TDD_NOT_ON_BASE" : proposal.section ? "TDD_OFF" : "NO_TDD_RUNNER",
+        pending
+          ? "workflow.tdd is in the working copy only: it is trusted, so it applies once merged to the base branch"
+          : proposal.section
+            ? `off (the default). If you choose it: ${proposal.reason}`
+            : proposal.reason,
+        pending
+          ? `merge ${CONFIG_FILE} to the base branch through your normal review`
+          : proposal.section
+            ? "only if you want it: comforge init --tdd off (review), then --write and merge"
+            : null,
+        proposal.evidence.slice(),
+      ),
+    );
+  const configured = !!tdd?.runner;
+  out.push(
+    report(
+      "tdd-recovery",
+      configured ? "active" : "available",
+      configured ? "TDD_RECOVERY_READY" : "TDD_NOT_CONFIGURED",
+      configured
+        ? "tdd reset corrects (--expect, --allow-missing) or abandons (--abandon) a cycle with no accepted evidence; agent install --hooks --tdd-mode sets the hook's TDD enforcement on its own"
+        : "needs test-driven development configured first",
+      null,
+    ),
+  );
+  const focused = tdd?.runner?.run.includes("{changed}") ?? false;
+  out.push(
+    focused
+      ? report(
+          "tdd-focused-runs",
+          "active",
+          "FOCUSED_SELECTION",
+          "workflow.tdd.runner.run has {changed}: each cycle runs only the changed test files",
+          null,
+          ["workflow.tdd.runner"],
+        )
+      : configured
+        ? report(
+            "tdd-focused-runs",
+            proposal.status === "focused" ? "available" : "unsupported",
+            "FIXED_COMMAND",
+            proposal.status === "focused"
+              ? "the configured runner is a fixed command and is kept as it is; {changed} in runner.run would run only the changed test files"
+              : `the configured runner is a fixed command; ${proposal.reason}`,
+            proposal.status === "focused"
+              ? "only if you want it: change workflow.tdd.runner on the base branch, in a change of its own (see the concept doc's migration from a wrapper)"
+              : null,
+            ["workflow.tdd.runner"],
+          )
+        : report(
+            "tdd-focused-runs",
+            proposal.status === "focused" ? "available" : "unsupported",
+            proposal.status === "focused" ? "TDD_NOT_CONFIGURED" : "NO_FOCUSED_RUNNER",
+            proposal.status === "focused"
+              ? "needs test-driven development configured first; init --tdd proposes a {changed} runner here"
+              : proposal.reason,
+            null,
+            proposal.evidence.slice(),
+          ),
+  );
+  return out;
+}
+
 export interface OnboardingReport {
   readonly state: OnboardingState;
   readonly readOnlyReady: boolean;
@@ -169,7 +281,15 @@ export function onboardingReport(rt: Runtime, input: OnboardingInput): Onboardin
     digest: trusted === null ? null : createHash("sha256").update(trusted).digest("hex"),
   };
   const committedLocally = gitRun(rt, root, ["cat-file", "-e", `HEAD:${CONFIG_FILE}`]).status === 0;
-  const authorizationMode = working?.security.authorization?.mode ?? null;
+  // Authority comes from the trusted base only, as in every governed command: an uncommitted
+  // edit to security.authorization never makes this report ready-governed.
+  let trustedConfig: ComforgeConfig | null = null;
+  try {
+    if (trusted !== null) trustedConfig = parseConfig(trusted, `${ref}:${CONFIG_FILE}`);
+  } catch {}
+  const workingMode = working?.security.authorization?.mode ?? null;
+  const authorizationMode =
+    trusted === null ? workingMode : (trustedConfig?.security.authorization?.mode ?? null);
   const state: OnboardingState = !working
     ? "uninitialized"
     : trusted === null
@@ -528,10 +648,17 @@ export function onboardingReport(rt: Runtime, input: OnboardingInput): Onboardin
     );
   };
   capabilities.push(governed());
+  capabilities.push(...tddCapabilities(root, trustedConfig, working, report));
 
   const credential = working?.security.credentials;
   const authorization = {
     mode: authorizationMode,
+    ...(trusted !== null && workingMode !== authorizationMode
+      ? {
+          workingMode,
+          workingNote: `the working copy sets ${workingMode ?? "no"} authorization; it applies only once merged to ${ref}`,
+        }
+      : {}),
     writes: (authorizationMode ?? "refused") as OnboardingReport["authorization"]["writes"],
     credential: {
       source:

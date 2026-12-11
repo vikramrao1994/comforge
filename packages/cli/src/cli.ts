@@ -166,6 +166,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--base-branch",
     "--language",
     "--policies",
+    "--tdd",
     "--offline",
   ],
   doctor: ["--offline"],
@@ -362,6 +363,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           : chosen.length
             ? { policies: chosen as PolicyChoice[] }
             : {}),
+        ...(p.flags.has("--tdd") ? { tdd: tddModeArg(str(p, "--tdd")) } : {}),
       });
     }
     case "doctor":
