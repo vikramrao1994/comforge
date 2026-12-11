@@ -13,6 +13,8 @@ export interface CatalogInput {
     profiles: readonly string[];
     prerequisites: readonly string[];
     docs: string;
+    /** Only an explicit choice includes it: never in a profile. */
+    optIn?: boolean;
   }[];
 }
 
@@ -30,6 +32,8 @@ export interface AdoptionCapabilityData {
   released: boolean;
   /** What it needs, e.g. "@comforge/cli 0.20.0". */
   requires: string[];
+  /** Only an explicit custom choice includes it (test-driven development). */
+  optIn: boolean;
 }
 
 export interface AdoptionData {

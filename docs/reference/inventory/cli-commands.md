@@ -10,7 +10,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 
 | Command | Usage | Flags | Writes | Dry run by default |
 |---|---|---|---|---|
-| `init` | `comforge init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended\|LIST] [--offline] [--write] [--force]` | `--base-branch` `--force` `--governed` `--language` `--offline` `--policies` `--write` | repository file, only with --write | yes |
+| `init` | `comforge init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended\|LIST] [--tdd off\|observe\|enforce] [--offline] [--write] [--force]` | `--base-branch` `--force` `--governed` `--language` `--offline` `--policies` `--tdd` `--write` | repository file, only with --write | yes |
 | `agent` | `comforge agent install --client claude-code\|codex\|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off\|observe\|enforce] [--tdd-mode off\|observe\|enforce] [--fail-closed] [--scope project\|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] \| agent hooks <status\|check\|uninstall> [--client claude-code\|codex\|opencode] [--scope project\|local] [--write] [--force] \| agent hooks evaluate [--client claude-code\|codex\|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]` | `--client` `--event` `--fail-closed` `--force` `--github-servers` `--hooks` `--mcp` `--mode` `--offline` `--other-servers` `--scope` `--tdd-mode` `--toolset` `--write` | repository files, only with --write | yes |
 | `doctor` | `comforge doctor [--offline]` | `--offline` | none | — |
 | `capabilities` | `comforge capabilities` | — | none | — |

@@ -41,12 +41,17 @@ const agentNote = computed(() => catalog.agents.find((a) => a.id === options.age
 const rows = computed(() =>
   catalog.capabilities.map((c) => ({ ...c, reason: unavailableReason(c, options, catalog) })),
 );
+const generalRows = computed(() => rows.value.filter((c) => !c.optIn));
+const optInRows = computed(() => rows.value.filter((c) => c.optIn));
+/** The opt-in group starts collapsed, unless the link already selects one of its capabilities. */
+const optInOpen = ref(false);
 
 function apply(next: PromptOptions) {
   Object.assign(options, { ...next, capabilities: [...next.capabilities] });
 }
 onMounted(() => {
   apply(parseOptions(route.query, catalog));
+  optInOpen.value = optInRows.value.some((c) => options.capabilities.includes(c.id));
   mounted.value = true;
   // An invalid or unknown value in the link is dropped from the address too.
   router.replace({ query: toQuery(options) });
@@ -136,7 +141,7 @@ onBeforeUnmount(() => {
           <legend class="text-sm font-medium text-highlighted">Capabilities</legend>
           <p class="mt-1 text-sm text-muted">Only released capabilities can be selected; the others say why.</p>
           <ul class="mt-4 space-y-4">
-            <li v-for="c in rows" :key="c.id">
+            <li v-for="c in generalRows" :key="c.id">
               <UCheckbox
                 :model-value="options.capabilities.includes(c.id)"
                 :label="c.label"
@@ -147,10 +152,29 @@ onBeforeUnmount(() => {
               <p v-if="c.prerequisites.length" class="ml-6 mt-1 text-xs text-muted">Needs: {{ c.prerequisites.join("; ") }}. <NuxtLink :to="c.docs" class="underline underline-offset-2">Guide</NuxtLink></p>
             </li>
           </ul>
+          <details v-if="optInRows.length" class="opt-in mt-6 border-t border-default pt-4" :open="optInOpen || undefined" data-testid="opt-in">
+            <summary class="flex cursor-pointer list-none items-center justify-between rounded py-1 text-sm font-medium text-highlighted">
+              <span>Opt-in: test-driven development</span>
+              <UIcon name="i-lucide-chevron-right" class="opt-in-icon size-4 shrink-0" aria-hidden="true" />
+            </summary>
+            <p class="mt-2 text-sm text-muted">Never part of a recommended or minimal setup. It stays off until the owner chooses it and merges the policy.</p>
+            <ul class="mt-4 space-y-4">
+              <li v-for="c in optInRows" :key="c.id">
+                <UCheckbox
+                  :model-value="options.capabilities.includes(c.id)"
+                  :label="c.label"
+                  :description="c.reason ? `${c.summary} Unavailable: ${c.reason}.` : c.summary"
+                  :disabled="!mounted || c.reason !== null"
+                  @update:model-value="toggle(c.id, $event)"
+                />
+                <p v-if="c.prerequisites.length" class="ml-6 mt-1 text-xs text-muted">Needs: {{ c.prerequisites.join("; ") }}. <NuxtLink :to="c.docs" class="underline underline-offset-2">Guide</NuxtLink></p>
+              </li>
+            </ul>
+          </details>
         </fieldset>
         <p v-else class="border-t border-default pt-6 text-sm text-muted">
           {{ options.profile === "minimal" ? "Minimal sets up validation commands and agent skills, where they are released and the agent supports them." : "Recommended lets the agent choose among the released capabilities that fit your repository." }}
-          Capabilities in the next release are never offered.
+          Capabilities in the next release are never offered, and test-driven development is only ever an explicit custom choice.
         </p>
       </form>
 
@@ -179,3 +203,10 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* As in the docs navigation: the chevron turns to show the open state, instantly. */
+.opt-in[open] .opt-in-icon {
+  transform: rotate(90deg);
+}
+</style>

@@ -2,6 +2,8 @@
  * The setup prompt generator, as pure functions: the same options and catalog always give the same
  * text. The prompt asks an agent to adopt Comforge from the official documentation; it authorizes
  * nothing, solicits no credential, and offers only capabilities whose packages are released.
+ * Test-driven development is opt-in: never in the recommended or minimal prompt, only in a custom
+ * one that selects it, and its candidate features are labelled as not yet on npm.
  */
 import type { AdoptionCapabilityData, AdoptionData } from "../../lib/adoptionTypes";
 
@@ -116,6 +118,37 @@ export function toQuery(options: PromptOptions): Record<string, string> {
 
 const bullet = (c: AdoptionCapabilityData) => `   - ${c.label}: ${c.summary}`;
 
+/** The CLI version that adds `init --tdd`, the TDD recovery options and focused selection. */
+const TDD_CANDIDATE_CLI = "0.20.0";
+
+/**
+ * The test-driven development step, chosen explicitly by the owner. Released features are stated
+ * plainly; features of an unreleased CLI are labelled as candidates the agent may use only when
+ * the installed CLI has them.
+ */
+function tddSection(catalog: AdoptionData, onboardingCli: boolean): string[] {
+  const released = (id: string) => catalog.capabilities.some((c) => c.id === id && c.released);
+  const candidate = `candidate, not yet on npm (cli ${TDD_CANDIDATE_CLI}): use it only if \`comforge --version\` reports ${TDD_CANDIDATE_CLI} or later`;
+  const recovery =
+    "`tdd reset --expect`, `--allow-missing` and `--abandon` correct or abandon a cycle that holds no accepted evidence; the hook's `--tdd-mode` sets TDD enforcement apart from its general mode; `runner.trustedFiles` pins wrapper scripts and runner configuration to the base";
+  const focused =
+    "`{changed}` in the runner command, with `selectPaths` and `maxSelected`, runs only the changed test files with Bun or Vitest";
+  return [
+    "Test-driven development (opt-in, chosen by the owner). It stays off unless the owner chooses it; never turn it on for the repository yourself:",
+    "   - Inspect the test runner the repository actually uses. Supported runners are bun, vitest, go and pytest; Jest, Mocha and Playwright have no adapter, and Go has no file selection (each cycle runs the whole go test command).",
+    onboardingCli
+      ? "   - Run `comforge init --tdd off` without `--write` to preview the proposed `workflow.tdd`, and show it to the owner."
+      : `   - Write the proposed \`workflow.tdd\` (runner, test paths, mode off) from the TDD guide and show it to the owner (\`comforge init --tdd off\` proposes it, ${candidate}).`,
+    "   - Write it and merge it only with the owner's approval: `workflow.tdd` is trusted, so it applies once merged to the base branch.",
+    "   - Each task opts in with `comforge start <TICKET> --issue N --tdd observe` (or `enforce`); a task can raise the repository's mode, never lower it.",
+    "   - Prevention and detection: a tool-call hook in enforce mode denies writes to verified tests and runner files before they run; `comforge verify` detects any other change by digest. Codex runs hooks only in a trusted project.",
+    released("tdd-recovery") ? `   - Recovery: ${recovery}.` : `   - Recovery, ${candidate}: ${recovery}.`,
+    released("tdd-focused-runs")
+      ? `   - Focused runs: ${focused}.`
+      : `   - Focused runs, ${candidate}: ${focused}.`,
+  ];
+}
+
 export function renderPrompt(options: PromptOptions, catalog: AdoptionData): string {
   const agent = agentOf(catalog, options.agent);
   const language = catalog.languages.find((l) => l.id === options.language);
@@ -128,9 +161,12 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
       ? available.filter((c) => options.capabilities.includes(c.id))
       : options.profile === "minimal"
         ? available.filter((c) => MINIMAL.includes(c.id))
-        : available;
+        : available.filter((c) => !c.optIn);
   const minimalFallback = options.profile === "custom" && chosen.length === 0;
-  const setup = minimalFallback ? available.filter((c) => MINIMAL.includes(c.id)) : chosen;
+  const all = minimalFallback ? available.filter((c) => MINIMAL.includes(c.id)) : chosen;
+  // Opt-in capabilities get their own section, never a line in the general list.
+  const setup = all.filter((c) => !c.optIn);
+  const optIn = all.filter((c) => c.optIn);
 
   const policies =
     options.profile === "recommended"
@@ -174,7 +210,7 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
   if (options.profile === "recommended") {
     lines.push(
       `${step++}. Decide which of these released capabilities give this repository practical value, set up only those, and explain each choice:`,
-      ...available.map(bullet),
+      ...setup.map(bullet),
     );
   } else {
     const lead = minimalFallback
@@ -189,6 +225,8 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
       ...setup.map(bullet),
     );
   }
+  if (optIn.some((c) => c.id === "tdd"))
+    lines.push(`${step++}. ${tddSection(catalog, onboardingCli).join("\n")}`);
   lines.push(
     `${step}. Verify: run \`comforge doctor\` again and run the validation commands.`,
     "",

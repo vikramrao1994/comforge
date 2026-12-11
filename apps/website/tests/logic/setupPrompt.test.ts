@@ -47,21 +47,38 @@ describe("the catalog (lib/adoption.ts)", () => {
       knowledge: true,
       architecture: false,
       validation: false,
+      // TDD itself is in the published cli 0.19.0; its recovery and focused runs are not.
+      tdd: true,
+      "tdd-recovery": false,
+      "tdd-focused-runs": false,
     });
     expect(ALL.capabilities.every((c) => c.released)).toBe(true);
     expect(semverAtLeast("0.10.0", "0.9.9")).toBe(true);
     expect(semverAtLeast("0.9.9", "0.10.0")).toBe(false);
   });
 
-  it("refuses an unknown package and never carries test-driven development", () => {
+  it("refuses an unknown package; test-driven development is carried only as an opt-in outside every profile", () => {
     const { problems } = buildAdoption(
       { ...catalog, capabilities: [{ ...FIRST, requires: { "@comforge/nope": "1.0.0" } }] },
       [],
     );
     expect(problems.join("\n")).toContain("@comforge/nope");
-    expect(JSON.stringify(ALL).toLowerCase()).not.toMatch(/tdd|test-driven/);
-    const tdd = buildAdoption({ ...catalog, capabilities: [{ ...FIRST, id: "tdd" as never }] }, []);
-    expect(tdd.problems.join("\n")).toContain("never offers");
+    const tddIds = ALL.capabilities.filter((c) => /tdd/.test(c.id));
+    expect(tddIds.map((c) => c.id)).toEqual(["tdd", "tdd-recovery", "tdd-focused-runs"]);
+    for (const c of tddIds) expect([c.optIn, c.profiles]).toEqual([true, []]);
+    const notOptIn = buildAdoption(
+      { ...catalog, capabilities: [{ ...FIRST, id: "tdd", optIn: false, profiles: [] }] },
+      [{ name: "@comforge/cli", released: "0.20.0" }],
+    );
+    expect(notOptIn.problems.join("\n")).toContain("only ever opt-in");
+    const inProfile = buildAdoption(
+      {
+        ...catalog,
+        capabilities: [{ ...FIRST, id: "tdd", optIn: true, profiles: ["recommended"] }],
+      },
+      [{ name: "@comforge/cli", released: "0.20.0" }],
+    );
+    expect(inProfile.problems.join("\n")).toContain("cannot be in a profile");
   });
 });
 
@@ -188,6 +205,68 @@ describe("renderPrompt", () => {
             expect(p).not.toMatch(/\b(token|password|api key)\s*[:=]/i);
             expect(p.toLowerCase()).not.toMatch(/tdd|test-driven/);
           }
+  });
+});
+
+describe("test-driven development (opt-in)", () => {
+  const TDD = /tdd|test-driven/i;
+  it("never appears in a recommended or minimal prompt", () => {
+    for (const data of [ALL, OLD])
+      for (const profile of ["recommended", "minimal"] as const)
+        for (const repo of ["new", "existing"] as const) {
+          const p = renderPrompt(
+            opts({ profile, repo, capabilities: ["tdd", "tdd-recovery", "tdd-focused-runs"] }),
+            data,
+          );
+          expect(p).not.toMatch(TDD);
+        }
+  });
+
+  it("today's npm: TDD by explicit choice, its next-release features labelled as candidates", () => {
+    const p = renderPrompt(opts({ profile: "custom", capabilities: ["tdd"] }), OLD);
+    expect(p).toContain(
+      "Test-driven development (opt-in, chosen by the owner). It stays off unless the owner chooses it",
+    );
+    expect(p).toContain("`workflow.tdd` is trusted, so it applies once merged to the base branch");
+    expect(p).toContain("`comforge start <TICKET> --issue N --tdd observe`");
+    expect(p).toContain("Go has no file selection");
+    expect(p).toContain("Playwright have no adapter");
+    expect(p).toContain("Codex runs hooks only in a trusted project");
+    expect(p).toContain("Recovery, candidate, not yet on npm (cli 0.20.0)");
+    expect(p).toContain("Focused runs, candidate, not yet on npm (cli 0.20.0)");
+    expect(p).toContain("`comforge --version` reports 0.20.0 or later");
+    expect(p).not.toContain("Run `comforge init --tdd off`");
+    expect(p).toContain("This prompt authorizes nothing");
+    expect(p).toContain("Never create, request, paste or store a credential");
+    // A candidate cannot be selected: the link drops it.
+    expect(
+      parseOptions({ profile: "custom", capabilities: "tdd,tdd-recovery,tdd-focused-runs" }, OLD)
+        .capabilities,
+    ).toEqual(["tdd"]);
+  });
+
+  it("once released: init previews the policy, and nothing is labelled a candidate", () => {
+    const p = renderPrompt(
+      opts({ profile: "custom", capabilities: ["tdd", "tdd-recovery", "tdd-focused-runs"] }),
+      ALL,
+    );
+    expect(p).toContain(
+      "Run `comforge init --tdd off` without `--write` to preview the proposed `workflow.tdd`",
+    );
+    expect(p).not.toContain("candidate");
+    expect(p).toContain("   - Focused runs: `{changed}`");
+    expect(p.match(/Test-driven development \(opt-in/g)).toHaveLength(1);
+    expect(
+      parseOptions({ profile: "custom", capabilities: "tdd-focused-runs,tdd,bogus" }, ALL)
+        .capabilities,
+    ).toEqual(["tdd", "tdd-focused-runs"]);
+  });
+
+  it("Go and Python never get the Bun and Vitest focused runs", () => {
+    expect(
+      parseOptions({ profile: "custom", language: "go", capabilities: "tdd,tdd-focused-runs" }, ALL)
+        .capabilities,
+    ).toEqual(["tdd"]);
   });
 });
 

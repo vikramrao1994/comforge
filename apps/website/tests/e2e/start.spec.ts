@@ -128,3 +128,29 @@ test("320 px wide: stacked, no horizontal overflow, no request to another origin
   expect(overflow).toBeLessThanOrEqual(0);
   expect(external).toEqual([]);
 });
+
+test("test-driven development: a collapsed opt-in group, reachable by keyboard, never in recommended", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await ready(page);
+  await expect(prompt(page)).not.toHaveValue(/test-driven/i);
+  await page.goto("/start?profile=custom");
+  await ready(page);
+  const group = page.getByTestId("opt-in");
+  await expect(group).not.toHaveAttribute("open", /.*/);
+  const tdd = page.getByRole("checkbox", { name: "Test-driven development (opt-in)" });
+  await expect(tdd).toBeHidden();
+  await group.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(group).toHaveAttribute("open", /.*/);
+  await tdd.focus();
+  await page.keyboard.press("Space");
+  await expect(tdd).toBeChecked();
+  await expect(prompt(page)).toHaveValue(/Test-driven development \(opt-in, chosen by the owner\)/);
+  await expect(page).toHaveURL(/capabilities=tdd/);
+  // A link that selects it opens the group.
+  await page.goto("/start?profile=custom&capabilities=tdd");
+  await ready(page);
+  await expect(page.getByTestId("opt-in")).toHaveAttribute("open", /.*/);
+});

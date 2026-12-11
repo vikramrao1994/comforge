@@ -751,7 +751,9 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
         type: TYPE_LABELS[d.type] ?? d.type,
         headings,
         keywords: pageKeywords(md, [...d.keywords, ...d.interfaces]),
-        text: plainText(md).slice(0, 2400),
+        // Each page contributes its first 2,300 characters: the index stays within its budget
+        // as pages are added, without raising it (adoption-001).
+        text: plainText(md).slice(0, 2300),
       };
     }),
   ];
