@@ -10,6 +10,8 @@ interface Parsed {
     command: string;
     positional: string[];
     flags: Map<string, string | true>;
+    /** Every value of a repeatable flag, in order, verbatim (never split). */
+    lists: Map<string, string[]>;
 }
 export declare function parseArgs(argv: readonly string[]): Parsed;
 export declare function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>;

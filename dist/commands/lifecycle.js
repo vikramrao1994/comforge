@@ -305,7 +305,7 @@ function keptSpecification(ctx, trusted, digest) {
         return null;
     }
 }
-async function verifiedSpecification(ctx, trusted, ticket, options, parent, keep = true) {
+export async function verifiedSpecification(ctx, trusted, ticket, options, parent, keep = true) {
     const protocol = specificationProtocol(trusted);
     if (options.issue === undefined) {
         if (protocol && trusted.specification?.required)

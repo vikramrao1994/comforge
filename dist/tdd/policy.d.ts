@@ -329,6 +329,17 @@ export declare function beginCycle(state: TddState, input: {
 }): Transition<Cycle>;
 /** A test identity matches an expectation exactly, or by a ` > ` / `::`-aligned suffix. */
 export declare function matchesExpectation(id: string, expect: string): boolean;
+/**
+ * Hints for a refused RED: runs of adjacent expectations that, joined with a comma as a
+ * comma-separated `--expect` would have split them, match an executed test. Advisory text only:
+ * the expectations are never re-joined or matched approximately. Bounded: at most 3 hints, the
+ * first 20 expectations, titles cut at 200 characters.
+ */
+/** A POSIX shell single-quoted literal. */
+export declare const shellQuote: (s: string) => string;
+export declare function expectationHints(expect: readonly string[], tests: readonly {
+    id: string;
+}[], initiative?: string): string[];
 export interface RunResult {
     exitStatus: number | null;
     timedOut: boolean;

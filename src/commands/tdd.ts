@@ -30,6 +30,7 @@ import {
   type Excusal,
   type ExcusalAction,
   expandRunner,
+  expectationHints,
   expectationProblem,
   type FileDigests,
   hasAcceptedEvidence,
@@ -50,6 +51,7 @@ import {
   tddSummary,
   usesChanged,
 } from "../tdd/policy.ts";
+import type { Tristate } from "../tdd/recommend.ts";
 import { MAX_REPORT_BYTES, parseReport } from "../tdd/reports.ts";
 import {
   changedOfClass,
@@ -59,6 +61,7 @@ import {
   workspaceDigest,
 } from "../tdd/workspace.ts";
 import { type CommandResult, credentialVariables } from "./lifecycle.ts";
+import { tddRecommend } from "./tddRecommend.ts";
 
 type Ctx = CommandContext;
 
@@ -441,8 +444,14 @@ export async function tddRed(ctx: Ctx, options: { id: string }): Promise<Command
     c.targets = evidence.tests;
     c.protected = { digest: digestFiles(frozen as FileDigests), files: frozen as FileDigests };
   });
+  // Advice only: never stored as evidence, never a match. It names a likely split identity.
+  const hints =
+    evidence.classification === "accepted"
+      ? []
+      : expectationHints(cycle.expect, run.report.tests, options.id);
   return outcome(tdd, record, cycle, evidence, {
     ...(advance ? { phase: "red-verified", protectedFiles: Object.keys(frozen ?? {}).length } : {}),
+    ...(hints.length > 0 ? { hints } : {}),
   });
 }
 
@@ -877,6 +886,7 @@ export const TDD_ACTIONS = [
   "refactor",
   "reset",
   "exception",
+  "recommend",
 ] as const;
 export type TddAction = (typeof TDD_ACTIONS)[number];
 
@@ -895,6 +905,14 @@ export interface TddOptions {
   reason?: string;
   /** An owner-signed tdd-exception grant: --accept-dirty, a verified-cycle reset, an exception. */
   grantFile?: string;
+  /** recommend: the published specification to bind the advice to, and its expected digest. */
+  issue?: number;
+  expectDigest?: string;
+  /** recommend: the declared (untrusted) classification of the task. */
+  taskType?: string;
+  deterministic?: Tristate;
+  meaningfulRed?: Tristate;
+  mixedScope?: Tristate;
 }
 
 /** The options each action reads; any other option given is refused, never ignored. */
@@ -906,6 +924,7 @@ const ACCEPTS: Record<TddAction, readonly (keyof TddOptions)[]> = {
   refactor: ["noOp"],
   reset: ["expect", "allowMissing", "abandon", "reason", "grantFile"],
   exception: ["reason", "grantFile"],
+  recommend: ["issue", "expectDigest", "taskType", "deterministic", "meaningfulRed", "mixedScope"],
 };
 
 const FLAG: Record<string, string> = {
@@ -917,6 +936,12 @@ const FLAG: Record<string, string> = {
   abandon: "--abandon",
   reason: "--reason",
   grantFile: "--grant",
+  issue: "--issue",
+  expectDigest: "--expect-digest",
+  taskType: "--task-type",
+  deterministic: "--deterministic",
+  meaningfulRed: "--meaningful-red",
+  mixedScope: "--mixed-scope",
 };
 
 /** Refuses an option the action does not read, and combinations it cannot honour. */
@@ -985,6 +1010,18 @@ export async function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult>
       });
     case "exception":
       return tddException(ctx, { id, reason: options.reason ?? "", grantFile: options.grantFile });
+    case "recommend":
+      return tddRecommend(ctx, {
+        id,
+        ...(options.issue !== undefined ? { issue: options.issue } : {}),
+        ...(options.expectDigest !== undefined ? { expectDigest: options.expectDigest } : {}),
+        classification: {
+          ...(options.taskType !== undefined ? { taskType: options.taskType } : {}),
+          ...(options.deterministic !== undefined ? { deterministic: options.deterministic } : {}),
+          ...(options.meaningfulRed !== undefined ? { meaningfulRed: options.meaningfulRed } : {}),
+          ...(options.mixedScope !== undefined ? { mixedScope: options.mixedScope } : {}),
+        },
+      });
     default:
       return fail("usage", `tdd actions: ${TDD_ACTIONS.join(", ")}`);
   }

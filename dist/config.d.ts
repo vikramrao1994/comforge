@@ -109,6 +109,21 @@ export declare const SECTION_DEFAULTS: {
                 trustedFiles?: string[] | undefined;
             } | null;
         };
+        tddRecommendation?: {
+            enabled: boolean;
+            taskTypes: string[];
+            rules: {
+                id: string;
+                when: {
+                    taskTypes?: string[] | undefined;
+                    deterministic?: ("no" | "unknown" | "yes")[] | undefined;
+                    meaningfulRed?: ("no" | "unknown" | "yes")[] | undefined;
+                    mixedScope?: ("no" | "unknown" | "yes")[] | undefined;
+                };
+                recommend: "enforce" | "observe" | "off";
+            }[];
+            fallback: "enforce" | "observe" | "off";
+        } | undefined;
     };
 };
 export declare const ConfigSchema: z.ZodObject<{
@@ -234,6 +249,41 @@ export declare const ConfigSchema: z.ZodObject<{
                 trustedFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>;
+        tddRecommendation: z.ZodOptional<z.ZodObject<{
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            taskTypes: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            rules: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                when: z.ZodObject<{
+                    taskTypes: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    deterministic: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                        no: "no";
+                        unknown: "unknown";
+                        yes: "yes";
+                    }>>>;
+                    meaningfulRed: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                        no: "no";
+                        unknown: "unknown";
+                        yes: "yes";
+                    }>>>;
+                    mixedScope: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                        no: "no";
+                        unknown: "unknown";
+                        yes: "yes";
+                    }>>>;
+                }, z.core.$strict>;
+                recommend: z.ZodEnum<{
+                    enforce: "enforce";
+                    observe: "observe";
+                    off: "off";
+                }>;
+            }, z.core.$strict>>>;
+            fallback: z.ZodDefault<z.ZodEnum<{
+                enforce: "enforce";
+                observe: "observe";
+                off: "off";
+            }>>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     review: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         reviewScheme: z.ZodString;
@@ -355,6 +405,21 @@ export declare const trustedPart: (config: ComforgeConfig) => {
                 trustedFiles?: string[] | undefined;
             } | null;
         };
+        tddRecommendation?: {
+            enabled: boolean;
+            taskTypes: string[];
+            rules: {
+                id: string;
+                when: {
+                    taskTypes?: string[] | undefined;
+                    deterministic?: ("no" | "unknown" | "yes")[] | undefined;
+                    meaningfulRed?: ("no" | "unknown" | "yes")[] | undefined;
+                    mixedScope?: ("no" | "unknown" | "yes")[] | undefined;
+                };
+                recommend: "enforce" | "observe" | "off";
+            }[];
+            fallback: "enforce" | "observe" | "off";
+        } | undefined;
     } | {
         pattern: string;
         branchPrefix: string;

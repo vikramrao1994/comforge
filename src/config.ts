@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CliError, fail } from "./errors.ts";
 import { canonical } from "./json.ts";
 import { RUNNER_KINDS, TDD_MODES } from "./tdd/policy.ts";
+import { TASK_TYPE, TRISTATE } from "./tdd/recommend.ts";
 
 /**
  * `comforge.config.json`: one versioned, strictly validated file at the repository root.
@@ -199,7 +200,68 @@ const TddSection = z
         path: ["protectTests"],
       });
   });
-const WorkflowSection = z.object({ tdd: TddSection.default(TddSection.parse({})) }).strict();
+/**
+ * Advisory TDD recommendations (`workflow.tddRecommendation`): the repository's own rules for
+ * which mode suits a declared kind of task. Absent or `enabled: false` (the default): no
+ * recommendation. Trusted: read from the base revision. Kept out of `workflow.tdd`, so it never
+ * changes a pinned policy or its digest, and it activates nothing.
+ */
+const TASK_TYPE_ID = z.string().regex(TASK_TYPE, "a task type is 1-40 of a-z 0-9 -");
+const FACT = z.array(z.enum(TRISTATE)).min(1).max(3);
+const TddRecommendationSection = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** The task types a classification may declare; any other is reported as unknown. */
+    taskTypes: z.array(TASK_TYPE_ID).max(50).default([]),
+    /** Evaluated in order; the first rule whose every condition holds decides. */
+    rules: z
+      .array(
+        z
+          .object({
+            id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/),
+            when: z
+              .object({
+                taskTypes: z.array(TASK_TYPE_ID).min(1).max(50).optional(),
+                deterministic: FACT.optional(),
+                meaningfulRed: FACT.optional(),
+                mixedScope: FACT.optional(),
+              })
+              .strict(),
+            recommend: z.enum(TDD_MODES),
+          })
+          .strict(),
+      )
+      .max(100)
+      .default([]),
+    /** The advice when no rule matches. */
+    fallback: z.enum(TDD_MODES).default("off"),
+  })
+  .strict()
+  .superRefine((r, issue) => {
+    const ids = new Set<string>();
+    r.rules.forEach((rule, i) => {
+      if (ids.has(rule.id))
+        issue.addIssue({
+          code: "custom",
+          message: `duplicate rule id ${rule.id}`,
+          path: ["rules", i, "id"],
+        });
+      ids.add(rule.id);
+      for (const t of rule.when.taskTypes ?? [])
+        if (!r.taskTypes.includes(t))
+          issue.addIssue({
+            code: "custom",
+            message: `task type ${t} is not listed in taskTypes`,
+            path: ["rules", i, "when", "taskTypes"],
+          });
+    });
+  });
+const WorkflowSection = z
+  .object({
+    tdd: TddSection.default(TddSection.parse({})),
+    tddRecommendation: TddRecommendationSection.optional(),
+  })
+  .strict();
 
 const PublicationSection = z
   .object({

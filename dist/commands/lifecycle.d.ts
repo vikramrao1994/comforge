@@ -18,6 +18,13 @@ export declare function start(ctx: CommandContext, options: {
     tdd?: TddMode;
 }): Promise<CommandResult>;
 export declare const credentialVariables: (config: ComforgeConfig) => string[];
+export declare function verifiedSpecification(ctx: CommandContext, trusted: ComforgeConfig, ticket: string, options: {
+    issue?: number;
+    expectDigest?: string;
+}, parent: InitiativeRecord | null, keep?: boolean): Promise<{
+    issueNumber: number;
+    digest: string;
+} | null>;
 /**
  * Brings an existing pull request under the lifecycle in place: a new initiative whose branch is
  * the pull request's own, bound to its exact head (`--expect-head`), its repository, its base and

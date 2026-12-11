@@ -563,6 +563,42 @@ export function matchesExpectation(id: string, expect: string): boolean {
   return id.endsWith(` > ${expect}`) || id.endsWith(`::${expect}`) || id.endsWith(`/${expect}`);
 }
 
+/**
+ * Hints for a refused RED: runs of adjacent expectations that, joined with a comma as a
+ * comma-separated `--expect` would have split them, match an executed test. Advisory text only:
+ * the expectations are never re-joined or matched approximately. Bounded: at most 3 hints, the
+ * first 20 expectations, titles cut at 200 characters.
+ */
+/** A POSIX shell single-quoted literal. */
+export const shellQuote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+
+export function expectationHints(
+  expect: readonly string[],
+  tests: readonly { id: string }[],
+  initiative = "<initiative>",
+): string[] {
+  const hints: string[] = [];
+  const list = expect.slice(0, 20);
+  const cut = (s: string) => (s.length > 200 ? `${s.slice(0, 199)}…` : s);
+  for (let i = 0; i < list.length && hints.length < 3; i++)
+    for (let j = list.length; j >= i + 2 && hints.length < 3; j--) {
+      const joined = list.slice(i, j).join(",");
+      const test = tests.find((t) => matchesExpectation(t.id, joined));
+      if (!test) continue;
+      hints.push(
+        `expectations ${list
+          .slice(i, j)
+          .map((e) => JSON.stringify(cut(e)))
+          .join(
+            " + ",
+          )} look like one test title split at its commas (${JSON.stringify(cut(test.id))}); name it whole with --expect-test (repeatable, never split), for example: comforge tdd reset ${initiative} --reason TEXT --expect-test ${shellQuote(cut(joined))}`,
+      );
+      i = j - 1;
+      break;
+    }
+  return hints;
+}
+
 export interface RunResult {
   exitStatus: number | null;
   timedOut: boolean;

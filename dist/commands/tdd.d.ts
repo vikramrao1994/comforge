@@ -1,4 +1,5 @@
 import { type CommandContext } from "../context.ts";
+import type { Tristate } from "../tdd/recommend.ts";
 import { type CommandResult } from "./lifecycle.ts";
 type Ctx = CommandContext;
 export declare function tddStatus(ctx: Ctx, options: {
@@ -65,7 +66,7 @@ export declare function tddException(ctx: Ctx, options: {
     reason: string;
     grantFile?: string;
 }): Promise<CommandResult>;
-export declare const TDD_ACTIONS: readonly ["status", "begin", "red", "green", "refactor", "reset", "exception"];
+export declare const TDD_ACTIONS: readonly ["status", "begin", "red", "green", "refactor", "reset", "exception", "recommend"];
 export type TddAction = (typeof TDD_ACTIONS)[number];
 export interface TddOptions {
     action: TddAction;
@@ -82,6 +83,14 @@ export interface TddOptions {
     reason?: string;
     /** An owner-signed tdd-exception grant: --accept-dirty, a verified-cycle reset, an exception. */
     grantFile?: string;
+    /** recommend: the published specification to bind the advice to, and its expected digest. */
+    issue?: number;
+    expectDigest?: string;
+    /** recommend: the declared (untrusted) classification of the task. */
+    taskType?: string;
+    deterministic?: Tristate;
+    meaningfulRed?: Tristate;
+    mixedScope?: Tristate;
 }
 /** `comforge tdd <action> <initiative>`: one entry point for the CLI, the services and MCP. */
 export declare function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult>;

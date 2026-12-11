@@ -26,6 +26,11 @@ import { locateRepository } from "./repository.js";
 import { defaultRuntime } from "./runtime.js";
 import { createLifecycleServices } from "./services.js";
 import { TDD_MODES } from "./tdd/policy.js";
+/**
+ * Flags that may be given more than once. Each value is kept whole: `--expect-test` takes one
+ * full test identity, commas and all. In the `--flag=value` form the value may start with `--`.
+ */
+const REPEATABLE_FLAGS = new Set(["--expect-test"]);
 const VALUE_FLAGS = new Set([
     "--grant",
     "--base-branch",
@@ -34,6 +39,11 @@ const VALUE_FLAGS = new Set([
     "--tdd",
     "--criterion",
     "--expect",
+    "--expect-test",
+    "--task-type",
+    "--deterministic",
+    "--meaningful-red",
+    "--mixed-scope",
     "--policy",
     "--graph",
     "--template",
@@ -101,6 +111,7 @@ const VALUE_FLAGS = new Set([
 export function parseArgs(argv) {
     const positional = [];
     const flags = new Map();
+    const lists = new Map();
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg.startsWith("--")) {
@@ -108,9 +119,12 @@ export function parseArgs(argv) {
             const name = eq > 0 ? arg.slice(0, eq) : arg;
             if (VALUE_FLAGS.has(name)) {
                 const value = eq > 0 ? arg.slice(eq + 1) : argv[++i];
-                if (value === undefined || value.startsWith("--"))
+                const literal = eq > 0 && REPEATABLE_FLAGS.has(name);
+                if (value === undefined || (value.startsWith("--") && !literal))
                     fail("usage", `${name} needs a value`);
                 flags.set(name, value);
+                if (REPEATABLE_FLAGS.has(name))
+                    lists.set(name, [...(lists.get(name) ?? []), value]);
             }
             else
                 flags.set(name, true);
@@ -119,7 +133,7 @@ export function parseArgs(argv) {
             positional.push(arg);
     }
     const [command = "", ...rest] = positional;
-    return { command, positional: rest, flags };
+    return { command, positional: rest, flags, lists };
 }
 const KNOWN_FLAGS = {
     init: [
@@ -156,6 +170,13 @@ const KNOWN_FLAGS = {
     tdd: [
         "--criterion",
         "--expect",
+        "--expect-test",
+        "--issue",
+        "--expect-digest",
+        "--task-type",
+        "--deterministic",
+        "--meaningful-red",
+        "--mixed-scope",
         "--allow-missing",
         "--no-allow-missing",
         "--abandon",
@@ -642,13 +663,26 @@ export async function runCommand(p, rt) {
             if (p.flags.has("--allow-missing") && p.flags.has("--no-allow-missing"))
                 fail("usage", "--allow-missing and --no-allow-missing contradict each other");
             const has = (flag) => p.flags.has(flag);
+            const expect = expectations(p);
+            const tristate = (flag, key) => {
+                if (!has(flag))
+                    return {};
+                const v = str(p, flag);
+                if (v !== "yes" && v !== "no" && v !== "unknown")
+                    fail("usage", `${flag} takes yes, no or unknown`);
+                return { [key]: v };
+            };
             return unwrap(services.tdd({
                 action: action,
                 id: id,
                 ...(p.flags.has("--criterion") ? { criterion: str(p, "--criterion") } : {}),
-                ...(p.flags.has("--expect")
-                    ? { expect: (str(p, "--expect") ?? "").split(",").filter(Boolean) }
-                    : {}),
+                ...(expect !== undefined ? { expect } : {}),
+                ...(has("--issue") ? { issue: intArg(str(p, "--issue"), "--issue") } : {}),
+                ...(has("--expect-digest") ? { expectDigest: str(p, "--expect-digest") } : {}),
+                ...(has("--task-type") ? { taskType: str(p, "--task-type") } : {}),
+                ...tristate("--deterministic", "deterministic"),
+                ...tristate("--meaningful-red", "meaningfulRed"),
+                ...tristate("--mixed-scope", "mixedScope"),
                 ...(has("--allow-missing") ? { allowMissing: true } : {}),
                 ...(has("--no-allow-missing") ? { allowMissing: false } : {}),
                 ...(has("--accept-dirty") ? { acceptDirty: true } : {}),
@@ -923,6 +957,24 @@ const invoked = (() => {
 })();
 if (invoked)
     process.exitCode = await main(process.argv.slice(2));
+/**
+ * `tdd begin`/`reset` expectations. `--expect A,B` is the comma-separated list it always was
+ * (empty items dropped; `--expect ""` is an explicit empty list). `--expect-test ID`, repeatable,
+ * is one full identity each, verbatim: a test title with commas is never split. Both may be
+ * given; the comma list comes first. Omitted entirely: undefined (a reset keeps its values).
+ */
+function expectations(p) {
+    const literal = p.lists.get("--expect-test") ?? [];
+    for (const id of literal)
+        if (id.trim().length === 0 || id.length > 300)
+            fail("usage", "--expect-test takes one test identity of 1-300 characters");
+    if (!p.flags.has("--expect") && literal.length === 0)
+        return undefined;
+    const legacy = p.flags.has("--expect")
+        ? (str(p, "--expect") ?? "").split(",").filter(Boolean)
+        : [];
+    return [...legacy, ...literal];
+}
 function tddModeArg(value) {
     if (!value || !TDD_MODES.includes(value))
         fail("usage", `--tdd takes one of ${TDD_MODES.join(", ")}`);

@@ -17,10 +17,11 @@ import { fail } from "../errors.js";
 import { canonical } from "../json.js";
 import { childEnv, git } from "../runtime.js";
 import { nowIso } from "../state.js";
-import { appendEvidence, beginCycle, changedPaths, countTests, digestFiles, expandRunner, expectationProblem, hasAcceptedEvidence, judgeGreen, judgeRed, nextAction, openCycle, pick, selectChanged, sha256, TDD_EVIDENCE_SCHEMA, TDD_REASONS, tddRequest, tddSummary, usesChanged, } from "../tdd/policy.js";
+import { appendEvidence, beginCycle, changedPaths, countTests, digestFiles, expandRunner, expectationHints, expectationProblem, hasAcceptedEvidence, judgeGreen, judgeRed, nextAction, openCycle, pick, selectChanged, sha256, TDD_EVIDENCE_SCHEMA, TDD_REASONS, tddRequest, tddSummary, usesChanged, } from "../tdd/policy.js";
 import { MAX_REPORT_BYTES, parseReport } from "../tdd/reports.js";
 import { changedOfClass, changedWithState, protectedFiles, runnerFilesChanged, workspaceDigest, } from "../tdd/workspace.js";
 import { credentialVariables } from "./lifecycle.js";
+import { tddRecommend } from "./tddRecommend.js";
 async function loadTdd(ctx, id) {
     const { record, trusted } = await loadInitiative(ctx, id);
     if (!record.tdd)
@@ -303,8 +304,13 @@ export async function tddRed(ctx, options) {
         c.targets = evidence.tests;
         c.protected = { digest: digestFiles(frozen), files: frozen };
     });
+    // Advice only: never stored as evidence, never a match. It names a likely split identity.
+    const hints = evidence.classification === "accepted"
+        ? []
+        : expectationHints(cycle.expect, run.report.tests, options.id);
     return outcome(tdd, record, cycle, evidence, {
         ...(advance ? { phase: "red-verified", protectedFiles: Object.keys(frozen ?? {}).length } : {}),
+        ...(hints.length > 0 ? { hints } : {}),
     });
 }
 export async function tddGreen(ctx, options) {
@@ -661,6 +667,7 @@ export const TDD_ACTIONS = [
     "refactor",
     "reset",
     "exception",
+    "recommend",
 ];
 /** The options each action reads; any other option given is refused, never ignored. */
 const ACCEPTS = {
@@ -671,6 +678,7 @@ const ACCEPTS = {
     refactor: ["noOp"],
     reset: ["expect", "allowMissing", "abandon", "reason", "grantFile"],
     exception: ["reason", "grantFile"],
+    recommend: ["issue", "expectDigest", "taskType", "deterministic", "meaningfulRed", "mixedScope"],
 };
 const FLAG = {
     criterion: "--criterion",
@@ -681,6 +689,12 @@ const FLAG = {
     abandon: "--abandon",
     reason: "--reason",
     grantFile: "--grant",
+    issue: "--issue",
+    expectDigest: "--expect-digest",
+    taskType: "--task-type",
+    deterministic: "--deterministic",
+    meaningfulRed: "--meaningful-red",
+    mixedScope: "--mixed-scope",
 };
 /** Refuses an option the action does not read, and combinations it cannot honour. */
 function checkOptions(options) {
@@ -739,6 +753,18 @@ export async function tdd(ctx, options) {
             });
         case "exception":
             return tddException(ctx, { id, reason: options.reason ?? "", grantFile: options.grantFile });
+        case "recommend":
+            return tddRecommend(ctx, {
+                id,
+                ...(options.issue !== undefined ? { issue: options.issue } : {}),
+                ...(options.expectDigest !== undefined ? { expectDigest: options.expectDigest } : {}),
+                classification: {
+                    ...(options.taskType !== undefined ? { taskType: options.taskType } : {}),
+                    ...(options.deterministic !== undefined ? { deterministic: options.deterministic } : {}),
+                    ...(options.meaningfulRed !== undefined ? { meaningfulRed: options.meaningfulRed } : {}),
+                    ...(options.mixedScope !== undefined ? { mixedScope: options.mixedScope } : {}),
+                },
+            });
         default:
             return fail("usage", `tdd actions: ${TDD_ACTIONS.join(", ")}`);
     }
