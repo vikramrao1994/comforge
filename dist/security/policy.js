@@ -41,6 +41,14 @@ const RuleBase = {
     /** Per-code overrides: `allow` drops that code, `warn`/`deny` re-rate it. */
     codes: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), CodeAction).default({}),
 };
+/** The policy files a `policy-change` rule watches by default. */
+export const DEFAULT_POLICY_CHANGE_PATHS = [
+    "comforge.architecture.json",
+    "comforge.hygiene.json",
+    "comforge.security.json",
+    "comforge.config.json",
+];
+const RelPathKey = z.string().min(1).max(1024);
 export const DEFAULT_AGENT_SETTINGS = [
     ".claude/settings.json",
     ".claude/settings.local.json",
@@ -187,6 +195,18 @@ const SecurityRules = [
             .array(z.enum(["removed", "added", "changed"]))
             .min(1)
             .max(3),
+    })
+        .strict(),
+    z
+        .object({
+        ...RuleBase,
+        type: z.literal("policy-change"),
+        /** Policy files whose changes are classified against the trusted base. */
+        paths: Globs.min(1).default(DEFAULT_POLICY_CHANGE_PATHS),
+        /** The kind of a file whose name is not a default one (path → kind). */
+        kinds: z
+            .record(RelPathKey, z.enum(["architecture", "hygiene", "security", "config"]))
+            .default({}),
     })
         .strict(),
     z

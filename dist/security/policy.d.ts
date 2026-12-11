@@ -7,6 +7,8 @@ export declare const Action: z.ZodEnum<{
     warn: "warn";
 }>;
 export type Action = z.infer<typeof Action>;
+/** The policy files a `policy-change` rule watches by default. */
+export declare const DEFAULT_POLICY_CHANGE_PATHS: string[];
 export declare const DEFAULT_AGENT_SETTINGS: string[];
 export declare const DEFAULT_MCP_CONFIGS: string[];
 export declare const DEFAULT_WORKFLOWS: string[];
@@ -138,6 +140,27 @@ export declare const SecurityRuleSchema: z.ZodDiscriminatedUnion<readonly [z.Zod
         changed: "changed";
         removed: "removed";
     }>>;
+}, z.core.$strict>, z.ZodObject<{
+    id: z.ZodString;
+    action: z.ZodEnum<{
+        deny: "deny";
+        warn: "warn";
+    }>;
+    description: z.ZodOptional<z.ZodString>;
+    remediation: z.ZodOptional<z.ZodString>;
+    codes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+        allow: "allow";
+        deny: "deny";
+        warn: "warn";
+    }>>>;
+    type: z.ZodLiteral<"policy-change">;
+    paths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    kinds: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+        architecture: "architecture";
+        config: "config";
+        hygiene: "hygiene";
+        security: "security";
+    }>>>;
 }, z.core.$strict>, z.ZodObject<{
     id: z.ZodString;
     action: z.ZodEnum<{
@@ -329,6 +352,27 @@ export declare const SecurityPolicySchema: z.ZodObject<{
             changed: "changed";
             removed: "removed";
         }>>;
+    }, z.core.$strict>, z.ZodObject<{
+        id: z.ZodString;
+        action: z.ZodEnum<{
+            deny: "deny";
+            warn: "warn";
+        }>;
+        description: z.ZodOptional<z.ZodString>;
+        remediation: z.ZodOptional<z.ZodString>;
+        codes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+            allow: "allow";
+            deny: "deny";
+            warn: "warn";
+        }>>>;
+        type: z.ZodLiteral<"policy-change">;
+        paths: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        kinds: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+            architecture: "architecture";
+            config: "config";
+            hygiene: "hygiene";
+            security: "security";
+        }>>>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.ZodString;
         action: z.ZodEnum<{

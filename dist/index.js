@@ -7,5 +7,7 @@ export * from "./graph.js";
 export { checkSuppliedGraph, SELF_PRODUCER, withProvenance } from "./graphTrust.js";
 export { classifyForPlan, runHygiene } from "./hygiene.js";
 export * from "./policy.js";
+export * from "./policyDiff.js";
 export * from "./repository.js";
+export * from "./scaffold.js";
 export * from "./security/index.js";

@@ -10,7 +10,7 @@
     "check": "node check.mjs"
   },
   "dependencies": {
-    "@comforge/validation": "0.6.0",
+    "@comforge/validation": "0.7.0",
     "tree-sitter-go": "^0.25.0",
     "tree-sitter-rust": "^0.24.0",
     "ts-morph": "^28.0.0",

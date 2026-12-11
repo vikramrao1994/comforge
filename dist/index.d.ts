@@ -11,5 +11,7 @@ export { checkSuppliedGraph, SELF_PRODUCER, withProvenance } from "./graphTrust.
 export type { HygieneRunOptions, PlanClassification, PlanEntry } from "./hygiene.ts";
 export { classifyForPlan, runHygiene } from "./hygiene.ts";
 export * from "./policy.ts";
+export * from "./policyDiff.ts";
 export * from "./repository.ts";
+export * from "./scaffold.ts";
 export * from "./security/index.ts";

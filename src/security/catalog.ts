@@ -333,6 +333,44 @@ export const CATALOG: readonly TypeExplanation[] = [
     ],
   },
   {
+    type: "policy-change",
+    summary:
+      "What a change does to a policy file (architecture, hygiene, security or comforge.config.json) compared with the trusted base: tightened, relaxed, equivalent, mixed or unknown. Rules and domains are matched by id and lists compared as sets, so a reorder is equivalent.",
+    reads: "The four default policy files, or the configured paths.",
+    modes: "check only",
+    limits:
+      "Classifies the fields the schemas define a direction for; any other change is unknown, never safe. A rationale is evidence, not an approval.",
+    codes: [
+      {
+        code: "relaxed",
+        meaning:
+          "less is enforced: a rule, domain, command or required check removed, an allowance or exception added, an action lowered",
+        remediation:
+          "Keep the policy, or state the rationale and get the owner's approval for this exact head.",
+      },
+      {
+        code: "mixed",
+        meaning: "the change both tightens and relaxes the policy",
+        remediation: "Split it, or get the owner's approval for the relaxing part.",
+      },
+      {
+        code: "unknown",
+        meaning: "the effect of a change on enforcement cannot be proved from the schema",
+        remediation: "State why it is safe and get the owner's approval.",
+      },
+      {
+        code: "deleted",
+        meaning: "the policy file is deleted, so nothing it enforced is checked",
+        remediation: "Restore it, or remove it in an owner-approved change.",
+      },
+      {
+        code: "unsupported",
+        meaning: "a watched file is not a known policy kind",
+        remediation: "Name its kind in the rule's kinds map.",
+      },
+    ],
+  },
+  {
     type: "instruction-signals",
     summary:
       "Heuristic signals in text added to agent instructions and skills, plus hidden Unicode in any state. Signals, not proof: authorization and isolation are the controls.",

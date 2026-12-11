@@ -25,6 +25,7 @@ import { MAX_SECRET_MATCHES, printable, safeValue } from "./redact.js";
 import { agentPermissions } from "./rules/agentPermissions.js";
 import { mcpServers } from "./rules/mcpServers.js";
 import { instructionSignals, jsonChange, packageManifest, secrets } from "./rules/misc.js";
+import { policyChange } from "./rules/policyChange.js";
 import { Unparseable } from "./rules/types.js";
 import { workflows } from "./rules/workflows.js";
 import { parseSarif, SarifError } from "./sarif.js";
@@ -45,6 +46,7 @@ const IMPLS = {
     workflows: workflows,
     "package-manifest": packageManifest,
     "json-change": jsonChange,
+    "policy-change": policyChange,
     "instruction-signals": instructionSignals,
     secrets: secrets,
 };
@@ -55,6 +57,7 @@ const STRUCTURED = new Set([
     "workflows",
     "package-manifest",
     "json-change",
+    "policy-change",
 ]);
 function defaultScannerHost(root) {
     return { run: defaultProcessRunner, resolve: (name) => resolveBinary(name, root) };
@@ -383,8 +386,14 @@ export async function runSecurity(options) {
                 try {
                     if (afterText !== undefined && impl.inspect)
                         afterState = impl.inspect(c.path, afterText, rule, env);
+                    // A policy renamed to a name the rule does not watch is, for that rule, a deletion of
+                    // the watched policy: report it under the old name, not as an unknown new file.
+                    const leaving = rule.type === "policy-change" &&
+                        c.from !== undefined &&
+                        fromGoverned &&
+                        !ruleMatches(c.path, rule.paths);
                     const transitions = impl.compare
-                        ? impl.compare(c.path, beforeOk ? beforeText : undefined, afterText, rule, env)
+                        ? impl.compare(leaving ? c.from : c.path, beforeOk ? beforeText : undefined, leaving ? undefined : afterText, rule, env)
                         : [];
                     const beforeIds = new Map(beforeState.map((f) => [idOf(rule.id, f), f]));
                     const afterIds = new Set();
