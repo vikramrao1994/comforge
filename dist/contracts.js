@@ -196,8 +196,15 @@ export const INPUTS = {
             .array(z.string().min(1).max(300))
             .max(20)
             .optional()
-            .describe("begin: test identities (or suffixes) the criterion is about"),
-        allowMissing: z.boolean().optional(),
+            .describe("begin: test identities (or suffixes) the criterion is about; reset of a cycle without accepted evidence: corrected identities (omitted keeps them)"),
+        allowMissing: z
+            .boolean()
+            .optional()
+            .describe("begin; reset of a cycle without accepted evidence: corrected value (omitted keeps it, false is a change)"),
+        abandon: z
+            .boolean()
+            .optional()
+            .describe("reset: close a cycle that has no accepted evidence as abandoned (verifies and covers nothing; needs no grant)"),
         acceptDirty: z.boolean().optional(),
         noOp: z.boolean().optional().describe("refactor: nothing changed since GREEN"),
         reason: z.string().min(10).max(500).optional().describe("reset, exception, acceptDirty: why"),

@@ -124,6 +124,7 @@ export declare const INPUTS: {
         criterion: z.ZodOptional<z.ZodString>;
         expect: z.ZodOptional<z.ZodArray<z.ZodString>>;
         allowMissing: z.ZodOptional<z.ZodBoolean>;
+        abandon: z.ZodOptional<z.ZodBoolean>;
         acceptDirty: z.ZodOptional<z.ZodBoolean>;
         noOp: z.ZodOptional<z.ZodBoolean>;
         reason: z.ZodOptional<z.ZodString>;
