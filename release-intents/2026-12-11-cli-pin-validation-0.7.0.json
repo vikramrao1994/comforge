@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Pins the optional @comforge/validation peer at 0.7.0 (policy scaffolds for init --policies, the policy-change rule), released in the same round.",
+  "breaking": null,
+  "covers": []
+}
