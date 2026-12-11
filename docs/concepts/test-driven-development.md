@@ -117,10 +117,56 @@ revision, so a branch cannot weaken the policy it is judged by.
 | `supportPaths` | `[]` | fixtures and snapshots, protected like tests |
 | `exemptPaths` | `["**/*.md", "docs/**"]` | neither tests nor implementation: never gated |
 | `runner` | `null` | `{ kind, run, timeoutSeconds }`: the trusted test command (required unless `off`) |
+| `runner.selectPaths` | `testPaths` | test files `{changed}` may select (next release) |
+| `runner.maxSelected` | `200` | the most files `{changed}` may select; more is refused (next release) |
+| `runner.trustedFiles` | none | wrapper scripts and runner configuration that must equal the base (next release) |
 
 Runner configuration files are always protected once RED is verified: `bunfig.toml`,
 `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`, `pytest.ini`,
 `conftest.py` and `.mocharc*`.
+
+### Focused test selection
+
+In the next release (not in the published cli 0.19.0), an argument of `runner.run` that is
+exactly `{changed}` becomes the test files that differ from the initiative's recorded base
+commit, so a consumer needs no wrapper of its own to run only the tests a cycle touches:
+
+```json
+"runner": {
+  "kind": "bun",
+  "run": ["bun", "test", "--reporter=junit", "--reporter-outfile={report}", "{changed}"],
+  "selectPaths": ["**/*.test.ts"]
+}
+```
+
+- **What is selected:** modified, added and untracked files that are test paths, match
+  `selectPaths`, are not `supportPaths`, and exist on disk. A rename is a deletion plus an
+  addition. Deleted files are recorded in the evidence and never passed.
+- **Against what:** the base recorded by `start`, never a moving `origin/main` or a merge base.
+  Tests committed during the initiative stay selected, so each later cycle reruns the earlier
+  cycles' tests.
+- **As arguments:** one `./path` argument per file, sorted and deduplicated, never through a
+  shell. The `./` keeps a leading `-` from reading as a flag, and keeps `bun test` from treating
+  the path as a name filter that would also match other files. `{changed}` inside a longer argument is refused when the policy is
+  pinned.
+- **Fail-safe:** an empty selection, more than `maxSelected` files, or more than 96 KiB of
+  arguments refuses the transition before the runner runs. Running the command without files
+  would run a different set.
+- **Recorded:** each evidence entry carries `selection` (the files, the deletions and their
+  digest) next to the unexpanded command.
+
+Selection never weakens judging. RED still requires every `--expect` identity to execute, and
+any unrelated failure in the selected files still rejects it. GREEN still requires every earlier
+cycle's identities, so a test an earlier cycle verified cannot drop out of the selection
+unnoticed. `verify` still runs the full trusted validation. Selection follows file changes only:
+it is not dependency-aware, and a change to production code does not select the tests that import
+it.
+
+A wrapper script the command runs is code the candidate can change. List it, and any runner
+configuration the run reads, in `runner.trustedFiles`: these must equal the base at every RED,
+GREEN, refactor and `verify` (`tdd-policy-write` otherwise, before the runner runs), and the
+tool-call hook treats them as policy. Dependencies under ignored directories (`node_modules`)
+are outside the digests; they are what `start` provisioned.
 
 A task can raise the mode with `start --tdd observe|enforce`, but never lower it below the
 repository's. `start` pins the resolved policy and its digest on the initiative. Later edits
@@ -151,6 +197,23 @@ The hook denies these, each with a stable code:
 
 In `observe`, the hook records a `would-deny` entry instead of denying. A denial needs both
 the hook and the task in `enforce`.
+
+The hook's TDD rules can run under their own mode, `comforge agent install --hooks --mode observe
+--tdd-mode enforce` (next release). Then the general rules (pushes, GitHub writes, publication)
+are only recorded, while an initiative pinned to `enforce` has its out-of-phase writes denied.
+Precedence:
+
+| Hook `--tdd-mode` | Task pinned `enforce` | Task pinned `observe` | No initiative |
+|---|---|---|---|
+| omitted | follows `--mode` (as before) | recorded | nothing |
+| `off` | not evaluated | not evaluated | nothing |
+| `observe` | recorded | recorded | nothing |
+| `enforce` | denied | recorded | nothing (unreadable state: denied, fail-safe) |
+
+The general rules are decided first, by `--mode` alone. The TDD mode can add a denial, never
+remove one. `agent hooks status` shows each entry's `effective` modes and states what the hook
+prevents and what is only detected later. The mode is fixed by the hook's own arguments in the
+committed settings file; nothing in an event, the environment or the repository changes it.
 
 Some writes are only detected later, not denied before the call:
 
@@ -217,8 +280,18 @@ Every case below is recorded; none is faked or silently skipped:
   baseline, so implementation written meanwhile is still implementation before RED.
 - **Implementation that predates the cycle:** `tdd begin --accept-dirty --reason TEXT` records
   the uncovered production files as the cycle's baseline.
+- **A mistaken expectation:** while the cycle has no accepted evidence, `tdd reset --reason TEXT
+  --expect TEST` (or `--allow-missing`, `--no-allow-missing`) reopens it with corrected
+  expectations; the result and the new cycle record both values (next release).
+- **A cycle begun by mistake:** while it has no accepted evidence, `tdd reset --abandon --reason
+  TEXT` closes it as `abandoned` without reopening it (next release). It needs no authority and
+  grants nothing: it verifies no criterion and covers no production change. Production written
+  during it stays uncovered, so the next `begin` or `verify` still asks for a cycle. This is the
+  way out of an accidental cycle for behaviour that already exists in operator mode, where
+  exceptions cannot be granted.
 
-A cycle with no accepted evidence can always be reset, because nothing verified is lost. In
+A cycle with no accepted evidence can always be reset, corrected or abandoned, because nothing
+verified is lost. A cycle with accepted evidence cannot be corrected or abandoned. In
 `enforce`, three operations need authority established outside the agent:
 
 - resetting a verified cycle;

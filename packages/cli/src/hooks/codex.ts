@@ -25,7 +25,13 @@ import {
   uncheckedResult,
 } from "./claudeCode.ts";
 import { inDirectory, MAX_COMMAND_BYTES, type ToolCall } from "./policy.ts";
-import { decideEvent, type HookOptions, patchTargets, worktreeRoot } from "./runtime.ts";
+import {
+  decideEvent,
+  type HookOptions,
+  hookActive,
+  patchTargets,
+  worktreeRoot,
+} from "./runtime.ts";
 
 export const CODEX_CLIENT = "codex";
 
@@ -113,7 +119,7 @@ export function runCodexHook(
   now: () => number = () => performance.now(),
 ): HookResult {
   const started = now();
-  if (options.mode === "off") return { exit: 0, stdout: "", stderr: "", outcome: null };
+  if (!hookActive(options)) return { exit: 0, stdout: "", stderr: "", outcome: null };
   const event = readCodexEvent(stdin);
   if (!event.ok) return uncheckedResult(event.reason, options);
   if (!event.relevant) return { exit: 0, stdout: "", stderr: "", outcome: null };

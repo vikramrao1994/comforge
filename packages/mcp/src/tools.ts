@@ -1002,9 +1002,10 @@ export const HANDLERS: {
         id: input.initiative,
         ...(input.criterion ? { criterion: input.criterion } : {}),
         ...(input.expect ? { expect: input.expect } : {}),
-        ...(input.allowMissing ? { allowMissing: true } : {}),
+        ...(input.allowMissing !== undefined ? { allowMissing: input.allowMissing } : {}),
         ...(input.acceptDirty ? { acceptDirty: true } : {}),
         ...(input.noOp ? { noOp: true } : {}),
+        ...(input.abandon ? { abandon: true } : {}),
         ...(input.reason ? { reason: input.reason } : {}),
         ...(grantFile ? { grantFile } : {}),
       });
