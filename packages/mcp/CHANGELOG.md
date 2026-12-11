@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- comforge_tdd gains the advisory, read-only recommend action (issue, expectDigest, taskType, deterministic, meaningfulRed, mixedScope inputs), matching the CLI's result; expect items are documented as whole test identities, never split at commas.
+- Pins @comforge/cli 0.21.0 (advisory tdd recommend and literal --expect-test identities behind comforge_tdd), released in the same round.
+
 ## 0.14.0
 
 - comforge_tdd: `abandon` (reset of a cycle with no accepted evidence), `expect` and `allowMissing` on reset correct an unverified cycle, and an explicit `allowMissing: false` is passed through instead of dropped. Needs the @comforge/cli release that adds them.
