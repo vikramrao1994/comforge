@@ -39,7 +39,7 @@ is not a coding agent, a sandbox or an execution engine.
 Each one stands alone. Node.js 22.18+ or Bun 1.4+, on macOS or Linux, in a Git repository.
 Or let your agent set it up: [generate a setup prompt](https://comforge.dev/start), paste it into
 your coding agent, and it follows [the setup guide](docs/getting-started/onboarding.md)
-(cli 0.20.0+, implemented, unreleased).
+(cli 0.20.0+).
 
 ### 1. Ask your history a question
 

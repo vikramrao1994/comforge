@@ -196,7 +196,7 @@ the hook review bypassed (`--dangerously-bypass-hook-trust`), because Codex coul
 in that environment ([evidence](../reports/tdd-001.md#real-hosts)). Codex's `workspace-write`
 sandbox keeps `.git` read-only, so run `comforge tdd` and `verify` outside it.
 
-`--mode observe --tdd-mode enforce` (next release) lets these TDD rules deny while the general
+`--mode observe --tdd-mode enforce` (cli 0.20.0+) lets these TDD rules deny while the general
 rules only observe ([precedence](../concepts/test-driven-development.md#where-it-is-enforced)).
 The same Codex limits apply: the hook runs only in a trusted project after you review it, and an entry changed
 by `--tdd-mode` is listed for review again.

@@ -14,7 +14,7 @@ flowchart LR
   subgraph analyzers["Analyzers (optional peers)"]
     ts["TypeScript<br/>ts-morph"]
     rs["Rust<br/>tree-sitter + cargo metadata"]
-    go["Go (unreleased)<br/>tree-sitter + go.mod/go.work"]
+    go["Go<br/>tree-sitter + go.mod/go.work"]
     other["any tool<br/>--graph FILE"]
   end
   ts & rs & go & other --> graph["comforge-dependency-graph/v1"]
@@ -32,8 +32,8 @@ never inferred.
 
 Built-in analysis covers TypeScript/JavaScript, Go (module, workspace and build-profile aware;
 published in 0.5.0) and a bounded subset of Rust module resolution. A Go import names a package,
-so it becomes one edge per file of that package, and the rules count each import once. In the
-repository for the next release (not in the published 0.5.0): Rust paths written in code, not only
+so it becomes one edge per file of that package, and the rules count each import once. Since
+validation 0.6.0, Rust paths written in code, not only
 in `use` (`std::net::TcpStream::connect(…)`), become dependency edges, and Go symbol facts let a
 `symbol-usage` rule restrict members of a package (`os.StartProcess`) while allowing others
 (`os.Stdin`), judged syntactically, never by dataflow. Any other language contributes through a
@@ -48,8 +48,8 @@ A check that silently skips what it cannot parse is worse than no check. Every s
 resolution; parse failures, unresolved and unsupported imports are counted per analyzer and
 reported. A configured analyzer that is missing, or a coverage gap the policy marks
 `incomplete`, makes the outcome `incomplete` (exit 4): never `pass`. Required coverage
-(`coverage.require`) is computed from the policy, not from what a graph contains. In the next
-release (not in the published 0.5.0), a required analyzer the policy does not configure is
+(`coverage.require`) is computed from the policy, not from what a graph contains. Since validation
+0.6.0, a required analyzer the policy does not configure is
 `incomplete` in every mode, and `check` cannot skip it. A fact a rule needs that a supplied graph
 does not declare (symbol facts, Rust path facts) is also `incomplete`. Known gaps can be
 acknowledged with a reason, and an acknowledgement or exception that matches nothing is itself
@@ -75,6 +75,5 @@ from the trusted base: it compares the candidate's policy with the base's and cl
 change as tightened, relaxed, equivalent, mixed or unknown. A relaxation, such as a new
 `mayImport` entry, an exception or a removed rule, blocks until the owner accepts it for that
 commit; anything the schema cannot prove safe is unknown and blocks too
-([govern policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves); validation 0.7.0+, implemented,
-unreleased). `comforge init --policies` proposes starting policies whose architecture domains
+([govern policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves); validation 0.7.0+). `comforge init --policies` proposes starting policies whose architecture domains
 allow exactly today's imports ([setting up a repository](../getting-started/onboarding.md)).

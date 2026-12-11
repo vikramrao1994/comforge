@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "none",
+  "summary": "llms.txt: required-analyzer coverage, symbol-usage and Rust path edges are labelled as published in 0.6.0; no API change.",
+  "breaking": null,
+  "covers": []
+}

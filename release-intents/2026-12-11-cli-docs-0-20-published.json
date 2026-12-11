@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "README and llms.txt: the onboarding and TDD recovery features are labelled as published in 0.20.0; no API change.",
+  "breaking": null,
+  "covers": []
+}

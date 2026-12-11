@@ -557,7 +557,7 @@ export const DEMOS: Demo[] = [
         run: [
           configure().replace(/\ncomforge doctor --json\s*$/, ""),
           // The project's own exact pin, installed: the only evaluator the hook may run.
-          `printf '%s\\n' '{ "name": "widgets", "private": true, "devDependencies": { "@comforge/cli": "0.19.0" } }' > package.json`,
+          `printf '%s\\n' '{ "name": "widgets", "private": true, "devDependencies": { "@comforge/cli": "0.20.0" } }' > package.json`,
           'ln -s "$WORK/node_modules" node_modules',
           "printf 'node_modules\\n' >> .gitignore",
           `push_event='{"hook_event_name":"PreToolUse","cwd":".","tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}'`,
@@ -606,7 +606,7 @@ export const DEMOS: Demo[] = [
     ],
     notes: `## What it shows
 
-- The hook runs the project's own exactly pinned \`@comforge/cli\` (here 0.19.0), never \`npx\`
+- The hook runs the project's own exactly pinned \`@comforge/cli\` (here 0.20.0), never \`npx\`
   or a download. The entry it writes is the only one \`uninstall\` removes.
 - Observe mode is the safe first step: the push above is logged as \`would-deny\` (rule, tool
   and a hash of the call, never its text) and still runs.

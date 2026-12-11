@@ -337,8 +337,8 @@ Accepting a finding is a separate, reviewed change.
 
 ## 8. Govern changes to the policies themselves
 
-Stop a change from quietly weakening the policies that judge it (unreleased candidates:
-`@comforge/cli` 0.20.0, `@comforge/validation` 0.7.0 candidate). Every change to an architecture, hygiene or
+Stop a change from quietly weakening the policies that judge it (`@comforge/cli`
+0.20.0+, `@comforge/validation` 0.7.0+). Every change to an architecture, hygiene or
 security policy, or to `comforge.config.json`, is compared with the policy on the trusted base
 and classified; a change that relaxes enforcement blocks until the repository owner accepts it
 for that exact commit. `comforge init --policies security` proposes a policy that already has
