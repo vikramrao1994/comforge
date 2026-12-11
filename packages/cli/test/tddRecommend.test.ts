@@ -265,6 +265,62 @@ describe("constraints and precedence", () => {
   });
 });
 
+describe("floors are never lowered, whatever lowers the advice", () => {
+  const pinned = { id: "PORT-1", pinnedMode: "enforce" as const, source: "task" };
+  const strong = {
+    taskType: "bugfix",
+    deterministic: "yes",
+    meaningfulRed: "yes",
+    mixedScope: "no",
+  } as const;
+  test.each([
+    [
+      "unknown task type, trusted observe",
+      { taskType: "kernel" },
+      facts({ trustedMode: "observe" }),
+      RULES,
+    ],
+    [
+      "mixed scope, trusted enforce",
+      { ...strong, mixedScope: "yes" },
+      facts({ trustedMode: "enforce" }),
+      RULES,
+    ],
+    [
+      "missing runner, pinned enforce",
+      strong,
+      facts({ policy: policy(null), initiative: pinned }),
+      RULES,
+    ],
+    [
+      "documentation, pinned enforce",
+      { taskType: "documentation" },
+      facts({ initiative: pinned }),
+      RULES,
+    ],
+  ] as const)("%s", (_name, c, f, config) => {
+    const r = recommend("PORT-1", config, c, f);
+    const rank = { off: 0, observe: 1, enforce: 2 };
+    // The advice may be lower; the recommended mode never is.
+    expect(rank[r.recommendedMode as "off"]).toBeGreaterThanOrEqual(rank[r.floor.mode]);
+    expect(rank[r.advisedMode as "off"]).toBeLessThan(rank[r.floor.mode]);
+    expect(r.recommendedMode).toBe(r.floor.mode);
+    expect(r.policyActivated).toBe(false);
+  });
+
+  test("disabled: no advice, and the floor is stated so null never reads as off", () => {
+    for (const f of [facts({ trustedMode: "observe" }), facts({ initiative: pinned })]) {
+      const r = recommend("PORT-1", undefined, strong, f);
+      expect([r.advisedMode, r.recommendedMode]).toEqual([null, null]);
+      expect(r.floor).toEqual(
+        f.initiative
+          ? { mode: "enforce", source: "pinned-initiative" }
+          : { mode: "observe", source: "trusted-mode" },
+      );
+    }
+  });
+});
+
 describe("configuration", () => {
   const withRules = (r: unknown) =>
     parseConfig(JSON.stringify(baseConfig({ workflow: { tddRecommendation: r } })), "test");

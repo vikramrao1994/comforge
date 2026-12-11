@@ -152,6 +152,13 @@ mode and an initiative's pinned mode can only raise it. Precedence, highest firs
 never lower), then the advice. The [CLI reference](../reference/cli.md#recommendations) lists the
 reason codes.
 
+The result keeps three modes apart. `advisedMode` is what the rules and constraints advise.
+`floor` is the lowest mode the task can run in, with its source (`trusted-mode` or
+`pinned-initiative`). `recommendedMode` is the advice raised to the floor. `floor` is reported
+even when recommendations are disabled. There, `recommendedMode` is `null`, which means no
+advice, never `off`. An unknown task type, a mixed scope or a missing runner can lower the advice
+but never `recommendedMode` below the floor.
+
 A recommendation is advice. It starts, pins, activates and authorizes nothing, writes no state
 and makes no model call. An agent may run it and propose a mode, but the owner chooses it with
 `start --tdd`. A recommendation of `enforce` is not RED either: only `tdd red` proves that a
@@ -164,6 +171,51 @@ Not implemented, and each would need its own specification and authorization:
 - **Criterion-level enforcement in a mixed initiative:** this needs a coverage and attribution
   design. It must never be simulated by exempting production code. Today `mixedScope: yes`
   advises `observe`, and an `enforce` initiative gates all its production changes.
+
+#### Adopting recommendations in a repository
+
+The owner does these steps once, in this order. Each step changes nothing until the next one.
+
+1. **Upgrade.** Pin `@comforge/cli` 0.21.0, and `@comforge/mcp` 0.15.0 if agents use MCP, once
+   they are published. Earlier versions refuse the section below as an unknown key.
+2. **Activate on the trusted base.** Add `workflow.tddRecommendation` to `comforge.config.json`
+   in a change of its own, reviewed and merged to the base branch by the owner. It is a trusted
+   section: an initiative that changes it is refused at `publish`
+   (`untrusted-config-change`). `workflow.tdd` needs a structured `runner` (`bun`, `vitest`, `go` or
+   `pytest`) and `testPaths`, and its `mode` can stay `off`; without a runner every advice is `off`.
+   A minimal section:
+
+   ```json
+   "tddRecommendation": {
+     "enabled": true,
+     "taskTypes": ["bugfix", "documentation"],
+     "rules": [
+       { "id": "testable-fix", "when": { "taskTypes": ["bugfix"], "deterministic": ["yes"], "meaningfulRed": ["yes"] }, "recommend": "enforce" },
+       { "id": "prose", "when": { "taskTypes": ["documentation"] }, "recommend": "off" }
+     ],
+     "fallback": "off"
+   }
+   ```
+
+3. **Check it.** After the merge, `comforge tdd recommend <TICKET> --task-type bugfix
+   --deterministic yes --meaningful-red yes --mixed-scope no` gives `enabled: true`,
+   `recommendedMode: "enforce"`, `rule: "testable-fix"` and the `rulesDigest` of the merged rules.
+4. **Use it per task.** The agent declares the facts, runs `tdd recommend` and reports
+   `recommendedMode` with its `reasons`. The owner decides with `start <TICKET> --tdd MODE`, or
+   starts without `--tdd`. Nothing in the result is authority.
+
+Test titles that contain commas need no configuration. Name them with `--expect-test`, one
+title per flag; the [CLI reference](../reference/cli.md#test-identities) gives the exact syntax
+and quoting. If a cycle was begun with a title split by `--expect`, and no evidence has been
+accepted yet, correct it in place:
+
+```sh
+comforge tdd reset <TICKET> --reason "name the test title whole" \
+  --expect-test 'navigation > keeps icons aligned, including archives'
+```
+
+Once RED has accepted evidence, the expectations are what the evidence proved. Changing them
+then needs an owner-granted `tdd reset`.
 
 ### Focused test selection
 

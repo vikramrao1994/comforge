@@ -109,6 +109,11 @@ export interface Recommendation {
   recommendedMode: TddMode | null;
   /** The rules' advice after Comforge's own constraints, before any floor. */
   advisedMode: TddMode | null;
+  /**
+   * The lowest mode this task can run in, whatever the advice: the trusted `workflow.tdd.mode`,
+   * or a started initiative's pinned mode when higher. Reported even when disabled.
+   */
+  floor: { mode: TddMode; source: "trusted-mode" | "pinned-initiative" };
   rule: string | null;
   reasons: RecommendationReason[];
   rationale: string[];
@@ -281,10 +286,14 @@ export function recommend(
     }
   }
 
+  const floorSource =
+    facts.initiative && RANK[facts.initiative.pinnedMode] > RANK[facts.trustedMode]
+      ? ("pinned-initiative" as const)
+      : ("trusted-mode" as const);
   let recommended: TddMode | null = advised;
   if (advised !== null && RANK[floor] > RANK[advised]) {
     recommended = floor;
-    if (facts.initiative && RANK[facts.initiative.pinnedMode] > RANK[facts.trustedMode]) {
+    if (floorSource === "pinned-initiative" && facts.initiative) {
       reasons.push("floor-pinned-initiative");
       rationale.push(
         `${facts.initiative.id} is already pinned to ${facts.initiative.pinnedMode}; the advice (${advised}) does not lower it.`,
@@ -309,6 +318,7 @@ export function recommend(
     enabled,
     recommendedMode: recommended,
     advisedMode: advised,
+    floor: { mode: floor, source: floorSource },
     rule,
     reasons: [...new Set(reasons)],
     rationale,
