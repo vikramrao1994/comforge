@@ -28,9 +28,12 @@ describe("adoption catalog", () => {
     expect(ADOPTION_CAPABILITIES.map((c) => c.id)).toEqual([...CAPABILITY_IDS]);
   });
 
-  test("never offers test-driven development", () => {
-    const text = JSON.stringify(ADOPTION_CAPABILITIES).toLowerCase();
-    expect(text).not.toMatch(/\btdd\b|test-driven|test-first/);
+  test("test-driven development is opt-in only: in no profile, never recommended", () => {
+    const tdd = ADOPTION_CAPABILITIES.filter((c) => /\btdd\b|test-driven|test-first/i.test(`${c.id} ${c.label} ${c.summary}`));
+    expect(tdd.map((c) => c.id)).toEqual(["tdd", "tdd-recovery", "tdd-focused-runs"]);
+    for (const c of tdd) expect([c.optIn, c.profiles]).toEqual([true, []]);
+    // Every opt-in capability is TDD; nothing else hides from the profiles this way.
+    expect(ADOPTION_CAPABILITIES.filter((c) => c.optIn).map((c) => c.id)).toEqual(tdd.map((c) => c.id));
   });
 
   test("integrations are claimed only for the clients agent install supports", () => {
