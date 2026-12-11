@@ -58,6 +58,17 @@ runner writes the result Comforge reads. For Vitest use
 
 ## 2. Start the initiative with TDD
 
+If the repository configures `workflow.tddRecommendation`, ask for advice first (cli 0.21.0+,
+implemented, unreleased). It writes nothing, and the choice stays yours:
+
+```sh
+npx comforge tdd recommend ACME-7 --issue 42 --task-type bugfix \
+  --deterministic yes --meaningful-red yes --mixed-scope no
+```
+
+The result gives `recommendedMode`, the `reasons` and the `next` command. It is
+`authority: "advisory"` and `policyActivated: false`.
+
 `--tdd enforce` raises this task's mode. It cannot lower a mode the repository already sets.
 
 ```sh
@@ -207,6 +218,7 @@ finding makes the result `FAIL`, and `deliver` refuses the commit.
 | `reason: tdd-protected-test-write` | a verified test or runner file changed after RED | restore it; a changed requirement needs `tdd reset --reason TEXT` |
 | `authorization-required`, `reason: tdd-exception-unauthorized` | a verified-cycle reset, an exception or `--accept-dirty` without an owner grant | give the owner the printed `grantTemplate` to sign (`comforge grant sign`), then rerun with `--grant FILE`; operator-mode repositories cannot authorize these |
 | GREEN: `… was not executed` after an `--allow-missing` RED | the `--expect` name does not match the test's identity (`describe > test`); it can only be checked once the file loads | name it exactly at `begin`; to change it after RED, `tdd reset` needs an owner grant |
+| RED: `expected test … was not executed` and `unrelated failures`, with `detail.hints` | `--expect` split a title that contains a comma | before any evidence is accepted, `tdd reset --reason TEXT --expect-test 'whole, title'` (cli 0.21.0+) |
 | `reason: tdd-reduced-guarantees` | a `generic` runner, or a runner that wrote no report | use a structured runner and put `{report}` in its command |
 | `verify` FAIL with `tdd-verification-incomplete` | a cycle is open, or production changed after the last cycle | finish the cycle, or begin one for the change |
 | a `tdd` command was interrupted, or two ran at once | each transition is one atomic update; the loser changes nothing | run `tdd status`, then the step it names; a repeated transition is refused, never applied twice |

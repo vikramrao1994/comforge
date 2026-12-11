@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "tdd recommend: advisory, read-only TDD mode advice from trusted workflow.tddRecommendation rules (off by default); never lowers a trusted or pinned mode. tdd begin/reset --expect-test (repeatable) keeps a test title with commas whole; --expect A,B is unchanged; a refused RED hints at split titles.",
+  "breaking": null,
+  "covers": []
+}

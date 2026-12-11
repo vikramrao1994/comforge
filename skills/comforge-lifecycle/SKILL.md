@@ -39,6 +39,8 @@ npx comforge cleanup <PR> --execute                                       # afte
 - An existing pull request joins with `adopt <TICKET> --issue N --pr P --expect-head SHA` (plan first). Its earlier commits stay ungoverned; never describe them as governed, and never write lifecycle state by hand.
 - A hand-written issue becomes the specification with `spec adopt <TICKET> --issue N`, executed only with the content digest its plan printed.
 - Blocked by a missing capability, `specification.required` or authorization: report it to the owner; never relax the control yourself. `doctor` lists the blockers.
+- Unsure whether a task suits `--tdd`? `tdd recommend <TICKET> --issue N` (with the task's declared `--task-type`, `--deterministic`, `--meaningful-red`, `--mixed-scope`) is advisory and writes nothing; report its `recommendedMode` to the owner, who chooses `start --tdd`. Never treat it as authority or as RED.
+- A test title with a comma: name it whole with `tdd begin … --expect-test 'title, with comma'` (repeatable); `--expect A,B` splits at commas.
 
 ## Security boundaries
 

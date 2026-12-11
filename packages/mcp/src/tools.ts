@@ -1008,11 +1008,17 @@ export const HANDLERS: {
         ...(input.abandon ? { abandon: true } : {}),
         ...(input.reason ? { reason: input.reason } : {}),
         ...(grantFile ? { grantFile } : {}),
+        ...(input.issue !== undefined ? { issue: input.issue } : {}),
+        ...(input.expectDigest !== undefined ? { expectDigest: input.expectDigest } : {}),
+        ...(input.taskType !== undefined ? { taskType: input.taskType } : {}),
+        ...(input.deterministic !== undefined ? { deterministic: input.deterministic } : {}),
+        ...(input.meaningfulRed !== undefined ? { meaningfulRed: input.meaningfulRed } : {}),
+        ...(input.mixedScope !== undefined ? { mixedScope: input.mixedScope } : {}),
       });
       return settle(r, (v, exit) =>
         success(
           "comforge_tdd",
-          `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : ""}`,
+          `${input.initiative} tdd ${input.action}${typeof v.classification === "string" ? `: ${v.classification}` : input.action === "recommend" ? `: ${String(v.recommendedMode ?? "none")} (advisory)` : ""}`,
           bound(v) as Record<string, unknown>,
           undefined,
           exit,

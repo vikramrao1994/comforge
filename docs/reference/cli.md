@@ -75,13 +75,14 @@ policy](../concepts/test-driven-development.md).
 | Command and flags | Does | Writes |
 |---|---|---|
 | `tdd status <ID>` | the policy, the cycles with their evidence, the current cycle and the next permitted action | nothing |
-| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--allow-missing] [--accept-dirty --reason TEXT --grant FILE]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests (an identity or a suffix; required in `enforce`); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as excused baseline, with an owner grant in `enforce` | state |
+| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--expect-test TEST]... [--allow-missing] [--accept-dirty --reason TEXT --grant FILE]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests as a comma-separated list, `--expect-test` (repeatable; cli 0.21.0+, implemented, unreleased) one full identity each, never split (an identity or a suffix; required in `enforce`; see [Test identities](#test-identities)); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as excused baseline, with an owner grant in `enforce` | state |
 | `tdd red <ID>` | RED: the selected tests executed and failed by assertion (or missing code), nothing skipped or unrelated, production unchanged since `begin`; freezes the protected files | state |
 | `tdd green <ID>` | GREEN: the same tests, and every earlier cycle's, pass; nothing fails, is skipped or fails to load; protected files unchanged | state |
 | `tdd refactor <ID> [--no-op]` | reruns GREEN, or records a no-op when nothing changed since GREEN; completes the cycle | state |
-| `tdd reset <ID> --reason TEXT [--grant FILE] [--expect TEST[,TEST]] [--allow-missing\|--no-allow-missing]` | closes the open cycle as `reset` (evidence kept) and reopens the criterion with the same production baseline; a verified cycle needs an owner grant. For a cycle with no accepted evidence, `--expect` and `--allow-missing`/`--no-allow-missing` correct what the reopened cycle expects (omitted keeps the old value; `--expect ""` and `--no-allow-missing` are explicit changes; the result's `corrected` records both values). Correcting a verified cycle is refused (cli 0.20.0+) | state |
+| `tdd reset <ID> --reason TEXT [--grant FILE] [--expect TEST[,TEST]] [--expect-test TEST]... [--allow-missing\|--no-allow-missing]` | closes the open cycle as `reset` (evidence kept) and reopens the criterion with the same production baseline; a verified cycle needs an owner grant. For a cycle with no accepted evidence, `--expect`, `--expect-test` and `--allow-missing`/`--no-allow-missing` correct what the reopened cycle expects (omitted keeps the old value; `--expect ""` and `--no-allow-missing` are explicit changes; the result's `corrected` records both values). Correcting a verified cycle is refused (cli 0.20.0+) | state |
 | `tdd reset <ID> --abandon --reason TEXT` | (cli 0.20.0+) closes an open cycle that has no accepted evidence as `abandoned`, without reopening it and without authority: it verifies no criterion, covers no production change, keeps its history, the production baseline and every earlier cycle's protected tests; production changed during it stays uncovered (`obligations`). A cycle with accepted evidence is refused (use `reset` with a grant, or `exception`) | state |
 | `tdd exception <ID> --reason TEXT [--grant FILE]` | excuses the open cycle, or the initiative when none is open, recording the production files it excuses; needs an owner grant in `enforce` | state |
+| `tdd recommend <TICKET> [--issue N [--expect-digest HEX]] [--task-type TYPE] [--deterministic yes\|no\|unknown] [--meaningful-red yes\|no\|unknown] [--mixed-scope yes\|no\|unknown]` | (cli 0.21.0+, implemented, unreleased) advisory: which TDD mode suits the task, from the trusted `workflow.tddRecommendation` rules, the trusted policy and runner, an already started initiative's pinned mode, and the declared classification (untrusted; validated, never echoed as prose). `--issue` binds the advice to the verified published specification (`--expect-digest` refuses another digest). Output `comforge-tdd-recommendation/v1`: `recommendedMode`, `advisedMode`, `rule`, `reasons`, `rationale`, `missing`, `constraints`, `inputs` split into `declared` and `verified`, `authority: "advisory"`, `policyActivated: false` and `next`. Disabled (the default): `recommendedMode: null`. See [Recommendations](#recommendations) | nothing |
 
 Each action refuses (`usage`, exit 2) an option it does not read, instead of ignoring it (next
 release): `--expect` on `red`, `--reason` on `begin` without `--accept-dirty`, `--grant` with
@@ -103,6 +104,50 @@ nothing in it establishes authority independent of the agent running the command
 
 `verify` adds `tdd` to its result for such an initiative. In `enforce`, any finding (an open cycle,
 a protected file changed, production changed after the last cycle) makes it `FAIL`.
+
+### Test identities
+
+(cli 0.21.0+, implemented, unreleased.) `--expect A,B` is unchanged: a comma-separated list, empty
+items dropped, `--expect ""` an explicit empty list. A test title that contains a comma needs
+`--expect-test`: one full identity per flag, kept verbatim, repeatable. Both may be given; the
+comma list comes first, and a repeated identity is kept once. In the `--expect-test=VALUE` form
+the value may start with `--`. Each identity is 1-300 characters. The stored expectations, and
+how RED and GREEN match them (exactly, or as a ` > `, `::` or `/`-aligned suffix), are unchanged.
+
+```sh
+# one title with a comma
+comforge tdd begin T-1 --criterion AC-1 --expect-test 'navigation > keeps icons aligned, including archives'
+# several titles
+comforge tdd begin T-1 --criterion AC-1 --expect-test 'parses a, b' --expect-test 'rejects c, d'
+# quotes and other punctuation: single-quote the title; write a single quote as '\''
+comforge tdd reset T-1 --reason "name the test whole" --expect-test 'says "hi", it'\''s ok; 100%'
+```
+
+MCP and the services take `expect` as an array: each item is one identity, never split. When RED
+is refused and adjacent expectations, joined again with a comma, form the title of a test that ran,
+the refusal's `detail.hints` names that title and the `--expect-test` correction. A hint is
+advice: it never changes what matches.
+
+### Recommendations
+
+(cli 0.21.0+, implemented, unreleased.) `tdd recommend` reads the trusted base (as every policy read
+does), local state and, with `--issue`, the published specification. It writes nothing, runs no
+test runner, makes no model call, and starts or pins nothing: the owner still chooses with
+`start --tdd`. Decision order:
+
+1. absent or `enabled: false`: no advice (`recommendation-disabled`);
+2. the first `workflow.tddRecommendation.rules` entry whose every condition holds, else `fallback`.
+   An unlisted task type never matches a rule that names task types;
+3. Comforge's constraints, which only lower the advice: `enforce` needs a structured runner (`bun`,
+   `vitest`, `go`, `pytest`) and `deterministic`, `meaningfulRed` and `mixedScope` declared `yes`,
+   `yes` and `no`, else `observe`; any mode needs a configured, usable runner, else `off`;
+4. the floor, which only raises it: `workflow.tdd.mode`, then a started initiative's pinned mode.
+
+Reason codes: `recommendation-disabled`, `rule-matched`, `no-rule-matched`, `task-type-missing`,
+`task-type-unknown`, `classification-incomplete`, `classification-contradictory`,
+`not-deterministic`, `red-not-meaningful`, `mixed-scope`, `runner-missing`, `runner-unstructured`,
+`policy-unusable`, `floor-trusted-mode`, `floor-pinned-initiative`. The runner's `availability` is
+always `unverified`: only `tdd red` proves that a test fails.
 
 ## Owner grants
 
