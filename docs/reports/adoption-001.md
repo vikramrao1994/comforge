@@ -9,10 +9,12 @@ setup state and a status for every capability. A change that weakens a policy no
 the owner accepts it for that exact commit. Specification: issue #137. Base: `fc77d22`. Tested
 head: the head this report is committed in.
 
-**State: implemented, not released.** `@comforge/cli` 0.20.0 (candidate) and
-`@comforge/validation` 0.7.0 (candidate) are unreleased, planned by `release-intents/2026-12-10-cli-onboarding.json` and
-`release-intents/2026-12-10-validation-policy-governance.json`. They reach npm through the
-existing version PR and owner-approved release; the website deploys after a person merges.
+**State: implemented and versioned, not released.** This pull request also carries the release
+preparation (see [revision 1](#revision-1-tdd-002-and-the-release-round)): `@comforge/validation`
+0.7.0, `@comforge/cli` 0.20.0 and `@comforge/mcp` 0.14.0 (candidates, unpublished) are
+`release-ready`, in the campaign `releases/campaigns/comforge-adoption-tdd-002.json`. Merging is
+the version step. Publication still needs the owner's approval of each release run; the website
+deploys after a person merges.
 
 ## Audit (phase A)
 
@@ -78,7 +80,7 @@ published 0.19.0 harness and the workspace sources
   integrity check and names the alternative.
 - **Capabilities** (`packages/cli/src/diagnostics.ts`): ten ids from one catalog
   (`packages/cli/src/adoption.ts`), each with `status`, `reasonCode`, `prerequisites`,
-  `remediation` and `evidence`. Test-driven development is not in the catalog.
+  `remediation` and `evidence`. Revision 1 adds three opt-in TDD capabilities (13 in all).
 
 #### Policy change governance (phase D)
 
@@ -113,7 +115,7 @@ published 0.19.0 harness and the workspace sources
   (`docs/reference/inventory/adoption.json`) and marks a capability released only when every
   package version it needs has an npm record. Unreleased capabilities show "next release" and
   never enter the prompt, so today's prompts use the 0.19.0 steps. Sync fails on an unknown
-  package or a test-driven capability.
+  package, or on a test-driven capability that is not opt-in or sits in a profile.
 - **Without JavaScript**, the server HTML carries the default prompt in a selectable text area.
   With it, options live in a validated query (unknown values are dropped from the URL); copy
   reports success or failure through a live region and falls back to selecting the text; reset
@@ -130,16 +132,111 @@ published 0.19.0 harness and the workspace sources
   The JavaScript growth is mostly the Nuxt UI form controls. The new pages first took the
   search index to 106,159 B. Instead of raising the budget, the policy-change guide became
   section 8 of the security guide, and new headings and text on short pages were trimmed.
+  After main's TDD 002 pages merged, the index was at 105,873 B; each page now contributes its
+  first 2,300 characters instead of 2,400 (`scripts/sync.ts`), which brings it to 101,564 B.
+  That makes search a little shallower on every page; the budget is unchanged.
+
+## Revision 1: TDD 002 and the release round
+
+Requested in a review comment on #137 against head `fb8404a`: bring the merged TDD 002 into
+onboarding, prepare the release in this pull request, fix the failing rehearsal and review the
+policy governance.
+
+#### Reconciliation with main
+
+`origin/main` (`0f67391`, TDD 002, PR #135) is integrated as one squash commit
+(`18958da`) on top of the reviewed head; nothing was rebased or force-pushed, and main's own
+commits keep their history on main. A true merge was tried first, and its tree is identical.
+It was replaced because the published 0.19.0 `verify` checks every non-merge commit since the
+initiative's base for this ticket's trailer, so main's TDD 002 commits would have failed it. The
+only conflict was the generated `docs/reference/inventory/cli-commands.md`, regenerated. The
+registry showed TDD 002 merged but unpublished (npm: cli 0.19.0, mcp 0.13.0, validation 0.6.0), so its intents
+(`2026-12-10-cli-tdd-recovery-hook-mode-selection.json`, `2026-12-10-mcp-tdd-abandon.json`) ship
+in this round rather than being consumed from a release.
+
+#### The failing checks
+
+The credential-free rehearsal failed with `uncovered-change`: two docs commits (`d7949ea`,
+`fb8404a`) changed shipped `@comforge/cli` files (`init.ts`, `adoption.ts`) without an intent.
+`release-intents/2026-12-11-cli-onboarding-covered.json` covers both. The CI gate failed only
+because the rehearsal did. `bun run release:rehearse` now passes for all eight packages.
+
+#### Release round
+
+| Package | Version | Why |
+|---|---|---|
+| `@comforge/validation` | 0.6.0 → 0.7.0 | policy diff and the `policy-change` rule, scaffolds |
+| `@comforge/cli` | 0.19.0 → 0.20.0 | onboarding (this PR) and TDD 002; validation peer pinned at 0.7.0 |
+| `@comforge/mcp` | 0.13.0 → 0.14.0 | `comforge_tdd` abandon and corrections (TDD 002); pins cli 0.20.0 exactly |
+
+Core, github, ledger, knowledge and artifacts are held: nothing shipped needs a release. The
+version commits come from `release:version-pr` without `--open` (no branch pushed), in
+dependency order, each with its `Release-Plan` trailer, fast-forwarded onto this branch. After
+the merge, `release.yml` selects the three in that order. MCP 0.14.0 cannot install from npm until
+cli 0.20.0 is published, because it pins it exactly; the release workflow's dependency gate
+handles that order, and `docs/contributing/release-governance.md` covers recovery from a partial
+round. The governing harness stays on the published 0.19.0, the `examples/typescript` projects
+keep their published pins, and the website reads release state from records. The version commit
+moves `examples/cli-consumer` to cli 0.20.0, as every CLI version commit has; it installs once
+0.20.0 is published.
+
+#### Test-driven development in onboarding
+
+The specification puts automatic TDD recommendation out of scope; the review asks for TDD 002 to
+be exposed accurately. Both hold with TDD as an explicit opt-in:
+
+- **Catalog:** `tdd` (cli 0.19.0, released), `tdd-recovery` and `tdd-focused-runs` (cli 0.20.0,
+  candidates), all `optIn` and in no profile. A test fails if any TDD entry loses that.
+- **`init --tdd off|observe|enforce`:** without it nothing is written, and the preview only
+  reports `tdd.proposal`. The runner comes from the repository's files, never by running a
+  script: Bun and Vitest get `{changed}` (Vitest through `node_modules/.bin/vitest`, never npx),
+  Go and pytest the whole command, and Jest, Mocha or Playwright nothing. `off` configures the
+  runner and leaves each task to opt in with `start --tdd`. A rerun keeps an existing
+  `workflow.tdd` (mode, fixed command, paths) and reports each kept value.
+- **`doctor`:** the three capabilities are at most `available`, never `recommended`; a
+  working-copy `workflow.tdd` is `blocked` until merged, since it is a trusted section.
+- **Website:** opt-in group collapsed by default in custom setup; candidate features are
+  labelled "not yet on npm (cli 0.20.0)" and gated on the installed version.
+- **Docs:** onboarding step 8, and moving from a selection wrapper in the concept page; hook
+  precedence, prevention versus detection and the Codex sandbox were already there.
+
+#### Clean consumer (fixture)
+
+[`consumer-smoke.ts`](../../evidence/adoption-001/consumer-smoke.ts) installs the packed
+validation 0.7.0 and cli 0.20.0 into an empty directory with `bun install`, then runs the
+installed `comforge` binary. It previews `init`, writes with `--tdd off --policies
+hygiene,security` and runs `doctor`. Then `start --tdd enforce` and a real cycle: a new
+`multiplies` test is RED for missing code (`--allow-missing`), `product` is implemented, GREEN,
+refactor, `verify` PASS. Every run selected only `test/sum.test.ts`
+([result](../../evidence/adoption-001/consumer-smoke.json)). It is a fixture: a local bare
+remote stands in for GitHub, and operator authorization without a specification issue is set
+by the script. The packed MCP 0.14.0 installs next to cli 0.20.0 as a single copy, starts, and
+refuses safely without a trusted configuration.
+
+#### Policy governance review
+
+| Gap found | Fix | Test |
+|---|---|---|
+| `comforge.config.json` changes outside the modelled fields were `equivalent`: lowering `workflow.tdd` from `enforce` to `off`, `specification.required: false`, new `checkout.provision` commands | `workflow.tdd` classified (mode ranked; unprotected tests, more exempt paths and fewer trusted runner files relaxed; runner and test paths unknown); `specification.required` classified; any other changed section unknown | `policyDiff.test.ts` |
+| A policy renamed to an unwatched name was `unsupported`, under the new name | reported as `deleted` under the watched name | `policyApproval.test.ts` |
+| `doctor` took authorization from the working copy: an uncommitted `operator` read as `ready-governed` | taken from the trusted base; a differing working value is reported as `workingMode` | `onboarding.test.ts` |
+
+New negative tests, all passing: an operator's acceptance is not carried to a new commit;
+deleting the rule that guards policies in the candidate still runs the base's rule; a pure
+reorder needs no acceptance. The checks that already held stayed unchanged: a stale grant,
+another blocking finding, and no authorization.
 
 ## Results
 
 | Command | Result |
 |---|---|
-| `bun run test` | 3,067 passed, 0 failed, 25 skipped (3,092 tests) |
+| `bun run test` | 3,060 passed, 0 failed (revision 1, on the versioned head; `comforge verify` reruns it on the committed head) |
 | `bun run typecheck` · `bun run lint` · `bun run validate` | passed (9 projects; 24 validators) |
-| New tests | `policyDiff` 25, `scaffold` 4, `onboarding` 17, `policyApproval` 4, catalog consistency 4, `setupPrompt` 13, `start.spec` 8 |
-| Website (`apps/website`) | `sync:check`, `check:design`, `typecheck`, `generate`, `check:output`, `hosting:check` passed; Vitest 88 passed; Playwright 177 passed, 14 skipped |
-| `bun run release:plan --all` | `@comforge/cli` 0.19.0 → 0.20.0 and `@comforge/validation` 0.6.0 → 0.7.0, both `version-pr-due` |
+| New tests | `policyDiff` 27, `scaffold` 4, `onboarding` 24, `policyApproval` 8, catalog consistency 4, `setupPrompt` 17, `start.spec` 9 |
+| Website (`apps/website`) | `sync:check`, `check:design`, `typecheck`, `generate`, `check:output`, `hosting:check` passed; Vitest 92 passed; Playwright 178 passed, 14 skipped |
+| `bun run release:plan --all` | validation 0.7.0, cli 0.20.0 and mcp 0.14.0 `release-ready`; every other package `no-release` |
+| `bun run release:rehearse` | PASS for all eight packages: version state, two byte-identical builds, staged npm tarballs, fake-registry readback, approval refusals; nothing published |
+| [`consumer-smoke.ts`](../../evidence/adoption-001/consumer-smoke.ts) | PASS (fixture): clean install of the candidates, onboarding, one RED/GREEN cycle, `verify` PASS |
 | [`reproduce.sh`](../../evidence/adoption-001/reproduce.sh) | before and after on five fixtures, as tabled above |
 
 Counts and budgets are in [`tests.json`](../../evidence/adoption-001/tests.json). The policy-change
@@ -180,12 +277,18 @@ advisory rule and a malformed policy.
   `comforge.security.json`: a change to that file belongs in its own owner-reviewed change.
 - **npx without a lockfile.** The checks proposed for repositories without a `package.json`
   fetch exact versions without integrity checking; `init` says so.
+- **TDD proposals are file-based.** Test paths come from the test files that exist (a default
+  to review when there are none). Selection is not dependency-aware, and Go, pytest and other
+  runners get no file selection.
+- **The consumer run is a fixture.** No real GitHub repository, specification issue or credential;
+  a governed repository keeps `specification.required` and starts from an issue.
 
 ## Owner actions
 
-- Review and merge the pull request; then the version PR and release of the candidates
-  `@comforge/cli` 0.20.0 (unreleased candidate) and `@comforge/validation` 0.7.0 (unreleased
-  candidate) through the release process.
+- Review and merge the pull request. Merging is the version step: no separate version PR.
+- Approve the three release runs' `comforge-release` environment, in order: validation 0.7.0,
+  cli 0.20.0, then mcp 0.14.0 (it pins cli 0.20.0 and installs only once that is on npm). Then
+  one records PR: release records, baselines and the "published" labels.
 - Optionally add `{ "id": "policy-change", "type": "policy-change", "action": "deny" }` to this
   repository's `comforge.security.json`, in its own change.
 - Look into OpenCode's MCP listing for the `opencode.json` that `agent install` writes.

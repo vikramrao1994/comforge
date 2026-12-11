@@ -12,7 +12,15 @@
  * dependencies (@comforge/core, github, ledger, zod) come from the public registry.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -192,7 +200,10 @@ try {
     steps,
     result: failed === 0 ? "PASS" : "FAIL",
   };
-  if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+  // Machine paths are replaced: the evidence names files relative to the throwaway directory.
+  let text = `${JSON.stringify(report, null, 2)}\n`;
+  for (const p of [realpathSync(scratch), scratch, tarballs]) text = text.replaceAll(p, "<scratch>");
+  if (out) writeFileSync(out, text);
   rmSync(scratch, { recursive: true, force: true });
   console.log(report.result);
   process.exit(failed === 0 ? 0 : 1);

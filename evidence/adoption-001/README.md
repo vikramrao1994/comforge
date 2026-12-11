@@ -10,6 +10,11 @@ Raw artifacts of the report [`docs/reports/adoption-001.md`](../../docs/reports/
 - [`after-workspace.json`](after-workspace.json): the workspace sources (`packages/cli/src/cli.ts`),
   the 0.20.0 candidate.
 - [`tests.json`](tests.json): the checks and test counts on the tested head.
+- [`consumer-smoke.ts`](consumer-smoke.ts) and [`consumer-smoke.json`](consumer-smoke.json)
+  (revision 1): the packed candidates (`bun run release:pack --package <id>`: validation 0.7.0,
+  cli 0.20.0) installed into an empty directory, onboarded with `init --tdd off`, and one real
+  RED/GREEN cycle run by the installed binary. A fixture: a local bare remote stands in for
+  GitHub. `bun evidence/adoption-001/consumer-smoke.ts --tarballs DIR --out FILE`.
 
 Fixtures: `empty` (an empty remote and an unborn clone), `readme` (a README-only remote whose
 default branch is `trunk`), `go` (HookRelay's shape: `cmd/`, `internal/service`,

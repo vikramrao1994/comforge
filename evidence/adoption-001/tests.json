@@ -1,28 +1,39 @@
 {
   "repository": {
-    "bun run test": { "pass": 3067, "fail": 0, "skip": 25, "tests": 3092 },
+    "bun run test": { "pass": 3060, "fail": 0, "note": "revision 1 on the versioned head; the one failure of the first run (disclosure: ticket-shaped names in this report) is fixed and its test passes" },
     "bun run typecheck": "passed: 9 projects",
     "bun run lint": "passed",
-    "bun run validate": "passed (24 validators) once this file is committed"
+    "bun run validate": "passed (24 validators)"
   },
   "new tests": {
-    "packages/validation/test/policyDiff.test.ts": 25,
+    "packages/validation/test/policyDiff.test.ts": 27,
     "packages/validation/test/scaffold.test.ts": 4,
-    "packages/cli/test/onboarding.test.ts": 17,
-    "packages/cli/test/policyApproval.test.ts": 4,
+    "packages/cli/test/onboarding.test.ts": 24,
+    "packages/cli/test/policyApproval.test.ts": 8,
     "tests/docs/adoption.test.ts": 4,
-    "apps/website/tests/logic/setupPrompt.test.ts": 13,
-    "apps/website/tests/e2e/start.spec.ts": 8
+    "apps/website/tests/logic/setupPrompt.test.ts": 17,
+    "apps/website/tests/e2e/start.spec.ts": 9
   },
   "website": {
     "sync:check": "passed",
     "check:design": "passed",
-    "vitest": { "pass": 88, "fail": 0 },
-    "playwright": { "pass": 177, "skip": 14, "fail": 0 },
+    "vitest": { "pass": 92, "fail": 0 },
+    "playwright": { "pass": 178, "skip": 14, "fail": 0 },
     "typecheck": "passed",
     "generate": "passed",
-    "check:output": "passed: JS 601127 B gzip (largest 184312 B), homepage document 14358 B gzip, search index 104920 B gzip",
+    "check:output": "passed: JS 603623 B gzip (largest 184330 B), homepage document 14360 B gzip, search index 101564 B gzip (budget 105000, unchanged)",
     "hosting:check": "passed"
+  },
+  "release": {
+    "release:plan --all": "validation 0.7.0, cli 0.20.0, mcp 0.14.0 release-ready; others no-release",
+    "release:rehearse": "PASS, all eight packages, nothing published",
+    "candidate tarballs (release:pack, sha256)": {
+      "comforge-validation-0.7.0.tgz": "03d02da35269f8bc90b0dbb53e17852cfc301b791d7aedd3b8cdc57dcd8cdcb7",
+      "comforge-cli-0.20.0.tgz": "ec7ee2911323cdeaa8989151fece488c17ac9d8af8e895724fd7f3a8b411907c",
+      "comforge-mcp-0.14.0.tgz": "e5d08b1d648497cec09d273852ec810567a175680e28253e4cc015e7b7595ea0"
+    },
+    "consumer smoke (fixture)": "PASS: evidence/adoption-001/consumer-smoke.json",
+    "mcp 0.14.0 with cli 0.20.0": "installs as one copy, starts, refuses without a trusted configuration (expected)"
   },
   "reproduction": "evidence/adoption-001/reproduce.sh against the published 0.19.0 harness and the workspace sources"
 }
