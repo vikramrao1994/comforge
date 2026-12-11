@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- comforge_tdd: `abandon` (reset of a cycle with no accepted evidence), `expect` and `allowMissing` on reset correct an unverified cycle, and an explicit `allowMissing: false` is passed through instead of dropped. Needs the @comforge/cli release that adds them.
+- Pins @comforge/cli 0.20.0 (tdd cycle recovery, focused selection and the hook's TDD mode behind comforge_tdd; onboarding), released in the same round.
+
 ## 0.13.0
 
 - comforge_tdd accepts an owner-signed grant envelope for a verified-cycle reset, an exception or acceptDirty, passed to the @comforge/cli tdd service, which verifies it as a tdd-exception command grant.
