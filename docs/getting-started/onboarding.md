@@ -166,6 +166,23 @@ decisions on the base branch. `doctor` lists them under `onboarding.authorizatio
   Contents, Pull requests and Issues read and write, in the environment variable the
   configuration names. Never in the repository, a prompt or an agent's instructions.
 
+## 8. Optional: test-driven development
+
+Off unless you choose it; setup never turns it on. To see what it would configure:
+
+```sh
+npx comforge init --tdd off      # a preview: tdd.proposal and the workflow.tdd it would add
+```
+
+`init` reads the runner from the repository's files. For Bun or Vitest it proposes a runner
+with `{changed}`, so each cycle runs only the changed test files (cli 0.20.0, not yet
+published). For Go and pytest it proposes the whole command. It proposes nothing for Jest,
+Mocha or Playwright. With `--write`, `off` configures the runner and leaves each task to opt in
+with `start --tdd observe|enforce`; `observe` or `enforce` sets the repository default. A rerun
+keeps a policy you already have. `workflow.tdd` is trusted: it applies once merged to the base
+branch, and lowering it later is a policy change the owner accepts. Cycles, exceptions and
+recovery: [test-driven development](../concepts/test-driven-development.md).
+
 ## Verify the setup
 
 ```sh
@@ -211,7 +228,13 @@ knowledge  available  PACKAGE_INSTALLED
 mcp  blocked  MCP_NEEDS_PACKAGE_JSON
 agent-hooks  blocked  HOOK_NEEDS_PACKAGE_JSON
 governed-delivery  blocked  BASELINE_MISSING
+tdd  available  TDD_OFF
+tdd-recovery  available  TDD_NOT_CONFIGURED
+tdd-focused-runs  unsupported  NO_FOCUSED_RUNNER
 ```
+
+The three `tdd` capabilities are opt-in: `available` at most until you configure them, never
+`recommended`.
 
 Recommendations are advice: `doctor` never enables, grants or installs anything.
 
