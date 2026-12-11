@@ -8,7 +8,7 @@ import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import path from "node:path";
 import { fail } from "../errors.js";
 import { gitRun } from "../runtime.js";
-import { classifyPath, isProtectedClass, sha256, } from "./policy.js";
+import { classifyPath, isProtectedClass, matchesAny, sha256, } from "./policy.js";
 const MAX_PROTECTED_FILES = 5000;
 function gitZ(rt, root, args) {
     const r = gitRun(rt, root, args);
@@ -75,6 +75,20 @@ export function workspaceDigest(rt, root) {
     const changed = changedSince(rt, root, head).map((rel) => `${rel}\0${digestFile(root, rel)}`);
     return { head, digest: sha256(`${head}\n${changed.join("\n")}`) };
 }
+/** Files that differ from `commit`, each marked deleted when it is no longer on disk. */
+export function changedWithState(rt, root, commit) {
+    return changedSince(rt, root, commit).map((rel) => ({
+        path: rel,
+        deleted: digestFile(root, rel) === "deleted",
+    }));
+}
+/** Trusted runner files (`workflow.tdd.runner.trustedFiles`) that differ from `base`. */
+export function runnerFilesChanged(rt, root, base, policy) {
+    const trusted = policy.runner?.trustedFiles;
+    if (!trusted || trusted.length === 0)
+        return [];
+    return changedSince(rt, root, base).filter((rel) => matchesAny(rel, trusted));
+}
 /**
  * What `verify` judges the TDD evidence against, on a clean checkout at the commit being verified:
  * the protected files now, and the production files that differ from the initiative's base.
@@ -83,5 +97,6 @@ export function finalFacts(rt, checkout, base, policy) {
     return {
         protectedNow: protectedFiles(rt, checkout, policy),
         production: changedOfClass(rt, checkout, base, policy, ["production"]),
+        runnerChanged: runnerFilesChanged(rt, checkout, base, policy),
     };
 }

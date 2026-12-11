@@ -6,7 +6,7 @@
 import { runClaudeCodeHook, uncheckedResult } from "./claudeCode.js";
 import { runCodexHook } from "./codex.js";
 import { openCodeCalls, openCodeIdentities } from "./opencode.js";
-import { decideEvent } from "./runtime.js";
+import { decideEvent, hookActive } from "./runtime.js";
 export const HOOK_CLIENTS = ["claude-code", "codex", "opencode"];
 /**
  * OpenCode's answer: a denial is a thrown error with the message (shown here on stderr with
@@ -14,7 +14,7 @@ export const HOOK_CLIENTS = ["claude-code", "codex", "opencode"];
  */
 function runOpenCodeEvent(text, given, projectDir) {
     const options = { ...given, servers: openCodeIdentities(given.servers) };
-    if (options.mode === "off")
+    if (!hookActive(options))
         return { exit: 0, stdout: "", stderr: "", outcome: null };
     let event;
     try {

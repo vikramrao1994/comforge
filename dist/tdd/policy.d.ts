@@ -76,12 +76,59 @@ export interface TddPolicy {
     testPaths: string[];
     supportPaths: string[];
     exemptPaths: string[];
-    runner: {
-        kind: RunnerKind;
-        run: string[];
-        timeoutSeconds: number;
-    } | null;
+    runner: TddRunner | null;
 }
+/**
+ * The trusted test command. `{report}` inside an argument is a fresh report path. An argument that
+ * is exactly `{changed}` is replaced by zero or more arguments: the test files that differ from
+ * the initiative's recorded base (see `selectChanged`). The optional fields are absent unless the
+ * trusted configuration sets them, so a policy without them pins exactly as before.
+ */
+export interface TddRunner {
+    kind: RunnerKind;
+    run: string[];
+    timeoutSeconds: number;
+    /** Files `{changed}` may select; default `testPaths`. Each must also be a test path. */
+    selectPaths?: string[];
+    /** The most files `{changed}` may select; more is refused, never truncated. Default 200. */
+    maxSelected?: number;
+    /**
+     * Files the run executes or reads as configuration (a wrapper script, the runner's
+     * configuration): they must equal the initiative's base at every run and at verify, and the
+     * tool-call hook treats them as policy. Without them, a changed wrapper could manufacture a
+     * report the CLI then judges.
+     */
+    trustedFiles?: string[];
+}
+/** The argument `{changed}` expands; it must be a whole argument, never part of one. */
+export declare const CHANGED_PLACEHOLDER = "{changed}";
+export declare const DEFAULT_MAX_SELECTED = 200;
+/** Bound on the expanded selection's total length, well under any supported host's argv limit. */
+export declare const MAX_SELECTED_BYTES: number;
+export declare const usesChanged: (runner: TddRunner | null) => boolean;
+/**
+ * A selected path as one argument, always `./`-prefixed: a runner never reads it as a flag (a
+ * leading `-`), and `bun test` treats it as a path rather than a substring filter that would also
+ * match other files containing it.
+ */
+export declare const selectionArg: (rel: string) => string;
+/**
+ * The test files `{changed}` selects: of the files that differ from the initiative's base
+ * (modified, added, untracked; a rename is a deletion plus an addition), those that are test paths,
+ * not support paths, eligible under `selectPaths`, and present on disk. Sorted and deduplicated. Deleted files are
+ * reported, never run. `problems` is non-empty when the selection cannot be used as is: nothing
+ * selected (running the command without files would run some other set) or over a bound.
+ */
+export declare function selectChanged(policy: TddPolicy, changed: readonly {
+    path: string;
+    deleted: boolean;
+}[]): {
+    files: string[];
+    deleted: string[];
+    problems: string[];
+};
+/** The runner's argv with `{report}` and `{changed}` expanded. */
+export declare function expandRunner(run: readonly string[], report: string, selected: readonly string[]): string[];
 /** Runner and tool configuration files always protected once tests are verified. */
 export declare const RUNNER_CONFIG_PATTERNS: readonly ["**/bunfig.toml", "**/vitest.config.*", "**/vitest.workspace.*", "**/vite.config.*", "**/jest.config.*", "**/pytest.ini", "**/conftest.py", "**/.mocharc*"];
 /** Paths of the policy itself and of Comforge's state: never writable during an active task. */
@@ -104,6 +151,12 @@ export interface RunEvidence {
         kind: RunnerKind;
         command: string[];
         structured: boolean;
+    };
+    /** What `{changed}` selected for this run (absent for a fixed command). */
+    selection?: {
+        files: string[];
+        deleted: string[];
+        digest: string;
     };
     exitStatus: number | null;
     timedOut: boolean;
@@ -161,10 +214,45 @@ export interface Cycle {
     /** Workspace digest of the accepted GREEN (or refactor) run. */
     greenWorkspace?: string;
     evidence: RunEvidence[];
-    outcome?: "complete" | "reset" | "excepted";
+    /**
+     * `abandoned`: closed before any accepted evidence (`tdd reset --abandon`). It verifies nothing,
+     * covers no production change and excuses nothing; its history stays.
+     */
+    outcome?: "complete" | "reset" | "excepted" | "abandoned";
     closedAt?: string;
     /** Why the cycle was reset or excepted, what it excused and on whose authority. */
     exception?: Excusal;
+    /** Why an unverified cycle was abandoned, and what it left uncovered. */
+    abandonment?: Abandonment;
+    /**
+     * Set on a cycle a reset reopened with corrected expectations (`tdd reset --expect` or
+     * `--allow-missing`/`--no-allow-missing`): what the reset cycle had and what changed.
+     */
+    corrected?: {
+        from: number;
+        expect?: {
+            from: string[];
+            to: string[];
+        };
+        allowMissing?: {
+            from: boolean;
+            to: boolean;
+        };
+    };
+}
+/** The durable record of abandoning a cycle that had no accepted evidence. */
+export interface Abandonment {
+    reason: string;
+    at: string;
+    /** Always `unverified-cycle`: nothing verified is discarded, so no authority is needed. */
+    authority: {
+        mode: "unverified-cycle";
+    };
+    /** The phase the cycle was in, and how many (rejected) runs it had recorded. */
+    phase: TddPhase;
+    attempts: number;
+    /** Production files changed since the cycle's baseline: still uncovered after abandonment. */
+    uncovered: string[];
 }
 export interface TddState {
     schema: typeof TDD_STATE_SCHEMA;
@@ -209,6 +297,13 @@ export declare const digestFiles: (files: FileDigests) => string;
 /** Paths whose digest differs between two snapshots, including additions and deletions. */
 export declare function changedPaths(before: FileDigests, after: FileDigests): string[];
 export declare const openCycle: (state: TddState) => Cycle | null;
+/** Whether a cycle holds accepted evidence of any kind (RED, GREEN or refactor). */
+export declare const hasAcceptedEvidence: (cycle: Cycle) => boolean;
+/**
+ * Problems with a cycle's expectations for the mode: enforce needs at least one test identity.
+ * Shared by `begin` and a correcting `reset`.
+ */
+export declare function expectationProblem(mode: TddState["mode"], expect: readonly string[]): string | null;
 export type Transition<T> = {
     ok: true;
     value: T;
@@ -285,6 +380,7 @@ export declare const accepted: (cycle: Cycle, kind: RunEvidence["kind"]) => RunE
 export declare function finalFindings(state: TddState, facts: {
     protectedNow: FileDigests;
     production: FileDigests;
+    runnerChanged?: string[];
 }): {
     reason: TddReason;
     message: string;
@@ -306,7 +402,7 @@ export declare function tddSummary(tdd: TddState, id: string): {
         number: number;
         criterion: string;
         phase: "cycle-complete" | "green-verified" | "red-verified" | "test-authoring";
-        outcome?: "complete" | "excepted" | "reset" | undefined;
+        outcome?: "abandoned" | "complete" | "excepted" | "reset" | undefined;
         targets: string[];
         evidence: {
             kind: "final" | "green" | "red" | "refactor";
@@ -321,9 +417,22 @@ export declare function tddSummary(tdd: TddState, id: string): {
             at: string;
         }[];
         exception?: Excusal | undefined;
+        abandonment?: Abandonment | undefined;
+        corrected?: {
+            from: number;
+            expect?: {
+                from: string[];
+                to: string[];
+            };
+            allowMissing?: {
+                from: boolean;
+                to: boolean;
+            };
+        } | undefined;
     }[];
     exception?: Excusal | undefined;
     verifiedCycles: number[];
+    abandonedCycles: number[];
     excused: {
         scope: string;
         action: ExcusalAction;

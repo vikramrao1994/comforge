@@ -144,13 +144,21 @@ const TddSection = z
     exemptPaths: z.array(GLOB).max(50).default(["**/*.md", "docs/**"]),
     /**
      * The trusted test command. `{report}` in an argument is replaced by a fresh report path
-     * (JUnit for bun and pytest, JSON for vitest); go reads `go test -json` from stdout.
+     * (JUnit for bun and pytest, JSON for vitest); go reads `go test -json` from stdout. An
+     * argument that is exactly `{changed}` becomes the test files that differ from the
+     * initiative's base (focused selection; never shell-interpolated).
      */
     runner: z
         .object({
         kind: z.enum(RUNNER_KINDS),
         run: COMMAND,
         timeoutSeconds: z.number().int().min(1).max(86400).default(900),
+        /** Test files `{changed}` may select (default: testPaths). */
+        selectPaths: z.array(GLOB).min(1).max(50).optional(),
+        /** The most files `{changed}` may select; more is refused. Default 200. */
+        maxSelected: z.number().int().min(1).max(2000).optional(),
+        /** Wrapper scripts and runner configuration that must equal the base at every run. */
+        trustedFiles: z.array(GLOB).min(1).max(50).optional(),
     })
         .strict()
         .nullable()

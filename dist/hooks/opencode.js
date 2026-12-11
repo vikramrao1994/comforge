@@ -17,7 +17,7 @@
  */
 import path from "node:path";
 import { inDirectory, isGithubServer, MAX_COMMAND_BYTES, MODES, } from "./policy.js";
-import { decideEvent, patchTargets } from "./runtime.js";
+import { decideEvent, hookActive, mayFailClosed, patchTargets, } from "./runtime.js";
 export const OPENCODE_CLIENT = "opencode";
 /** OpenCode's built-in tools that change nothing the policy governs. */
 const PASSING_TOOLS = new Set([
@@ -174,10 +174,13 @@ export class ComforgeToolDenied extends Error {
 export function createOpenCodeHook(o, projectDir, now = () => performance.now()) {
     if (!MODES.includes(o.mode))
         throw new Error(`comforge: mode must be one of ${MODES.join(", ")}`);
-    if (o.failClosed && o.mode !== "enforce")
-        throw new Error("comforge: failClosed applies to enforce only");
+    if (o.tddMode !== undefined && !MODES.includes(o.tddMode))
+        throw new Error(`comforge: tddMode must be one of ${MODES.join(", ")}`);
+    if (o.failClosed && !mayFailClosed(o))
+        throw new Error("comforge: failClosed applies to enforce only (mode or tddMode)");
     const options = {
         mode: o.mode,
+        ...(o.tddMode !== undefined ? { tddMode: o.tddMode } : {}),
         failClosed: o.failClosed === true,
         servers: openCodeIdentities({
             github: [...(o.githubServers ?? [])],
@@ -186,7 +189,7 @@ export function createOpenCodeHook(o, projectDir, now = () => performance.now())
     };
     return (event, configured) => {
         const started = now();
-        if (options.mode === "off")
+        if (!hookActive(options))
             return;
         let mapped;
         try {

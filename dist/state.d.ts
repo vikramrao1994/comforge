@@ -1,4 +1,5 @@
 import { type Ledger } from "@comforge/ledger";
+import type { PolicyApproval } from "./authorization.ts";
 import type { excusals, TddReason, TddState } from "./tdd/policy.ts";
 /**
  * Local state, outside every committed artifact: `<git common dir>/comforge/`. Each
@@ -47,14 +48,25 @@ export interface Validation {
             source: string;
         };
         blocking: number;
+        /** Rule type of each finding (absent in records written before 0.20.0). */
         findings: {
             id: string;
             rule: string;
+            type?: string;
             code: string;
             path?: string;
             status: string;
         }[];
         reportSha256: string;
+        /** Every blocking finding is a policy-change finding, so the owner may accept them. */
+        policyChangeOnly?: boolean;
+        /**
+         * The owner's acceptance of the policy-change findings for this exact head: a rationale
+         * (evidence) and the authority that accepted it (an owner grant, or the operator).
+         */
+        approval?: PolicyApproval & {
+            findings: string[];
+        };
     };
     /**
      * Final TDD verification of this commit (workflow.tdd): the findings that keep the cycles'

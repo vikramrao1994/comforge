@@ -93,6 +93,10 @@ export declare function verify(ctx: CommandContext, options: {
     commit?: string;
     with?: string[];
     keep?: boolean;
+    /** Accepting policy-change findings: the owner's grant (owner-grant mode). */
+    grant?: string;
+    /** Accepting policy-change findings: why the change is safe (always required). */
+    reason?: string;
 }): Promise<CommandResult>;
 /**
  * R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable.

@@ -104,6 +104,9 @@ export declare const SECTION_DEFAULTS: {
                 kind: "bun" | "generic" | "go" | "pytest" | "vitest";
                 run: string[];
                 timeoutSeconds: number;
+                selectPaths?: string[] | undefined;
+                maxSelected?: number | undefined;
+                trustedFiles?: string[] | undefined;
             } | null;
         };
     };
@@ -226,6 +229,9 @@ export declare const ConfigSchema: z.ZodObject<{
                 }>;
                 run: z.ZodArray<z.ZodString>;
                 timeoutSeconds: z.ZodDefault<z.ZodNumber>;
+                selectPaths: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                maxSelected: z.ZodOptional<z.ZodNumber>;
+                trustedFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
@@ -344,6 +350,9 @@ export declare const trustedPart: (config: ComforgeConfig) => {
                 kind: "bun" | "generic" | "go" | "pytest" | "vitest";
                 run: string[];
                 timeoutSeconds: number;
+                selectPaths?: string[] | undefined;
+                maxSelected?: number | undefined;
+                trustedFiles?: string[] | undefined;
             } | null;
         };
     } | {

@@ -16,7 +16,7 @@
  */
 import path from "node:path";
 import { MAX_COMMAND_BYTES } from "./policy.js";
-import { decideEvent, MAX_EVENT_BYTES } from "./runtime.js";
+import { decideEvent, hookActive, MAX_EVENT_BYTES } from "./runtime.js";
 export { gitCommonDir, MAX_EVENT_BYTES, parseHookArgs, telemetryFile, } from "./runtime.js";
 export const HOOK_CLIENT = "claude-code";
 export const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -128,7 +128,7 @@ export function denyResult(outcome) {
 }
 export function runClaudeCodeHook(stdin, options, env, now = () => performance.now()) {
     const started = now();
-    if (options.mode === "off")
+    if (!hookActive(options))
         return { exit: 0, stdout: "", stderr: "", outcome: null };
     const event = readEvent(stdin, env);
     if (!event.ok)

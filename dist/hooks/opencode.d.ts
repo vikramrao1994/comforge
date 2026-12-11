@@ -3,6 +3,8 @@ import { type HookOptions } from "./runtime.ts";
 export declare const OPENCODE_CLIENT = "opencode";
 export interface OpenCodeHookOptions {
     mode: Mode;
+    /** The TDD rules' own mode; omitted, they follow `mode`. */
+    tddMode?: Mode;
     failClosed?: boolean;
     githubServers?: readonly string[];
     otherServers?: readonly string[];

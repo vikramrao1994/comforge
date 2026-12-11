@@ -18,6 +18,13 @@ export declare function workspaceDigest(rt: Runtime, root: string): {
     head: string;
     digest: string;
 };
+/** Files that differ from `commit`, each marked deleted when it is no longer on disk. */
+export declare function changedWithState(rt: Runtime, root: string, commit: string): {
+    path: string;
+    deleted: boolean;
+}[];
+/** Trusted runner files (`workflow.tdd.runner.trustedFiles`) that differ from `base`. */
+export declare function runnerFilesChanged(rt: Runtime, root: string, base: string, policy: TddPolicy): string[];
 /**
  * What `verify` judges the TDD evidence against, on a clean checkout at the commit being verified:
  * the protected files now, and the production files that differ from the initiative's base.
@@ -25,4 +32,5 @@ export declare function workspaceDigest(rt: Runtime, root: string): {
 export declare function finalFacts(rt: Runtime, checkout: string, base: string, policy: TddPolicy): {
     protectedNow: FileDigests;
     production: FileDigests;
+    runnerChanged: string[];
 };

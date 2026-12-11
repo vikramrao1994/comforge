@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { LanguageId } from "./adoption.ts";
 import { AGENT_CLIENTS, type AgentClient, agentInstall } from "./agentAssets.ts";
 import {
   COMMANDS,
@@ -15,7 +16,7 @@ import { ARTIFACT_ACTIONS, type ArtifactAction, artifacts } from "./commands/art
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
 import { grantCommand } from "./commands/grant.ts";
-import { init } from "./commands/init.ts";
+import { INIT_LANGUAGES, init, POLICY_CHOICES, type PolicyChoice } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
 import { BRIEF_EXPANSIONS, type BriefExpansion, type CommandResult } from "./commands/lifecycle.ts";
 import { REPORT_ACTIONS } from "./commands/report.ts";
@@ -67,6 +68,9 @@ interface Parsed {
 
 const VALUE_FLAGS = new Set([
   "--grant",
+  "--base-branch",
+  "--language",
+  "--policies",
   "--tdd",
   "--criterion",
   "--expect",
@@ -128,6 +132,7 @@ const VALUE_FLAGS = new Set([
   "--output",
   "--audience",
   "--mode",
+  "--tdd-mode",
   "--scope",
   "--event",
   "--github-servers",
@@ -154,8 +159,17 @@ export function parseArgs(argv: readonly string[]): Parsed {
 }
 
 const KNOWN_FLAGS: Record<string, readonly string[]> = {
-  init: ["--write", "--force", "--governed"],
-  doctor: [],
+  init: [
+    "--write",
+    "--force",
+    "--governed",
+    "--base-branch",
+    "--language",
+    "--policies",
+    "--tdd",
+    "--offline",
+  ],
+  doctor: ["--offline"],
   capabilities: [],
   context: ["--task", "--initiative", "--expand", "--known"],
   agent: [
@@ -167,6 +181,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--force",
     "--hooks",
     "--mode",
+    "--tdd-mode",
     "--fail-closed",
     "--scope",
     "--event",
@@ -179,6 +194,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--criterion",
     "--expect",
     "--allow-missing",
+    "--no-allow-missing",
+    "--abandon",
     "--accept-dirty",
     "--no-op",
     "--reason",
@@ -187,7 +204,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
   revise: ["--reviewed-head", "--no-provision"],
   status: [],
-  verify: ["--commit", "--with", "--keep"],
+  verify: ["--commit", "--with", "--keep", "--grant", "--reason"],
   publish: ["--title", "--draft", "--closes", "--execute", "--grant"],
   grant: ["--grant", "--key", "--hours", "--command"],
   complete: ["--result", "--execute", "--grant", "--template", "--outcome", "--status"],
@@ -318,14 +335,39 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       fail("usage", `${flag} is not an option of ${p.command}`);
   const execute = p.flags.has("--execute");
   switch (p.command) {
-    case "init":
+    case "init": {
+      const languages = (str(p, "--language") ?? "").split(",").filter(Boolean);
+      for (const l of languages)
+        if (!INIT_LANGUAGES.includes(l as LanguageId))
+          fail("usage", `--language takes ${INIT_LANGUAGES.join(", ")} (comma-separated)`);
+      const policies = str(p, "--policies");
+      const chosen = policies?.split(",").filter(Boolean) ?? [];
+      if (
+        policies !== undefined &&
+        policies !== "recommended" &&
+        (chosen.length === 0 || chosen.some((x) => !POLICY_CHOICES.includes(x as PolicyChoice)))
+      )
+        fail("usage", `--policies takes recommended or a list of ${POLICY_CHOICES.join(", ")}`);
+      const branch = str(p, "--base-branch");
+      if (branch !== undefined && !/^[A-Za-z0-9._/-]{1,200}$/.test(branch))
+        fail("usage", "--base-branch takes a branch name");
       return init(rt, {
         write: p.flags.has("--write"),
         force: p.flags.has("--force"),
         governed: p.flags.has("--governed"),
+        offline: p.flags.has("--offline"),
+        ...(branch ? { baseBranch: branch } : {}),
+        ...(languages.length ? { languages: languages as LanguageId[] } : {}),
+        ...(policies === "recommended"
+          ? { policies: "recommended" as const }
+          : chosen.length
+            ? { policies: chosen as PolicyChoice[] }
+            : {}),
+        ...(p.flags.has("--tdd") ? { tdd: tddModeArg(str(p, "--tdd")) } : {}),
       });
+    }
     case "doctor":
-      return doctor(rt);
+      return doctor(rt, { offline: p.flags.has("--offline") });
     case "capabilities":
       return capabilities();
     case "schema": {
@@ -347,6 +389,14 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         if (!(MODES as readonly string[]).includes(v ?? ""))
           fail("usage", `--mode takes ${MODES.join(", ")}`);
         return v as Mode;
+      };
+      // The TDD rules' own mode; omitted, they follow --mode and the hook entry is unchanged.
+      const tddMode = (): { tddMode?: Mode } => {
+        const v = str(p, "--tdd-mode");
+        if (v === undefined) return {};
+        if (!(MODES as readonly string[]).includes(v))
+          fail("usage", `--tdd-mode takes ${MODES.join(", ")}`);
+        return { tddMode: v as Mode };
       };
       if (p.positional[0] === "hooks") {
         const action = p.positional[1];
@@ -387,8 +437,10 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           return fail("usage", file ? `${file} is not readable` : "no event on stdin");
         }
         const m = mode();
+        const t = tddMode();
         const hookOptions = {
           mode: m,
+          ...t,
           failClosed: p.flags.has("--fail-closed"),
           servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
         };
@@ -398,6 +450,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
             schema: "comforge-agent-hooks-evaluate/v1",
             policy: POLICY_VERSION,
             mode: m,
+            ...t,
             hookExit: r.exit,
             effect: r.outcome?.effect ?? (r.exit === 0 ? "not-applicable" : "not-checked"),
             decision: r.outcome?.decision ?? null,
@@ -409,7 +462,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (p.positional[0] !== "install" || p.positional.length !== 1)
         fail(
           "usage",
-          "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]",
+          "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]",
         );
       const client = str(p, "--client");
       if (!(AGENT_CLIENTS as readonly string[]).includes(client ?? ""))
@@ -421,7 +474,14 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       )
         fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
       const hooks = p.flags.has("--hooks");
-      for (const f of ["--mode", "--fail-closed", "--scope", "--github-servers", "--other-servers"])
+      for (const f of [
+        "--mode",
+        "--tdd-mode",
+        "--fail-closed",
+        "--scope",
+        "--github-servers",
+        "--other-servers",
+      ])
         if (!hooks && p.flags.has(f)) fail("usage", `${f} belongs to --hooks`);
       const dir = root();
       // Every refusal happens before anything is written: the hook plan first, then the skills.
@@ -431,6 +491,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
             servers: { github: strs(p, "--github-servers"), other: strs(p, "--other-servers") },
             scope: scope(),
             mode: mode("observe"),
+            ...tddMode(),
             failClosed: p.flags.has("--fail-closed"),
             force: p.flags.has("--force"),
           })
@@ -629,17 +690,26 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         !(TDD_ACTIONS as readonly string[]).includes(action)
       )
         fail("usage", `usage: comforge tdd <${TDD_ACTIONS.join("|")}> <initiative>`);
+      // An option is passed only when given, so an action can refuse one it does not read, and
+      // a reset can tell omitted (keep) apart from an explicit value (--expect "", --no-allow-missing).
+      if (p.flags.has("--allow-missing") && p.flags.has("--no-allow-missing"))
+        fail("usage", "--allow-missing and --no-allow-missing contradict each other");
+      const has = (flag: string) => p.flags.has(flag);
       return unwrap(
         services.tdd({
           action: action as TddAction,
           id: id as string,
-          criterion: str(p, "--criterion"),
-          expect: str(p, "--expect")?.split(",").filter(Boolean),
-          allowMissing: p.flags.has("--allow-missing"),
-          acceptDirty: p.flags.has("--accept-dirty"),
-          noOp: p.flags.has("--no-op"),
-          reason: str(p, "--reason"),
-          grantFile: str(p, "--grant"),
+          ...(p.flags.has("--criterion") ? { criterion: str(p, "--criterion") } : {}),
+          ...(p.flags.has("--expect")
+            ? { expect: (str(p, "--expect") ?? "").split(",").filter(Boolean) }
+            : {}),
+          ...(has("--allow-missing") ? { allowMissing: true } : {}),
+          ...(has("--no-allow-missing") ? { allowMissing: false } : {}),
+          ...(has("--accept-dirty") ? { acceptDirty: true } : {}),
+          ...(has("--no-op") ? { noOp: true } : {}),
+          ...(has("--abandon") ? { abandon: true } : {}),
+          ...(p.flags.has("--reason") ? { reason: str(p, "--reason") } : {}),
+          ...(p.flags.has("--grant") ? { grantFile: str(p, "--grant") } : {}),
         }),
       );
     }
@@ -650,6 +720,8 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           commit: str(p, "--commit"),
           with: str(p, "--with")?.split(",").filter(Boolean),
           keep: p.flags.has("--keep"),
+          grant: str(p, "--grant"),
+          reason: str(p, "--reason"),
         }),
       );
     case "publish":

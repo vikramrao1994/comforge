@@ -26,10 +26,28 @@ const MAX_DECLARED_SERVERS = 32;
 
 export interface HookOptions {
   mode: Mode;
+  /**
+   * The mode for the phase-aware TDD rules alone; omitted, they follow `mode`. Lets a repository
+   * keep the general rules in observe while preventing out-of-phase writes of an enforce task.
+   * It never lowers a general denial: the general rules are decided first, by `mode` only.
+   */
+  tddMode?: Mode;
   failClosed: boolean;
   /** Owner-declared MCP server identities, fixed by the hook's own configuration. */
   servers: McpIdentities;
 }
+
+/** The mode the TDD rules run under: `--tdd-mode`, or the general mode when it is omitted. */
+export const effectiveTddMode = (o: Pick<HookOptions, "mode" | "tddMode">): Mode =>
+  o.tddMode ?? o.mode;
+
+/** Whether the hook evaluates anything: off for both the general and the TDD rules is a no-op. */
+export const hookActive = (o: Pick<HookOptions, "mode" | "tddMode">): boolean =>
+  o.mode !== "off" || effectiveTddMode(o) !== "off";
+
+/** `--fail-closed` needs something that enforces: the general rules or the TDD rules. */
+export const mayFailClosed = (o: Pick<HookOptions, "mode" | "tddMode">): boolean =>
+  o.mode === "enforce" || effectiveTddMode(o) === "enforce";
 
 /**
  * Parses the hook's arguments, which the owner's configuration fixes: nothing in an event, the
@@ -37,6 +55,7 @@ export interface HookOptions {
  */
 export function parseHookArgs(argv: readonly string[]): HookOptions | { error: string } {
   let mode: string | undefined;
+  let tddMode: string | undefined;
   let failClosed = false;
   const github: string[] = [];
   const other: string[] = [];
@@ -44,6 +63,8 @@ export function parseHookArgs(argv: readonly string[]): HookOptions | { error: s
     const a = argv[i] as string;
     if (a === "--mode") mode = argv[++i];
     else if (a.startsWith("--mode=")) mode = a.slice(7);
+    else if (a === "--tdd-mode") tddMode = argv[++i] ?? "";
+    else if (a.startsWith("--tdd-mode=")) tddMode = a.slice(11);
     else if (a === "--fail-closed") failClosed = true;
     else if (a === "--github-server" || a === "--other-server") {
       const name = argv[++i] ?? "";
@@ -53,11 +74,18 @@ export function parseHookArgs(argv: readonly string[]): HookOptions | { error: s
   }
   if (!(MODES as readonly string[]).includes(mode ?? ""))
     return { error: `--mode takes ${MODES.join(", ")}` };
+  if (tddMode !== undefined && !(MODES as readonly string[]).includes(tddMode))
+    return { error: `--tdd-mode takes ${MODES.join(", ")}` };
   if (github.length + other.length > MAX_DECLARED_SERVERS)
     return { error: `at most ${MAX_DECLARED_SERVERS} declared MCP servers` };
   if (github.some((g) => other.includes(g)))
     return { error: "a server cannot be declared both --github-server and --other-server" };
-  return { mode: mode as Mode, failClosed, servers: { github, other } };
+  return {
+    mode: mode as Mode,
+    ...(tddMode !== undefined ? { tddMode: tddMode as Mode } : {}),
+    failClosed,
+    servers: { github, other },
+  };
 }
 
 export const telemetryFile = (commonDir: string) =>
@@ -107,34 +135,41 @@ export function decideEvent(
   let outcome = denying.length
     ? (denying.sort((a, b) => rank(b) - rank(a))[0] as Outcome)
     : (outcomes[0] as Outcome);
-  // The initiative's TDD phase, read only for calls that may write (and never for mode off).
+  // The initiative's TDD phase, read only for calls that may write and only when the TDD rules
+  // run (`--tdd-mode`, defaulting to `--mode`). A general denial is final: the TDD rules can add
+  // a denial, never remove one.
+  const tddMode = effectiveTddMode(options);
   let tddWouldDeny = false;
-  if (options.mode !== "off" && outcome.decision.action === "pass" && calls.some(mayWrite)) {
+  if (tddMode !== "off" && outcome.effect !== "deny" && calls.some(mayWrite)) {
     const lookup = lookupTdd(projectDir);
     const findings = calls.flatMap((c) => tddFindings(c, projectDir, lookup));
     const top = findings.sort((a, b) => RANK[b.class] - RANK[a.class])[0];
     if (top) {
       const decision = { action: "deny" as const, ...top, findings };
-      // Both the hook and the task's TDD policy must enforce for a denial; otherwise it is recorded.
+      // Both the hook's TDD mode and the task's pinned TDD policy must enforce for a denial;
+      // otherwise it is recorded. No task (state unreadable): the hook's TDD mode decides.
       const enforce =
-        options.mode === "enforce" && (lookup.kind !== "active" || lookup.state.mode === "enforce");
+        tddMode === "enforce" && (lookup.kind !== "active" || lookup.state.mode === "enforce");
       if (enforce)
         outcome = { effect: "deny", decision, message: tddMessage(top.code, top.matched, lookup) };
       else {
-        outcome = { effect: options.mode === "observe" ? "observe" : "pass-through", decision };
+        // A general would-deny (observe) stays the recorded decision.
+        if (outcome.decision.action === "pass")
+          outcome = { effect: tddMode === "observe" ? "observe" : "pass-through", decision };
         tddWouldDeny = true;
       }
     }
   }
   const d = outcome.decision;
   const first = calls[0] as ToolCall;
-  if (options.mode === "observe" || d.action === "deny" || tddWouldDeny)
+  if (options.mode === "observe" || tddMode === "observe" || d.action === "deny" || tddWouldDeny)
     record(projectDir, {
       schema: "comforge-hook-decision/v1",
       policy: POLICY_VERSION,
       at: new Date().toISOString(),
       client,
       mode: options.mode,
+      ...(options.tddMode !== undefined ? { tddMode: options.tddMode } : {}),
       tool: first.kind === "mcp" ? `mcp:${first.server}` : tool,
       decision: outcome.effect === "deny" ? "deny" : d.action === "deny" ? "would-deny" : "pass",
       ...(d.action === "deny" ? { code: d.code, class: d.class, matched: d.matched } : {}),

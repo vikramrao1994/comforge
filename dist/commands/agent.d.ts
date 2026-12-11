@@ -7,24 +7,24 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export declare const PACKAGE_VERSION = "0.19.0";
+export declare const PACKAGE_VERSION = "0.20.0";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";
-    readonly usage: "init [--governed] [--write] [--force]";
-    readonly summary: "Detect conventions and preview (or write) comforge.config.json; --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted).";
+    readonly usage: "init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended|LIST] [--tdd off|observe|enforce] [--offline] [--write] [--force]";
+    readonly summary: "Detect the base branch (asking the remote), languages, CI and validation commands, and preview (or write) comforge.config.json; a rerun adds only missing settings and keeps every value the owner set. --policies proposes editable architecture, hygiene and security policies, written only where none exists. --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted). Never runs a script it finds.";
     readonly writes: "repository file, only with --write";
     readonly dryRunByDefault: true;
 }, {
     readonly name: "agent";
-    readonly usage: "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]";
+    readonly usage: "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]";
     readonly summary: "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event.";
     readonly writes: "repository files, only with --write";
     readonly dryRunByDefault: true;
 }, {
     readonly name: "doctor";
-    readonly usage: "doctor";
-    readonly summary: "Read-only environment, configuration and credential checks; lifecycle.ready and its blockers say whether start, publish and deliver can run here.";
+    readonly usage: "doctor [--offline]";
+    readonly summary: "Read-only environment, configuration and credential checks; lifecycle.ready and its blockers say whether start, publish and deliver can run here. onboarding names the setup state (uninitialized, local-plan, awaiting-trusted-baseline, awaiting-owner-authorization, ready-read-only, ready-governed), the base branch and its evidence, the trusted baseline, scoped authorization guidance and every adoption capability with a status, reason code, prerequisites and the next step. --offline does not ask the remote.";
     readonly writes: "none";
     readonly dryRunByDefault: false;
 }, {
@@ -77,8 +77,8 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: false;
 }, {
     readonly name: "verify";
-    readonly usage: "verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep]";
-    readonly summary: "Run the trusted validation commands on the exact committed head; record PASS/FAIL.";
+    readonly usage: "verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep] [--reason TEXT [--grant FILE]]";
+    readonly summary: "Run the trusted validation commands on the exact committed head; record PASS/FAIL. When the only blocking security findings are policy-change findings (a policy relaxed, mixed or unknown against the trusted base), --reason records the rationale and the owner accepts them for this exact head: an owner-grant validation grant with accept-validation-changes (--grant), or the operator in operator mode.";
     readonly writes: "local state";
     readonly dryRunByDefault: false;
 }, {
@@ -213,4 +213,9 @@ export declare function context(rt: Runtime, options: {
     check?: boolean;
     availability?: Availability;
 }): CommandResult;
-export declare function doctor(rt: Runtime): Promise<CommandResult>;
+export declare function doctor(rt: Runtime, options?: {
+    /** Do not ask the remote for its default branch. */
+    offline?: boolean;
+    /** Tests: whether an optional package resolves next to the CLI. */
+    resolvable?: (specifier: string) => boolean;
+}): Promise<CommandResult>;

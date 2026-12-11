@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * `comforge-hook <client> --mode off|observe|enforce [--fail-closed] [--github-server NAME]…`:
+ * `comforge-hook <client> --mode off|observe|enforce [--tdd-mode off|observe|enforce] [--fail-closed]
+ * [--github-server NAME]…`:
  * the tool-call policy as a command hook for Claude Code (`claude-code`) or Codex (`codex`). A
  * separate executable from `comforge` so each tool call loads only the policy, not the whole
  * CLI. It reads one event on stdin and never runs, expands or evaluates its contents. OpenCode

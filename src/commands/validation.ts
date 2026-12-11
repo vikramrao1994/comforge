@@ -53,6 +53,22 @@ interface ValidationModule {
   exitStatus(report: Report): number;
 }
 
+/**
+ * The @comforge/validation version this CLI is released with (its exact peer dependency): what a
+ * repository without a package.json runs through npx. A literal, kept equal by a test.
+ */
+export const VALIDATION_PEER_VERSION = "0.7.0";
+
+/**
+ * The optional peers each architecture analyzer loads (ranges as @comforge/validation declares
+ * them, kept equal by a test). Only prebuilt grammars are used, so install scripts are never needed.
+ */
+export const ANALYZER_PEERS: Readonly<Record<"go" | "typescript" | "rust", readonly string[]>> = {
+  go: ["web-tree-sitter@^0.27.2", "tree-sitter-go@^0.25.0"],
+  rust: ["web-tree-sitter@^0.27.2", "tree-sitter-rust@^0.24.0"],
+  typescript: ["ts-morph@^28.0.0"],
+};
+
 /** The exports this CLI calls; a package without them is an incompatible version. */
 const REQUIRED_EXPORTS = [
   "parseHygienePolicy",

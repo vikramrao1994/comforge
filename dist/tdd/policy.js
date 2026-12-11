@@ -49,6 +49,56 @@ export function tddRequest(input) {
 }
 /** The entries of `files` whose path is listed. */
 export const pick = (files, paths) => Object.fromEntries(paths.map((p) => [p, files[p] ?? "deleted"]));
+/** The argument `{changed}` expands; it must be a whole argument, never part of one. */
+export const CHANGED_PLACEHOLDER = "{changed}";
+export const DEFAULT_MAX_SELECTED = 200;
+/** Bound on the expanded selection's total length, well under any supported host's argv limit. */
+export const MAX_SELECTED_BYTES = 96 * 1024;
+export const usesChanged = (runner) => runner?.run.includes(CHANGED_PLACEHOLDER) === true;
+/**
+ * A selected path as one argument, always `./`-prefixed: a runner never reads it as a flag (a
+ * leading `-`), and `bun test` treats it as a path rather than a substring filter that would also
+ * match other files containing it.
+ */
+export const selectionArg = (rel) => `./${rel}`;
+/**
+ * The test files `{changed}` selects: of the files that differ from the initiative's base
+ * (modified, added, untracked; a rename is a deletion plus an addition), those that are test paths,
+ * not support paths, eligible under `selectPaths`, and present on disk. Sorted and deduplicated. Deleted files are
+ * reported, never run. `problems` is non-empty when the selection cannot be used as is: nothing
+ * selected (running the command without files would run some other set) or over a bound.
+ */
+export function selectChanged(policy, changed) {
+    const runner = policy.runner;
+    const eligible = runner?.selectPaths ?? policy.testPaths;
+    const files = new Set();
+    const deleted = new Set();
+    for (const c of changed) {
+        const rel = normalizeRel(c.path);
+        // Fixtures and snapshots under a test glob are frozen like tests but never run as tests.
+        if (rel === null ||
+            classifyPath(rel, policy) !== "test" ||
+            !matchesAny(rel, eligible) ||
+            matchesAny(rel, policy.supportPaths))
+            continue;
+        (c.deleted ? deleted : files).add(rel);
+    }
+    const sorted = [...files].sort();
+    const problems = [];
+    const max = runner?.maxSelected ?? DEFAULT_MAX_SELECTED;
+    if (sorted.length === 0)
+        problems.push("{changed} selected no test file: no eligible test file differs from the initiative's base");
+    if (sorted.length > max)
+        problems.push(`{changed} selected ${sorted.length} test files, more than workflow.tdd.runner.maxSelected (${max})`);
+    const bytes = sorted.reduce((n, f) => n + Buffer.byteLength(selectionArg(f)) + 1, 0);
+    if (bytes > MAX_SELECTED_BYTES)
+        problems.push(`{changed} expands to ${bytes} bytes of arguments, more than ${MAX_SELECTED_BYTES}`);
+    return { files: sorted, deleted: [...deleted].sort(), problems };
+}
+/** The runner's argv with `{report}` and `{changed}` expanded. */
+export function expandRunner(run, report, selected) {
+    return run.flatMap((a) => a === CHANGED_PLACEHOLDER ? selected.map(selectionArg) : [a.replaceAll("{report}", report)]);
+}
 /** Runner and tool configuration files always protected once tests are verified. */
 export const RUNNER_CONFIG_PATTERNS = [
     "**/bunfig.toml",
@@ -94,6 +144,8 @@ export function policyProblems(policy, mode) {
         problems.push("workflow.tdd.runner is not configured");
     if (mode === "enforce" && !policy.protectTests)
         problems.push("workflow.tdd.protectTests must be true in enforce mode");
+    if (policy.runner?.run.some((a) => a.includes(CHANGED_PLACEHOLDER) && a !== CHANGED_PLACEHOLDER))
+        problems.push("{changed} must be a whole argument of workflow.tdd.runner.run (it expands to a list of files)");
     if (policy.runner && policy.runner.kind !== "go" && policy.runner.kind !== "generic") {
         const usesReport = policy.runner.run.some((a) => a.includes("{report}"));
         if (!usesReport)
@@ -168,6 +220,8 @@ export function classifyPath(rel, policy) {
         return "exempt";
     if (matchesAny(p, POLICY_PATTERNS))
         return "policy";
+    if (policy.runner?.trustedFiles && matchesAny(p, policy.runner.trustedFiles))
+        return "policy";
     if (matchesAny(p, policy.testPaths))
         return "test";
     if (matchesAny(p, policy.supportPaths) || matchesAny(p, RUNNER_CONFIG_PATTERNS))
@@ -192,6 +246,17 @@ export function changedPaths(before, after) {
 }
 // --- cycle state ---------------------------------------------------------------------------
 export const openCycle = (state) => state.cycles.find((c) => c.phase !== "cycle-complete" && c.outcome === undefined) ?? null;
+/** Whether a cycle holds accepted evidence of any kind (RED, GREEN or refactor). */
+export const hasAcceptedEvidence = (cycle) => cycle.evidence.some((e) => e.classification === "accepted");
+/**
+ * Problems with a cycle's expectations for the mode: enforce needs at least one test identity.
+ * Shared by `begin` and a correcting `reset`.
+ */
+export function expectationProblem(mode, expect) {
+    if (mode === "enforce" && expect.length === 0)
+        return "enforce mode needs at least one --expect test identity per criterion";
+    return null;
+}
 const deny = (reason, message) => ({
     ok: false,
     reason,
@@ -212,8 +277,9 @@ export function beginCycle(state, input) {
         return deny("tdd-phase-transition-denied", "a criterion id is 1-64 of A-Z a-z 0-9 . _ : -");
     if (state.cycles.some((c) => c.criterion === input.criterion && c.outcome === "complete"))
         return deny("tdd-phase-transition-denied", `${input.criterion} already has a completed cycle; reset it to change its tests`);
-    if (state.mode === "enforce" && input.expect.length === 0)
-        return deny("tdd-phase-transition-denied", "enforce mode needs at least one --expect test identity per criterion");
+    const expectation = expectationProblem(state.mode, input.expect);
+    if (expectation)
+        return deny("tdd-phase-transition-denied", expectation);
     // Production changes no completed cycle accounts for: implementation without a test first.
     const previous = [...state.cycles].reverse().find((c) => c.endProduction)?.endProduction ?? {};
     const dirty = changedPaths(previous, input.production);
@@ -416,6 +482,12 @@ export const accepted = (cycle, kind) => cycle.evidence.filter((e) => e.kind ===
  */
 export function finalFindings(state, facts) {
     const findings = [];
+    // The trusted runner files are part of the policy: the evidence holds only if they are the base's.
+    if (facts.runnerChanged && facts.runnerChanged.length > 0)
+        findings.push({
+            reason: "tdd-policy-write",
+            message: `trusted runner files differ from the initiative's base: ${facts.runnerChanged.slice(0, 10).join(", ")}`,
+        });
     // Production covered: by completed or excepted cycles, and by an initiative-level exception.
     const covered = (() => {
         const last = [...state.cycles].reverse().find((c) => c.endProduction)?.endProduction ?? {};
@@ -425,15 +497,18 @@ export function finalFindings(state, facts) {
         // An excused file is covered only as it was when the exception was granted.
         const changed = changedPaths(covered, facts.production);
         return changed.length === 0
-            ? []
+            ? findings
             : [
+                ...findings,
                 {
                     reason: "tdd-verification-incomplete",
                     message: `production files changed beyond the initiative's exception: ${changed.slice(0, 10).join(", ")}`,
                 },
             ];
     }
-    const live = state.cycles.filter((c) => c.outcome !== "reset");
+    // A reset or abandoned cycle verifies nothing: it neither counts as a completed cycle nor
+    // covers production.
+    const live = state.cycles.filter((c) => c.outcome !== "reset" && c.outcome !== "abandoned");
     const open = openCycle(state);
     if (open)
         findings.push({
@@ -502,9 +577,12 @@ export function tddSummary(tdd, id) {
                 at: e.at,
             })),
             ...(c.exception ? { exception: c.exception } : {}),
+            ...(c.abandonment ? { abandonment: c.abandonment } : {}),
+            ...(c.corrected ? { corrected: c.corrected } : {}),
         })),
         ...(tdd.exception ? { exception: tdd.exception } : {}),
         verifiedCycles: tdd.cycles.filter((c) => c.outcome === "complete").map((c) => c.number),
+        abandonedCycles: tdd.cycles.filter((c) => c.outcome === "abandoned").map((c) => c.number),
         excused: excusals(tdd),
         next: nextAction(tdd, id),
     };

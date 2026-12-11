@@ -1,6 +1,6 @@
 import { createPrivateKey, createPublicKey, randomBytes, randomUUID, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { DESTRUCTIVE_COMMANDS as CORE_DESTRUCTIVE_COMMANDS, createGrantProtocol, envelopeDigest, FactoryCoreError, keyIdFor, } from "@comforge/core";
+import { DESTRUCTIVE_COMMANDS as CORE_DESTRUCTIVE_COMMANDS, createGrantProtocol, envelopeDigest, FactoryCoreError, keyIdFor, requireCapability, } from "@comforge/core";
 import { readSpecificationIssue } from "@comforge/github";
 import { LedgerError } from "@comforge/ledger";
 import { createFileLedger } from "@comforge/ledger/file";
@@ -305,4 +305,76 @@ export function governanceGrantProtocol(trusted) {
         ticketPattern: new RegExp(trusted.tickets.pattern),
         branchForTicket: (ticket) => `${trusted.tickets.branchPrefix}${ticket.toLowerCase()}`,
     });
+}
+/**
+ * Accepting a policy change that weakens enforcement (`policy-change` findings) at `verify`.
+ * A rationale is always required, and it is evidence, never the approval:
+ *
+ * - No `security.authorization`: refused; nobody can accept a relaxation here.
+ * - `operator`: the operator's decision with the rationale, recorded as such (policy, not
+ *   enforcement, like every operator-mode write).
+ * - `owner-grant`: a `validation` grant the owner signed for this ticket's exact candidate commit
+ *   and base, with the `accept-validation-changes` capability. A new head needs a new grant.
+ */
+export async function authorizePolicyRelaxation(ctx, trusted, record, options) {
+    const reason = options.reason?.trim() ?? "";
+    if (!reason)
+        return fail("usage", "accepting a relaxed policy change needs --reason TEXT: why the change is safe (the rationale is recorded as evidence, not as the approval)");
+    if (reason.length > 2000)
+        return fail("usage", "--reason is at most 2000 characters");
+    const a = trusted.security.authorization;
+    if (!a)
+        return fail("authorization-required", "a relaxed policy change needs the owner's approval, and the trusted configuration sets no security.authorization");
+    if (a.mode === "operator")
+        return { mode: "operator", reason };
+    if (!record.specification)
+        return fail("authorization-required", "an owner-grant approval needs an initiative started from a published specification");
+    if (!options.grantFile)
+        return fail("authorization-required", "accepting a relaxed policy change needs --grant FILE: an owner-signed validation grant for this commit with the accept-validation-changes capability");
+    let raw;
+    try {
+        raw = JSON.parse(readFileSync(options.grantFile, "utf8"));
+    }
+    catch {
+        return fail("usage", `${options.grantFile} is not a readable JSON grant`);
+    }
+    const spec = specificationProtocol(trusted);
+    if (!spec)
+        return fail("config-invalid", "owner-grant needs a specification section");
+    const issue = await readSpecificationIssue(ctx.github(trusted).evidence, spec, record.specification.issueNumber).catch(githubError);
+    const grantId = raw?.grant?.grantId;
+    let grant;
+    try {
+        const protocol = grantProtocol(trusted, record);
+        grant = protocol.authorizeAction(raw, a.trustedKeys, {
+            action: "validate",
+            ticket: record.ticket,
+            specification: issue.verification,
+            issue: record.specification.issueNumber,
+            revoked: typeof grantId === "string" && (a.revokedGrants ?? []).includes(grantId),
+            attemptsUsed: 0,
+            baseSha: record.base.sha,
+            candidateSha: options.head,
+            branch: record.branch,
+        }, new Date(ctx.rt.now()));
+        if (grant.mode !== "validation")
+            throw new CliError("unauthorized", `grant refused: accepting a policy change needs a validation grant for the exact commit, not a ${grant.mode} grant`, { mode: grant.mode });
+        requireCapability(grant, "accept-validation-changes", "Accepting a relaxed policy change");
+    }
+    catch (error) {
+        if (error instanceof FactoryCoreError)
+            throw new CliError("unauthorized", `grant refused: ${error.message}`, {
+                ...(error.detail ?? {}),
+            });
+        throw error;
+    }
+    const envelope = raw;
+    return {
+        mode: "owner-grant",
+        reason,
+        grantId: grant.grantId,
+        keyId: envelope.keyId,
+        expiresAt: grant.expiresAt,
+        envelopeDigest: envelopeDigest(envelope),
+    };
 }

@@ -18,7 +18,7 @@
 import path from "node:path";
 import { denyResult, isRecord, mcpCall, parseEventDocument, uncheckedResult, } from "./claudeCode.js";
 import { inDirectory, MAX_COMMAND_BYTES } from "./policy.js";
-import { decideEvent, patchTargets, worktreeRoot } from "./runtime.js";
+import { decideEvent, hookActive, patchTargets, worktreeRoot, } from "./runtime.js";
 export const CODEX_CLIENT = "codex";
 /** An argv list as one command line, quoting what a shell would split or expand. */
 export function joinArgv(argv) {
@@ -93,7 +93,7 @@ export function readCodexEvent(stdin) {
 }
 export function runCodexHook(stdin, options, now = () => performance.now()) {
     const started = now();
-    if (options.mode === "off")
+    if (!hookActive(options))
         return { exit: 0, stdout: "", stderr: "", outcome: null };
     const event = readCodexEvent(stdin);
     if (!event.ok)

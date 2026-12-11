@@ -52,6 +52,16 @@ interface ValidationModule {
     exportArchitectureGraph(repo: unknown, loaded: LoadedPolicy): Promise<unknown>;
     exitStatus(report: Report): number;
 }
+/**
+ * The @comforge/validation version this CLI is released with (its exact peer dependency): what a
+ * repository without a package.json runs through npx. A literal, kept equal by a test.
+ */
+export declare const VALIDATION_PEER_VERSION = "0.7.0";
+/**
+ * The optional peers each architecture analyzer loads (ranges as @comforge/validation declares
+ * them, kept equal by a test). Only prebuilt grammars are used, so install scripts are never needed.
+ */
+export declare const ANALYZER_PEERS: Readonly<Record<"go" | "typescript" | "rust", readonly string[]>>;
 export interface ValidationLoader {
     /** Resolves the package without running it (throws when it is not installed). */
     resolve(specifier: string): string;

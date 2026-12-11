@@ -10,6 +10,7 @@ import {
   readWorkingConfig,
   trustedChanges,
 } from "../config.ts";
+import { onboardingReport } from "../diagnostics.ts";
 import { CliError, ERROR_CODES, EXIT, fail } from "../errors.ts";
 import { writeLedgerDir } from "../github.ts";
 import {
@@ -32,22 +33,23 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export const PACKAGE_VERSION = "0.19.0";
+export const PACKAGE_VERSION = "0.20.0";
 
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [
   {
     name: "init",
-    usage: "init [--governed] [--write] [--force]",
+    usage:
+      "init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended|LIST] [--tdd off|observe|enforce] [--offline] [--write] [--force]",
     summary:
-      "Detect conventions and preview (or write) comforge.config.json; --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted).",
+      "Detect the base branch (asking the remote), languages, CI and validation commands, and preview (or write) comforge.config.json; a rerun adds only missing settings and keeps every value the owner set. --policies proposes editable architecture, hygiene and security policies, written only where none exists. --governed adds the specification, completion and context sections and lists the capability and authorization choices left to the owner (never granted). Never runs a script it finds.",
     writes: "repository file, only with --write",
     dryRunByDefault: true,
   },
   {
     name: "agent",
     usage:
-      "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
+      "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
     summary:
       "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event.",
     writes: "repository files, only with --write",
@@ -55,9 +57,9 @@ export const COMMANDS = [
   },
   {
     name: "doctor",
-    usage: "doctor",
+    usage: "doctor [--offline]",
     summary:
-      "Read-only environment, configuration and credential checks; lifecycle.ready and its blockers say whether start, publish and deliver can run here.",
+      "Read-only environment, configuration and credential checks; lifecycle.ready and its blockers say whether start, publish and deliver can run here. onboarding names the setup state (uninitialized, local-plan, awaiting-trusted-baseline, awaiting-owner-authorization, ready-read-only, ready-governed), the base branch and its evidence, the trusted baseline, scoped authorization guidance and every adoption capability with a status, reason code, prerequisites and the next step. --offline does not ask the remote.",
     writes: "none",
     dryRunByDefault: false,
   },
@@ -126,8 +128,10 @@ export const COMMANDS = [
   },
   {
     name: "verify",
-    usage: "verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep]",
-    summary: "Run the trusted validation commands on the exact committed head; record PASS/FAIL.",
+    usage:
+      "verify <TICKET[.phase]> [--commit SHA] [--with NAME[,NAME]] [--keep] [--reason TEXT [--grant FILE]]",
+    summary:
+      "Run the trusted validation commands on the exact committed head; record PASS/FAIL. When the only blocking security findings are policy-change findings (a policy relaxed, mixed or unknown against the trusted base), --reason records the rationale and the owner accepts them for this exact head: an owner-grant validation grant with accept-validation-changes (--grant), or the operator in operator mode.",
     writes: "local state",
     dryRunByDefault: false,
   },
@@ -536,8 +540,27 @@ function lifecycleReadiness(
   return { ready: blockers.length === 0, blockers, notes };
 }
 
-export async function doctor(rt: Runtime): Promise<CommandResult> {
+const resolvesNextToCli = (specifier: string): boolean => {
+  try {
+    import.meta.resolve(specifier);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export async function doctor(
+  rt: Runtime,
+  options: {
+    /** Do not ask the remote for its default branch. */
+    offline?: boolean;
+    /** Tests: whether an optional package resolves next to the CLI. */
+    resolvable?: (specifier: string) => boolean;
+  } = {},
+): Promise<CommandResult> {
   const checks: Check[] = [];
+  let trustedText: string | null = null;
+  let trustedChanged: string[] = [];
   const add = (id: string, status: Check["status"], detail: string) =>
     checks.push({ id, status, detail });
   add(
@@ -592,8 +615,10 @@ export async function doctor(rt: Runtime): Promise<CommandResult> {
       );
     else
       try {
+        trustedText = shown.stdout;
         const trusted = parseConfig(shown.stdout, `${CONFIG_FILE} on ${ref}`);
         const changed = trustedChanges(trusted, working);
+        trustedChanged = changed;
         add(
           "trusted-config",
           changed.length === 0 ? "pass" : "warn",
@@ -662,12 +687,29 @@ export async function doctor(rt: Runtime): Promise<CommandResult> {
     }
   }
   const failed = checks.some((c) => c.status === "fail");
+  const lifecycle = lifecycleReadiness(checks, working);
+  const onboarding = root
+    ? onboardingReport(rt, {
+        root,
+        working,
+        trustedText,
+        trustedChanged,
+        lifecycleReady: lifecycle.ready,
+        credentialPresent: checks.find((c) => c.id === "credential")?.status === "pass",
+        missingTools: checks
+          .filter((c) => c.id.startsWith("validation:") && c.status !== "pass")
+          .map((c) => c.detail.split(" ")[0] as string),
+        resolvable: options.resolvable ?? resolvesNextToCli,
+        offline: options.offline ?? false,
+      })
+    : null;
   return {
     result: {
       schema: "comforge-doctor/v1",
       ok: !failed,
       checks,
-      lifecycle: lifecycleReadiness(checks, working),
+      lifecycle,
+      ...(onboarding ? { onboarding } : {}),
     },
     exit: failed ? EXIT.refused : EXIT.ok,
   };

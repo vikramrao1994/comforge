@@ -33,6 +33,9 @@ export const CODEX_HOOK_MATCHER = "Bash|apply_patch|Edit|Write|mcp__.*";
 export const OPENCODE_PLUGIN = path.join(".opencode", "plugins", "comforge", "index.ts");
 const OPENCODE_MARKER = "// comforge-opencode-plugin/v1";
 const SERVER_ARG = "[A-Za-z0-9][A-Za-z0-9_.-]{0,63}";
+const TDD_ARG = "(?: --tdd-mode (?:off|observe|enforce))?";
+/** ` --tdd-mode MODE` when the TDD rules have their own mode; nothing when they follow `--mode`. */
+const tddArg = (tddMode) => tddMode === undefined ? "" : ` --tdd-mode ${tddMode}`;
 const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const serverArgs = (servers) => [
     ...servers.github.map((s) => ` --github-server ${s}`),
@@ -45,7 +48,7 @@ const COMMAND_CLIENTS = {
         scopes: HOOK_SCOPES,
         matcher: HOOK_MATCHER,
         prefix: `"$CLAUDE_PROJECT_DIR"/node_modules/.bin/comforge-hook claude-code`,
-        owned: new RegExp(`^"\\$CLAUDE_PROJECT_DIR"/node_modules/\\.bin/comforge-hook claude-code --mode (?:off|observe|enforce)(?: --fail-closed)?(?: --(?:github|other)-server ${SERVER_ARG})*$`),
+        owned: new RegExp(`^"\\$CLAUDE_PROJECT_DIR"/node_modules/\\.bin/comforge-hook claude-code --mode (?:off|observe|enforce)${TDD_ARG}(?: --fail-closed)?(?: --(?:github|other)-server ${SERVER_ARG})*$`),
     },
     // Codex has no project-directory variable and runs a hook through the shell from the session's
     // working directory, so the project's executable is found from the working tree's root.
@@ -55,16 +58,16 @@ const COMMAND_CLIENTS = {
         scopes: ["project"],
         matcher: CODEX_HOOK_MATCHER,
         prefix: `"$(git rev-parse --show-toplevel)"/node_modules/.bin/comforge-hook codex`,
-        owned: new RegExp(`^"\\$\\(git rev-parse --show-toplevel\\)"/node_modules/\\.bin/comforge-hook codex --mode (?:off|observe|enforce)(?: --fail-closed)?(?: --(?:github|other)-server ${SERVER_ARG})*$`),
+        owned: new RegExp(`^"\\$\\(git rev-parse --show-toplevel\\)"/node_modules/\\.bin/comforge-hook codex --mode (?:off|observe|enforce)${TDD_ARG}(?: --fail-closed)?(?: --(?:github|other)-server ${SERVER_ARG})*$`),
     },
 };
-export function hookCommand(mode, failClosed, client = "claude-code", servers = NO_IDENTITIES) {
-    return `${COMMAND_CLIENTS[client].prefix} --mode ${mode}${failClosed ? " --fail-closed" : ""}${serverArgs(servers)}`;
+export function hookCommand(mode, failClosed, client = "claude-code", servers = NO_IDENTITIES, tddMode) {
+    return `${COMMAND_CLIENTS[client].prefix} --mode ${mode}${tddArg(tddMode)}${failClosed ? " --fail-closed" : ""}${serverArgs(servers)}`;
 }
-export function hookEntry(mode, failClosed, client = "claude-code", servers = NO_IDENTITIES) {
+export function hookEntry(mode, failClosed, client = "claude-code", servers = NO_IDENTITIES, tddMode) {
     return {
         type: "command",
-        command: hookCommand(mode, failClosed, client, servers),
+        command: hookCommand(mode, failClosed, client, servers, tddMode),
         timeout: HOOK_TIMEOUT_SECONDS,
         // Block the call when the hook times out, crashes or is missing, where the host honours it
         // (Claude Code 2.1.295+; Codex reads the same field).
@@ -91,11 +94,18 @@ function readSettings(abs, rel) {
     return doc;
 }
 function parseOwnedCommand(command) {
-    const m = /--mode[ =](\w+)/.exec(command);
+    const m = /\s--mode[ =](\w+)/.exec(command);
     const mode = MODES.find((x) => x === m?.[1]) ?? "unknown";
+    const t = /\s--tdd-mode[ =](\w+)/.exec(command);
+    const tddMode = MODES.find((x) => x === t?.[1]);
     const github = [...command.matchAll(/--github-server (\S+)/g)].map((x) => x[1]);
     const other = [...command.matchAll(/--other-server (\S+)/g)].map((x) => x[1]);
-    return { mode, failClosed: /\s--fail-closed(?:\s|$)/.test(command), servers: { github, other } };
+    return {
+        mode,
+        ...(tddMode !== undefined ? { tddMode } : {}),
+        failClosed: /\s--fail-closed(?:\s|$)/.test(command),
+        servers: { github, other },
+    };
 }
 function ownedHooks(doc, c) {
     const out = [];
@@ -114,7 +124,7 @@ function ownedHooks(doc, c) {
                     canonical: parsed.mode !== "unknown" &&
                         group.matcher === c.matcher &&
                         JSON.stringify(h) ===
-                            JSON.stringify(hookEntry(parsed.mode, parsed.failClosed, c.client, parsed.servers)),
+                            JSON.stringify(hookEntry(parsed.mode, parsed.failClosed, c.client, parsed.servers, parsed.tddMode)),
                 });
             }
     }
@@ -148,11 +158,14 @@ function withoutOwned(doc, c) {
         delete next.hooks;
     return next;
 }
-function withHook(doc, c, mode, failClosed, servers) {
+function withHook(doc, c, mode, failClosed, servers, tddMode) {
     const base = withoutOwned(doc, c);
     const hooks = isRecord(base.hooks) ? { ...base.hooks } : {};
     const pre = Array.isArray(hooks.PreToolUse) ? [...hooks.PreToolUse] : [];
-    pre.push({ matcher: c.matcher, hooks: [hookEntry(mode, failClosed, c.client, servers)] });
+    pre.push({
+        matcher: c.matcher,
+        hooks: [hookEntry(mode, failClosed, c.client, servers, tddMode)],
+    });
     return { ...base, hooks: { ...hooks, PreToolUse: pre } };
 }
 /**
@@ -263,9 +276,10 @@ export function pinnedHookExecutable(root, client = "claude-code") {
  */
 const OPENCODE_SDK = "@opencode/plugin";
 const ADAPTER_MODULE = "@comforge/cli/hooks/opencode";
-export function openCodePluginSource(mode, failClosed, servers = NO_IDENTITIES) {
+export function openCodePluginSource(mode, failClosed, servers = NO_IDENTITIES, tddMode) {
     const options = JSON.stringify({
         mode,
+        ...(tddMode !== undefined ? { tddMode } : {}),
         failClosed,
         githubServers: servers.github,
         otherServers: servers.other,
@@ -343,14 +357,16 @@ function readPlugin(root) {
     }
     catch { }
     const mode = MODES.find((x) => x === o.mode) ?? "unknown";
+    const tddMode = MODES.find((x) => x === o.tddMode);
     const failClosed = o.failClosed === true;
     const list = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
     const servers = { github: list(o.githubServers), other: list(o.otherServers) };
     return {
         exists: true,
         owned: true,
-        canonical: mode !== "unknown" && text === openCodePluginSource(mode, failClosed, servers),
+        canonical: mode !== "unknown" && text === openCodePluginSource(mode, failClosed, servers, tddMode),
         mode,
+        ...(tddMode !== undefined ? { tddMode } : {}),
         failClosed,
         servers,
     };
@@ -375,15 +391,21 @@ function validateServers(servers) {
 }
 export function planHookInstall(root, o) {
     const client = o.client ?? "claude-code";
-    if (o.failClosed && o.mode !== "enforce")
-        fail("usage", "--fail-closed applies to --mode enforce only");
+    if (o.failClosed && o.mode !== "enforce" && o.tddMode !== "enforce")
+        fail("usage", "--fail-closed applies to --mode enforce or --tdd-mode enforce only");
+    const tddMode = o.tddMode;
+    const modes = {
+        mode: o.mode,
+        ...(tddMode !== undefined ? { tddMode } : {}),
+        effective: { general: o.mode, tdd: tddMode ?? o.mode },
+    };
     const servers = validateServers(o.servers ?? NO_IDENTITIES);
     const executable = pinnedHookExecutable(root, client);
     if (client === "opencode") {
         if (o.scope !== "project")
             fail("usage", "OpenCode hooks are installed in the project only");
         const state = readPlugin(root);
-        const text = openCodePluginSource(o.mode, o.failClosed, servers);
+        const text = openCodePluginSource(o.mode, o.failClosed, servers, tddMode);
         const wanted = state.canonical && readFileSync(path.join(root, OPENCODE_PLUGIN), "utf8") === text;
         if (state.exists && !wanted && !o.force)
             fail("would-overwrite", state.owned
@@ -396,7 +418,7 @@ export function planHookInstall(root, o) {
             path: OPENCODE_PLUGIN,
             scope: "project",
             action: wanted ? "unchanged" : state.exists ? "replace" : "create",
-            mode: o.mode,
+            ...modes,
             failClosed: o.failClosed,
             servers,
             entry: { plugin: OPENCODE_PLUGIN },
@@ -416,29 +438,34 @@ export function planHookInstall(root, o) {
     const wanted = owned.length === 1 &&
         owned[0]?.canonical &&
         owned[0].mode === o.mode &&
+        owned[0].tddMode === tddMode &&
         owned[0].failClosed === o.failClosed &&
         JSON.stringify(owned[0].servers) === JSON.stringify(servers);
     if (owned.length > 0 && !wanted && !o.force)
         fail("would-overwrite", `${rel} already has a different comforge-hook entry; rerun with --force to replace it`, {
             existing: owned.map((h) => ({
                 mode: h.mode,
+                ...(h.tddMode !== undefined ? { tddMode: h.tddMode } : {}),
                 failClosed: h.failClosed,
                 canonical: h.canonical,
             })),
         });
     if (!wanted)
         insideRepository(root, rel);
-    const next = withHook(doc ?? {}, c, o.mode, o.failClosed, servers);
+    const next = withHook(doc ?? {}, c, o.mode, o.failClosed, servers, tddMode);
     const pre = (doc && isRecord(doc.hooks) && Array.isArray(doc.hooks.PreToolUse) ? doc.hooks.PreToolUse : []);
     return {
         client,
         path: rel,
         scope: o.scope,
         action: wanted ? "unchanged" : doc === null ? "create" : owned.length > 0 ? "replace" : "merge",
-        mode: o.mode,
+        ...modes,
         failClosed: o.failClosed,
         servers,
-        entry: { matcher: c.matcher, hooks: [hookEntry(o.mode, o.failClosed, client, servers)] },
+        entry: {
+            matcher: c.matcher,
+            hooks: [hookEntry(o.mode, o.failClosed, client, servers, tddMode)],
+        },
         executable,
         preserved: {
             otherPreToolUseGroups: pre.length - (owned.length > 0 ? 1 : 0),
@@ -584,6 +611,15 @@ function codexConfigNotes(root) {
         notes.push(".codex/config.toml also declares hooks inline; Codex loads both and warns at startup");
     return notes;
 }
+/** The modes an installed entry runs: the general rules, and the TDD rules (`--tdd-mode`, else `--mode`). */
+export function effectiveModes(h) {
+    return { general: h.mode, tdd: h.tddMode ?? h.mode };
+}
+/**
+ * What the TDD part of the hook does and does not do, for status: it prevents modelled writes
+ * before they run; everything else is detected later, by digest, at the next TDD transition.
+ */
+export const TDD_HOOK_NOTE = "TDD rules (effective.tdd) deny, before the call runs, native file edits and modelled shell writes that the open cycle does not permit, and only for an initiative whose pinned TDD mode is enforce; with effective.tdd observe they are recorded. Writes the hook cannot see (scripts, interpreters, unmodelled programs) are detected later, by digest, at tdd red, tdd green and verify.";
 export function hooksStatus(root, o = {}) {
     const client = o.client ?? "claude-code";
     let executable;
@@ -604,7 +640,7 @@ export function hooksStatus(root, o = {}) {
             warnings.push("the plugin differs from the canonical source; reinstall with --force");
         if ("error" in executable)
             warnings.push(`the evaluator is not usable: ${executable.error}`);
-        if (p.mode === "enforce" && !p.failClosed)
+        if ((p.mode === "enforce" || p.tddMode === "enforce") && !p.failClosed)
             warnings.push("enforce without --fail-closed: if the adapter cannot be loaded, OpenCode runs calls unchecked");
         if (existsSync(path.join(root, ".opencode", "plugin", "comforge")))
             warnings.push(".opencode/plugin/comforge also exists: OpenCode loads both plugin directories, so the policy may run twice");
@@ -623,6 +659,8 @@ export function hooksStatus(root, o = {}) {
                             {
                                 matcher: "execute.before",
                                 mode: p.mode,
+                                ...(p.tddMode !== undefined ? { tddMode: p.tddMode } : {}),
+                                effective: effectiveModes(p),
                                 failClosed: p.failClosed,
                                 servers: p.servers,
                                 onFailure: null,
@@ -635,6 +673,7 @@ export function hooksStatus(root, o = {}) {
             executable,
             telemetry: telemetrySummary(root, client),
             warnings,
+            tdd: TDD_HOOK_NOTE,
             note: "OpenCode also loads plugins from its user configuration and the plugins list in its configuration, and applies its own permissions and policies first; this command does not inspect user or system configuration.",
         };
     }
@@ -659,7 +698,10 @@ export function hooksStatus(root, o = {}) {
             path: rel,
             exists: existsSync(abs),
             error,
-            hooks: ownedHooks(doc, c).map(({ command: _c, ...h }) => h),
+            hooks: ownedHooks(doc, c).map(({ command: _c, ...h }) => ({
+                ...h,
+                effective: effectiveModes(h),
+            })),
             ...(client === "claude-code"
                 ? {
                     disableAllHooks: doc?.disableAllHooks === true,
@@ -682,7 +724,7 @@ export function hooksStatus(root, o = {}) {
         warnings.push("more than one comforge-hook entry runs on each call");
     if ("error" in executable)
         warnings.push(`the evaluator is not usable: ${executable.error}`);
-    if (active.some((h) => h.mode === "enforce" && !h.failClosed))
+    if (active.some((h) => (h.mode === "enforce" || h.tddMode === "enforce") && !h.failClosed))
         warnings.push("enforce without --fail-closed: a hook that times out, crashes or is missing lets the call proceed");
     let review;
     if (client === "codex") {
@@ -704,6 +746,7 @@ export function hooksStatus(root, o = {}) {
         telemetry: telemetrySummary(root, client),
         ...(review ? { review } : {}),
         warnings,
+        tdd: TDD_HOOK_NOTE,
         note: client === "codex"
             ? "Codex also reads user, system and managed hooks and configuration, which this command does not inspect (except, read-only, whether a hook review is recorded)."
             : "Claude Code also reads user and managed settings, which this command does not inspect; a managed allowManagedHooksOnly setting disables project hooks.",
@@ -805,6 +848,7 @@ export function hooksCheck(root, o = {}) {
                 if (client === "opencode") {
                     const options = {
                         mode: h.mode,
+                        ...(h.tddMode !== undefined ? { tddMode: h.tddMode } : {}),
                         failClosed: h.failClosed,
                         githubServers: h.servers.github,
                         otherServers: h.servers.other,
@@ -836,6 +880,7 @@ export function hooksCheck(root, o = {}) {
                         client,
                         "--mode",
                         h.mode,
+                        ...(h.tddMode !== undefined ? ["--tdd-mode", h.tddMode] : []),
                         ...(h.failClosed ? ["--fail-closed"] : []),
                         ...h.servers.github.flatMap((s) => ["--github-server", s]),
                         ...h.servers.other.flatMap((s) => ["--other-server", s]),

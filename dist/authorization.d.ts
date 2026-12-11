@@ -117,3 +117,30 @@ export declare function commandGrantTemplate(trusted: ComforgeConfig, options: {
 }): Record<string, unknown> | null;
 /** The grant protocol for writes that belong to no initiative (each ticket's default branch). */
 export declare function governanceGrantProtocol(trusted: ComforgeConfig): GrantProtocol;
+/** The owner's acceptance of a relaxed, mixed or unknown policy change at one exact head. */
+export type PolicyApproval = {
+    mode: "operator";
+    reason: string;
+} | {
+    mode: "owner-grant";
+    reason: string;
+    grantId: string;
+    keyId: string;
+    expiresAt: string;
+    envelopeDigest: string;
+};
+/**
+ * Accepting a policy change that weakens enforcement (`policy-change` findings) at `verify`.
+ * A rationale is always required, and it is evidence, never the approval:
+ *
+ * - No `security.authorization`: refused; nobody can accept a relaxation here.
+ * - `operator`: the operator's decision with the rationale, recorded as such (policy, not
+ *   enforcement, like every operator-mode write).
+ * - `owner-grant`: a `validation` grant the owner signed for this ticket's exact candidate commit
+ *   and base, with the `accept-validation-changes` capability. A new head needs a new grant.
+ */
+export declare function authorizePolicyRelaxation(ctx: CommandContext, trusted: ComforgeConfig, record: InitiativeRecord, options: {
+    head: string;
+    reason?: string;
+    grantFile?: string;
+}): Promise<PolicyApproval>;
