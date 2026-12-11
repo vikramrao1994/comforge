@@ -224,7 +224,9 @@ describe("E: init", () => {
     const edited = JSON.parse(readFileSync(file, "utf8"));
     edited.validation.timeoutSeconds = 60;
     writeFileSync(file, JSON.stringify(edited));
-    expect((await world.cli(["init", "--write"])).json.error).toBe("would-overwrite");
+    // The owner's value is kept: a rerun adds only what is missing, never replaces.
+    const kept = await world.cli(["init", "--write"]);
+    expect(kept.json).toMatchObject({ state: "different", written: false, files: [] });
     expect(JSON.parse(readFileSync(file, "utf8")).validation.timeoutSeconds).toBe(60);
     expect((await world.cli(["init", "--write", "--force"])).json.written).toBe(true);
   });
@@ -240,11 +242,11 @@ describe("E: init", () => {
       "git@github.com:acme/widgets.git",
     );
     writeFileSync(path.join(world.primary, "go.mod"), "module example.com/w\n");
-    expect((await world.cli(["init"])).json.content.validation.commands).toEqual([
-      { name: "test", run: ["go", "test", "./..."] },
-    ]);
+    const go = (await world.cli(["init", "--offline"])).json.content.validation.commands;
+    expect(go.map((c: { name: string }) => c.name)).toEqual(["gofmt", "vet", "test"]);
+    expect(go[2]).toEqual({ name: "test", run: ["go", "test", "./..."] });
     world.sh(world.primary, "rm", "go.mod");
-    const unknown = await world.cli(["init"]);
+    const unknown = await world.cli(["init", "--offline"]);
     expect(unknown.json.content.validation.commands[0].name).toBe("configure-validation");
     expect(unknown.json.notes.join(" ")).toContain("fails closed");
   });

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "init --tdd off|observe|enforce writes workflow.tdd only on that choice, with a {changed} Bun or Vitest runner or a fixed Go or pytest command; reruns keep the owner's policy. doctor reports three opt-in TDD capabilities and takes authorization from the trusted base.",
+  "breaking": null,
+  "covers": []
+}

@@ -41,6 +41,16 @@
       "keywords": ["install", "getting started", "first command", "npm", "setup"]
     },
     {
+      "source": "docs/getting-started/onboarding.md",
+      "label": "Set up a repository",
+      "group": "start",
+      "type": "how-to",
+      "task": "onboard-repository",
+      "audience": ["maintainer", "agent-user"],
+      "interfaces": ["cli"],
+      "keywords": ["init", "doctor", "setup prompt", "greenfield"]
+    },
+    {
       "source": "docs/getting-started/quickstart-mcp.md",
       "label": "MCP server",
       "group": "start",
@@ -318,6 +328,7 @@
     { "source": "docs/reports/knowledge-freshness-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/knowledge-cd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-002.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/adoption-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-003.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },

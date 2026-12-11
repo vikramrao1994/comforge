@@ -8,6 +8,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+  ADOPTION_AGENTS,
+  ADOPTION_CAPABILITIES,
+  ADOPTION_CATALOG_SCHEMA,
+  ADOPTION_LANGUAGES,
+} from "../../packages/cli/src/adoption";
+import {
   apiContracts,
   cliContracts,
   configContracts,
@@ -117,6 +123,19 @@ export async function renderAll(): Promise<Record<string, string>> {
           .join("\n\n"),
     ).join("\n\n") +
     "\n";
+  // The adoption catalog as data: the website's setup prompt generator reads this copy (apps may
+  // not import package sources), and --check keeps it equal to the CLI's.
+  out["adoption.json"] = `${JSON.stringify(
+    {
+      schema: ADOPTION_CATALOG_SCHEMA,
+      generatedFrom: "packages/cli/src/adoption.ts",
+      agents: ADOPTION_AGENTS,
+      languages: ADOPTION_LANGUAGES,
+      capabilities: ADOPTION_CAPABILITIES,
+    },
+    null,
+    2,
+  )}\n`;
   const frozen = existsSync(path.join(REPO, ANCHORS_FIXTURE))
     ? (
         JSON.parse(readFileSync(path.join(REPO, ANCHORS_FIXTURE), "utf8")) as {

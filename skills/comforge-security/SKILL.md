@@ -35,6 +35,7 @@ npx comforge security doctor --agent                      # policy, baseline, sc
 - `confidence: heuristic` (instruction signals) is a prompt to read the added text in full, not proof. `confidence: changed` means a protected file changed; explain why in your report.
 - `existing` findings were already in the base; do not claim them as yours, and do not hide them.
 - Never edit `comforge.security.json` or the baseline in the same change as the code it judges. The base's copies apply anyway, and the edit is a blocking finding.
+- A `policy-change/relaxed`, `mixed`, `unknown` or `deleted` finding means your change weakens a policy. Prefer changing the code to fit the policy. If the relaxation is needed, explain why in the pull request and ask the owner; only the owner accepts it (`verify --reason` with their grant, or the operator). A rationale never accepts it by itself.
 
 ## Security boundaries
 

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "diffPolicy classifies a policy change against the trusted base (tightened, relaxed, equivalent, mixed, unknown); a policy-change security rule makes relaxed, mixed, unknown or deleted policies findings; scaffoldArchitecture, scaffoldHygiene and scaffoldSecurity propose editable policies.",
+  "breaking": null,
+  "covers": []
+}

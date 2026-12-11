@@ -26,6 +26,7 @@ import {
   aggregate as aggregateGuided,
   guidedInconsistencies,
 } from "../../../tooling/benchmarks/guided";
+import { buildAdoption, type CatalogInput } from "../lib/adoption";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
@@ -667,6 +668,11 @@ export const STATIC_PAGES = [
     text: "Give agents context. Keep their work accountable. Infrastructure for agents that build software: context, governance, artifacts and a durable ledger.",
   },
   {
+    route: "/start",
+    title: "Generate a setup prompt",
+    text: "Setup prompt generator: choose repository, language, agent and setup; copy a prompt for your coding agent.",
+  },
+  {
     route: "/benchmarks",
     title: "Benchmarks",
     text: "Benchmark explorer: vanilla, passive and guided sessions; tokens, time, cost and quality per task; methodology and limitations.",
@@ -745,7 +751,9 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
         type: TYPE_LABELS[d.type] ?? d.type,
         headings,
         keywords: pageKeywords(md, [...d.keywords, ...d.interfaces]),
-        text: plainText(md).slice(0, 2400),
+        // Each page contributes its first 2,300 characters: the index stays within its budget
+        // as pages are added, without raising it (adoption-001).
+        text: plainText(md).slice(0, 2300),
       };
     }),
   ];
@@ -838,6 +846,16 @@ export function generate(): {
   };
   files.set("data/docs.json", `${JSON.stringify(nav)}\n`);
   files.set("data/changelog.json", `${JSON.stringify(changelog, null, 2)}\n`);
+  // The setup prompt generator: the CLI's adoption catalog, each capability marked released only
+  // when npm has every version it needs.
+  // (docs/reference/inventory/adoption.json, generated from @comforge/cli's src/adoption.ts by
+  // `bun run docs:generate` and drift-checked by `bun run validate`.)
+  const adoption = buildAdoption(
+    json<CatalogInput>("docs/reference/inventory/adoption.json"),
+    packages,
+  );
+  problems.push(...adoption.problems);
+  files.set("data/adoption.json", `${JSON.stringify(adoption.data, null, 2)}\n`);
   files.set(
     "data/benchmarks.json",
     `${JSON.stringify({ guided: { setup: guided.setup, tasks: guided.tasks, status: guided.status, date: guided.date, provenance: guided.provenance, execution: guided.execution, rows, aggregate, source: "evidence/benchmarks/guided-integration-001/results.json", page: "/docs/benchmarks/guided-integration-001" }, component: { evidence: component, source: "evidence/benchmarks/component-measurements.json" } }, null, 2)}\n`,

@@ -1,0 +1,273 @@
+{
+  "schema": "comforge-consumer-smoke/v1",
+  "kind": "fixture",
+  "note": "a local bare remote stands in for GitHub; no issue, credential or publication; operator authorization and specification.required false are fixture settings",
+  "steps": [
+    {
+      "step": "clean install of the candidate tarballs",
+      "ok": true,
+      "detail": {
+        "cli": "0.20.0",
+        "validation": "0.7.0"
+      }
+    },
+    {
+      "step": "init preview: TDD off, nothing written, a {changed} runner proposed",
+      "ok": true,
+      "detail": {
+        "chosen": null,
+        "configured": null,
+        "note": "off unless you choose it: --tdd off configures the runner and lets each task opt in (start --tdd observe|enforce); --tdd observe or enforce sets the repository default. workflow.tdd is trusted: it applies once merged to the base branch",
+        "proposal": {
+          "evidence": [
+            "package.json:scripts.test"
+          ],
+          "reason": "Bun runs the tests: each cycle runs only the changed test files ({changed})",
+          "runner": {
+            "kind": "bun",
+            "run": [
+              "bun",
+              "test",
+              "--reporter=junit",
+              "--reporter-outfile={report}",
+              "{changed}"
+            ]
+          },
+          "status": "focused",
+          "testPaths": [
+            "**/*.test.ts"
+          ]
+        }
+      }
+    },
+    {
+      "step": "init --tdd off --write: workflow.tdd with {changed}, default off",
+      "ok": true,
+      "detail": {
+        "files": [
+          "comforge.config.json",
+          "comforge.hygiene.json",
+          "comforge.security.json"
+        ],
+        "tdd": {
+          "mode": "off",
+          "protectTests": true,
+          "runner": {
+            "kind": "bun",
+            "run": [
+              "bun",
+              "test",
+              "--reporter=junit",
+              "--reporter-outfile={report}",
+              "{changed}"
+            ]
+          },
+          "supportPaths": [],
+          "testPaths": [
+            "**/*.test.ts"
+          ]
+        }
+      }
+    },
+    {
+      "step": "doctor: TDD active for tasks that opt in; focused runs active",
+      "ok": true,
+      "detail": {
+        "state": "ready-read-only",
+        "tdd": {
+          "evidence": [
+            "workflow.tdd"
+          ],
+          "id": "tdd",
+          "prerequisites": [
+            "governed delivery (cycles belong to an initiative)",
+            "workflow.tdd with a runner merged to the base branch (comforge init --tdd off proposes one)"
+          ],
+          "reason": "a bun runner is configured and the default is off: a task opts in with start --tdd observe|enforce",
+          "reasonCode": "TDD_TASK_OPT_IN",
+          "remediation": null,
+          "status": "active"
+        },
+        "focused": {
+          "evidence": [
+            "workflow.tdd.runner"
+          ],
+          "id": "tdd-focused-runs",
+          "prerequisites": [
+            "test-driven development configured",
+            "a Bun or Vitest test runner"
+          ],
+          "reason": "workflow.tdd.runner.run has {changed}: each cycle runs only the changed test files",
+          "reasonCode": "FOCUSED_SELECTION",
+          "remediation": null,
+          "status": "active"
+        }
+      }
+    },
+    {
+      "step": "start --tdd enforce",
+      "ok": true,
+      "detail": {
+        "checkout": "<scratch>/widgets-agents/demo-1",
+        "tdd": {
+          "mode": "enforce",
+          "next": "comforge tdd begin DEMO-1 --criterion <id> --expect <test>",
+          "policyDigest": "636e9417dab38aa3be13c78fefd639c9635fd780c681f8c3d5976cd44c140988",
+          "source": "task"
+        }
+      }
+    },
+    {
+      "step": "tdd begin",
+      "ok": true,
+      "detail": {
+        "baseline": {
+          "accepted": [],
+          "head": "eb93dee0a0f729f3694b316c633838aa41041ee2",
+          "production": 0
+        },
+        "criterion": "C1",
+        "cycle": 1,
+        "initiative": "DEMO-1",
+        "next": "write failing tests, then comforge tdd red DEMO-1",
+        "phase": "test-authoring"
+      }
+    },
+    {
+      "step": "tdd red: the new test fails for the expected reason, only the changed file runs",
+      "ok": true,
+      "detail": {
+        "classification": "accepted",
+        "counts": {
+          "errored": 0,
+          "failed": 0,
+          "passed": 0,
+          "skipped": 0,
+          "total": 0
+        },
+        "criterion": "C1",
+        "cycle": 1,
+        "initiative": "DEMO-1",
+        "kind": "red",
+        "phase": "red-verified",
+        "problems": [],
+        "protectedFiles": 1,
+        "tests": [
+          "test/sum.test.ts::multiplies"
+        ]
+      }
+    },
+    {
+      "step": "tdd green",
+      "ok": true,
+      "detail": {
+        "classification": "accepted",
+        "counts": {
+          "errored": 0,
+          "failed": 0,
+          "passed": 2,
+          "skipped": 0,
+          "total": 2
+        },
+        "criterion": "C1",
+        "cycle": 1,
+        "diagnostics": {
+          "paths": [
+            "src/sum.ts"
+          ],
+          "productionFilesChanged": 1
+        },
+        "initiative": "DEMO-1",
+        "kind": "green",
+        "phase": "green-verified",
+        "problems": [],
+        "tests": [
+          "test/sum.test.ts::multiplies"
+        ]
+      }
+    },
+    {
+      "step": "tdd refactor --no-op",
+      "ok": true,
+      "detail": {
+        "classification": "accepted",
+        "criterion": "C1",
+        "cycle": 1,
+        "initiative": "DEMO-1",
+        "kind": "refactor",
+        "noOp": true,
+        "phase": "cycle-complete"
+      }
+    },
+    {
+      "step": "verify: PASS with the cycle's evidence",
+      "ok": true,
+      "detail": {
+        "status": "PASS",
+        "tdd": {
+          "cycles": 1,
+          "excused": [],
+          "findings": [],
+          "mode": "enforce",
+          "policyDigest": "636e9417dab38aa3be13c78fefd639c9635fd780c681f8c3d5976cd44c140988"
+        }
+      }
+    },
+    {
+      "step": "evidence: every run selected only the changed test file",
+      "ok": true,
+      "detail": [
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        },
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        },
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        },
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        },
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        },
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        },
+        {
+          "files": [
+            "test/sum.test.ts"
+          ],
+          "deleted": [],
+          "digest": "178c3af9bc9a982eb332fe19f13bf836c6a6c842de514458dba3c96d5ab10171"
+        }
+      ]
+    }
+  ],
+  "result": "PASS"
+}

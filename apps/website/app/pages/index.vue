@@ -55,8 +55,9 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         <h1 class="mt-5 text-4xl font-semibold leading-[1.04] tracking-tight text-highlighted sm:text-6xl xl:text-7xl">Give agents context. <br class="hidden sm:inline">Give their work boundaries.</h1>
         <p class="mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl">{{ summary }}</p>
         <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <UButton to="/docs/getting-started/quickstart-cli" size="lg" trailing-icon="i-lucide-arrow-right">Get started</UButton>
-          <UButton to="#workflow" size="lg" color="neutral" variant="outline">Explore the workflow</UButton>
+          <UButton to="/start" size="lg" trailing-icon="i-lucide-arrow-right">Generate setup prompt</UButton>
+          <UButton to="/docs/getting-started/quickstart-cli" size="lg" color="neutral" variant="outline">Read the quickstart</UButton>
+          <UButton to="#workflow" size="lg" color="neutral" variant="ghost">Explore the workflow</UButton>
         </div>
         <div class="mx-auto mt-8 max-w-2xl text-left">
           <p class="mb-2 text-center text-sm text-muted">Start read-only: no GitHub credential, no configuration.</p>

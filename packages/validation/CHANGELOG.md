@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- diffPolicy classifies a policy change against the trusted base (tightened, relaxed, equivalent, mixed, unknown); a policy-change security rule makes relaxed, mixed, unknown or deleted policies findings; scaffoldArchitecture, scaffoldHygiene and scaffoldSecurity propose editable policies.
+- diffPolicy classifies workflow.tdd (a lowered mode, unprotected tests and more exempt paths are relaxed; a runner or test-path change is unknown), specification.required, and makes any other configuration change unknown. A policy renamed out of policy-change paths is deleted.
+
 ## 0.6.0
 
 - Unconfigured, omitted or unavailable required analyzers are now incomplete (exit 4), never pass. New Go symbol-usage rule. Rust paths outside use become path edges (new Rust findings). Graphs add facts, symbols and the path relation; older readers refuse them. See decision 0012.

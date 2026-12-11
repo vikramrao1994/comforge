@@ -11,6 +11,7 @@ repository takes a few minutes and needs no account or credential.
 
 | You want to | Start with | Then |
 |---|---|---|
+| **Set up a repository** with your agent | [set up a repository](getting-started/onboarding.md) | [setup prompt](https://comforge.dev/start) |
 | **Use Comforge with a coding agent** (Claude Code, Codex, OpenCode) | [set up your agent](integrations/README.md) | [search your decisions](guides/find-decisions.md) · [govern agent writes](guides/govern-writes.md) |
 | **Integrate the TypeScript SDK** in your own program | [use the SDK](integrations/typescript.md) | [hybrid retrieval](guides/hybrid-retrieval.md) · [API reference](reference/api.md) |
 | **Protect your repository** from changes that weaken it | [block security regressions](guides/secure-agent-changes.md) | [enforce architecture](guides/enforce-architecture.md) |
@@ -154,7 +155,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [validation-go-001](reports/validation-go-001.md),
 [validation-polyglot-hardening-001](reports/validation-polyglot-hardening-001.md),
 [homepage-002](reports/homepage-002.md),
-[homepage-003](reports/homepage-003.md),
+[adoption-001](reports/adoption-001.md), [homepage-003](reports/homepage-003.md),
 [visual-language-001](reports/visual-language-001.md),
 [tdd-001](reports/tdd-001.md),
 [tdd-002](reports/tdd-002.md)

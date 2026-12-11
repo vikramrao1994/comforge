@@ -359,7 +359,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgevalidation-040"></a>
 
-## `@comforge/validation` 0.6.0
+## `@comforge/validation` 0.7.0
 
 ### `@comforge/validation`
 
@@ -378,6 +378,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `DEFAULT_ARCHIVE_LIMITS` | constant | — |
 | `DEFAULT_BASELINE_PATH` | constant | — |
 | `DEFAULT_BROAD_PERMISSIONS` | constant | ", ".claude/agents/**", ".claude/commands/**", ]; /** Claude Code permission rules that grant a whole tool or an interpreter (`Bash(node:*)` runs any program). |
+| `DEFAULT_POLICY_FILES` | constant | The default file of each kind. |
 | `DEFAULT_POLICY_PATHS` | constant | — |
 | `DEFAULT_SECURITY_POLICY_PATH` | constant | — |
 | `DIAGNOSTIC_KINDS` | constant | — |
@@ -410,10 +411,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_TEXT_BYTES` | constant | Largest file a rule reads as text; larger files are treated as unreadable. |
 | `METADATA_LANGUAGES` | constant | File languages that are package metadata (Cargo manifests, go.mod, go.work, modules.txt), not source modules: they carry `package-dependency` edges but are n… |
 | `MODES` | constant | — |
+| `POLICY_DIFF_SCHEMA` | constant | — |
+| `POLICY_KINDS` | constant | — |
 | `PolicyError` | class | — |
 | `REPORT_SCHEMA` | constant | — |
 | `RESOLUTIONS` | constant | `resolved`: `to` is a file in the repository. |
 | `RustAnalyzerSchema` | schema | — |
+| `SCAFFOLD_KINDS` | constant | — |
+| `SCAFFOLD_LANGUAGES` | constant | Languages the architecture analyzers read. |
 | `SCANNER_CONFIG_FILES` | constant | Files a change could use to configure a scanner; never passed to one. |
 | `SCANNER_NAMES` | constant | — |
 | `SECRET_KINDS` | constant | — |
@@ -430,6 +435,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `buildArchitectureGraph` | function | Builds the graph a policy needs (used by `run` and by `architecture graph`). |
 | `buildReport` | function | — |
 | `checkSuppliedGraph` | function | Checks a supplied graph against the repository and the policy. |
+| `classifyChanges` | function | — |
 | `classifyForPlan` | function | Read-only inventory: what is protected, referenced, duplicated, or needs a human decision. |
 | `compareFindings` | function | — |
 | `compareSymbols` | function | Deterministic order of symbol facts: a total order over every field but `column`'s absence. |
@@ -440,6 +446,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `defaultProcessRunner` | function | — |
 | `dependencyKey` | function | One dependency as written in source. |
 | `detectSecrets` | function | — |
+| `diffPolicy` | function | Classifies the change from `baseText` (the trusted base; undefined when absent there) to `headText` (the candidate; undefined when it deletes the file). |
 | `digestCatFileBatch` | function | Hashes `git cat-file --batch` output (`<oid> <type> <size>\n<bytes>\n` or `<spec> missing\n`) without copying contents. |
 | `domainOf` | function | The domain owning a path: the longest root that is the path itself or a directory above it. |
 | `emptyGraph` | function | — |
@@ -461,6 +468,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseSarif` | function | — |
 | `parseSecurityPolicy` | function | — |
 | `parseStaged` | function | Parses `git diff --cached --name-status -M -z`. |
+| `policyKindOf` | function | The kind of a default policy file name, or null. |
 | `proposeBaseline` | function | A proposed baseline: the given findings, keeping existing entries' reasons and expiry. |
 | `redactText` | function | Replaces every signature match with `[REDACTED:<kind>]`. |
 | `renderReport` | function | A compact human rendering; the JSON report is the contract, this is a convenience. |
@@ -469,6 +477,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `runArchitecture` | function | — |
 | `runHygiene` | function | — |
 | `runSecurity` | function | — |
+| `scaffoldArchitecture` | function | — |
+| `scaffoldHygiene` | function | — |
+| `scaffoldSecurity` | function | — |
 | `securityExitStatus` | function | — |
 | `serializeEvidenceManifest` | function | The one canonical serialization: fixed key order, entries sorted by path, 2-space JSON. |
 | `unavailableGraph` | function | The graph an unavailable analyzer contributes: declared, `unavailable`, with the reason. |
@@ -606,7 +617,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.19.0
+## `@comforge/cli` 0.20.0
 
 ### `@comforge/cli`
 
@@ -760,7 +771,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.13.0
+## `@comforge/mcp` 0.14.0
 
 ### `@comforge/mcp`
 

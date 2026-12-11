@@ -168,6 +168,15 @@ GREEN, refactor and `verify` (`tdd-policy-write` otherwise, before the runner ru
 tool-call hook treats them as policy. Dependencies under ignored directories (`node_modules`)
 are outside the digests; they are what `start` provisioned.
 
+To replace a selection wrapper of your own: keep it until the cli release with `{changed}` is
+installed; then, in a change of its own on the base branch, set `runner.run` to the native
+command with `{changed}` and `selectPaths` to the wrapper's gated globs. Run one cycle with
+each and compare the evidence's `selection.files` with what the wrapper ran (selection is
+against the initiative's recorded base, and an empty one is refused). Then delete the wrapper,
+or list it in `trustedFiles` if it still sets up the environment. Lowering or replacing the
+runner is a policy change: the `policy-change` security rule reports it for the owner to
+accept ([report](../reports/tdd-002.md#consumer-migration)).
+
 A task can raise the mode with `start --tdd observe|enforce`, but never lower it below the
 repository's. `start` pins the resolved policy and its digest on the initiative. Later edits
 to the working configuration change nothing for a running initiative. Rollback is a

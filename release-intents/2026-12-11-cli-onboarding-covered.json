@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "init notes that checks run through npx skip a lockfile's integrity check; the policy-governance capability links to the security guide's policy-change section.",
+  "breaking": null,
+  "covers": [
+    "d7949eabe975030cd7c50333e500e7ea621e09c2",
+    "fb8404a78f2db0476dbeecec8e12571852c9129a"
+  ]
+}

@@ -37,6 +37,9 @@ is not a coding agent, a sandbox or an execution engine.
 ## Three ways to start
 
 Each one stands alone. Node.js 22.18+ or Bun 1.4+, on macOS or Linux, in a Git repository.
+Or let your agent set it up: [generate a setup prompt](https://comforge.dev/start), paste it into
+your coding agent, and it follows [the setup guide](docs/getting-started/onboarding.md)
+(cli 0.20.0+, implemented, unreleased).
 
 ### 1. Ask your history a question
 
@@ -141,7 +144,9 @@ BLOCK [new] agent/deny-removed .claude/settings.json
 Two more findings follow, and the remediated change passes
 ([full recording](docs/demos/security-blocked-regression.md)). Architecture rules work the same
 way: which code may import which, written as data and checked in CI
-([guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)).
+([guide](docs/guides/enforce-architecture.md) · [demo](docs/demos/architecture-check.md)). A
+change that relaxes any of these policies blocks until the owner accepts it for that commit
+([guide](docs/guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves)).
 These are checks, not a sandbox, so run them on a CI runner the agent does not control.
 [Guide and threat model](docs/guides/secure-agent-changes.md)
 
@@ -204,7 +209,8 @@ npx comforge agent install --client claude-code --write   # writes four skills u
 
 Both write files in your working tree and nothing to GitHub; review and commit them like code.
 Next: the [quickstart](docs/getting-started/quickstart-cli.md) for MCP, credentials and governed
-writes, or [adopting an existing repository](docs/getting-started/existing-repository.md).
+writes, [setting up a repository](docs/getting-started/onboarding.md) with starting policies, or
+[adopting an existing repository](docs/getting-started/existing-repository.md).
 
 ## Does it help?
 

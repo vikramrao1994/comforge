@@ -60,7 +60,7 @@ not at the end.
 
 | Order | Section | Owner | Rule |
 |---|---|---|---|
-| 1 | Hero, centred: outcome headline, one sentence, one primary action (quickstart), one secondary (`#workflow`), the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `utils/homepage.ts`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
+| 1 | Hero, centred: outcome headline, one sentence, one primary action (`/start`, "Generate setup prompt"), an outline link to the quickstart, a ghost link to `#workflow`, the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `utils/homepage.ts`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
 | 2 | Evidence band: the heading and its limits beside the four figures, set large | `index.vue`, `utils/homepage.ts` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
 | 3 | Capability overview (`#capabilities`): the eight capabilities, a glyph and a name each, linked to their chapter or page | `index.vue`, `utils/capabilities.ts` | navigation only: the explanation lives in the chapter it links to ([icons](#icons)) |
 | 4 | Validation (`#validation`): one set of rules for every language, a schematic from source to rules, what each check reads, the demo | `index.vue`, `utils/validation.ts`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
@@ -182,6 +182,8 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `CapabilityGlyph` | a capability's glyph at a role, rendered after hydration into a same-size box | `/`, `CapabilityList` |
 | `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList`, `/security` (test-first) |
 | `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/`, `/security` (test-first) |
+| `utils/setupPrompt.ts` | the setup prompt generator's pure functions: the prompt text, the validated URL options and why a capability cannot be chosen, over the catalog `scripts/sync.ts` builds from the CLI's `src/adoption.ts` (`lib/adoption.ts`) | `/start` |
+| `URadioGroup`, `USelect`, `UCheckbox`, `UTextarea`, `UFormField` (Nuxt UI) | form controls: label, focus, keyboard and theming; disabled until mounted, so the server HTML is a complete, readable state | `/start` |
 | `BenchmarkExplorer` | metric/view selection, bars and table | `/benchmarks` |
 | `PolicyExplorer` | real policy decisions over fixtures | `/showcase`, `/security` |
 | `ArtifactLifecycle` | manifest and in-browser SHA-256 verification | `/showcase` |

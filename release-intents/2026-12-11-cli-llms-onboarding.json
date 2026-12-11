@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "llms.txt describes the onboarding of this release: base-branch discovery, merge-safe reruns, --policies, the opt-in --tdd and doctor's capability statuses.",
+  "breaking": null,
+  "covers": []
+}

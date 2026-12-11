@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "init: remote default branch, language and CI detection, Go defaults, merge-safe reruns, --policies scaffolds. doctor: onboarding state, trusted baseline, authorization guidance, capability statuses. verify --reason [--grant]: owner acceptance of policy-change findings for one head.",
+  "breaking": null,
+  "covers": []
+}

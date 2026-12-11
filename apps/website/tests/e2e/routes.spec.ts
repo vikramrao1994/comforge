@@ -20,6 +20,7 @@ const MAIN_ROUTES = [
   "/compare",
   "/compare/serena",
   "/changelog",
+  "/start",
 ];
 
 for (const route of MAIN_ROUTES) {

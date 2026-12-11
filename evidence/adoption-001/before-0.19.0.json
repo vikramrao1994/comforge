@@ -1,0 +1,64 @@
+[
+  {
+    "fixture": "empty",
+    "baseBranch": "main",
+    "branch": null,
+    "languages": null,
+    "validation": [
+      "configure-validation"
+    ],
+    "policies": "usage",
+    "doctorState": null,
+    "capabilities": null
+  },
+  {
+    "fixture": "readme",
+    "baseBranch": "trunk",
+    "branch": null,
+    "languages": null,
+    "validation": [
+      "configure-validation"
+    ],
+    "policies": "usage",
+    "doctorState": null,
+    "capabilities": null
+  },
+  {
+    "fixture": "go",
+    "baseBranch": "main",
+    "branch": null,
+    "languages": null,
+    "validation": [
+      "test"
+    ],
+    "policies": "usage",
+    "doctorState": null,
+    "capabilities": null
+  },
+  {
+    "fixture": "added",
+    "baseBranch": "master",
+    "branch": null,
+    "languages": null,
+    "validation": [
+      "test"
+    ],
+    "policies": "usage",
+    "doctorState": null,
+    "capabilities": null
+  },
+  {
+    "fixture": "ts",
+    "baseBranch": "main",
+    "branch": null,
+    "languages": null,
+    "validation": [
+      "lint",
+      "typecheck",
+      "test"
+    ],
+    "policies": "usage",
+    "doctorState": null,
+    "capabilities": null
+  }
+]

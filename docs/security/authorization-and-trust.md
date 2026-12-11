@@ -22,5 +22,11 @@ Boundaries the code enforces:
 - Release authorization for this repository's own packages is a separate, owner-signed authority
   ([release governance](../contributing/release-governance.md)).
 
+## Bootstrap and policy changes
+
+Nothing governed runs until the owner merges `comforge.config.json` to the base branch
+([setup](../getting-started/onboarding.md)). Relaxing a policy needs the owner's acceptance for
+that commit ([policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves)).
+
 What it does not protect against: anyone with write access using other tools. Use branch
 rulesets for enforcement ([known limitations](../troubleshooting/known-limitations.md)).

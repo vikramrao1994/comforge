@@ -1,118 +1,157 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { LanguageId } from "../adoption.ts";
 import { CONFIG_FILE, CONFIG_SCHEMA, type ConfigInput, parseConfig } from "../config.ts";
 import { EXIT, fail } from "../errors.ts";
 import { canonical, stableJson } from "../json.ts";
+import {
+  type BranchDiscovery,
+  type Detection,
+  detectRepository,
+  discoverBaseBranch,
+  type ProposedCommand,
+  proposeTddRunner,
+  proposeValidation,
+} from "../onboarding.ts";
 import { locateRepository } from "../repository.ts";
 import { gitRun, type Runtime } from "../runtime.ts";
+import type { TddMode } from "../tdd/policy.ts";
+import { PACKAGE_VERSION } from "./agent.ts";
 import type { CommandResult } from "./lifecycle.ts";
+import {
+  ANALYZER_PEERS,
+  loadValidation,
+  VALIDATION_PEER_VERSION as VALIDATION_VERSION,
+  type ValidationLoader,
+} from "./validation.ts";
 
 /**
- * `comforge init`: detects a repository's conventions and proposes the smallest
- * configuration that works. It previews by default; `--write` writes one file,
- * `comforge.config.json`, and only when it does not exist (or, with `--force`, the owner's
- * explicit consent to replace it). It never writes a credential, a permission, a hook or a
- * GitHub setting, and it changes nothing on a rerun with the same inputs.
+ * `comforge init`: detects a repository's conventions and proposes the smallest configuration
+ * that works. It previews by default; `--write` writes `comforge.config.json` when it does not
+ * exist, and on a rerun adds only what is missing from it: a value the owner set is never changed
+ * (`--force` is the owner's explicit consent to replace the file). With `--policies` it also
+ * proposes editable architecture, hygiene and security policies, written only where none exists.
+ * It never writes a credential, a permission, a hook or a GitHub setting, never runs a script it
+ * finds, and changes nothing on a rerun with the same inputs.
  *
- * Anything it cannot detect is written so that it fails closed: an unknown test command
- * becomes a validation command that fails with an instruction, so nothing is published
- * unvalidated until someone configures it.
+ * Anything it cannot detect is written so that it fails closed: an unknown test command becomes a
+ * validation command that fails with an instruction, so nothing is published unvalidated until
+ * someone configures it. Anything ambiguous is reported, not guessed.
  */
 
-interface Detection {
+export const POLICY_CHOICES = ["architecture", "hygiene", "security"] as const;
+export type PolicyChoice = (typeof POLICY_CHOICES)[number];
+export const INIT_LANGUAGES: readonly LanguageId[] = [
+  "go",
+  "typescript",
+  "javascript",
+  "rust",
+  "python",
+];
+
+export interface InitOptions {
+  write: boolean;
+  force: boolean;
+  governed?: boolean;
+  /** The base branch, when the owner names it (offline, or the remote is empty). */
+  baseBranch?: string;
+  /** Languages for a repository that has no files yet. */
+  languages?: readonly LanguageId[];
+  /** Policy scaffolds: `recommended` is all three. */
+  policies?: readonly PolicyChoice[] | "recommended";
+  /** Do not ask the remote for its default branch. */
+  offline?: boolean;
+  /**
+   * The owner's explicit opt-in to `workflow.tdd` with this repository default (`off` configures
+   * the runner and leaves each task to opt in with `start --tdd`). Omitted, nothing is written.
+   */
+  tdd?: TddMode;
+  /** Tests: how @comforge/validation is loaded. */
+  validationLoader?: ValidationLoader;
+}
+
+interface Remote {
+  name: string | null;
+  url: string;
   repository: { owner: string; name: string } | null;
-  baseBranch: string;
-  remote: string;
-  validation: { name: string; run: string[] }[];
-  provision: string[][];
-  reportDir: string;
-  notes: string[];
 }
 
-const exists = (root: string, file: string) => existsSync(path.join(root, file));
-
-function detect(rt: Runtime, root: string): Detection {
-  const notes: string[] = [];
+function readRemote(rt: Runtime, root: string): Remote {
   const remotes = gitRun(rt, root, ["remote"]).stdout.split("\n").filter(Boolean);
-  const remote = remotes.includes("origin") ? "origin" : (remotes[0] ?? "origin");
-  const url = gitRun(rt, root, ["config", "--get", `remote.${remote}.url`]).stdout.trim();
+  const name = remotes.includes("origin") ? "origin" : (remotes[0] ?? null);
+  const url = name ? gitRun(rt, root, ["config", "--get", `remote.${name}.url`]).stdout.trim() : "";
   const m = /github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(url);
-  const repository = m ? { owner: m[1] as string, name: m[2] as string } : null;
-  if (!repository)
-    notes.push(
-      `no GitHub remote detected (${remote}: ${url || "none"}); set repository.owner and repository.name`,
-    );
-  const head = gitRun(rt, root, [
-    "symbolic-ref",
-    "--quiet",
-    "--short",
-    `refs/remotes/${remote}/HEAD`,
-  ]).stdout.trim();
-  const current = gitRun(rt, root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim();
-  const baseBranch = head ? head.slice(remote.length + 1) : current || "main";
-
-  const validation: Detection["validation"] = [];
-  const provision: string[][] = [];
-  const pkg = exists(root, "package.json")
-    ? (JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
-        scripts?: Record<string, string>;
-      })
-    : null;
-  if (pkg) {
-    const pm =
-      exists(root, "bun.lock") || exists(root, "bun.lockb")
-        ? "bun"
-        : exists(root, "pnpm-lock.yaml")
-          ? "pnpm"
-          : exists(root, "yarn.lock")
-            ? "yarn"
-            : "npm";
-    provision.push(
-      pm === "npm"
-        ? exists(root, "package-lock.json")
-          ? ["npm", "ci"]
-          : ["npm", "install"]
-        : pm === "yarn"
-          ? ["yarn", "install", "--frozen-lockfile"]
-          : [pm, "install", "--frozen-lockfile"],
-    );
-    for (const script of ["lint", "typecheck", "test"])
-      if (pkg.scripts?.[script]) validation.push({ name: script, run: [pm, "run", script] });
-  } else if (exists(root, "Cargo.toml")) validation.push({ name: "test", run: ["cargo", "test"] });
-  else if (exists(root, "go.mod")) validation.push({ name: "test", run: ["go", "test", "./..."] });
-  else if (exists(root, "pyproject.toml") || exists(root, "pytest.ini"))
-    validation.push({ name: "test", run: ["python3", "-m", "pytest"] });
-  else if (
-    exists(root, "Makefile") &&
-    /^test:/m.test(readFileSync(path.join(root, "Makefile"), "utf8"))
-  )
-    validation.push({ name: "test", run: ["make", "test"] });
-  if (validation.length === 0) {
-    notes.push(
-      "no test command detected; validation fails closed until validation.commands is configured",
-    );
-    validation.push({
-      name: "configure-validation",
-      run: ["sh", "-c", `echo "configure validation.commands in ${CONFIG_FILE}" >&2; exit 1`],
-    });
-  }
-  const reportDir = exists(root, "docs") ? "docs/comforge" : "comforge-reports";
-  return { repository, baseBranch, remote, validation, provision, reportDir, notes };
+  return { name, url, repository: m ? { owner: m[1] as string, name: m[2] as string } : null };
 }
 
-export function proposedConfig(d: Detection): ConfigInput {
+const fileExists = (root: string, file: string) => existsSync(path.join(root, file));
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** How a validation command runs the comforge CLI in this repository. */
+export function comforgeCommand(
+  root: string,
+  args: readonly string[],
+  analyzers: readonly ("go" | "typescript" | "rust")[] = [],
+): string[] {
+  let pkg: Record<string, unknown> = {};
+  try {
+    pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  } catch {}
+  const installed = ["dependencies", "devDependencies"].some(
+    (k) => isObject(pkg[k]) && (pkg[k] as Record<string, unknown>)["@comforge/cli"] !== undefined,
+  );
+  if (installed) return ["node_modules/.bin/comforge", ...args];
+  // No package.json pins it (a Go or Rust repository): exact versions through npx.
+  // Install scripts never run: the analyzers use prebuilt grammars only.
+  const peers = [...new Set(analyzers.flatMap((a) => ANALYZER_PEERS[a]))].sort();
+  return [
+    "npx",
+    "--yes",
+    "--ignore-scripts",
+    `--package=@comforge/cli@${PACKAGE_VERSION}`,
+    `--package=@comforge/validation@${VALIDATION_VERSION}`,
+    ...peers.map((p) => `--package=${p}`),
+    "comforge",
+    ...args,
+  ];
+}
+
+export function proposedConfig(
+  remote: Remote,
+  branch: BranchDiscovery,
+  commands: readonly ProposedCommand[],
+  provision: readonly (readonly string[])[],
+  reportDir: string,
+  security: boolean,
+): ConfigInput {
   return {
     schema: CONFIG_SCHEMA,
     repository: {
-      owner: d.repository?.owner ?? "OWNER",
-      name: d.repository?.name ?? "REPOSITORY",
-      baseBranch: d.baseBranch,
-      remote: d.remote,
+      owner: remote.repository?.owner ?? "OWNER",
+      name: remote.repository?.name ?? "REPOSITORY",
+      baseBranch: branch.branch,
+      remote: remote.name ?? "origin",
     },
-    checkout: { provision: d.provision },
-    validation: { commands: d.validation },
-    evidence: { reportDir: d.reportDir },
-  };
+    checkout: { provision: provision.map((c) => [...c]) },
+    validation: {
+      commands:
+        commands.length > 0
+          ? commands.map((c) => ({ name: c.name, run: [...c.run] }))
+          : [
+              {
+                name: "configure-validation",
+                run: [
+                  "sh",
+                  "-c",
+                  `echo "configure validation.commands in ${CONFIG_FILE}" >&2; exit 1`,
+                ],
+              },
+            ],
+    },
+    evidence: { reportDir },
+    ...(security ? { verification: { security: { policy: "comforge.security.json" } } } : {}),
+  } as ConfigInput;
 }
 
 /**
@@ -120,9 +159,12 @@ export function proposedConfig(d: Detection): ConfigInput {
  * governed lifecycle needs, with valid defaults derived from the repository name. Capabilities and
  * authorization are owner decisions: they are listed, never written.
  */
-export function governedSections(d: Detection, root: string): Partial<ConfigInput> {
+export function governedSections(
+  repository: Remote["repository"],
+  root: string,
+): Partial<ConfigInput> {
   const slug =
-    (d.repository?.name ?? "project")
+    (repository?.name ?? "project")
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "")
@@ -132,7 +174,7 @@ export function governedSections(d: Detection, root: string): Partial<ConfigInpu
       required: true,
       digestScheme: `${slug}-spec/v1`,
       markerNamespace: `${slug}-spec`,
-      publisherName: `${d.repository?.name ?? "Project"} specifications`.slice(0, 80),
+      publisherName: `${repository?.name ?? "Project"} specifications`.slice(0, 80),
       publishToolName: "comforge_spec_publish",
     },
     completion: {
@@ -140,68 +182,348 @@ export function governedSections(d: Detection, root: string): Partial<ConfigInpu
       markerNamespace: `${slug}-lifecycle`,
       runner: { id: "agent", label: "coding agent" },
     },
-    ...(exists(root, "context/routing.json")
+    ...(fileExists(root, "context/routing.json")
       ? { context: { manifest: "context/routing.json" } }
       : {}),
   } as Partial<ConfigInput>;
 }
 
-const OWNER_DECISIONS = [
+export const OWNER_DECISIONS = [
   "security.authorization: operator (whoever runs the CLI with the credential decides each write) or owner-grant (an owner-signed grant per write); unset refuses every GitHub write",
   "security.capabilities: the default is pulls:create, pulls:update, issues:comment; add issues:create to publish new specification issues, issues:update to adopt existing issues (spec adopt) or replace a specification",
   "security.credentials: env (a named variable, GITHUB_TOKEN by default) or gh; never commit the credential",
   "specification.required stays true for a governed repository; comforge never relaxes it for you",
 ];
 
-export function init(
-  rt: Runtime,
-  options: { write: boolean; force: boolean; governed?: boolean },
-): CommandResult {
+// --- merging into an existing configuration ---------------------------------------------------
+
+export interface ConfigChange {
+  /** JSON pointer into the configuration. */
+  readonly path: string;
+  /**
+   * add: missing, written by --write. keep: the owner's value differs and is kept. suggest: a
+   * proposed validation command --write does not add (review it and add it by hand).
+   */
+  readonly kind: "add" | "keep" | "suggest";
+  readonly current?: unknown;
+  readonly proposed?: unknown;
+}
+
+/**
+ * The owner's configuration with only the missing keys added. Values the owner set win; the
+ * owner's validation commands are never extended (a proposed one is a suggestion).
+ */
+export function mergeConfig(
+  current: Record<string, unknown>,
+  proposed: Record<string, unknown>,
+  pointer = "",
+  changes: ConfigChange[] = [],
+): { merged: Record<string, unknown>; changes: ConfigChange[] } {
+  const merged: Record<string, unknown> = { ...current };
+  for (const [key, value] of Object.entries(proposed)) {
+    const p = `${pointer}/${key}`;
+    if (!(key in current)) {
+      merged[key] = value;
+      changes.push({ path: p, kind: "add", proposed: value });
+    } else if (isObject(current[key]) && isObject(value))
+      merged[key] = mergeConfig(current[key] as Record<string, unknown>, value, p, changes).merged;
+    else if (p === "/validation/commands" && Array.isArray(current[key]) && Array.isArray(value)) {
+      const names = new Set(
+        (current[key] as unknown[]).map((c) => (isObject(c) ? c.name : undefined)),
+      );
+      for (const c of value as { name: string }[])
+        if (!names.has(c.name))
+          changes.push({ path: `${p}/${c.name}`, kind: "suggest", proposed: c });
+    } else if (canonical(current[key]) !== canonical(value))
+      changes.push({ path: p, kind: "keep", current: current[key], proposed: value });
+  }
+  return { merged, changes };
+}
+
+// --- policies ---------------------------------------------------------------------------------
+
+interface PolicyResult {
+  kind: PolicyChoice;
+  path: string;
+  /** absent: proposed. exists: kept. unsupported: nothing to scaffold. unavailable: no package. */
+  state: "absent" | "exists" | "unsupported" | "unavailable";
+  written: boolean;
+  notes: string[];
+  text?: string;
+}
+
+type ScaffoldFn = (...args: unknown[]) => unknown;
+
+async function planPolicies(
+  root: string,
+  detection: Detection,
+  wanted: readonly PolicyChoice[],
+  loader: ValidationLoader | undefined,
+): Promise<PolicyResult[]> {
+  const unavailable = (note: string) =>
+    wanted.map((kind) => ({
+      kind,
+      path: `comforge.${kind}.json`,
+      state: "unavailable" as const,
+      written: false,
+      notes: [note],
+    }));
+  let v: Record<string, unknown>;
+  try {
+    v = (await loadValidation(loader)) as unknown as Record<string, unknown>;
+  } catch (error) {
+    return unavailable(error instanceof Error ? error.message : String(error));
+  }
+  if (typeof v.scaffoldArchitecture !== "function")
+    return unavailable(
+      `the installed @comforge/validation has no policy scaffolds; it needs ${VALIDATION_VERSION} or later`,
+    );
+  const repo = (v.openRepository as ScaffoldFn)(root);
+  const languages = detection.languages
+    .filter((l) => l.root && ["go", "typescript", "rust"].includes(l.id))
+    .map((l) => l.id);
+  const planned = wanted.map((k) => `comforge.${k}.json`);
+  const out: PolicyResult[] = [];
+  for (const kind of wanted) {
+    const file = `comforge.${kind}.json`;
+    if (fileExists(root, file)) {
+      out.push({
+        kind,
+        path: file,
+        state: "exists",
+        written: false,
+        notes: ["kept as it is: init never replaces a policy"],
+      });
+      continue;
+    }
+    const scaffold = (
+      kind === "architecture"
+        ? await (v.scaffoldArchitecture as ScaffoldFn)(repo, languages)
+        : kind === "hygiene"
+          ? (v.scaffoldHygiene as ScaffoldFn)(repo, languages, planned)
+          : (v.scaffoldSecurity as ScaffoldFn)(repo, languages)
+    ) as { text?: string; notes?: string[]; reason?: string };
+    out.push(
+      scaffold.text === undefined
+        ? {
+            kind,
+            path: file,
+            state: "unsupported",
+            written: false,
+            notes: [scaffold.reason ?? "not supported here"],
+          }
+        : {
+            kind,
+            path: file,
+            state: "absent",
+            written: false,
+            notes: [...(scaffold.notes ?? [])],
+            text: scaffold.text,
+          },
+    );
+  }
+  return out;
+}
+
+// --- test-driven development (opt-in) ---------------------------------------------------------
+
+/**
+ * What init says about `workflow.tdd`: the configured mode, and what `--tdd MODE` would write.
+ * Informational only: TDD is never recommended, enabled or written without the owner's choice.
+ */
+function tddReport(
+  current: Record<string, unknown> | null,
+  proposal: ReturnType<typeof proposeTddRunner>,
+  chosen: TddMode | undefined,
+) {
+  const workflow = isObject(current?.workflow) ? current.workflow : null;
+  const existing = workflow && isObject(workflow.tdd) ? workflow.tdd : null;
+  return {
+    configured: existing
+      ? {
+          mode: typeof existing.mode === "string" ? existing.mode : "off",
+          runner: existing.runner ?? null,
+        }
+      : null,
+    chosen: chosen ?? null,
+    proposal: {
+      status: proposal.status,
+      reason: proposal.reason,
+      evidence: proposal.evidence,
+      ...(proposal.section
+        ? { runner: proposal.section.runner, testPaths: proposal.section.testPaths }
+        : {}),
+    },
+    note: existing
+      ? "workflow.tdd is kept as you set it: init never changes, lowers or raises its mode or runner"
+      : "off unless you choose it: --tdd off configures the runner and lets each task opt in (start --tdd observe|enforce); --tdd observe or enforce sets the repository default. workflow.tdd is trusted: it applies once merged to the base branch",
+  };
+}
+
+// --- init -------------------------------------------------------------------------------------
+
+export async function init(rt: Runtime, options: InitOptions): Promise<CommandResult> {
   const repo = locateRepository(rt);
-  const detection = detect(rt, repo.root);
+  const root = repo.root;
+  const remote = readRemote(rt, root);
+  const branch = discoverBaseBranch(rt, root, remote.name, {
+    ...(options.baseBranch ? { override: options.baseBranch } : {}),
+    ...(options.offline ? { offline: true } : {}),
+  });
+  const detection = detectRepository(root, options.languages ?? []);
+  const validation = proposeValidation(root, detection);
+  const tddProposal = proposeTddRunner(root, detection);
+  const analyzerLanguages = detection.languages
+    .filter((l) => l.root)
+    .map((l) => l.id)
+    .filter((id): id is "go" | "typescript" | "rust" => ["go", "typescript", "rust"].includes(id));
+  const analyzable = analyzerLanguages.length > 0;
+  const wanted: PolicyChoice[] =
+    options.policies === "recommended"
+      ? ["architecture", "hygiene", "security"]
+      : [...(options.policies ?? [])];
+  const policies = wanted.length
+    ? await planPolicies(root, detection, wanted, options.validationLoader)
+    : [];
+  const present = (kind: PolicyChoice) =>
+    fileExists(root, `comforge.${kind}.json`) ||
+    policies.some((p) => p.kind === kind && p.state === "absent");
+  const commands: ProposedCommand[] = [...validation.commands];
+  if (present("architecture"))
+    commands.push({
+      name: "architecture",
+      run: comforgeCommand(root, ["architecture", "validate"], analyzerLanguages),
+      source: "comforge.architecture.json",
+    });
+  if (present("hygiene"))
+    commands.push({
+      name: "hygiene",
+      run: comforgeCommand(root, ["hygiene", "validate"]),
+      source: "comforge.hygiene.json",
+    });
+  const notes = [...branch.notes, ...detection.notes];
+  if (commands.some((c) => c.run[0] === "npx"))
+    notes.push(
+      "the comforge checks run through npx with exact versions and install scripts off; npx fetches them from the registry without a lockfile's integrity check. A package.json with @comforge/cli and @comforge/validation pinned (and its lockfile) checks integrity and also enables the MCP server and the tool-call hook",
+    );
+  if (!remote.repository)
+    notes.push(
+      `no GitHub remote detected (${remote.name ?? "no remote"}: ${remote.url || "none"}); set repository.owner and repository.name`,
+    );
+  if (validation.commands.length === 0)
+    notes.push(
+      "no test command detected; validation fails closed until validation.commands is configured",
+    );
+  const reportDir = fileExists(root, "docs") ? "docs/comforge" : "comforge-reports";
   const config = {
-    ...proposedConfig(detection),
-    ...(options.governed ? governedSections(detection, repo.root) : {}),
+    ...proposedConfig(
+      remote,
+      branch,
+      commands,
+      validation.provision,
+      reportDir,
+      present("security"),
+    ),
+    ...(options.governed ? governedSections(remote.repository, root) : {}),
+    ...(options.tdd && tddProposal.section
+      ? { workflow: { tdd: { mode: options.tdd, ...tddProposal.section } } }
+      : {}),
   } as ConfigInput;
+  if (options.tdd && !tddProposal.section)
+    notes.push(`--tdd ${options.tdd}: nothing written to workflow.tdd: ${tddProposal.reason}`);
   const text = stableJson(config);
   parseConfig(text, "the proposed configuration"); // never propose what the schema refuses
-  const file = path.join(repo.root, CONFIG_FILE);
-  const current = existsSync(file) ? readFileSync(file, "utf8") : null;
-  const same = (() => {
-    if (current === null) return false;
-    try {
-      return (
-        canonical(parseConfig(current, CONFIG_FILE)) === canonical(parseConfig(text, CONFIG_FILE))
-      );
-    } catch {
-      return false;
+  const file = path.join(root, CONFIG_FILE);
+  const currentText = existsSync(file) ? readFileSync(file, "utf8") : null;
+  let current: Record<string, unknown> | null = null;
+  try {
+    if (currentText !== null) {
+      parseConfig(currentText, CONFIG_FILE);
+      current = JSON.parse(currentText);
     }
-  })();
-  const state = current === null ? "absent" : same ? "unchanged" : "different";
+  } catch {}
+  const state =
+    currentText === null
+      ? "absent"
+      : current &&
+          canonical(parseConfig(currentText, CONFIG_FILE)) ===
+            canonical(parseConfig(text, CONFIG_FILE))
+        ? "unchanged"
+        : "different";
+  const merge =
+    current && state === "different"
+      ? mergeConfig(current, JSON.parse(text) as Record<string, unknown>)
+      : null;
+  const additions = merge?.changes.filter((c) => c.kind === "add") ?? [];
+  const recommendations = [
+    ...validation.recommendations,
+    ...(analyzable &&
+    !wanted.includes("architecture") &&
+    !fileExists(root, "comforge.architecture.json")
+      ? [
+          "an architecture policy: comforge init --policies architecture records today's imports as the allowed ones",
+        ]
+      : []),
+    ...(wanted.length === 0 &&
+    !fileExists(root, "comforge.security.json") &&
+    !fileExists(root, "comforge.hygiene.json")
+      ? ["security and hygiene policies: comforge init --policies security,hygiene"]
+      : []),
+  ];
   const base = {
     schema: "comforge-init/v1",
     file: CONFIG_FILE,
     state,
-    notes: detection.notes,
+    repository: {
+      defaultBranch: branch.branch,
+      branchSource: branch.source,
+      branchStatus: branch.status,
+      branchEvidence: branch.evidence,
+      remoteEmpty: branch.remoteEmpty,
+      languages: detection.languages,
+      layout: detection.layout,
+      ci: detection.ci,
+    },
+    notes,
+    recommendations,
     content: config,
+    ...(merge ? { changes: merge.changes } : {}),
     ...(options.governed ? { ownerDecisions: OWNER_DECISIONS } : {}),
+    tdd: tddReport(current, tddProposal, options.tdd),
   };
-  if (!options.write)
+  const shownPolicies = (list: readonly PolicyResult[], withContent: boolean) =>
+    list.length
+      ? {
+          policies: list.map(({ text: t, ...p }) => ({
+            ...p,
+            ...(withContent && t !== undefined ? { content: JSON.parse(t) } : {}),
+          })),
+        }
+      : {};
+  const proposedPolicies = policies.some((p) => p.state === "absent");
+  if (!options.write) {
+    const next: string[] = [];
+    if (state === "absent" || (state === "different" && options.force))
+      next.push("review the content, then rerun with --write");
+    else if (state === "different")
+      next.push(
+        additions.length > 0
+          ? `--write adds ${additions.length} missing setting(s) and keeps every value you set`
+          : "your configuration is kept as it is; changes lists the suggestions",
+      );
+    if (proposedPolicies) next.push("review the proposed policies, then rerun with --write");
+    return { result: { ...base, ...shownPolicies(policies, true), written: false, next } };
+  }
+  if (state === "absent" && branch.status === "unknown")
     return {
       result: {
         ...base,
         written: false,
-        next: state === "unchanged" ? [] : ["review the content, then rerun with --write"],
+        next: ["name the base branch with --base-branch NAME, then rerun"],
       },
+      exit: EXIT.refused,
     };
-  if (state === "unchanged") return { result: { ...base, written: false } };
-  if (state === "different" && !options.force)
-    fail(
-      "would-overwrite",
-      `${CONFIG_FILE} exists and differs; review the preview and pass --force to replace it`,
-      { file: CONFIG_FILE },
-    );
-  if (!detection.repository)
+  if (state === "absent" && !remote.repository)
     return {
       result: {
         ...base,
@@ -210,17 +532,43 @@ export function init(
       },
       exit: EXIT.refused,
     };
-  writeFileSync(file, text, { flag: state === "absent" ? "wx" : "w" });
+  if (currentText !== null && current === null && !options.force)
+    fail(
+      "would-overwrite",
+      `${CONFIG_FILE} exists but is not a valid configuration; fix it, or pass --force to replace it`,
+      { file: CONFIG_FILE },
+    );
+  const files: string[] = [];
+  if (state === "absent" || (state === "different" && options.force)) {
+    writeFileSync(file, text, { flag: state === "absent" ? "wx" : "w" });
+    files.push(CONFIG_FILE);
+  } else if (merge && additions.length > 0) {
+    const mergedText = stableJson(merge.merged);
+    parseConfig(mergedText, CONFIG_FILE);
+    writeFileSync(file, mergedText);
+    files.push(CONFIG_FILE);
+  }
+  const written = policies.map((p) => {
+    if (p.state !== "absent" || p.text === undefined) return p;
+    writeFileSync(path.join(root, p.path), p.text, { flag: "wx" });
+    files.push(p.path);
+    return { ...p, written: true };
+  });
   return {
     result: {
       ...base,
-      written: true,
-      next: [
-        `commit ${CONFIG_FILE} and merge it to ${detection.baseBranch}: start and publish trust only the committed base (comforge never pushes it for you)`,
-        "comforge doctor",
-        "GitHub writes stay refused until the owner sets security.authorization (owner-grant or operator) on the base branch",
-        "set the credential the configuration names (GITHUB_TOKEN by default) only where GitHub commands run",
-      ],
+      ...shownPolicies(written, false),
+      written: files.includes(CONFIG_FILE),
+      files,
+      next:
+        files.length === 0
+          ? []
+          : [
+              `commit ${files.join(", ")} and merge to ${branch.branch} through your normal review: start, publish and the security check trust only the committed base (comforge never pushes for you)`,
+              "comforge doctor",
+              "GitHub writes stay refused until the owner sets security.authorization (owner-grant or operator) on the base branch",
+              "set the credential the configuration names (GITHUB_TOKEN by default) only where GitHub commands run",
+            ],
     },
   };
 }

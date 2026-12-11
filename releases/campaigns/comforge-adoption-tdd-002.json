@@ -1,0 +1,19 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-adoption-tdd-002",
+  "issue": 137,
+  "packages": [
+    { "package": "@comforge/validation", "version": "0.7.0" },
+    { "package": "@comforge/cli", "version": "0.20.0" },
+    { "package": "@comforge/mcp", "version": "0.14.0" }
+  ],
+  "hold": [
+    { "package": "@comforge/core", "version": "0.4.0" },
+    { "package": "@comforge/github", "version": "0.7.1" },
+    { "package": "@comforge/ledger", "version": "0.1.1" },
+    { "package": "@comforge/knowledge", "version": "0.1.2" },
+    { "package": "@comforge/artifacts", "version": "0.2.1" }
+  ],
+  "adopt": [["@comforge/validation", "@comforge/cli", "@comforge/mcp"]],
+  "versionTogether": [["@comforge/validation", "@comforge/cli", "@comforge/mcp"]]
+}
