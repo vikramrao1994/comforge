@@ -1,6 +1,6 @@
 # Persistence, concurrency and reconciliation
 
-Status: published (`@comforge/ledger` 0.1.1, `@comforge/cli` 0.19.0).
+Status: published (`@comforge/ledger` 0.1.1, `@comforge/cli` 0.20.0).
 
 - **State** lives in `.git/comforge/` of the primary checkout, outside every commit.
 - **The write ledger** records each external write before it is sent (reserved → sending →

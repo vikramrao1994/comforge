@@ -201,7 +201,7 @@ session it denied a Write and a shell redirect before RED, and an Edit after it
 ([evidence](../reports/tdd-001.md#real-hosts)).
 
 To deny only the out-of-phase TDD writes while the general rules stay in `observe`, install the
-hook with `--mode observe --tdd-mode enforce` (next release; not in the published cli 0.19.0).
+hook with `--mode observe --tdd-mode enforce` (cli 0.20.0+).
 The TDD rules then deny for an initiative pinned to `enforce`, and only record for one pinned to
 `observe`; `agent hooks status` shows both effective modes
 ([precedence](../concepts/test-driven-development.md#where-it-is-enforced)).

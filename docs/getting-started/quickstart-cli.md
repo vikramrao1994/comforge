@@ -213,7 +213,7 @@ npx comforge doctor                    # read-only; lifecycle.ready lists what i
 
 If step 5 already wrote `comforge.config.json`, `init --governed --write` with cli 0.19.0
 refuses with `would-overwrite`; read the preview, then add `--force` to replace it. From cli
-0.20.0 (implemented, unreleased) it adds the missing governed sections and keeps every value you
+0.20.0 it adds the missing governed sections and keeps every value you
 set ([setting up a repository](onboarding.md#4-write-them)).
 
 Two decisions belong to the repository owner, on the base branch:

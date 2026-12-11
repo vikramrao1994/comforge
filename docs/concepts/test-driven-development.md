@@ -117,9 +117,9 @@ revision, so a branch cannot weaken the policy it is judged by.
 | `supportPaths` | `[]` | fixtures and snapshots, protected like tests |
 | `exemptPaths` | `["**/*.md", "docs/**"]` | neither tests nor implementation: never gated |
 | `runner` | `null` | `{ kind, run, timeoutSeconds }`: the trusted test command (required unless `off`) |
-| `runner.selectPaths` | `testPaths` | test files `{changed}` may select (next release) |
-| `runner.maxSelected` | `200` | the most files `{changed}` may select; more is refused (next release) |
-| `runner.trustedFiles` | none | wrapper scripts and runner configuration that must equal the base (next release) |
+| `runner.selectPaths` | `testPaths` | test files `{changed}` may select (cli 0.20.0+) |
+| `runner.maxSelected` | `200` | the most files `{changed}` may select; more is refused (cli 0.20.0+) |
+| `runner.trustedFiles` | none | wrapper scripts and runner configuration that must equal the base (cli 0.20.0+) |
 
 Runner configuration files are always protected once RED is verified: `bunfig.toml`,
 `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`, `pytest.ini`,
@@ -127,7 +127,7 @@ Runner configuration files are always protected once RED is verified: `bunfig.to
 
 ### Focused test selection
 
-In the next release (not in the published cli 0.19.0), an argument of `runner.run` that is
+From cli 0.20.0, an argument of `runner.run` that is
 exactly `{changed}` becomes the test files that differ from the initiative's recorded base
 commit, so a consumer needs no wrapper of its own to run only the tests a cycle touches:
 
@@ -208,7 +208,7 @@ In `observe`, the hook records a `would-deny` entry instead of denying. A denial
 the hook and the task in `enforce`.
 
 The hook's TDD rules can run under their own mode, `comforge agent install --hooks --mode observe
---tdd-mode enforce` (next release). Then the general rules (pushes, GitHub writes, publication)
+--tdd-mode enforce` (cli 0.20.0+). Then the general rules (pushes, GitHub writes, publication)
 are only recorded, while an initiative pinned to `enforce` has its out-of-phase writes denied.
 Precedence:
 
@@ -291,9 +291,9 @@ Every case below is recorded; none is faked or silently skipped:
   the uncovered production files as the cycle's baseline.
 - **A mistaken expectation:** while the cycle has no accepted evidence, `tdd reset --reason TEXT
   --expect TEST` (or `--allow-missing`, `--no-allow-missing`) reopens it with corrected
-  expectations; the result and the new cycle record both values (next release).
+  expectations; the result and the new cycle record both values (cli 0.20.0+).
 - **A cycle begun by mistake:** while it has no accepted evidence, `tdd reset --abandon --reason
-  TEXT` closes it as `abandoned` without reopening it (next release). It needs no authority and
+  TEXT` closes it as `abandoned` without reopening it (cli 0.20.0+). It needs no authority and
   grants nothing: it verifies no criterion and covers no production change. Production written
   during it stays uncovered, so the next `begin` or `verify` still asks for a cycle. This is the
   way out of an accidental cycle for behaviour that already exists in operator mode, where

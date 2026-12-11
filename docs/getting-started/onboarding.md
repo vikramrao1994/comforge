@@ -14,10 +14,10 @@ npx comforge init --policies recommended --write
 
 ## Before you begin
 
-- **Versions:** `@comforge/cli` 0.20.0 and `@comforge/validation` 0.7.0, unreleased candidates
-  (implemented on `main`, not yet published). With 0.19.0, `init` proposes only `go test` for Go, has no `--policies`,
+- **Versions:** `@comforge/cli` 0.20.0 and `@comforge/validation` 0.7.0 or later (published).
+  With 0.19.0, `init` proposes only `go test` for Go, has no `--policies`,
   `--base-branch` or `--language`, and `doctor` has no `onboarding` section. The output on this
-  page comes from the 0.20.0 sources.
+  page comes from cli 0.20.0.
 - **Runtime:** Node.js 22.18 or later, or Bun 1.4 or later; Git 2.30 or later; macOS or Linux.
   Go, Rust or Python repositories need their own toolchain for their validation commands.
 - **Repository:** any Git repository: empty, with only a README, or with code. A GitHub remote
@@ -175,8 +175,7 @@ npx comforge init --tdd off      # a preview: tdd.proposal and the workflow.tdd 
 ```
 
 `init` reads the runner from the repository's files. For Bun or Vitest it proposes a runner
-with `{changed}`, so each cycle runs only the changed test files (cli 0.20.0, not yet
-published). For Go and pytest it proposes the whole command. It proposes nothing for Jest,
+with `{changed}`, so each cycle runs only the changed test files (cli 0.20.0+). For Go and pytest it proposes the whole command. It proposes nothing for Jest,
 Mocha or Playwright. With `--write`, `off` configures the runner and leaves each task to opt in
 with `start --tdd observe|enforce`; `observe` or `enforce` sets the repository default. A rerun
 keeps a policy you already have. `workflow.tdd` is trusted: it applies once merged to the base

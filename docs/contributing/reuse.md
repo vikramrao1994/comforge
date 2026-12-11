@@ -14,14 +14,14 @@ lockfile, and `bun run harness:install` installs with `--frozen-lockfile`.
 
 | Package | Version | How it is pinned |
 |---|---|---|
-| `@comforge/cli` | 0.19.0 | `harness/package.json` |
-| `@comforge/mcp` | 0.13.0 | `harness/package.json` |
+| `@comforge/cli` | 0.20.0 | `harness/package.json` |
+| `@comforge/mcp` | 0.14.0 | `harness/package.json` |
 | `@comforge/knowledge` | 0.1.2 | `harness/package.json` |
-| `@comforge/validation` | 0.6.0 | `harness/package.json` |
+| `@comforge/validation` | 0.7.0 | `harness/package.json` |
 | `@comforge/artifacts` | 0.2.1 | `harness/package.json` |
-| `@comforge/core` | 0.3.0 | `harness/bun.lock`, a dependency of the CLI |
-| `@comforge/github` | 0.7.0 | `harness/bun.lock`, a dependency of the CLI |
-| `@comforge/ledger` | 0.1.0 | `harness/bun.lock`, a dependency of the CLI |
+| `@comforge/core` | 0.4.0 | `harness/bun.lock`, a dependency of the CLI |
+| `@comforge/github` | 0.7.1 | `harness/bun.lock`, a dependency of the CLI |
+| `@comforge/ledger` | 0.1.1 | `harness/bun.lock`, a dependency of the CLI |
 
 Tooling reaches the harness in one of three ways, and never through the workspace candidates:
 a dynamic import of a module file under `harness/node_modules/@comforge/`, a spawn of the

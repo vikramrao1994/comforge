@@ -171,7 +171,7 @@ denied `write` and a shell redirect before RED, and an `edit` after it
 ([evidence](../reports/tdd-001.md#real-hosts)).
 
 `--tdd-mode` gives these TDD rules their own mode, so they can deny while the general rules only
-observe; the plugin takes it as its `tddMode` option (next release;
+observe; the plugin takes it as its `tddMode` option (cli 0.20.0+;
 [precedence](../concepts/test-driven-development.md#where-it-is-enforced)).
 
 <a id="native-rules-or-comforge"></a>
