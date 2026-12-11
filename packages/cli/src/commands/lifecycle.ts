@@ -409,7 +409,7 @@ function keptSpecification(
   }
 }
 
-async function verifiedSpecification(
+export async function verifiedSpecification(
   ctx: CommandContext,
   trusted: ComforgeConfig,
   ticket: string,

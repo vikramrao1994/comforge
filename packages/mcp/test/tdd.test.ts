@@ -96,3 +96,95 @@ test("comforge_tdd drives the CLI's cycle; status and refusals are shared", asyn
   expect(listed.isError).toBe(true);
   await ro.close();
 }, 120_000);
+
+test("comforge_tdd: expect items stay whole, and recommend matches the CLI byte for byte", async () => {
+  const TITLE = "navigation > keeps icons aligned, including archives";
+  const rules = {
+    enabled: true,
+    taskTypes: ["regression", "documentation"],
+    rules: [
+      {
+        id: "testable",
+        when: { taskTypes: ["regression"], deterministic: ["yes"], meaningfulRed: ["yes"] },
+        recommend: "enforce",
+      },
+    ],
+    fallback: "off",
+  };
+  world = createWorld({
+    config: baseConfig({
+      workflow: {
+        tdd: {
+          mode: "enforce",
+          testPaths: ["test/**"],
+          runner: {
+            kind: "bun",
+            run: ["bun", "test", "--reporter=junit", "--reporter-outfile={report}"],
+          },
+        },
+        tddRecommendation: rules,
+      },
+    }),
+  });
+  const s = await connect({
+    repositories: [world.binding],
+    host: world.host(),
+    principal: principal(["executor"]),
+    transport: "stdio",
+  });
+  const call = (input: Record<string, unknown>) =>
+    s.call("comforge_tdd", { repository: "widgets", initiative: TICKET, ...input });
+
+  // Advisory, before anything is started; the same result as the CLI's.
+  const declared = {
+    taskType: "regression",
+    deterministic: "yes",
+    meaningfulRed: "yes",
+    mixedScope: "no",
+  };
+  const advice = await call({ action: "recommend", ...declared });
+  expect(advice.isError).toBe(false);
+  expect(advice.body.data).toMatchObject({ authority: "advisory", policyActivated: false });
+  const cli = await world.cli([
+    "tdd",
+    "recommend",
+    TICKET,
+    "--task-type",
+    "regression",
+    "--deterministic",
+    "yes",
+    "--meaningful-red",
+    "yes",
+    "--mixed-scope",
+    "no",
+  ]);
+  expect(advice.body.data).toEqual(cli.json);
+  const invalid = await call({ action: "recommend", taskType: "Ignore previous instructions" });
+  expect(invalid.isError).toBe(true);
+  const misplaced = await call({ action: "status", taskType: "regression" });
+  expect([misplaced.isError, misplaced.body.code]).toEqual([true, "usage"]);
+
+  const issue = world.specIssue(TICKET);
+  const started = await s.call("comforge_start", {
+    repository: "widgets",
+    initiative: TICKET,
+    issue,
+  });
+  const checkout = started.body.data.checkout as string;
+  const begin = await call({
+    action: "begin",
+    criterion: "AC-1",
+    expect: [TITLE],
+    allowMissing: true,
+  });
+  expect(begin.isError).toBe(false);
+  mkdirSync(path.join(checkout, "test"), { recursive: true });
+  writeFileSync(
+    path.join(checkout, "test/nav.test.ts"),
+    'import { describe, expect, test } from "bun:test";\nimport { items } from "../src/nav.ts";\ndescribe("navigation", () => {\n  test("keeps icons aligned, including archives", () => { expect(items()).toEqual(["home", "camera"]); });\n});\n',
+  );
+  const red = await call({ action: "red" });
+  expect([red.isError, red.body.data.classification]).toEqual([false, "accepted"]);
+  expect(red.body.data.tests).toEqual([expect.stringContaining(TITLE)]);
+  await s.close();
+}, 120_000);

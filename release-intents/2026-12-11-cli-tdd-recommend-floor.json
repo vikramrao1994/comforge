@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "tdd recommend also reports floor (mode, source), apart from advisedMode and recommendedMode; part of the unreleased 0.21.0 recommendation result.",
+  "breaking": null,
+  "covers": ["bceaee332eb60a80177086bab38462712094120e"]
+}

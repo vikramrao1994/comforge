@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- tdd recommend: advisory, read-only TDD mode advice from trusted workflow.tddRecommendation rules (off by default); never lowers a trusted or pinned mode. tdd begin/reset --expect-test (repeatable) keeps a test title with commas whole; --expect A,B is unchanged; a refused RED hints at split titles.
+
 ## 0.20.0
 
 - init: remote default branch, language and CI detection, Go defaults, merge-safe reruns, --policies scaffolds. doctor: onboarding state, trusted baseline, authorization guidance, capability statuses. verify --reason [--grant]: owner acceptance of policy-change findings for one head.

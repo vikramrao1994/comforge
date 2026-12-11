@@ -125,6 +125,98 @@ Runner configuration files are always protected once RED is verified: `bunfig.to
 `vitest.config.*`, `vitest.workspace.*`, `vite.config.*`, `jest.config.*`, `pytest.ini`,
 `conftest.py` and `.mocharc*`.
 
+### Choosing a mode: advisory recommendations
+
+(cli 0.21.0+, implemented, unreleased.) `comforge tdd recommend TICKET` suggests `off`,
+`observe` or `enforce` for one task. The rules are the repository's own, in the trusted
+`workflow.tddRecommendation` section, which is absent (disabled) by default. Comforge ships no
+built-in categories. The section is kept out of `workflow.tdd`, so it never changes a pinned
+policy or its digest.
+
+The inputs are kept apart by provenance:
+
+- **Verified** by Comforge: the trusted base and its configuration digest, `workflow.tdd.mode`,
+  whether a runner is configured and whether its kind reports structured results, a started
+  initiative's pinned mode, and, with `--issue`, the verified specification digest. The runner is
+  not run, so its availability is reported as `unverified`.
+- **Declared** by the owner or the agent: `taskType` (one the repository lists),
+  `deterministic`, `meaningfulRed` and `mixedScope` (`yes`, `no` or `unknown`). This is untrusted
+  evidence. It is validated against closed vocabularies, never echoed as free text, and never
+  authority. Comforge does not infer it from keywords, paths or a title.
+
+The first matching rule gives the advice, or the `fallback` when no rule matches. Comforge's own
+constraints can then only lower it: `enforce` needs a structured runner and every fact declared
+in its favour, else `observe`; a missing or unusable runner means `off`. Finally the trusted
+mode and an initiative's pinned mode can only raise it. Precedence, highest first:
+`workflow.tdd.mode` (the trusted minimum), then the owner's explicit `start --tdd` (it may raise,
+never lower), then the advice. The [CLI reference](../reference/cli.md#recommendations) lists the
+reason codes.
+
+The result keeps three modes apart. `advisedMode` is what the rules and constraints advise.
+`floor` is the lowest mode the task can run in, with its source (`trusted-mode` or
+`pinned-initiative`). `recommendedMode` is the advice raised to the floor. `floor` is reported
+even when recommendations are disabled. There, `recommendedMode` is `null`, which means no
+advice, never `off`. An unknown task type, a mixed scope or a missing runner can lower the advice
+but never `recommendedMode` below the floor.
+
+A recommendation is advice. It starts, pins, activates and authorizes nothing, writes no state
+and makes no model call. An agent may run it and propose a mode, but the owner chooses it with
+`start --tdd`. A recommendation of `enforce` is not RED either: only `tdd red` proves that a
+test fails for the right reason.
+
+Not implemented, and each would need its own specification and authorization:
+
+- **Automatic activation:** a recommendation that pins a mode without the owner, even when the
+  owner pre-authorizes it;
+- **Criterion-level enforcement in a mixed initiative:** this needs a coverage and attribution
+  design. It must never be simulated by exempting production code. Today `mixedScope: yes`
+  advises `observe`, and an `enforce` initiative gates all its production changes.
+
+#### Adopting recommendations in a repository
+
+The owner does these steps once, in this order. Each step changes nothing until the next one.
+
+1. **Upgrade.** Pin `@comforge/cli` 0.21.0, and `@comforge/mcp` 0.15.0 if agents use MCP, once
+   they are published. Earlier versions refuse the section below as an unknown key.
+2. **Activate on the trusted base.** Add `workflow.tddRecommendation` to `comforge.config.json`
+   in a change of its own, reviewed and merged to the base branch by the owner. It is a trusted
+   section: an initiative that changes it is refused at `publish`
+   (`untrusted-config-change`). `workflow.tdd` needs a structured `runner` (`bun`, `vitest`, `go` or
+   `pytest`) and `testPaths`, and its `mode` can stay `off`; without a runner every advice is `off`.
+   A minimal section:
+
+   ```json
+   "tddRecommendation": {
+     "enabled": true,
+     "taskTypes": ["bugfix", "documentation"],
+     "rules": [
+       { "id": "testable-fix", "when": { "taskTypes": ["bugfix"], "deterministic": ["yes"], "meaningfulRed": ["yes"] }, "recommend": "enforce" },
+       { "id": "prose", "when": { "taskTypes": ["documentation"] }, "recommend": "off" }
+     ],
+     "fallback": "off"
+   }
+   ```
+
+3. **Check it.** After the merge, `comforge tdd recommend <TICKET> --task-type bugfix
+   --deterministic yes --meaningful-red yes --mixed-scope no` gives `enabled: true`,
+   `recommendedMode: "enforce"`, `rule: "testable-fix"` and the `rulesDigest` of the merged rules.
+4. **Use it per task.** The agent declares the facts, runs `tdd recommend` and reports
+   `recommendedMode` with its `reasons`. The owner decides with `start <TICKET> --tdd MODE`, or
+   starts without `--tdd`. Nothing in the result is authority.
+
+Test titles that contain commas need no configuration. Name them with `--expect-test`, one
+title per flag; the [CLI reference](../reference/cli.md#test-identities) gives the exact syntax
+and quoting. If a cycle was begun with a title split by `--expect`, and no evidence has been
+accepted yet, correct it in place:
+
+```sh
+comforge tdd reset <TICKET> --reason "name the test title whole" \
+  --expect-test 'navigation > keeps icons aligned, including archives'
+```
+
+Once RED has accepted evidence, the expectations are what the evidence proved. Changing them
+then needs an owner-granted `tdd reset`.
+
 ### Focused test selection
 
 From cli 0.20.0, an argument of `runner.run` that is
@@ -291,7 +383,9 @@ Every case below is recorded; none is faked or silently skipped:
   the uncovered production files as the cycle's baseline.
 - **A mistaken expectation:** while the cycle has no accepted evidence, `tdd reset --reason TEXT
   --expect TEST` (or `--allow-missing`, `--no-allow-missing`) reopens it with corrected
-  expectations; the result and the new cycle record both values (cli 0.20.0+).
+  expectations; the result and the new cycle record both values (cli 0.20.0+). A test title that
+  contains a comma is named with `--expect-test`, which never splits (cli 0.21.0+, implemented,
+  unreleased). A refused RED hints at this when the expectations are fragments of a title that ran.
 - **A cycle begun by mistake:** while it has no accepted evidence, `tdd reset --abandon --reason
   TEXT` closes it as `abandoned` without reopening it (cli 0.20.0+). It needs no authority and
   grants nothing: it verifies no criterion and covers no production change. Production written

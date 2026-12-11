@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_tdd gains the advisory, read-only recommend action (issue, expectDigest, taskType, deterministic, meaningfulRed, mixedScope inputs), matching the CLI's result; expect items are documented as whole test identities, never split at commas.",
+  "breaking": null,
+  "covers": []
+}

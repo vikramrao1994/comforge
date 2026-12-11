@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.21.0 (advisory tdd recommend and literal --expect-test identities behind comforge_tdd), released in the same round.",
+  "breaking": null,
+  "covers": []
+}

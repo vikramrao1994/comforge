@@ -64,7 +64,7 @@ checks the profile again.
 | `comforge_start` | executor | `start` | checkout, state |
 | `comforge_revise` | executor | `revise` | state |
 | `comforge_verify` | executor | `verify` | state |
-| `comforge_tdd` | executor | `tdd` (`status`, `begin`, `red`, `green`, `refactor`, `reset`, `exception`) | state |
+| `comforge_tdd` | executor | `tdd` (`status`, `begin`, `red`, `green`, `refactor`, `reset`, `exception`; `recommend`, advisory and read-only, with `issue`, `expectDigest`, `taskType`, `deterministic`, `meaningfulRed`, `mixedScope` (mcp 0.15.0+, implemented, unreleased)). Each `expect` item is one full test identity, never split at commas | state; `recommend`: nothing |
 | `comforge_deliver` | publisher | `deliver` | push, pull request, comment (`execute: true`) |
 | `comforge_recover` | publisher | `recover` | write ledger |
 | `comforge_cleanup` | publisher | `cleanup` | checkout, state, branch |
