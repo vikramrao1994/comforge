@@ -530,6 +530,122 @@ function compareConfig(c: Collector, b: Record<string, unknown>, a: Record<strin
     return s;
   };
   c.opaque("/security", rest(b), rest(a), "another security setting");
+  const req = (o: Record<string, unknown>) => at(o, "specification", "required");
+  if (req(b) === true && req(a) !== true)
+    c.add(
+      "/specification/required",
+      "relaxed",
+      "specification-optional",
+      "work no longer needs a published specification",
+    );
+  else if (req(b) !== true && req(a) === true)
+    c.add(
+      "/specification/required",
+      "tightened",
+      "specification-required",
+      "work needs a published specification",
+    );
+  const spec = (o: Record<string, unknown>) => {
+    const s = isRecord(o.specification) ? { ...o.specification } : {};
+    delete s.required;
+    return s;
+  };
+  c.opaque("/specification", spec(b), spec(a), "another specification setting");
+  compareTdd(c, at(b, "workflow", "tdd"), at(a, "workflow", "tdd"));
+  const workflowRest = (o: Record<string, unknown>) => {
+    const w = isRecord(o.workflow) ? { ...o.workflow } : {};
+    delete w.tdd;
+    return w;
+  };
+  c.opaque("/workflow", workflowRest(b), workflowRest(a), "another workflow setting");
+  // Every other section (checkout provisioning runs commands, completion, context, evidence…):
+  // its effect is not modelled, so any change is unknown rather than silently equivalent.
+  const MODELLED = new Set([
+    "schema",
+    "repository",
+    "validation",
+    "verification",
+    "security",
+    "specification",
+    "workflow",
+  ]);
+  for (const key of new Set([...Object.keys(b), ...Object.keys(a)]))
+    if (!MODELLED.has(key)) c.opaque(`/${key}`, b[key], a[key], key);
+  const otherVerification = (o: Record<string, unknown>) => {
+    const v = isRecord(o.verification) ? { ...o.verification } : {};
+    delete v.security;
+    return v;
+  };
+  c.opaque(
+    "/verification",
+    otherVerification(b),
+    otherVerification(a),
+    "another verification setting",
+  );
+}
+
+const TDD_RANK: Record<string, number> = { off: 0, observe: 1, enforce: 2 };
+
+/**
+ * workflow.tdd (the opt-in test-driven development policy). The mode is ranked; turning test
+ * protection off, exempting more files or trusting fewer runner files is a relaxation; a runner,
+ * test-path or selection change can move what counts as a test, so it is unknown.
+ */
+function compareTdd(c: Collector, before: unknown, after: unknown) {
+  const b = isRecord(before) ? before : {};
+  const a = isRecord(after) ? after : {};
+  const mode = (o: Record<string, unknown>) => (typeof o.mode === "string" ? o.mode : "off");
+  if (mode(b) !== mode(a)) {
+    const b0 = TDD_RANK[mode(b)];
+    const a0 = TDD_RANK[mode(a)];
+    if (b0 === undefined || a0 === undefined)
+      c.add("/workflow/tdd/mode", "unknown", "tdd-mode-changed", `tdd ${mode(b)} → ${mode(a)}`);
+    else
+      c.add(
+        "/workflow/tdd/mode",
+        a0 < b0 ? "relaxed" : "tightened",
+        a0 < b0 ? "tdd-mode-lowered" : "tdd-mode-raised",
+        `tdd ${mode(b)} → ${mode(a)}`,
+      );
+  }
+  const protect = (o: Record<string, unknown>) => o.protectTests !== false;
+  if (protect(b) !== protect(a))
+    c.add(
+      "/workflow/tdd/protectTests",
+      protect(a) ? "tightened" : "relaxed",
+      protect(a) ? "tests-protected" : "tests-unprotected",
+      `protectTests ${protect(b)} → ${protect(a)}`,
+    );
+  c.set(
+    "/workflow/tdd/exemptPaths",
+    b.exemptPaths,
+    a.exemptPaths,
+    "relaxed",
+    "tightened",
+    "exempt-path",
+  );
+  c.opaque("/workflow/tdd/testPaths", b.testPaths, a.testPaths, "tdd testPaths");
+  c.opaque("/workflow/tdd/supportPaths", b.supportPaths, a.supportPaths, "tdd supportPaths");
+  const br = isRecord(b.runner) ? b.runner : null;
+  const ar = isRecord(a.runner) ? a.runner : null;
+  if (!br || !ar) {
+    c.opaque("/workflow/tdd/runner", br, ar, "the tdd runner");
+    return;
+  }
+  c.set(
+    "/workflow/tdd/runner/trustedFiles",
+    br.trustedFiles,
+    ar.trustedFiles,
+    "tightened",
+    "relaxed",
+    "trusted-runner-file",
+  );
+  const runner = (o: Record<string, unknown>) => {
+    const r = { ...o };
+    delete r.trustedFiles;
+    return r;
+  };
+  c.opaque("/workflow/tdd/runner", runner(br), runner(ar), "the tdd runner");
 }
 
 function parseConfigJson(text: string, path: string): Record<string, unknown> {

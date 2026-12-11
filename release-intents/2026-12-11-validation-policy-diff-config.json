@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "diffPolicy classifies workflow.tdd (a lowered mode, unprotected tests and more exempt paths are relaxed; a runner or test-path change is unknown), specification.required, and makes any other configuration change unknown. A policy renamed out of policy-change paths is deleted.",
+  "breaking": null,
+  "covers": []
+}

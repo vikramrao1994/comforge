@@ -506,8 +506,21 @@ export async function runSecurity(options: SecurityRunOptions): Promise<Security
         try {
           if (afterText !== undefined && impl.inspect)
             afterState = impl.inspect(c.path, afterText, rule as never, env);
+          // A policy renamed to a name the rule does not watch is, for that rule, a deletion of
+          // the watched policy: report it under the old name, not as an unknown new file.
+          const leaving =
+            rule.type === "policy-change" &&
+            c.from !== undefined &&
+            fromGoverned &&
+            !ruleMatches(c.path, rule.paths);
           const transitions = impl.compare
-            ? impl.compare(c.path, beforeOk ? beforeText : undefined, afterText, rule as never, env)
+            ? impl.compare(
+                leaving ? (c.from as string) : c.path,
+                beforeOk ? beforeText : undefined,
+                leaving ? undefined : afterText,
+                rule as never,
+                env,
+              )
             : [];
           const beforeIds = new Map(beforeState.map((f) => [idOf(rule.id, f), f]));
           const afterIds = new Set<string>();
