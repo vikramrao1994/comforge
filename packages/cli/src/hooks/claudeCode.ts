@@ -16,7 +16,7 @@
  */
 import path from "node:path";
 import { MAX_COMMAND_BYTES, type Outcome, type ToolCall } from "./policy.ts";
-import { decideEvent, type HookOptions, MAX_EVENT_BYTES } from "./runtime.ts";
+import { decideEvent, type HookOptions, hookActive, MAX_EVENT_BYTES } from "./runtime.ts";
 
 export {
   gitCommonDir,
@@ -158,7 +158,7 @@ export function runClaudeCodeHook(
   now: () => number = () => performance.now(),
 ): HookResult {
   const started = now();
-  if (options.mode === "off") return { exit: 0, stdout: "", stderr: "", outcome: null };
+  if (!hookActive(options)) return { exit: 0, stdout: "", stderr: "", outcome: null };
   const event = readEvent(stdin, env);
   if (!event.ok) return uncheckedResult(event.reason, options);
   if (!event.relevant) return { exit: 0, stdout: "", stderr: "", outcome: null };

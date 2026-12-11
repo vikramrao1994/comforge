@@ -6,7 +6,7 @@
 import { type HookResult, runClaudeCodeHook, uncheckedResult } from "./claudeCode.ts";
 import { runCodexHook } from "./codex.ts";
 import { openCodeCalls, openCodeIdentities } from "./opencode.ts";
-import { decideEvent, type HookOptions } from "./runtime.ts";
+import { decideEvent, type HookOptions, hookActive } from "./runtime.ts";
 
 export const HOOK_CLIENTS = ["claude-code", "codex", "opencode"] as const;
 export type HookClient = (typeof HOOK_CLIENTS)[number];
@@ -17,7 +17,7 @@ export type HookClient = (typeof HOOK_CLIENTS)[number];
  */
 function runOpenCodeEvent(text: string, given: HookOptions, projectDir: string): HookResult {
   const options = { ...given, servers: openCodeIdentities(given.servers) };
-  if (options.mode === "off") return { exit: 0, stdout: "", stderr: "", outcome: null };
+  if (!hookActive(options)) return { exit: 0, stdout: "", stderr: "", outcome: null };
   let event: unknown;
   try {
     event = JSON.parse(text);

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "TDD: `tdd reset` corrects (--expect, --allow-missing, --no-allow-missing) or abandons (--abandon) a cycle without accepted evidence; tdd actions refuse unread options; `{changed}` runs only changed test files; runner.trustedFiles; the hook's --tdd-mode. Omitted, behaviour is unchanged.",
+  "breaking": null,
+  "covers": []
+}

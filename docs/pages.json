@@ -323,6 +323,7 @@
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/tdd-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/visual-language-001.md", "group": "project", "sub": "reports", "type": "evidence" }
   ]
 }

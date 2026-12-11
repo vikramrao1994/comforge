@@ -15,9 +15,11 @@ import { authorizeWrites, commandGrantTemplate } from "../authorization.ts";
 import type { ComforgeConfig } from "../config.ts";
 import { type CommandContext, loadInitiative, requireCheckout } from "../context.ts";
 import { fail } from "../errors.ts";
+import { canonical } from "../json.ts";
 import { childEnv, git } from "../runtime.ts";
 import { type InitiativeRecord, nowIso } from "../state.ts";
 import {
+  type Abandonment,
   type Authority,
   appendEvidence,
   beginCycle,
@@ -27,7 +29,10 @@ import {
   digestFiles,
   type Excusal,
   type ExcusalAction,
+  expandRunner,
+  expectationProblem,
   type FileDigests,
+  hasAcceptedEvidence,
   type Judgement,
   judgeGreen,
   judgeRed,
@@ -35,6 +40,7 @@ import {
   openCycle,
   pick,
   type RunEvidence,
+  selectChanged,
   sha256,
   TDD_EVIDENCE_SCHEMA,
   TDD_REASONS,
@@ -42,9 +48,16 @@ import {
   type TddState,
   tddRequest,
   tddSummary,
+  usesChanged,
 } from "../tdd/policy.ts";
 import { MAX_REPORT_BYTES, parseReport } from "../tdd/reports.ts";
-import { changedOfClass, protectedFiles, workspaceDigest } from "../tdd/workspace.ts";
+import {
+  changedOfClass,
+  changedWithState,
+  protectedFiles,
+  runnerFilesChanged,
+  workspaceDigest,
+} from "../tdd/workspace.ts";
 import { type CommandResult, credentialVariables } from "./lifecycle.ts";
 
 type Ctx = CommandContext;
@@ -203,12 +216,50 @@ export async function tddBegin(
 
 // --- run ---------------------------------------------------------------------------------
 
+type Selection = NonNullable<RunEvidence["selection"]>;
+
+/**
+ * What must hold before the runner may produce evidence, checked before every run: the trusted
+ * runner files are the base's (a changed wrapper could manufacture a report), and a `{changed}`
+ * command has a usable selection, computed against the initiative's recorded base, never a moving
+ * branch. Refused, not recorded: no run happened, so there is no evidence to judge.
+ */
+function preflight(
+  ctx: Ctx,
+  record: InitiativeRecord,
+  tdd: TddState,
+  checkout: string,
+  kind: RunEvidence["kind"],
+): Selection | null {
+  const runnerChanged = runnerFilesChanged(ctx.rt, checkout, record.base.sha, tdd.policy);
+  if (runnerChanged.length > 0)
+    return refuse(
+      "tdd-policy-write",
+      `trusted runner files differ from the initiative's base: ${runnerChanged.slice(0, 10).join(", ")}; restore them before running`,
+      { paths: runnerChanged.slice(0, 50) },
+    );
+  if (!usesChanged(tdd.policy.runner)) return null;
+  const s = selectChanged(tdd.policy, changedWithState(ctx.rt, checkout, record.base.sha));
+  if (s.problems.length > 0)
+    return refuse(
+      kind === "red" ? "tdd-invalid-red-evidence" : "tdd-invalid-green-evidence",
+      `${s.problems[0]}; the runner was not run`,
+      { problems: s.problems, deleted: s.deleted.slice(0, 50) },
+    );
+  return {
+    files: s.files,
+    deleted: s.deleted,
+    digest: sha256(canonical({ files: s.files, deleted: s.deleted })),
+  };
+}
+
 /** Executes the pinned runner in the checkout and normalizes what it reported. */
 function execute(
   ctx: Ctx,
   trusted: ComforgeConfig,
   tdd: TddState,
   checkout: string,
+  selection: Selection | null,
 ): {
   exitStatus: number | null;
   timedOut: boolean;
@@ -216,6 +267,7 @@ function execute(
   report: ReturnType<typeof parseReport>;
   outputSha256: string;
   command: string[];
+  selection: Selection | null;
 } {
   const runner = tdd.policy.runner;
   if (!runner)
@@ -224,7 +276,7 @@ function execute(
     });
   const scratch = mkdtempSync(path.join(tmpdir(), "comforge-tdd-"));
   const reportFile = path.join(scratch, runner.kind === "vitest" ? "report.json" : "report.xml");
-  const argv = runner.run.map((a) => a.replaceAll("{report}", reportFile));
+  const argv = expandRunner(runner.run, reportFile, selection?.files ?? []);
   try {
     ctx.checkpoint();
     const started = ctx.rt.now();
@@ -253,6 +305,7 @@ function execute(
       report,
       outputSha256: sha256(`${r.stdout}\0${r.stderr}\0${reportText ?? ""}`),
       command: runner.run,
+      selection,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -284,6 +337,15 @@ function evidenceOf(
       command: run.command,
       structured: run.report.structured,
     },
+    ...(run.selection
+      ? {
+          selection: {
+            files: run.selection.files.slice(0, 200),
+            deleted: run.selection.deleted.slice(0, 50),
+            digest: run.selection.digest,
+          },
+        }
+      : {}),
     exitStatus: run.exitStatus,
     timedOut: run.timedOut,
     durationMs: run.durationMs,
@@ -347,7 +409,8 @@ export async function tddRed(ctx: Ctx, options: { id: string }): Promise<Command
   // The tests as written are what RED freezes: a run that rewrites them (a snapshot update, a
   // generated fixture) proves nothing about the files it leaves behind.
   const before = protectedFiles(ctx.rt, checkout, tdd.policy);
-  const run = execute(ctx, trusted, tdd, checkout);
+  const selection = preflight(ctx, record, tdd, checkout, "red");
+  const run = execute(ctx, trusted, tdd, checkout, selection);
   let judgement = judgeRed(cycle, run);
   const rewritten = changedPaths(before, protectedFiles(ctx.rt, checkout, tdd.policy));
   if (rewritten.length > 0)
@@ -437,7 +500,8 @@ async function verifyGreen(
 ): Promise<CommandResult> {
   const from = kind === "green" ? "red-verified" : "green-verified";
   const workspace = workspaceDigest(ctx.rt, checkout);
-  const run = execute(ctx, trusted, tdd, checkout);
+  const selection = preflight(ctx, record, tdd, checkout, kind);
+  const run = execute(ctx, trusted, tdd, checkout, selection);
   // Checked after the run too: neither the agent nor the run may change a verified test.
   const changedTests = protectedChanges(tdd, cycle, protectedFiles(ctx.rt, checkout, tdd.policy));
   const targets = [...new Set([...(cycle.targets ?? []), ...priorTargets(tdd, cycle.number)])];
@@ -567,16 +631,49 @@ async function authorizeTdd(
  * production baseline: production written meanwhile is still implementation before RED, so a
  * reset can never relabel it. Discarding a cycle with no accepted evidence needs no authority;
  * discarding verified evidence needs an owner grant.
+ *
+ * A reset of a cycle with no accepted evidence may also correct what the reopened cycle expects
+ * (`expect`, `allowMissing`; omitted keeps the old value, an explicit empty list or `false` is a
+ * change). A verified cycle's expectations are what its evidence proved: correcting them in the
+ * same reset is refused, never ignored.
  */
 export async function tddReset(
   ctx: Ctx,
-  options: { id: string; reason: string; grantFile?: string },
+  options: {
+    id: string;
+    reason: string;
+    grantFile?: string;
+    expect?: string[];
+    allowMissing?: boolean;
+  },
 ): Promise<CommandResult> {
   const { record, trusted, tdd, checkout } = await loadTdd(ctx, options.id);
   const reason = requireReason(options.reason);
   const open = openCycle(tdd);
   if (!open) return refuse("tdd-phase-transition-denied", "no cycle is open to reset");
-  const verified = open.evidence.some((e) => e.classification === "accepted");
+  const verified = hasAcceptedEvidence(open);
+  const correcting = options.expect !== undefined || options.allowMissing !== undefined;
+  if (correcting && verified)
+    return refuse(
+      "tdd-phase-transition-denied",
+      `cycle ${open.number} has accepted evidence: its expectations are what that evidence proved and cannot be corrected by a reset`,
+      {
+        next: `reset it without --expect/--allow-missing (owner grant), then begin ${open.criterion} again in a later cycle if the criterion changed`,
+      },
+    );
+  const expect = options.expect !== undefined ? [...new Set(options.expect)] : open.expect;
+  const allowMissing = options.allowMissing ?? open.allowMissing;
+  const expectation = expectationProblem(tdd.mode, expect);
+  if (expectation) return refuse("tdd-phase-transition-denied", expectation);
+  const corrected: Cycle["corrected"] = correcting
+    ? {
+        from: open.number,
+        ...(options.expect !== undefined ? { expect: { from: open.expect, to: expect } } : {}),
+        ...(options.allowMissing !== undefined
+          ? { allowMissing: { from: open.allowMissing, to: allowMissing } }
+          : {}),
+      }
+    : undefined;
   const request = tddRequest({
     initiative: record.operationId,
     action: "reset",
@@ -590,18 +687,24 @@ export async function tddReset(
     : { mode: "unverified-cycle" };
   const at = nowIso(ctx.rt.now());
   const updated = await updateCycle(ctx, options.id, open, open.phase, (c, live) => {
+    // Evidence accepted since this command read the cycle changes what the reset may do.
+    if (hasAcceptedEvidence(c) !== verified)
+      fail("conflict", `cycle ${open.number} changed concurrently; rerun`, {
+        initiative: options.id,
+      });
     c.outcome = "reset";
     c.closedAt = at;
     c.exception = excusal("reset", reason, {}, request.digest, authority, at);
     live.cycles.push({
       number: live.cycles.length + 1,
       criterion: c.criterion,
-      expect: c.expect,
-      allowMissing: c.allowMissing,
+      expect,
+      allowMissing,
       phase: "test-authoring",
       startedAt: at,
       baseline: { ...c.baseline, head: c.baseline.head },
       evidence: [],
+      ...(corrected ? { corrected } : {}),
     });
   });
   return {
@@ -611,7 +714,84 @@ export async function tddReset(
       cycle: (updated.tdd as TddState).cycles.length,
       phase: "test-authoring",
       authority,
+      ...(corrected ? { corrected } : {}),
       next: nextAction(updated.tdd as TddState, options.id),
+    },
+  };
+}
+
+/**
+ * Abandons the open cycle when it holds no accepted evidence: a cycle begun by mistake (for
+ * behaviour that already exists, a wrong criterion). Needs no authority, because it discards
+ * nothing verified, and grants nothing: the cycle is closed as `abandoned` with its history, it
+ * verifies no criterion, covers no production change and leaves the production baseline and every
+ * earlier cycle's protected tests as they were. Production changed since its baseline stays
+ * uncovered, so a later `begin` or `verify` still asks for a cycle (or an owner's exception).
+ * A cycle with accepted evidence is refused: discarding verified evidence is a reset with an
+ * owner grant.
+ */
+export async function tddAbandon(
+  ctx: Ctx,
+  options: { id: string; reason: string },
+): Promise<CommandResult> {
+  const { record, tdd, checkout } = await loadTdd(ctx, options.id);
+  const reason = requireReason(options.reason);
+  const open = openCycle(tdd);
+  if (!open) return refuse("tdd-phase-transition-denied", "no cycle is open to abandon");
+  if (hasAcceptedEvidence(open))
+    return refuse(
+      "tdd-phase-transition-denied",
+      `cycle ${open.number} (${open.criterion}) has accepted ${open.phase === "test-authoring" ? "" : `${open.phase} `}evidence and cannot be abandoned`,
+      {
+        next: `finish it, or ask the owner for a tdd-exception grant: comforge tdd reset ${options.id} --reason TEXT --grant FILE, or comforge tdd exception ${options.id} --reason TEXT --grant FILE`,
+      },
+    );
+  const production = changedOfClass(ctx.rt, checkout, record.base.sha, tdd.policy, ["production"]);
+  const uncovered = changedPaths(open.baseline.production, production);
+  const at = nowIso(ctx.rt.now());
+  const abandonment: Abandonment = {
+    reason,
+    at,
+    authority: { mode: "unverified-cycle" },
+    phase: open.phase,
+    attempts: open.evidence.length,
+    uncovered: uncovered.slice(0, 200),
+  };
+  const updated = await updateCycle(ctx, options.id, open, open.phase, (c) => {
+    if (hasAcceptedEvidence(c))
+      fail("conflict", `cycle ${open.number} gained accepted evidence concurrently; rerun`, {
+        initiative: options.id,
+      });
+    c.outcome = "abandoned";
+    c.closedAt = at;
+    c.abandonment = abandonment;
+  });
+  const live = updated.tdd as TddState;
+  const verifiedCriterion = live.cycles.some(
+    (c) => c.criterion === open.criterion && c.outcome === "complete",
+  );
+  return {
+    result: {
+      initiative: options.id,
+      abandoned: open.number,
+      criterion: open.criterion,
+      phase: open.phase,
+      authority: abandonment.authority,
+      reason,
+      verified: false,
+      obligations: [
+        ...(verifiedCriterion
+          ? []
+          : [
+              `${open.criterion} has no verified cycle: begin a new cycle for it, or leave it out of the delivered criteria`,
+            ]),
+        ...(uncovered.length > 0
+          ? [
+              `production files changed during the abandoned cycle stay uncovered: ${uncovered.slice(0, 10).join(", ")}; revert them, or cover them in a new cycle`,
+            ]
+          : []),
+      ],
+      next: nextAction(live, options.id),
     },
   };
 }
@@ -704,18 +884,76 @@ export interface TddOptions {
   action: TddAction;
   id: string;
   criterion?: string;
+  /** begin; reset of an unverified cycle (omitted keeps the old expectations, [] is a change). */
   expect?: string[];
+  /** begin; reset of an unverified cycle (omitted keeps the old value, false is a change). */
   allowMissing?: boolean;
   acceptDirty?: boolean;
   noOp?: boolean;
+  /** reset: close an unverified cycle as abandoned instead of reopening its criterion. */
+  abandon?: boolean;
   reason?: string;
   /** An owner-signed tdd-exception grant: --accept-dirty, a verified-cycle reset, an exception. */
   grantFile?: string;
 }
 
+/** The options each action reads; any other option given is refused, never ignored. */
+const ACCEPTS: Record<TddAction, readonly (keyof TddOptions)[]> = {
+  status: [],
+  begin: ["criterion", "expect", "allowMissing", "acceptDirty", "reason", "grantFile"],
+  red: [],
+  green: [],
+  refactor: ["noOp"],
+  reset: ["expect", "allowMissing", "abandon", "reason", "grantFile"],
+  exception: ["reason", "grantFile"],
+};
+
+const FLAG: Record<string, string> = {
+  criterion: "--criterion",
+  expect: "--expect",
+  allowMissing: "--allow-missing/--no-allow-missing",
+  acceptDirty: "--accept-dirty",
+  noOp: "--no-op",
+  abandon: "--abandon",
+  reason: "--reason",
+  grantFile: "--grant",
+};
+
+/** Refuses an option the action does not read, and combinations it cannot honour. */
+function checkOptions(options: TddOptions): void {
+  const given = (Object.keys(FLAG) as (keyof TddOptions)[]).filter(
+    (k) => options[k] !== undefined && options[k] !== false,
+  );
+  // An explicit false is a value only where it is one (allowMissing); elsewhere it is "not set".
+  if (options.allowMissing === false && !given.includes("allowMissing")) given.push("allowMissing");
+  const ignored = given.filter((k) => !ACCEPTS[options.action].includes(k));
+  if (ignored.length > 0)
+    fail(
+      "usage",
+      `tdd ${options.action} does not take ${ignored.map((k) => FLAG[k]).join(", ")}; nothing was changed`,
+      { action: options.action, options: ignored },
+    );
+  if (options.action === "reset" && options.abandon) {
+    const extra = (["expect", "allowMissing", "grantFile"] as const).filter(
+      (k) => options[k] !== undefined,
+    );
+    if (extra.length > 0)
+      fail(
+        "usage",
+        `tdd reset --abandon does not take ${extra.map((k) => FLAG[k]).join(", ")}: abandoning closes the cycle without reopening it and needs no grant`,
+        { action: "reset", options: extra },
+      );
+  }
+  if (options.action === "begin" && options.reason !== undefined && !options.acceptDirty)
+    fail("usage", "tdd begin takes --reason only with --accept-dirty; nothing was changed");
+  if (options.action === "begin" && options.grantFile !== undefined && !options.acceptDirty)
+    fail("usage", "tdd begin takes --grant only with --accept-dirty; nothing was changed");
+}
+
 /** `comforge tdd <action> <initiative>`: one entry point for the CLI, the services and MCP. */
 export async function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult> {
   const { id } = options;
+  if ((TDD_ACTIONS as readonly string[]).includes(options.action)) checkOptions(options);
   switch (options.action) {
     case "status":
       return tddStatus(ctx, { id });
@@ -737,7 +975,14 @@ export async function tdd(ctx: Ctx, options: TddOptions): Promise<CommandResult>
     case "refactor":
       return tddRefactor(ctx, { id, noOp: options.noOp });
     case "reset":
-      return tddReset(ctx, { id, reason: options.reason ?? "", grantFile: options.grantFile });
+      if (options.abandon) return tddAbandon(ctx, { id, reason: options.reason ?? "" });
+      return tddReset(ctx, {
+        id,
+        reason: options.reason ?? "",
+        grantFile: options.grantFile,
+        ...(options.expect !== undefined ? { expect: options.expect } : {}),
+        ...(options.allowMissing !== undefined ? { allowMissing: options.allowMissing } : {}),
+      });
     case "exception":
       return tddException(ctx, { id, reason: options.reason ?? "", grantFile: options.grantFile });
     default:

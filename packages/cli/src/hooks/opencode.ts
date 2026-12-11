@@ -24,7 +24,13 @@ import {
   type Mode,
   type ToolCall,
 } from "./policy.ts";
-import { decideEvent, type HookOptions, patchTargets } from "./runtime.ts";
+import {
+  decideEvent,
+  type HookOptions,
+  hookActive,
+  mayFailClosed,
+  patchTargets,
+} from "./runtime.ts";
 
 export const OPENCODE_CLIENT = "opencode";
 
@@ -50,6 +56,8 @@ const PASSING_TOOLS = new Set([
 
 export interface OpenCodeHookOptions {
   mode: Mode;
+  /** The TDD rules' own mode; omitted, they follow `mode`. */
+  tddMode?: Mode;
   failClosed?: boolean;
   githubServers?: readonly string[];
   otherServers?: readonly string[];
@@ -204,10 +212,13 @@ export function createOpenCodeHook(
 ): (event: unknown, configured?: readonly string[]) => void {
   if (!(MODES as readonly string[]).includes(o.mode))
     throw new Error(`comforge: mode must be one of ${MODES.join(", ")}`);
-  if (o.failClosed && o.mode !== "enforce")
-    throw new Error("comforge: failClosed applies to enforce only");
+  if (o.tddMode !== undefined && !(MODES as readonly string[]).includes(o.tddMode))
+    throw new Error(`comforge: tddMode must be one of ${MODES.join(", ")}`);
+  if (o.failClosed && !mayFailClosed(o))
+    throw new Error("comforge: failClosed applies to enforce only (mode or tddMode)");
   const options: HookOptions = {
     mode: o.mode,
+    ...(o.tddMode !== undefined ? { tddMode: o.tddMode } : {}),
     failClosed: o.failClosed === true,
     servers: openCodeIdentities({
       github: [...(o.githubServers ?? [])],
@@ -216,7 +227,7 @@ export function createOpenCodeHook(
   };
   return (event, configured) => {
     const started = now();
-    if (options.mode === "off") return;
+    if (!hookActive(options)) return;
     let mapped: ReturnType<typeof openCodeCalls>;
     try {
       mapped = openCodeCalls(event, projectDir, options, configured);
