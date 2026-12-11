@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0
+
+- init: remote default branch, language and CI detection, Go defaults, merge-safe reruns, --policies scaffolds. doctor: onboarding state, trusted baseline, authorization guidance, capability statuses. verify --reason [--grant]: owner acceptance of policy-change findings for one head.
+- TDD: `tdd reset` corrects (--expect, --allow-missing, --no-allow-missing) or abandons (--abandon) a cycle without accepted evidence; tdd actions refuse unread options; `{changed}` runs only changed test files; runner.trustedFiles; the hook's --tdd-mode. Omitted, behaviour is unchanged.
+- init --tdd off|observe|enforce writes workflow.tdd only on that choice, with a {changed} Bun or Vitest runner or a fixed Go or pytest command; reruns keep the owner's policy. doctor reports three opt-in TDD capabilities and takes authorization from the trusted base.
+- llms.txt describes the onboarding of this release: base-branch discovery, merge-safe reruns, --policies, the opt-in --tdd and doctor's capability statuses.
+- init notes that checks run through npx skip a lockfile's integrity check; the policy-governance capability links to the security guide's policy-change section.
+- Pins the optional @comforge/validation peer at 0.7.0 (policy scaffolds for init --policies, the policy-change rule), released in the same round.
+
 ## 0.19.0
 
 - TDD excusals (verified-cycle reset, exception, accept-dirty) need an owner-signed tdd-exception grant for the exact request, with provenance recorded and listed apart from verified cycles; resets keep the baseline. Needs @comforge/core with tdd-exception.
