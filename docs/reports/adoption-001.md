@@ -9,12 +9,12 @@ setup state and a status for every capability. A change that weakens a policy no
 the owner accepts it for that exact commit. Specification: issue #137. Base: `fc77d22`. Tested
 head: the head this report is committed in.
 
-**State: implemented and versioned, not released.** This pull request also carries the release
-preparation (see [revision 1](#revision-1-tdd-002-and-the-release-round)): `@comforge/validation`
-0.7.0, `@comforge/cli` 0.20.0 and `@comforge/mcp` 0.14.0 (candidates, unpublished) are
-`release-ready`, in the campaign `releases/campaigns/comforge-adoption-tdd-002.json`. Merging is
-the version step. Publication still needs the owner's approval of each release run; the website
-deploys after a person merges.
+**State: published.** `@comforge/validation` 0.7.0, `@comforge/cli` 0.20.0 and `@comforge/mcp`
+0.14.0 are on npm with provenance, read back against their Git releases and recorded in
+`releases/records/` (campaign `releases/campaigns/comforge-adoption-tdd-002.json`). The pull
+request carried the release preparation (see [revision 1](#revision-1-tdd-002-and-the-release-round));
+merging it was the version step. Validation's first two publish attempts failed while Sigstore's
+transparency log returned server errors; a rerun of the same verified tarball succeeded.
 
 ## Audit (phase A)
 
