@@ -14,7 +14,7 @@ npx comforge init --policies recommended --write
 
 ## Before you begin
 
-- **Versions:** `@comforge/cli` 0.20.0 and `@comforge/validation` 0.7.0 or later (published).
+- **Versions:** `@comforge/cli` 0.21.0 and `@comforge/validation` 0.7.0 (published); cli 0.20.0 or later has every step here.
   With 0.19.0, `init` proposes only `go test` for Go, has no `--policies`,
   `--base-branch` or `--language`, and `doctor` has no `onboarding` section. The output on this
   page comes from cli 0.20.0.

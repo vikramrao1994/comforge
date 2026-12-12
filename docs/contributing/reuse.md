@@ -14,8 +14,8 @@ lockfile, and `bun run harness:install` installs with `--frozen-lockfile`.
 
 | Package | Version | How it is pinned |
 |---|---|---|
-| `@comforge/cli` | 0.20.0 | `harness/package.json` |
-| `@comforge/mcp` | 0.14.0 | `harness/package.json` |
+| `@comforge/cli` | 0.21.0 | `harness/package.json` |
+| `@comforge/mcp` | 0.15.0 | `harness/package.json` |
 | `@comforge/knowledge` | 0.1.2 | `harness/package.json` |
 | `@comforge/validation` | 0.7.0 | `harness/package.json` |
 | `@comforge/artifacts` | 0.2.1 | `harness/package.json` |

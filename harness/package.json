@@ -4,9 +4,9 @@
   "description": "The published Comforge release that governs this repository's engineering workflow. Pinned exactly and installed from npm in isolation from the workspace candidates; upgraded only by a reviewed change to this file and its lockfile.",
   "dependencies": {
     "@comforge/artifacts": "0.2.1",
-    "@comforge/cli": "0.20.0",
+    "@comforge/cli": "0.21.0",
     "@comforge/knowledge": "0.1.2",
-    "@comforge/mcp": "0.14.0",
+    "@comforge/mcp": "0.15.0",
     "@comforge/validation": "0.7.0",
     "ts-morph": "28.0.0"
   }
