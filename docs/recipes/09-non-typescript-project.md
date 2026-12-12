@@ -7,7 +7,7 @@
 Comforge governs any Git repository: validation and provisioning are argument vectors you
 configure, never a JavaScript toolchain. This recipe governs a Python package with the standard
 library's `unittest`, and shows a failing validation blocking publication. The `comforge`
-executable itself needs Node.js or Bun on the machine. `@comforge/cli` 0.20.0 (published).
+executable itself needs Node.js or Bun on the machine. `@comforge/cli` 0.21.0 (published).
 
 **Prerequisites:** Python 3 on `PATH`.
 

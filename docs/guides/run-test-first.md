@@ -15,9 +15,9 @@ npx comforge verify ACME-7
 
 ## Before you begin
 
-- `@comforge/cli` 0.20.0 (published; `comforge tdd` and `workflow.tdd` exist since 0.19.0),
+- `@comforge/cli` 0.21.0 (published; `comforge tdd` and `workflow.tdd` exist since 0.19.0),
   on Node.js 22.18+ or Bun 1.4+. Install it exactly:
-  `npm install --save-dev --save-exact @comforge/cli@0.20.0`. The hook and the commands come
+  `npm install --save-dev --save-exact @comforge/cli@0.21.0`. The hook and the commands come
   from the project's own `node_modules`.
 - A repository already configured for Comforge, with its base branch pushed, and a published
   specification issue for the ticket
@@ -58,8 +58,8 @@ runner writes the result Comforge reads. For Vitest use
 
 ## 2. Start the initiative with TDD
 
-If the repository configures `workflow.tddRecommendation`, ask for advice first (cli 0.21.0+,
-implemented, unreleased). It writes nothing, and the choice stays yours:
+If the repository configures `workflow.tddRecommendation`, ask for advice first (cli 0.21.0+).
+It writes nothing, and the choice stays yours:
 
 ```sh
 npx comforge tdd recommend ACME-7 --issue 42 --task-type bugfix \

@@ -7,7 +7,7 @@ A host program injects an embedder, so search fuses semantic and lexical ranking
 ![Hybrid retrieval through the SDK: terminal recording](../assets/demos/hybrid-sdk.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.20.0, `@comforge/mcp` 0.14.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.21.0, `@comforge/mcp` 0.15.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/12-knowledge-retrieval.md). Normalized: the temporary directory is shown as `~`,

@@ -1,6 +1,6 @@
 # Tool-call enforcement
 
-**Status:** Claude Code published in `@comforge/cli` 0.20.0 (`comforge agent install --hooks`,
+**Status:** Claude Code published in `@comforge/cli` 0.21.0 (`comforge agent install --hooks`,
 `comforge-hook`); Codex and OpenCode from cli 0.18.0 (`--client codex|opencode`).
 
 Instructions tell an agent to publish through Comforge. They do not stop the agent from typing
