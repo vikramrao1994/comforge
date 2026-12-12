@@ -127,7 +127,7 @@ Runner configuration files are always protected once RED is verified: `bunfig.to
 
 ### Choosing a mode: advisory recommendations
 
-(cli 0.21.0+, implemented, unreleased.) `comforge tdd recommend TICKET` suggests `off`,
+(cli 0.21.0+.) `comforge tdd recommend TICKET` suggests `off`,
 `observe` or `enforce` for one task. The rules are the repository's own, in the trusted
 `workflow.tddRecommendation` section, which is absent (disabled) by default. Comforge ships no
 built-in categories. The section is kept out of `workflow.tdd`, so it never changes a pinned
@@ -176,8 +176,8 @@ Not implemented, and each would need its own specification and authorization:
 
 The owner does these steps once, in this order. Each step changes nothing until the next one.
 
-1. **Upgrade.** Pin `@comforge/cli` 0.21.0, and `@comforge/mcp` 0.15.0 if agents use MCP, once
-   they are published. Earlier versions refuse the section below as an unknown key.
+1. **Upgrade.** Pin `@comforge/cli` 0.21.0, and `@comforge/mcp` 0.15.0 if agents use MCP (both
+   published). Earlier versions refuse the section below as an unknown key.
 2. **Activate on the trusted base.** Add `workflow.tddRecommendation` to `comforge.config.json`
    in a change of its own, reviewed and merged to the base branch by the owner. It is a trusted
    section: an initiative that changes it is refused at `publish`
@@ -384,8 +384,8 @@ Every case below is recorded; none is faked or silently skipped:
 - **A mistaken expectation:** while the cycle has no accepted evidence, `tdd reset --reason TEXT
   --expect TEST` (or `--allow-missing`, `--no-allow-missing`) reopens it with corrected
   expectations; the result and the new cycle record both values (cli 0.20.0+). A test title that
-  contains a comma is named with `--expect-test`, which never splits (cli 0.21.0+, implemented,
-  unreleased). A refused RED hints at this when the expectations are fragments of a title that ran.
+  contains a comma is named with `--expect-test`, which never splits (cli 0.21.0+). A refused
+  RED hints at this when the expectations are fragments of a title that ran.
 - **A cycle begun by mistake:** while it has no accepted evidence, `tdd reset --abandon --reason
   TEXT` closes it as `abandoned` without reopening it (cli 0.20.0+). It needs no authority and
   grants nothing: it verifies no criterion and covers no production change. Production written

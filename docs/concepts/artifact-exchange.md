@@ -7,7 +7,7 @@ request, a reviewer's annotated revision, a benchmark CSV, a PDF specification, 
 `comforge_artifact_content` and `comforge_artifacts_attach`) makes that exchange verifiable:
 every file gets a manifest, every read is checked against it, and nothing needs a hosted service.
 
-Status: published in `@comforge/artifacts` 0.2.1, `@comforge/cli` 0.20.0 and `@comforge/mcp` 0.14.0.
+Status: published in `@comforge/artifacts` 0.2.1, `@comforge/cli` 0.21.0 and `@comforge/mcp` 0.15.0.
 
 ```mermaid
 flowchart LR

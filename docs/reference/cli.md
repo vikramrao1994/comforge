@@ -1,6 +1,6 @@
 # CLI reference — `comforge`
 
-Status: published (`@comforge/cli` 0.20.0). The generated
+Status: published (`@comforge/cli` 0.21.0). The generated
 [command inventory](inventory/cli-commands.md) is the authoritative list of commands and of the
 flags the parser accepts; this page explains them. `comforge capabilities --json` prints the
 same at runtime, and `comforge <command> --help` prints one command's usage.
@@ -75,14 +75,14 @@ policy](../concepts/test-driven-development.md).
 | Command and flags | Does | Writes |
 |---|---|---|
 | `tdd status <ID>` | the policy, the cycles with their evidence, the current cycle and the next permitted action | nothing |
-| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--expect-test TEST]... [--allow-missing] [--accept-dirty --reason TEXT --grant FILE]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests as a comma-separated list, `--expect-test` (repeatable; cli 0.21.0+, implemented, unreleased) one full identity each, never split (an identity or a suffix; required in `enforce`; see [Test identities](#test-identities)); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as excused baseline, with an owner grant in `enforce` | state |
+| `tdd begin <ID> --criterion ID [--expect TEST[,TEST]] [--expect-test TEST]... [--allow-missing] [--accept-dirty --reason TEXT --grant FILE]` | opens a cycle in `test-authoring` with the production baseline. `--expect` names the tests as a comma-separated list, `--expect-test` (repeatable; cli 0.21.0+) one full identity each, never split (an identity or a suffix; required in `enforce`; see [Test identities](#test-identities)); `--allow-missing` accepts code that does not exist yet as RED; `--accept-dirty` records production changes no cycle covers as excused baseline, with an owner grant in `enforce` | state |
 | `tdd red <ID>` | RED: the selected tests executed and failed by assertion (or missing code), nothing skipped or unrelated, production unchanged since `begin`; freezes the protected files | state |
 | `tdd green <ID>` | GREEN: the same tests, and every earlier cycle's, pass; nothing fails, is skipped or fails to load; protected files unchanged | state |
 | `tdd refactor <ID> [--no-op]` | reruns GREEN, or records a no-op when nothing changed since GREEN; completes the cycle | state |
 | `tdd reset <ID> --reason TEXT [--grant FILE] [--expect TEST[,TEST]] [--expect-test TEST]... [--allow-missing\|--no-allow-missing]` | closes the open cycle as `reset` (evidence kept) and reopens the criterion with the same production baseline; a verified cycle needs an owner grant. For a cycle with no accepted evidence, `--expect`, `--expect-test` and `--allow-missing`/`--no-allow-missing` correct what the reopened cycle expects (omitted keeps the old value; `--expect ""` and `--no-allow-missing` are explicit changes; the result's `corrected` records both values). Correcting a verified cycle is refused (cli 0.20.0+) | state |
 | `tdd reset <ID> --abandon --reason TEXT` | (cli 0.20.0+) closes an open cycle that has no accepted evidence as `abandoned`, without reopening it and without authority: it verifies no criterion, covers no production change, keeps its history, the production baseline and every earlier cycle's protected tests; production changed during it stays uncovered (`obligations`). A cycle with accepted evidence is refused (use `reset` with a grant, or `exception`) | state |
 | `tdd exception <ID> --reason TEXT [--grant FILE]` | excuses the open cycle, or the initiative when none is open, recording the production files it excuses; needs an owner grant in `enforce` | state |
-| `tdd recommend <TICKET> [--issue N [--expect-digest HEX]] [--task-type TYPE] [--deterministic yes\|no\|unknown] [--meaningful-red yes\|no\|unknown] [--mixed-scope yes\|no\|unknown]` | (cli 0.21.0+, implemented, unreleased) advisory: which TDD mode suits the task, from the trusted `workflow.tddRecommendation` rules, the trusted policy and runner, an already started initiative's pinned mode, and the declared classification (untrusted; validated, never echoed as prose). `--issue` binds the advice to the verified published specification (`--expect-digest` refuses another digest). Output `comforge-tdd-recommendation/v1`: `recommendedMode`, `advisedMode`, `floor` (`mode`, `source`; reported even when disabled), `rule`, `reasons`, `rationale`, `missing`, `constraints`, `inputs` split into `declared` and `verified`, `authority: "advisory"`, `policyActivated: false` and `next`. Disabled (the default): `recommendedMode: null`. See [Recommendations](#recommendations) | nothing |
+| `tdd recommend <TICKET> [--issue N [--expect-digest HEX]] [--task-type TYPE] [--deterministic yes\|no\|unknown] [--meaningful-red yes\|no\|unknown] [--mixed-scope yes\|no\|unknown]` | (cli 0.21.0+) advisory: which TDD mode suits the task, from the trusted `workflow.tddRecommendation` rules, the trusted policy and runner, an already started initiative's pinned mode, and the declared classification (untrusted; validated, never echoed as prose). `--issue` binds the advice to the verified published specification (`--expect-digest` refuses another digest). Output `comforge-tdd-recommendation/v1`: `recommendedMode`, `advisedMode`, `floor` (`mode`, `source`; reported even when disabled), `rule`, `reasons`, `rationale`, `missing`, `constraints`, `inputs` split into `declared` and `verified`, `authority: "advisory"`, `policyActivated: false` and `next`. Disabled (the default): `recommendedMode: null`. See [Recommendations](#recommendations) | nothing |
 
 Each action refuses (`usage`, exit 2) an option it does not read, instead of ignoring it (next
 release): `--expect` on `red`, `--reason` on `begin` without `--accept-dirty`, `--grant` with
@@ -107,7 +107,7 @@ a protected file changed, production changed after the last cycle) makes it `FAI
 
 ### Test identities
 
-(cli 0.21.0+, implemented, unreleased.) `--expect A,B` is unchanged: a comma-separated list, empty
+(cli 0.21.0+.) `--expect A,B` is unchanged: a comma-separated list, empty
 items dropped, `--expect ""` an explicit empty list. A test title that contains a comma needs
 `--expect-test`: one full identity per flag, kept verbatim, repeatable. Both may be given; the
 comma list comes first, and a repeated identity is kept once. In the `--expect-test=VALUE` form
@@ -130,7 +130,7 @@ advice: it never changes what matches.
 
 ### Recommendations
 
-(cli 0.21.0+, implemented, unreleased.) `tdd recommend` reads the trusted base (as every policy read
+(cli 0.21.0+.) `tdd recommend` reads the trusted base (as every policy read
 does), local state and, with `--issue`, the published specification. It writes nothing, runs no
 test runner, makes no model call, and starts or pins nothing: the owner still chooses with
 `start --tdd`. Decision order:
@@ -246,7 +246,7 @@ and videos through the GitHub CLI, issue artifacts for Markdown and HTML), a dra
 any other file, each with a verified `comforge-artifact/v1` manifest in one idempotent comment.
 Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` in the trusted
 `security.capabilities` and operator-mode authorization; reads need only read access. See
-[artifact exchange](../concepts/artifact-exchange.md). Status: published in `@comforge/cli` 0.20.0 with `@comforge/artifacts` 0.2.1.
+[artifact exchange](../concepts/artifact-exchange.md). Status: published in `@comforge/cli` 0.21.0 with `@comforge/artifacts` 0.2.1.
 
 | Command and flags | Does | Writes |
 |---|---|---|
