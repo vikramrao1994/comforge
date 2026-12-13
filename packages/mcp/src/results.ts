@@ -65,6 +65,12 @@ export const MCP_CODES = {
   "index-busy": "another process is writing the knowledge index",
   "index-stale":
     "the knowledge index could not be brought up to date, and the host does not serve stale answers",
+  "task-limit": "too many tasks are working for this principal or this server",
+  "worker-lost": "the task's worker stopped renewing its claim before the task finished",
+  "task-timeout": "the task did not finish within its time limit",
+  "task-stopped": "the server stopped the task",
+  "worker-failed": "the task's worker failed",
+  "head-unknown": "the initiative checkout's head could not be read, so the task was not run",
 } as const;
 
 const HINTS: Record<string, string> = {
@@ -94,6 +100,11 @@ const HINTS: Record<string, string> = {
   "index-unavailable": "the host rebuilds or redeploys the index; no other repository's is used",
   "index-busy": "retry shortly",
   "index-stale": "the host repairs the checkout or rebuilds the index",
+  "task-limit": "poll or cancel a working task, or call without a task",
+  "worker-lost": "nothing was retried; call again if the work is still needed",
+  "task-timeout":
+    "a command already running ends at its own configured timeout; call again if needed",
+  "head-unknown": "comforge_context with the initiative shows the checkout's state",
 };
 
 /** Retrying the same call can help only for transient failures, never for a refusal. */
@@ -142,7 +153,7 @@ export function fromRefusal(r: ToolRefusal): McpError {
     message: r.message,
     exit: r.exit,
     // A server refusal is final, except a snapshot the host will refresh and a busy index.
-    retryable: r.code === "config-stale" || r.code === "index-busy",
+    retryable: r.code === "config-stale" || r.code === "index-busy" || r.code === "task-limit",
     ...((r.hint ?? HINTS[r.code]) ? { hint: r.hint ?? HINTS[r.code] } : {}),
     ...(Object.keys(r.detail).length > 0 ? { detail: r.detail } : {}),
   };

@@ -27,7 +27,15 @@ export interface AppsOptions {
   reviewDashboard?: boolean;
 }
 
-/** The Apps extension for one server: the View resource, advertised under the UI extension id. */
+/** No network: the View talks only to the host bridge. No extra sandbox permissions. */
+const VIEW_UI_META = { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: true };
+
+/**
+ * The Apps extension for one server: the View resource, advertised under the UI extension id.
+ * `createComforgeMcpServer` installs it; a host composing with
+ * `registerComforgeTools` and `apps.reviewDashboard` installs `appsExtension()` on its own server
+ * (`new McpServer(info, { extensions: [appsExtension()] })`), or the tool names a View it lacks.
+ */
 export function appsExtension(): ServerExtension {
   return {
     id: APPS_EXTENSION,
@@ -41,18 +49,20 @@ export function appsExtension(): ServerExtension {
           description:
             "Read-only view of one pull request: head, checks, advisory reviews, changed files and verified artifacts.",
           mimeType: APP_RESOURCE_MIME,
-          _meta: {
-            ui: {
-              // No network: the View talks only to the host bridge. No extra sandbox permissions.
-              csp: { connectDomains: [], resourceDomains: [] },
-              prefersBorder: true,
-            },
-          },
+          _meta: { ui: VIEW_UI_META },
         },
         async (uri) => {
           const { REVIEW_DASHBOARD_HTML } = await import("./apps/reviewDashboardView.ts");
           return {
-            contents: [{ uri: uri.href, mimeType: APP_RESOURCE_MIME, text: REVIEW_DASHBOARD_HTML }],
+            contents: [
+              {
+                uri: uri.href,
+                mimeType: APP_RESOURCE_MIME,
+                text: REVIEW_DASHBOARD_HTML,
+                // Hosts read the CSP from the content first, the listing second.
+                _meta: { ui: VIEW_UI_META },
+              },
+            ],
           };
         },
       );

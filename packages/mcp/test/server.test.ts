@@ -347,3 +347,16 @@ describe("issue listing (review M5)", () => {
     await s.close();
   });
 });
+
+test("serveStdio refuses an unknown legacy mode instead of serving 2025 clients", async () => {
+  world = createWorld();
+  const { serveStdio } = await import("../src/stdio.ts");
+  await expect(
+    serveStdio({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: principal(["read-only"]),
+      legacy: "stateless" as never,
+    }),
+  ).rejects.toThrow('legacy must be "serve" or "reject"');
+});

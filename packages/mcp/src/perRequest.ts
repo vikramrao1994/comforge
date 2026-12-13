@@ -30,7 +30,10 @@ import type { Principal } from "./contracts.ts";
 
 export interface PrincipalServingOptions {
   /** The server for one request's principal: `createComforgeMcpServer`, or your own server with `registerComforgeTools`. */
-  build(principal: Principal): McpServer | Promise<McpServer>;
+  build(
+    principal: Principal,
+    exchange: { onCall(settled: Promise<unknown>): void },
+  ): McpServer | Promise<McpServer>;
   /** 2025-era clients: served statelessly (default) or refused. */
   legacy?: "stateless" | "reject";
   /** Largest request body the SDK reads, in bytes. Default 1,000,000. */
@@ -50,11 +53,14 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
   if (options.legacy !== undefined && options.legacy !== "stateless" && options.legacy !== "reject")
     throw new Error('legacy must be "stateless" or "reject"');
   const principals = new WeakMap<AuthInfo, Principal>();
+  /** Each exchange's tool calls, so `serve` resolves only after their work has finished. */
+  const calls = new WeakMap<AuthInfo, Promise<unknown>[]>();
   const handler = createMcpHandler(
     ({ authInfo }) => {
       const principal = authInfo ? principals.get(authInfo) : undefined;
       if (!principal) throw new Error("comforge-mcp: a request reached the server unauthenticated");
-      return options.build(principal);
+      const pending = calls.get(authInfo as AuthInfo) as Promise<unknown>[];
+      return options.build(principal, { onCall: (settled) => pending.push(settled) });
     },
     {
       legacy: options.legacy ?? "stateless",
@@ -67,7 +73,7 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
 
   async function serve(request: Request, principal: Principal): Promise<Response> {
     // A body something already read (an authenticator, a body parser) cannot be served again.
-    if (request.bodyUsed)
+    if (request.bodyUsed || request.body?.locked)
       return new Response(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -90,10 +96,22 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
     try {
       const authInfo: AuthInfo = { token: "", clientId: principal.id, scopes: [] };
       principals.set(authInfo, principal);
-      const response = await handler.fetch(new Request(request, { signal: controller.signal }), {
-        authInfo,
-      });
-      const body = response.body ? await response.arrayBuffer() : null;
+      const pending: Promise<unknown>[] = [];
+      calls.set(authInfo, pending);
+      let response: Response;
+      try {
+        response = await handler.fetch(new Request(request, { signal: controller.signal }), {
+          authInfo,
+        });
+      } catch (error) {
+        if (closed)
+          return new Response(null, { status: 503, headers: { "cache-control": "no-store" } });
+        throw error;
+      }
+      const body = response.body ? await response.arrayBuffer().catch(() => null) : null;
+      // A client that went away gets its answer early (2026-07-28: closing the stream); the
+      // call's work may still run. The exchange ends, and its slot is freed, when that work has.
+      await Promise.allSettled(pending);
       const headers = new Headers(response.headers);
       headers.set("cache-control", "private, no-store");
       headers.append("vary", "authorization");
@@ -109,5 +127,12 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
     }
   }
 
-  return { serve, close: () => handler.close() };
+  let closed = false;
+  return {
+    serve,
+    close: () => {
+      closed = true;
+      return handler.close();
+    },
+  };
 }

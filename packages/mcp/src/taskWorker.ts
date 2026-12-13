@@ -17,9 +17,27 @@ import { type RepositoryBinding, repositoryOf } from "./host.ts";
 import { registerComforgeTools } from "./server.ts";
 import type { TaskJob, TaskOutcome } from "./tasks.ts";
 
-const { job, env } = workerData as { job: TaskJob; env?: Record<string, string> };
+const { job, env, cancelFlag } = workerData as {
+  job: TaskJob;
+  env?: Record<string, string>;
+  cancelFlag?: SharedArrayBuffer;
+};
 const port = parentPort;
 const controller = new AbortController();
+const flag = cancelFlag ? new Int32Array(cancelFlag) : null;
+/**
+ * The call's signal. `aborted` also reads the shared flag, because this thread is usually blocked
+ * in a command when the cancel arrives and cannot run the message handler; the CLI reads
+ * `aborted` at its next checkpoint.
+ */
+const signal = new Proxy(controller.signal, {
+  get(target, key) {
+    if (key === "aborted") return target.aborted || (flag !== null && Atomics.load(flag, 0) === 1);
+    if (key === "reason") return target.reason ?? "cancelled by the client";
+    const value = Reflect.get(target, key, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  },
+});
 port?.on("message", (m: { type?: string }) => {
   if (m?.type === "cancel") controller.abort("cancelled by the client");
 });
@@ -45,6 +63,13 @@ async function main(): Promise<TaskOutcome> {
       ? ((brief.value as { checkout: { head: string } }).checkout.head as string)
       : null;
   port?.postMessage({ type: "started", head });
+  // Unbound work is not run: the task names the head it ran at, or it does not run.
+  if (!head)
+    return {
+      kind: "failed",
+      message: "the initiative checkout's head could not be read",
+      code: "head-unknown",
+    };
 
   const callbacks = new Map<string, (input: unknown, extra: unknown) => Promise<unknown>>();
   registerComforgeTools(
@@ -66,18 +91,16 @@ async function main(): Promise<TaskOutcome> {
   const parsed = INPUTS[job.tool].safeParse(args);
   if (!parsed.success)
     return { kind: "failed", message: "the task's input no longer parses", code: "usage" };
-  const result = (await call(parsed.data, { signal: controller.signal })) as Record<
-    string,
-    unknown
-  >;
+  const result = (await call(parsed.data, { signal })) as Record<string, unknown>;
   // A call the CLI stopped at a checkpoint because of the cancel is cancelled; one that finished
   // is a result, whatever was requested meanwhile.
   const text = (result.content as { type: string; text?: string }[] | undefined)?.[0]?.text ?? "";
-  if (result.isError && controller.signal.aborted && /"code":"cancelled"/.test(text))
+  if (result.isError && signal.aborted && /"code":"cancelled"/.test(text))
     return { kind: "cancelled" };
   return { kind: "result", result };
 }
 
-main().then(report, (error: unknown) =>
-  report({ kind: "failed", message: error instanceof Error ? error.message : String(error) }),
+// A thrown error's text can name host paths: the task records a fixed message.
+main().then(report, () =>
+  report({ kind: "failed", message: "the task's call failed", code: "worker-failed" }),
 );

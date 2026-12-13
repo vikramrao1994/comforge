@@ -418,3 +418,100 @@ describe("tasks over Streamable HTTP", () => {
     await c.close();
   }, 60_000);
 });
+
+describe("tasks under concurrency, limits and failure", () => {
+  const args = { repository: "widgets", initiative: TICKET };
+  const call = (s: Awaited<ReturnType<typeof serve>>, extra: Record<string, unknown> = {}) =>
+    s.request("tools/call", { name: "comforge_verify", arguments: { ...args, ...extra } });
+
+  test("concurrent identical calls create one task; concurrent distinct calls respect the limit", async () => {
+    world = createWorld();
+    const host = taskHost({ maxWorkingPerPrincipal: 1 });
+    const s = await serve(options(host), taskClient());
+    await initiative(s, 2);
+    const same = await Promise.all([call(s), call(s), call(s)]);
+    expect(new Set(same.map((r) => r.taskId)).size).toBe(1);
+    const distinct = await Promise.all([
+      call(s, { with: ["check"] }),
+      call(s, { with: ["check"] }),
+    ]);
+    // The one working task holds the principal's only slot: both are refused, none started.
+    for (const r of distinct) expect(JSON.parse(r.content[0].text).code).toBe("task-limit");
+    expect(await host.store.list()).toHaveLength(1);
+    await settle(s, same[0].taskId);
+    await s.close();
+  }, 60_000);
+
+  test("a timeout and a shutdown fail the task with their own codes; no task is left working", async () => {
+    world = createWorld();
+    const host = taskHost({ timeoutMs: 300 });
+    const s = await serve(options(host), taskClient());
+    await initiative(s, 2);
+    const timed = await settle(s, (await call(s)).taskId);
+    expect(timed).toMatchObject({ status: "failed", error: { data: { code: "task-timeout" } } });
+    const host2 = taskHost();
+    const s2 = await serve(options(host2), taskClient());
+    const t = await call(s2, { with: ["check"] });
+    const { stopTasks } = await import("../src/tasks.ts");
+    stopTasks(host2);
+    const stopped = await settle(s2, t.taskId);
+    expect(stopped).toMatchObject({ status: "failed", error: { data: { code: "task-stopped" } } });
+    await s.close();
+    await s2.close();
+  }, 60_000);
+
+  test("an initiative whose checkout head cannot be read is not run", async () => {
+    world = createWorld();
+    const s = await serve(options(taskHost()), taskClient());
+    const t = await s.request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: "DEMO-999" },
+    });
+    const done = await settle(s, t.taskId);
+    expect(done).toMatchObject({ status: "failed", error: { data: { code: "head-unknown" } } });
+    await s.close();
+  }, 60_000);
+
+  test("a submission sweeps lost tasks of any principal and removes expired ones", async () => {
+    world = createWorld();
+    // The seeded finished task carries its own 1 ms lifetime; new tasks keep the default.
+    const host = taskHost();
+    const at = new Date(Date.now() - 120_000).toISOString();
+    const base = {
+      schema: "comforge-mcp-task/v1" as const,
+      createdAt: at,
+      lastUpdatedAt: at,
+      ttlMs: 1,
+      repository: "widgets",
+      tool: "comforge_verify" as const,
+      action: null,
+      initiative: TICKET,
+      inputDigest: "0".repeat(64),
+      head: null,
+      attempt: 1 as const,
+      owner: "gone",
+      cancelRequested: false,
+    };
+    await host.store.create({
+      ...base,
+      taskId: `task_${"b".repeat(32)}`,
+      status: "working",
+      principal: "someone-else",
+      leaseUntil: Date.now() - 60_000,
+    });
+    await host.store.create({
+      ...base,
+      taskId: `task_${"c".repeat(32)}`,
+      status: "completed",
+      principal: executor.id,
+      leaseUntil: 0,
+      result: { content: [] },
+    });
+    const s = await serve(options(host), taskClient());
+    await initiative(s, 0);
+    await settle(s, (await call(s)).taskId);
+    expect(await host.store.get(`task_${"c".repeat(32)}`)).toBeNull();
+    expect((await host.store.get(`task_${"b".repeat(32)}`))?.error?.data?.code).toBe("worker-lost");
+    await s.close();
+  }, 60_000);
+});

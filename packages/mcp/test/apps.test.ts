@@ -211,3 +211,27 @@ describe("the View through the official AppBridge host", () => {
     await h.s.close();
   });
 });
+
+describe("the View can call reads only", () => {
+  test("write and executing tools are model-only; the read content carries the CSP", async () => {
+    seeded();
+    const s = await connect(
+      options(true, principal(["read-only", "publisher", "reviewer"])),
+      "modern",
+    );
+    const tools = (await s.client.listTools()).tools;
+    const writes = tools.filter((t) =>
+      ["comforge_publish_review", "comforge_publish_specification", "comforge_deliver"].includes(
+        t.name,
+      ),
+    );
+    expect(writes.length).toBeGreaterThan(0);
+    for (const t of writes) expect(t._meta).toEqual({ ui: { visibility: ["model"] } });
+    expect(tools.find((t) => t.name === "comforge_reviews")?._meta).toBeUndefined();
+    const read = await s.client.readResource({ uri: REVIEW_DASHBOARD_URI });
+    expect(read.contents[0]?._meta).toMatchObject({
+      ui: { csp: { connectDomains: [], resourceDomains: [] } },
+    });
+    await s.close();
+  });
+});

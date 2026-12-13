@@ -129,8 +129,9 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
   const serving = createPrincipalServing({
     legacy: options.legacy ?? "stateless",
     maxBodyBytes: limits.maxBodyBytes,
-    build: (principal) =>
+    build: (principal, exchange) =>
       createComforgeMcpServer({
+        onCall: exchange.onCall,
         repositories: options.repositories,
         host: options.host,
         principal,

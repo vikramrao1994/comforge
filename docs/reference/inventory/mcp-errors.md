@@ -26,3 +26,9 @@ MCP results also carry every CLI error code (see [cli-errors.md](cli-errors.md))
 | `index-unavailable` | the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable |
 | `index-busy` | another process is writing the knowledge index |
 | `index-stale` | the knowledge index could not be brought up to date, and the host does not serve stale answers |
+| `task-limit` | too many tasks are working for this principal or this server |
+| `worker-lost` | the task's worker stopped renewing its claim before the task finished |
+| `task-timeout` | the task did not finish within its time limit |
+| `task-stopped` | the server stopped the task |
+| `worker-failed` | the task's worker failed |
+| `head-unknown` | the initiative checkout's head could not be read, so the task was not run |

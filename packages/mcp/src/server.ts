@@ -118,6 +118,12 @@ export interface ComforgeMcpOptions {
    * `comforge_pr` for clients that render Apps; others see the same tool and results.
    */
   apps?: AppsOptions;
+  /**
+   * 0.16.0: called with each tool call's completion, which settles when the call's work has
+   * finished, whatever the transport answered meanwhile. `createPrincipalServing` uses it to hold
+   * a concurrency slot until the work is done.
+   */
+  onCall?(settled: Promise<unknown>): void;
 }
 
 /**
@@ -515,8 +521,13 @@ export function registerComforgeTools(
         description: contract.description,
         inputSchema: INPUTS[name],
         ...(options.compactDiscovery ? {} : { outputSchema: output(name) }),
-        ...(name === "comforge_pr" && options.apps?.reviewDashboard === true
-          ? { _meta: REVIEW_DASHBOARD_TOOL_META }
+        ...(options.apps?.reviewDashboard === true
+          ? name === "comforge_pr"
+            ? { _meta: REVIEW_DASHBOARD_TOOL_META }
+            : contract.writes || contract.executes
+              ? // An App may call only reads: a compliant host keeps writes from the View.
+                { _meta: { ui: { visibility: ["model"] } } }
+              : {}
           : {}),
         annotations: {
           readOnlyHint: !contract.executes && !contract.writes,
@@ -526,152 +537,166 @@ export function registerComforgeTools(
         },
       },
       // biome-ignore lint/suspicious/noExplicitAny: the SDK types the callback per schema
-      (async (input: any, extra: CallbackContext) => {
-        const started = Date.now();
-        const secrets: string[] = [];
-        let binding: RepositoryBinding | null = null;
-        let remote: RemoteRepositoryBinding | null = null;
-        let knowledge: KnowledgeSource | null = null;
-        const forKnowledge = KNOWLEDGE_TOOLS.includes(name);
-        let outcome: ToolSuccess | McpError;
-        try {
-          if (!permitted(principal, name))
-            throw new ToolRefusal("profile-denied", `${name} is not permitted for this principal`);
-          if (contract.executes && !executionAvailable)
-            throw new ToolRefusal(
-              "execution-unavailable",
-              `${name} runs repository commands; this transport has no isolation`,
-            );
-          if (forKnowledge) {
-            // One refusal for an unknown id, another principal's repository, a repository
-            // without a source and a source the host failed to provide: nothing to probe.
-            const id = String(input.repository);
-            const notServed = () =>
-              new ToolRefusal(
-                "repository-not-served",
-                "no knowledge is served for this repository id",
-                1,
-                { repository: id },
+      ((input: any, extra: CallbackContext) => {
+        const call = (async () => {
+          const started = Date.now();
+          const secrets: string[] = [];
+          let binding: RepositoryBinding | null = null;
+          let remote: RemoteRepositoryBinding | null = null;
+          let knowledge: KnowledgeSource | null = null;
+          const forKnowledge = KNOWLEDGE_TOOLS.includes(name);
+          let outcome: ToolSuccess | McpError;
+          try {
+            if (!permitted(principal, name))
+              throw new ToolRefusal(
+                "profile-denied",
+                `${name} is not permitted for this principal`,
               );
-            remote = resolveRemoteBinding(remoteBindings, principal, id);
-            try {
-              binding = remote ? null : resolveBinding(options.repositories, principal, id);
-            } catch {
-              throw notServed();
+            if (contract.executes && !executionAvailable)
+              throw new ToolRefusal(
+                "execution-unavailable",
+                `${name} runs repository commands; this transport has no isolation`,
+              );
+            if (forKnowledge) {
+              // One refusal for an unknown id, another principal's repository, a repository
+              // without a source and a source the host failed to provide: nothing to probe.
+              const id = String(input.repository);
+              const notServed = () =>
+                new ToolRefusal(
+                  "repository-not-served",
+                  "no knowledge is served for this repository id",
+                  1,
+                  { repository: id },
+                );
+              remote = resolveRemoteBinding(remoteBindings, principal, id);
+              try {
+                binding = remote ? null : resolveBinding(options.repositories, principal, id);
+              } catch {
+                throw notServed();
+              }
+              knowledge = knowledgeSource(
+                options.knowledge,
+                (remote ?? binding) as RepositoryBinding,
+                principal,
+              );
+              if (!knowledge) throw notServed();
+            } else if (typeof input.repository === "string") {
+              remote = resolveRemoteBinding(remoteBindings, principal, input.repository);
+              binding = remote
+                ? null
+                : resolveBinding(options.repositories, principal, input.repository);
             }
-            knowledge = knowledgeSource(
-              options.knowledge,
-              (remote ?? binding) as RepositoryBinding,
-              principal,
-            );
-            if (!knowledge) throw notServed();
-          } else if (typeof input.repository === "string") {
-            remote = resolveRemoteBinding(remoteBindings, principal, input.repository);
-            binding = remote
-              ? null
-              : resolveBinding(options.repositories, principal, input.repository);
-          }
-          if (
-            remote &&
-            !forKnowledge &&
-            !REMOTE_READ_TOOLS.includes(name) &&
-            !(
-              REMOTE_GOVERNANCE_TOOLS.includes(name) &&
-              governanceAvailable(options.remote, remote, principal)
+            if (
+              remote &&
+              !forKnowledge &&
+              !REMOTE_READ_TOOLS.includes(name) &&
+              !(
+                REMOTE_GOVERNANCE_TOOLS.includes(name) &&
+                governanceAvailable(options.remote, remote, principal)
+              )
             )
-          )
-            throw new ToolRefusal(
-              "checkout-required",
-              `${name} needs a repository checkout; ${remote.id} is served without one`,
-              1,
-              { repository: remote.id },
-            );
-          const rt = forKnowledge
-            ? null
-            : binding
-              ? contract.executes && isolation
-                ? isolatedRuntime(isolation, binding, principal)
-                : options.host.runtime(binding)
-              : null;
-          const ctx: CallContext = {
-            principal,
-            binding,
-            remote,
-            remoteHost: options.remote ?? null,
-            rt,
-            knowledge,
-            host: options.host,
-            signal: signalOf(extra),
+              throw new ToolRefusal(
+                "checkout-required",
+                `${name} needs a repository checkout; ${remote.id} is served without one`,
+                1,
+                { repository: remote.id },
+              );
+            const rt = forKnowledge
+              ? null
+              : binding
+                ? contract.executes && isolation
+                  ? isolatedRuntime(isolation, binding, principal)
+                  : options.host.runtime(binding)
+                : null;
+            const ctx: CallContext = {
+              principal,
+              binding,
+              remote,
+              remoteHost: options.remote ?? null,
+              rt,
+              knowledge,
+              host: options.host,
+              signal: signalOf(extra),
+              transport: options.transport,
+              secrets,
+              server: {
+                bindings: options.repositories,
+                remoteBindings,
+                executionAvailable,
+                isolation: isolation?.id ?? null,
+                tools,
+                knowledgeRepositories,
+                ...(options.toolset
+                  ? {
+                      toolset: {
+                        name: options.toolset,
+                        omitted: permittedTools.filter(
+                          (n) => !tools.includes(n) && !omittedTracker.includes(n),
+                        ),
+                      },
+                    }
+                  : {}),
+                ...(omittedTracker.length > 0 && options.trackerReads?.available === false
+                  ? {
+                      trackerReads: {
+                        omitted: omittedTracker,
+                        reason: options.trackerReads.reason,
+                      },
+                    }
+                  : {}),
+              },
+            };
+            // Handler input is the schema-parsed tool input.
+            const handler = HANDLERS[name] as unknown as (
+              c: CallContext,
+              i: unknown,
+            ) => Promise<ToolSuccess | McpError>;
+            outcome = await handler(ctx, input);
+          } catch (error) {
+            outcome =
+              error instanceof ToolRefusal
+                ? fromRefusal(error)
+                : error instanceof CliError
+                  ? fromServiceError(toServiceError(error))
+                  : internalError();
+          }
+          // Media blocks bypass redaction and the result bound: they are bytes, not text.
+          const media = "ok" in outcome && outcome.ok === true ? outcome.media : undefined;
+          if (media) delete (outcome as ToolSuccess).media;
+          let shaped = redact(outcome, secrets) as ToolSuccess | McpError;
+          if (options.transport === "http" && binding) shaped = hideHostPaths(shaped, binding);
+          const ok = "ok" in shaped && shaped.ok === true;
+          options.host.audit?.({
+            tool: name,
+            principal: principal.id,
+            repository: binding?.id ?? remote?.id ?? null,
+            outcome: ok ? "ok" : (shaped as McpError).code === "internal" ? "error" : "refused",
+            code: ok ? null : (shaped as McpError).code,
+            durationMs: Date.now() - started,
             transport: options.transport,
-            secrets,
-            server: {
-              bindings: options.repositories,
-              remoteBindings,
-              executionAvailable,
-              isolation: isolation?.id ?? null,
-              tools,
-              knowledgeRepositories,
-              ...(options.toolset
-                ? {
-                    toolset: {
-                      name: options.toolset,
-                      omitted: permittedTools.filter(
-                        (n) => !tools.includes(n) && !omittedTracker.includes(n),
-                      ),
-                    },
-                  }
-                : {}),
-              ...(omittedTracker.length > 0 && options.trackerReads?.available === false
-                ? { trackerReads: { omitted: omittedTracker, reason: options.trackerReads.reason } }
-                : {}),
-            },
+            toolset: options.toolset ?? null,
+            route: routeOf(name, shaped),
+          });
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text:
+                  ok && options.textContent === "summary"
+                    ? `${(shaped as ToolSuccess).summary} (result in structuredContent, ${RESULT_SCHEMA})`
+                    : JSON.stringify(shaped),
+              },
+              ...(ok && media ? media : []),
+            ],
+            ...(ok
+              ? { structuredContent: shaped as unknown as Record<string, unknown> }
+              : { isError: true }),
           };
-          // Handler input is the schema-parsed tool input.
-          const handler = HANDLERS[name] as unknown as (
-            c: CallContext,
-            i: unknown,
-          ) => Promise<ToolSuccess | McpError>;
-          outcome = await handler(ctx, input);
-        } catch (error) {
-          outcome =
-            error instanceof ToolRefusal
-              ? fromRefusal(error)
-              : error instanceof CliError
-                ? fromServiceError(toServiceError(error))
-                : internalError();
-        }
-        // Media blocks bypass redaction and the result bound: they are bytes, not text.
-        const media = "ok" in outcome && outcome.ok === true ? outcome.media : undefined;
-        if (media) delete (outcome as ToolSuccess).media;
-        let shaped = redact(outcome, secrets) as ToolSuccess | McpError;
-        if (options.transport === "http" && binding) shaped = hideHostPaths(shaped, binding);
-        const ok = "ok" in shaped && shaped.ok === true;
-        options.host.audit?.({
-          tool: name,
-          principal: principal.id,
-          repository: binding?.id ?? remote?.id ?? null,
-          outcome: ok ? "ok" : (shaped as McpError).code === "internal" ? "error" : "refused",
-          code: ok ? null : (shaped as McpError).code,
-          durationMs: Date.now() - started,
-          transport: options.transport,
-          toolset: options.toolset ?? null,
-          route: routeOf(name, shaped),
-        });
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text:
-                ok && options.textContent === "summary"
-                  ? `${(shaped as ToolSuccess).summary} (result in structuredContent, ${RESULT_SCHEMA})`
-                  : JSON.stringify(shaped),
-            },
-            ...(ok && media ? media : []),
-          ],
-          ...(ok
-            ? { structuredContent: shaped as unknown as Record<string, unknown> }
-            : { isError: true }),
-        };
+        })();
+        // The host learns when the call has settled (a transport may answer earlier, e.g. on a
+        // client disconnect), so a concurrency bound can hold for the work, not the response.
+        options.onCall?.(call);
+        return call;
       }) as never,
     );
   }

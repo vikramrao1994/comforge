@@ -271,3 +271,57 @@ describe("no per-request retention (SDK 2.5.0 legacy leg)", () => {
       expect(grownBytes).toBeLessThan(25 * 1024 * 1024);
     }, 130_000);
 });
+
+describe("a concurrency slot is held until the call's work is done", () => {
+  test("a 2026-07-28 client that disconnects does not free its slot while the tool still runs", async () => {
+    world = createWorld();
+    const { HANDLERS } = await import("../src/tools.ts");
+    const { Client, StreamableHTTPClientTransport } = await import("@modelcontextprotocol/client");
+    const original = HANDLERS.comforge_capabilities;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let started: () => void = () => {};
+    const running = new Promise<void>((r) => {
+      started = r;
+    });
+    // A handler that ignores cancellation, as most reads do.
+    (HANDLERS as Record<string, unknown>).comforge_capabilities = async (...a: unknown[]) => {
+      started();
+      await gate;
+      return (original as (...x: unknown[]) => unknown)(...a);
+    };
+    try {
+      const h = handler({ limits: { maxConcurrentPerPrincipal: 1 } });
+      const fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+        const r = new Request(input, init);
+        r.headers.set("host", HOST);
+        r.headers.set("authorization", "Bearer token-reader");
+        return h.handle(r);
+      };
+      const c = new Client(
+        { name: "t", version: "0" },
+        { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+      );
+      await c.connect(new StreamableHTTPClientTransport(new URL(`https://${HOST}/mcp`), { fetch }));
+      const abort = new AbortController();
+      const pending = c.callTool(
+        { name: "comforge_capabilities", arguments: {} },
+        { signal: abort.signal },
+      );
+      await running;
+      abort.abort();
+      await expect(pending).rejects.toThrow();
+      // The work is still running: the principal's only slot is still taken.
+      expect((await h.handle(request(rpc("tools/list", {}, 9)))).status).toBe(429);
+      release();
+      await new Promise((r) => setTimeout(r, 50));
+      expect((await h.handle(request(INIT))).status).toBe(200);
+      await c.close();
+    } finally {
+      (HANDLERS as Record<string, unknown>).comforge_capabilities = original;
+      release();
+    }
+  });
+});

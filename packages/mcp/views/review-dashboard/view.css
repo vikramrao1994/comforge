@@ -89,8 +89,7 @@ code {
   font-family: var(--font-mono);
   font-size: 0.8rem;
 }
-.untrusted::before {
-  content: "untrusted: ";
+.label {
   color: var(--ui-text-muted);
   font-size: 0.75rem;
 }
@@ -162,7 +161,7 @@ button:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
-button[aria-pressed="true"] {
+button[aria-current="true"] {
   border-color: var(--ui-focus);
 }
 .preview {

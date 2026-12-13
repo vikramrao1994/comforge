@@ -8,8 +8,8 @@
  * @comforge/artifacts' fake (one routing fetch in front of both). Advisory reviews are configured
  * but none is published: the two fakes keep separate comment threads. The pull request title and an artifact carry hostile content.
  * The browser page (hostPage.ts, the official AppBridge) reads the View from the server's
- * `ui://` resource, renders it sandboxed, and its tool calls come back to `/call`, which calls the
- * comforge server through an MCP client: the View can reach nothing else.
+ * `ui://` resource, renders it sandboxed, and its tool calls come back to `/call` (same origin, the
+ * View's four reads only), which calls the comforge server through an MCP client.
  *
  * Used for the View's screenshots and accessibility checks (docs/reports/mcp-modernization-001.md);
  * open the URL yourself to look at it.
@@ -243,9 +243,27 @@ createServer(async (req, res) => {
     return;
   }
   if (req.url === "/call" && req.method === "POST") {
+    // Same origin only, and only the reads the View makes: a page elsewhere cannot drive this.
+    const origin = req.headers.origin;
+    if (origin && origin !== `http://127.0.0.1:${port}`) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
     let body = "";
     for await (const chunk of req) body += chunk;
     const { name, arguments: args } = JSON.parse(body) as { name: string; arguments: unknown };
+    const reads = [
+      "comforge_pr",
+      "comforge_reviews",
+      "comforge_artifacts",
+      "comforge_artifact_content",
+    ];
+    if (!reads.includes(name)) {
+      res.writeHead(403, { "content-type": "application/json" });
+      res.end(JSON.stringify({ isError: true, content: [{ type: "text", text: "{}" }] }));
+      return;
+    }
     try {
       const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
       res.writeHead(200, { "content-type": "application/json" });

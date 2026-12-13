@@ -62,7 +62,7 @@ export async function buildReviewDashboard(): Promise<string> {
     `<style>${css}</style>`,
     "</head>",
     "<body>",
-    '<main id="app" aria-live="polite"></main>',
+    '<main id="app"></main>',
     `<script type="module">${js}</script>`,
     "</body>",
     "</html>",

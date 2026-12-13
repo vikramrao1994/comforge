@@ -58,6 +58,8 @@ export interface StdioServing {
  */
 export async function serveStdio(options: StdioOptions): Promise<StdioServing> {
   const { legacy, transport, ...serverOptions } = options;
+  if (legacy !== undefined && legacy !== "serve" && legacy !== "reject")
+    throw new Error('legacy must be "serve" or "reject"');
   const build = () => createComforgeMcpServer({ ...serverOptions, transport: "stdio" });
   // A misconfiguration fails the launch, not the client's first request.
   await build().close();

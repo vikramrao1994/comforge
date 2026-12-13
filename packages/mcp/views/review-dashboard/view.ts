@@ -34,8 +34,12 @@ const badge = (label: string, state: string) =>
   el("span", { class: `badge s-${state.replace(/[^a-z-]/g, "")}` }, label);
 const untrustedText = (v: unknown) => {
   const value = v && typeof v === "object" ? (v as Json).text : v;
-  return el("span", { class: "untrusted" }, text(value));
+  // The label is text, not CSS generated content, so assistive technology reads it too.
+  return el("span", {}, el("span", { class: "label" }, "Untrusted: "), text(value));
 };
+const capped = (names: string[]) =>
+  names.slice(0, MAX_LIST).join(", ") +
+  (names.length > MAX_LIST ? ` and ${names.length - MAX_LIST} more` : "");
 const short = (sha: unknown) => el("code", { title: text(sha) }, text(sha).slice(0, 12));
 
 /** The structured result of a tool call, or the refusal it carried. */
@@ -76,7 +80,7 @@ function renderPullRequest(data: Json, fetchedAt: string) {
       { class: "meta row" },
       badge(pr.merged ? "merged" : pr.draft ? "draft" : text(pr.state), "neutral"),
       el("span", {}, "head ", short(head.sha)),
-      el("span", {}, `base ${text(base.ref ?? base)}`),
+      el("span", {}, `base ${typeof base.ref === "string" ? base.ref : "unknown"}`),
     ),
     el("p", { class: "note" }, `Live from comforge_pr, read ${fetchedAt}.`),
   );
@@ -100,8 +104,8 @@ function renderChecks(checks: Json | undefined) {
         `${text(checks.total)} runs: ${text(counts.passed)} passed, ${text(counts.skipped)} skipped, ${text(counts.neutral)} neutral, ${failing.length} failing, ${pending.length} pending`,
       ),
     ),
-    failing.length > 0 ? el("p", { class: "meta" }, `Failing: ${failing.join(", ")}`) : null,
-    pending.length > 0 ? el("p", { class: "meta" }, `Pending: ${pending.join(", ")}`) : null,
+    failing.length > 0 ? el("p", { class: "meta" }, `Failing: ${capped(failing)}`) : null,
+    pending.length > 0 ? el("p", { class: "meta" }, `Pending: ${capped(pending)}`) : null,
     el(
       "p",
       { class: "note" },
@@ -110,7 +114,7 @@ function renderChecks(checks: Json | undefined) {
   );
 }
 
-function renderReviews(data: Json | Error) {
+function renderReviews(data: Json | Error, shownHead: string) {
   if (data instanceof Error)
     return section("Advisory reviews", el("p", { class: "error" }, data.message));
   const reviews = ((data.reviews as Json[] | undefined) ?? []).slice(0, MAX_LIST);
@@ -126,7 +130,11 @@ function renderReviews(data: Json | Error) {
           integrity === "verified" ? "integrity verified" : `integrity ${integrity}`,
           integrity,
         ),
-        badge(r.stale ? "stale head" : "current head", r.stale ? "stale" : "current"),
+        // Current means: bound to the head this dashboard shows, not only to GitHub's head now.
+        ...(() => {
+          const current = !r.stale && text(r.reviewedHeadSha) === shownHead;
+          return [badge(current ? "current head" : "other head", current ? "current" : "stale")];
+        })(),
         el("span", { class: "meta" }, "reviewed ", short(r.reviewedHeadSha)),
         el("span", { class: "meta" }, text(r.provenance)),
       ),
@@ -164,7 +172,11 @@ function renderFiles(files: Json[] | undefined, page: Json | undefined) {
   );
 }
 
+let previewRequest = 0;
 async function preview(target: HTMLElement, artifact: Json) {
+  // Only the latest selection may render: a slower earlier reply is dropped.
+  const mine = ++previewRequest;
+  const current = () => mine === previewRequest;
   target.replaceChildren(el("p", { class: "note" }, "Reading…"));
   try {
     const r = await call("comforge_artifact_content", {
@@ -172,6 +184,7 @@ async function preview(target: HTMLElement, artifact: Json) {
       pr: input.number,
       id: artifact.id,
     });
+    if (!current()) return;
     const data = (structured(r).data ?? {}) as Json;
     const manifest = (data.manifest ?? {}) as Json;
     if (manifest.verified !== true || text(manifest.sha256) !== text(artifact.sha256)) {
@@ -216,7 +229,7 @@ async function preview(target: HTMLElement, artifact: Json) {
       ),
     );
   } catch (error) {
-    target.replaceChildren(el("p", { class: "error" }, (error as Error).message));
+    if (current()) target.replaceChildren(el("p", { class: "error" }, (error as Error).message));
   }
 }
 
@@ -229,11 +242,13 @@ function renderArtifacts(data: Json | Error) {
   for (const a of artifacts) {
     const button = el(
       "button",
-      { type: "button", "aria-pressed": "false" },
+      { type: "button", "aria-label": `Preview ${text(a.filename)}` },
       "Preview",
     ) as HTMLButtonElement;
     button.addEventListener("click", () => {
-      for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+      for (const b of buttons)
+        if (b === button) b.setAttribute("aria-current", "true");
+        else b.removeAttribute("aria-current");
       void preview(target, a);
     });
     buttons.push(button);
@@ -309,7 +324,7 @@ async function show(prResult: Json) {
     detail instanceof Error
       ? section("Pull request", el("p", { class: "error" }, detail.message))
       : renderChecks(d?.checks as Json | undefined),
-    renderReviews(dataOf(reviews)),
+    renderReviews(dataOf(reviews), head),
     renderFiles(
       d?.files as Json[] | undefined,
       detail instanceof Error ? undefined : (detail.page as Json),

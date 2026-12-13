@@ -24,8 +24,9 @@ const knowledge: KnowledgeHost = {
 
 const serving = createPrincipalServing({
   maxBodyBytes: 64 * 1024,
-  build: (principal) =>
+  build: (principal, exchange) =>
     createComforgeMcpServer({
+      onCall: exchange.onCall,
       repositories: [],
       remoteRepositories: [{ id: "comforge", owner: "acme", name: "comforge" }],
       remote: {
