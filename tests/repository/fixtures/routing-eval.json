@@ -220,6 +220,30 @@
     {
       "task": "hygiene reports a harness pin drift in the reuse map",
       "expect": "validation"
+    },
+    {
+      "task": "rewrite the codex integration how-to for clarity",
+      "expect": "docs-and-skills"
+    },
+    {
+      "task": "editorial audit of the getting started pages",
+      "expect": "docs-and-skills"
+    },
+    {
+      "task": "tighten the prose in the package readme",
+      "expect": "docs-and-skills"
+    },
+    {
+      "task": "improve the api reference introduction",
+      "expect": "docs-and-skills"
+    },
+    {
+      "task": "rewrite the benchmark summary copy",
+      "expect": "docs-and-skills"
+    },
+    {
+      "task": "ledger reconciliation retries an indeterminate write twice",
+      "expect": "consumer-recovery"
     }
   ]
 }

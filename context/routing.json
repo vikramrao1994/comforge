@@ -473,7 +473,14 @@
         "guide",
         "how-to",
         "page manifest",
-        "diataxis"
+        "diataxis",
+        "technical writing",
+        "editorial",
+        "copy edit",
+        "prose",
+        "writing style",
+        "tutorial",
+        "api reference"
       ],
       "files": [
         "docs",
@@ -488,7 +495,7 @@
         "evidence"
       ],
       "skills": [
-        "contributor-documentation"
+        "contributor-technical-writing"
       ],
       "docs": [
         "docs/README.md",

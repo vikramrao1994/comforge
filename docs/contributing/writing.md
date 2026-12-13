@@ -20,6 +20,11 @@ and the generated reference follow their own rules: precise, complete, and check
   one short sentence where it changes what the reader does.
 - **No filler.** No "seamless", "powerful", "robust", no closing summaries that repeat the page,
   no emoji headings, no lists of three for rhythm. Bold only the words a scanning reader needs.
+- **Keep the strength of every claim.** An edit for style never turns "may" into "does", drops
+  "only", or removes a boundary the reader relies on ("guidance is not authority", "integrity is
+  not correctness"). Commands, paths, flags and identifiers are never reworded.
+- **Condition before instruction.** "If the base branch has no configuration, run …", so the
+  reader who is not in that case can skip it.
 
 ## Claims and numbers
 
@@ -39,6 +44,9 @@ and the generated reference follow their own rules: precise, complete, and check
   recorded demos (`bun run validate excerpts`).
 - Use the synthetic world (`acme/widgets`, `ACME-101`) for examples, never a real repository.
 - Show the dry run before `--execute`.
+- An error is documented as what the reader sees, why it happens, and the exact fix.
+- A placeholder is visibly fake (`<ISSUE>`, `ACME-101`) and every code block says in a sentence
+  what it does.
 
 ## Visual assets
 
@@ -124,3 +132,14 @@ every anchor that existed; `bun run validate pages` fails when one disappears.
 - **Reference and concepts:** complete and exact. This is where precision lives.
 - **Package READMEs:** useful alone on npm: what it does, install, one example, its surface, a
   link back. Image URLs use `https://github.com/vikramrao1994/comforge/raw/main/…`.
+
+## Applying this guide
+
+The skill [`contributor-technical-writing`](../../skills/contributor-technical-writing/SKILL.md)
+is the working procedure: reader and task, audit with file:line evidence, a claim-to-source map,
+the draft, an editorial pass, a blind reader review for substantial rewrites, and the checks.
+`bun run validate pages links versions excerpts recipes benchmarks` enforces the mechanical
+parts; voice, clarity and duplication are advisory and judged by review
+([what enforces what](enforcement.md)). The principles here were checked against the external
+guides listed in [docs-skill-001](../reports/docs-skill-001.md#sources); ideas were adopted, prose
+was not copied.
