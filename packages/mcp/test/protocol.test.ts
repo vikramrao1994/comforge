@@ -254,6 +254,59 @@ describe("cacheable discovery (2026-07-28)", () => {
     expect(listed(legacy).ttlMs).toBeUndefined();
   });
 
+  test("a cached listing never grants: a narrowed principal is refused what its cache still lists", async () => {
+    world = createWorld();
+    let current: Principal = TOKENS.publisher as Principal;
+    const h = createHttpHandler({
+      repositories: [world.binding],
+      host: world.host(),
+      authenticate: () => current,
+      allowedHosts: [HOST],
+      allowedOrigins: [],
+      discoveryCacheTtlMs: 600_000,
+    });
+    const trace: Trace[] = [];
+    const c = new Client(
+      { name: "cache", version: "0" },
+      { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+    );
+    await c.connect(new StreamableHTTPClientTransport(URL_, { fetch: wire([h], "any", trace) }));
+    const first = (await c.listTools()).tools.map((t) => t.name);
+    expect(first).toContain("comforge_publish_specification");
+    // The role is narrowed while the client's cached listing is still fresh.
+    current = TOKENS.reader as Principal;
+    const lists = () => trace.filter((t) => t.rpc === "tools/list").length;
+    const listed = lists();
+    const again = (await c.listTools()).tools.map((t) => t.name);
+    // Whether or not this client reused its private cache, the call is checked against the
+    // principal as it is now.
+    expect(lists() === listed ? again : first).toEqual(first);
+    await expect(
+      c.callTool({
+        name: "comforge_publish_specification",
+        arguments: { repository: "widgets", ticket: "ACME-1", title: "t", body: "b" },
+      }),
+    ).rejects.toBeInstanceOf(ProtocolError);
+    await c.close();
+  });
+
+  test("no option yields a public cache scope", async () => {
+    world = createWorld();
+    for (const ttl of [undefined, 0, 1, 86_400_000]) {
+      const trace: Trace[] = [];
+      const c = await client(
+        "modern",
+        wire([handler({ discoveryCacheTtlMs: ttl })], "reader", trace),
+      );
+      await c.list();
+      await c.close();
+      for (const t of trace) {
+        expect(t.body).not.toContain('"cacheScope":"public"');
+        expect(t.body).not.toContain('"cacheScope": "public"');
+      }
+    }
+  });
+
   test("an invalid lifetime is a construction error", () => {
     world = createWorld();
     expect(() => handler({ discoveryCacheTtlMs: -1 })).toThrow("discoveryCacheTtlMs");
