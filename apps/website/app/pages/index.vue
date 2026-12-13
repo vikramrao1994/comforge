@@ -69,12 +69,12 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         </p>
       </div>
       <div class="mx-auto max-w-6xl px-4 pb-10 sm:px-6" aria-labelledby="compat-title">
-        <h2 id="compat-title" class="text-center text-sm font-medium text-toned">Works with the agents you already use</h2>
+        <h2 id="compat-title" class="text-center text-sm font-medium text-toned">Sets up the agents you already use</h2>
         <ul class="mt-2 grid grid-cols-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
           <li v-for="c in CLIENTS" :key="c.name" class="py-1 text-center sm:px-2">
             <NuxtLink :to="c.to" class="inline-flex min-h-11 flex-col justify-center font-semibold text-highlighted underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-primary)">
               {{ c.name }}
-              <span class="text-xs font-normal text-muted">{{ c.note }}</span>
+              <span class="text-xs font-normal text-muted">{{ c.note }} · {{ c.verified }}</span>
             </NuxtLink>
           </li>
         </ul>
@@ -176,7 +176,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
           <div>
             <p class="eyebrow">Four layers, one infrastructure</p>
             <h2 id="caps" :class="h2">Context, governance and evidence.</h2>
-            <p class="mt-4 max-w-2xl text-lg text-muted">Comforge is not an agent. It is what an agent stands on. Validation is not a fifth layer: it is a check you run anywhere, and the gate governance puts before publishing.</p>
+            <p class="mt-4 max-w-2xl text-lg text-muted">Not an agent: what an agent stands on. Validation is not a fifth layer but a check you run anywhere, and governance requires it before publishing.</p>
           </div>
         </div>
         <div class="mt-10"><CapabilityList /></div>
@@ -188,7 +188,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         <div>
           <p class="eyebrow">The workflow</p>
           <h2 id="workflow-title" :class="h2">From a specification to a verified pull request.</h2>
-          <p class="mt-4 text-muted">Five stages, step by step or played through: what each one reads, what code decides and what it leaves behind. A simulation on fixture data; nothing here touches a repository.</p>
+          <p class="mt-4 text-muted">Five stages, step by step or played through: what each one reads, what code decides and what it leaves behind. A simulation on fixture data that touches no repository.</p>
           <NuxtLink to="/showcase" prefetch-on="interaction" class="mt-4 inline-block text-sm" :class="inline">The same workflow with its commands, and the case study</NuxtLink>
         </div>
         <!-- Below the fold: the simulation loads as its own chunk, so the homepage document stays in

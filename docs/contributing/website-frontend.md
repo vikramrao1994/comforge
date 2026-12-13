@@ -64,7 +64,7 @@ not at the end.
 | 2 | Evidence band: the heading and its limits beside the four figures, set large | `index.vue`, `utils/homepage.ts` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
 | 3 | Capability overview (`#capabilities`): the eight capabilities, a glyph and a name each, linked to their chapter or page | `index.vue`, `utils/capabilities.ts` | navigation only: the explanation lives in the chapter it links to ([icons](#icons)) |
 | 4 | Validation (`#validation`): one set of rules for every language, a schematic from source to rules, what each check reads, the demo | `index.vue`, `utils/validation.ts`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
-| 5 | The four layers (`#knowledge`, `#governance`, `#artifacts`, `#ledger`) | `CapabilityList`, `MechanismFlow` | same order as the plates of `ForgeStack`, which heads the section; each chapter has a section glyph, a three-step schematic and its boundary; validation is a capability and the lifecycle gate, not a fifth layer |
+| 5 | The four layers (`#knowledge`, `#governance`, `#artifacts`, `#ledger`) | `CapabilityList`, `MechanismFlow`, `RecordedOutput` | same order as the plates of `ForgeStack`, which heads the section; each chapter has a section glyph, a three-step schematic, its recorded counterpart on request and its boundary; validation is a capability and the lifecycle gate, not a fifth layer |
 | 6 | The workflow (`#workflow`) | `FlagshipWorkflow` | the same component as `/showcase`; on the homepage it loads as its own chunk below the fold, and its server fallback is the five stages from `utils/workflow.ts` |
 | 7 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
 | 8 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
@@ -182,6 +182,7 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `utils/capabilities.ts` | the capabilities, their glyphs and the icon roles ([icons](#icons)) | `/`, `CapabilityList`, `CapabilityGlyph`, `FlagshipWorkflow`, `ArtifactLifecycle` |
 | `CapabilityGlyph` | a capability's glyph at a role, rendered after hydration into a same-size box | `/`, `CapabilityList` |
 | `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList`, `/security` (test-first) |
+| `RecordedOutput` | a chapter's recorded CLI output, closed until asked, client-only and lazy; copied by `scripts/sync.ts` from the guide that owns the task (`lib/traces.ts`), never typed | `CapabilityList` |
 | `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/`, `/security` (test-first) |
 | `utils/setupPrompt.ts` | the setup prompt generator's pure functions: the prompt text, the validated URL options and why a capability cannot be chosen, over the catalog `scripts/sync.ts` builds from the CLI's `src/adoption.ts` (`lib/adoption.ts`) | `/start` |
 | `URadioGroup`, `USelect`, `UCheckbox`, `UTextarea`, `UFormField` (Nuxt UI) | form controls: label, focus, keyboard and theming; disabled until mounted, so the server HTML is a complete, readable state | `/start` |

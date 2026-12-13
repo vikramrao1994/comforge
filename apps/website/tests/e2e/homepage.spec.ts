@@ -442,3 +442,48 @@ test.describe("without JavaScript", () => {
     await expect(page.getByTestId("capability-overview").locator("li")).toHaveCount(8);
   });
 });
+
+test.describe("recorded output beside each layer's schematic", () => {
+  test("is closed until asked, opens from the keyboard, and shows the guide's recorded text", async ({
+    page,
+  }) => {
+    // Settled, as the accessibility suite scans: the entrance reveal fades text in over 520 ms.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const blocks = page.getByTestId("recorded-output");
+    await expect(blocks).toHaveCount(4);
+    const ledger = page.locator("#ledger").getByTestId("recorded-output");
+    const button = ledger.getByRole("button", { name: "Show the recorded output" });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(ledger.locator("pre")).toHaveCount(0);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(ledger.getByRole("button", { name: "Hide the recorded output" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(ledger.locator("pre")).toContainText("npx comforge recover ACME-301 --json");
+    await expect(ledger.locator("pre")).toContainText('"state": "indeterminate"');
+    await expect(ledger.getByRole("link", { name: "Where this comes from" })).toHaveAttribute(
+      "href",
+      "/docs/guides/govern-writes",
+    );
+    const results = await new AxeBuilder({ page })
+      .include("#ledger")
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+  test("without JavaScript the schematic and the guide link remain", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.locator("#ledger")).toContainText("From interruption to outcome");
+    await expect(
+      page.locator("#ledger").getByRole("link", { name: "Persistence and reconciliation" }),
+    ).toBeVisible();
+    await expect(page.getByTestId("recorded-output")).toHaveCount(0);
+    await context.close();
+  });
+});

@@ -110,6 +110,9 @@ const chapters: {
       </div>
       <div class="min-w-0 space-y-4" :class="i % 2 === 1 ? 'lg:order-1' : ''">
         <MechanismFlow :caption="c.flow.caption" :steps="c.flow.steps" :note="c.flow.note" />
+        <!-- The schematic's recorded counterpart, loaded on the client only: the page document
+             stays within its budget, and without JavaScript the guide link holds the same output. -->
+        <ClientOnly><LazyRecordedOutput :trace="c.id" /></ClientOnly>
         <dl class="text-sm">
           <div v-for="f in c.facts" :key="f.term" class="border-t border-default py-3">
             <dt class="font-semibold text-highlighted">{{ f.term }}</dt>
