@@ -318,6 +318,7 @@
     { "source": "docs/decisions/0010-knowledge-host-continuous-delivery.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0011-go-analyzer.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0012-required-coverage-and-symbol-facts.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0013-mcp-protocol-eras-and-stateless-http.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -332,6 +333,7 @@
     { "source": "docs/reports/homepage-003.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/docs-rendering-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/docs-skill-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/mcp-modernization-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-004.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },

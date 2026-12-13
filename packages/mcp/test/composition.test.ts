@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { idempotencyKeyDigest } from "@comforge/core";
+import { InMemoryTransport as V2InMemoryTransport } from "@modelcontextprotocol/client";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer as V2McpServer } from "@modelcontextprotocol/server";
+import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { BOT, createFakeGitHub, createMemoryLedger, TOKEN } from "../../github/test/fakeGitHub.ts";
 import type { Principal } from "../src/contracts.ts";
@@ -19,9 +22,12 @@ import {
   registerComforgeTools,
 } from "../src/server.ts";
 import { REMOTE_READ_TOOLS } from "../src/tools.ts";
-import { baseConfig, SPEC } from "./harness.ts";
+import { baseConfig, clientFor, SPEC } from "./harness.ts";
 
 // Composition (registerComforgeTools) and checkout-free governed publication (RemoteHost.governance).
+// The application server here is the v1 SDK's (`@modelcontextprotocol/sdk` 1.x), driven by a v1
+// client: 0.16.0 keeps composition onto a host still on v1 working (`ToolRegistrar`). The v2
+// composition, in both protocol eras, is the last describe block.
 
 const REVISION = "e".repeat(40);
 const NOW = 1_900_000_000_000;
@@ -925,4 +931,50 @@ describe("per-repository governed commands (0.6.0)", () => {
     expect(r.gh.writes()).toHaveLength(0);
     await s.close();
   });
+});
+
+describe("registerComforgeTools onto an SDK v2 server (0.16.0)", () => {
+  for (const era of ["legacy", "modern"] as const)
+    test(`${era}: the application's tools and the native tools coexist, each callable`, async () => {
+      const r = repo("widgets", "widgets", TOKEN, WRITE_TOKEN);
+      const build = () => {
+        const server = new V2McpServer({ name: "app", version: "1.0.0" });
+        server.registerTool(
+          "app_echo",
+          { description: "echo", inputSchema: z.object({ text: z.string() }) },
+          async ({ text }) => ({ content: [{ type: "text", text }] }),
+        );
+        registerComforgeTools(server, options([r], principal(["read-only"]), null));
+        return server;
+      };
+      const [a, b] = V2InMemoryTransport.createLinkedPair();
+      const serving = serveSdkStdio(build, { transport: a });
+      const client = clientFor(era);
+      await client.connect(b);
+      expect(client.getProtocolEra()).toBe(era);
+      const names = (await client.listTools()).tools.map((t) => t.name).sort();
+      expect(names).toEqual(["app_echo", ...REMOTE_READ_TOOLS].sort());
+      const echo = await client.callTool({ name: "app_echo", arguments: { text: "hi" } });
+      expect((echo.content as { text: string }[])[0]?.text).toBe("hi");
+      const caps = await client.callTool({ name: "comforge_capabilities", arguments: {} });
+      expect((caps.structuredContent as { ok: boolean }).ok).toBe(true);
+      await client.close();
+      await serving.close();
+    });
+});
+
+test("SDK v2: a name collision is refused before anything is registered", () => {
+  const r = repo("widgets", "widgets", TOKEN, WRITE_TOKEN);
+  const server = new V2McpServer({ name: "app", version: "1.0.0" });
+  server.registerTool("comforge_issue", { description: "impostor" }, async () => ({
+    content: [{ type: "text", text: "impostor" }],
+  }));
+  expect(() => registerComforgeTools(server, options([r], principal(["read-only"]), null))).toThrow(
+    /already registered on this server: comforge_issue/,
+  );
+  expect(
+    Object.keys(
+      (server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools,
+    ),
+  ).toEqual(["comforge_issue"]);
 });

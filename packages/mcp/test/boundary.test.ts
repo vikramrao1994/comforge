@@ -17,7 +17,7 @@ const code = (f: string) =>
 describe("@comforge/mcp dependency boundary", () => {
   test("imports only node:, zod, the MCP SDK and @comforge/cli, core, github and the SQLite ledger", () => {
     const allowed =
-      /^(node:(crypto|fs|os|path)|zod|@comforge\/(cli|core|github|ledger\/sqlite)|@modelcontextprotocol\/sdk\/(server\/(mcp|stdio|webStandardStreamableHttp)|types)\.js|\.\/[A-Za-z0-9_-]+\.ts)$/;
+      /^(node:(crypto|fs|os|path)|zod|@comforge\/(cli|core|github|ledger\/sqlite)|@modelcontextprotocol\/server(\/stdio)?|\.\/[A-Za-z0-9_-]+\.ts)$/;
     const bad: string[] = [];
     for (const f of files) {
       const source = readFileSync(path.join(SRC, f), "utf8");

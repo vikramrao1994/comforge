@@ -5,7 +5,15 @@ import path from "node:path";
 import { createGrantProtocol, keyIdFor } from "@comforge/core";
 import { LIMITS, type Principal } from "../src/contracts.ts";
 import { createHttpHandler } from "../src/http.ts";
-import { BOT, baseConfig, connect, createWorld, principal, type World } from "./harness.ts";
+import {
+  BOT,
+  baseConfig,
+  connect,
+  createWorld,
+  principal,
+  readRpc,
+  type World,
+} from "./harness.ts";
 
 // The governance tools: verified reads (prs, comments, reviews, artifact) and the two
 // publications (advisory review, specification), over stdio and over the Streamable HTTP
@@ -154,25 +162,24 @@ async function open(
   });
   expect(init.status).toBe(200);
   const headers = {
-    "mcp-session-id": init.headers.get("mcp-session-id") as string,
     "mcp-protocol-version": "2025-06-18",
   };
   await post({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }, headers);
   let id = 1;
   return {
     names: async () => {
-      const r = (await (
-        await post({ jsonrpc: "2.0", id: ++id, method: "tools/list", params: {} }, headers)
-      ).json()) as { result: { tools: { name: string }[] } };
+      const r = (await readRpc(
+        await post({ jsonrpc: "2.0", id: ++id, method: "tools/list", params: {} }, headers),
+      )) as { result: { tools: { name: string }[] } };
       return r.result.tools.map((t) => t.name).sort();
     },
     call: async (name, args = {}) => {
-      const r = (await (
+      const r = (await readRpc(
         await post(
           { jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } },
           headers,
-        )
-      ).json()) as {
+        ),
+      )) as {
         result?: { content: { text: string }[]; isError?: boolean; structuredContent?: unknown };
         error?: { message: string };
       };

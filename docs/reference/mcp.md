@@ -1,6 +1,9 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.15.0). The generated [tool inventory](inventory/mcp-tools.md)
+Status: published (`@comforge/mcp` 0.15.0). The unreleased candidate after it moves to MCP protocol
+2026-07-28 and the TypeScript SDK v2: see [protocol eras](#protocol-eras) and
+[upgrading to SDK v2](#upgrading-to-sdk-v2); until it is published, 0.15.0 behaves as the rest of
+this page says where the two differ. The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The
 [security model](#security-model) is below.
 
@@ -9,7 +12,7 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | Transport | Entry | Trust boundary | Executing tools |
 |---|---|---|---|
 | stdio | `comforge-mcp` executable, or `serveStdio(options)` | the local user; no authentication | available (commands run as you) |
-| Streamable HTTP | `createHttpHandler(options)` mounted by your server | your `authenticate(request)`; `Host`/`Origin` allowlists, body, rate and concurrency limits, sessions bound to their principal | listed and callable only with a host `IsolationProvider` |
+| Streamable HTTP | `createHttpHandler(options)` mounted by your server | your `authenticate(request)` on every request; `Host`/`Origin` allowlists, body, rate and concurrency limits; stateless (no session) | listed and callable only with a host `IsolationProvider` |
 | in process | `createComforgeMcpServer(options)` with your own transport | your code | as you wire it |
 
 ### `comforge-mcp` launch flags
@@ -25,6 +28,25 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
+
+## Protocol eras
+
+The candidate serves two protocol eras from the same tools, profiles, results and checks. The SDK
+decides the era from the client's opening; a client chooses it, and nothing about the era grants
+anything.
+
+| | 2025 era (`2024-11-05` … `2025-11-25`) | 2026-07-28 |
+|---|---|---|
+| Opening | `initialize` | none; optional `server/discover` |
+| Client identity | once, at `initialize` | a `_meta` envelope on every request (untrusted: it selects nothing) |
+| stdio | served (`legacy: "reject"` refuses it) | served |
+| Streamable HTTP | served per request, no `Mcp-Session-Id`; `GET` and `DELETE` answer 405 (`legacy: "reject"` refuses it) | served per request |
+| Cancellation | `notifications/cancelled`: on stdio it reaches the call; over HTTP it reaches a fresh server and is ignored | closing the request's stream aborts the call's signal |
+| `tools/list` caching | none | `ttlMs` and `cacheScope: "private"` (`discoveryCacheTtlMs`, default 0) |
+
+A call to a tool the server does not list is a JSON-RPC `-32602` error in both eras, never a tool
+result. Protocol traces, the client matrix and what was not tested:
+[report mcp-modernization-001](../reports/mcp-modernization-001.md).
 
 ## Profiles
 
@@ -92,8 +114,9 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | Export | Use |
 |---|---|
 | `createComforgeMcpServer(options)` | the MCP server over your repository bindings and host services |
-| `serveStdio(options)` | stdio transport, as `comforge-mcp` uses |
-| `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads) |
+| `serveStdio(options)` | stdio transport, as `comforge-mcp` uses; resolves to `{ close() }` in the candidate |
+| `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads; candidate: `legacy`, `discoveryCacheTtlMs`) |
+| `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`) |
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
 
@@ -120,9 +143,11 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
 - **Streamable HTTP.** The host mounts `createHttpHandler(options)` and authenticates each request,
   returning a principal or `null`. Before any MCP message is parsed, the handler checks the `Host`
   allowlist, the `Origin` allowlist, the method, the body size, authentication (with a
-  `WWW-Authenticate` challenge on 401) and the per-principal rate and concurrency limits. Sessions
-  are created by `initialize`, bound to their principal and expire when idle. Any other principal
-  presenting the session id is refused.
+  `WWW-Authenticate` challenge on 401) and the per-principal rate and concurrency limits. In the
+  candidate every request then gets a server built for the principal it authenticated as: there is
+  no session to present, reuse or hijack, and a changed or revoked principal takes effect on its
+  next request. In 0.15.0, sessions are created by `initialize`, bound to their principal and
+  expire when idle, and any other principal presenting the session id is refused.
 - **Remote execution is off by default.** Over HTTP, the tools that run repository commands
   (start, revise, verify, deliver, recover, cleanup) are neither listed nor callable unless the host
   passes an `IsolationProvider`. That is the host's attestation that its runtime runs every command
@@ -145,13 +170,15 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   writing with a GitHub App installation token names its `<slug>[bot]` login in
   `governance.identity(command)`: such a token cannot read `GET /user`.
 - **Composition.** `registerComforgeTools(server, options)` registers the same tools
-  onto an existing `McpServer`; a name the server already holds is refused before anything is
-  registered.
+  onto an existing `McpServer` (SDK v2, or v1 for a host not yet migrated); a name the server
+  already holds is refused before anything is registered.
 - **Host policy.** `HostServices.hostPolicy(binding)` hands the CLI's `HostPolicy` (checkout
   parent, worker preparation and removal, validation) to the lifecycle for one repository. It is
   host code; no tool input reaches it.
 - **Cancellation** is checked between the CLI's stages, never in the middle of a write. An
-  interrupted delivery is recorded and settled by `comforge_recover`.
+  interrupted delivery is recorded and settled by `comforge_recover`. Which cancellations reach a
+  call depends on the [protocol era](#protocol-eras); a GitHub request in flight is bounded by its
+  timeout, not by the call's cancellation.
 
 ## Deploying the HTTP handler
 
@@ -159,14 +186,16 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   the `Origin` header against `allowedOrigins`. It never reads `X-Forwarded-*`. A reverse proxy must
   forward the original `Host`, and the host's `authenticate` must not trust client-supplied identity
   headers that the proxy does not set.
-- **Each request is authenticated,** including session reuse, the SSE `GET` and `DELETE`. A session
-  belongs to the principal that initialized it; a different principal is refused. If the same
-  principal comes back with other profiles or repositories, the session ends and the client starts a
-  new one. A revoked principal gets 401 at once. An authenticator that throws is treated as no
-  principal.
-- **Limits are per process.** Rate, concurrency and session limits and the session table live in
-  one process, so a multi-instance deployment needs sticky sessions and limits enforced in front
-  (or one instance per limit domain).
+- **Each request is authenticated.** A revoked principal gets 401 at once, and an authenticator
+  that throws is treated as no principal. In the candidate nothing outlives a request: there is no
+  session table, so any instance can answer any request of either era without affinity. Answers
+  carry `Cache-Control: private, no-store` and `Vary: Authorization`. In 0.15.0 a session belongs
+  to the principal that initialized it; a different principal is refused, and a changed profile or
+  repository set ends it.
+- **Limits are per process.** Rate and concurrency limits live in one process, so a multi-instance
+  deployment enforces them in front (or runs one instance per limit domain). Writes from several
+  processes need the shared durable operation store (`HostServices.state`, or `remote.governance`
+  for checkout-free publication), whatever the era.
 - **Repository commands are synchronous.** They run through the CLI's runtime and block the process
   for their duration, so a long validation holds the server. Remote execution belongs on
   host-operated workers that the `IsolationProvider` stands for.
@@ -186,6 +215,42 @@ costs more through MCP than through the CLI (4,224 vs 3,701 tokens for every ini
 for the new reads MCP is the smallest equivalent form (pull requests 1,191 vs CLI 1,617 vs raw
 GitHub 2,587). Discovery is the largest fixed cost of an MCP session. No end-to-end saving is
 claimed.
+
+## Upgrading to SDK v2
+
+The candidate depends on `@modelcontextprotocol/server` 2.5.0 instead of `@modelcontextprotocol/sdk`
+1.32.2. What a host changes:
+
+1. **`serveStdio`** resolves to `{ close() }` (`StdioServing`), not an `McpServer`. `close()` ends
+   the stdio connection and its server, as before; the process exits when its input closes. A host
+   that registered tools on the returned server composes with `registerComforgeTools` instead.
+2. **`createComforgeMcpServer`** returns the v2 `McpServer`. Connect it with a v2 transport, or serve
+   it with the SDK's `serveStdio(factory)` or `createMcpHandler(factory)`; a v1 transport is not
+   supported. `registerComforgeTools` still accepts a v1 `McpServer`, so a host that composes
+   comforge into its own v1 server can move later.
+3. **`createHttpHandler`** keeps its options. `limits.maxSessions` and `limits.sessionIdleMs` are
+   accepted and ignored, `sessions()` returns 0, no `Mcp-Session-Id` is issued, and an answer may be
+   an SSE body (2025-era clients accept either). A client that sends an old session id is served
+   as if it had not.
+   Responses the session code produced are gone: 404 (unknown or expired session), 403 (another
+   principal's session, or a changed profile or repository set), 503 (session limit) and 400 (no
+   session id on `GET`/`DELETE`). A `GET` or `DELETE` answers 405. A changed or revoked principal
+   takes effect on its next request instead of ending a session, and `maxSessions` no longer bounds
+   anything. Answers are read whole before they are returned (the tools send no progress), and
+   carry `Cache-Control: private, no-store` and `Vary: Authorization`; refusals carry `no-store`.
+   `close()` aborts requests in flight on the 2026-07-28 path; there is nothing else to close.
+4. **Unknown tools** are a JSON-RPC `-32602` error, not an `isError` result. A client that tested
+   `isError` for a refused, unlisted tool now catches the protocol error. Invalid arguments are
+   still an `isError` result; its text no longer starts with `MCP error -32602:`.
+5. **Discovery** advertises `tools.listChanged: false` (it was `true`, and no list change was ever
+   sent). Tool schemas declare JSON Schema 2020-12 instead of draft-07, with the same properties,
+   required fields and annotations, and tools no longer carry `execution.taskSupport`.
+6. **Each request builds its server:** about 0.5 ms more server time per request than 0.15.0
+   ([benchmarks](../reports/mcp-modernization-001.md#benchmarks)).
+7. **To stay on 2025 behaviour** for a while, keep `@comforge/mcp` 0.15.0; to refuse 2025 clients,
+   pass `legacy: "reject"`.
+
+Rolling back is pinning 0.15.0 again: no state, record or configuration format changed.
 
 ## Repositories without a checkout
 
@@ -347,8 +412,8 @@ const handler = createHttpHandler({
 // Bun.serve({ fetch: (req) => handler.handle(req) }), or any web-standard Request/Response host.
 ```
 
-`createComforgeMcpServer` gives you an `McpServer` for one principal, to use with any transport;
-`serveStdio` connects that server to stdio.
+`createComforgeMcpServer` gives you an `McpServer` for one principal, to use with any transport of
+its SDK; `serveStdio` serves it on stdio.
 
 ## Limits
 

@@ -5,7 +5,7 @@
  */
 import path from "node:path";
 import { CliError, type Runtime, toServiceError } from "@comforge/cli";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   INPUTS,
@@ -96,6 +96,23 @@ export interface ComforgeMcpOptions {
    * "available": the listing is unchanged.
    */
   trackerReads?: { available: true } | { available: false; reason: string };
+  /**
+   * 0.16.0: how long a 2026-07-28 client may reuse this server's `tools/list` and
+   * `server/discover` results, in milliseconds. Always `cacheScope: "private"`: the listing is
+   * built for one principal, profile, toolset and configuration, so a shared cache must never
+   * hold it. Default 0 (no reuse, the SDK's default). A reused listing is never authority: every
+   * call is checked again. 2025-era clients are unaffected.
+   */
+  discoveryCacheTtlMs?: number;
+}
+
+/**
+ * The part of an MCP server `registerComforgeTools` uses. It is structural on purpose: a host on
+ * the v2 SDK (`@modelcontextprotocol/server`) and a host still on v1 (`@modelcontextprotocol/sdk`
+ * 1.x `McpServer`) both pass it, and no SDK type identity leaks into this package's API.
+ */
+export interface ToolRegistrar {
+  registerTool(name: string, config: never, callback: never): unknown;
 }
 
 /** Each tool's own output envelope: compact, because discovery pays for it on every tool. */
@@ -279,9 +296,21 @@ function allowedRepositories(options: ComforgeMcpOptions): string[] {
     : ids.filter((id) => allowed.includes(id));
 }
 
+/** The private cache hint for the per-principal listings, or none (the SDK default, ttl 0). */
+export function discoveryCacheHints(
+  ttlMs: number | undefined,
+): Partial<Record<"tools/list" | "server/discover", CacheHint>> | undefined {
+  if (ttlMs === undefined || ttlMs === 0) return undefined;
+  if (!Number.isSafeInteger(ttlMs) || ttlMs < 0 || ttlMs > 86_400_000)
+    throw new Error("discoveryCacheTtlMs must be an integer from 0 to 86400000");
+  const hint: CacheHint = { ttlMs, cacheScope: "private" };
+  return { "tools/list": hint, "server/discover": hint };
+}
+
 /** The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). */
 export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer {
   const planned = planTools(options);
+  const cacheHints = discoveryCacheHints(options.discoveryCacheTtlMs);
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -291,6 +320,11 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
         planned.tools,
         planned.omittedTracker,
       ),
+      ...(cacheHints ? { cacheHints } : {}),
+      // A server's tools are fixed when it is built (one principal, one configuration), so it
+      // never sends tools/list_changed. Advertising it would invite 2026-07-28 clients to hold a
+      // subscriptions/listen stream open for nothing.
+      capabilities: { tools: { listChanged: false } },
     },
   );
   registerComforgeTools(server, options);
@@ -372,7 +406,7 @@ function planTools(options: ComforgeMcpOptions) {
 }
 
 export function registerComforgeTools(
-  server: McpServer,
+  server: McpServer | ToolRegistrar,
   options: ComforgeMcpOptions,
 ): RegisteredComforgeTools {
   const {
@@ -385,6 +419,9 @@ export function registerComforgeTools(
     tools,
     omittedTracker,
   } = planTools(options);
+  const target = server as unknown as {
+    registerTool(name: string, config: unknown, callback: unknown): unknown;
+  };
   const taken = tools.filter((name) => registeredToolNames(server).has(name));
   if (taken.length > 0)
     throw new Error(
@@ -393,7 +430,7 @@ export function registerComforgeTools(
 
   for (const name of tools) {
     const contract = TOOLS[name];
-    server.registerTool(
+    target.registerTool(
       name,
       {
         title: contract.title,
@@ -408,7 +445,7 @@ export function registerComforgeTools(
         },
       },
       // biome-ignore lint/suspicious/noExplicitAny: the SDK types the callback per schema
-      (async (input: any, extra: { signal: AbortSignal }) => {
+      (async (input: any, extra: CallbackContext) => {
         const started = Date.now();
         const secrets: string[] = [];
         let binding: RepositoryBinding | null = null;
@@ -483,7 +520,7 @@ export function registerComforgeTools(
             rt,
             knowledge,
             host: options.host,
-            signal: extra.signal,
+            signal: signalOf(extra),
             transport: options.transport,
             secrets,
             server: {
@@ -611,11 +648,22 @@ function governanceAvailable(
 }
 
 /**
+ * A tool callback's second argument: the v2 SDK's context (`ctx.mcpReq.signal`) or the v1 SDK's
+ * request extra (`extra.signal`), for a host composing onto either.
+ */
+type CallbackContext = { mcpReq?: { signal?: AbortSignal }; signal?: AbortSignal } | undefined;
+
+/** The call's cancellation signal; a callback context without one is never cancelled. */
+function signalOf(extra: CallbackContext): AbortSignal {
+  return extra?.mcpReq?.signal ?? extra?.signal ?? new AbortController().signal;
+}
+
+/**
  * The tool names already on a server. The SDK keeps them in a private field and refuses a
  * duplicate only at the moment it is registered, which would leave earlier comforge tools behind;
  * reading the field lets the refusal happen before anything is registered.
  */
-function registeredToolNames(server: McpServer): ReadonlySet<string> {
+function registeredToolNames(server: McpServer | ToolRegistrar): ReadonlySet<string> {
   const registered = (server as unknown as { _registeredTools?: Record<string, unknown> })
     ._registeredTools;
   if (registered === undefined || registered === null || typeof registered !== "object")

@@ -1,0 +1,308 @@
+{
+ "schema": "comforge-mcp-modernization-benchmark/v1",
+ "what": "Published @comforge/mcp 0.15.0 (SDK 1.32.2) against the packed candidate (SDK v2: @modelcontextprotocol/server 2.5.0), each installed from its tarball as an npm consumer installs it, driven by the same script, fixture and clients on one machine. Three alternating rounds (before, after); each value is the median across rounds of the per-round p50/p95. Clients: @modelcontextprotocol/sdk 1.32.2 (2025 era) and @modelcontextprotocol/client 2.5.0 pinned to 2026-07-28.",
+ "environment": {
+  "os": "macOS (darwin, arm64)",
+  "node": "v26.3.0",
+  "runtimeNote": "in-process HTTP: the client's fetch calls createHttpHandler().handle directly; no network"
+ },
+ "definitions": {
+  "httpServerMs": "time inside handler.handle for one request (server cost)",
+  "httpLatencyMs": "client round trip for one call, including the client SDK's own work (e.g. compiling output-schema validators after each tools/list)",
+  "httpToolsListWireBytes": "bytes of the HTTP answer body to tools/list (JSON or SSE framing)",
+  "httpToolsListModelBytes": "JSON of the tools array a client hands a model",
+  "stdioStartToList": "spawn of the comforge-mcp executable to the first tools/list answer",
+  "rssMbAfterLoad": "process RSS after the latency loop; the clients share the process, so this is not the server's footprint (see retention)"
+ },
+ "results": {
+  "httpLatencyMs_capabilities_legacy": {
+   "before": {
+    "p50": 0.42,
+    "p95": 0.59,
+    "samplesPerRound": 200
+   },
+   "after": {
+    "p50": 1.12,
+    "p95": 1.73,
+    "samplesPerRound": 200
+   }
+  },
+  "httpLatencyMs_capabilities_modern": {
+   "after": {
+    "p50": 6.37,
+    "p95": 7.82,
+    "samplesPerRound": 200
+   }
+  },
+  "httpLatencyMs_list_legacy": {
+   "before": {
+    "p50": 5.62,
+    "p95": 6.51,
+    "samplesPerRound": 200
+   },
+   "after": {
+    "p50": 6.39,
+    "p95": 8.06,
+    "samplesPerRound": 200
+   }
+  },
+  "httpLatencyMs_list_modern": {
+   "after": {
+    "p50": 1.68,
+    "p95": 2.7,
+    "samplesPerRound": 200
+   }
+  },
+  "httpLatencyMs_status_legacy": {
+   "before": {
+    "p50": 0.42,
+    "p95": 0.57,
+    "samplesPerRound": 200
+   },
+   "after": {
+    "p50": 1.03,
+    "p95": 1.56,
+    "samplesPerRound": 200
+   }
+  },
+  "httpLatencyMs_status_modern": {
+   "after": {
+    "p50": 1.09,
+    "p95": 1.46,
+    "samplesPerRound": 200
+   }
+  },
+  "httpServerMs_capabilities_legacy": {
+   "before": {
+    "p50": 0.2,
+    "p95": 0.32,
+    "samplesPerRound": 200
+   },
+   "after": {
+    "p50": 0.88,
+    "p95": 1.3,
+    "samplesPerRound": 200
+   }
+  },
+  "httpServerMs_capabilities_modern": {
+   "after": {
+    "p50": 0.85,
+    "p95": 1.33,
+    "samplesPerRound": 200
+   }
+  },
+  "httpServerMs_list_legacy": {
+   "before": {
+    "p50": 0.95,
+    "p95": 1.35,
+    "samplesPerRound": 200
+   },
+   "after": {
+    "p50": 1.44,
+    "p95": 2.43,
+    "samplesPerRound": 200
+   }
+  },
+  "httpServerMs_list_modern": {
+   "after": {
+    "p50": 1.45,
+    "p95": 2.43,
+    "samplesPerRound": 200
+   }
+  },
+  "httpServerMs_status_legacy": {
+   "before": {
+    "p50": 0.19,
+    "p95": 0.31,
+    "samplesPerRound": 200
+   },
+   "after": {
+    "p50": 0.77,
+    "p95": 1.24,
+    "samplesPerRound": 200
+   }
+  },
+  "httpServerMs_status_modern": {
+   "after": {
+    "p50": 0.8,
+    "p95": 1.11,
+    "samplesPerRound": 200
+   }
+  },
+  "httpToolCount_all_compact_legacy": {
+   "before": 16,
+   "after": 16
+  },
+  "httpToolCount_all_compact_modern": {
+   "after": 16
+  },
+  "httpToolCount_all_full_legacy": {
+   "before": 16,
+   "after": 16
+  },
+  "httpToolCount_all_full_modern": {
+   "after": 16
+  },
+  "httpToolCount_reader_compact_legacy": {
+   "before": 12,
+   "after": 12
+  },
+  "httpToolCount_reader_compact_modern": {
+   "after": 12
+  },
+  "httpToolCount_reader_full_legacy": {
+   "before": 12,
+   "after": 12
+  },
+  "httpToolCount_reader_full_modern": {
+   "after": 12
+  },
+  "httpToolsListModelBytes_all_compact_legacy": {
+   "before": 17007,
+   "after": 16447
+  },
+  "httpToolsListModelBytes_all_compact_modern": {
+   "after": 16447
+  },
+  "httpToolsListModelBytes_all_full_legacy": {
+   "before": 26555,
+   "after": 26075
+  },
+  "httpToolsListModelBytes_all_full_modern": {
+   "after": 26075
+  },
+  "httpToolsListModelBytes_reader_compact_legacy": {
+   "before": 10536,
+   "after": 10116
+  },
+  "httpToolsListModelBytes_reader_compact_modern": {
+   "after": 10116
+  },
+  "httpToolsListModelBytes_reader_full_legacy": {
+   "before": 18078,
+   "after": 17718
+  },
+  "httpToolsListModelBytes_reader_full_modern": {
+   "after": 17718
+  },
+  "httpToolsListWireBytes_all_compact_legacy": {
+   "before": 17051,
+   "after": 16514
+  },
+  "httpToolsListWireBytes_all_compact_modern": {
+   "after": 16638
+  },
+  "httpToolsListWireBytes_all_full_legacy": {
+   "before": 26599,
+   "after": 26142
+  },
+  "httpToolsListWireBytes_all_full_modern": {
+   "after": 26266
+  },
+  "httpToolsListWireBytes_reader_compact_legacy": {
+   "before": 10580,
+   "after": 10183
+  },
+  "httpToolsListWireBytes_reader_compact_modern": {
+   "after": 10307
+  },
+  "httpToolsListWireBytes_reader_full_legacy": {
+   "before": 18122,
+   "after": 17785
+  },
+  "httpToolsListWireBytes_reader_full_modern": {
+   "after": 17909
+  },
+  "modelVisibleToolsBytes_legacy": {
+   "before": 5768,
+   "after": 5648
+  },
+  "modelVisibleToolsBytes_modern": {
+   "after": 5648
+  },
+  "rssMbAfterLoad_legacy": {
+   "before": 216.3,
+   "after": 352.9
+  },
+  "rssMbAfterLoad_modern": {
+   "after": 365.8
+  },
+  "stdioStartToList_legacy": {
+   "before": {
+    "p50": 220.41,
+    "p95": 240.94,
+    "samplesPerRound": 20
+   },
+   "after": {
+    "p50": 218.71,
+    "p95": 238.69,
+    "samplesPerRound": 20
+   }
+  },
+  "stdioStartToList_modern": {
+   "after": {
+    "p50": 430.51,
+    "p95": 453.22,
+    "samplesPerRound": 20
+   }
+  }
+ },
+ "retention": {
+  "method": "heapUsed after two forced GCs, before and after bursts of 2025-era or 2026-07-28 requests, server only (raw requests, no client in the process), Node v26.3.0",
+  "published-0.15.0": {
+   "toolsListMBPer1000": "about 21"
+  },
+  "candidate-before-fix": {
+   "toolsListMBPer1000": "about 233",
+   "cause": "SDK 2.5.0 createMcpHandler built-in legacy leg registers each exchange's teardown on one handler-wide AbortSignal and never removes it; every served instance stays reachable (Node only; Bun does not show it)"
+  },
+  "candidate": {
+   "toolsListMBPer1000": "about 1",
+   "fix": "2025-era requests routed through isLegacyRequest to legacyStatelessFallback; each request gets its own AbortSignal that follows the caller's and is detached when it ends"
+  },
+  "bareSdk2.5.0": {
+   "legacyMBPer1000": "about 62",
+   "modernMBPer1000": "about 1"
+  },
+  "clientSideNote": "With an SDK client in the same process, heap still grows about 75 MB per 1000 list+call pairs for both 0.15.0 and the candidate: about 12 compiled AJV SchemaEnv objects per tools/list in the client. No McpServer or server transport is retained."
+ },
+ "package": {
+  "tarballBytes": {
+   "published-0.15.0": 67824,
+   "candidate": 65814
+  },
+  "installedConsumer": {
+   "published-0.15.0": {
+    "packages": 101,
+    "kilobytes": 29336
+   },
+   "candidate": {
+    "packages": 10,
+    "kilobytes": 21932
+   }
+  },
+  "sdkKilobytes": {
+   "@modelcontextprotocol/sdk 1.32.2": 6248,
+   "@modelcontextprotocol/server 2.5.0 + core 2.5.0": 8816
+  },
+  "workerdFixtureBundleBytes": 1919290
+ },
+ "sourceLines": {
+  "packages/mcp/src": {
+   "published-0.15.0": 5195,
+   "candidate": 5291
+  },
+  "http.ts": {
+   "published-0.15.0": 233,
+   "candidate": 253
+  },
+  "stdio.ts": {
+   "published-0.15.0": 32,
+   "candidate": 59
+  },
+  "server.ts": {
+   "published-0.15.0": 645,
+   "candidate": 693
+  }
+ }
+}

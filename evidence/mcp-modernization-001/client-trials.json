@@ -1,0 +1,250 @@
+{
+ "schema": "comforge-mcp-client-trials/v1",
+ "date": "2026-12-13",
+ "method": "Each client ran headless once in an empty temporary directory against a throwaway repository, with only this server configured (Claude Code: --strict-mcp-config; Codex: -c overrides), a read-only profile, and the prompt to call comforge_capabilities once. stdio: a logging proxy recorded each message's direction, method, id and protocol version, never parameters. HTTP: a loopback server around createHttpHandler recorded method, protocol header, session headers, status and content type. Subscription sign-ins only; no API key.",
+ "clients": {
+  "claude-code": "2.1.276",
+  "codex": "0.175.0 (signed in with ChatGPT)",
+  "opencode": "2.4.5 (installed; not run: its provider could not be confirmed as a subscription)",
+  "cursor": "not installed",
+  "chatgpt-remote-connector": "not run: needs a public HTTPS endpoint and a deployment, out of scope"
+ },
+ "runs": {
+  "claude-code/stdio/candidate": {
+   "answer": "widgets",
+   "messages": [
+    {
+     "dir": "in",
+     "method": "initialize",
+     "id": 0,
+     "protocolVersion": "2025-11-25",
+     "client": {
+      "name": "claude-code",
+      "title": "Claude Code",
+      "version": "2.1.276",
+      "description": "Anthropic's agentic coding tool",
+      "websiteUrl": "https://claude.com/claude-code"
+     }
+    },
+    {
+     "dir": "out",
+     "id": 0,
+     "protocolVersion": "2025-11-25"
+    },
+    {
+     "dir": "in",
+     "method": "notifications/initialized"
+    },
+    {
+     "dir": "in",
+     "method": "tools/list",
+     "id": 1
+    },
+    {
+     "dir": "out",
+     "id": 1
+    },
+    {
+     "dir": "in",
+     "method": "tools/call",
+     "id": 2,
+     "tool": "comforge_capabilities"
+    },
+    {
+     "dir": "out",
+     "id": 2
+    }
+   ]
+  },
+  "codex/stdio/candidate": {
+   "answer": "widgets",
+   "messages": [
+    {
+     "dir": "in",
+     "method": "server/discover",
+     "id": 0,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     }
+    },
+    {
+     "dir": "out",
+     "id": 0
+    },
+    {
+     "dir": "in",
+     "method": "tools/list",
+     "id": 1,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     }
+    },
+    {
+     "dir": "out",
+     "id": 1
+    },
+    {
+     "dir": "in",
+     "method": "tools/call",
+     "id": 2,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     },
+     "tool": "comforge_capabilities"
+    },
+    {
+     "dir": "out",
+     "id": 2
+    }
+   ]
+  },
+  "codex/stdio/published-0.15.0": {
+   "answer": "widgets",
+   "messages": [
+    {
+     "dir": "in",
+     "method": "server/discover",
+     "id": 0,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     }
+    },
+    {
+     "dir": "out",
+     "id": 0,
+     "error": -32601
+    },
+    {
+     "dir": "in",
+     "method": "initialize",
+     "id": 1,
+     "protocolVersion": "2025-06-18",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     }
+    },
+    {
+     "dir": "out",
+     "id": 1,
+     "protocolVersion": "2025-06-18"
+    },
+    {
+     "dir": "in",
+     "method": "notifications/initialized"
+    },
+    {
+     "dir": "in",
+     "method": "tools/list",
+     "id": 2
+    },
+    {
+     "dir": "out",
+     "id": 2
+    },
+    {
+     "dir": "in",
+     "method": "tools/call",
+     "id": 3,
+     "tool": "comforge_capabilities"
+    },
+    {
+     "dir": "out",
+     "id": 3
+    }
+   ]
+  },
+  "claude-code/http/candidate": {
+   "answer": "widgets",
+   "requests": [
+    {
+     "http": "POST",
+     "method": "server/discover",
+     "protocolVersion": "2026-07-28",
+     "sentSessionId": false,
+     "status": 200,
+     "issuedSessionId": false,
+     "contentType": "application/json",
+     "userAgent": "claude-code/2.1.276"
+    },
+    {
+     "http": "POST",
+     "method": "tools/list",
+     "protocolVersion": "2026-07-28",
+     "sentSessionId": false,
+     "status": 200,
+     "issuedSessionId": false,
+     "contentType": "application/json",
+     "userAgent": "claude-code/2.1.276"
+    },
+    {
+     "http": "POST",
+     "method": "tools/call",
+     "protocolVersion": "2026-07-28",
+     "sentSessionId": false,
+     "status": 200,
+     "issuedSessionId": false,
+     "contentType": "application/json",
+     "userAgent": "claude-code/2.1.276"
+    }
+   ],
+   "note": "first HTTP run (before tools.listChanged was set to false) also opened subscriptions/listen three times and was refused each time; this run is after the change"
+  },
+  "codex/http/candidate": {
+   "answer": "widgets",
+   "requests": [
+    {
+     "http": "POST",
+     "method": "initialize",
+     "sentSessionId": false,
+     "status": 200,
+     "issuedSessionId": false,
+     "contentType": "text/event-stream",
+     "userAgent": "codex-mcp-client/0.175.0"
+    },
+    {
+     "http": "POST",
+     "method": "notifications/initialized",
+     "protocolVersion": "2025-06-18",
+     "sentSessionId": false,
+     "status": 202,
+     "issuedSessionId": false,
+     "userAgent": "codex-mcp-client/0.175.0"
+    },
+    {
+     "http": "POST",
+     "method": "tools/list",
+     "protocolVersion": "2025-06-18",
+     "sentSessionId": false,
+     "status": 200,
+     "issuedSessionId": false,
+     "contentType": "text/event-stream",
+     "userAgent": "codex-mcp-client/0.175.0"
+    },
+    {
+     "http": "POST",
+     "method": "tools/call",
+     "protocolVersion": "2025-06-18",
+     "sentSessionId": false,
+     "status": 200,
+     "issuedSessionId": false,
+     "contentType": "text/event-stream",
+     "userAgent": "codex-mcp-client/0.175.0"
+    }
+   ]
+  }
+ }
+}

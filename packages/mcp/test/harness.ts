@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { main, type RunOptions, type RunResult, type Runtime, spawnRun } from "@comforge/cli";
 import { createSpecificationProtocol } from "@comforge/core";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client, InMemoryTransport, ProtocolError } from "@modelcontextprotocol/client";
+import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
 import { BOT, createFakeGitHub, TOKEN } from "../../github/test/fakeGitHub.ts";
 import type { Principal } from "../src/contracts.ts";
 import type { HostServices, RepositoryBinding } from "../src/host.ts";
@@ -240,15 +240,48 @@ export const principal = (
   repositories,
 });
 
-/** An MCP client connected in-process to a server built from `options`. */
-export async function connect(options: ComforgeMcpOptions) {
+/**
+ * The protocol era the in-process tests speak: `legacy` (the 2025 `initialize` handshake, the
+ * default) or `modern` (2026-07-28: `server/discover` and a per-request `_meta` envelope). CI runs
+ * the suite in both, so every assertion is a legacy/modern parity check.
+ */
+export const TEST_ERA: "legacy" | "modern" =
+  process.env.COMFORGE_MCP_TEST_ERA === "modern" ? "modern" : "legacy";
+
+/** A client for `era`: the default 2025 handshake, or pinned to 2026-07-28 (no fallback). */
+export const clientFor = (era: "legacy" | "modern" = TEST_ERA) =>
+  new Client(
+    { name: "test", version: "0" },
+    era === "modern" ? { versionNegotiation: { mode: { pin: "2026-07-28" } } } : {},
+  );
+
+/**
+ * An MCP client connected in-process to a server built from `options`, through the SDK's
+ * era-aware entry (the one `serveStdio` uses). A call to a tool the server does not list is a
+ * JSON-RPC protocol error (-32602, SDK v2), never a tool result: `call` reports it as a refusal
+ * with `protocolError` set, so tests can tell the two apart.
+ */
+export async function connect(options: ComforgeMcpOptions, era: "legacy" | "modern" = TEST_ERA) {
   const server = createComforgeMcpServer(options);
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await server.connect(a);
-  const client = new Client({ name: "test", version: "0" });
+  const serving = serveSdkStdio(() => createComforgeMcpServer(options), { transport: a });
+  const client = clientFor(era);
   await client.connect(b);
   const call = async (name: string, args: Record<string, unknown> = {}) => {
-    const r = await client.callTool({ name, arguments: args });
+    let r: Awaited<ReturnType<Client["callTool"]>>;
+    try {
+      r = await client.callTool({ name, arguments: args });
+    } catch (error) {
+      if (!(error instanceof ProtocolError)) throw error;
+      const body = { protocolError: error.code, message: error.message };
+      return {
+        isError: true,
+        protocolError: error.code as number,
+        body,
+        structured: undefined,
+        text: JSON.stringify(body),
+      };
+    }
     const text = (r.content as { type: string; text: string }[])[0]?.text ?? "null";
     // biome-ignore lint/suspicious/noExplicitAny: tests read results by path
     let body: any = text;
@@ -257,9 +290,48 @@ export async function connect(options: ComforgeMcpOptions) {
     } catch {
       body = { raw: text };
     }
-    return { isError: r.isError === true, body, structured: r.structuredContent, text };
+    return {
+      isError: r.isError === true,
+      protocolError: undefined as number | undefined,
+      body,
+      structured: r.structuredContent,
+      text,
+    };
   };
-  return { client, server, call, close: () => client.close() };
+  return {
+    client,
+    server,
+    call,
+    close: async () => {
+      await client.close();
+      await serving.close();
+    },
+  };
+}
+
+/**
+ * A JSON-RPC answer read off the wire as a 2025-era client reads it: a JSON body, or an SSE
+ * stream whose `message` events carry it (the 2025 revisions allow either; SDK v2's stateless
+ * legacy answers stream). The last message is the response; anything before it is a
+ * notification.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: tests read results by path
+export async function readRpc(response: Response): Promise<any> {
+  const text = await response.text();
+  if (!(response.headers.get("content-type") ?? "").includes("text/event-stream"))
+    return JSON.parse(text);
+  const messages = text
+    .split(/\r?\n\r?\n/)
+    .map((event) =>
+      event
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trimStart())
+        .join("\n"),
+    )
+    .filter((data) => data.length > 0)
+    .map((data) => JSON.parse(data));
+  return messages.at(-1);
 }
 
 export { BOT, TOKEN };

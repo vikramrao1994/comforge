@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createFakeGitHub as createArtifactGitHub } from "../../artifacts/test/fakeGitHub.ts";
 import type { Principal } from "../src/contracts.ts";
 import type { RemoteGovernanceHost, RemoteHost } from "../src/host.ts";
-import { createComforgeMcpServer } from "../src/server.ts";
-import { baseConfig } from "./harness.ts";
+import { baseConfig, connect } from "./harness.ts";
 
 // Artifact exchange over MCP, checkout-free: governed attach, metadata-only listing, and content
 // as native image blocks, bounded text or host-issued links — never base64 in model-visible text.
@@ -81,7 +78,7 @@ function world(capabilities: string[] = ["issues:comment", "artifacts:write"]) {
       : {}),
   });
   async function open(profiles: Principal["profiles"], withLinks = false) {
-    const server = createComforgeMcpServer({
+    const s = await connect({
       repositories: [],
       remoteRepositories: [{ id: "widgets", owner: "acme", name: "widgets" }],
       remote: host(withLinks),
@@ -93,16 +90,13 @@ function world(capabilities: string[] = ["issues:comment", "artifacts:write"]) {
       principal: { id: "owner", profiles, repositories: "*" } as Principal,
       transport: "http",
     });
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await server.connect(a);
-    const client = new Client({ name: "test", version: "0" });
-    await client.connect(b);
+    const client = s.client;
     const raw = (name: string, args: Record<string, unknown>) =>
       client.callTool({ name, arguments: args });
     // biome-ignore lint/suspicious/noExplicitAny: tests read results by path
     const call = async (name: string, args: Record<string, unknown>): Promise<any> =>
       JSON.parse(((await raw(name, args)).content as { text: string }[])[0]?.text ?? "null");
-    return { raw, call, close: () => client.close() };
+    return { raw, call, close: s.close };
   }
   return {
     gh,
@@ -273,14 +267,16 @@ describe("artifact exchange over MCP", () => {
   test("a read-only principal cannot discover or call attach, and only thread URLs are fetched", async () => {
     const w = world();
     const s = await w.open(["read-only"]);
-    const r = await s.raw("comforge_artifacts_attach", {
-      repository: "widgets",
-      issue: 3,
-      files,
-      purpose: "input",
-      execute: false,
-    });
-    expect(r.isError).toBe(true);
+    // An unlisted tool is a protocol error (-32602, SDK v2), never executed.
+    await expect(
+      s.raw("comforge_artifacts_attach", {
+        repository: "widgets",
+        issue: 3,
+        files,
+        purpose: "input",
+        execute: false,
+      }),
+    ).rejects.toThrow("comforge_artifacts_attach not found");
     expect(w.requests).toHaveLength(0);
     const u = await s.call("comforge_artifact_content", {
       repository: "widgets",

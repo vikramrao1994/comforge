@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "major",
+  "summary": "MCP protocol 2026-07-28 alongside the 2025 revisions, on the TypeScript SDK v2 (@modelcontextprotocol/server 2.5.0): one server for both eras on stdio and HTTP; stateless HTTP that re-authorizes every request; optional private discovery caching; legacy: \"reject\".",
+  "breaking": "serveStdio resolves to { close() } (StdioServing) instead of the SDK v1 McpServer. createComforgeMcpServer returns the SDK v2 McpServer: a host that connects it must use v2 transports or serveStdio/createMcpHandler. createHttpHandler issues no Mcp-Session-Id, answers a 2025-era GET or DELETE with 405 and may answer with an SSE body; HttpLimits.maxSessions and sessionIdleMs are accepted and ignored, and sessions() is always 0. A call to a tool the server does not list is a JSON-RPC -32602 error, not an isError result. A 2025-era notifications/cancelled no longer reaches a running call over HTTP. registerComforgeTools still accepts an SDK v1 McpServer. Migration: docs/reference/mcp.md#upgrading-to-sdk-v2.",
+  "covers": []
+}

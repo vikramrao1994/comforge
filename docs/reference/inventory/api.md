@@ -808,7 +808,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `permitted` | function | — |
 | `registerComforgeTools` | function | — |
-| `serveStdio` | function | — |
+| `serveStdio` | function | Serves comforge on stdio. |
 | `trustedConfig` | function | The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts. |
 
 ### `@comforge/mcp/host`

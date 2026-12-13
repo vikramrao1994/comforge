@@ -60,7 +60,8 @@ describe("@comforge/mcp installed from its distribution tarball", () => {
     expect(manifest.dependencies).toEqual(source.dependencies);
     for (const [name, version] of Object.entries(manifest.dependencies as Record<string, string>))
       if (name.startsWith("@comforge/")) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(manifest.dependencies["@modelcontextprotocol/sdk"]).toBe("1.32.2");
+    expect(manifest.dependencies["@modelcontextprotocol/server"]).toBe("2.5.0");
+    expect(manifest.dependencies["@modelcontextprotocol/sdk"]).toBeUndefined();
     const bin = path.join(consumer, "node_modules", ".bin", "comforge-mcp");
     expect(lstatSync(bin).isSymbolicLink()).toBe(true);
     expect(readFileSync(bin, "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);

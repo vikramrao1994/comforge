@@ -65,8 +65,9 @@ export {
   type RegisteredComforgeTools,
   registerComforgeTools,
   SERVER_INSTRUCTIONS,
+  type ToolRegistrar,
 } from "./server.ts";
-export { type StdioOptions, serveStdio } from "./stdio.ts";
+export { type StdioOptions, type StdioServing, serveStdio } from "./stdio.ts";
 export {
   REMOTE_GOVERNANCE_TOOLS,
   REMOTE_READ_TOOLS,

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import path from "node:path";
+import { Client as V2Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport as V2StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { createWorld, type World } from "./harness.ts";
@@ -124,4 +126,34 @@ describe("comforge-mcp over stdio", () => {
     expect(badSet.exitCode).toBe(2);
     expect(badSet.stderr.toString()).toContain("unknown toolset");
   });
+});
+
+describe("comforge-mcp over stdio, both protocol eras (0.16.0)", () => {
+  // The v1 client above is the 2025-era (`initialize`) path; these are the v2 SDK's clients.
+  for (const mode of [{ pin: "2026-07-28" } as const, "auto" as const, "legacy" as const])
+    test(`a v2 client negotiating ${JSON.stringify(mode)} gets the same tools and results`, async () => {
+      world = createWorld();
+      const client = new V2Client(
+        { name: "stdio-v2", version: "0" },
+        { versionNegotiation: { mode } },
+      );
+      await client.connect(
+        new V2StdioClientTransport({
+          command: process.execPath,
+          args: [BIN, "--repository", world.primary],
+          env: { ...world.env },
+          stderr: "pipe",
+        }),
+      );
+      expect(client.getProtocolEra()).toBe(mode === "legacy" ? "legacy" : "modern");
+      const tools = (await client.listTools()).tools.map((t) => t.name);
+      expect(tools).toContain("comforge_status");
+      expect(tools).not.toContain("comforge_start");
+      const caps = await client.callTool({ name: "comforge_capabilities", arguments: {} });
+      expect(caps.structuredContent).toMatchObject({
+        ok: true,
+        data: { repositories: ["widgets"], principal: { id: "local", profiles: ["read-only"] } },
+      });
+      await client.close();
+    });
 });
