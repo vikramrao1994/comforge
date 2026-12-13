@@ -249,16 +249,25 @@ describe("an authenticator that consumes the body", () => {
 });
 
 describe("no per-request retention (SDK 2.5.0 legacy leg)", () => {
-  // createMcpHandler's built-in 2025-era leg in SDK 2.5.0 keeps every served instance reachable
-  // under Node (about 60 KB a request; Bun does not show it), so http.ts routes 2025-era traffic
-  // to the standalone fallback. Measured under Node, where the executable runs.
-  test("a long run of 2025-era requests does not grow the heap with the request count", () => {
-    const r = Bun.spawnSync(
-      ["node", "--expose-gc", path.join(import.meta.dir, "fixtures", "retention.ts"), "1500"],
-      { timeout: 120_000 },
-    );
-    expect(r.exitCode).toBe(0);
-    const { grownBytes } = JSON.parse(r.stdout.toString()) as { grownBytes: number };
-    expect(grownBytes).toBeLessThan(25 * 1024 * 1024);
-  }, 130_000);
+  // SDK 2.5.0 leaves a once-only teardown listener on each request's signal. Where that signal
+  // outlives the request (Node 26.13 shares one between requests; an in-process client passes one
+  // for all its requests), every served instance stays reachable: about 240 KB a request here.
+  // perRequest.ts gives each exchange its own signal and aborts it at the end. Measured under the
+  // Node on PATH (the CI matrix runs 22, 24 and 26), where the executable runs.
+  for (const mode of ["own", "shared"] as const)
+    test(`a long run of 2025-era requests does not grow the heap (${mode} caller signal)`, () => {
+      const r = Bun.spawnSync(
+        [
+          "node",
+          "--expose-gc",
+          path.join(import.meta.dir, "fixtures", "retention.ts"),
+          "1500",
+          mode,
+        ],
+        { timeout: 120_000 },
+      );
+      expect(r.exitCode).toBe(0);
+      const { grownBytes } = JSON.parse(r.stdout.toString()) as { grownBytes: number };
+      expect(grownBytes).toBeLessThan(25 * 1024 * 1024);
+    }, 130_000);
 });

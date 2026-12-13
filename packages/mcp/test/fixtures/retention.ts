@@ -9,6 +9,8 @@ import path from "node:path";
 import { createHttpHandler } from "../../src/http.ts";
 
 const count = Number(process.argv[2] ?? 1500);
+// "shared": every request carries one long-lived caller signal, as an in-process client sends.
+const shared = process.argv[3] === "shared" ? new AbortController().signal : undefined;
 const root = mkdtempSync(path.join(tmpdir(), "comforge-retention-"));
 const dir = path.join(root, "widgets");
 mkdirSync(dir);
@@ -41,6 +43,7 @@ const burst = async (n: number) => {
         new Request("https://h/mcp", {
           method: "POST",
           headers,
+          ...(shared ? { signal: shared } : {}),
           body: JSON.stringify({ jsonrpc: "2.0", id: i + 1, method: "tools/list" }),
         }),
       )

@@ -143,4 +143,40 @@ describe("@comforge/mcp in workerd, as the hosted knowledge Worker composes it",
     });
     expect(r.status).toBe(401);
   });
+
+  test("workerd's memory does not grow with the 2025-era request count", async () => {
+    // The Worker API exposes no heap, so this reads workerd's resident memory from outside:
+    // the retention it guards against grows by hundreds of MB over this run.
+    const descendants = (pid: number): number[] => {
+      const r = Bun.spawnSync(["pgrep", "-P", String(pid)]);
+      const kids = r.stdout.toString().split("\n").filter(Boolean).map(Number);
+      return kids.flatMap((k) => [k, ...descendants(k)]);
+    };
+    const rssKb = () =>
+      descendants(wrangler?.pid as number)
+        .map((pid) => Bun.spawnSync(["ps", "-o", "rss=,comm=", "-p", String(pid)]).stdout.toString())
+        .filter((line) => line.includes("workerd"))
+        .reduce((sum, line) => sum + Number.parseInt(line.trim(), 10), 0);
+    const call = (id: number) =>
+      fetch(URL_, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer reader",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-06-18",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id, method: "tools/list" }),
+      }).then((r) => r.arrayBuffer());
+    // workerd's resident memory swings by about 100 MB either way between collections (measured
+    // after warm-up: -95 MB to +134 MB over these 3,000 requests, either era), so this cannot
+    // resolve small costs. It does catch retained instances: about 240 KB a request, about 700 MB.
+    for (let i = 0; i < 1500; i++) await call(i);
+    const before = rssKb();
+    expect(before).toBeGreaterThan(0);
+    for (let i = 0; i < 3000; i++) await call(i);
+    const grownMb = (rssKb() - before) / 1024;
+    console.log(`workerd RSS growth over 3000 2025-era requests after warm-up: ${grownMb.toFixed(1)} MB`);
+    expect(grownMb).toBeLessThan(350);
+  }, 300_000);
 });

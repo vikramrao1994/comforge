@@ -55,6 +55,11 @@ export {
   KNOWLEDGE_CONFIG_FILE,
   KNOWLEDGE_CONFIG_SCHEMA,
 } from "./knowledge.ts";
+export {
+  createPrincipalServing,
+  type PrincipalServing,
+  type PrincipalServingOptions,
+} from "./perRequest.ts";
 export { MCP_CODES, type McpError, type ToolSuccess } from "./results.ts";
 export {
   type ComforgeMcpOptions,
