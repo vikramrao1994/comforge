@@ -2,16 +2,55 @@
 
 Status: published.
 
+An agent can edit any file in its checkout, including the file that says what it may do. So
+Comforge never takes its rules from the checkout: it reads them from your base branch as merged,
+and it decides every GitHub write it makes in code, before the request is sent. This page says
+who decides a write, what is trusted, and what is outside Comforge's control.
+
+## Who decides a write
+
+`security.authorization` in `comforge.config.json` names who may approve each write Comforge
+makes to GitHub (a specification issue, a pull request, a comment):
+
 | `security.authorization` | Who decides a write |
 |---|---|
 | unset / `null` | nobody: every write is refused (`authorization-required`) |
 | `{ "mode": "operator" }` | whoever runs the CLI with the credential (policy, not enforcement) |
 | `{ "mode": "owner-grant", … }` | the owner's Ed25519 signature per initiative and exact commit, with expiry ≤ 7 days and bounded attempts |
 
-Choose `owner-grant` when an agent, not a person, runs the commands — and keep the signing key
-out of the agent's reach; a key the agent can read protects nothing.
+- **Operator** fits a person running the commands: holding the credential is the decision.
+- **Owner-grant** fits an agent running the commands: each write needs a grant the owner signed
+  with a private key, for that initiative and that exact commit. Keep the signing key out of
+  the agent's reach; a key the agent can read protects nothing.
 
-Boundaries the code enforces:
+Writes are also limited to the capabilities listed in `security.capabilities` (for example
+`pulls:create`, `issues:comment`); anything else is refused before a request is made.
+
+## What is trusted: the base branch, not the checkout
+
+Comforge reads its configuration from the base branch on the remote. A local edit, or a local
+commit that was never merged, changes nothing about what Comforge allows. That is why setting
+up a repository ends with the owner merging the configuration through normal review:
+
+```mermaid
+stateDiagram-v2
+  accTitle: Onboarding states, from no configuration to governed writes
+  accDescr: comforge doctor reports one state. Without a configuration it is uninitialized; with a configuration only in the working tree, a local plan; with a local commit that is not on the remote base branch, awaiting the trusted baseline. Once the configuration is merged and fetched, read-only use works. Without security.authorization on the base branch the state is awaiting owner authorization; with it, ready-read-only until the lifecycle blockers are fixed, then ready-governed.
+  [*] --> uninitialized
+  uninitialized --> local_plan: init --write
+  local_plan --> awaiting_trusted_baseline: committed locally
+  awaiting_trusted_baseline --> awaiting_owner_authorization: merged and fetched
+  awaiting_trusted_baseline --> ready_read_only: merged with an authorization mode
+  awaiting_owner_authorization --> ready_read_only: owner sets the mode on the base branch
+  ready_read_only --> ready_governed: lifecycle blockers fixed
+```
+
+`npx comforge doctor --json` reports the state as `onboarding.state`, spelled with hyphens
+(`local-plan`, `awaiting-trusted-baseline`, …), together with the next step. Read-only use
+(knowledge search, validation) works from `awaiting-owner-authorization` on. The full setup is
+in [onboarding](../getting-started/onboarding.md).
+
+## Boundaries the code enforces
 
 - The configuration is read from the base branch, never the working tree.
 - Validation runs without the GitHub credential and without the `gh` login in its environment.
@@ -28,5 +67,9 @@ Nothing governed runs until the owner merges `comforge.config.json` to the base 
 ([setup](../getting-started/onboarding.md)). Relaxing a policy needs the owner's acceptance for
 that commit ([policy changes](../guides/secure-agent-changes.md#8-govern-changes-to-the-policies-themselves)).
 
-What it does not protect against: anyone with write access using other tools. Use branch
-rulesets for enforcement ([known limitations](../troubleshooting/known-limitations.md)).
+## What it does not protect against
+
+Anyone with write access using other tools: a push from a terminal, the GitHub web UI, or an
+agent without Comforge's hook. Comforge governs the writes it makes, and in supported clients its
+hook denies the direct ones it sees before they run; branch rulesets enforce the rest
+([known limitations](../troubleshooting/known-limitations.md)).

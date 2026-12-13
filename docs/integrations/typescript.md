@@ -21,8 +21,8 @@ npm install --save-exact @comforge/knowledge
   |---|---|---|---|
   | search committed decisions and cite them | `@comforge/knowledge` 0.1.2 | [engineering-knowledge](../../examples/typescript/engineering-knowledge/) | [search](../guides/find-decisions.md) |
   | add your embedding provider (hybrid search) | `@comforge/knowledge` 0.1.2 | [hybrid-retrieval](../../examples/typescript/hybrid-retrieval/) | [hybrid](../guides/hybrid-retrieval.md) |
-  | block a change that weakens agent security | `@comforge/validation` 0.6.0 | [secure-agent-workflow](../../examples/typescript/secure-agent-workflow/) | [security](../guides/secure-agent-changes.md) |
-  | enforce layer boundaries | `@comforge/validation` 0.6.0 | [architecture-validation](../../examples/typescript/architecture-validation/) | [architecture](../guides/enforce-architecture.md) |
+  | block a change that weakens agent security | `@comforge/validation` 0.7.0 | [secure-agent-workflow](../../examples/typescript/secure-agent-workflow/) | [security](../guides/secure-agent-changes.md) |
+  | enforce layer boundaries | `@comforge/validation` 0.7.0 | [architecture-validation](../../examples/typescript/architecture-validation/) | [architecture](../guides/enforce-architecture.md) |
   | attach files to issues and read them back verified | `@comforge/artifacts` 0.2.1 | [artifact-exchange](../../examples/typescript/artifact-exchange/) | [artifacts](../guides/exchange-artifacts.md) |
   | record a side effect so a crash never repeats it | `@comforge/ledger` 0.1.1 | [durable-ledger](../../examples/typescript/durable-ledger/) | [recipe 8](../recipes/08-file-and-sqlite-persistence.md) |
   | decide lifecycle actions, verify owner-signed grants | `@comforge/core` 0.3.0 | [lifecycle-governance](../../examples/typescript/lifecycle-governance/) | [recipe 5](../recipes/05-owner-grants.md) |
