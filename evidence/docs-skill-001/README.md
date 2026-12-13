@@ -7,6 +7,12 @@ base `005a8a8`:
   before any reader or author ran (SHA-256 in `results.json`).
 - [`results.json`](results.json): every reader's score per page version, the skill trial's judged
   scores and preference, and the deviations observed.
+- [`measure.ts`](measure.ts): the runtime and output measurements of the report's tables
+  (`bun evidence/docs-skill-001/measure.ts <baseURL> <label> <out.json>`, from `apps/website`
+  against `bun scripts/serve.ts` on a generated site).
+- [`screenshots.ts`](screenshots.ts): the before and after captures, taken the same way on both
+  heads (`bun evidence/docs-skill-001/screenshots.ts <baseURL> <label> <outDir>`).
 
-Screenshots (homepage before and after at 320–1440 px in both themes, the recorded-output panels,
-the issue's mockups) are attached to the pull request as verified artifacts, not committed.
+Captures are never committed. They are attached to pull request #146 with
+`comforge artifacts attach --commit <tested head>`, so each manifest names the commit it shows;
+pull and verify them with `comforge artifacts pull --pr 146`.

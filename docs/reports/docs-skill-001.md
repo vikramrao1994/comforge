@@ -5,8 +5,10 @@ procedure, an open Mermaid rendering pull request (#136) whose CI was failing, a
 stale release labels and a thin trust page, and a homepage whose four layer chapters showed only
 generic schematics. This initiative consolidates one writing skill, integrates #136 on current
 `main` with its CI failure's root cause fixed, applies the skill to the highest-priority pages,
-and gives each homepage layer its recorded CLI output. Specification: issue #145 and its owner
-scope revision. Base: `005a8a8`. Tested head: the head this report is committed in.
+and gives each homepage layer its recorded outcome as a visual, under website budgets the owner
+raised, with a search index that covers whole pages by section. Specification: issue #145, its
+owner scope revision, and the owner's review of pull request #146 at `1737a32`. Base: `005a8a8`.
+Tested head: the head this report is committed in.
 
 **State: implemented, not deployed.** Nothing was merged, released or deployed; #133 and #136
 stay open for the owner.
@@ -148,55 +150,109 @@ After:
 The homepage client strip: "Claude Code · skills, MCP, enforcing hook" became "Claude Code ·
 skills, MCP, hook · registration"; "Cursor · MCP" became "Cursor · MCP · untested".
 
-## Homepage: recorded output beside each schematic
+## Homepage: each layer's outcome at a glance
 
-The four layer chapters already alternate an explanation and a three-step schematic
-(`CapabilityList`, `MechanismFlow`). Each now has a **Show the recorded output** control that
-opens what the published CLI printed for that task: a cited knowledge search, the hook's denial
-of a direct `git push`, an artifact refused as `verified=false (integrity)`, and a lost write left
-`indeterminate` by `recover`. The text is copied at build time by `scripts/sync.ts` from the
-`text [output]` block of the guide that owns the task (`lib/traces.ts`): exactly one block must
-match, the command must appear on the same page, and `sync:check` fails when the guide changes
-and the copy does not. Nothing is typed by hand, and the panel is labelled "Recorded output · not
-a simulation"; the schematics stay labelled "(schematic)".
+<a id="homepage-recorded-output-beside-each-schematic"></a>
 
-`RecordedOutput` is client-only and lazy: closed by default, no autoplay, 240 ms state token,
-`aria-expanded` and keyboard tested; without JavaScript the schematic and its guide link remain.
-Validation and the workflow keep their existing demos (`ValidationDemo`, `FlagshipWorkflow`); the
-hero, ambient scene, the eight capabilities, anchors and setup call to action are unchanged. The
-issue's storyboard and mockups were used as input; they showed the structure the page already
-has, so the change is the recorded proof, not a re-layout. Ownership is recorded in the
+**First round** (`1737a32`). Each layer chapter gained a **Show the recorded output** control
+opening what the published CLI printed for its task, copied at build time from the guide that
+owns it (`lib/traces.ts`; exactly one block must match, the command must be on the same page).
+The owner's review of that head found the page still text-heavy: small schematics, and evidence
+behind terminal and JSON panels.
+
+**Revision** (owner comment on #145, 2026-12-13). Each chapter now leads with its outcome as a
+visual (`LayerProof`), server-rendered from typed facts that `lib/proofs.ts` parses out of the
+same recorded output. A fact a guide no longer records fails the build; nothing is typed by hand
+or simulated.
+
+| Layer | What the visual shows | Recorded in |
+|---|---|---|
+| Knowledge | the question; the committed decision found (path, title, the cited sentence, section and lines, committed, index at `HEAD`); the one section read back and its size | `find-decisions.md` |
+| Governance | trusted configuration: pass (matches `origin/main`); candidate `363af68`, verify PASS; a direct push denied before it ran, with the governed route; PR #101 published for the same commit, the merge left to a person | `govern-writes.md`, `claude-code.md` |
+| Artifacts | two files with size, SHA-256 prefix and publisher; `spec.md` read as text; `mockup.png` refused, `verified=false (integrity)`, after the example altered its stored bytes | `exchange-artifacts.md` |
+| Ledger | each recorded write's state on a path labelled schematic: `pull.create` succeeded, `issue.comment` indeterminate; the recovery plan, nothing sent | `govern-writes.md` |
+| Validation | the three outcomes as small import graphs: allowed (pass, exit 0), domain importing storage (fail, exit 1), an unresolved import (incomplete, exit 4) | build-time fixtures of the published `@comforge/validation` (`ValidationVerdicts`) |
+
+Knowledge and artifacts are split chapters that alternate sides; governance and the ledger are
+sequences, so they take the full width. Schematics stay labelled "(schematic)", the visuals
+"Recorded", and the raw output remains a closed, client-only disclosure. No motion was added
+beyond the existing 240 ms disclosure, and nothing runs at idle (measured below). The hero,
+ambient scene, eight capabilities, anchors, setup call to action and `FlagshipWorkflow` are
+unchanged. Without JavaScript every visual is present (tested). The storyboard and mockups were
+the input: their scenes map to the rows above, with recorded facts in place of their
+placeholders. On a phone, a jump to `#ledger` leaves the heading below the sticky header
+(`scroll-mt-20`; captured); the header seen over content in the first round's captures came from
+element screenshots, not from the page. Ownership is recorded in the
 [frontend guide](../contributing/website-frontend.md#homepage).
+
+## Budgets
+
+The owner's amendment raised five website ceilings, as maximums, not targets. The constants were
+audited before the change; no security, provenance, accessibility or package limit changed.
+
+| Ceiling (gzip unless noted) | Was | Now | Reviewed head `1737a32` | This revision |
+|---|---|---|---|---|
+| Homepage document | 14,400 B | 35,000 B | 14,326 B | 16,893 B |
+| All client JavaScript | 625,000 B | 900,000 B | 603,681 B | 607,374 B |
+| Largest chunk | 210,000 B | 250,000 B | 182,799 B | 182,800 B |
+| Search index | 105,000 B | 250,000 B | 96,046 B | 178,827 B |
+| Documentation diagram SVG (raw, each) | 10,240 B, one exception at 16,384 B | 35,000 B | largest 15,640 B | 15,640 B |
+
+The 16,384 B exception sat below the new diagram budget, so it was removed rather than left to
+lower its diagram's allowance; an exception may now only raise a budget (tested). Chart and demo
+SVGs keep their 10 KB budget. `budgetProblems` in `scripts/check-output.ts` passes a build at
+every ceiling and fails it one byte over (tested per budget). The rationale is recorded in the
+[frontend guide](../contributing/website-frontend.md#homepage), the
+[visual identity](../contributing/visual-identity.md) and the
+[enforcement map](../contributing/enforcement.md).
+
+## Search
+
+The index carried each page's first 2,300 characters (in the first round, a report's first
+1,200), so a concept late in a long page was not found. Full text measured 368,704 B, over even
+the raised ceiling, so the index is structured instead (`sectionText` in `scripts/sync.ts`):
+
+- a page whose prose is at most 6,000 characters is indexed whole;
+- a longer page contributes the first 600 characters of each `##`/`###` section, cut at a word,
+  with a sentence repeated on the page kept once; a historical report 200 per section;
+- every heading, keyword and diagram description is kept whatever the cut.
+
+Ten task queries were run through the client's MiniSearch settings on the old and the new index.
+Section indexing alone pushed the trust page out of the top three for "owner-grant" and let
+reports crowd task queries; the smaller report budget, whole short pages and a heading that names
+"operator or owner-grant" restored it. On this revision every query's owning page is in the top
+three, including "Codex hook never denies" (troubleshooting) and "artifact integrity verify"
+(the artifacts guide), which the old index missed. Five of the queries, a late-section coverage
+check on four long pages and a stability check are now tests. The cost: opening search fetches
+178,827 B instead of 96,046 B.
 
 ## Measurements
 
-Before: `005a8a8` with #136 integrated, before any page change; after: this head. Local
-`bun run generate` and `check:output`; page heights from the existing composition capture
-(`tests/e2e/screenshots.spec.ts`, light, reduced motion).
+`evidence/docs-skill-001/measure.ts`, one run on each of `1737a32` (the reviewed head) and
+`6258a17` (this revision's code), on the same machine: a cold context per route, desktop 1440 px,
+against the static build (`bun scripts/serve.ts`), level-9 gzip (figures differ slightly from
+`check:output`).
 
-| | Before | After | Budget |
-|---|---|---|---|
-| Homepage document, gzip | 14,358 B | 14,382 B | 14,400 B |
-| JavaScript, gzip (all chunks) | 605,164 B | 607,511 B | unchanged check |
-| Search index, gzip | not measured separately | 96,358 B | 105,000 B |
-| Pages / frozen anchors | 153 / 702 | 154 / 702 | no anchor dropped |
-| Diagrams | 7 | 9 | |
-| Generated site files | 150 | 152 (`data/traces.json`, the new report) | |
-| Homepage height at 1440 / 390 px | 7,373 / 11,208 px | 7,560 / 11,492 px | no horizontal overflow at 320–1440 |
+| Homepage | `1737a32` | `6258a17` |
+|---|---|---|
+| Document, gzip | 14,326 B | 16,893 B |
+| All transfer at load, gzip | 518,502 B | 520,873 B |
+| DOM elements | 760 | 941 |
+| LCP (local, one run) | 160 ms | 96 ms |
+| CLS | 0 | 0 |
+| Animations running 4 s after load | 0 | 0 |
+| Static build (`bun run generate`) | 9 s | 9 s |
 
-The homepage document stayed within its budget by removing words, not by raising it: three
-sentences were tightened (one repeated the hero's "no GitHub credential, no configuration") and a
-redundant heading link was dropped (each client links to its own page). LCP and CLS were not
-measured.
+The docs routes measured (architecture, authorization and trust, the CLI quickstart) kept their
+DOM size, CLS 0 and no idle animation; their documents changed by under 30 B. "JavaScript
+requested before load" swung between runs on a route this change did not touch (architecture:
+93,237 then 40,942 B), so it is not reported as a result. LCP is a single local run, not a field
+measurement.
 
-**Search index.** With this report and the longer pages added, the index reached 105,632 B, over
-its 105,000 B budget. Rather than raise the budget or cut every page, a historical report now
-contributes its first 1,200 characters instead of 2,300 (title and every heading still indexed);
-task pages keep 2,300 (`excerptLength` in `scripts/sync.ts`, tested). A spot check of ten
-queries against the built index found the owning page for owner-grant, indeterminate, awaiting
-owner authorization, stale cleanup, Mermaid and technical writing; misses were terms deep in a
-page beyond its excerpt, as before this change. The troubleshooting page's manifest keywords
-gained the client and recovery terms whose rows sit past its excerpt.
+First round, for the record (`005a8a8` with #136 integrated, then `1737a32`): homepage document
+14,358 → 14,382 B under the then 14,400 B budget, kept there by tightening three sentences;
+pages 153 → 154; diagrams 7 → 9; homepage height 7,373 → 7,560 px at 1440 and 11,208 → 11,492 px
+at 390; no horizontal overflow at 320–1440 px.
 
 ## Blind assessment
 
@@ -246,17 +302,27 @@ cd apps/website && bun run sync:check && bun run check:design && bun run test &&
   && bun run generate && bun run check:output && bun run diagrams:check && bun run hosting:check && bunx playwright test
 ```
 
-`diagrams:check` also ran in the Linux Playwright container (4 px, within tolerance). Not run:
+`diagrams:check` also ran in the Linux Playwright container (4 px, within tolerance). On GitHub,
+every CI job passed on the first round's head `1737a32`, including the website job on its new
+browser step. Screenshots of both rounds (the homepage at 1440, 1024, 768, 390 and 320 px in both
+themes, each layer opened at desktop and phone width, the `#ledger` jump on a phone, and the
+Mermaid diagrams) are attached to the pull request with manifests bound to the tested commit,
+taken with `evidence/docs-skill-001/screenshots.ts`; none is committed. Not run:
 `bun run docs:recipes` and `bun run examples` (no recipe or example changed), browser zoom at
 200/400 % and Lighthouse.
 
 ## Limits and residual risks
 
-- The CI fix for #136 is reasoned from the failing log and a passing image; it is proven only when
-  this pull request's website job runs. `.github/workflows/ci.yml` is a protected path: the
-  security engine reports it for owner review.
-- The recorded homepage traces are as current as the guides they come from; the guides' own
-  "tested with" pins (0.18.2 on several pages) are older than the current release.
+- `.github/workflows/ci.yml` is a protected path: the security engine reports it for owner
+  review.
+- The homepage visuals are as current as the guides they parse; the guides' own "tested with"
+  pins (0.18.2 on several pages) are older than the current release, and their recorded runs use
+  a local synthetic GitHub (`acme/widgets`).
+- Opening search now downloads 178,827 B gzip instead of 96,046 B; it happens only when search
+  opens, and the ceiling is 250,000 B. A section's text past its first 600 characters on a page
+  over 6,000 characters is still not indexed.
+- The homepage document (16,893 B) no longer fits the first round trip; a first visit may pay
+  one more, as the owner accepted.
 - `diagrams:check` allows 8 px of layout movement; a malicious change confined to geometry within
   that tolerance would pass (text, colours, elements and attributes cannot change).
 - The blind trials are small (six readers, two authors, one judge) and use models as readers.
