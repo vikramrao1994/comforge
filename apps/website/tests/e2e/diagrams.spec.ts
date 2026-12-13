@@ -129,29 +129,32 @@ test("keyboard: the diagram frame and its source disclosure are reachable", asyn
   await expect(figure.getByRole("button", { name: "Copy code to clipboard" })).toBeVisible();
 });
 
-test("no diagram page overflows at any width or zoom", async ({ page }) => {
-  // 320 CSS px wide is also 1280 px at 400% zoom; 640 is 1280 px at 200%.
-  for (const width of [320, 390, 640, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const route of Object.keys(PAGES)) {
-      await page.goto(route);
-      await page.waitForLoadState("networkidle");
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, `${route} at ${width}px`).toBeLessThanOrEqual(0);
-      // Labels stay legible: an image is never drawn below three quarters of its size.
-      const scales = await page
-        .locator("figure.docs-diagram img:visible")
-        .evaluateAll((imgs) =>
-          (imgs as HTMLImageElement[]).map(
-            (i) => i.getBoundingClientRect().width / Number(i.getAttribute("width")),
-          ),
+// One test per page: the page list comes from docs/ and grows with it, so a single loop over every
+// page would outgrow the per-test timeout (it did on CI at six pages, docs-skill-001).
+for (const route of Object.keys(PAGES))
+  test(`${route} does not overflow at any width or zoom`, async ({ page }) => {
+    // 320 CSS px wide is also 1280 px at 400% zoom; 640 is 1280 px at 200%.
+    for (const width of [320, 390, 640, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      {
+        await page.goto(route);
+        await page.waitForLoadState("networkidle");
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
-      for (const s of scales) expect(s, `${route} at ${width}px`).toBeGreaterThanOrEqual(0.74);
+        expect(overflow, `${route} at ${width}px`).toBeLessThanOrEqual(0);
+        // Labels stay legible: an image is never drawn below three quarters of its size.
+        const scales = await page
+          .locator("figure.docs-diagram img:visible")
+          .evaluateAll((imgs) =>
+            (imgs as HTMLImageElement[]).map(
+              (i) => i.getBoundingClientRect().width / Number(i.getAttribute("width")),
+            ),
+          );
+        for (const s of scales) expect(s, `${route} at ${width}px`).toBeGreaterThanOrEqual(0.74);
+      }
     }
-  }
-});
+  });
 
 test("diagram pages make no request to another origin", async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "http://127.0.0.1").origin;
