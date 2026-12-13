@@ -8,6 +8,7 @@ import {
   assetUrl,
   budgetFor,
   compareRenderings,
+  DIAGRAM_TYPES,
   type Diagram,
   decodeXml,
   diagramBlock,
@@ -297,21 +298,29 @@ describe("the repository's diagrams", () => {
     // No fence is left for a reader to see as code; an example nested in a longer fence (the
     // website guide shows one) is text, not a diagram.
     expect(content.flatMap((md) => findDiagrams(md, "generated"))).toEqual([]);
-    expect(content.join("\n").match(/^::docs-diagram$/gm)?.length).toBe(7);
+    // One block per fence in docs/, however many there are (counts are not hardcoded).
+    expect(content.join("\n").match(/^::docs-diagram$/gm)?.length).toBe(all.length);
   });
-  it("are seven diagrams on four pages, every one of a supported type", () => {
-    expect(all.map((d) => `${d.source}:${d.kind}`)).toEqual([
+  it("are every fence in docs/, each of a supported type, and keep the diagrams rendered first", () => {
+    for (const d of all) expect(DIAGRAM_TYPES, `${d.source}:${d.line}`).toContain(d.kind);
+    // The seven diagrams of docs-rendering-001 stay; later docs may add more, never silently drop one.
+    const kinds = all.map((d) => `${d.source}:${d.kind}`);
+    for (const k of [
       "docs/benchmarks/guided-integration-001.md:xychart-beta",
-      "docs/concepts/architecture.md:flowchart",
       "docs/concepts/architecture.md:sequenceDiagram",
       "docs/concepts/architecture.md:stateDiagram-v2",
-      "docs/concepts/architecture.md:flowchart",
       "docs/concepts/artifact-exchange.md:flowchart",
       "docs/concepts/repository-policy.md:flowchart",
-    ]);
+    ])
+      expect(kinds).toContain(k);
+    expect(kinds.filter((k) => k === "docs/concepts/architecture.md:flowchart")).toHaveLength(2);
   });
   it("are committed as light and dark SVGs that pass the allowlist and their budgets", () => {
-    expect(committed.length).toBe(14);
+    // Exactly the assets the fences name: two themes per distinct diagram, no orphan.
+    const expected = new Set(
+      all.flatMap((d) => THEMES.map((t) => path.basename(assetPath(d.digest, t)))),
+    );
+    expect(new Set(committed)).toEqual(expected);
     for (const f of committed) {
       const svg = readFileSync(path.join(REPO, ASSET_DIR, f), "utf8");
       expect(budgets.has(f), f).toBe(true);

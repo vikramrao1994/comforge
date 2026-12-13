@@ -36,19 +36,25 @@ up a repository ends with the owner merging the configuration through normal rev
 stateDiagram-v2
   accTitle: Onboarding states, from no configuration to governed writes
   accDescr: comforge doctor reports one state. Without a configuration it is uninitialized; with a configuration only in the working tree, a local plan; with a local commit that is not on the remote base branch, awaiting the trusted baseline. Once the configuration is merged and fetched, read-only use works. Without security.authorization on the base branch the state is awaiting owner authorization; with it, ready-read-only until the lifecycle blockers are fixed, then ready-governed.
+  state "local-plan" as plan
+  state "awaiting-trusted-<br/>baseline" as baseline
+  state "awaiting-owner-<br/>authorization" as owner
+  state "ready-read-only" as readonly
+  state "ready-governed" as governed
   [*] --> uninitialized
-  uninitialized --> local_plan: init --write
-  local_plan --> awaiting_trusted_baseline: committed locally
-  awaiting_trusted_baseline --> awaiting_owner_authorization: merged and fetched
-  awaiting_trusted_baseline --> ready_read_only: merged with an authorization mode
-  awaiting_owner_authorization --> ready_read_only: owner sets the mode on the base branch
-  ready_read_only --> ready_governed: lifecycle blockers fixed
+  uninitialized --> plan: comforge init --write
+  plan --> baseline: committed locally
+  baseline --> owner: merged and fetched
+  baseline --> readonly: merged with an authorization mode
+  owner --> readonly: owner sets the mode on the base branch
+  readonly --> governed: lifecycle blockers fixed
 ```
 
-`npx comforge doctor --json` reports the state as `onboarding.state`, spelled with hyphens
-(`local-plan`, `awaiting-trusted-baseline`, …), together with the next step. Read-only use
-(knowledge search, validation) works from `awaiting-owner-authorization` on. The full setup is
-in [onboarding](../getting-started/onboarding.md).
+`npx comforge doctor --json` reports the state as `onboarding.state`, together with the next
+step and, before `ready-governed`, the lifecycle blockers left (for example a missing credential
+or capability). Read-only use (knowledge search, validation) works from
+`awaiting-owner-authorization` on. The full setup is in
+[onboarding](../getting-started/onboarding.md).
 
 ## Boundaries the code enforces
 

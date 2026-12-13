@@ -44,6 +44,8 @@ Workflow, in order:
    terms and broken links, with file:line. Keep what is right, and every anchor.
 3. **Claim map.** Each claim points at its source: a released API, flag, exit code, record,
    fixture or measurement. Published, implemented, experimental and planned stay distinct.
+   Compare every command and configuration block with the page that owns it and the source
+   (executable, flags, defaults): a behaviour mismatch outranks any wording problem.
 4. **Draft the answer first.** The outcome and a safe command on the first screen; a guide keeps
    the template sections. Show the dry run before any `--execute`.
 5. **Examples and output.** TypeScript comes from `examples/typescript/<task>/` through a

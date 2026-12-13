@@ -160,7 +160,8 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [tdd-001](reports/tdd-001.md),
 [tdd-002](reports/tdd-002.md),
 [tdd-003](reports/tdd-003.md),
-[docs-rendering-001](reports/docs-rendering-001.md)
+[docs-rendering-001](reports/docs-rendering-001.md),
+[docs-skill-001](reports/docs-skill-001.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on
 `main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),

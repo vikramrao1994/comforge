@@ -17,14 +17,14 @@ Status: published (`@comforge/ledger` 0.1.1, `@comforge/cli` 0.21.0).
 ```mermaid
 stateDiagram-v2
   accTitle: The life of one recorded GitHub write
-  accDescr: A write is reserved in the ledger, then marked sending before the request. A definite answer settles it as succeeded or failed. A lost answer makes it indeterminate, and it is never resent automatically. comforge recover searches GitHub: a write it finds becomes succeeded; one a complete search did not find can be given up explicitly with recover --abandon, and becomes abandoned.
+  accDescr: A write is reserved in the ledger, then marked sending before the request. A definite answer settles it as succeeded or failed. A lost answer makes it indeterminate, and it is never resent automatically. comforge recover searches GitHub: a write it finds becomes succeeded; one a complete search did not find can be given up explicitly with recover --abandon and becomes abandoned.
   [*] --> reserved: recorded before any request
   reserved --> sending
   sending --> succeeded: definite answer
   sending --> failed: definite refusal
   sending --> indeterminate: answer lost
   indeterminate --> succeeded: recover finds it on GitHub
-  indeterminate --> abandoned: recover --abandon, after a complete search
+  indeterminate --> abandoned: recover --abandon after a complete search
 ```
 
 An `indeterminate` write stays that way until `recover` settles it: there is no transition that

@@ -1,18 +1,23 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { findDiagrams } from "../../lib/diagrams";
+import { docRoute } from "../../lib/routes";
 
 // Mermaid diagrams in the docs: static images from docs/assets/mermaid (lib/diagrams.ts), one per
 // theme, visible without JavaScript, the source behind a native disclosure.
-const PAGES: Record<string, string[]> = {
-  "/docs/concepts/artifact-exchange": ["How artifacts move between people and agents"],
-  "/docs/concepts/repository-policy": ["From policy and analyzers to a validation report"],
-  "/docs/concepts/architecture": [
-    "Package dependencies",
-    "Answering why something was decided",
-    "Stages of a governed initiative",
-    "Adoption layers",
-  ],
-  "/docs/benchmarks/guided-integration-001": ["Input-equivalent tokens per task, by configuration"],
-};
+// Every page with a Mermaid fence, and its diagrams' accessible titles in order: read from docs/
+// with the site's own parser, so a diagram added to the docs is tested without editing this list.
+const DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../docs");
+const PAGES: Record<string, string[]> = {};
+for (const f of (readdirSync(DOCS, { recursive: true }) as string[])
+  .filter((x) => x.endsWith(".md"))
+  .sort())
+  for (const d of findDiagrams(readFileSync(path.join(DOCS, f), "utf8"), `docs/${f}`)) {
+    const route = docRoute(d.source);
+    PAGES[route] = [...(PAGES[route] ?? []), d.title];
+  }
 const EXCHANGE = "/docs/concepts/artifact-exchange";
 
 /** The diagram images a reader sees: loaded, with a width, and not hidden. */

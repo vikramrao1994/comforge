@@ -3,8 +3,8 @@
 # Set up Cursor with Comforge
 
 Give Cursor read-only access to your repository's committed decisions through the Comforge MCP
-server, with one file you write by hand. **Cursor itself is untested:** this page gives the
-configuration shape Cursor documents for stdio MCP servers, and checks the server without
+server, with one file you write by hand. **Cursor itself is untested:** no Cursor session was
+run. This page gives a stdio entry in the `mcpServers` shape, and checks the server without
 Cursor.
 
 ```json [.cursor/mcp.json]
