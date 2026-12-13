@@ -160,27 +160,31 @@ helpers (issuer validation, step-up, DPoP) are client-side or host-side and were
 
 ## Benchmarks
 
-Published 0.15.0 against the packed candidate, both installed from tarballs, same machine,
-fixture and clients, three alternating rounds; medians across rounds
-(`evidence/mcp-modernization-001/benchmarks.json`):
+Published 0.15.0 against the packed final candidate (0.16.0), both installed from tarballs, on the
+same machine with the same fixture and clients: three alternating rounds on Node 26.3.0, with
+medians across the rounds (`evidence/mcp-modernization-001/benchmarks.json`). Tasks and Apps are
+off in these runs.
 
-| Measure | 0.15.0 | candidate, 2025 era | candidate, 2026-07-28 |
+| Measure | 0.15.0 | 0.16.0, 2025 era | 0.16.0, 2026-07-28 |
 |---|---|---|---|
-| Server time, `comforge_status` p50 / p95 | 0.19 / 0.31 ms | 0.77 / 1.24 ms | 0.80 / 1.11 ms |
-| Server time, `tools/list` p50 / p95 | 0.95 / 1.35 ms | 1.44 / 2.43 ms | 1.45 / 2.43 ms |
+| Server time, `comforge_status` p50 / p95 | 0.17 / 0.26 ms | 0.72 / 1.10 ms | 0.71 / 0.86 ms |
+| Server time, `comforge_capabilities` p50 / p95 | 0.17 / 0.28 ms | 0.78 / 1.52 ms | 0.72 / 1.48 ms |
+| Server time, `tools/list` p50 / p95 | 0.90 / 1.27 ms | 1.37 / 2.22 ms | 1.32 / 1.95 ms |
 | `tools/list`, read-only, full schemas: model-visible bytes | 18,078 | 17,718 | 17,718 |
 | same, wire bytes | 18,122 | 17,785 | 17,909 |
-| stdio spawn to first listing, p50 | 220 ms | 219 ms | 431 ms (client probe, F-10) |
-| Server heap per 1,000 `tools/list`, 2025 era | about 21 MB | about 1 MB | about 1 MB |
-| Installed consumer | 101 packages, 29.3 MB | 10 packages, 21.9 MB | |
-| Tarball | 67,824 B | 65,814 B | |
-| `packages/mcp/src` lines | 5,195 | 5,291 | |
+| stdio spawn to first listing, p50 | 204 ms | 205 ms | 402 ms (client probe, F-10) |
+| Server heap per 1,000 `tools/list`, 2025 era, Node 26.3.0 / 26.13.1 | about 21 / 1 MB | about 1 / 1 MB | |
+| Installed consumer | 101 packages, 29.3 MB | 10 packages, 22.4 MB | |
+| Tarball | 67,824 B | 199,433 B | |
+| `packages/mcp/src` lines (hand-written) | 5,195 | 6,471 | |
 
-The regression: each request now builds its server, which costs about 0.5 to 0.6 ms of server
-time per request in either era. In exchange there is no session table and no affinity. Discovery
-is about 2% smaller (the v2 SDK's JSON Schema output); no token saving is claimed from it. The
-end-to-end client round trip also includes the client SDK's own work (F-9), so it is reported in
-the evidence file but not used to compare servers.
+The cost: each request builds its server, about 0.5 to 0.6 ms more server time per request in
+either era (p95 up to about 1.2 ms more). In exchange there is no session table and no affinity.
+The tarball triples, almost entirely because of the MCP Apps View (430,813 B of HTML, loaded only
+when its resource is read). The installed footprint is still smaller, because the v1 SDK's 90
+dependencies are gone. Discovery is about 2% smaller (the v2 SDK's JSON Schema output); no token
+saving is claimed from it. The end-to-end client round trip also includes the client SDK's own
+work (F-9), so it is in the evidence file but not used to compare servers.
 
 ## Consumers
 
@@ -265,7 +269,9 @@ treats `resultType: "task"` as a result family. Wire shapes are `ext-tasks` 0.2.
 at the pinned head with the ordinary envelope, TDD red recording verified evidence, joins,
 limits, cross-principal refusal, a lost worker becoming `failed` and not rerun, cooperative
 cancellation that never mislabels a recorded validation, two HTTP instances sharing one store,
-and the executable's `--tasks`. Measured (in process, a 2 s validation, `tools/list` sent 1 s in,
+and the executable's `--tasks`. Cancellation is a shared-memory flag that the CLI reads at its
+next checkpoint between commands. The worker thread is usually blocked in a command, so a message
+would not arrive until that command ended, and a command already running is never interrupted. Measured (in process, a 2 s validation, `tools/list` sent 1 s in,
 3 repetitions): synchronous verify answered that `tools/list` at about 2.1 s; as a task within
 6 to 13 ms, the call returning in 1 to 3 ms and the result about 150 ms later than synchronously
 (thread start and polling). Not offered for deliver, recover or cleanup: they write to GitHub, and
@@ -314,15 +320,44 @@ state or configuration format changed, and the CLI and the operation ledger are 
 
 ## Review
 
-Two independent read-only reviewers were given the source diff, the release intent and the
-upgrade guide, but not this report. Their role could not read the initiative checkout, so the
-code was pasted into their briefs. Accepted: F-11, F-12 and a v2 collision test for
-`registerComforgeTools`. Checked and rejected: that a 2025-era answer ends before its tool does
-(the SSE body ends after the result message), that a 2026-07-28 `GET` could hold a stream open (it
-answers 405), and that v2's tool registry is shaped differently (it is a plain object keyed by
-tool name). Kept as is: a callback context without a signal is treated as never cancelled.
-`esbuild` is a root development dependency only for the workerd test, which bundles the way the
-Worker does.
+**First delivery.** Two independent read-only reviewers were given the source diff, the release
+intent and the upgrade guide, but not this report. Their role could not read the initiative
+checkout, so the code was pasted into their briefs. Accepted: F-11, F-12 and a v2 collision test.
+Checked and rejected: that a 2025-era answer ends before its tool does (the SSE body ends after
+the result message), that a 2026-07-28 `GET` could hold a stream open (it answers 405), and that
+v2's tool registry is shaped differently (it is a plain object keyed by tool name).
+
+**Revision 1.** Four independent reviewers, one per area, read the worktree directly
+(read-only) with exact sources and no rationale. Accepted and fixed:
+- **Tasks:**
+  - submission was check-then-act, so concurrent calls could overrun limits or start one call
+    twice (now one exclusive store step);
+  - a cancel message could not reach a thread blocked in a command (now a shared flag);
+  - unhandled rejections;
+  - timeout and shutdown shared one label;
+  - lost tasks stayed `working` until polled;
+  - stale-lock takeover could race;
+  - an unknown head ran unpinned.
+- **Transport:**
+  - a 2026-07-28 client that disconnected freed its concurrency slot while the tool still ran
+    (now held until the work settles, `onCall`);
+  - `serveStdio` did not validate `legacy`;
+  - a closed handler threw instead of answering.
+- **App:**
+  - a stale preview could replace a later one;
+  - the whole dashboard was a live region;
+  - preview buttons had no per-artifact name;
+  - write tools were callable from the View under the default visibility (now model-only);
+  - the CSP was missing from the read content;
+  - untrusted labels were CSS-only;
+  - the reference host forwarded any tool.
+- **Contracts:**
+  - task error codes were missing from the error contract;
+  - the benchmark and size figures were stale (re-measured above);
+  - the rollback note, the per-request cost and the README's client claim overstated.
+
+Each fix has a test. Kept as is: a callback context without a signal is treated as never
+cancelled. `esbuild` is a root development dependency for the workerd test and the View build.
 
 ## Validation
 

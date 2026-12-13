@@ -63,11 +63,14 @@ synchronous as before.
 |---|---|
 | `tools/call` | the input and the repository are checked as for the call; a refusal is the ordinary result. Otherwise a task: `{resultType: "task", taskId, status: "working", ttlMs, pollIntervalMs}` |
 | worker | reads the initiative checkout's head and records it; `comforge_verify` runs pinned to that commit. The ordinary tool call runs on a worker thread, so the server keeps answering |
-| `tasks/get` | the task's status; `completed` carries the call's ordinary result envelope, `failed` an error with a `code` (`worker-lost`, `task-timeout`) |
-| `tasks/cancel` | cooperative: the call stops at its next checkpoint. A validation that finished is `completed`, never relabelled `cancelled` |
+| `tasks/get` | the task's status; `completed` carries the call's ordinary result envelope (a refusal there is the tool's), `failed` an error whose `data.code` is `worker-lost`, `task-timeout`, `task-stopped`, `worker-failed`, `head-unknown`, `profile-denied` or `usage` |
+| `tasks/cancel` | cooperative: the call stops at the CLI's next checkpoint between commands. A command already running is not interrupted, and a validation that finished is `completed`, never relabelled `cancelled` |
 
 A task is visible only to the principal that submitted it, for a tool it still holds; any other
-id is `unknown task`. An identical working call joins that task. Limits: 8 working tasks per
+id is `unknown task`. An identical working call joins that task; a call over a limit is refused
+with `task-limit` (retryable). Submission is one exclusive step of the store, so concurrent calls
+and instances cannot overrun a limit or start one call twice. A timeout fails the task at once,
+but a command already running ends only at its own configured timeout; its result is discarded. Limits: 8 working tasks per
 store, 2 per principal, a 30-minute timeout, and a 1-hour lifetime once finished (`limits`).
 Nothing is retried: a worker that stops before finishing leaves the task `failed`.
 
@@ -236,8 +239,16 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   headers that the proxy does not set.
 - **Your own front end.** A host that authenticates and limits requests itself (OAuth, a quota
   store) serves MCP through `createPrincipalServing({ build })`: `serve(request, principal)` after
-  its checks. It gives each exchange its own abort signal and detaches it when the answer is
-  complete, which SDK 2.5.0 needs to release each served instance.
+  its checks, passing `exchange.onCall` on to `createComforgeMcpServer`. It gives each exchange its
+  own abort signal and detaches it when the answer is complete, which SDK 2.5.0 needs to release
+  each served instance, and resolves only when every tool call of the exchange has finished, so a
+  concurrency bound holds for the work even when a client disconnects.
+- **What a request costs.** Each request builds its server (about 0.6 ms more server time than
+  0.15.0) and its answer is held in memory until complete, up to the largest result (an image of
+  up to 5 MB from `comforge_artifact_content`). There is no process-wide cap since the session
+  limit went: bound total concurrency in front of the handler, or through the per-principal limits
+  and the number of principals. `Vary: Authorization` names only the header a bearer scheme uses;
+  `Cache-Control: private, no-store` is what keeps shared caches out.
 - **Each request is authenticated.** A revoked principal gets 401 at once, and an authenticator
   that throws is treated as no principal. In the candidate nothing outlives a request: there is no
   session table, so any instance can answer any request of either era without affinity. Answers
@@ -302,7 +313,10 @@ The candidate depends on `@modelcontextprotocol/server` 2.5.0 instead of `@model
 7. **To stay on 2025 behaviour** for a while, keep `@comforge/mcp` 0.15.0; to refuse 2025 clients,
    pass `legacy: "reject"`.
 
-Rolling back is pinning 0.15.0 again: no state, record or configuration format changed.
+Rolling back is pinning 0.15.0 again and removing what 0.15.0 lacks: the `--tasks` and `--apps`
+flags, and the `legacy`, `tasks`, `apps`, `discoveryCacheTtlMs` and `onCall` options and
+`createPrincipalServing`. No initiative state, ledger, record or configuration format changed; a
+task store directory is new state that 0.15.0 ignores and can be deleted.
 
 ## Repositories without a checkout
 

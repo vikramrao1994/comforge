@@ -91,7 +91,7 @@ Credentials stay server-owned and are never returned. Writes are authorized by t
 
 - Node.js 22.18 or later, or Bun 1.4 or later; Git on `PATH`.
 - macOS and Linux (the same platforms as `@comforge/cli`).
-- Clients that speak MCP over stdio or Streamable HTTP, protocol 2026-07-28 or a 2025 revision. Claude Code 2.1.276 and Codex CLI 0.175.0 were run against this release's candidate on both transports; Cursor and others are untested (see Documentation).
+- Clients that speak MCP over stdio or Streamable HTTP, protocol 2026-07-28 or a 2025 revision. Claude Code 2.1.276 and Codex CLI 0.175.0 were tried against this release's candidate; Cursor and others are untested (see Documentation).
 
 Details: [compatibility](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md).
 

@@ -11,7 +11,13 @@
   "titleRenderedLiterally": true,
   "injectedImageInHeader": 0,
   "binaryFallbackShown": true,
-  "ariaPressedOnSelection": "true",
+  "ariaCurrentOnSelection": "true",
+  "previewButtonNames": [
+   "Preview dialog-mock.png",
+   "Preview review-notes.md",
+   "Preview trace.bin"
+  ],
+  "untrustedLabelIsText": true,
   "axeViolations": []
  },
  {
@@ -26,7 +32,13 @@
   "titleRenderedLiterally": true,
   "injectedImageInHeader": 0,
   "binaryFallbackShown": true,
-  "ariaPressedOnSelection": "true",
+  "ariaCurrentOnSelection": "true",
+  "previewButtonNames": [
+   "Preview dialog-mock.png",
+   "Preview review-notes.md",
+   "Preview trace.bin"
+  ],
+  "untrustedLabelIsText": true,
   "axeViolations": []
  },
  {
@@ -41,7 +53,13 @@
   "titleRenderedLiterally": true,
   "injectedImageInHeader": 0,
   "binaryFallbackShown": true,
-  "ariaPressedOnSelection": "true",
+  "ariaCurrentOnSelection": "true",
+  "previewButtonNames": [
+   "Preview dialog-mock.png",
+   "Preview review-notes.md",
+   "Preview trace.bin"
+  ],
+  "untrustedLabelIsText": true,
   "axeViolations": []
  },
  {
@@ -56,7 +74,13 @@
   "titleRenderedLiterally": true,
   "injectedImageInHeader": 0,
   "binaryFallbackShown": true,
-  "ariaPressedOnSelection": "true",
+  "ariaCurrentOnSelection": "true",
+  "previewButtonNames": [
+   "Preview dialog-mock.png",
+   "Preview review-notes.md",
+   "Preview trace.bin"
+  ],
+  "untrustedLabelIsText": true,
   "axeViolations": []
  }
 ]

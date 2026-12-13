@@ -1,6 +1,6 @@
 {
  "schema": "comforge-mcp-modernization-benchmark/v1",
- "what": "Published @comforge/mcp 0.15.0 (SDK 1.32.2) against the packed candidate (SDK v2: @modelcontextprotocol/server 2.5.0), each installed from its tarball as an npm consumer installs it, driven by the same script, fixture and clients on one machine. Three alternating rounds (before, after); each value is the median across rounds of the per-round p50/p95. Clients: @modelcontextprotocol/sdk 1.32.2 (2025 era) and @modelcontextprotocol/client 2.5.0 pinned to 2026-07-28.",
+ "what": "Published @comforge/mcp 0.15.0 (SDK 1.32.2) against the packed final candidate (0.16.0 at the head of revision 1: createPrincipalServing, Tasks and Apps code present, both off in these runs) (SDK v2: @modelcontextprotocol/server 2.5.0), each installed from its tarball as an npm consumer installs it, driven by the same script, fixture and clients on one machine. Three alternating rounds (before, after); each value is the median across rounds of the per-round p50/p95. Clients: @modelcontextprotocol/sdk 1.32.2 (2025 era) and @modelcontextprotocol/client 2.5.0 pinned to 2026-07-28.",
  "environment": {
   "os": "macOS (darwin, arm64)",
   "node": "v26.3.0",
@@ -17,115 +17,115 @@
  "results": {
   "httpLatencyMs_capabilities_legacy": {
    "before": {
-    "p50": 0.42,
-    "p95": 0.59,
+    "p50": 0.36,
+    "p95": 0.51,
     "samplesPerRound": 200
    },
    "after": {
-    "p50": 1.12,
-    "p95": 1.73,
+    "p50": 1,
+    "p95": 1.76,
     "samplesPerRound": 200
    }
   },
   "httpLatencyMs_capabilities_modern": {
    "after": {
-    "p50": 6.37,
-    "p95": 7.82,
+    "p50": 5.77,
+    "p95": 7.37,
     "samplesPerRound": 200
    }
   },
   "httpLatencyMs_list_legacy": {
    "before": {
-    "p50": 5.62,
-    "p95": 6.51,
+    "p50": 5.28,
+    "p95": 6.09,
     "samplesPerRound": 200
    },
    "after": {
-    "p50": 6.39,
-    "p95": 8.06,
+    "p50": 6.02,
+    "p95": 7.38,
     "samplesPerRound": 200
    }
   },
   "httpLatencyMs_list_modern": {
    "after": {
-    "p50": 1.68,
-    "p95": 2.7,
+    "p50": 1.52,
+    "p95": 2.4,
     "samplesPerRound": 200
    }
   },
   "httpLatencyMs_status_legacy": {
    "before": {
-    "p50": 0.42,
-    "p95": 0.57,
+    "p50": 0.38,
+    "p95": 0.51,
     "samplesPerRound": 200
    },
    "after": {
-    "p50": 1.03,
-    "p95": 1.56,
+    "p50": 0.97,
+    "p95": 1.4,
     "samplesPerRound": 200
    }
   },
   "httpLatencyMs_status_modern": {
    "after": {
-    "p50": 1.09,
-    "p95": 1.46,
+    "p50": 0.97,
+    "p95": 1.18,
     "samplesPerRound": 200
    }
   },
   "httpServerMs_capabilities_legacy": {
    "before": {
-    "p50": 0.2,
-    "p95": 0.32,
+    "p50": 0.17,
+    "p95": 0.28,
     "samplesPerRound": 200
    },
    "after": {
-    "p50": 0.88,
-    "p95": 1.3,
+    "p50": 0.78,
+    "p95": 1.52,
     "samplesPerRound": 200
    }
   },
   "httpServerMs_capabilities_modern": {
    "after": {
-    "p50": 0.85,
-    "p95": 1.33,
+    "p50": 0.72,
+    "p95": 1.48,
     "samplesPerRound": 200
    }
   },
   "httpServerMs_list_legacy": {
    "before": {
-    "p50": 0.95,
-    "p95": 1.35,
+    "p50": 0.9,
+    "p95": 1.27,
     "samplesPerRound": 200
    },
    "after": {
-    "p50": 1.44,
-    "p95": 2.43,
+    "p50": 1.37,
+    "p95": 2.22,
     "samplesPerRound": 200
    }
   },
   "httpServerMs_list_modern": {
    "after": {
-    "p50": 1.45,
-    "p95": 2.43,
+    "p50": 1.32,
+    "p95": 1.95,
     "samplesPerRound": 200
    }
   },
   "httpServerMs_status_legacy": {
    "before": {
-    "p50": 0.19,
-    "p95": 0.31,
+    "p50": 0.17,
+    "p95": 0.26,
     "samplesPerRound": 200
    },
    "after": {
-    "p50": 0.77,
-    "p95": 1.24,
+    "p50": 0.72,
+    "p95": 1.1,
     "samplesPerRound": 200
    }
   },
   "httpServerMs_status_modern": {
    "after": {
-    "p50": 0.8,
-    "p95": 1.11,
+    "p50": 0.71,
+    "p95": 0.86,
     "samplesPerRound": 200
    }
   },
@@ -222,54 +222,51 @@
   },
   "rssMbAfterLoad_legacy": {
    "before": 216.3,
-   "after": 352.9
+   "after": 353.2
   },
   "rssMbAfterLoad_modern": {
-   "after": 365.8
+   "after": 362.7
   },
   "stdioStartToList_legacy": {
    "before": {
-    "p50": 220.41,
-    "p95": 240.94,
+    "p50": 203.61,
+    "p95": 221.42,
     "samplesPerRound": 20
    },
    "after": {
-    "p50": 218.71,
-    "p95": 238.69,
+    "p50": 204.82,
+    "p95": 219.1,
     "samplesPerRound": 20
    }
   },
   "stdioStartToList_modern": {
    "after": {
-    "p50": 430.51,
-    "p95": 453.22,
+    "p50": 402.22,
+    "p95": 418.64,
     "samplesPerRound": 20
    }
   }
  },
  "retention": {
-  "method": "heapUsed after two forced GCs, before and after bursts of 2025-era or 2026-07-28 requests, server only (raw requests, no client in the process), Node v26.3.0",
+  "method": "server only (raw 2025-era tools/list requests through createHttpHandler, no client in the process), heapUsed after two forced GCs, per 1000 requests",
   "published-0.15.0": {
-   "toolsListMBPer1000": "about 21"
+   "node-26.3.0": "about 21 MB",
+   "node-26.13.1": "about 1 MB"
   },
-  "candidate-before-fix": {
-   "toolsListMBPer1000": "about 233",
-   "cause": "SDK 2.5.0 createMcpHandler built-in legacy leg registers each exchange's teardown on one handler-wide AbortSignal and never removes it; every served instance stays reachable (Node only; Bun does not show it)"
+  "candidate-0.16.0": {
+   "node-26.3.0": "about 1 MB",
+   "node-26.13.1": "about 1 MB"
   },
-  "candidate": {
-   "toolsListMBPer1000": "about 1",
-   "fix": "2025-era requests routed through isLegacyRequest to legacyStatelessFallback; each request gets its own AbortSignal that follows the caller's and is detached when it ends"
-  },
-  "bareSdk2.5.0": {
-   "legacyMBPer1000": "about 62",
-   "modernMBPer1000": "about 1"
-  },
+  "firstAttempt": "routing 2025-era requests to legacyStatelessFallback: about 1 MB on 26.3.0, about 240 KB a request on 26.13.1 (CI failure at 65b9c8b)",
+  "cause": "SDK 2.5.0 leaves a once-only teardown listener on each request's AbortSignal and never removes it; Node 26.13 keeps one signal across requests, and an in-process client passes one long-lived signal",
+  "fix": "createPrincipalServing gives each exchange its own signal, aborted once the answer is complete (runs and removes the listener)",
+  "regressionTests": "packages/mcp/test/http.test.ts with fixtures/retention.ts, own and shared caller signal: about 0.5 to 1.1 MB over 1500 requests on Node 24, 26.3.0 and 26.13.1; 363 MB without the fix",
   "clientSideNote": "With an SDK client in the same process, heap still grows about 75 MB per 1000 list+call pairs for both 0.15.0 and the candidate: about 12 compiled AJV SchemaEnv objects per tools/list in the client. No McpServer or server transport is retained."
  },
  "package": {
   "tarballBytes": {
    "published-0.15.0": 67824,
-   "candidate": 65814
+   "candidate": 199433
   },
   "installedConsumer": {
    "published-0.15.0": {
@@ -278,31 +275,23 @@
    },
    "candidate": {
     "packages": 10,
-    "kilobytes": 21932
+    "kilobytes": 22432
    }
   },
   "sdkKilobytes": {
    "@modelcontextprotocol/sdk 1.32.2": 6248,
    "@modelcontextprotocol/server 2.5.0 + core 2.5.0": 8816
   },
-  "workerdFixtureBundleBytes": 1919290
+  "workerdFixtureBundleBytes": 1919290,
+  "viewBundleBytes": 430813
  },
  "sourceLines": {
-  "packages/mcp/src": {
+  "packages/mcp/src (hand-written)": {
    "published-0.15.0": 5195,
-   "candidate": 5291
+   "candidate": 6471
   },
-  "http.ts": {
-   "published-0.15.0": 233,
-   "candidate": 253
-  },
-  "stdio.ts": {
-   "published-0.15.0": 32,
-   "candidate": 59
-  },
-  "server.ts": {
-   "published-0.15.0": 645,
-   "candidate": 693
+  "packages/mcp/src/apps/reviewDashboardView.ts (generated, one HTML string)": {
+   "candidate": 6
   }
  },
  "tasks": {
