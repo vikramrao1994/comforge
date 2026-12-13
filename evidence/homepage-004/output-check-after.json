@@ -1,0 +1,53 @@
+{
+  "schema": "comforge-website-output-check/v1",
+  "files": 463,
+  "htmlPages": 154,
+  "internalLinksChecked": 27184,
+  "fragmentLinksChecked": 125,
+  "frozenAnchorsChecked": 702,
+  "diagrams": 9,
+  "javascript": {
+    "files": 93,
+    "totalGzip": 610503,
+    "largest": [
+      {
+        "file": "_nuxt/CH90rpk7.js",
+        "gzip": 184327
+      },
+      {
+        "file": "_nuxt/sqlite3-worker1-CycqiL42.js",
+        "gzip": 63243
+      },
+      {
+        "file": "_nuxt/dwqt7Hc_.js",
+        "gzip": 63073
+      },
+      {
+        "file": "_nuxt/B_dpkrwR.js",
+        "gzip": 49586
+      },
+      {
+        "file": "_nuxt/Do2tvG_g.js",
+        "gzip": 37134
+      }
+    ]
+  },
+  "searchIndexGzip": 181094,
+  "homeDocumentGzip": 17670,
+  "budgets": {
+    "largestChunkGzip": 250000,
+    "totalJsGzip": 900000,
+    "searchIndexGzip": 250000,
+    "homeDocumentGzip": 35000
+  },
+  "secretPatterns": [
+    "github-token",
+    "npm-token",
+    "aws-key",
+    "anthropic-key",
+    "openai-key",
+    "slack-token",
+    "private-key"
+  ],
+  "problems": []
+}

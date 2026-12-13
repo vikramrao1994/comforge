@@ -22,8 +22,9 @@ const ambientAnimations = (page: Page) =>
   );
 
 test.describe("layout", () => {
+  // 320 is 1280 CSS px at 400% zoom; 640 and 720 are 1280 and 1440 at 200%.
   for (const scheme of ["light", "dark"] as const)
-    for (const width of [320, 360, 390, 768, 1024, 1440])
+    for (const width of [320, 360, 390, 640, 720, 768, 1024, 1440])
       test(`no horizontal scroll at ${width} px (${scheme}); code panels scroll inside`, async ({
         page,
       }) => {
@@ -74,7 +75,7 @@ test.describe("layout", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /Give agents context\.\s*Give their work boundaries\./,
+      /Give your coding agents\s*more than a codebase\./,
     );
     for (const name of ["Generate setup prompt", "Read the quickstart", "Explore the workflow"])
       await expect(page.getByRole("link", { name })).toBeInViewport();
@@ -462,6 +463,33 @@ test.describe("without JavaScript", () => {
     await expect(page.getByTestId("layer-proof-ledger")).toContainText("abandoned");
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
   });
+  test("the lifecycle schematic reads in full, in order, before the capabilities", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const lifecycle = page.getByTestId("lifecycle");
+    await expect(lifecycle).toContainText("(schematic)");
+    await expect(lifecycle.locator("li")).toHaveCount(7);
+    await expect(lifecycle.locator("li strong")).toHaveText([
+      /^Understand/,
+      /^Specify/,
+      /^Implement/,
+      /^Verify/,
+      /^Deliver/,
+      /^Review/,
+      /^Preserve/,
+    ]);
+    await expect(lifecycle).toContainText("Comforge never merges");
+    await expect(page.locator("#capabilities")).toContainText(
+      "Not a coding agent, a sandbox or a hosted platform",
+    );
+    const order = await page.evaluate(() => {
+      const l = document.querySelector("[data-testid=lifecycle]");
+      const c = document.querySelector("[data-testid=capability-overview]");
+      return l && c ? l.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING : 0;
+    });
+    expect(order).toBeTruthy();
+  });
 });
 
 test.describe("recorded proof", () => {
@@ -485,6 +513,7 @@ test.describe("recorded proof", () => {
         .include("[data-testid^=layer-proof]")
         .include("[data-testid=proof-strip]")
         .include("[data-testid=validation-verdicts]")
+        .include("[data-testid=lifecycle]")
         .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
         .analyze();
       expect(results.violations, scheme).toEqual([]);

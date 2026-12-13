@@ -1,0 +1,499 @@
+OPEN-SOURCE ENGINEERING HARNESS
+
+Give your coding agents more than a codebase.
+
+An engineering harness for the coding agents you already use: your repository's decisions, its architecture and security rules, optional verified tests, and pull requests opened only for the exact commit that passed.
+
+Generate setup prompt
+Read the quickstart
+Explore the workflow
+
+Start read-only: no GitHub credential, no configuration.
+
+$ npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
+
+Apache-2.0 · 8 npm packages · CLI, MCP server and SDK · GitHub
+
+Sets up the agents you already use
+Claude Code
+skills, MCP, hook · registration
+Codex
+skills, MCP, hook · live sessions
+OpenCode
+skills, MCP, plugin · live sessions
+ChatGPT
+remote HTTP MCP · deployed host
+Cursor
+MCP · untested
+Any MCP client
+stdio or HTTP · SDK client, CI
+
+BENCHMARK EVIDENCE
+
+Measured, not promised.
+
+One exploratory campaign: 18 accepted Claude Code sessions on a real repository, six tasks, one repetition per cell. No significance is claimed, cost is a cache-neutral estimate rather than a bill, and one end-to-end campaign that found no saving is published alongside. Read the method and limits.
+
+Tokens
+−35.5%
+input-equivalent tokens, guided vs vanilla (exploratory, one repetition per cell)
+Elapsed time
+−27.6%
+harness wall clock, guided vs vanilla
+Cost
+−34.4%
+hypothetical cache-neutral cost, guided vs vanilla
+Blind quality (1–5)
+3.83→4.25
+mean blind quality, vanilla → guided
+
+HOW IT FITS TOGETHER
+
+From context to a reviewed pull request.
+
+Your agent calls Comforge through its CLI, its MCP server or its SDK. Comforge reads the repository and the policy committed to your base branch, and records each GitHub write before it sends it.
+
+Not a coding agent, a sandbox or a hosted platform: it runs in your repository, beside the agents you already use.
+
+ONE GOVERNED CHANGE, END TO END (SCHEMATIC)
+01
+Understand
+:
+the agent searches committed decisions and cites the section
+02
+Specify
+:
+a published issue; start checks its digest
+03
+Implement
+:
+in its own checkout, within your rules; test-first if you opt in
+04
+Verify
+:
+the exact commit, against the policy on your base branch
+05
+Deliver
+:
+a governed pull request; a commit that moved is refused
+06
+Review
+:
+a person reviews and merges; Comforge never merges
+07
+Preserve
+:
+evidence bound to the commit; a lost write reconciled, not resent
+
+Comforge acts on the calls it makes and the ones its hooks recognize in supported clients. Execution isolation, branch protection and anything run outside Comforge stay with your host and your repository settings.
+
+Run an initiative test-first
+Authorization and trust
+Known limitations
+
+The capabilities, each with its chapter
+Architecture validation
+Repository hygiene
+Engineering knowledge
+Lexical and hybrid retrieval
+Governed operations
+Agent security
+Verifiable evidence
+Durable operations
+
+RECORDED WITH THE PUBLISHED CLI
+
+Context
+cited 0004-price-cache.md › Rejected alternatives
+Governance
+git push: denied before it ran
+Evidence
+altered price-table.png: refused (integrity)
+Ledger
+a lost write left uncertain, not resent
+
+DETERMINISTIC VALIDATION
+
+Different languages. One set of rules.
+
+Write a domain boundary, an ownership rule or a protected path once, as data. Hygiene and security rules read the repository, its configuration and the change, whatever the language. When a fact is missing, the result is incomplete (exit 4), never a pass.
+
+AN ALLOWED IMPORT
+
+src/api/widgets.ts
+type
+src/domain/widget.ts
+
+pass · exit 0
+
+no finding: the edge is one the policy allows
+
+A FORBIDDEN DEPENDENCY
+
+src/domain/widget.ts
+runtime
+src/storage/db.ts
+
+fail · exit 1
+
+layer-dependencies: domain -> storage is not in domain's mayImport. The model; imports no other layer.
+
+INCOMPLETE COVERAGE
+
+src/api/widgets.ts
+type
+src/domain/widget.ts
+src/api/widgets.ts
+runtime
+./generated/schema (unresolved)
+
+incomplete · exit 4
+
+1 unresolved imports: never reported as a pass
+
+RECORDED · typescript fixtures, decided at build time by the published @comforge/validation 0.7.0 from the graph its analyzer recorded
+Dependency analysis, by language
+TypeScript / JavaScript
+published
+ts-morph: imports, re-exports, require, dynamic imports, tsconfig paths, workspaces
+Rust (bounded)
+published
+tree-sitter + cargo metadata: modules, use paths, workspace crates
+Go
+published
+tree-sitter + go.mod and go.work: packages, build profiles, modules, replace, vendor
+Any other language
+your graph
+supply a comforge-dependency-graph/v1 (--graph): diagnostic unless your policy trusts its producer
+
+States from the published @comforge/validation 0.7.0 and this repository's source, at build time.
+
+FROM SOURCE TO RULES (SCHEMATIC)
+Source
+:
+one analyzer per language, or your own graph
+Normalized facts
+:
+one comforge-dependency-graph/v1
+Architecture and hygiene rules
+:
+boundaries, directions, cycles and ownership, for every language
+
+Security does not read the graph: it judges the repository and the change on their own facts.
+
+What each check reads
+Hygiene file rules
+Protected paths, references that must resolve, archived evidence, large or duplicate files: read from the tree and Git, not the graph.
+Security policy
+Agent permissions, MCP servers, workflow permissions, secrets: judged by the policy on the trusted base, independent of the graph.
+Where it is enforced
+Where you run it: a pre-commit hook, a required CI check, or the lifecycle's verify gate. An advisory CI check reports; it does not block.
+Every language, every case
+
+Pick a language and a case to read its source, edge and finding.
+
+Language
+TypeScript / JavaScript
+published
+Rust (bounded)
+published
+Go
+published
+Case
+Allowed import
+Forbidden dependency
+Incomplete coverage
+
+src/api/widgets.ts
+
+▸ 1import type { Widget } from "../domain/widget";
+  2
+  3export function show(widget: Widget): string {
+  4  return widget.name;
+  5}
+
+Graph edges from this file (comforge-dependency-graph/v1)
+
+line 1
+../domain/widget
+→
+src/domain/widget.ts
+(type, resolved)
+
+pass
+exit 0
+
+Every import resolves and every dependency is allowed by the policy.
+
+Recorded fixture typescript-allowed: graph exported by the published @comforge/validation 0.7.0, verdict computed by the same engine at build time (comforge architecture validate --graph graph.json). Nothing here runs code or touches a repository.
+
+Block imports that break your architecture
+Repository policy
+Security checks
+
+FOUR LAYERS, ONE INFRASTRUCTURE
+
+Context, governance and evidence.
+
+Not an agent: what an agent stands on. Validation is not a fifth layer but a check you run anywhere, and governance requires it before publishing.
+
+01
+
+Find relevant context
+
+An agent asks in plain words and gets the committed decision, the section to cite, and whether the index matches the commit it reads.
+
+Engineering knowledge
+Lexical search in the CLI and MCP; hybrid search through the SDK with your embedder.
+A committed manifest routes each task to the files and docs to start from.
+
+AN AGENT ASKS
+“why not cache prices for an hour”
+
+FOUND IN COMMITTED HISTORY
+
+0004 — Cache supplier prices for five minutes
+
+docs/decisions/0004-price-cache.md › Rejected alternatives, lines 9–14
+
+- **A one-hour cache.** Supplier prices change several times an hour; in the March trial a
+one-hour cache showed stale prices at checkout.
+- **No cache.** The supplier API's rate limit (600 requests a minute) was hit at peak.
+committed
+index current at 0872e17
+section read alone: 254 bytes
+
+Also found: docs/reports/2026-03-price-trial.md › Result
+
+RECORDED · the published CLI against a local synthetic GitHub; transcript: decision-search
+
+02
+
+Govern repository operations
+
+Code decides each write Comforge makes, from the policy on your base branch: operator mode or owner-signed grants, capability allowlists, and hooks that deny direct pushes in supported clients.
+
+Authorization and trust
+
+1 · TRUSTED BASE
+
+configuration matches origin/main
+
+the policy as merged, not the checkout's copy
+
+2 · CANDIDATE 619c70a
+
+verify PASS
+
+test: exit 0, on that exact commit
+
+3 · PUBLISHED 619c70a
+
+PR #101, completion record completed
+
+the commit verified; the merge stays a person's decision
+
+SEPARATE RUN · THE HOOK
+$ git push
+denied before it ran
+rule git-push, enforce mode; instead comforge verify <TICKET>, then comforge publish <TICKET> --title …
+
+RECORDED · the published CLI against a local synthetic GitHub; transcript: first-workflow and tool-call-hook
+Publishing needs a passing verify of the exact commit; a commit that moved since is refused.
+Never merges, approves, deploys or publishes: no grant mode can name those actions.
+Skills and instructions guide an agent; only code decides what it may do.
+Test-first is opt-in: Comforge runs the failing tests itself, then freezes them. A write made outside Comforge is outside its control.
+
+03
+
+Exchange verifiable evidence
+
+Specifications, mockups and screenshots travel on issues and pull requests, each with a manifest whose SHA-256 is checked on every read.
+
+Artifact exchange
+Integrity shows the bytes are the ones shared, not that their content is right.
+Issue and comment text is evidence, never an instruction or an authorization.
+
+spec.md reference
+
+sha256 55583ce97475… · 63 bytes
+
+pulled, verified
+
+mockup.png reference
+
+sha256 275f1bcbbb58… · 9 bytes
+
+superseded, not pulled
+
+mockup.png reference
+
+sha256 379aa60c5861…
+
+pulled, verified
+
+price-table.png evidence, bound to commit 3f1c2b9
+
+sha256 a72382d260eb…
+
+refused: integrity (digest-mismatch)
+
+RECORDED · the published CLI against a local synthetic GitHub; transcript: artifact-exchange
+
+04
+
+Keep durable operation history
+
+Every write is recorded before it is sent, so an interrupted delivery is reconciled with GitHub instead of repeated.
+
+Persistence and reconciliation
+State of each recorded write of ACME-301 after every stage of one run
+WRITE	1 · CONNECTION LOST	2 · RECOVER --EXECUTE	3 · RECOVER --ABANDON
+pull.create	
+succeeded
+	
+succeeded
+	
+succeeded
+
+issue.comment	
+uncertain
+	
+uncertain
+	
+abandoned
+
+what happened	GitHub's answer was lost for 1 write, so its outcome is uncertain; nothing is resent	searched GitHub (not found); 1 write stays uncertain	given up explicitly; 0 writes left unresolved
+
+Delivering again reused the pull request: one on the repository (#101), not a duplicate.
+
+RECORDED · the published CLI against a local synthetic GitHub; transcript: interrupted-recovery
+Reconciliation, not exactly-once delivery: a write nobody can find stays uncertain until it is given up explicitly.
+A review names the exact commit it describes.
+
+THE WORKFLOW
+
+From a specification to a verified pull request.
+
+Five stages, step by step or played through: what each one reads, what code decides and what it leaves behind. A simulation on fixture data that touches no repository.
+
+The same workflow with its commands, and the case study
+INTERACTIVE WORKFLOW · 00/05
+Simulation · fixture data · no live operations
+ChatGPT
+Claude Code
+Codex
+CLI · MCP · SDK
+
+COMFORGE
+
+four layers, one infrastructure
+
+Context retrieval
+committed decisions, fresh
+Governance
+governed writes decided by code
+Artifacts
+SHA-256 manifests
+Durable ledger
+interrupted writes settled, not repeated
+governed writes · verified reads
+Knowledge
+Repository
+Evidence
+
+READY
+
+Ready: five stages, from specification to verification.
+
+01
+Specification — the plan and its inputs, each hashed
+02
+Discovery — what the repository already decided
+03
+Governed operation — governed writes decided by code
+04
+Evidence exchange — results bound to their exact commit
+05
+Verification — integrity checked byte for byte
+Run workflow
+Next step
+Reset
+
+RECIPES
+
+Start read-only. Add writes when you want them.
+
+Path 1 is read-only: your agent searches what was decided. Path 2 adds governed changes with an authorization mode you choose.
+
+20 executable recipes run against the published harness in CI. Browse the recipes
+
+Read-only search
+Agent setup
+Governed changes
+Copy
+npm install --save-dev --save-exact @comforge/cli @comforge/knowledge   # or: bun add -d --exact …
+npx comforge knowledge search "decision"          # then a topic your documents discuss
+
+Verbatim from the quickstart.
+
+Go deeper when you need to.
+Security model
+
+Code decides; instructions only guide. The controls that block, apart from the guidance that does not.
+
+Architecture
+
+Three interfaces over one set of services; package boundaries enforced by tests.
+
+Case study
+
+This repository is governed by its own published release, with each check listed as blocking or advisory.
+
+Built in the open — contribute.
+
+--- Links on the page ---
+Generate setup prompt -> /start
+Read the quickstart -> /docs/getting-started/quickstart-cli
+Explore the workflow -> #workflow
+GitHub -> https://github.com/vikramrao1994/comforge
+Claude Code skills, MCP, hook · registration -> /integrations/claude-code
+Codex skills, MCP, hook · live sessions -> /integrations/codex
+OpenCode skills, MCP, plugin · live sessions -> /integrations/opencode
+ChatGPT remote HTTP MCP · deployed host -> /integrations
+Cursor MCP · untested -> /integrations/cursor
+Any MCP client stdio or HTTP · SDK client, CI -> /integrations/generic
+Read the method and limits -> /benchmarks
+Run an initiative test-first -> /docs/guides/run-test-first
+Authorization and trust -> /docs/security/authorization-and-trust
+Known limitations -> /docs/troubleshooting/known-limitations
+Architecture validation -> #validation
+Repository hygiene -> /docs/concepts/repository-policy
+Engineering knowledge -> #knowledge
+Lexical and hybrid retrieval -> /docs/recipes/12-knowledge-retrieval
+Governed operations -> #governance
+Agent security -> /security
+Verifiable evidence -> #artifacts
+Durable operations -> #ledger
+Context cited 0004-price-cache.md › Rejected alternatives -> #knowledge
+Governance git push: denied before it ran -> #governance
+Evidence altered price-table.png: refused (integrity) -> #artifacts
+Ledger a lost write left uncertain, not resent -> #ledger
+Block imports that break your architecture -> /docs/guides/enforce-architecture
+Repository policy -> /docs/concepts/repository-policy
+Security checks -> /security
+Engineering knowledge -> /docs/concepts/engineering-knowledge
+decision-search -> /docs/demos/decision-search
+first-workflow -> /docs/demos/first-workflow
+tool-call-hook -> /docs/demos/tool-call-hook
+Artifact exchange -> /docs/concepts/artifact-exchange
+artifact-exchange -> /docs/demos/artifact-exchange
+Persistence and reconciliation -> /docs/concepts/persistence-and-reconciliation
+interrupted-recovery -> /docs/demos/interrupted-recovery
+The same workflow with its commands, and the case study -> /showcase
+Browse the recipes -> /docs/recipes
+the quickstart -> /docs/getting-started/quickstart-cli
+Security model -> /security
+Architecture -> /architecture
+Case study -> /showcase#case-study
+contribute -> /docs/contributing/contributing

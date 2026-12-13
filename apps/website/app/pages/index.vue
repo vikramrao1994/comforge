@@ -4,16 +4,15 @@
 // utils/homepage.ts and utils/validation.ts; facts come from the generator (useSite).
 import validation from "../../.generated/data/validation-languages.json";
 import { CAPABILITIES } from "~/utils/capabilities";
-import { CLIENTS, DEEPER, firstCommand, measuredFigures, VALIDATION_FLOW, VALIDATION_LINKS, VALIDATION_READS } from "~/utils/homepage";
+import { CLIENTS, DEEPER, firstCommand, HERO, LIFECYCLE, LIFECYCLE_LINKS, LIFECYCLE_SCOPE, measuredFigures, VALIDATION_FLOW, VALIDATION_LINKS, VALIDATION_READS } from "~/utils/homepage";
 import { languageRows, publishedLanguageList } from "~/utils/validation";
 
 const { site, repository } = useSite();
-const headline = "Give agents context. Give their work boundaries.";
-const summary = "Comforge gives the coding agents you already use what your repository already decided, checks their changes against your architecture, hygiene and security rules, and lets deterministic code decide each write it makes.";
+const summary = HERO.summary;
 useSeoMeta({
-  title: headline,
+  title: HERO.headline,
   description: summary,
-  ogTitle: "Comforge — give agents context, give their work boundaries",
+  ogTitle: `Comforge — ${HERO.headline}`,
   ogDescription: summary,
   ogType: "website",
 });
@@ -51,8 +50,8 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
     <section class="ambient-scene relative isolate border-b border-default">
       <AmbientField />
       <div class="mx-auto max-w-4xl px-4 pb-12 pt-14 text-center sm:px-6 lg:pt-24">
-        <p class="eyebrow">Open-source agent infrastructure</p>
-        <h1 class="mt-5 text-4xl font-semibold leading-[1.04] tracking-tight text-highlighted sm:text-6xl xl:text-7xl">Give agents context. <br class="hidden sm:inline">Give their work boundaries.</h1>
+        <p class="eyebrow">{{ HERO.kicker }}</p>
+        <h1 class="mt-5 text-balance text-4xl font-semibold leading-[1.04] tracking-tight text-highlighted sm:text-6xl xl:text-7xl">{{ HERO.headline }}</h1>
         <p class="mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl">{{ summary }}</p>
         <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
           <UButton to="/start" size="lg" trailing-icon="i-lucide-arrow-right">Generate setup prompt</UButton>
@@ -103,9 +102,18 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
 
     <section id="capabilities" ref="overview" class="scroll-mt-20" aria-labelledby="overview-title">
       <div :class="band">
-        <p class="eyebrow">Capabilities</p>
-        <h2 id="overview-title" :class="h2">What your agents get besides the code.</h2>
-        <ul class="mt-10 grid grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-4" data-testid="capability-overview">
+        <p class="eyebrow">How it fits together</p>
+        <h2 id="overview-title" :class="h2">From context to a reviewed pull request.</h2>
+        <div class="mt-4 grid gap-x-16 gap-y-3 text-muted lg:grid-cols-2">
+          <p>{{ LIFECYCLE_SCOPE.is }}</p>
+          <p class="font-semibold text-highlighted">{{ LIFECYCLE_SCOPE.isNot }}</p>
+        </div>
+        <MechanismFlow v-bind="LIFECYCLE" class="mt-8" data-testid="lifecycle" />
+        <p class="mt-2 flex flex-wrap gap-x-6 text-sm">
+          <NuxtLink v-for="l in LIFECYCLE_LINKS" :key="l.to" :to="l.to" :class="linkRow">{{ l.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+        </p>
+        <h3 class="mt-12 text-sm font-semibold text-highlighted">The capabilities, each with its chapter</h3>
+        <ul class="mt-4 grid grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-4" data-testid="capability-overview">
           <li v-for="c in CAPABILITIES" :key="c.key" class="border-t border-default">
             <NuxtLink :to="c.to" class="flex min-h-24 flex-col justify-between gap-3 py-4 font-semibold text-highlighted underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-primary)">
               <CapabilityGlyph :capability="c.key" role="feature" />

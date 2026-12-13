@@ -10,14 +10,14 @@ repository and checked in CI, so none of them can drift from its source.
 |---|---|---|
 | Mark | an accent tile with a prompt chevron and cursor bar | Comforge is used from a terminal and by agents that run commands; the mark says "developer tool" without borrowing any product's symbol |
 | Wordmark | lowercase `comforge`, geometric monoline strokes drawn as paths | renders identically with no font installed (on GitHub, npm and in the social card) |
-| Headline | *Give your coding agents more than a codebase.* | the outcome a developer gets: the agents they already use also get the history, rules and shared files around the code |
+| Headline | *Give your coding agents more than a codebase.* | the outcome a developer gets: the agents they already use also get the history, rules and shared files around the code; the homepage's hero uses it too since #147, so the README, the social card and the site say one thing |
 | Category | *An open-source engineering harness for the agents you already use* | says what kind of thing it is, and that it is not itself an agent |
 | Palette | restrained slate: ink `#0f172a` / `#f8fafc`, muted `#475569` / `#94a3b8`, accent `#1f2937` / `#e2e8f0`, canvas `#ffffff` / `#0f172a` (light / dark), one source for every generated asset and the website (`PALETTE` in `tooling/brand/brand.ts`, mirrored by `apps/website/app/assets/css/main.css`) | aligned with the owner's design system; monochrome so that colour is left for meaning; every text pairing has a contrast ratio of at least 4.5:1 |
 | Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving (kept on purpose) |
 | People in diagrams | warm amber-tinted boxes | marks owner and human actions, distinct from software (kept on purpose) |
 | Homepage background | one ambient scene behind the hero only: a sparse, irregular field of star-like dots in the slate tokens, with one ripple from the centre that plays once, CSS only (`AmbientField`; [its rules](website-frontend.md#ambient-scene)) | requested by the owner for the product-first homepage (#116), the sweep replaced by the ripple in #129; it is geometry, not a second illustration: the forge stack stays the only motif, and there is no colour, glow or image asset |
 | Icons | monochrome Lucide line glyphs in `currentColor`, one glyph per capability, three sizes by role (32 px section, 20 px feature, 16 px for a link's arrow); decorative, beside the text they mark ([the icon rules](website-frontend.md#icons)) | lets a reader find a capability by shape without adding colour or a second motif; the text, not the glyph, carries the meaning |
-| Schematics | a mechanism in three labelled steps, in text and borders only, marked "(schematic)" | explains how something works without implying a measurement; readable without CSS or a picture |
+| Schematics | a mechanism in a few labelled steps (three for one capability, seven for the homepage's lifecycle), in text and borders only, marked "(schematic)" | explains how something works without implying a measurement; readable without CSS or a picture |
 
 ## Assets and their sources
 

@@ -761,7 +761,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Give agents context. Keep their work accountable. Infrastructure for agents that build software: context, governance, artifacts and a durable ledger.",
+    text: "Give your coding agents more than a codebase. An open-source engineering harness for the coding agents you already use: repository knowledge, architecture, hygiene and security rules, optional verified test-first work and governed pull requests, over four layers: knowledge, governance, artifacts and a durable ledger.",
   },
   {
     route: "/start",

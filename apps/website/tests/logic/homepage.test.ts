@@ -3,6 +3,10 @@ import {
   CLIENTS,
   DEEPER,
   firstCommand,
+  HERO,
+  LIFECYCLE,
+  LIFECYCLE_LINKS,
+  LIFECYCLE_SCOPE,
   measuredFigures,
   VALIDATION_FLOW,
 } from "../../app/utils/homepage";
@@ -57,6 +61,37 @@ describe("homepage content (utils/homepage.ts)", () => {
       "Any MCP client",
     ]);
     for (const l of [...CLIENTS, ...DEEPER]) expect(l.to).toMatch(/^\//);
+  });
+  it("uses the brand headline and says what kind of thing Comforge is", () => {
+    // The brand headline is shared with the README and the social card
+    // (docs/contributing/visual-identity.md#identity).
+    expect(HERO.headline).toBe("Give your coding agents more than a codebase.");
+    expect(HERO.kicker).toMatch(/engineering harness/i);
+    expect(HERO.summary).toMatch(/coding agents you already use/);
+    expect(HERO.summary).toMatch(/optional/); // test-first is never presented as mandatory
+    for (const word of ["AI-native", "enterprise", "reliable", "guarantee"])
+      expect(HERO.summary.toLowerCase()).not.toContain(word.toLowerCase());
+  });
+  it("draws the lifecycle in order, with its boundaries beside it", () => {
+    expect(LIFECYCLE.steps.map((s) => s.label)).toEqual([
+      "Understand",
+      "Specify",
+      "Implement",
+      "Verify",
+      "Deliver",
+      "Review",
+      "Preserve",
+    ]);
+    const step = (label: string) => LIFECYCLE.steps.find((s) => s.label === label)?.detail ?? "";
+    expect(step("Implement")).toMatch(/if you opt in/);
+    expect(step("Verify")).toMatch(/exact commit/);
+    expect(step("Review")).toMatch(/person .*merges; Comforge never merges/);
+    expect(step("Preserve")).toMatch(/reconciled, not resent/);
+    expect(LIFECYCLE.note).toMatch(/hooks recognize/);
+    expect(LIFECYCLE.note).toMatch(/isolation/);
+    expect(LIFECYCLE_SCOPE.isNot).toMatch(/Not a coding agent, a sandbox or a hosted platform/);
+    expect(LIFECYCLE_LINKS.map((l) => l.to)).toContain("/docs/guides/run-test-first");
+    for (const l of LIFECYCLE_LINKS) expect(l.to).toMatch(/^\/docs\//);
   });
   it("draws the validation schematic from source through normalized facts to the rules, with security apart", () => {
     expect(VALIDATION_FLOW.steps.map((s) => s.label)).toEqual([

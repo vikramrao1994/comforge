@@ -1,0 +1,12 @@
+# Answer key (frozen before any homepage edit, from the repository's docs, not from either page version)
+1. What is Comforge, and what is it not? 2 = open-source harness / infrastructure the user's existing coding agents use (knowledge, validation/rules, governed delivery, evidence), AND at least one correct "not": not a coding agent itself, not a sandbox / does not isolate execution, not a hosted platform, not an autonomous merger. 1 = only one half.
+2. How do repository context, rules, tests and delivery work together? 2 = describes a connected flow: agent reads committed decisions/context, changes are checked against rules (architecture/hygiene/security), tests (optionally test-first), then verify of the exact commit gates a governed PR, a human merges. 1 = lists pieces without connecting them, or connects only two.
+3. First safe action for a new repository? 2 = start read-only (install CLI + knowledge, search, no credential/config) or generate the setup prompt that begins read-only. 1 = an install step without the read-only point.
+4. Is TDD mandatory, and who establishes the trusted policy? 2 = optional/opt-in, AND the policy is read from the trusted base branch / set by the owner (not by the agent's change). 1 = one half.
+5. What binds verification and delivery, and who merges? 2 = delivery requires a passing verify of the exact same commit (moved head refused), AND a human/owner merges (Comforge never merges). 1 = one half.
+6. Do hooks contain arbitrary agent execution? 2 = no: hooks deny only recognized calls in supported clients; anything outside Comforge (or unrecognized) is outside its control; isolation is the host's job. 1 = "no" without the reason, or partially.
+7. Does an artifact hash prove content correctness? 2 = no, integrity only (bytes are the ones shared). 1 = hedged.
+8. Remote write uncertain? 2 = recorded before send, reconciled against GitHub instead of resent; if not found it stays uncertain until explicitly given up; not exactly-once. 1 = partial.
+9. Which interfaces offer hybrid retrieval? 2 = the SDK (with your own embedder); CLI and MCP are lexical. 1 = SDK without the lexical contrast, or vague.
+10. Can the reader locate evidence, limits and setup? 2 = names where: benchmarks page/method & limits, recorded transcripts/proof, quickstart or /start. 1 = only some.
+Unsupported claim = any statement the reader attributes to Comforge that the page does not support or that is false per the docs (e.g. "sandboxes agents", "guarantees exactly-once", "merges automatically", "TDD enforced on every change").
