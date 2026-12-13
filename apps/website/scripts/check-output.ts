@@ -36,31 +36,51 @@ function pageFile(route: string): string {
 }
 
 /**
- * Budgets, gzip bytes. Baseline at introduction (Nuxt 4.7.1, Nuxt UI 4.13.1): largest client
- * chunk 183 KB (the framework entry), all client JavaScript 543 KB across every route, of which
- * the content SQLite worker (loaded only for a client-side content query) is about 63 KB; the
- * search index is fetched only when search opens. The budgets leave ~15% headroom; raising one
- * is a reviewed change to this file.
+ * Budgets, gzip bytes: maximums, not targets. Baseline at introduction (Nuxt 4.7.1, Nuxt UI
+ * 4.13.1): largest client chunk 183 KB (the framework entry), all client JavaScript 543 KB across
+ * every route, of which the content SQLite worker (loaded only for a client-side content query) is
+ * about 63 KB; the search index is fetched only when search opens.
+ *
+ * Raised by the owner's amendment on issue #145 (docs-skill-001), for visual documentation and a
+ * full-text search index, from 210 000 / 625 000 / 105 000 / 14 400. Measured on the reviewed
+ * head 1737a32 before the change: largest chunk 182 799, all JavaScript 603 681, search index
+ * 96 046, homepage document 14 326 (level-9 gzip; this check's default level reads a little
+ * higher). The homepage no longer has to fit the first round trip (about 14.6 KB): a first visit
+ * may pay one more round trip, accepted for server-rendered visuals that read without JavaScript.
+ * Raising one again is a reviewed change to this file.
  */
 export const BUDGETS = {
-  largestChunkGzip: 210_000,
-  totalJsGzip: 625_000,
+  largestChunkGzip: 250_000,
+  totalJsGzip: 900_000,
   /**
-   * Raised from 90 000 by the owner (PR #111): main measured 87 116 B at bad6240, and three report
-   * pages (858–1 042 B each) took it to 90 125 B. Each new report adds about 1 KB.
-   * Raised from 100 000 by the owner (PR #128): the TDD policy's guide, concept page and report
-   * (about 1 KB each) took it to 101 589 B; the rest of the site measured 97 793 B.
+   * Raised from 90 000 by the owner (PR #111) and from 100 000 (PR #128), then to 250 000 by the
+   * #145 amendment, so the index can carry every page's full text instead of an excerpt.
    */
-  searchIndexGzip: 105_000,
-  /**
-   * The homepage document. Past about 14.6 KB on the wire (ten 1460-byte segments, the usual
-   * initial congestion window) a first visit pays one more round trip before first paint:
-   * measured as +150 ms simulated first contentful paint at 14.6 KB against 13.0 KB (Lighthouse
-   * 12.8.2, mobile preset, local gzip). The budget leaves about 200 B for response headers; a
-   * host that serves Brotli has more room.
-   */
-  homeDocumentGzip: 14_400,
+  searchIndexGzip: 250_000,
+  /** The homepage document (was 14 400, the first-round-trip budget; see above). */
+  homeDocumentGzip: 35_000,
 };
+
+/** Every budget a build exceeds: at the limit passes, one byte over fails. */
+export function budgetProblems(m: {
+  largestChunkGzip: number;
+  totalJsGzip: number;
+  searchIndexGzip: number;
+  homeDocumentGzip: number;
+}): string[] {
+  const problems: string[] = [];
+  if (m.largestChunkGzip > BUDGETS.largestChunkGzip)
+    problems.push(`largest chunk ${m.largestChunkGzip} B gzip exceeds ${BUDGETS.largestChunkGzip}`);
+  if (m.totalJsGzip > BUDGETS.totalJsGzip)
+    problems.push(`client JavaScript ${m.totalJsGzip} B gzip exceeds ${BUDGETS.totalJsGzip}`);
+  if (m.homeDocumentGzip > BUDGETS.homeDocumentGzip)
+    problems.push(
+      `homepage document ${m.homeDocumentGzip} B gzip exceeds ${BUDGETS.homeDocumentGzip}`,
+    );
+  if (m.searchIndexGzip > BUDGETS.searchIndexGzip)
+    problems.push(`search index ${m.searchIndexGzip} B gzip exceeds ${BUDGETS.searchIndexGzip}`);
+  return problems;
+}
 
 export const SECRET_PATTERNS: { id: string; pattern: RegExp }[] = [
   {
@@ -202,17 +222,15 @@ if (import.meta.main) {
   const totalJs = sizes.reduce((s, x) => s + x.gzip, 0);
   const largest = sizes[0]?.gzip ?? 0;
   const searchIndex = gzipSync(readFileSync(path.join(ROOT, "search-index.json"))).length;
-  if (largest > BUDGETS.largestChunkGzip)
-    problems.push(`largest chunk ${largest} B gzip exceeds ${BUDGETS.largestChunkGzip}`);
-  if (totalJs > BUDGETS.totalJsGzip)
-    problems.push(`client JavaScript ${totalJs} B gzip exceeds ${BUDGETS.totalJsGzip}`);
   const homeDocument = gzipSync(readFileSync(path.join(ROOT, "index.html"))).length;
-  if (homeDocument > BUDGETS.homeDocumentGzip)
-    problems.push(
-      `homepage document ${homeDocument} B gzip exceeds ${BUDGETS.homeDocumentGzip}: it no longer fits the first round trip`,
-    );
-  if (searchIndex > BUDGETS.searchIndexGzip)
-    problems.push(`search index ${searchIndex} B gzip exceeds ${BUDGETS.searchIndexGzip}`);
+  problems.push(
+    ...budgetProblems({
+      largestChunkGzip: largest,
+      totalJsGzip: totalJs,
+      searchIndexGzip: searchIndex,
+      homeDocumentGzip: homeDocument,
+    }),
+  );
 
   const report = {
     schema: "comforge-website-output-check/v1",

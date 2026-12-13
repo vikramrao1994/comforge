@@ -6,7 +6,9 @@ import {
   ASSET_DIR,
   assetPath,
   assetUrl,
+  BUDGET_EXCEPTIONS,
   budgetFor,
+  budgetKey,
   compareRenderings,
   DIAGRAM_TYPES,
   type Diagram,
@@ -22,7 +24,7 @@ import {
   svgSize,
   THEMES,
 } from "../../lib/diagrams";
-import { diagramProblems } from "../../scripts/check-output";
+import { BUDGETS, budgetProblems, diagramProblems } from "../../scripts/check-output";
 import { generate, placeDiagrams, plainText } from "../../scripts/sync";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -206,7 +208,7 @@ describe("the rendered SVG allowlist", () => {
   });
   it("holds an SVG to the diagram's budget", () => {
     const big = svg(`<path d="${"M0 0 ".repeat(LIMITS.svgBytes / 5)}"/>`);
-    expect(svgProblems(big).join()).toMatch(/over the 10240-byte budget/);
+    expect(svgProblems(big).join()).toMatch(/over the 35000-byte budget/);
     expect(svgProblems(big, 1_000_000)).toEqual([]);
   });
 });
@@ -276,7 +278,11 @@ describe("the build check (scripts/sync.ts placeDiagrams)", () => {
     expect(r.problems.join()).not.toMatch(/no rendered/);
   });
   it("fails on a budget exception that matches no diagram", () => {
-    expect(run(both).problems.join()).toMatch(/budget exception .* matches no diagram/);
+    const a = assets(both);
+    const got = placeDiagrams([{ source: "docs/x.md", md }], a.read, a.list, {
+      "docs/gone.md · A removed diagram": { bytes: 40_000 },
+    });
+    expect(got.problems.join()).toMatch(/budget exception .* matches no diagram/);
   });
 });
 
@@ -329,12 +335,13 @@ describe("the repository's diagrams", () => {
       expect(svg, f).not.toMatch(/animation|@keyframes|foreignObject|data-/);
     }
   });
-  it("hold every diagram to its own budget, and the exception to the one diagram it names", () => {
-    const d = findDiagrams(
-      readFileSync(path.join(REPO, "docs/concepts/architecture.md"), "utf8"),
-      "docs/concepts/architecture.md",
-    );
-    expect(d.map(budgetFor)).toEqual([LIMITS.svgBytes, LIMITS.svgBytes, 16_384, LIMITS.svgBytes]);
+  it("hold every diagram to the 35 000-byte documentation budget; an exception may only raise it", () => {
+    expect(LIMITS.svgBytes).toBe(35_000);
+    for (const d of all) expect(budgetFor(d), budgetKey(d)).toBeGreaterThanOrEqual(LIMITS.svgBytes);
+    for (const [key, e] of Object.entries(BUDGET_EXCEPTIONS))
+      expect(e.bytes, `${key} would lower its diagram's allowance`).toBeGreaterThan(
+        LIMITS.svgBytes,
+      );
   });
   it("index their accessible text for search, never their source", () => {
     const index = JSON.parse(files.get("public/search-index.json") as string) as {
@@ -392,5 +399,27 @@ describe("a committed asset is checked against a fresh rendering", () => {
   it("refuses layout that moved further than the tolerance", () => {
     const got = compareRenderings(r("Plan", "10"), r("Plan", String(10 + GEOMETRY_TOLERANCE + 1)));
     expect(got).toMatchObject({ ok: false, reason: expect.stringMatching(/over the/) });
+  });
+});
+
+describe("the output budgets (scripts/check-output.ts budgetProblems)", () => {
+  const at = { ...BUDGETS };
+  it("are the owner's ceilings from the #145 amendment", () => {
+    expect(BUDGETS).toEqual({
+      largestChunkGzip: 250_000,
+      totalJsGzip: 900_000,
+      searchIndexGzip: 250_000,
+      homeDocumentGzip: 35_000,
+    });
+  });
+  it("pass a build exactly at every ceiling", () => {
+    expect(budgetProblems(at)).toEqual([]);
+  });
+  it.each(
+    Object.keys(BUDGETS) as (keyof typeof BUDGETS)[],
+  )("fail a build one byte over %s, and only that one", (key) => {
+    const got = budgetProblems({ ...at, [key]: BUDGETS[key] + 1 });
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain(`exceeds ${BUDGETS[key]}`);
   });
 });

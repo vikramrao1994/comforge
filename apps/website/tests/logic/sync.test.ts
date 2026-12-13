@@ -6,7 +6,7 @@ import {
   COLLAPSE_LINES,
   codeGroups,
   collapseLongShell,
-  excerptLength,
+  FULL_PAGE_CHARS,
   generate,
   keptAnchors,
   type PageManifest,
@@ -14,6 +14,8 @@ import {
   parseChangelog,
   placeDocs,
   rewriteLinks,
+  SECTION_CHARS,
+  sectionText,
   sequenceLinks,
   snippetUnder,
   syncKey,
@@ -92,14 +94,6 @@ describe("generated site data", () => {
     const index = JSON.parse(files.get("public/search-index.json") as string) as { id: string }[];
     const ids = new Set(index.map((d) => d.id));
     for (const d of nav.docs) expect(ids.has(d.route), d.route).toBe(true);
-    // Only historical reports carry a shorter excerpt; every task page keeps 2,300 characters.
-    expect(excerptLength("docs/reports/docs-skill-001.md")).toBe(1200);
-    for (const s of [
-      "docs/guides/find-decisions.md",
-      "docs/concepts/architecture.md",
-      "docs/recipes/README.md",
-    ])
-      expect(excerptLength(s)).toBe(2300);
     expect(files.get("public/sitemap.xml")).toContain("/compare/serena");
     expect(files.get("public/sitemap.xml")).toContain(`<loc>${siteUrl()}/</loc>`);
     expect(files.get("public/robots.txt")).toContain(`Sitemap: ${siteUrl()}/sitemap.xml`);
@@ -328,5 +322,76 @@ describe("interface tabs and long reproduction scripts", () => {
   it("every docs page converts: no group marker reaches the site", () => {
     for (const [name, text] of files)
       if (name.startsWith("content/")) expect(text, name).not.toContain("<!-- code-group:");
+  });
+});
+
+describe("search index by section (scripts/sync.ts sectionText)", () => {
+  const { files } = generate();
+  const index = JSON.parse(files.get("public/search-index.json") as string) as {
+    id: string;
+    text: string;
+  }[];
+  const text = (id: string) => index.find((e) => e.id === id)?.text ?? "";
+
+  it("keeps the opening of every section, cut at a word, and a repeated sentence once", () => {
+    // Long enough to be indexed by section; a short page is indexed whole (below).
+    const md = `Intro words here.\n\n## One\n\n${"alpha ".repeat(FULL_PAGE_CHARS / 5)}\n\n## Two\n\nRepeated sentence that is long enough to count. Then more.\n\n### Three\n\nRepeated sentence that is long enough to count. Late concept.`;
+    const got = sectionText(md, 80);
+    expect(got.split(" · ")).toHaveLength(4);
+    expect(got).toContain("Intro words here.");
+    expect(got).toContain("Late concept.");
+    expect(got.match(/Repeated sentence/g)).toHaveLength(1);
+    for (const part of got.split(" · ")) expect(part.length).toBeLessThanOrEqual(80);
+    expect(SECTION_CHARS).toBe(600);
+    expect(FULL_PAGE_CHARS).toBe(6_000);
+    const short =
+      "Intro.\n\n## A\n\n" + "word ".repeat(300) + "\n\n## B\n\nThe end of a short page.";
+    expect(sectionText(short)).toContain("The end of a short page.");
+    expect(sectionText(short)).not.toContain(" · ");
+    const tags = sectionText(
+      '<a id="old"></a>\n\nKept <sub>1</sub> and `comforge verify <TICKET>`.',
+    );
+    expect(tags).toContain("Kept 1 and comforge verify <TICKET");
+    expect(tags).not.toMatch(/<a |<sub>|id=/);
+  });
+
+  // Concepts that sit past the first 2,300 characters of a long page, where the earlier index
+  // (one excerpt per page) never reached: each is the opening of its section.
+  it.each([
+    ["/docs/troubleshooting/troubleshooting", "Codex project hook never denies anything"],
+    ["/docs/guides/secure-agent-changes", "quietly weakening the policies that judge it"],
+    ["/docs/concepts/persistence-and-reconciliation", "File adapter requirements"],
+    ["/docs/security/authorization-and-trust", "Anyone with write access using other tools"],
+  ])("finds %s by a concept near its end: %s", (id, phrase) => {
+    expect(text(id).toLowerCase()).toContain(phrase.toLowerCase());
+  });
+});
+
+describe("search ranking over the generated index (the client's MiniSearch settings)", async () => {
+  const { default: MiniSearch } = await import("minisearch");
+  const { files } = generate();
+  const list = JSON.parse(files.get("public/search-index.json") as string) as { id: string }[];
+  const search = new MiniSearch<{ id: string }>({
+    fields: ["title", "keywords", "headings", "text", "section"],
+    searchOptions: { boost: { title: 4, keywords: 3, headings: 2 }, prefix: true, fuzzy: 0.15 },
+  });
+  search.addAll(list);
+  const top = (q: string, n: number) =>
+    search
+      .search(q)
+      .slice(0, n)
+      .map((r) => r.id);
+  // Task queries and the page that owns the answer, within the first results a reader sees.
+  it.each([
+    ["owner-grant signing key", "/docs/security/authorization-and-trust", 3],
+    ["indeterminate write recover", "/docs/concepts/persistence-and-reconciliation", 5],
+    ["Codex hook never denies", "/docs/troubleshooting/troubleshooting", 5],
+    ["search committed decisions", "/docs/guides/find-decisions", 3],
+    ["mermaid diagram", "/docs/contributing/website", 5],
+  ])("“%s” finds %s in the top %i", (q, id, n) => {
+    expect(top(q, n)).toContain(id);
+  });
+  it("ranks the same way on every build", () => {
+    expect(top("verify publish", 10)).toEqual(top("verify publish", 10));
   });
 });

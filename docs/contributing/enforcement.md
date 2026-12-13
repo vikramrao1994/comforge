@@ -95,7 +95,7 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | A scoped style never continues a selector after `:global(…)` | `apps/website/scripts/check-design.ts` | blocking | website job; Vue keeps only the global part |
 | Every Mermaid fence is an accepted source with committed, allowlisted, in-budget light and dark SVGs, and no unused SVG is committed; docs use no GitHub alert and no raw HTML outside the allowlist | `apps/website/lib/diagrams.ts`, `apps/website/lib/markdown.ts`, run by `apps/website/scripts/sync.ts` | blocking | `sync:check` and every build, including Cloudflare's |
 | No page shows a Mermaid fence as code, and every diagram has both images with an accessible name | `apps/website/scripts/check-output.ts` | blocking | website job |
-| Generated pages have no broken internal link and stay inside the script budget | `apps/website/scripts/check-output.ts` | blocking | website job |
+| Generated pages have no broken internal link and stay inside the output budgets (homepage document 35,000 B, largest chunk 250,000 B, all JavaScript 900,000 B, search index 250,000 B, gzip; at the limit passes, one byte over fails) | `apps/website/scripts/check-output.ts` (`budgetProblems`) | blocking | website job |
 | Art direction, editorial order and component reuse | `docs/contributing/website-frontend.md`, skill `contributor-website` | advisory | review decides |
 
 ## Test selection

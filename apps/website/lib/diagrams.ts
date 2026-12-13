@@ -34,21 +34,19 @@ export type Theme = (typeof THEMES)[number];
 export const DIAGRAM_TYPES = ["flowchart", "sequenceDiagram", "stateDiagram-v2", "xychart-beta"];
 
 /** Bounds on untrusted input: Mermaid's layout cost grows with the source. */
-export const LIMITS = { bytes: 8_000, lines: 120, renderMs: 20_000, svgBytes: 10_240 } as const;
+export const LIMITS = { bytes: 8_000, lines: 120, renderMs: 20_000, svgBytes: 35_000 } as const;
 
 /** Fonts every reader's system has metric-compatible versions of, so labels fit their boxes. */
 export const FONT = "Arial, Helvetica, 'Liberation Sans', sans-serif";
 
 /**
- * Diagrams allowed over the 10 KB per-SVG budget of the visual identity, each with its reason.
- * Keyed by source file and accessible title; an exception that matches no diagram fails the build.
+ * Diagrams allowed over the per-SVG budget, each with its reason. Keyed by source file and
+ * accessible title; an exception that matches no diagram fails the build. The budget was 10 240 B
+ * (the visual identity's 10 KB) with one exception at 16 384 B; the owner's amendment on #145 made
+ * it 35 000 B for documentation diagrams, so that exception, now below the general budget, was
+ * removed rather than left to lower its diagram's allowance.
  */
-export const BUDGET_EXCEPTIONS: Record<string, { bytes: number; why: string }> = {
-  "docs/concepts/architecture.md · Stages of a governed initiative": {
-    bytes: 16_384,
-    why: "13 states and 11 labelled transitions: the path geometry alone is over 5 KB (about 3 KB gzip, as served)",
-  },
-};
+export const BUDGET_EXCEPTIONS: Record<string, { bytes: number; why: string }> = {};
 
 export function budgetKey(d: Pick<Diagram, "source" | "title">): string {
   return `${d.source} · ${d.title}`;

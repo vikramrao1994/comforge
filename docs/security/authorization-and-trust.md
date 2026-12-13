@@ -7,7 +7,7 @@ Comforge never takes its rules from the checkout: it reads them from your base b
 and it decides every GitHub write it makes in code, before the request is sent. This page says
 who decides a write, what is trusted, and what is outside Comforge's control.
 
-## Who decides a write
+## Who decides a write: operator or owner-grant
 
 `security.authorization` in `comforge.config.json` names who may approve each write Comforge
 makes to GitHub (a specification issue, a pull request, a comment):

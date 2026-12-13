@@ -45,6 +45,7 @@ import {
   THEMES,
 } from "../lib/diagrams";
 import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdown";
+import { buildProofs, type Ref } from "../lib/proofs";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
 import { siteUrl } from "../lib/site";
 import { extractTrace, TRACES } from "../lib/traces";
@@ -350,6 +351,7 @@ export function placeDiagrams(
   sources: { source: string; md: string }[],
   readAsset: (rel: string) => string | null,
   listAssets: () => string[],
+  exceptions: Record<string, unknown> = BUDGET_EXCEPTIONS,
 ): { blocks: Map<string, { d: Diagram; block: string }[]>; problems: string[]; count: number } {
   const problems: string[] = [];
   const blocks = new Map<string, { d: Diagram; block: string }[]>();
@@ -388,7 +390,7 @@ export function placeDiagrams(
   }
   for (const rel of listAssets())
     if (!expected.has(rel)) problems.push(`${rel} is not named by any diagram: ${render}`);
-  for (const key of Object.keys(BUDGET_EXCEPTIONS))
+  for (const key of Object.keys(exceptions))
     if (!seen.has(key))
       problems.push(`lib/diagrams.ts: budget exception "${key}" matches no diagram`);
   return { blocks, problems, count };
@@ -800,15 +802,19 @@ export const STATIC_PAGES = [
 ];
 
 export function plainText(md: string): string {
-  return md
-    .replace(/^---[\s\S]*?---/, "")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/[#>*_`|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    md
+      .replace(/^---[\s\S]*?---/, "")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/```[\s\S]*?```/g, " ")
+      // Kept anchors and the few inline tags the docs use; a placeholder like <TICKET> stays.
+      .replace(/<\/?(?:a|sub|sup|br|span|div|img)\b[^>]*>/gi, " ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[#>*_`|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 /**
@@ -823,9 +829,51 @@ export function pageKeywords(md: string, extra: string[]): string {
   return [...new Set([...extra, ...codes])].join(" ");
 }
 
-/** How much of a page's text the search index carries (see searchIndex). */
-export function excerptLength(source: string): number {
-  return source.startsWith("docs/reports/") ? 1200 : 2300;
+/** Characters of each section's prose the search index carries (see sectionText). */
+export const SECTION_CHARS = 600;
+
+/** A page whose prose is at most this long is indexed whole (sectionText). */
+export const FULL_PAGE_CHARS = 6_000;
+
+/**
+ * A historical report indexes less of each section than a task page: reports are cited as
+ * evidence, and at full weight their length outranked the pages that own a task (measured on ten
+ * task queries, docs-skill-001). Titles and headings of reports are indexed in full.
+ */
+export function sectionChars(source: string): number {
+  return source.startsWith("docs/reports/") ? 200 : SECTION_CHARS;
+}
+
+/**
+ * A page's searchable text, section by section: the opening of the page and of every `##`/`###`
+ * section, each up to `chars` characters cut at a word, in page order, with a sentence repeated on
+ * the page kept once. A concept near the end of a long page is still found by its section, which
+ * one excerpt of the page's start never reached.
+ */
+export function sectionText(md: string, chars = SECTION_CHARS): string {
+  // A short page is indexed whole: the cut only pays off on long ones.
+  if (plainText(md).length <= FULL_PAGE_CHARS) return plainText(md);
+  const parts = md.split(/^(?=#{2,3}\s)/m);
+  const seen = new Set<string>();
+  return parts
+    .map((part) => {
+      const text = plainText(part.replace(/^#{2,3}\s+[^\n]*\n/, ""));
+      const cut =
+        text.length <= chars
+          ? text
+          : text.slice(0, text.lastIndexOf(" ", chars) + 1 || chars).trim();
+      return cut
+        .split(/(?<=[.!?])\s+/)
+        .filter((sentence) => {
+          const key = sentence.toLowerCase();
+          if (sentence.length > 40 && seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .join(" ");
+    })
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function searchIndex(docs: DocEntry[], pages: { route: string; title: string; text: string }[]) {
@@ -852,19 +900,21 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
         headings,
         keywords: pageKeywords(md, [...d.keywords, ...d.interfaces]),
         // A diagram's source is not prose; its accessible title and description are, where it is.
-        // Each page contributes its first 2,300 characters: the index stays within its budget
-        // as pages are added, without raising it (adoption-001). A historical report contributes
-        // its first 1,200 (its title and every heading stay indexed): readers search for tasks,
-        // and reports are where a task's evidence is cited from, not the task (docs-skill-001).
-        text: plainText(
-          replaceDiagrams(
-            md,
-            findDiagrams(md, d.source).map((x) => ({
-              d: x,
-              block: `${x.title}. ${x.description}`,
-            })),
+        // Every section contributes its opening (sectionText), so the index covers whole pages
+        // within its budget (docs-skill-001; it was each page's first 2,300 characters).
+        // A diagram's accessible title and description are always indexed, whatever the cut.
+        text: [
+          sectionText(
+            replaceDiagrams(
+              md,
+              findDiagrams(md, d.source).map((x) => ({ d: x, block: "" })),
+            ),
+            sectionChars(d.source),
           ),
-        ).slice(0, excerptLength(d.source)),
+          ...findDiagrams(md, d.source).map((x) => `${x.title}. ${x.description}`),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       };
     }),
   ];
@@ -986,6 +1036,18 @@ export function generate(): {
     return [{ ...got.trace, page: docRoute(spec.source) }];
   });
   files.set("data/traces.json", `${JSON.stringify(traces, null, 2)}\n`);
+  // The same recorded output as typed facts, for each layer's visual (lib/proofs.ts).
+  const proofs = buildProofs(read);
+  problems.push(...proofs.problems);
+  if (proofs.proofs) {
+    const withPages = Object.fromEntries(
+      Object.entries(proofs.proofs).map(([k, p]) => [
+        k,
+        { ...p, refs: p.refs.map((r: Ref) => ({ ...r, page: docRoute(r.source) })) },
+      ]),
+    );
+    files.set("data/proofs.json", `${JSON.stringify(withPages, null, 2)}\n`);
+  }
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
   if (compare.success) {
     // Comforge's own rows cite this repository: pin them to the commit the site is built from.

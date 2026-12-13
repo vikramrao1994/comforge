@@ -1,14 +1,18 @@
 <script setup lang="ts">
 // The four layers as chapters, in the order of the forge stack in the workflow: what the layer
-// does, how it works (one small schematic), the boundary it keeps, and where the reference lives.
+// does, how it works (one small schematic), the boundary it keeps, where the reference lives, and
+// what it produced, at a glance (LayerProof, from recorded output).
 // Typography and hairlines, not cards. Each chapter is named by its number and section glyph; the
 // forge stack introduces the four once, beside the section heading (pages/index.vue). On wide
 // screens the explanation and the schematic swap sides from one chapter to the next; the reading
 // order (the DOM) never changes.
 import { type CapabilityKey, ICON_ROLE } from "~/utils/capabilities";
 
+/** Chapters whose proof is a sequence read left to right take the full width. */
+const wide = (id: string) => id === "governance" || id === "ledger";
+
 const chapters: {
-  id: string;
+  id: "knowledge" | "governance" | "artifacts" | "ledger";
   icon: CapabilityKey;
   title: string;
   body: string;
@@ -98,27 +102,34 @@ const chapters: {
 
 <template>
   <ol class="border-t border-default">
-    <li v-for="(c, i) in chapters" :id="c.id" :key="c.id" class="grid scroll-mt-20 gap-x-12 gap-y-4 border-b border-default py-8 lg:grid-cols-2">
-      <div :class="i % 2 === 1 ? 'lg:order-2' : ''">
-        <p class="flex items-center gap-3 text-highlighted">
-          <CapabilityGlyph :capability="c.icon" role="section" />
-          <span class="font-mono text-xs text-primary">0{{ i + 1 }}</span>
-        </p>
-        <h3 class="mt-3 text-xl font-semibold tracking-tight text-highlighted">{{ c.title }}</h3>
-        <p class="mt-2 max-w-xl leading-relaxed text-muted">{{ c.body }}</p>
-        <NuxtLink :to="c.to" class="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--ui-primary)">{{ c.link }}<UIcon name="i-lucide-arrow-right" :class="ICON_ROLE.functional" aria-hidden="true" /></NuxtLink>
+    <li v-for="(c, i) in chapters" :id="c.id" :key="c.id" class="grid scroll-mt-20 gap-x-12 gap-y-8 border-b border-default py-12 lg:grid-cols-12">
+      <!-- The explanation: what the layer does, how it works (schematic), the boundary it keeps. -->
+      <div class="min-w-0" :class="[wide(c.id) ? 'lg:col-span-12 lg:grid lg:grid-cols-2 lg:gap-x-12' : 'lg:col-span-5', !wide(c.id) && i % 2 === 1 ? 'lg:order-2' : '']">
+        <div>
+          <p class="flex items-center gap-3 text-highlighted">
+            <CapabilityGlyph :capability="c.icon" role="section" />
+            <span class="font-mono text-xs text-primary">0{{ i + 1 }}</span>
+          </p>
+          <h3 class="mt-3 text-2xl font-semibold tracking-tight text-highlighted">{{ c.title }}</h3>
+          <p class="mt-2 max-w-xl leading-relaxed text-muted">{{ c.body }}</p>
+          <NuxtLink :to="c.to" class="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--ui-primary)">{{ c.link }}<UIcon name="i-lucide-arrow-right" :class="ICON_ROLE.functional" aria-hidden="true" /></NuxtLink>
+        </div>
+        <div class="mt-6 min-w-0 space-y-4" :class="wide(c.id) ? 'lg:mt-0' : ''">
+          <MechanismFlow :caption="c.flow.caption" :steps="c.flow.steps" :note="c.flow.note" />
+          <dl class="text-sm">
+            <div v-for="f in c.facts" :key="f.term" class="border-t border-default py-3">
+              <dt class="font-semibold text-highlighted">{{ f.term }}</dt>
+              <dd class="mt-0.5 text-muted">{{ f.detail }}</dd>
+            </div>
+          </dl>
+        </div>
       </div>
-      <div class="min-w-0 space-y-4" :class="i % 2 === 1 ? 'lg:order-1' : ''">
-        <MechanismFlow :caption="c.flow.caption" :steps="c.flow.steps" :note="c.flow.note" />
-        <!-- The schematic's recorded counterpart, loaded on the client only: the page document
-             stays within its budget, and without JavaScript the guide link holds the same output. -->
+      <!-- The outcome at a glance, from recorded output (server-rendered), then the raw output on
+           request (client-only, lazy). Split chapters alternate sides on wide screens; governance
+           and the ledger are sequences, so they take the full width. The DOM order never changes. -->
+      <div class="min-w-0 space-y-3" :class="wide(c.id) ? 'lg:col-span-12' : ['lg:col-span-7', i % 2 === 1 ? 'lg:order-1' : '']">
+        <LayerProof :kind="c.id" />
         <ClientOnly><LazyRecordedOutput :trace="c.id" /></ClientOnly>
-        <dl class="text-sm">
-          <div v-for="f in c.facts" :key="f.term" class="border-t border-default py-3">
-            <dt class="font-semibold text-highlighted">{{ f.term }}</dt>
-            <dd class="mt-0.5 text-muted">{{ f.detail }}</dd>
-          </div>
-        </dl>
       </div>
     </li>
   </ol>

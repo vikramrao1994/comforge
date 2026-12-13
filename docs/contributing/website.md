@@ -26,6 +26,8 @@ and interactive components live in `apps/website/app/`; the content adapter in
 | `apps/website/lib/sources.ts` | every repository path the site is generated from (the CI path filter) |
 | `apps/website/lib/markdown.ts` | how the site parses a doc (GitHub-flavoured Markdown) and the constructs it refuses ([Markdown on the site](#markdown-on-the-site)) |
 | `apps/website/lib/diagrams.ts`, `apps/website/renderer/`, `docs/assets/mermaid/` | Mermaid diagrams: the accepted sources, the renderer and the committed SVGs ([diagrams](#diagrams)) |
+| `apps/website/lib/proofs.ts`, `apps/website/lib/traces.ts` | the homepage's recorded proof: typed facts and raw output parsed from the guides' `text [output]` blocks; a fact the guide no longer records fails the build |
+| `apps/website/scripts/sync.ts` (`sectionText`) | the search index: a page whose prose is at most 6,000 characters whole, a longer one by section (each section's first 600 characters; a report's first 200), with every heading, keyword and diagram description |
 
 ## Check it
 
@@ -96,7 +98,7 @@ Liberation Sans on Linux differed by at most 4 px). A changed label, colour, ele
 fails. CI runs it in the website job after the browser step. The allowlist decodes character
 references before it checks a value, as an XML parser does, so `&#117;rl(…)` is refused like
 `url(…)`.
-Each SVG has a budget of 10 KB ([visual identity](visual-identity.md)); an exception names its
+Each SVG has a budget of 35,000 B ([visual identity](visual-identity.md)); an exception names its
 diagram and reason in `BUDGET_EXCEPTIONS`.
 
 ## Markdown on the site

@@ -85,3 +85,34 @@ describe("client support on the homepage", () => {
     for (const c of CLIENTS) expect(c.note).not.toMatch(/enforc/);
   });
 });
+
+describe("the homepage's recorded proof (lib/proofs.ts)", async () => {
+  const { buildProofs } = await import("../../lib/proofs");
+  const { proofs, problems } = buildProofs(read);
+  it("builds every layer's facts from the guides, with no problem", () => {
+    expect(problems).toEqual([]);
+    expect(Object.keys(proofs ?? {})).toEqual(["knowledge", "governance", "artifacts", "ledger"]);
+  });
+  it("states what the guides recorded, including the adverse outcomes", () => {
+    expect(proofs?.knowledge.result.path).toBe("docs/decisions/0001-widget-cache.md");
+    expect(proofs?.knowledge.freshness.current).toBe(true);
+    expect(proofs?.governance.denied).toMatchObject({ command: "git push", mode: "enforce" });
+    expect(proofs?.governance.accepted.commit).toBe(proofs?.governance.candidate.commit);
+    expect(proofs?.artifacts.verify).toEqual({
+      name: "mockup.png",
+      verified: false,
+      code: "integrity",
+    });
+    expect(proofs?.ledger.operations.map((o) => o.state)).toEqual(["succeeded", "indeterminate"]);
+    expect(proofs?.ledger.executed).toBe(false);
+  });
+  it("refuses to build when a guide no longer records a fact", () => {
+    const broken = (rel: string) =>
+      rel === "docs/guides/exchange-artifacts.md"
+        ? read(rel).replace(/^verify mockup\.png:.*$/m, "")
+        : read(rel);
+    const got = buildProofs(broken);
+    expect(got.proofs).toBeNull();
+    expect(got.problems.join()).toMatch(/exchange-artifacts\.md.*no verified read/);
+  });
+});

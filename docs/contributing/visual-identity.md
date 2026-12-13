@@ -41,8 +41,10 @@ Rules for new assets:
 - **Accessible.** Every SVG has a `<title>` and a `<desc>` that states its content in words;
   Markdown images have alt text; every demo has a text transcript.
 - **Small.** SVG over raster; the only raster image is the social preview GitHub requires.
-  Budget: 10 KB per diagram, chart or demo SVG; an exception is named with its reason next to the
-  generator (one today: the lifecycle state diagram, 16 KB, about 3 KB as served).
+  Budget: 10 KB per chart or demo SVG; 35,000 B per documentation diagram rendered from a Mermaid
+  fence (raised on issue #145 from 10 KB, which needed an exception for the lifecycle state
+  diagram; none is needed now). An exception is named with its reason next to the generator and
+  may only raise a budget.
 - **Honest.** A demo shows recorded output only, names its synthetic GitHub and lists every
   normalized value. A chart reads every number from evidence and names its unit, versions and
   kind of comparison.

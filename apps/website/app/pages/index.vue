@@ -126,6 +126,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         <p class="mt-4 max-w-3xl text-lg text-muted">Write a domain boundary, an ownership rule or a protected path once, as data. Hygiene and security rules read the repository, its configuration and the change, whatever the language. When a fact is missing, the result is <span class="font-semibold text-highlighted">incomplete</span> (exit 4), never a pass.</p>
 
         <MechanismFlow class="mt-10" v-bind="VALIDATION_FLOW" />
+        <ValidationVerdicts class="mt-8" />
 
         <div class="mt-12 grid gap-10 lg:grid-cols-[1fr_1.3fr]">
           <div>

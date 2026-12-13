@@ -407,8 +407,13 @@ test.describe("composition and icons", () => {
       await expect
         .poll(() => glyph.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url(")))
         .toBe(true);
-      await expect(chapter.locator("figcaption")).toContainText("(schematic)");
-      await expect(chapter.locator("figure ol > li")).toHaveCount(3);
+      // Two figures per chapter: the labelled schematic, and the recorded outcome beside it.
+      const schematic = chapter.locator("figure").filter({ hasText: "(schematic)" });
+      await expect(schematic).toHaveCount(1);
+      await expect(schematic.locator("ol > li")).toHaveCount(3);
+      await expect(chapter.getByTestId(`layer-proof-${id}`).locator("figcaption")).toContainText(
+        "Recorded",
+      );
     }
     await expect(page.locator("#validation .iconify").first()).toBeAttached();
     const validation = await page.locator("#validation .iconify").first().boundingBox();
@@ -484,6 +489,14 @@ test.describe("recorded output beside each layer's schematic", () => {
       page.locator("#ledger").getByRole("link", { name: "Persistence and reconciliation" }),
     ).toBeVisible();
     await expect(page.getByTestId("recorded-output")).toHaveCount(0);
+    // The recorded outcomes are server-rendered: every layer's visual and the validation verdicts.
+    for (const k of ["knowledge", "governance", "artifacts", "ledger"])
+      await expect(page.getByTestId(`layer-proof-${k}`)).toBeVisible();
+    await expect(page.getByTestId("layer-proof-artifacts")).toContainText(
+      "verified=false (integrity)",
+    );
+    await expect(page.getByTestId("layer-proof-ledger")).toContainText("indeterminate");
+    await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
     await context.close();
   });
 });
