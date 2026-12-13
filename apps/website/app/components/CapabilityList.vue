@@ -10,6 +10,8 @@ import { type CapabilityKey, ICON_ROLE } from "~/utils/capabilities";
 
 /** Chapters whose proof is a sequence read left to right take the full width. */
 const wide = (id: string) => id === "governance" || id === "ledger";
+/** Split chapters alternate: the second one (artifacts) puts its visual on the left. */
+const flipped = (id: string) => id === "artifacts";
 
 const chapters: {
   id: "knowledge" | "governance" | "artifacts" | "ledger";
@@ -104,7 +106,7 @@ const chapters: {
   <ol class="border-t border-default">
     <li v-for="(c, i) in chapters" :id="c.id" :key="c.id" class="grid scroll-mt-20 gap-x-12 gap-y-8 border-b border-default py-12 lg:grid-cols-12">
       <!-- The explanation: what the layer does, how it works (schematic), the boundary it keeps. -->
-      <div class="min-w-0" :class="[wide(c.id) ? 'lg:col-span-12 lg:grid lg:grid-cols-2 lg:gap-x-12' : 'lg:col-span-5', !wide(c.id) && i % 2 === 1 ? 'lg:order-2' : '']">
+      <div class="min-w-0" :class="[wide(c.id) ? 'lg:col-span-12 lg:grid lg:grid-cols-2 lg:gap-x-12' : 'lg:col-span-5', flipped(c.id) ? 'lg:order-2' : '']">
         <div>
           <p class="flex items-center gap-3 text-highlighted">
             <CapabilityGlyph :capability="c.icon" role="section" />
@@ -127,7 +129,7 @@ const chapters: {
       <!-- The outcome at a glance, from recorded output (server-rendered), then the raw output on
            request (client-only, lazy). Split chapters alternate sides on wide screens; governance
            and the ledger are sequences, so they take the full width. The DOM order never changes. -->
-      <div class="min-w-0 space-y-3" :class="wide(c.id) ? 'lg:col-span-12' : ['lg:col-span-7', i % 2 === 1 ? 'lg:order-1' : '']">
+      <div class="min-w-0 space-y-3" :class="wide(c.id) ? 'lg:col-span-12' : ['lg:col-span-7', flipped(c.id) ? 'lg:order-1' : '']">
         <LayerProof :kind="c.id" />
         <ClientOnly><LazyRecordedOutput :trace="c.id" /></ClientOnly>
       </div>
