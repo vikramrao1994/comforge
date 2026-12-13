@@ -48,7 +48,6 @@ import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdo
 import { buildProofs, type Ref } from "../lib/proofs";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
 import { siteUrl } from "../lib/site";
-import { extractTrace, TRACES } from "../lib/traces";
 import {
   analyzerLanguages,
   caseProblems,
@@ -1026,17 +1025,7 @@ export function generate(): {
     `${JSON.stringify({ engine: "@comforge/core evaluateLifecycleAction", scenarios: buildPolicy() }, null, 2)}\n`,
   );
   files.set("data/artifact.json", `${JSON.stringify(buildArtifact(), null, 2)}\n`);
-  // The homepage's recorded output: copied from the guides that own each task (lib/traces.ts).
-  const traces = TRACES.flatMap((spec) => {
-    const got = extractTrace(read(spec.source), spec);
-    if ("problem" in got) {
-      problems.push(got.problem);
-      return [];
-    }
-    return [{ ...got.trace, page: docRoute(spec.source) }];
-  });
-  files.set("data/traces.json", `${JSON.stringify(traces, null, 2)}\n`);
-  // The same recorded output as typed facts, for each layer's visual (lib/proofs.ts).
+  // Each homepage layer's recorded proof, validated from the demos' evidence (lib/proofs.ts).
   const proofs = buildProofs(read);
   problems.push(...proofs.problems);
   if (proofs.proofs) {

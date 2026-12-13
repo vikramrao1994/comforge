@@ -24,7 +24,10 @@ test.describe("progressive enhancement", () => {
     // The homepage loads the simulation as a chunk; without JavaScript its five stages read in full.
     await expect(page.getByTestId("workflow-fallback").locator("li")).toHaveCount(5);
     await expect(page.getByTestId("workflow-fallback")).toContainText("Governed operation");
-    await expect(page.getByTestId("validation-fallback")).toContainText("exit 4");
+    await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
+    await expect(page.getByTestId("validation-fallback")).toContainText(
+      "the same three recorded cases",
+    );
     await expect(page.getByTestId("validation-languages")).toContainText("TypeScript / JavaScript");
     await expect(page.getByTestId("ambient-field")).not.toHaveAttribute("data-armed");
     await expect(

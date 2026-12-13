@@ -1,0 +1,123 @@
+{
+  "schema": "comforge-demo-evidence/v1",
+  "demo": "first-workflow",
+  "title": "First governed workflow",
+  "transcript": "docs/demos/first-workflow.md",
+  "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+  "packages": {
+    "@comforge/cli": "0.21.0",
+    "@comforge/mcp": "0.15.0"
+  },
+  "records": {
+    "doctor": {
+      "command": "comforge doctor --json | jq '{ checks: [.checks[] | select(.id == \"config\" or .id == \"trusted-config\")] }'",
+      "exit": 0,
+      "json": {
+        "checks": [
+          {
+            "detail": "comforge.config.json is a valid comforge-config/v1",
+            "id": "config",
+            "status": "pass"
+          },
+          {
+            "detail": "matches origin/main",
+            "id": "trusted-config",
+            "status": "pass"
+          }
+        ]
+      }
+    },
+    "status": {
+      "command": "comforge status ACME-101 --json",
+      "exit": 0,
+      "json": {
+        "base": {
+          "branch": "main",
+          "remote": "origin",
+          "sha": "af842dbe73df801079868409b0033eae8cb51fb2"
+        },
+        "branch": "agent/acme-101",
+        "checkout": "~/widgets-agents/acme-101",
+        "cleanedAt": null,
+        "completions": [
+          {
+            "at": "<time>",
+            "commentId": 102,
+            "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
+            "completionDigest": "8a0603b83c77d699d1a4c478f18f23f38b26cef5d7680bf2ce8563fd1e517e6c",
+            "issueNumber": 100,
+            "outcome": "completed",
+            "prNumber": 101
+          }
+        ],
+        "initiative": "ACME-101",
+        "lastCompletion": {
+          "at": "<time>",
+          "commentId": 102,
+          "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
+          "completionDigest": "8a0603b83c77d699d1a4c478f18f23f38b26cef5d7680bf2ce8563fd1e517e6c",
+          "issueNumber": 100,
+          "outcome": "completed",
+          "prNumber": 101
+        },
+        "lastPublication": {
+          "at": "<time>",
+          "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
+          "prNumber": 101,
+          "url": "https://github.com/acme/widgets/pull/101"
+        },
+        "lastValidation": {
+          "at": "<time>",
+          "commands": [
+            {
+              "durationMs": "<ms>",
+              "exitStatus": 0,
+              "name": "test",
+              "timedOut": false
+            }
+          ],
+          "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
+          "snapshot": false,
+          "status": "PASS",
+          "tree": "672b4d012e85c381081bcd91042d815c16ae7e01"
+        },
+        "operations": [
+          "pr-create-ba41645178749eb8eca6191f6b48669128553c03",
+          "completion-f07f5ab3c6b69150add7f32a73da47c7dcf26e26",
+          "pr-link-d29e4aad5007a1d46e9625abc52d2e05da34d2ea"
+        ],
+        "publications": [
+          {
+            "at": "<time>",
+            "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
+            "prNumber": 101,
+            "url": "https://github.com/acme/widgets/pull/101"
+          }
+        ],
+        "revisions": [],
+        "specification": {
+          "digest": "c93692ba759fa9f9d3570d886075b18089162b215af28224aa3f8352b6331184",
+          "issueNumber": 100
+        },
+        "stage": "completed",
+        "validations": [
+          {
+            "at": "<time>",
+            "commands": [
+              {
+                "durationMs": "<ms>",
+                "exitStatus": 0,
+                "name": "test",
+                "timedOut": false
+              }
+            ],
+            "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
+            "snapshot": false,
+            "status": "PASS",
+            "tree": "672b4d012e85c381081bcd91042d815c16ae7e01"
+          }
+        ]
+      }
+    }
+  }
+}

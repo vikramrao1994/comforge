@@ -344,8 +344,7 @@ describe("search index by section (scripts/sync.ts sectionText)", () => {
     for (const part of got.split(" · ")) expect(part.length).toBeLessThanOrEqual(80);
     expect(SECTION_CHARS).toBe(600);
     expect(FULL_PAGE_CHARS).toBe(6_000);
-    const short =
-      "Intro.\n\n## A\n\n" + "word ".repeat(300) + "\n\n## B\n\nThe end of a short page.";
+    const short = `Intro.\n\n## A\n\n${"word ".repeat(300)}\n\n## B\n\nThe end of a short page.`;
     expect(sectionText(short)).toContain("The end of a short page.");
     expect(sectionText(short)).not.toContain(" · ");
     const tags = sectionText(

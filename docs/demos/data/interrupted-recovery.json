@@ -1,0 +1,96 @@
+{
+  "schema": "comforge-demo-evidence/v1",
+  "demo": "interrupted-recovery",
+  "title": "Interrupted-agent recovery",
+  "transcript": "docs/demos/interrupted-recovery.md",
+  "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+  "packages": {
+    "@comforge/cli": "0.21.0",
+    "@comforge/mcp": "0.15.0"
+  },
+  "records": {
+    "interrupted": {
+      "command": "comforge recover ACME-301 --json",
+      "exit": 0,
+      "json": {
+        "executed": false,
+        "initiative": "ACME-301",
+        "operations": [
+          {
+            "kind": "pull.create",
+            "operationId": "pr-create-f0bf71bd47caeed0987dc063b3fb608bc40259d8",
+            "state": "succeeded"
+          },
+          {
+            "kind": "issue.comment",
+            "operationId": "completion-dd34512c516cffa8c3f2376b040e2f28fbcca4c0",
+            "state": "indeterminate"
+          }
+        ],
+        "unresolved": [
+          "completion-dd34512c516cffa8c3f2376b040e2f28fbcca4c0"
+        ]
+      }
+    },
+    "reconciled": {
+      "command": "comforge recover ACME-301 --execute",
+      "exit": 4,
+      "lines": [
+        "comforge recover",
+        "  initiative: ACME-301",
+        "  executed: true",
+        "  operations: [{\"operationId\":\"pr-create-f0bf71bd47caeed0987dc063b3fb608bc40259d8\",\"kind\":\"pull.create\",\"state\":\"succeeded\"},{\"operationId\":\"completion-dd34512c516cffa8c3f2376b040e2f28fbcca4c0\",\"kind\":\"issue.comment\",\"state\":\"indeterminate\"}]",
+        "  reconciled: [{\"operationId\":\"completion-dd34512c516cffa8c3f2376b040e2f28fbcca4c0\",\"status\":\"indeterminate\",\"resource\":null,\"reason\":\"not found; it may still appear, or it was never created — abandon to give up\"}]",
+        "  authorization: {\"mode\":\"operator\"}"
+      ]
+    },
+    "abandoned": {
+      "command": "comforge recover ACME-301 --json",
+      "exit": 0,
+      "json": {
+        "executed": false,
+        "initiative": "ACME-301",
+        "operations": [
+          {
+            "kind": "pull.create",
+            "operationId": "pr-create-f0bf71bd47caeed0987dc063b3fb608bc40259d8",
+            "state": "succeeded"
+          },
+          {
+            "kind": "issue.comment",
+            "operationId": "completion-dd34512c516cffa8c3f2376b040e2f28fbcca4c0",
+            "state": "abandoned"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    "pullRequests": {
+      "command": "comforge prs --json",
+      "exit": 0,
+      "json": {
+        "pullRequests": [
+          {
+            "author": "acme-writer[bot]",
+            "baseRef": "main",
+            "baseSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "createdAt": "<time>",
+            "draft": false,
+            "headRef": "agent/acme-301",
+            "headSha": "041299cbdb3ab56433fdc59234d695b9c7eb2b4b",
+            "merged": false,
+            "number": 101,
+            "state": "open",
+            "title": {
+              "text": "Exporter",
+              "truncated": false,
+              "trust": "untrusted"
+            },
+            "updatedAt": "<time>"
+          }
+        ],
+        "state": "open"
+      }
+    }
+  }
+}

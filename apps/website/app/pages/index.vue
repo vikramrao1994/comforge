@@ -113,6 +113,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
             </NuxtLink>
           </li>
         </ul>
+        <ProofStrip />
       </div>
     </section>
 
@@ -125,7 +126,6 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         <h2 id="rules-title" :class="h2">Different languages. One set of rules.</h2>
         <p class="mt-4 max-w-3xl text-lg text-muted">Write a domain boundary, an ownership rule or a protected path once, as data. Hygiene and security rules read the repository, its configuration and the change, whatever the language. When a fact is missing, the result is <span class="font-semibold text-highlighted">incomplete</span> (exit 4), never a pass.</p>
 
-        <MechanismFlow class="mt-10" v-bind="VALIDATION_FLOW" />
         <ValidationVerdicts class="mt-8" />
 
         <div class="mt-12 grid gap-10 lg:grid-cols-[1fr_1.3fr]">
@@ -141,7 +141,8 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
             <p class="mt-3 text-xs text-muted">States from the published {{ validation.engine.package }} {{ validation.engine.version }} and this repository's source, at build time.</p>
           </div>
           <div>
-            <h3 class="text-sm font-semibold text-highlighted">What each check reads</h3>
+            <MechanismFlow v-bind="VALIDATION_FLOW" />
+            <h3 class="mt-8 text-sm font-semibold text-highlighted">What each check reads</h3>
             <dl class="mt-3 border-t border-default text-sm">
               <div v-for="r in VALIDATION_READS" :key="r.term" class="border-b border-default py-3">
                 <dt class="font-semibold text-highlighted">{{ r.term }}</dt>
@@ -152,13 +153,13 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         </div>
 
         <div class="mt-14">
-          <h3 class="text-2xl font-semibold tracking-tight text-highlighted">See a verdict</h3>
-          <p class="mt-2 max-w-3xl text-sm text-muted">Recorded fixtures, decided by the published engine: pick a language and a case to see the source, the graph edge, the finding and the exit status.</p>
+          <h3 class="text-2xl font-semibold tracking-tight text-highlighted">Every language, every case</h3>
+          <p class="mt-2 max-w-3xl text-sm text-muted">Pick a language and a case to read its source, edge and finding.</p>
           <div class="mt-6">
             <ClientOnly>
               <LazyValidationDemo />
               <template #fallback>
-                <p class="border-y border-default py-3 text-sm text-muted" data-testid="validation-fallback">{{ demoLanguages }}, each: an allowed import passes (exit 0); a domain importing storage fails (exit 1); an unresolved import the policy marks incomplete is incomplete (exit 4).</p>
+                <p class="border-y border-default py-3 text-sm text-muted" data-testid="validation-fallback">{{ demoLanguages }}, each: the same three recorded cases as above. Choosing one needs JavaScript.</p>
               </template>
             </ClientOnly>
           </div>

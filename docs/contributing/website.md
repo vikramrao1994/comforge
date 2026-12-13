@@ -26,7 +26,7 @@ and interactive components live in `apps/website/app/`; the content adapter in
 | `apps/website/lib/sources.ts` | every repository path the site is generated from (the CI path filter) |
 | `apps/website/lib/markdown.ts` | how the site parses a doc (GitHub-flavoured Markdown) and the constructs it refuses ([Markdown on the site](#markdown-on-the-site)) |
 | `apps/website/lib/diagrams.ts`, `apps/website/renderer/`, `docs/assets/mermaid/` | Mermaid diagrams: the accepted sources, the renderer and the committed SVGs ([diagrams](#diagrams)) |
-| `apps/website/lib/proofs.ts`, `apps/website/lib/traces.ts` | the homepage's recorded proof: typed facts and raw output parsed from the guides' `text [output]` blocks; a fact the guide no longer records fails the build |
+| `docs/demos/data/`, `apps/website/lib/proofs.ts` | the homepage's recorded proof: the structured evidence each demo records beside its transcript (`comforge-demo-evidence/v1`, re-recorded in CI), validated with schemas and joins; a missing, malformed or inconsistent fact fails the build |
 | `apps/website/scripts/sync.ts` (`sectionText`) | the search index: a page whose prose is at most 6,000 characters whole, a longer one by section (each section's first 600 characters; a report's first 200), with every heading, keyword and diagram description |
 
 ## Check it
