@@ -292,8 +292,11 @@ the data-path tests only. No client tried declared MCP Apps (`client-trials.json
 (breaking below 1.0.0 is a minor). The CLI, core, ledger and the others are unchanged and held at
 their recorded releases. The rehearsal first failed on a release-tooling defect: a candidate's
 files were compared with its record in two different orders, and this is the first release with a
-file and a directory of one stem (`src/apps.ts`, `src/apps/`). It is fixed and tested. The
-rehearsal then passed: two byte-identical builds, the approval refusals, npm staging of 40 files,
+file and a directory of one stem (`src/apps.ts`, `src/apps/`). It is fixed and tested. A second
+defect appeared intermittently: the dry run's patch of the release commit (1.09 MB, the View twice)
+overflowed the default 1 MiB buffer of the release tooling's `git` helper. The buffer is raised,
+with a test that reads more than 3 MB, and two consecutive full rehearsals passed. The rehearsal
+then passed: two byte-identical builds, the approval refusals, npm staging of 40 files,
 and a fake-registry readback that refuses a substituted tarball. Owner actions that follow: merge,
 the signed release authorization and npm approval in the release workflow, the readback and
 release record, then adoption.
