@@ -534,7 +534,11 @@ export function assertReproducible(a: Candidate, b: Candidate): void {
 /** A candidate is consistent when its RELEASE.json digests match its files exactly. */
 export function assertCandidateConsistent(dir: string): ReleaseRecord {
   const release = JSON.parse(readFileSync(path.join(dir, RELEASE_FILE), "utf8")) as ReleaseRecord;
-  const actual = listFiles(dir).filter((f) => f !== RELEASE_FILE && f !== OWNERSHIP_FILE);
+  // Both sorted as whole paths: listFiles orders each directory's entries, so `dist/apps/x`
+  // precedes `dist/apps.d.ts` there while a path sort puts `.` before `/`.
+  const actual = listFiles(dir)
+    .filter((f) => f !== RELEASE_FILE && f !== OWNERSHIP_FILE)
+    .sort();
   const recorded = Object.keys(release.files).sort();
   if (actual.join("\n") !== recorded.join("\n"))
     refuse("validation-failed", "RELEASE.json does not list exactly the candidate's files");
