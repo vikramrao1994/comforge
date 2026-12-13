@@ -1,0 +1,14 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "MCP Tasks (comforge_verify, comforge_tdd red/green; --tasks DIR) and an opt-in read-only MCP Apps review dashboard (--apps); createPrincipalServing for hosts; HTTP retains no served instance; registerComforgeTools registers all or nothing.",
+  "breaking": null,
+  "covers": [
+    "7f69cba28bb05456927b51ebb1a59684c3f8095a",
+    "c966b95e270c2e878271a55ee5ba07f1b1dce8db",
+    "281a17c092398112b7040ba8be934fea0c82809c",
+    "7f94ef1bfa651a79bfd1f41b948e79a02aaadd05",
+    "d680a4cb3c6ea15ee3d41e158cbb7034a277c669"
+  ]
+}
