@@ -6,6 +6,7 @@ import {
   COLLAPSE_LINES,
   codeGroups,
   collapseLongShell,
+  excerptLength,
   generate,
   keptAnchors,
   type PageManifest,
@@ -91,6 +92,14 @@ describe("generated site data", () => {
     const index = JSON.parse(files.get("public/search-index.json") as string) as { id: string }[];
     const ids = new Set(index.map((d) => d.id));
     for (const d of nav.docs) expect(ids.has(d.route), d.route).toBe(true);
+    // Only historical reports carry a shorter excerpt; every task page keeps 2,300 characters.
+    expect(excerptLength("docs/reports/docs-skill-001.md")).toBe(1200);
+    for (const s of [
+      "docs/guides/find-decisions.md",
+      "docs/concepts/architecture.md",
+      "docs/recipes/README.md",
+    ])
+      expect(excerptLength(s)).toBe(2300);
     expect(files.get("public/sitemap.xml")).toContain("/compare/serena");
     expect(files.get("public/sitemap.xml")).toContain(`<loc>${siteUrl()}/</loc>`);
     expect(files.get("public/robots.txt")).toContain(`Sitemap: ${siteUrl()}/sitemap.xml`);

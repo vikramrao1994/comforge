@@ -176,16 +176,27 @@ Before: `005a8a8` with #136 integrated, before any page change; after: this head
 
 | | Before | After | Budget |
 |---|---|---|---|
-| Homepage document, gzip | 14,358 B | 14,399 B | 14,400 B |
-| JavaScript, gzip (all chunks) | 605,164 B | 607,364 B | unchanged check |
-| Pages / frozen anchors | 153 / 702 | 153 / 702 | no anchor dropped |
+| Homepage document, gzip | 14,358 B | 14,382 B | 14,400 B |
+| JavaScript, gzip (all chunks) | 605,164 B | 607,511 B | unchanged check |
+| Search index, gzip | not measured separately | 96,358 B | 105,000 B |
+| Pages / frozen anchors | 153 / 702 | 154 / 702 | no anchor dropped |
 | Diagrams | 7 | 9 | |
-| Generated site files | 150 | 151 (`data/traces.json`) | |
+| Generated site files | 150 | 152 (`data/traces.json`, the new report) | |
 | Homepage height at 1440 / 390 px | 7,373 / 11,208 px | 7,560 / 11,492 px | no horizontal overflow at 320–1440 |
 
-The homepage document stayed within its budget by removing words, not by raising it: two
-paragraphs were tightened and a redundant heading link was dropped (each client links to its own
-page). LCP and CLS were not measured.
+The homepage document stayed within its budget by removing words, not by raising it: three
+sentences were tightened (one repeated the hero's "no GitHub credential, no configuration") and a
+redundant heading link was dropped (each client links to its own page). LCP and CLS were not
+measured.
+
+**Search index.** With this report and the longer pages added, the index reached 105,632 B, over
+its 105,000 B budget. Rather than raise the budget or cut every page, a historical report now
+contributes its first 1,200 characters instead of 2,300 (title and every heading still indexed);
+task pages keep 2,300 (`excerptLength` in `scripts/sync.ts`, tested). A spot check of ten
+queries against the built index found the owning page for owner-grant, indeterminate, awaiting
+owner authorization, stale cleanup, Mermaid and technical writing; misses were terms deep in a
+page beyond its excerpt, as before this change. The troubleshooting page's manifest keywords
+gained the client and recovery terms whose rows sit past its excerpt.
 
 ## Blind assessment
 

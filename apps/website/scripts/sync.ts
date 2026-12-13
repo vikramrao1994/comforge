@@ -823,6 +823,11 @@ export function pageKeywords(md: string, extra: string[]): string {
   return [...new Set([...extra, ...codes])].join(" ");
 }
 
+/** How much of a page's text the search index carries (see searchIndex). */
+export function excerptLength(source: string): number {
+  return source.startsWith("docs/reports/") ? 1200 : 2300;
+}
+
 function searchIndex(docs: DocEntry[], pages: { route: string; title: string; text: string }[]) {
   return [
     ...pages.map((p) => ({
@@ -848,7 +853,9 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
         keywords: pageKeywords(md, [...d.keywords, ...d.interfaces]),
         // A diagram's source is not prose; its accessible title and description are, where it is.
         // Each page contributes its first 2,300 characters: the index stays within its budget
-        // as pages are added, without raising it (adoption-001).
+        // as pages are added, without raising it (adoption-001). A historical report contributes
+        // its first 1,200 (its title and every heading stay indexed): readers search for tasks,
+        // and reports are where a task's evidence is cited from, not the task (docs-skill-001).
         text: plainText(
           replaceDiagrams(
             md,
@@ -857,7 +864,7 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
               block: `${x.title}. ${x.description}`,
             })),
           ),
-        ).slice(0, 2300),
+        ).slice(0, excerptLength(d.source)),
       };
     }),
   ];

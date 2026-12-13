@@ -213,7 +213,7 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
         <div>
           <p class="eyebrow">Recipes</p>
           <h2 id="install-title" :class="h2">Start read-only. Add writes when you want them.</h2>
-          <p class="mt-4 text-muted">Path 1 needs no GitHub credential and no configuration: your agent searches what was decided. Path 2 adds governed changes with an authorization mode you choose.</p>
+          <p class="mt-4 text-muted">Path 1 is read-only: your agent searches what was decided. Path 2 adds governed changes with an authorization mode you choose.</p>
           <p class="mt-6 border-t border-default pt-4 text-sm text-muted">
             <span class="font-semibold text-highlighted">{{ v["docs.recipes"] }} {{ condition["docs.recipes"] }}.</span>
             {{ " " }}
