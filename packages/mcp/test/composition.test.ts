@@ -978,3 +978,75 @@ test("SDK v2: a name collision is refused before anything is registered", () => 
     ),
   ).toEqual(["comforge_issue"]);
 });
+
+describe("registerComforgeTools is all or nothing through the public registerTool", () => {
+  const optionsFor = () =>
+    options([repo("widgets", "widgets", TOKEN, WRITE_TOKEN)], principal(["read-only"]), null);
+  const names = (server: unknown) =>
+    Object.keys((server as { _registeredTools: Record<string, unknown> })._registeredTools).sort();
+
+  for (const [sdk, make] of [
+    ["v1", () => new McpServer({ name: "app", version: "1" })],
+    ["v2", () => new V2McpServer({ name: "app", version: "1" })],
+  ] as const)
+    test(`${sdk}: a collision after other tools were registered removes them again`, () => {
+      const listed = registerComforgeTools(
+        { registerTool: () => ({ remove() {} }) } as never,
+        optionsFor(),
+      ).tools;
+      const last = listed.at(-1) as string;
+      expect(listed.length).toBeGreaterThan(2);
+      const server = make();
+      // The application already holds the tool comforge registers last.
+      (server as V2McpServer).registerTool(last, { description: "mine" }, async () => ({
+        content: [{ type: "text", text: "mine" }],
+      }));
+      expect(() => registerComforgeTools(server, optionsFor())).toThrow(
+        new RegExp(`already registered on this server: ${last}; nothing was registered`),
+      );
+      expect(names(server)).toEqual([last]);
+    });
+
+  test("a custom registrar receives every tool and keeps them", () => {
+    const seen: string[] = [];
+    const registrar = {
+      registerTool(name: string) {
+        seen.push(name);
+        return { remove: () => seen.splice(seen.indexOf(name), 1) };
+      },
+    };
+    const r = registerComforgeTools(registrar as never, optionsFor());
+    expect(seen).toEqual([...r.tools]);
+  });
+
+  test("a registrar without removable handles is refused and keeps nothing", () => {
+    const seen: string[] = [];
+    const registrar = {
+      registerTool(name: string) {
+        seen.push(name);
+        return undefined;
+      },
+    };
+    expect(() => registerComforgeTools(registrar as never, optionsFor())).toThrow(
+      /unsupported server .*nothing was registered/,
+    );
+    expect(seen).toHaveLength(1);
+    expect(() => registerComforgeTools({} as never, optionsFor())).toThrow(/no registerTool/);
+  });
+
+  test("any other registration failure is rethrown after the rollback", () => {
+    const kept: string[] = [];
+    let calls = 0;
+    const registrar = {
+      registerTool(name: string) {
+        if (++calls === 3) throw new Error("schema rejected");
+        kept.push(name);
+        return { remove: () => kept.splice(kept.indexOf(name), 1) };
+      },
+    };
+    expect(() => registerComforgeTools(registrar as never, optionsFor())).toThrow(
+      "schema rejected",
+    );
+    expect(kept).toEqual([]);
+  });
+});

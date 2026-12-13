@@ -422,15 +422,41 @@ export function registerComforgeTools(
   const target = server as unknown as {
     registerTool(name: string, config: unknown, callback: unknown): unknown;
   };
-  const taken = tools.filter((name) => registeredToolNames(server).has(name));
-  if (taken.length > 0)
-    throw new Error(
-      `comforge tool names already registered on this server: ${taken.join(", ")}; nothing was registered`,
-    );
+  if (typeof target?.registerTool !== "function")
+    throw new Error("registerComforgeTools: unsupported server (no registerTool)");
+  // All or nothing, through the SDK's public API only: both SDK lines throw on a duplicate name
+  // and return a handle with remove(). On any failure the tools registered so far are removed
+  // before the error is thrown, so a server is never left with part of comforge.
+  const registered: { remove(): void }[] = [];
+  const rollback = () => {
+    for (const handle of registered.reverse()) handle.remove();
+  };
+  let current: ToolName | null = null;
+  try {
+    for (const name of tools) {
+      current = name;
+      const handle = registerOne(name);
+      if (typeof (handle as { remove?: unknown } | null)?.remove !== "function")
+        throw new UnsupportedRegistrar();
+      registered.push(handle as { remove(): void });
+    }
+  } catch (error) {
+    rollback();
+    if (error instanceof UnsupportedRegistrar)
+      throw new Error(
+        "registerComforgeTools: unsupported server (registerTool returned no handle with remove()); nothing was registered",
+      );
+    if (error instanceof Error && /already registered/i.test(error.message))
+      throw new Error(
+        `comforge tool names already registered on this server: ${current}; nothing was registered`,
+        { cause: error },
+      );
+    throw error;
+  }
 
-  for (const name of tools) {
+  function registerOne(name: ToolName): unknown {
     const contract = TOOLS[name];
-    target.registerTool(
+    return target.registerTool(
       name,
       {
         title: contract.title,
@@ -658,18 +684,8 @@ function signalOf(extra: CallbackContext): AbortSignal {
   return extra?.mcpReq?.signal ?? extra?.signal ?? new AbortController().signal;
 }
 
-/**
- * The tool names already on a server. The SDK keeps them in a private field and refuses a
- * duplicate only at the moment it is registered, which would leave earlier comforge tools behind;
- * reading the field lets the refusal happen before anything is registered.
- */
-function registeredToolNames(server: McpServer | ToolRegistrar): ReadonlySet<string> {
-  const registered = (server as unknown as { _registeredTools?: Record<string, unknown> })
-    ._registeredTools;
-  if (registered === undefined || registered === null || typeof registered !== "object")
-    throw new Error("registerComforgeTools: unsupported McpServer (no tool registry)");
-  return new Set(Object.keys(registered));
-}
+/** A server whose registerTool returns no removable handle: all-or-nothing is impossible. */
+class UnsupportedRegistrar extends Error {}
 
 /** A remote caller learns repository-relative facts, never the host's directory layout. */
 function hideHostPaths<T>(value: T, binding: RepositoryBinding): T {
