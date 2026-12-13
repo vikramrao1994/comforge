@@ -7,10 +7,13 @@ import {
   assetPath,
   assetUrl,
   budgetFor,
+  compareRenderings,
   type Diagram,
+  decodeXml,
   diagramBlock,
   diagramDigest,
   findDiagrams,
+  GEOMETRY_TOLERANCE,
   LIMITS,
   replaceDiagrams,
   sourceProblems,
@@ -168,8 +171,37 @@ describe("the rendered SVG allowlist", () => {
     ["a path in an attribute value", svg('<rect style="behavior: url(x.htc)"/>'), /unsafe value/],
     ["unbalanced markup", svg("<g><rect/>"), /unbalanced|unclosed/],
     ["a stray bracket", svg("<text>a > b</text>"), /stray angle bracket/],
+    // XML decodes character references before CSS reads the value: checks run on the decoded text.
+    [
+      "an encoded url() in an attribute",
+      svg('<rect style="fill:&#117;rl(https://x/y)"/>'),
+      /unsafe value/,
+    ],
+    [
+      "a hex-encoded url() in CSS",
+      svg("<style>#m{background:&#x75;rl(https://x/y)}</style>"),
+      /unsafe CSS/,
+    ],
+    ["an encoded @import", svg("<style>@&#105;mport 'https://x/y.css';</style>"), /unsafe CSS/],
+    ["an encoded javascript: value", svg('<rect class="j&#97;vascript:x"/>'), /unsafe value/],
+    ["an encoded backslash", svg("<style>#m{background:&#92;75 rl(x)}</style>"), /unsafe CSS/],
+    ["an undeclared entity", svg("<text>&nbsp;</text>"), /entity &nbsp; is not allowed/],
+    [
+      "an unterminated reference",
+      svg('<rect class="a&#117"/>'),
+      /unterminated character reference/,
+    ],
+    ["an out-of-range reference", svg("<text>&#0;</text>"), /invalid character reference/],
   ])("refuses %s", (_name, bad, why) => {
     expect(svgProblems(bad).join("\n")).toMatch(why);
+  });
+  it("accepts the five predefined entities and numeric references in text", () => {
+    expect(
+      svgProblems(
+        svg("<text>a &lt; b &gt; c &amp; &quot;d&quot; &apos;e&apos; &#8594; &#x2192;</text>"),
+      ),
+    ).toEqual([]);
+    expect(decodeXml("&#x75;rl &amp; &gt;")).toBe("url & >");
   });
   it("holds an SVG to the diagram's budget", () => {
     const big = svg(`<path d="${"M0 0 ".repeat(LIMITS.svgBytes / 5)}"/>`);
@@ -329,5 +361,27 @@ describe("the output check (scripts/check-output.ts diagramProblems)", () => {
     expect(diagramProblems(fig(img("light") + img("dark", ""))).problems).toEqual([
       "diagram 1 has an image without an accessible name",
     ]);
+  });
+});
+
+describe("a committed asset is checked against a fresh rendering", () => {
+  const r = (label: string, x = "10", fill = "#0f172a") =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><rect x="${x}" y="2" width="31.1" height="9" fill="${fill}"/><text transform="translate(38.5, 21.1)">${label}</text></svg>`;
+  it("accepts the identical bytes and layout that moved within the tolerance", () => {
+    expect(compareRenderings(r("Plan"), r("Plan"))).toEqual({ ok: true, delta: 0 });
+    const moved = compareRenderings(r("Plan", "10"), r("Plan", "13.5"));
+    expect(moved).toEqual({ ok: true, delta: 3.5 });
+  });
+  it.each([
+    ["a changed label", r("Plan"), r("Pwned")],
+    ["a changed colour", r("Plan"), r("Plan", "10", "#0f170a")],
+    ["an added element", r("Plan"), r("Plan").replace("</svg>", '<circle r="1"/></svg>')],
+  ])("refuses %s", (_n, committed, fresh) => {
+    const got = compareRenderings(committed, fresh);
+    expect(got.ok).toBe(false);
+  });
+  it("refuses layout that moved further than the tolerance", () => {
+    const got = compareRenderings(r("Plan", "10"), r("Plan", String(10 + GEOMETRY_TOLERANCE + 1)));
+    expect(got).toMatchObject({ ok: false, reason: expect.stringMatching(/over the/) });
   });
 });

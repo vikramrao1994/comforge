@@ -372,6 +372,33 @@ const UNSAFE_VALUE = [
   /\\/,
 ];
 
+const PREDEFINED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+/**
+ * The text an XML parser sees: attribute values and <style> text are decoded before CSS reads
+ * them, so `&#117;rl(…)` is a url() and `@&#105;mport` an @import. Checks run on this, not on the
+ * raw bytes. A named entity other than XML's five is refused (an SVG has no DTD to define one).
+ */
+export function decodeXml(text: string, problems: string[] = []): string {
+  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|[A-Za-z][\w.-]*);?/g, (all, ref: string) => {
+    if (!all.endsWith(";")) {
+      problems.push(`unterminated character reference ${all}`);
+      return all;
+    }
+    if (ref.startsWith("#")) {
+      const code = ref[1] === "x" ? Number.parseInt(ref.slice(2), 16) : Number(ref.slice(1));
+      if (!Number.isInteger(code) || code < 1 || code > 0x10ffff) {
+        problems.push(`invalid character reference ${all}`);
+        return "";
+      }
+      return String.fromCodePoint(code);
+    }
+    const known = PREDEFINED[ref];
+    if (known === undefined) problems.push(`entity ${all} is not allowed`);
+    return known ?? "";
+  });
+}
+
 /**
  * Checks a rendered SVG against the allowlist: it must be one well-formed <svg> element of allowed
  * elements and attributes, with no external reference of any kind (every url() and marker points
@@ -396,8 +423,11 @@ export function svgProblems(svg: string, budget: number = LIMITS.svgBytes): stri
     const lt = svg.indexOf("<", i);
     if (lt < 0) break;
     const text = svg.slice(i, lt);
-    if (stack.at(-1) === "style") styleText += text;
-    else if (/[<>]/.test(text)) problems.push("contains a stray angle bracket in text");
+    if (stack.at(-1) === "style") styleText += decodeXml(text, problems);
+    else {
+      decodeXml(text, problems);
+      if (/[<>]/.test(text)) problems.push("contains a stray angle bracket in text");
+    }
     tag.lastIndex = lt;
     const m = tag.exec(svg);
     if (!m) {
@@ -416,7 +446,8 @@ export function svgProblems(svg: string, budget: number = LIMITS.svgBytes): stri
       if (stack.pop() !== name) problems.push(`unbalanced </${name}>`);
     } else {
       for (const a of attrs.matchAll(attr)) {
-        const [, key, value] = a as unknown as [string, string, string];
+        const [, key, raw] = a as unknown as [string, string, string];
+        const value = decodeXml(raw, problems);
         if (!ATTRIBUTES.has(key) && !ARIA.test(key))
           problems.push(`attribute ${key} on <${name}> is not allowed`);
         if (key === "id") ids.add(value);
@@ -435,6 +466,77 @@ export function svgProblems(svg: string, budget: number = LIMITS.svgBytes): stri
   for (const r of styleText.matchAll(/url\(\s*['"]?#([\w-]+)/g)) refs.push(r[1] as string);
   for (const r of refs) if (!ids.has(r)) problems.push(`reference to missing id #${r}`);
   return [...new Set(problems)];
+}
+
+/** Attributes whose numbers are layout: they follow the fonts' metrics on the machine that renders. */
+const GEOMETRY = new Set([
+  "d",
+  "points",
+  "transform",
+  "viewBox",
+  "width",
+  "height",
+  "x",
+  "y",
+  "x1",
+  "x2",
+  "y1",
+  "y2",
+  "dx",
+  "dy",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "refX",
+  "refY",
+  "markerWidth",
+  "markerHeight",
+]);
+
+/** Most a geometry number may move between platforms' text metrics (observed: 4 px; docs-skill-001). */
+export const GEOMETRY_TOLERANCE = 8;
+
+/**
+ * Whether `committed` is a rendering of the same source as `fresh`: byte-identical, or identical in
+ * everything but the numbers of layout attributes, each within `tolerance` CSS pixels. Text,
+ * elements, colours, classes, styles and every other attribute must match exactly, so a changed
+ * label, colour or element is refused. Returns the largest geometry difference, or a reason.
+ */
+export function compareRenderings(
+  committed: string,
+  fresh: string,
+  tolerance: number = GEOMETRY_TOLERANCE,
+): { ok: true; delta: number } | { ok: false; reason: string } {
+  if (committed === fresh) return { ok: true, delta: 0 };
+  const split = (svg: string) => {
+    const numbers: number[] = [];
+    const skeleton = svg.replace(
+      /(\s)([a-zA-Z][\w:-]*)="([^"]*)"/g,
+      (all, sp: string, key: string, value: string) => {
+        if (!GEOMETRY.has(key)) return all;
+        return `${sp}${key}="${value.replace(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g, (n) => {
+          numbers.push(Number(n));
+          return "#";
+        })}"`;
+      },
+    );
+    return { skeleton, numbers };
+  };
+  const a = split(committed);
+  const b = split(fresh);
+  if (a.skeleton !== b.skeleton || a.numbers.length !== b.numbers.length)
+    return {
+      ok: false,
+      reason: "differs in more than layout (text, elements, colours or attributes)",
+    };
+  let delta = 0;
+  for (const [i, n] of a.numbers.entries())
+    delta = Math.max(delta, Math.abs(n - (b.numbers[i] as number)));
+  if (delta > tolerance)
+    return { ok: false, reason: `layout moved ${delta} px, over the ${tolerance} px tolerance` };
+  return { ok: true, delta };
 }
 
 /** The intrinsic size of a rendered SVG (its width and height attributes, in CSS pixels). */

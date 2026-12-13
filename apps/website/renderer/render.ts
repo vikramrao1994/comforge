@@ -9,7 +9,9 @@
  * directory's lockfile, and renders with the site's configuration only (the source may not carry
  * any). Each SVG is post-processed (unused definitions, animation and data attributes removed,
  * numbers rounded, a panel drawn) and must pass the allowlist in lib/diagrams.ts before it is
- * written. Any failure names the source file and line and writes nothing.
+ * written. Any failure names the source file and line and writes nothing. With --check it writes
+ * nothing at all and fails unless every committed asset is a rendering of its source: identical
+ * except for layout numbers within a few pixels, which follow the machine's font metrics.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,8 +22,10 @@ import {
   ASSET_DIR,
   assetPath,
   budgetFor,
+  compareRenderings,
   type Diagram,
   findDiagrams,
+  GEOMETRY_TOLERANCE,
   LIMITS,
   MERMAID_VERSION,
   mermaidConfig,
@@ -34,6 +38,7 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../../..");
 const MERMAID = path.join(HERE, "node_modules", "mermaid");
+const CHECK = process.argv.includes("--check");
 
 function docsFiles(dir = "docs"): string[] {
   return readdirSync(path.join(REPO, dir), { withFileTypes: true }).flatMap((e) => {
@@ -242,6 +247,33 @@ async function main() {
     await browser.close();
   }
   const dir = path.join(REPO, ASSET_DIR);
+  if (CHECK) {
+    // --check: each committed asset must be what the pinned renderer makes of its source. The
+    // digest in a file name only says which source an asset claims; this checks the content.
+    // Text metrics differ between operating systems, so layout numbers may move a few pixels;
+    // nothing else may differ (lib/diagrams.ts compareRenderings).
+    let maxDelta = 0;
+    const committed = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".svg")) : [];
+    const drift = [
+      ...[...out].flatMap(([rel, svg]) => {
+        const abs = path.join(REPO, rel);
+        if (!existsSync(abs)) return [`${rel} is missing`];
+        const same = compareRenderings(readFileSync(abs, "utf8"), svg);
+        if (!same.ok) return [`${rel} is not a rendering of its source: ${same.reason}`];
+        maxDelta = Math.max(maxDelta, same.delta);
+        return [];
+      }),
+      ...committed
+        .filter((f) => !out.has(`${ASSET_DIR}/${f}`))
+        .map((f) => `${ASSET_DIR}/${f} is named by no diagram`),
+    ];
+    for (const d of drift) console.error(`diagrams: ${d}: run \`bun run diagrams\` in apps/website`);
+    if (drift.length) process.exit(1);
+    console.log(
+      `diagrams check passed: ${out.size} committed assets are renderings of ${unique.length} sources (largest layout difference ${maxDelta} px, within ${GEOMETRY_TOLERANCE} px)`,
+    );
+    return;
+  }
   mkdirSync(dir, { recursive: true });
   let written = 0;
   for (const [rel, svg] of out) {

@@ -88,8 +88,14 @@ of shipping a stale or raw diagram. `DocsDiagram` places both images (the theme 
 a native disclosure with the source, and a full-size link; a wide diagram scrolls inside a
 labelled frame at three quarters of its size or more.
 
-The SVG bytes depend on the fonts of the machine that rendered them, so they are not compared
-between machines: the digest names the input, and the allowlist and budget check the output.
+The digest in a file name only says which source an asset claims to be; `bun run diagrams:check`
+proves it. It re-renders every fence offline, writes nothing, and fails unless each committed SVG
+is identical to its fresh rendering except for layout numbers (`d`, `x`, `width`, `transform`, …),
+which follow the machine's font metrics and may differ by up to 8 px (Arial on macOS and
+Liberation Sans on Linux differed by at most 4 px). A changed label, colour, element or attribute
+fails. CI runs it in the website job after the browser step. The allowlist decodes character
+references before it checks a value, as an XML parser does, so `&#117;rl(…)` is refused like
+`url(…)`.
 Each SVG has a budget of 10 KB ([visual identity](visual-identity.md)); an exception names its
 diagram and reason in `BUDGET_EXCEPTIONS`.
 
