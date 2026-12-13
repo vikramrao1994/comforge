@@ -302,17 +302,19 @@ async function show(prResult: Json) {
     settled("comforge_artifacts", { repository: input.repository, pr: input.number }),
   ]);
   const d = detail instanceof Error ? undefined : ((detail.data ?? {}) as Json);
+  // Each result is the comforge-mcp/v1 envelope: what the View shows is its `data`.
+  const dataOf = (r: Json | Error) => (r instanceof Error ? r : ((r.data ?? {}) as Json));
   root.replaceChildren(
     renderPullRequest(d ?? first, fetchedAt),
     detail instanceof Error
       ? section("Pull request", el("p", { class: "error" }, detail.message))
       : renderChecks(d?.checks as Json | undefined),
-    renderReviews(reviews),
+    renderReviews(dataOf(reviews)),
     renderFiles(
       d?.files as Json[] | undefined,
       detail instanceof Error ? undefined : (detail.page as Json),
     ),
-    renderArtifacts(artifacts),
+    renderArtifacts(dataOf(artifacts)),
   );
 }
 

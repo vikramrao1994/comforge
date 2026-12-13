@@ -1,0 +1,62 @@
+[
+ {
+  "theme": "light",
+  "viewport": "desktop",
+  "dialogs": [],
+  "consoleErrors": [],
+  "externalRequests": [],
+  "imageAlt": "dialog-mock.png (verified sha256 34e7780c5049)",
+  "markdownShownAsText": true,
+  "scriptElementsInView": 1,
+  "titleRenderedLiterally": true,
+  "injectedImageInHeader": 0,
+  "binaryFallbackShown": true,
+  "ariaPressedOnSelection": "true",
+  "axeViolations": []
+ },
+ {
+  "theme": "light",
+  "viewport": "narrow",
+  "dialogs": [],
+  "consoleErrors": [],
+  "externalRequests": [],
+  "imageAlt": "dialog-mock.png (verified sha256 34e7780c5049)",
+  "markdownShownAsText": true,
+  "scriptElementsInView": 1,
+  "titleRenderedLiterally": true,
+  "injectedImageInHeader": 0,
+  "binaryFallbackShown": true,
+  "ariaPressedOnSelection": "true",
+  "axeViolations": []
+ },
+ {
+  "theme": "dark",
+  "viewport": "desktop",
+  "dialogs": [],
+  "consoleErrors": [],
+  "externalRequests": [],
+  "imageAlt": "dialog-mock.png (verified sha256 34e7780c5049)",
+  "markdownShownAsText": true,
+  "scriptElementsInView": 1,
+  "titleRenderedLiterally": true,
+  "injectedImageInHeader": 0,
+  "binaryFallbackShown": true,
+  "ariaPressedOnSelection": "true",
+  "axeViolations": []
+ },
+ {
+  "theme": "dark",
+  "viewport": "narrow",
+  "dialogs": [],
+  "consoleErrors": [],
+  "externalRequests": [],
+  "imageAlt": "dialog-mock.png (verified sha256 34e7780c5049)",
+  "markdownShownAsText": true,
+  "scriptElementsInView": 1,
+  "titleRenderedLiterally": true,
+  "injectedImageInHeader": 0,
+  "binaryFallbackShown": true,
+  "ariaPressedOnSelection": "true",
+  "axeViolations": []
+ }
+]
