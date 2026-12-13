@@ -2,9 +2,11 @@
 /**
  * `comforge-mcp`: a local stdio server over one or more repositories.
  *
- *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME] [--offline]
+ *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME] [--offline] [--tasks DIR]
  *
  * `--toolset` lists one task kind's tools only; it narrows the profiles' tools, never widens.
+ * `--tasks DIR` (0.16.0) offers the MCP Tasks extension to 2026-07-28 clients for comforge_verify and
+ * comforge_tdd red/green: tasks are kept in DIR and run on a worker thread of this process.
  * Defaults: the current directory's repository and the read-only profile. The operator
  * chooses both at launch; a caller can never widen them. Credentials come from each
  * repository's trusted `security.credentials` source (an environment variable or `gh`),
@@ -20,10 +22,11 @@ import { PROFILES, type Profile, TOOLSET_NAMES, type Toolset } from "./contracts
 import type { RepositoryBinding } from "./host.ts";
 import { createCheckoutKnowledge } from "./knowledge.ts";
 import { serveStdio } from "./stdio.ts";
+import { createFileTaskStore, createThreadTaskWorker } from "./tasks.ts";
 
 function usage(message: string): never {
   process.stderr.write(
-    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline]\n`,
+    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline] [--tasks DIR]\n`,
   );
   process.exit(2);
 }
@@ -44,6 +47,7 @@ const args = argv.filter(
 const dirs: string[] = [];
 const profiles: Profile[] = [];
 let toolset: Toolset | undefined;
+let tasksDir: string | undefined;
 for (let i = 0; i < args.length; i += 2) {
   const [flag, value] = [args[i], args[i + 1]];
   if (!value) usage(`${flag} needs a value`);
@@ -54,7 +58,8 @@ for (let i = 0; i < args.length; i += 2) {
   } else if (flag === "--toolset") {
     if (!(TOOLSET_NAMES as readonly string[]).includes(value)) usage(`unknown toolset ${value}`);
     toolset = value as Toolset;
-  } else usage(`unknown option ${flag}`);
+  } else if (flag === "--tasks") tasksDir = path.resolve(value);
+  else usage(`unknown option ${flag}`);
 }
 
 const base = defaultRuntime();
@@ -127,4 +132,7 @@ await serveStdio({
   ...(summaryText ? { textContent: "summary" as const } : {}),
   ...(toolset ? { toolset } : {}),
   trackerReads: trackerReads(),
+  ...(tasksDir
+    ? { tasks: { store: createFileTaskStore(tasksDir), worker: createThreadTaskWorker() } }
+    : {}),
 });

@@ -30,6 +30,7 @@ import type {
 } from "./host.ts";
 import { createPrincipalServing } from "./perRequest.ts";
 import { assertIsolation, createComforgeMcpServer, discoveryCacheHints } from "./server.ts";
+import type { TaskHost } from "./tasks.ts";
 
 export interface HttpLimits {
   maxBodyBytes: number;
@@ -74,6 +75,8 @@ export interface HttpOptions {
   compactDiscovery?: boolean;
   /** See ComforgeMcpOptions.textContent. */
   textContent?: "full" | "summary";
+  /** See ComforgeMcpOptions.tasks; over HTTP the worker must be the host's isolated worker. */
+  tasks?: TaskHost;
   /** See ComforgeMcpOptions.discoveryCacheTtlMs (always a private cache scope). */
   discoveryCacheTtlMs?: number;
   /**
@@ -113,6 +116,8 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
   if (options.legacy !== undefined && options.legacy !== "stateless" && options.legacy !== "reject")
     throw new Error('legacy must be "stateless" or "reject"');
   discoveryCacheHints(options.discoveryCacheTtlMs);
+  if (options.tasks && options.tasks.worker?.kind !== "isolated")
+    throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
   const limits = { ...DEFAULT_HTTP_LIMITS, ...options.limits };
   const now = options.now ?? Date.now;
   const windows = new Map<string, { start: number; count: number }>();
@@ -135,6 +140,7 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
         ...(options.discoveryCacheTtlMs !== undefined
           ? { discoveryCacheTtlMs: options.discoveryCacheTtlMs }
           : {}),
+        ...(options.tasks ? { tasks: options.tasks } : {}),
       }),
   });
 

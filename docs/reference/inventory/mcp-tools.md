@@ -4,7 +4,7 @@
 
 # MCP tools (`@comforge/mcp` 0.15.0)
 
-Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts`, `comforge_artifact_content`.
+Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--compact-discovery`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--tasks`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts`, `comforge_artifact_content`.
 
 | Tool | Title | Profiles | Runs repository commands | May write to GitHub | Destructive | Description |
 |---|---|---|---|---|---|---|

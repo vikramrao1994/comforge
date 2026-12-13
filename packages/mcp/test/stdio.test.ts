@@ -157,3 +157,71 @@ describe("comforge-mcp over stdio, both protocol eras (0.16.0)", () => {
       await client.close();
     });
 });
+
+describe("comforge-mcp --tasks (0.16.0)", () => {
+  test("a 2026-07-28 client that declares Tasks runs comforge_verify as a task on the executable", async () => {
+    world = createWorld();
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { z } = await import("zod");
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-stdio-tasks-"));
+    const client = new V2Client(
+      { name: "stdio-tasks", version: "0" },
+      {
+        versionNegotiation: { mode: { pin: "2026-07-28" } },
+        extensions: [
+          {
+            id: "io.modelcontextprotocol/tasks",
+            setup(ctx) {
+              ctx.capability({});
+              ctx.acceptResultType("tools/call", "task");
+            },
+          },
+        ],
+      },
+    );
+    await client.connect(
+      new V2StdioClientTransport({
+        command: process.execPath,
+        args: [BIN, "--repository", world.primary, "--profile", "executor", "--tasks", dir],
+        env: { ...world.env },
+        stderr: "pipe",
+      }),
+    );
+    expect(Object.keys(client.getServerCapabilities()?.extensions ?? {})).toContain(
+      "io.modelcontextprotocol/tasks",
+    );
+    // biome-ignore lint/suspicious/noExplicitAny: wire results are read by path
+    const request = (method: string, params: Record<string, unknown>): Promise<any> =>
+      client.request({ method, params } as never, z.looseObject({}) as never);
+    // Started in process (GitHub is the in-process fake); the executable shares its state.
+    const { connect, principal } = await import("./harness.ts");
+    const local = await connect({
+      repositories: [world.binding],
+      host: world.host(),
+      principal: principal(["executor"]),
+      transport: "stdio",
+    });
+    const started = await local.call("comforge_start", {
+      repository: "widgets",
+      initiative: "DEMO-401",
+      issue: world.specIssue("DEMO-401"),
+    });
+    await local.close();
+    const checkout = started.body.data.checkout as string;
+    world.commitFile(checkout, "a.txt", "a\n", "feat: a\n\nTicket: DEMO-401");
+    const task = await request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: "DEMO-401" },
+    });
+    expect(task.resultType).toBe("task");
+    let done = task;
+    for (let i = 0; i < 300 && done.status === "working"; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      done = await request("tasks/get", { taskId: task.taskId });
+    }
+    expect(done.status).toBe("completed");
+    expect(done.result.structuredContent.data.status).toBe("PASS");
+    await client.close();
+  }, 60_000);
+});

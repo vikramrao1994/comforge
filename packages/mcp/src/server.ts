@@ -42,6 +42,7 @@ import {
   ToolRefusal,
   type ToolSuccess,
 } from "./results.ts";
+import { type TaskHost, tasksExtension } from "./tasks.ts";
 import {
   type CallContext,
   HANDLERS,
@@ -104,6 +105,13 @@ export interface ComforgeMcpOptions {
    * call is checked again. 2025-era clients are unaffected.
    */
   discoveryCacheTtlMs?: number;
+  /**
+   * 0.16.0: the MCP Tasks extension for `comforge_verify` and `comforge_tdd` red/green
+   * (tasks.ts). Offered only where those tools can execute here and only to 2026-07-28 clients
+   * that declare the extension. Over HTTP the worker must be the host's isolated worker; the
+   * local reference worker is refused there.
+   */
+  tasks?: TaskHost;
 }
 
 /**
@@ -311,6 +319,11 @@ export function discoveryCacheHints(
 export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer {
   const planned = planTools(options);
   const cacheHints = discoveryCacheHints(options.discoveryCacheTtlMs);
+  const taskTools = planned.tools.filter((n) => n === "comforge_verify" || n === "comforge_tdd");
+  if (options.tasks && options.transport === "http" && options.tasks.worker?.kind !== "isolated")
+    throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
+  const offerTasks =
+    options.tasks !== undefined && planned.executionAvailable && taskTools.length > 0;
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -325,6 +338,33 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
       // never sends tools/list_changed. Advertising it would invite 2026-07-28 clients to hold a
       // subscriptions/listen stream open for nothing.
       capabilities: { tools: { listChanged: false } },
+      ...(offerTasks
+        ? {
+            extensions: [
+              tasksExtension({
+                host: options.tasks as TaskHost,
+                principal: planned.principal,
+                listed: planned.tools,
+                binding: (id) => {
+                  if (typeof id !== "string") return null;
+                  try {
+                    return resolveBinding(options.repositories, planned.principal, id);
+                  } catch {
+                    return null;
+                  }
+                },
+                audit: (e) =>
+                  options.host.audit?.({
+                    ...e,
+                    principal: planned.principal.id,
+                    transport: options.transport,
+                    toolset: options.toolset ?? null,
+                    route: null,
+                  }),
+              }),
+            ],
+          }
+        : {}),
     },
   );
   registerComforgeTools(server, options);

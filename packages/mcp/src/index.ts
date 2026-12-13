@@ -74,6 +74,24 @@ export {
 } from "./server.ts";
 export { type StdioOptions, type StdioServing, serveStdio } from "./stdio.ts";
 export {
+  createFileTaskStore,
+  createMemoryTaskStore,
+  createThreadTaskWorker,
+  DEFAULT_TASK_LIMITS,
+  stopTasks,
+  TASKS_EXTENSION,
+  type TaskHost,
+  type TaskJob,
+  type TaskLimits,
+  type TaskOutcome,
+  type TaskRecord,
+  type TaskRun,
+  type TaskStatus,
+  type TaskStore,
+  type TaskWorker,
+  taskEligible,
+} from "./tasks.ts";
+export {
   REMOTE_GOVERNANCE_TOOLS,
   REMOTE_READ_TOOLS,
   SERVER_NAME,

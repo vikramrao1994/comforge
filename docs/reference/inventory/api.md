@@ -779,6 +779,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 |---|---|---|
 | `CAPABILITIES_SCHEMA` | constant | — |
 | `DEFAULT_HTTP_LIMITS` | constant | — |
+| `DEFAULT_TASK_LIMITS` | constant | — |
 | `ERROR_SCHEMA` | constant | — |
 | `GrantEnvelope` | schema | An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. |
 | `INPUTS` | constant | — |
@@ -796,6 +797,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `SERVER_INSTRUCTIONS` | constant | The opening of every server's initialization instructions. |
 | `SERVER_NAME` | constant | — |
 | `SERVER_VERSION` | constant | Reported as `serverInfo.version`. |
+| `TASKS_EXTENSION` | constant | — |
 | `TOOLS` | constant | Descriptions are deliberately short: they are paid for on every discovery. |
 | `TOOLSETS` | constant | Tool sets (0.8.0): an operator's static choice of which tools a server lists, for one kind of task. |
 | `TOOLSET_NAMES` | constant | — |
@@ -803,12 +805,18 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `assertBindings` | function | Refuses an allowlist with duplicate or malformed ids, or relative paths. |
 | `createCheckoutKnowledge` | function | A knowledge host over the given checkouts, or null when `@comforge/knowledge` is not installed. |
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
+| `createFileTaskStore` | function | A store in one directory: a JSON file per task, written by rename, changed under a lock. |
 | `createHttpHandler` | function | — |
+| `createMemoryTaskStore` | function | A store in memory, for one process (tests, a single-instance host without restarts). |
+| `createPrincipalServing` | function | — |
+| `createThreadTaskWorker` | function | The reference worker: the call on a Node worker thread, with the CLI's default runtime and the configuration's own credential source, as the `comforge-mcp` e… |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `permitted` | function | — |
 | `registerComforgeTools` | function | — |
 | `serveStdio` | function | Serves comforge on stdio. |
+| `stopTasks` | function | Stops every run this process holds for `host` (shutdown); their tasks become `failed`. |
+| `taskEligible` | function | The calls that may run as a task: a long validation or a test run, nothing that writes to GitHub. |
 | `trustedConfig` | function | The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts. |
 
 ### `@comforge/mcp/host`

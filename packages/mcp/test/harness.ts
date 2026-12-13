@@ -93,6 +93,9 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
   mkdirSync(home);
   const env = gitEnv(home);
   const sh = (cwd: string, ...args: string[]) => {
+    // A path a server hid from an HTTP caller ("<host>/…") must never resolve inside the
+    // repository the tests run in.
+    if (!path.isAbsolute(cwd)) throw new Error(`harness: refusing a relative directory: ${cwd}`);
     const r = boundedRun(args[0] as string, args.slice(1), { cwd, env });
     if (r.status !== 0) throw new Error(`${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
@@ -102,6 +105,7 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
   sh(root, "git", "init", "--quiet", "--bare", remote);
   sh(root, "git", "clone", "--quiet", remote, primary);
   const commitFile = (cwd: string, file: string, content: string, message: string) => {
+    if (!path.isAbsolute(cwd)) throw new Error(`harness: refusing a relative directory: ${cwd}`);
     mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
     writeFileSync(path.join(cwd, file), content);
     sh(cwd, "git", "add", file);

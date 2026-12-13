@@ -16,6 +16,7 @@ import {
 import type { Principal, Toolset } from "./contracts.ts";
 import type { HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
 import { createComforgeMcpServer } from "./server.ts";
+import type { TaskHost } from "./tasks.ts";
 
 export interface StdioOptions {
   repositories: readonly RepositoryBinding[];
@@ -31,6 +32,8 @@ export interface StdioOptions {
   trackerReads?: { available: true } | { available: false; reason: string };
   /** See ComforgeMcpOptions.discoveryCacheTtlMs. */
   discoveryCacheTtlMs?: number;
+  /** See ComforgeMcpOptions.tasks. */
+  tasks?: TaskHost;
   /**
    * 0.16.0: whether a 2025-era opening (`initialize`) is served (default) or refused with the
    * unsupported-protocol-version error, keeping the connection open for a 2026-07-28 opening.

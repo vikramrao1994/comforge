@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // The package's dependency boundary: Node built-ins, zod, the MCP SDK and the published
-// Comforge packages only. No Bun API (it runs under Node), no application import, no import
+// Comforge packages only. node:worker_threads (0.16.0) runs a task's call on a thread of this
+// process (tasks.ts); it is not a child process. No Bun API (it runs under Node), no application import, no import
 // of another package's source, and no child process: the lifecycle runs through the
 // published services, never by shelling out to the comforge executable.
 
@@ -17,7 +18,7 @@ const code = (f: string) =>
 describe("@comforge/mcp dependency boundary", () => {
   test("imports only node:, zod, the MCP SDK and @comforge/cli, core, github and the SQLite ledger", () => {
     const allowed =
-      /^(node:(crypto|fs|os|path)|zod|@comforge\/(cli|core|github|ledger\/sqlite)|@modelcontextprotocol\/server(\/stdio)?|\.\/[A-Za-z0-9_-]+\.ts)$/;
+      /^(node:(crypto|fs|os|path|worker_threads)|zod|@comforge\/(cli|core|github|ledger\/sqlite)|@modelcontextprotocol\/server(\/stdio)?|\.\/[A-Za-z0-9_-]+\.ts)$/;
     const bad: string[] = [];
     for (const f of files) {
       const source = readFileSync(path.join(SRC, f), "utf8");
