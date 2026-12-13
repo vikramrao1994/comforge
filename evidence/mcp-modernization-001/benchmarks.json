@@ -304,5 +304,64 @@
    "published-0.15.0": 645,
    "candidate": 693
   }
+ },
+ "tasks": {
+  "method": "in-process stdio server, comforge_verify whose validation sleeps 2 s, a tools/list sent 1 s after the call, 3 repetitions per mode (2026-07-28 client)",
+  "runs": [
+   {
+    "rep": 0,
+    "mode": "sync",
+    "toolsListSentAtMs": 1000,
+    "toolsListAnsweredAtMs": 2115,
+    "callReturnedMs": 2105,
+    "resultAtMs": 2115,
+    "polls": 0
+   },
+   {
+    "rep": 0,
+    "mode": "task",
+    "toolsListSentAtMs": 1000,
+    "toolsListAnsweredAtMs": 1013,
+    "callReturnedMs": 3,
+    "resultAtMs": 2256,
+    "polls": 56
+   },
+   {
+    "rep": 1,
+    "mode": "sync",
+    "toolsListSentAtMs": 1000,
+    "toolsListAnsweredAtMs": 2094,
+    "callReturnedMs": 2089,
+    "resultAtMs": 2094,
+    "polls": 0
+   },
+   {
+    "rep": 1,
+    "mode": "task",
+    "toolsListSentAtMs": 1000,
+    "toolsListAnsweredAtMs": 1006,
+    "callReturnedMs": 1,
+    "resultAtMs": 2264,
+    "polls": 58
+   },
+   {
+    "rep": 2,
+    "mode": "sync",
+    "toolsListSentAtMs": 1000,
+    "toolsListAnsweredAtMs": 2116,
+    "callReturnedMs": 2108,
+    "resultAtMs": 2116,
+    "polls": 0
+   },
+   {
+    "rep": 2,
+    "mode": "task",
+    "toolsListSentAtMs": 1000,
+    "toolsListAnsweredAtMs": 1013,
+    "callReturnedMs": 1,
+    "resultAtMs": 2253,
+    "polls": 55
+   }
+  ]
  }
 }

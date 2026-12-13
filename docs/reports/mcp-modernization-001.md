@@ -2,16 +2,23 @@
 
 `@comforge/mcp` moves from `@modelcontextprotocol/sdk` 1.32.2 to `@modelcontextprotocol/server`
 2.5.0. One server now speaks MCP 2026-07-28 and the 2025 revisions, over stdio and over Streamable
-HTTP. HTTP becomes stateless for both eras: every request is authenticated and authorized again,
-and any instance can answer it. Tools, profiles, toolsets, result envelopes, refusal codes and
-the governance checks are unchanged. Specification: issue #149, executed at the owner's request. Base: `ca6a918`. Tested
-head: the head this report is committed in.
+HTTP. HTTP is stateless for both eras: every request is authenticated and authorized again, and any
+instance can answer it. The first revision (owner comments on #149) added the Tasks extension for
+verify and TDD red/green, an opt-in MCP Apps review dashboard, one package-owned per-request
+serving path, and the release preparation of `@comforge/mcp` 0.16.0. Tools, profiles, toolsets,
+result envelopes, refusal codes and the governance checks are unchanged. Specification: issue
+#149 and its two owner revision comments, executed at the owner's request. Base: `ca6a918`.
+Tested head: the head this report is committed in.
 
-**State: implemented, not released.** The release intent is
-`release-intents/2026-12-13-mcp-sdk-v2-protocol-2026.json` (a breaking change below 1.0.0, so a
-minor version). The pull request carries no version step. Publication, the adoption of the
-hosted knowledge Worker and the change in the private reference consumer are owner actions that follow it.
-Decision: [0013](../decisions/0013-mcp-protocol-eras-and-stateless-http.md). Upgrade guide:
+| State | `@comforge/mcp` 0.16.0 |
+|---|---|
+| candidate | yes: version commit, changelog, campaign `releases/campaigns/comforge-mcp-modernization-001.json`, rehearsal PASS on this head |
+| merged | no: the owner merges the pull request |
+| published | no: the release workflow publishes after the owner's signed authorization and npm approval |
+| adopted | no: harness pins, examples, the hosted knowledge Worker and the private consumer follow the readback |
+
+Nothing here is published until the release is read back from npm and its Git tag. Decision:
+[0013](../decisions/0013-mcp-protocol-eras-and-stateless-http.md). Upgrade guide:
 [MCP reference](../reference/mcp.md#upgrading-to-sdk-v2). Raw results:
 `evidence/mcp-modernization-001/`.
 
@@ -48,7 +55,7 @@ What the baseline was, read at `ca6a918`:
 | # | Severity | Finding | Outcome |
 |---|---|---|---|
 | F-1 | high | SDK 1.x cannot serve 2026-07-28; clients fall back | fixed: SDK v2, both eras |
-| F-2 | high | SDK 2.5.0 `createMcpHandler`'s built-in 2025-era leg registers each exchange's teardown on one handler-wide `AbortSignal` and never removes it. Under Node every served instance stays reachable: about 62 KB a request bare, about 233 KB with comforge's tools. Bun does not show it | fixed here: 2025-era requests are routed with `isLegacyRequest` to `legacyStatelessFallback`. Upstream, not reported (an external write) |
+| F-2 | high | SDK 2.5.0 registers a once-only teardown listener on each request's `AbortSignal` and never removes it; where the signal outlives the request (Node 26.13 shares one between requests; an in-process client passes one long-lived signal) every served instance stays reachable, about 240 KB a request with comforge's tools. Bun does not show it | fixed in revision 1 (first attempt, routing around the built-in leg, passed Node 26.3 and failed CI's Node 26.13.1): each exchange gets its own signal, aborted when its answer is complete. Upstream, not reported (an external write) |
 | F-3 | medium | A `Request` built on a long-lived caller signal (an in-process client transport passes one for every request) kept each exchange reachable through the SDK's abort listener | fixed: each request gets its own signal, which follows the caller's and is detached when the request ends |
 | F-4 | medium | `tools.listChanged: true` was advertised although no server ever sends it. Over HTTP, Claude Code 2.1.276 then opened `subscriptions/listen`, was refused and retried | fixed: `listChanged: false` from `createComforgeMcpServer` |
 | F-5 | medium | A 2025-era `notifications/cancelled` over stateless HTTP reaches a fresh server and is ignored (the 2025 revisions allow a receiver to ignore it) | accepted and pinned by a test. stdio and 2026-07-28 cancellation reach the call |
@@ -118,7 +125,13 @@ Permanent tests (all credential-free and model-free):
 | Composition onto an SDK v1 server (v1 client) and onto an SDK v2 server in both eras | `composition.test.ts` |
 | The `comforge-mcp` executable: a v1 client, and v2 clients pinned, auto and legacy | `stdio.test.ts` |
 | The packed tarball installed from npm by the unchanged v1 consumer example, under Node and Bun (13 checks) | `tests/mcp/consumerInstall.test.ts` |
-| The hosted knowledge Worker's composition in workerd (`wrangler dev --local`), modern and two legacy clients | `tests/mcp/workerRuntime.test.ts` |
+| The hosted knowledge Worker's composition in workerd (`wrangler dev --local`), modern and two legacy clients, and a bound on resident memory growth | `tests/mcp/workerRuntime.test.ts` |
+| Heap retention under Node with the caller's own and with one shared signal | `http.test.ts`, `fixtures/retention.ts` |
+| Tasks: asynchronous verify, TDD red, joins, limits, cross-principal refusal, lost worker, cancellation, HTTP with two instances, the executable's `--tasks` | `tasks.test.ts`, `stdio.test.ts` |
+| MCP Apps: bundle reproducibility and static safety, metadata and resource in both eras, the official AppBridge | `apps.test.ts` |
+| All-or-nothing registration on v1, v2 and custom registrars | `composition.test.ts` |
+| Byte-exact artifact delivery in both eras; cache authority | `artifacts.test.ts`, `protocol.test.ts` |
+| A candidate's files compared with its record in one order | `tests/release/release.test.ts` |
 
 Runtime matrix: macOS arm64 with Node 26.3.0 and Bun 1.4.1 locally; Linux through CI on the pull
 request. Windows is not supported (unchanged).
@@ -178,8 +191,9 @@ unpublished package, so it is not changed here. Its adoption contract is proven 
 1. Pin the published candidate and `@modelcontextprotocol/server` 2.5.0; drop
    `@modelcontextprotocol/sdk`.
 2. Keep every check in front (configuration, Host, Origin, size, scope, allowlist, Durable Object
-   limits). Then call one module-level `createMcpHandler(factory)`, passing the verified principal
-   through `fetch(request, { authInfo })`. Do not build a transport per request.
+   limits). Then call one module-level `createPrincipalServing({ build })` and
+   `serve(request, principal)` with the verified principal. Do not wire the SDK directly: the
+   adapter carries the request-lifetime fix (F-2).
 3. The factory calls `createComforgeMcpServer` with `toolset: "knowledge"` and
    `trackerReads: { available: false, … }`, exactly as today.
 4. Allow `GET` only to answer 405, or keep refusing it (unchanged). The Worker's audit reads
@@ -197,12 +211,11 @@ as an issue there:
 
 > **Adopt `@comforge/mcp` on SDK v2.** Pin the published release and
 > `@modelcontextprotocol/server` 2.5.0, replacing `@modelcontextprotocol/sdk`.
-> (1) The Next.js MCP route builds one `createMcpHandler(factory)` at module scope and calls
-> `handler.fetch(request, { authInfo })` after its own OAuth 2.1 or owner-session check. The
-> principal travels only in the `AuthInfo` the route made, never in a request field. Route
-> 2025-era requests with `isLegacyRequest` to `legacyStatelessFallback(factory)` (SDK 2.5.0
-> leak, F-2), and give each request its own `AbortSignal`.
-> (2) The factory builds the application's `McpServer` per request and calls
+> (1) The Next.js MCP route builds one `createPrincipalServing({ build })` at module scope and
+> calls `serve(request, principal)` after its own OAuth 2.1 or owner-session check; the principal
+> never comes from a request field. Do not wire the SDK's handler directly: the adapter carries
+> the request-lifetime fix for SDK 2.5.0 (F-2).
+> (2) `build` returns the application's `McpServer` for that principal and calls
 > `registerComforgeTools` (or `createComforgeMcpServer`) for that principal: same registry,
 > per-repository read credentials and knowledge bundles.
 > (3) Checkout-free governance keeps its `remote.governance` host and its SQLite operation store.
@@ -218,22 +231,80 @@ as an issue there:
 0.15.0 until the release's adoption step. The first already runs unchanged against the candidate
 tarball (above).
 
+## Revision 1 (owner revision comments on #149)
+
+**H1, CI.** At `65b9c8b` the Node 26 jobs (Ubuntu and macOS) failed the new retention test:
+363 MB over 1,500 2025-era requests. Reproduced with Node 26.13.1 (CI's) against 26.3.0 (local,
+passing). A heap snapshot showed one internal `AbortSignal`, held by Node's own request-signal
+registry, carrying every exchange's `teardown` listener. Routing around the SDK's built-in legacy
+leg had only moved the listener. The fix gives each exchange its own signal and aborts it at the
+end, which runs and removes the listener. Measured after the fix: 0.5 MB on Node 24, 26.3.0 and
+26.13.1, and with one long-lived caller signal (the in-process case). Both modes are permanent
+tests run under the Node on PATH, which CI's matrix varies.
+
+**M1, one serving path.** `createPrincipalServing({ build })` is the package's per-request path:
+the principal reaches the SDK factory only through an `AuthInfo` the adapter made, answers are read
+whole and marked private, and the per-request signal is detached. `createHttpHandler` and the
+workerd fixture use it, and the Worker and the private consumer adopt it instead of copying the
+workaround. In workerd, resident memory after warm-up moved between -95 MB and +134 MB over 3,000
+requests in either era. That cannot resolve small costs, and the test only bounds growth to
+350 MB (retention would be about 700 MB). `registerComforgeTools` no longer reads the SDK's private
+registry: it registers through the public `registerTool` and removes what it registered on any
+failure. Fail-closed cases are tested on v1, v2 and custom registrars.
+
+**M2, artifacts and caching.** Byte-exact round trips in both eras (image, embedded resource,
+Markdown text, PDF, spreadsheet and archive links, SHA-256 compared with the stored bytes); an
+archive with a traversal entry is inspected, never extracted. A narrowed principal is refused a
+tool its private cached listing still names. No option yields a public cache scope. Rate windows
+are pruned and idle concurrency entries removed (F-13).
+
+**H3, Tasks.** Server-side tasks through the SDK's extension API (`tools/call` middleware, explicit
+`tasks/get` and `tasks/cancel` handlers): the SDK keeps both names on 2026-07-28 connections and
+treats `resultType: "task"` as a result family. Wire shapes are `ext-tasks` 0.2.3 `core/v2`;
+`input_required` and `tasks/update` are not used. Tested on the real wire: an asynchronous verify
+at the pinned head with the ordinary envelope, TDD red recording verified evidence, joins,
+limits, cross-principal refusal, a lost worker becoming `failed` and not rerun, cooperative
+cancellation that never mislabels a recorded validation, two HTTP instances sharing one store,
+and the executable's `--tasks`. Measured (in process, a 2 s validation, `tools/list` sent 1 s in,
+3 repetitions): synchronous verify answered that `tools/list` at about 2.1 s; as a task within
+6 to 13 ms, the call returning in 1 to 3 ms and the result about 150 ms later than synchronously
+(thread start and polling). Not offered for deliver, recover or cleanup: they write to GitHub, and
+the CLI already settles their uncertain writes.
+
+**H4, MCP Apps.** See the [MCP reference](../reference/mcp.md#mcp-apps). Tested with the official
+`AppBridge` and `App` in both eras (metadata, resource and CSP, the bridge's calls refused for
+another repository and for unlisted tools), and in Chromium through `tooling/apps/viewHost.ts`.
+In light and dark themes at 1280 and 390 px: no dialog from the hostile title or Markdown, no
+external request, no console error, and no axe violation, with axe reaching 194 nodes inside the
+sandboxed frame. The browser run found a defect the bridge tests could not: the View read the result
+envelope instead of its `data`. It is fixed. Screenshots are attached to the pull request, not
+committed. In that harness the advisory-review section shows a refusal: the two GitHub fakes keep
+separate comment threads, so no review could be published there. Review rendering is covered by
+the data-path tests only. No client tried declared MCP Apps (`client-trials.json`).
+
+**H2, release.** One package changes its published contract: `@comforge/mcp`, 0.15.0 to 0.16.0
+(breaking below 1.0.0 is a minor). The CLI, core, ledger and the others are unchanged and held at
+their recorded releases. The rehearsal first failed on a release-tooling defect: a candidate's
+files were compared with its record in two different orders, and this is the first release with a
+file and a directory of one stem (`src/apps.ts`, `src/apps/`). It is fixed and tested. The
+rehearsal then passed: two byte-identical builds, the approval refusals, npm staging of 40 files,
+and a fake-registry readback that refuses a substituted tarball. Owner actions that follow: merge,
+the signed release authorization and npm approval in the release workflow, the readback and
+release record, then adoption.
+
+**Clients (revision).** With the 0.16.0 candidate over stdio, Claude Code 2.1.276 and Codex 0.175.0
+both negotiated 2026-07-28 and saw the Tasks extension advertised. Neither declared Tasks or
+Apps, so both received ordinary results.
+
 ## Deferred extensions
 
-- **Tasks.** `@modelcontextprotocol/ext-tasks` 0.2.3 (pre-1.0) is a requester and a receiver
-  for sampling and elicitation. Nothing in it executes a server's tool as a task. A comforge
-  implementation would need a host-owned task store bound to principal, repository and
-  operation; a bounded queue; progress, poll and cancel; authorization re-checked when a result
-  is read; and a worker that never retries an uncertain write (the CLI's ledger already settles
-  those). Nothing here is long-running except `verify` and `deliver`, which need an isolation
-  provider over HTTP anyway. Deferred until a client and a host need it; no fake asynchronous
-  wrapping.
-- **MCP Apps.** `@modelcontextprotocol/ext-apps` 2.0.4 (MIT, React peers). A read-only evidence
-  viewer is feasible, but no consumer has asked for it, and it would add HTML the hosts must
-  sandbox. Deferred.
-- **Multi-round-trip requests.** No tool needs to ask the client anything. Credentials are never
-  solicited.
-- **Change notifications.** Not served (F-4); a listing is fixed per request.
+- **Tasks for deliver, recover and cleanup.** They write to GitHub; the CLI's ledger already
+  settles an uncertain write, and a task layer would duplicate that side-effect handling.
+- **Multi-round-trip requests (`input_required`, `tasks/update`).** No tool needs to ask the client
+  anything, and credentials are never solicited.
+- **Change notifications.** Not served: a listing is fixed per request (F-4).
+- **Apps in a chat client.** No client tried declared Apps support; rendering in Claude or ChatGPT
+  needs a deployment this initiative does not make.
 
 ## Migration and rollback
 

@@ -98,6 +98,7 @@ Details: [compatibility](https://github.com/vikramrao1994/comforge/blob/main/doc
 ## Limitations
 
 - **No sandbox.** Repository commands run synchronously and block the server process; over HTTP, remote execution belongs on host-operated workers behind an `IsolationProvider`.
+- **Tasks and Apps are opt-in.** `--tasks DIR` runs `comforge_verify` and `comforge_tdd` red/green as MCP Tasks for 2026-07-28 clients that declare the extension; `--apps` adds a read-only MCP Apps review dashboard to `comforge_pr`. Neither grants anything: each call they make is checked as usual.
 - **Per-process limits.** Rate and concurrency limits live in one process; enforce them in front of a multi-instance deployment. There is no session, so instances need no affinity. Upgrading from 0.15.0: see the MCP reference's "Upgrading to SDK v2".
 - **Advisory reviews are marked comments**, not native reviews or approvals, and need the repository's trusted `review` configuration section.
 - Initiative state is a file ledger with compare-and-swap: a concurrent writer on the same checkout is refused, and an interrupted delivery is settled by `comforge_recover`.

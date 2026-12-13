@@ -245,6 +245,133 @@
      "userAgent": "codex-mcp-client/0.175.0"
     }
    ]
+  },
+  "claude-code/stdio/0.16.0 --apps --tasks (executor, --offline)": {
+   "answer": "widgets",
+   "messages": [
+    {
+     "dir": "in",
+     "method": "server/discover",
+     "id": "server-discover-probe-1",
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "claude-code",
+      "title": "Claude Code",
+      "version": "2.1.276",
+      "description": "Anthropic's agentic coding tool",
+      "websiteUrl": "https://claude.com/claude-code"
+     }
+    },
+    {
+     "dir": "out",
+     "id": "server-discover-probe-1",
+     "serverExtensions": [
+      "io.modelcontextprotocol/tasks"
+     ]
+    },
+    {
+     "dir": "in",
+     "method": "tools/list",
+     "id": 0,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "claude-code",
+      "title": "Claude Code",
+      "version": "2.1.276",
+      "description": "Anthropic's agentic coding tool",
+      "websiteUrl": "https://claude.com/claude-code"
+     }
+    },
+    {
+     "dir": "out",
+     "id": 0
+    },
+    {
+     "dir": "in",
+     "method": "tools/call",
+     "id": 1,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "claude-code",
+      "title": "Claude Code",
+      "version": "2.1.276",
+      "description": "Anthropic's agentic coding tool",
+      "websiteUrl": "https://claude.com/claude-code"
+     },
+     "tool": "comforge_capabilities"
+    },
+    {
+     "dir": "out",
+     "id": 1
+    }
+   ]
+  },
+  "codex/stdio/0.16.0 --apps --tasks (executor, --offline)": {
+   "answer": "widgets",
+   "messages": [
+    {
+     "dir": "in",
+     "method": "server/discover",
+     "id": 0,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     },
+     "declaredExtensions": [
+      "codex/connection-lease"
+     ]
+    },
+    {
+     "dir": "out",
+     "id": 0,
+     "serverExtensions": [
+      "io.modelcontextprotocol/tasks"
+     ]
+    },
+    {
+     "dir": "in",
+     "method": "tools/list",
+     "id": 1,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     },
+     "declaredExtensions": [
+      "codex/connection-lease"
+     ]
+    },
+    {
+     "dir": "out",
+     "id": 1
+    },
+    {
+     "dir": "in",
+     "method": "tools/call",
+     "id": 2,
+     "protocolVersion": "2026-07-28",
+     "client": {
+      "name": "codex-mcp-client",
+      "title": "Codex",
+      "version": "0.175.0"
+     },
+     "declaredExtensions": [
+      "codex/connection-lease"
+     ],
+     "tool": "comforge_capabilities"
+    },
+    {
+     "dir": "out",
+     "id": 2
+    }
+   ]
   }
+ },
+ "extensionObservations": {
+  "tasks": "Advertised by the server (io.modelcontextprotocol/tasks); neither Claude Code 2.1.276 nor Codex 0.175.0 declared it, so both received ordinary synchronous results.",
+  "apps": "Neither client declared io.modelcontextprotocol/ui (Codex declared only codex/connection-lease). The server offered no View here because --offline leaves comforge_pr unlisted; the View was exercised with the official AppBridge in tests and in Chromium (view-browser-checks.json)."
  }
 }

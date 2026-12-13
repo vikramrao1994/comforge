@@ -26,6 +26,8 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `artifacts`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
 | `--offline` | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
+| `--tasks DIR` | candidate: offer the [Tasks](#tasks) extension for `comforge_verify` and `comforge_tdd` red/green, with tasks kept in DIR |
+| `--apps` | candidate: the read-only [MCP Apps](#mcp-apps) review dashboard on `comforge_pr` |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
 
@@ -45,8 +47,52 @@ anything.
 | `tools/list` caching | none | `ttlMs` and `cacheScope: "private"` (`discoveryCacheTtlMs`, default 0) |
 
 A call to a tool the server does not list is a JSON-RPC `-32602` error in both eras, never a tool
-result. Protocol traces, the client matrix and what was not tested:
+result. The [Tasks](#tasks) and [MCP Apps](#mcp-apps) extensions are 2026-era and opt-in. Protocol traces, the client matrix and what was not tested:
 [report mcp-modernization-001](../reports/mcp-modernization-001.md).
+
+## Tasks
+
+The candidate implements the MCP Tasks extension (`io.modelcontextprotocol/tasks`, the 2026-07-28
+wire of `@modelcontextprotocol/ext-tasks` 0.2.3) for `comforge_verify` and for `comforge_tdd` with
+`red` or `green`. A host turns it on with `tasks: { store, worker }` (`comforge-mcp --tasks DIR`).
+It is offered only where those tools can execute, and only to a 2026-07-28 client that declares
+the extension in its request envelope. Every other call, including every 2025-era call, is
+synchronous as before.
+
+| Step | What happens |
+|---|---|
+| `tools/call` | the input and the repository are checked as for the call; a refusal is the ordinary result. Otherwise a task: `{resultType: "task", taskId, status: "working", ttlMs, pollIntervalMs}` |
+| worker | reads the initiative checkout's head and records it; `comforge_verify` runs pinned to that commit. The ordinary tool call runs on a worker thread, so the server keeps answering |
+| `tasks/get` | the task's status; `completed` carries the call's ordinary result envelope, `failed` an error with a `code` (`worker-lost`, `task-timeout`) |
+| `tasks/cancel` | cooperative: the call stops at its next checkpoint. A validation that finished is `completed`, never relabelled `cancelled` |
+
+A task is visible only to the principal that submitted it, for a tool it still holds; any other
+id is `unknown task`. An identical working call joins that task. Limits: 8 working tasks per
+store, 2 per principal, a 30-minute timeout, and a 1-hour lifetime once finished (`limits`).
+Nothing is retried: a worker that stops before finishing leaves the task `failed`.
+
+The store (`createFileTaskStore(dir)`: one file per task, atomic changes under a lock) can be
+shared by several instances. The reference worker (`createThreadTaskWorker()`) runs commands
+locally, as the executable does, so a server over HTTP refuses it. A remote host passes its own
+worker (`kind: "isolated"`), which must run inside the isolation its `IsolationProvider` attests.
+Task scheduling state is not the operation ledger and not validation evidence: verify and TDD
+record their evidence in the initiative's state, as a synchronous call does.
+
+## MCP Apps
+
+`apps: { reviewDashboard: true }` (`comforge-mcp --apps`) gives `comforge_pr` a read-only View,
+`ui://comforge/review-dashboard` (`text/html;profile=mcp-app`, `@modelcontextprotocol/ext-apps`
+2.0.4). A host that renders MCP Apps shows it for a `comforge_pr` result: the head, check runs,
+advisory reviews with their integrity and staleness, changed files, and the pull request's
+artifacts, with a preview of verified raster images and text. The View reads through the host's
+tool bridge, so the same profile and repository checks apply to every read. It holds no
+credential, fetches nothing itself (an empty CSP allowlist) and has no write action. It is offered
+only where the principal lists `comforge_pr`. A client without Apps support sees the same tool and
+results.
+
+What the View states: check runs are not merge readiness, an advisory review is not an approval,
+and a verified hash names the published bytes, not their author or correctness. The View is about
+430 KB of HTML (it bundles the official `App` class), loaded only when its resource is read.
 
 ## Profiles
 
@@ -116,7 +162,9 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `createComforgeMcpServer(options)` | the MCP server over your repository bindings and host services |
 | `serveStdio(options)` | stdio transport, as `comforge-mcp` uses; resolves to `{ close() }` in the candidate |
 | `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads; candidate: `legacy`, `discoveryCacheTtlMs`) |
-| `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`) |
+| `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`); all or nothing |
+| `createPrincipalServing({ build })` | candidate: the per-request serving path for a host with its own authentication and quotas: `serve(request, principal)` |
+| `createFileTaskStore(dir)`, `createThreadTaskWorker()` | candidate: the reference task store and worker for `tasks` ([Tasks](#tasks)) |
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
 
@@ -186,6 +234,10 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   the `Origin` header against `allowedOrigins`. It never reads `X-Forwarded-*`. A reverse proxy must
   forward the original `Host`, and the host's `authenticate` must not trust client-supplied identity
   headers that the proxy does not set.
+- **Your own front end.** A host that authenticates and limits requests itself (OAuth, a quota
+  store) serves MCP through `createPrincipalServing({ build })`: `serve(request, principal)` after
+  its checks. It gives each exchange its own abort signal and detaches it when the answer is
+  complete, which SDK 2.5.0 needs to release each served instance.
 - **Each request is authenticated.** A revoked principal gets 401 at once, and an authenticator
   that throws is treated as no principal. In the candidate nothing outlives a request: there is no
   session table, so any instance can answer any request of either era without affinity. Answers

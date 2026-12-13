@@ -42,11 +42,12 @@
   reading artifact images over stdio; ChatGPT through a deployed remote host, where image
   content is dropped, embedded resources are read and download links are not fetched
   ([what each client receives](../guides/exchange-artifacts.md#what-each-client-receives)).
-- **MCP protocol 2026-07-28 is implemented, not published.** The candidate after
-  `@comforge/mcp` 0.15.0 serves 2026-07-28 and the 2025 revisions statelessly; 0.15.0 speaks the
-  2025 revisions only. In the candidate, a 2025-era `notifications/cancelled` over HTTP is
-  ignored, the Tasks and MCP Apps extensions are not implemented, and only Claude Code and Codex
-  were tried against it ([report](../reports/mcp-modernization-001.md)).
+- **MCP protocol 2026-07-28, Tasks and Apps are implemented, not published.** `@comforge/mcp`
+  0.16.0 is a candidate; 0.15.0 speaks the 2025 revisions only. In the candidate, a 2025-era
+  `notifications/cancelled` over HTTP is ignored; Tasks cover verify and TDD red/green only and no
+  client tried declared them; no client tried declared MCP Apps, so the View is verified with the
+  official reference host and a browser, not in a chat client
+  ([report](../reports/mcp-modernization-001.md)).
 - **The security check is a check.** It judges committed changes against the base's policy and
   models Claude Code settings, MCP JSON, GitHub Actions and `package.json`; other formats need
   `protected-path` rules. Local hooks can be skipped: enforce it in CI and `verification.security`

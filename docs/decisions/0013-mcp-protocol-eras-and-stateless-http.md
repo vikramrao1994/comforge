@@ -37,10 +37,14 @@ checks or the evidence semantics.
 1. `@comforge/mcp` depends on `@modelcontextprotocol/server` (exact pin). stdio uses the SDK's
    `serveStdio(factory)`; the connection's opening decides its era once.
 2. `createHttpHandler` keeps its checks in front (Host, Origin, method, size, authentication, rate,
-   concurrency). It then serves 2026-07-28 requests through `createMcpHandler` (modern only), and
-   2025-era requests through the SDK's standalone `legacyStatelessFallback`, chosen by the SDK's
-   `isLegacyRequest`. The built-in legacy leg of SDK 2.5.0 retains every served instance under
-   Node, so it is not used.
+   concurrency). It then serves both eras through one SDK `createMcpHandler`, wrapped by
+   `createPrincipalServing`, the package's single per-request path, which hosts with their own
+   front end use too. SDK 2.5.0 leaves a once-only teardown listener on each request's signal and
+   never removes it, and a runtime may keep that signal alive (Node 26.13 shares one between
+   requests; an in-process client passes one long-lived signal). So each exchange gets its own
+   signal, which follows the caller's and is aborted once the answer is complete. That runs and
+   removes the listener on any runtime. (Revised by the first revision of issue #149: routing
+   2025-era requests around the built-in leg had only moved the listener.)
 3. The principal reaches the factory only through an `AuthInfo` object that the handler created
    and holds in a `WeakMap`. Nothing a client sends can produce one. A request that did not pass
    authentication builds no server.
@@ -50,8 +54,15 @@ checks or the evidence semantics.
    because every call is checked again.
 5. No change-notification streams (`maxSubscriptions: 0`). A server's tools never change during
    its one request.
-6. The Tasks and MCP Apps extensions are not implemented. See the report's
-   [deferred extensions](../reports/mcp-modernization-001.md#deferred-extensions).
+6. Tasks (`io.modelcontextprotocol/tasks`) runs `comforge_verify` and `comforge_tdd` red/green on
+   a host worker, bound to principal, repository, initiative, input digest and checkout head, and
+   never retried. MCP Apps (`io.modelcontextprotocol/ui`) puts a read-only View on `comforge_pr`.
+   Both are opt-in, 2026-era, and grant nothing: every call they cause is checked as an ordinary
+   call ([MCP reference](../reference/mcp.md#tasks)). (Revised: the first version of this decision
+   deferred both.)
+7. `registerComforgeTools` registers through the public `registerTool` only, all or nothing,
+   removing what it registered when a later registration fails; it no longer reads the SDK's
+   private tool registry.
 
 ## Consequences
 
