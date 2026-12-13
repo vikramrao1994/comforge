@@ -24,7 +24,7 @@ const SVG_DIR = path.join(REPO, "docs/assets/demos");
  * `evidence` names a structured record of the step, kept beside the transcript in
  * docs/demos/data/<demo>.json: the step's normalized output, parsed when it is JSON. A hidden step
  * with `evidence` and a read-only `--json` command records the state a shown step left, from the
- * same run, without changing the transcript (the homepage reads these: apps/website/lib/proofs.ts).
+ * same run, without changing the transcript (the website's homepage proof reads these).
  */
 type Step =
   | { comment: string }
