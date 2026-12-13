@@ -179,6 +179,7 @@ describe("the test plan", () => {
     expect(commands(plan)).toEqual([
       ["bun", "test", "--isolate", "--timeout", "30000", "packages/cli"],
       ["bun", "test", "--isolate", "--timeout", "30000", "--path-ignore-patterns=**/stdio.test.ts", "packages/mcp"],
+      ["bun", "run", "test:mcp-modern"],
       ["bun", "test", "--isolate", "--timeout", "30000", "packages/ledger"],
       ["bun", "run", "test:stdio"],
       ["bun", "run", "test:repo"],
@@ -193,12 +194,13 @@ describe("the test plan", () => {
       .map((id) => `packages/${id}`)
       .join(" ");
     expect(scripts["test:packages"]).toBe(
-      `bun test --isolate --timeout 30000 packages/cli && bun test --isolate --timeout 30000 --path-ignore-patterns='**/stdio.test.ts' packages/mcp && bun test --isolate --timeout 30000 ${others} && bun run test:stdio`,
+      `bun test --isolate --timeout 30000 packages/cli && bun test --isolate --timeout 30000 --path-ignore-patterns='**/stdio.test.ts' packages/mcp && bun run test:mcp-modern && bun test --isolate --timeout 30000 ${others} && bun run test:stdio`,
     );
     const all = commands({ mode: "selected", packages: [...PACKAGE_IDS], repository: true }).map((c) => c.join(" "));
     expect(all).toEqual([
       "bun test --isolate --timeout 30000 packages/cli",
       "bun test --isolate --timeout 30000 --path-ignore-patterns=**/stdio.test.ts packages/mcp",
+      "bun run test:mcp-modern",
       `bun test --isolate --timeout 30000 ${others}`,
       "bun run test:stdio",
       "bun run test:repo",

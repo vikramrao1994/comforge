@@ -61,8 +61,11 @@ export function commands(plan: Plan): string[][] {
   const out: string[][] = [];
   const has = (id: PackageId) => plan.packages.includes(id);
   if (has("cli")) out.push([...BUN_TEST, "packages/cli"]);
-  if (has("mcp"))
+  if (has("mcp")) {
     out.push([...BUN_TEST, "--path-ignore-patterns=**/stdio.test.ts", "packages/mcp"]);
+    // The same suite in the 2026-07-28 protocol era (packages/mcp/test/harness.ts).
+    out.push(["bun", "run", "test:mcp-modern"]);
+  }
   const rest = plan.packages.filter((id) => id !== "cli" && id !== "mcp");
   if (rest.length > 0) out.push([...BUN_TEST, ...rest.map((id) => `packages/${id}`)]);
   if (has("mcp")) out.push(["bun", "run", "test:stdio"]);
