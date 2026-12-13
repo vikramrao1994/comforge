@@ -49,6 +49,49 @@ export function measuredFigures(values: Record<string, string>, conditions: Reco
   ];
 }
 
+/**
+ * The hero's copy. The headline is the brand headline (docs/contributing/visual-identity.md#identity),
+ * shared with the README and the social card; the kicker is its category, shortened.
+ */
+export const HERO = {
+  kicker: "Open-source engineering harness",
+  headline: "Give your coding agents more than a codebase.",
+  summary:
+    "An engineering harness for the coding agents you already use: your repository's decisions, its architecture and security rules, optional verified tests, and pull requests opened only for the exact commit that passed.",
+};
+
+/**
+ * The connected lifecycle, early on the page (#147): how the capabilities work together, as a
+ * schematic of the governed path, not one recorded run. Each step names the capability that
+ * carries it; the boundaries it must not be read past are in `note` and `LIFECYCLE_SCOPE`.
+ */
+export const LIFECYCLE = {
+  caption: "One governed change, end to end",
+  steps: [
+    { label: "Understand", detail: "the agent searches committed decisions and cites the section" },
+    { label: "Specify", detail: "a published issue; start checks its digest" },
+    { label: "Implement", detail: "in its own checkout, within your rules; test-first if you opt in" },
+    { label: "Verify", detail: "the exact commit, against the policy on your base branch" },
+    { label: "Deliver", detail: "a governed pull request; a commit that moved is refused" },
+    { label: "Review", detail: "a person reviews and merges; Comforge never merges" },
+    { label: "Preserve", detail: "evidence bound to the commit; a lost write reconciled, not resent" },
+  ],
+  note: "Comforge acts on the calls it makes and the ones its hooks recognize in supported clients. Execution isolation, branch protection and anything run outside Comforge stay with your host and your repository settings.",
+};
+
+/** Where the lifecycle meets the agent and the repository, beside the schematic. */
+export const LIFECYCLE_SCOPE = {
+  is: "Your agent calls Comforge through its CLI, its MCP server or its SDK. Comforge reads the repository and the policy committed to your base branch, and records each GitHub write before it sends it.",
+  isNot: "Not a coding agent, a sandbox or a hosted platform: it runs in your repository, beside the agents you already use.",
+};
+
+/** The lifecycle's guides: the optional test-first mode, the trust model and the limits. */
+export const LIFECYCLE_LINKS = [
+  { label: "Run an initiative test-first", to: "/docs/guides/run-test-first" },
+  { label: "Authorization and trust", to: "/docs/security/authorization-and-trust" },
+  { label: "Known limitations", to: "/docs/troubleshooting/known-limitations" },
+];
+
 /** How dependency facts reach the rules (a schematic); security reads other facts. */
 export const VALIDATION_FLOW = {
   caption: "From source to rules",

@@ -1,0 +1,332 @@
+{
+  "320": {
+    "height": 14908,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Sets up the agents you already use",
+        "id": "compat-title",
+        "y": 887
+      },
+      {
+        "text": "Measured, not promised.",
+        "id": "measured",
+        "y": 1228
+      },
+      {
+        "text": "What your agents get besides the code.",
+        "id": "overview-title",
+        "y": 1979
+      },
+      {
+        "text": "Different languages. One set of rules.",
+        "id": "rules-title",
+        "y": 3048
+      },
+      {
+        "text": "Context, governance and evidence.",
+        "id": "caps",
+        "y": 6765
+      },
+      {
+        "text": "From a specification to a verified pull request.",
+        "id": "workflow-title",
+        "y": 11445
+      },
+      {
+        "text": "Interactive workflow · 00/05",
+        "id": "workflow-title",
+        "y": 11786
+      },
+      {
+        "text": "Start read-only. Add writes when you want them.",
+        "id": "install-title",
+        "y": 12885
+      },
+      {
+        "text": "Go deeper when you need to.",
+        "id": "more-title",
+        "y": 13535
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 14444
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 14612
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 14780
+      }
+    ]
+  },
+  "390": {
+    "height": 13464,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Sets up the agents you already use",
+        "id": "compat-title",
+        "y": 775
+      },
+      {
+        "text": "Measured, not promised.",
+        "id": "measured",
+        "y": 1100
+      },
+      {
+        "text": "What your agents get besides the code.",
+        "id": "overview-title",
+        "y": 1743
+      },
+      {
+        "text": "Different languages. One set of rules.",
+        "id": "rules-title",
+        "y": 2748
+      },
+      {
+        "text": "Context, governance and evidence.",
+        "id": "caps",
+        "y": 6229
+      },
+      {
+        "text": "From a specification to a verified pull request.",
+        "id": "workflow-title",
+        "y": 10415
+      },
+      {
+        "text": "Interactive workflow · 00/05",
+        "id": "workflow-title",
+        "y": 10696
+      },
+      {
+        "text": "Start read-only. Add writes when you want them.",
+        "id": "install-title",
+        "y": 11580
+      },
+      {
+        "text": "Go deeper when you need to.",
+        "id": "more-title",
+        "y": 12151
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 13000
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 13168
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 13336
+      }
+    ]
+  },
+  "768": {
+    "height": 10695,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Sets up the agents you already use",
+        "id": "compat-title",
+        "y": 635
+      },
+      {
+        "text": "Measured, not promised.",
+        "id": "measured",
+        "y": 900
+      },
+      {
+        "text": "What your agents get besides the code.",
+        "id": "overview-title",
+        "y": 1503
+      },
+      {
+        "text": "Different languages. One set of rules.",
+        "id": "rules-title",
+        "y": 2339
+      },
+      {
+        "text": "Context, governance and evidence.",
+        "id": "caps",
+        "y": 5158
+      },
+      {
+        "text": "From a specification to a verified pull request.",
+        "id": "workflow-title",
+        "y": 8160
+      },
+      {
+        "text": "Interactive workflow · 00/05",
+        "id": "workflow-title",
+        "y": 8341
+      },
+      {
+        "text": "Start read-only. Add writes when you want them.",
+        "id": "install-title",
+        "y": 9164
+      },
+      {
+        "text": "Go deeper when you need to.",
+        "id": "more-title",
+        "y": 9698
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 10343
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 10511
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 10511
+      }
+    ]
+  },
+  "1024": {
+    "height": 8569,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Sets up the agents you already use",
+        "id": "compat-title",
+        "y": 675
+      },
+      {
+        "text": "Measured, not promised.",
+        "id": "measured",
+        "y": 928
+      },
+      {
+        "text": "What your agents get besides the code.",
+        "id": "overview-title",
+        "y": 1435
+      },
+      {
+        "text": "Different languages. One set of rules.",
+        "id": "rules-title",
+        "y": 2088
+      },
+      {
+        "text": "Context, governance and evidence.",
+        "id": "caps",
+        "y": 3955
+      },
+      {
+        "text": "From a specification to a verified pull request.",
+        "id": "workflow-title",
+        "y": 6486
+      },
+      {
+        "text": "Interactive workflow · 00/05",
+        "id": "workflow-title",
+        "y": 6458
+      },
+      {
+        "text": "Start read-only. Add writes when you want them.",
+        "id": "install-title",
+        "y": 7344
+      },
+      {
+        "text": "Go deeper when you need to.",
+        "id": "more-title",
+        "y": 7862
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 8385
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 8385
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 8385
+      }
+    ]
+  },
+  "1440": {
+    "height": 8399,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Sets up the agents you already use",
+        "id": "compat-title",
+        "y": 700
+      },
+      {
+        "text": "Measured, not promised.",
+        "id": "measured",
+        "y": 953
+      },
+      {
+        "text": "What your agents get besides the code.",
+        "id": "overview-title",
+        "y": 1468
+      },
+      {
+        "text": "Different languages. One set of rules.",
+        "id": "rules-title",
+        "y": 2121
+      },
+      {
+        "text": "Context, governance and evidence.",
+        "id": "caps",
+        "y": 3956
+      },
+      {
+        "text": "From a specification to a verified pull request.",
+        "id": "workflow-title",
+        "y": 6359
+      },
+      {
+        "text": "Interactive workflow · 00/05",
+        "id": "workflow-title",
+        "y": 6331
+      },
+      {
+        "text": "Start read-only. Add writes when you want them.",
+        "id": "install-title",
+        "y": 7218
+      },
+      {
+        "text": "Go deeper when you need to.",
+        "id": "more-title",
+        "y": 7712
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 8215
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 8215
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 8215
+      }
+    ]
+  }
+}
