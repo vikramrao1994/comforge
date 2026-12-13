@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "A comment in the review dashboard View's stylesheet, inside the unreleased 0.16.0.",
+  "breaking": null,
+  "covers": ["e9f8b2108b1fe934b3e79bd2bfd40fa7e38c7219"]
+}
