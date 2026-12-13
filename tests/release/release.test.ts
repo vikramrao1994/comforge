@@ -213,6 +213,16 @@ describe("refusals before any destination", () => {
     expect(brokenRelativeLinks(dir)).toEqual(["README.md → ../../docs/engineering/report.md"]);
   });
 
+  test("git output larger than the default 1 MiB buffer is read whole", () => {
+    const dir = path.join(work, "large-output");
+    mkdirSync(dir, { recursive: true });
+    git(dir, ["init", "-q"]);
+    writeFileSync(path.join(dir, "big.txt"), `${"x".repeat(100)}\n`.repeat(30_000));
+    git(dir, ["add", "big.txt"]);
+    git(dir, ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "big"]);
+    expect(git(dir, ["show", "--patch", "HEAD"]).length).toBeGreaterThan(3_000_000);
+  });
+
   test("a file and a directory with the same stem are listed in path order, not refused", () => {
     // dist/apps.js beside dist/apps/: a directory walk yields dist/apps/x first, a path sort
     // dist/apps.js first. Same files, same digests: consistent. An unrecorded file still is not.

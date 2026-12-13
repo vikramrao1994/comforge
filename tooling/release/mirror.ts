@@ -130,7 +130,9 @@ const refuse = (code: RefusalCode, message: string): never => {
 };
 
 export function git(cwd: string, args: string[], allowFailure = false): string {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  // A release patch can pass the default 1 MiB output buffer (the MCP Apps View is about 430 KB,
+  // twice: src and dist); an overflow failed `git show` intermittently.
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   if (r.status !== 0 && !allowFailure)
     throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${(r.stderr || r.stdout).trim()}`);
   return r.status === 0 ? r.stdout.trim() : "";
