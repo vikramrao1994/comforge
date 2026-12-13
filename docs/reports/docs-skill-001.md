@@ -154,36 +154,55 @@ skills, MCP, hook · registration"; "Cursor · MCP" became "Cursor · MCP · unt
 
 <a id="homepage-recorded-output-beside-each-schematic"></a>
 
-**First round** (`1737a32`). Each layer chapter gained a **Show the recorded output** control
-opening what the published CLI printed for its task, copied at build time from the guide that
-owns it (`lib/traces.ts`; exactly one block must match, the command must be on the same page).
-The owner's review of that head found the page still text-heavy: small schematics, and evidence
-behind terminal and JSON panels.
+Three rounds, each after an owner review of the pull request:
 
-**Revision** (owner comment on #145, 2026-12-13). Each chapter now leads with its outcome as a
-visual (`LayerProof`), server-rendered from typed facts that `lib/proofs.ts` parses out of the
-same recorded output. A fact a guide no longer records fails the build; nothing is typed by hand
-or simulated.
+1. `1737a32`: each chapter could open the raw output its guide recorded. Review: still
+   text-heavy, evidence behind terminal panels.
+2. `0d673f2`: each chapter led with a visual (`LayerProof`) parsed from the guides' recorded
+   output. Review: schematic, facts and visual repeated one another; the parser re-read prose with
+   many patterns; the first sections stayed typographic.
+3. This revision. Each chapter is one sentence, its recorded outcome, and the boundaries it keeps.
+   The three-step schematic each chapter carried is gone where the outcome shows the same
+   mechanism; validation keeps its schematic, because "one normalized graph for every language"
+   is not shown by the verdicts.
 
-| Layer | What the visual shows | Recorded in |
-|---|---|---|
-| Knowledge | the question; the committed decision found (path, title, the cited sentence, section and lines, committed, index at `HEAD`); the one section read back and its size | `find-decisions.md` |
-| Governance | trusted configuration: pass (matches `origin/main`); candidate `363af68`, verify PASS; a direct push denied before it ran, with the governed route; PR #101 published for the same commit, the merge left to a person | `govern-writes.md`, `claude-code.md` |
-| Artifacts | two files with size, SHA-256 prefix and publisher; `spec.md` read as text; `mockup.png` refused, `verified=false (integrity)`, after the example altered its stored bytes | `exchange-artifacts.md` |
-| Ledger | each recorded write's state on a path labelled schematic: `pull.create` succeeded, `issue.comment` indeterminate; the recovery plan, nothing sent | `govern-writes.md` |
-| Validation | the three outcomes as small import graphs: allowed (pass, exit 0), domain importing storage (fail, exit 1), an unresolved import (incomplete, exit 4) | build-time fixtures of the published `@comforge/validation` (`ValidationVerdicts`) |
+**Where the facts come from.** The demo recorder (`tooling/demos/demos.ts`) now keeps structured
+evidence beside each transcript, from the same run (`docs/demos/data/<demo>.json`,
+`comforge-demo-evidence/v1`): the complete `--json` output of a shown step, or a read-only
+snapshot of the state it left (`recover` without `--execute`, `status`, `prs`). Transcripts and
+SVGs did not change; `bun run validate demos` re-records the evidence in CI and fails on any
+byte. `lib/proofs.ts` validates it with schemas and checks the joins, so a visual cannot pair
+facts from different runs without saying so:
+
+| Layer | What the visual shows | Recorded by | Joins checked |
+|---|---|---|---|
+| Knowledge | the question; `0004 — Cache supplier prices for five minutes`, `docs/decisions/0004-price-cache.md › Rejected alternatives`, lines 9–14; the section read alone (254 bytes); committed; index current at the commit read; the trial report also found | `decision-search` | the section read is from the document found |
+| Governance | trusted configuration matches `origin/main`; candidate `619c70a`, verify PASS; PR #101 published for that commit, completion record completed; then, marked as a separate run, a direct push denied before it ran, with the governed route | `first-workflow`, `tool-call-hook` | the published and completed commit is the verified one, with the same PR |
+| Artifacts | `spec.md` and `mockup.png` attached; a revision supersedes the first mockup and only current revisions are pulled, verified; `price-table.png` returned as evidence bound to commit `3f1c2b9`, refused on read: integrity, digest-mismatch | `artifact-exchange` (text, one strict line grammar) | a pull takes current revisions only; the refused file was attached |
+| Ledger | one run, three snapshots: connection lost (`pull.create` succeeded, `issue.comment` uncertain); `recover --execute` searched GitHub, not found, still uncertain; `recover --abandon` made it abandoned; delivering again reused the one PR (#101) | `interrupted-recovery` | the same writes in every snapshot; the reconciled write was the unresolved one |
+| Validation | the three outcomes as small import graphs: pass (exit 0), fail (exit 1), incomplete (exit 4) | build-time fixtures of the published `@comforge/validation` | unchanged |
+
+Every label follows the evidence: a FAIL would be drawn as a failure, an unknown operation state
+cannot be built, and singular and plural counts are computed. Twenty-seven tests cover the real
+evidence and its failures: a missing file or record, a wrong exit, an unsupported state, a
+malformed commit, two rank-1 results, a section from another document, a published commit that
+was not verified, a hook reason without a rule, snapshots of different writes, and six grammar
+violations; reordered JSON fields and escaped text parse unchanged.
+
+The guides' own recorded blocks, the earlier rounds' source, record different runs, so the
+inline raw-output disclosure that quoted them was removed (`RecordedOutput`, `lib/traces.ts`).
+Each visual now links the transcript it comes from, one click away.
+
+**Earlier in the page.** Under the capability links, one line per layer gives its recorded
+outcome and links to its chapter (`ProofStrip`), from the same facts as `LayerProof`. The hero,
+ambient scene, setup call to action and anchors are unchanged.
 
 Knowledge and artifacts are split chapters that alternate sides; governance and the ledger are
-sequences, so they take the full width. Schematics stay labelled "(schematic)", the visuals
-"Recorded", and the raw output remains a closed, client-only disclosure. No motion was added
-beyond the existing 240 ms disclosure, and nothing runs at idle (measured below). The hero,
-ambient scene, eight capabilities, anchors, setup call to action and `FlagshipWorkflow` are
-unchanged. Without JavaScript every visual is present (tested). The storyboard and mockups were
-the input: their scenes map to the rows above, with recorded facts in place of their
-placeholders. On a phone, a jump to `#ledger` leaves the heading below the sticky header
-(`scroll-mt-20`; captured); the header seen over content in the first round's captures came from
-element screenshots, not from the page. Ownership is recorded in the
-[frontend guide](../contributing/website-frontend.md#homepage).
+sequences across the full width, the ledger stage by stage on a phone. No motion was added and
+nothing runs at idle (measured below); every visual is present without JavaScript (tested). On a
+phone, a jump to `#ledger` leaves the heading below the sticky header (`scroll-mt-20`, captured);
+the header seen over content in the first round's captures came from element screenshots.
+Ownership: [frontend guide](../contributing/website-frontend.md#homepage).
 
 ## Budgets
 
@@ -228,20 +247,28 @@ check on four long pages and a stability check are now tests. The cost: opening 
 
 ## Measurements
 
-`evidence/docs-skill-001/measure.ts`, one run on each of `1737a32` (the reviewed head) and
-`6258a17` (this revision's code), on the same machine: a cold context per route, desktop 1440 px,
-against the static build (`bun scripts/serve.ts`), level-9 gzip (figures differ slightly from
-`check:output`).
+`evidence/docs-skill-001/measure.ts`, one run on each of `1737a32` (the first reviewed head),
+`6258a17` (the second round's code) and `059a9fb` (this revision's code), on the same machine: a
+cold context per route, desktop 1440 px, against the static build (`bun scripts/serve.ts`),
+level-9 gzip (figures differ slightly from `check:output`).
 
-| Homepage | `1737a32` | `6258a17` |
-|---|---|---|
-| Document, gzip | 14,326 B | 16,893 B |
-| All transfer at load, gzip | 518,502 B | 520,873 B |
-| DOM elements | 760 | 941 |
-| LCP (local, one run) | 160 ms | 96 ms |
-| CLS | 0 | 0 |
-| Animations running 4 s after load | 0 | 0 |
-| Static build (`bun run generate`) | 9 s | 9 s |
+| Homepage | `1737a32` | `6258a17` | `059a9fb` |
+|---|---|---|---|
+| Document, gzip | 14,326 B | 16,893 B | 16,869 B |
+| All transfer at load, gzip | 518,502 B | 520,873 B | 517,199 B |
+| DOM elements | 760 | 941 | 922 |
+| LCP (local, one run) | 160 ms | 96 ms | 104 ms |
+| CLS | 0 | 0 | 0 |
+| Animations running 4 s after load | 0 | 0 | 0 |
+| All JavaScript / largest chunk, gzip | 603,681 / 182,799 B | 607,374 / 182,800 B | 605,905 / 182,794 B |
+| Search index (fetched when search opens), gzip | 96,046 B | 178,827 B | 179,172 B |
+| Static build (`bun run generate`) | 9 s | 9 s | 10 s |
+
+The homepage document is within the amended 35,000 B ceiling and above the original 14,400 B:
+the owner's latest review lists "(14,400 B gzip homepage)" among budgets to preserve, while the
+amendment before it replaced that ceiling with 35,000 B. This revision keeps the amendment's
+ceiling and reports both; meeting 14,400 B again would mean moving the server-rendered visuals
+back behind JavaScript, which the amendment was made to avoid. The owner decides.
 
 The docs routes measured (architecture, authorization and trust, the CLI quickstart) kept their
 DOM size, CLS 0 and no idle animation; their documents changed by under 30 B. "JavaScript
@@ -292,6 +319,22 @@ page that owns it and the source; a behaviour mismatch outranks wording. That re
 re-measured. With one task and one judge, this is a signal about a gap, not a ranking of the two
 skills.
 
+**Homepage reader trial** (this revision; rubric `evidence/docs-skill-001/rubric-homepage.md`,
+frozen before either reader ran). One Claude Haiku reader per version had only the text of the
+four layer chapters: as of `1737a32` (from its source, disclosures closed, as a reader first sees
+them) or as rendered by this revision. Five questions, 0–2 each:
+
+| | Q1 cited answer | Q2 exact head | Q3 direct push | Q4 altered bytes | Q5 lost write | Total |
+|---|---|---|---|---|---|---|
+| `1737a32` | 0 | 1 | 1 | 1 | 1 | 4/10 |
+| This revision | 2 | 1 | 2 | 2 | 2 | 9/10 |
+
+Neither reader asserted anything the key contradicts. The reader of this revision found a
+regression: the consolidation had dropped the boundary that publication needs a passing verify of
+the exact head, so Q2 was only inferable from the example. It was restored, and "uncertain" was
+explained in the ledger, after the trial and not re-measured. The `1737a32` reader made one tool
+call outside its scope; its answers did not depend on it.
+
 ## Verification
 
 Run on this head, macOS, Bun 1.4.1 (results in the pull request):
@@ -302,12 +345,22 @@ cd apps/website && bun run sync:check && bun run check:design && bun run test &&
   && bun run generate && bun run check:output && bun run diagrams:check && bun run hosting:check && bunx playwright test
 ```
 
-`diagrams:check` also ran in the Linux Playwright container (4 px, within tolerance). On GitHub,
-every CI job passed on the first round's head `1737a32`, including the website job on its new
-browser step. Screenshots of both rounds (the homepage at 1440, 1024, 768, 390 and 320 px in both
-themes, each layer opened at desktop and phone width, the `#ledger` jump on a phone, and the
-Mermaid diagrams) are attached to the pull request with manifests bound to the tested commit,
-taken with `evidence/docs-skill-001/screenshots.ts`; none is committed. Not run:
+`diagrams:check` also ran in the Linux Playwright container (4 px, within tolerance).
+`bun tooling/demos/demos.ts --check` re-recorded the five demos with evidence byte for byte.
+
+**CI.** On `0d673f2` two jobs failed. The website job's "no diagram page overflows at any width or
+zoom" timed out at 30 s twice: since this initiative the page list is read from `docs/` and had
+grown to six pages, all in one test. It is now one test per page, about 4 s each, checking the same
+widths and zooms (`dde3171`). Tests · ubuntu · Node 22 failed with exit 139: `bun test` printed
+`panic(main thread): Segmentation fault` after its package suite reported 0 failures; the same crash
+is in an earlier run (48733204926), no package source changed here, and it did not recur. On
+`dde3171` every CI job passed, the CI gate included. CI on this head is in the pull request.
+
+Screenshots of every round (the homepage at 1440, 1024, 768, 390 and 320 px in both themes, each
+layer at desktop and phone width, the `#ledger` jump on a phone, and the Mermaid diagrams,
+including the artifact exchange diagram on the deployed site, which still shows it as code,
+beside this build) are attached to the pull request with manifests bound to the commit each
+shows, taken with `evidence/docs-skill-001/screenshots.ts`; none is committed. Not run:
 `bun run docs:recipes` and `bun run examples` (no recipe or example changed), browser zoom at
 200/400 % and Lighthouse.
 
@@ -315,17 +368,18 @@ taken with `evidence/docs-skill-001/screenshots.ts`; none is committed. Not run:
 
 - `.github/workflows/ci.yml` is a protected path: the security engine reports it for owner
   review.
-- The homepage visuals are as current as the guides they parse; the guides' own "tested with"
-  pins (0.18.2 on several pages) are older than the current release, and their recorded runs use
-  a local synthetic GitHub (`acme/widgets`).
-- Opening search now downloads 178,827 B gzip instead of 96,046 B; it happens only when search
-  opens, and the ceiling is 250,000 B. A section's text past its first 600 characters on a page
-  over 6,000 characters is still not indexed.
-- The homepage document (16,893 B) no longer fits the first round trip; a first visit may pay
-  one more, as the owner accepted.
+- The homepage's recorded runs use the published CLI against a local synthetic GitHub
+  (`acme/widgets`); the guides' own "tested with" pins (0.18.2 on several pages) are older than
+  the current release.
+- The governance visual joins one initiative's run with a separate run of the hook, and says so.
+- Opening search downloads 179,172 B gzip instead of 96,046 B; it happens only when search opens,
+  and the ceiling is 250,000 B. A section's text past its first 600 characters on a page over
+  6,000 characters is still not indexed.
+- The homepage document (16,869 B) does not fit the first round trip and exceeds the 14,400 B
+  figure the latest review names; it is within the amended 35,000 B ceiling (see measurements).
 - `diagrams:check` allows 8 px of layout movement; a malicious change confined to geometry within
   that tolerance would pass (text, colours, elements and attributes cannot change).
-- The blind trials are small (six readers, two authors, one judge) and use models as readers.
+- The blind trials are small (eight readers, two authors, one judge) and use models as readers.
 
 ## Adoption
 

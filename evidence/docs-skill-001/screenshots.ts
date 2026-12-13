@@ -29,13 +29,15 @@ const shot = async (
   console.log(`${label}: ${name}`);
 };
 
+// `--mermaid-only` (fourth argument) captures only the diagram pages, e.g. of a deployed site.
+const mermaidOnly = process.argv[5] === "--mermaid-only";
 for (const scheme of ["light", "dark"] as const) {
-  for (const width of [1440, 1024, 768, 390, 320])
+  if (!mermaidOnly) for (const width of [1440, 1024, 768, 390, 320])
     await shot(`home-${width}.${scheme}`, width, scheme, async (p) => {
       await p.goto(`${base}/`, { waitUntil: "networkidle" });
       await p.screenshot({ path: `${out}/${label}-home-${width}.${scheme}.png`, fullPage: true });
     });
-  for (const width of [1440, 390])
+  if (!mermaidOnly) for (const width of [1440, 390])
     await shot(`layers-open-${width}.${scheme}`, width, scheme, async (p) => {
       await p.goto(`${base}/`, { waitUntil: "networkidle" });
       for (const id of ["knowledge", "governance", "artifacts", "ledger"]) {
@@ -46,15 +48,23 @@ for (const scheme of ["light", "dark"] as const) {
       for (const id of ["knowledge", "governance", "artifacts", "ledger"])
         await p.locator(`#${id}`).screenshot({ path: `${out}/${label}-layer-${id}-open-${width}.${scheme}.png` });
     });
-  await shot(`anchor-ledger-390.${scheme}`, 390, scheme, async (p) => {
+  if (!mermaidOnly) await shot(`anchor-ledger-390.${scheme}`, 390, scheme, async (p) => {
     await p.goto(`${base}/#ledger`, { waitUntil: "networkidle" });
     await p.waitForTimeout(400);
     await p.screenshot({ path: `${out}/${label}-anchor-ledger-390.${scheme}.png` });
   });
-  for (const route of ["/docs/security/authorization-and-trust", "/docs/concepts/persistence-and-reconciliation", "/docs/concepts/architecture"])
+  for (const route of [
+    "/docs/concepts/artifact-exchange",
+    "/docs/security/authorization-and-trust",
+    "/docs/concepts/persistence-and-reconciliation",
+    "/docs/concepts/architecture",
+  ])
     await shot(`mermaid ${route}.${scheme}`, 1024, scheme, async (p) => {
       await p.goto(`${base}${route}`, { waitUntil: "networkidle" });
-      const fig = p.locator("figure.docs-diagram").first();
+      // A site without the renderer shows the fence as code: capture that instead.
+      const rendered = p.locator("figure.docs-diagram").first();
+      const fig = (await rendered.count()) ? rendered : p.locator("pre:has-text('flowchart'), pre:has-text('stateDiagram')").first();
+      if (!(await fig.count())) return;
       await fig.scrollIntoViewIfNeeded();
       await p.waitForTimeout(300);
       await fig.screenshot({ path: `${out}/${label}-mermaid-${route.split("/").at(-1)}.${scheme}.png` });
