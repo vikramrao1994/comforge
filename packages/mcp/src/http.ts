@@ -19,6 +19,8 @@
  * only the principal `authenticate` returns. Executing tools exist on this transport only
  * with a host `IsolationProvider` (see host.ts).
  */
+
+import type { AppsOptions } from "./apps.ts";
 import { type Principal, PrincipalSchema } from "./contracts.ts";
 import type {
   HostServices,
@@ -77,6 +79,8 @@ export interface HttpOptions {
   textContent?: "full" | "summary";
   /** See ComforgeMcpOptions.tasks; over HTTP the worker must be the host's isolated worker. */
   tasks?: TaskHost;
+  /** See ComforgeMcpOptions.apps. */
+  apps?: AppsOptions;
   /** See ComforgeMcpOptions.discoveryCacheTtlMs (always a private cache scope). */
   discoveryCacheTtlMs?: number;
   /**
@@ -141,6 +145,7 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
           ? { discoveryCacheTtlMs: options.discoveryCacheTtlMs }
           : {}),
         ...(options.tasks ? { tasks: options.tasks } : {}),
+        ...(options.apps ? { apps: options.apps } : {}),
       }),
   });
 

@@ -777,6 +777,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `APPS_EXTENSION` | constant | — |
+| `APP_RESOURCE_MIME` | constant | — |
 | `CAPABILITIES_SCHEMA` | constant | — |
 | `DEFAULT_HTTP_LIMITS` | constant | — |
 | `DEFAULT_TASK_LIMITS` | constant | — |
@@ -794,6 +796,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REMOTE_GOVERNANCE_TOOLS` | constant | The governed publications a checkout-free repository serves when its host supplies governance (0.4.0): no command runs, no lifecycle state is read; every wri… |
 | `REMOTE_READ_TOOLS` | constant | The tools a checkout-free repository serves: GitHub evidence reads under a host-supplied trusted configuration. |
 | `RESULT_SCHEMA` | constant | — |
+| `REVIEW_DASHBOARD_TOOL_META` | constant | The `_meta` a tool carries to name its View (current and 1.x hosts' key). |
+| `REVIEW_DASHBOARD_URI` | constant | — |
 | `SERVER_INSTRUCTIONS` | constant | The opening of every server's initialization instructions. |
 | `SERVER_NAME` | constant | — |
 | `SERVER_VERSION` | constant | Reported as `serverInfo.version`. |
@@ -802,6 +806,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `TOOLSETS` | constant | Tool sets (0.8.0): an operator's static choice of which tools a server lists, for one kind of task. |
 | `TOOLSET_NAMES` | constant | — |
 | `TOOL_NAMES` | constant | — |
+| `appsExtension` | function | The Apps extension for one server: the View resource, advertised under the UI extension id. |
 | `assertBindings` | function | Refuses an allowlist with duplicate or malformed ids, or relative paths. |
 | `createCheckoutKnowledge` | function | A knowledge host over the given checkouts, or null when `@comforge/knowledge` is not installed. |
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |

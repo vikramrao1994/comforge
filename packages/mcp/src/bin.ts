@@ -2,11 +2,12 @@
 /**
  * `comforge-mcp`: a local stdio server over one or more repositories.
  *
- *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME] [--offline] [--tasks DIR]
+ *   comforge-mcp [--repository DIR]... [--profile read-only|reviewer|executor|publisher]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset NAME] [--offline] [--tasks DIR] [--apps]
  *
  * `--toolset` lists one task kind's tools only; it narrows the profiles' tools, never widens.
  * `--tasks DIR` (0.16.0) offers the MCP Tasks extension to 2026-07-28 clients for comforge_verify and
  * comforge_tdd red/green: tasks are kept in DIR and run on a worker thread of this process.
+ * `--apps` (0.16.0) puts the read-only MCP Apps review dashboard on comforge_pr.
  * Defaults: the current directory's repository and the read-only profile. The operator
  * chooses both at launch; a caller can never widen them. Credentials come from each
  * repository's trusted `security.credentials` source (an environment variable or `gh`),
@@ -26,7 +27,7 @@ import { createFileTaskStore, createThreadTaskWorker } from "./tasks.ts";
 
 function usage(message: string): never {
   process.stderr.write(
-    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline] [--tasks DIR]\n`,
+    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline] [--tasks DIR] [--apps]\n`,
   );
   process.exit(2);
 }
@@ -37,12 +38,14 @@ const compactDiscovery = argv.includes("--compact-discovery");
 const summaryText = argv.includes("--summary-text");
 const noKnowledge = argv.includes("--no-knowledge");
 const offline = argv.includes("--offline");
+const apps = argv.includes("--apps");
 const args = argv.filter(
   (a) =>
     a !== "--compact-discovery" &&
     a !== "--summary-text" &&
     a !== "--no-knowledge" &&
-    a !== "--offline",
+    a !== "--offline" &&
+    a !== "--apps",
 );
 const dirs: string[] = [];
 const profiles: Profile[] = [];
@@ -132,6 +135,7 @@ await serveStdio({
   ...(summaryText ? { textContent: "summary" as const } : {}),
   ...(toolset ? { toolset } : {}),
   trackerReads: trackerReads(),
+  ...(apps ? { apps: { reviewDashboard: true } } : {}),
   ...(tasksDir
     ? { tasks: { store: createFileTaskStore(tasksDir), worker: createThreadTaskWorker() } }
     : {}),

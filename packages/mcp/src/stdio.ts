@@ -13,6 +13,7 @@ import {
   type ServeStdioOptions,
   serveStdio as serveSdkStdio,
 } from "@modelcontextprotocol/server/stdio";
+import type { AppsOptions } from "./apps.ts";
 import type { Principal, Toolset } from "./contracts.ts";
 import type { HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
 import { createComforgeMcpServer } from "./server.ts";
@@ -34,6 +35,8 @@ export interface StdioOptions {
   discoveryCacheTtlMs?: number;
   /** See ComforgeMcpOptions.tasks. */
   tasks?: TaskHost;
+  /** See ComforgeMcpOptions.apps. */
+  apps?: AppsOptions;
   /**
    * 0.16.0: whether a 2025-era opening (`initialize`) is served (default) or refused with the
    * unsupported-protocol-version error, keeping the connection open for a 2026-07-28 opening.

@@ -7,6 +7,7 @@ import path from "node:path";
 import { CliError, type Runtime, toServiceError } from "@comforge/cli";
 import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { type AppsOptions, appsExtension, REVIEW_DASHBOARD_TOOL_META } from "./apps.ts";
 import {
   INPUTS,
   KNOWLEDGE_TOOLS,
@@ -112,6 +113,11 @@ export interface ComforgeMcpOptions {
    * local reference worker is refused there.
    */
   tasks?: TaskHost;
+  /**
+   * 0.16.0: MCP Apps (apps.ts). `reviewDashboard` puts a read-only pull request View on
+   * `comforge_pr` for clients that render Apps; others see the same tool and results.
+   */
+  apps?: AppsOptions;
 }
 
 /**
@@ -324,6 +330,7 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
     throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
   const offerTasks =
     options.tasks !== undefined && planned.executionAvailable && taskTools.length > 0;
+  const offerApps = options.apps?.reviewDashboard === true && planned.tools.includes("comforge_pr");
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -338,30 +345,35 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
       // never sends tools/list_changed. Advertising it would invite 2026-07-28 clients to hold a
       // subscriptions/listen stream open for nothing.
       capabilities: { tools: { listChanged: false } },
-      ...(offerTasks
+      ...(offerTasks || offerApps
         ? {
             extensions: [
-              tasksExtension({
-                host: options.tasks as TaskHost,
-                principal: planned.principal,
-                listed: planned.tools,
-                binding: (id) => {
-                  if (typeof id !== "string") return null;
-                  try {
-                    return resolveBinding(options.repositories, planned.principal, id);
-                  } catch {
-                    return null;
-                  }
-                },
-                audit: (e) =>
-                  options.host.audit?.({
-                    ...e,
-                    principal: planned.principal.id,
-                    transport: options.transport,
-                    toolset: options.toolset ?? null,
-                    route: null,
-                  }),
-              }),
+              ...(offerApps ? [appsExtension()] : []),
+              ...(offerTasks
+                ? [
+                    tasksExtension({
+                      host: options.tasks as TaskHost,
+                      principal: planned.principal,
+                      listed: planned.tools,
+                      binding: (id) => {
+                        if (typeof id !== "string") return null;
+                        try {
+                          return resolveBinding(options.repositories, planned.principal, id);
+                        } catch {
+                          return null;
+                        }
+                      },
+                      audit: (e) =>
+                        options.host.audit?.({
+                          ...e,
+                          principal: planned.principal.id,
+                          transport: options.transport,
+                          toolset: options.toolset ?? null,
+                          route: null,
+                        }),
+                    }),
+                  ]
+                : []),
             ],
           }
         : {}),
@@ -503,6 +515,9 @@ export function registerComforgeTools(
         description: contract.description,
         inputSchema: INPUTS[name],
         ...(options.compactDiscovery ? {} : { outputSchema: output(name) }),
+        ...(name === "comforge_pr" && options.apps?.reviewDashboard === true
+          ? { _meta: REVIEW_DASHBOARD_TOOL_META }
+          : {}),
         annotations: {
           readOnlyHint: !contract.executes && !contract.writes,
           destructiveHint: contract.destructive,

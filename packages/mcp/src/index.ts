@@ -5,6 +5,14 @@
  * run it locally with the `comforge-mcp` executable.
  */
 export {
+  APP_RESOURCE_MIME,
+  APPS_EXTENSION,
+  type AppsOptions,
+  appsExtension,
+  REVIEW_DASHBOARD_TOOL_META,
+  REVIEW_DASHBOARD_URI,
+} from "./apps.ts";
+export {
   CAPABILITIES_SCHEMA,
   ERROR_SCHEMA,
   GrantEnvelope,
