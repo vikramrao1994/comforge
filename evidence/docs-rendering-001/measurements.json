@@ -1,0 +1,139 @@
+{
+  "schema": "comforge-docs-rendering-measurements/v1",
+  "base": "fc77d22",
+  "environment": "one macOS arm64 machine, Bun 1.4.1, the same session; base and head built alternately, three times each (bun run generate, then bun run check:output)",
+  "runs": [
+    {
+      "side": "base",
+      "run": 1,
+      "seconds": 8.35,
+      "htmlPages": 147,
+      "files": 426,
+      "jsGzip": 564303,
+      "largestJs": 183486,
+      "searchIndexGzip": 102695,
+      "homeGzip": 14313,
+      "htmlBytes": 18022560,
+      "diagramPageGzip": {
+        "docs/concepts/artifact-exchange": 18137,
+        "docs/concepts/architecture": 17254,
+        "docs/concepts/repository-policy": 15156,
+        "docs/benchmarks/guided-integration-001": 20588
+      },
+      "mermaidSvgBytes": 0,
+      "mermaidSvgs": 0,
+      "diagrams": null,
+      "problems": 0
+    },
+    {
+      "side": "head",
+      "run": 1,
+      "seconds": 9.49,
+      "htmlPages": 148,
+      "files": 444,
+      "jsGzip": 565516,
+      "largestJs": 183484,
+      "searchIndexGzip": 103653,
+      "homeGzip": 14318,
+      "htmlBytes": 18282142,
+      "diagramPageGzip": {
+        "docs/concepts/artifact-exchange": 18921,
+        "docs/concepts/architecture": 18284,
+        "docs/concepts/repository-policy": 15724,
+        "docs/benchmarks/guided-integration-001": 21435
+      },
+      "mermaidSvgBytes": 119309,
+      "mermaidSvgs": 14,
+      "diagrams": 7,
+      "problems": 0
+    },
+    {
+      "side": "base",
+      "run": 2,
+      "seconds": 8.89,
+      "htmlPages": 147,
+      "files": 426,
+      "jsGzip": 564303,
+      "largestJs": 183486,
+      "searchIndexGzip": 102695,
+      "homeGzip": 14316,
+      "htmlBytes": 18022560,
+      "diagramPageGzip": {
+        "docs/concepts/artifact-exchange": 18138,
+        "docs/concepts/architecture": 17256,
+        "docs/concepts/repository-policy": 15158,
+        "docs/benchmarks/guided-integration-001": 20589
+      },
+      "mermaidSvgBytes": 0,
+      "mermaidSvgs": 0,
+      "diagrams": null,
+      "problems": 0
+    },
+    {
+      "side": "head",
+      "run": 2,
+      "seconds": 9.64,
+      "htmlPages": 148,
+      "files": 444,
+      "jsGzip": 565516,
+      "largestJs": 183484,
+      "searchIndexGzip": 103653,
+      "homeGzip": 14316,
+      "htmlBytes": 18282142,
+      "diagramPageGzip": {
+        "docs/concepts/artifact-exchange": 18919,
+        "docs/concepts/architecture": 18282,
+        "docs/concepts/repository-policy": 15722,
+        "docs/benchmarks/guided-integration-001": 21433
+      },
+      "mermaidSvgBytes": 119309,
+      "mermaidSvgs": 14,
+      "diagrams": 7,
+      "problems": 0
+    },
+    {
+      "side": "base",
+      "run": 3,
+      "seconds": 8.84,
+      "htmlPages": 147,
+      "files": 426,
+      "jsGzip": 564303,
+      "largestJs": 183486,
+      "searchIndexGzip": 102695,
+      "homeGzip": 14316,
+      "htmlBytes": 18022560,
+      "diagramPageGzip": {
+        "docs/concepts/artifact-exchange": 18139,
+        "docs/concepts/architecture": 17256,
+        "docs/concepts/repository-policy": 15159,
+        "docs/benchmarks/guided-integration-001": 20590
+      },
+      "mermaidSvgBytes": 0,
+      "mermaidSvgs": 0,
+      "diagrams": null,
+      "problems": 0
+    },
+    {
+      "side": "head",
+      "run": 3,
+      "seconds": 10.47,
+      "htmlPages": 148,
+      "files": 444,
+      "jsGzip": 565516,
+      "largestJs": 183484,
+      "searchIndexGzip": 103653,
+      "homeGzip": 14315,
+      "htmlBytes": 18282142,
+      "diagramPageGzip": {
+        "docs/concepts/artifact-exchange": 18918,
+        "docs/concepts/architecture": 18281,
+        "docs/concepts/repository-policy": 15721,
+        "docs/benchmarks/guided-integration-001": 21432
+      },
+      "mermaidSvgBytes": 119309,
+      "mermaidSvgs": 14,
+      "diagrams": 7,
+      "problems": 0
+    }
+  ]
+}

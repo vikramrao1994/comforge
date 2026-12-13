@@ -4,14 +4,18 @@
  * only places them (docs/contributing/website-frontend.md#homepage).
  */
 
-/** One entry per client, linked to its integration page. */
+/**
+ * One entry per client, linked to its integration page: what Comforge sets up, and how far that
+ * was verified, in the words of the table in docs/integrations/README.md#what-was-verified.
+ * Writing a client's configuration is not support; "verified" names what was actually run.
+ */
 export const CLIENTS = [
-  { name: "Claude Code", to: "/integrations/claude-code", note: "skills, MCP, enforcing hook" },
-  { name: "Codex", to: "/integrations/codex", note: "skills, MCP, enforcing hook" },
-  { name: "OpenCode", to: "/integrations/opencode", note: "skills, MCP, plugin hook" },
-  { name: "ChatGPT", to: "/integrations", note: "remote HTTP MCP" },
-  { name: "Cursor", to: "/integrations/cursor", note: "MCP" },
-  { name: "Any MCP client", to: "/integrations/generic", note: "stdio or HTTP" },
+  { name: "Claude Code", to: "/integrations/claude-code", note: "skills, MCP, hook", verified: "registration" },
+  { name: "Codex", to: "/integrations/codex", note: "skills, MCP, hook", verified: "live sessions" },
+  { name: "OpenCode", to: "/integrations/opencode", note: "skills, MCP, plugin", verified: "live sessions" },
+  { name: "ChatGPT", to: "/integrations", note: "remote HTTP MCP", verified: "deployed host" },
+  { name: "Cursor", to: "/integrations/cursor", note: "MCP", verified: "untested" },
+  { name: "Any MCP client", to: "/integrations/generic", note: "stdio or HTTP", verified: "SDK client, CI" },
 ] as const;
 
 /** The hero's one command: the quickstart's first line, verbatim, without its trailing comment. */

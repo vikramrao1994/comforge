@@ -22,6 +22,7 @@
     "lib/**/*.ts",
     "scripts/**/*.ts",
     "tests/**/*.ts",
+    "renderer/render.ts",
     "*.config.ts",
     "../../tooling/benchmarks/guided.ts"
   ],

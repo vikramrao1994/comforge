@@ -29,6 +29,23 @@ import {
 import { buildAdoption, type CatalogInput } from "../lib/adoption";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
+import {
+  ASSET_DIR,
+  assetPath,
+  BUDGET_EXCEPTIONS,
+  budgetFor,
+  budgetKey,
+  type Diagram,
+  diagramBlock,
+  findDiagrams,
+  replaceDiagrams,
+  sourceProblems,
+  svgProblems,
+  svgSize,
+  THEMES,
+} from "../lib/diagrams";
+import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdown";
+import { buildProofs, type Ref } from "../lib/proofs";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
 import { siteUrl } from "../lib/site";
 import {
@@ -149,21 +166,36 @@ function firstParagraph(md: string): string {
 
 /** Rewrites every Markdown link and image in a doc to a site route, an asset or a GitHub URL. */
 export function rewriteLinks(md: string, ctx: LinkContext): string {
-  // Leave fenced code untouched.
-  return md
-    .split(/(```[\s\S]*?```)/g)
-    .map((chunk, i) =>
-      i % 2 === 1
-        ? chunk
-        : chunk.replace(
-            /(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g,
-            (_all, bang, text, href, title) => {
-              const target = resolveDocLink(href, ctx, Boolean(bang));
-              return `${bang}[${text}](${target}${title ?? ""})`;
-            },
-          ),
-    )
-    .join("");
+  const rewrite = (chunk: string) =>
+    chunk.replace(
+      /(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g,
+      (_all, bang, text, href, title) => {
+        const target = resolveDocLink(href, ctx, Boolean(bang));
+        return `${bang}[${text}](${target}${title ?? ""})`;
+      },
+    );
+  // Code (fenced, indented and inline) is left untouched. Its ranges come from the Markdown
+  // parser: a pattern paired a fence written in inline code (` ```mermaid `) with the next fence,
+  // and every link between them stayed relative to the repository.
+  // Code that is a link's text (`[`@comforge/cli`](…)`) belongs to the link and is not skipped.
+  const code: [number, number][] = [];
+  const links: [number, number][] = [];
+  walkTree(parseMarkdown(md), (n) => {
+    if (!n.position) return;
+    const range: [number, number] = [n.position.start.offset ?? 0, n.position.end.offset ?? 0];
+    if (n.type === "code" || n.type === "inlineCode") code.push(range);
+    if (n.type === "link" || n.type === "image") links.push(range);
+  });
+  code.sort((a, b) => a[0] - b[0]);
+  const inLink = ([s, e]: [number, number]) => links.some(([ls, le]) => ls <= s && e <= le);
+  let out = "";
+  let at = 0;
+  for (const [start, end] of code) {
+    if (start < at || inLink([start, end])) continue;
+    out += rewrite(md.slice(at, start)) + md.slice(start, end);
+    at = end;
+  }
+  return out + rewrite(md.slice(at));
 }
 
 /**
@@ -309,6 +341,60 @@ export function sequenceLinks(
   return out;
 }
 
+/**
+ * Mermaid fences (lib/diagrams.ts): each must name committed, allowlisted light and dark SVGs, or
+ * the build fails with the fence's file and line and the command that renders it. No fence ships
+ * as raw source, and no asset ships that no fence names.
+ */
+export function placeDiagrams(
+  sources: { source: string; md: string }[],
+  readAsset: (rel: string) => string | null,
+  listAssets: () => string[],
+  exceptions: Record<string, unknown> = BUDGET_EXCEPTIONS,
+): { blocks: Map<string, { d: Diagram; block: string }[]>; problems: string[]; count: number } {
+  const problems: string[] = [];
+  const blocks = new Map<string, { d: Diagram; block: string }[]>();
+  const expected = new Set<string>();
+  const seen = new Set<string>();
+  let count = 0;
+  const render = "run `bun run diagrams` in apps/website and commit docs/assets/mermaid/";
+  for (const { source, md } of sources) {
+    const out: { d: Diagram; block: string }[] = [];
+    for (const d of findDiagrams(md, source)) {
+      count++;
+      seen.add(budgetKey(d));
+      const bad = sourceProblems(d);
+      problems.push(...bad);
+      if (bad.length) continue;
+      let size: { width: number; height: number } | null = null;
+      const before = problems.length;
+      for (const theme of THEMES) {
+        const rel = assetPath(d.digest, theme);
+        expected.add(rel);
+        const svg = readAsset(rel);
+        if (svg === null) {
+          problems.push(
+            `${source}:${d.line}: mermaid diagram has no rendered ${theme} asset ${rel}: ${render}`,
+          );
+          continue;
+        }
+        for (const p of svgProblems(svg.trimEnd(), budgetFor(d)))
+          problems.push(`${source}:${d.line}: ${rel} ${p}: ${render}`);
+        size ??= svgSize(svg);
+      }
+      // Both themes or neither: a page never shows a diagram with one theme's image missing.
+      if (size && problems.length === before) out.push({ d, block: diagramBlock(d, size) });
+    }
+    if (out.length) blocks.set(source, out);
+  }
+  for (const rel of listAssets())
+    if (!expected.has(rel)) problems.push(`${rel} is not named by any diagram: ${render}`);
+  for (const key of Object.keys(exceptions))
+    if (!seen.has(key))
+      problems.push(`lib/diagrams.ts: budget exception "${key}" matches no diagram`);
+  return { blocks, problems, count };
+}
+
 function buildDocs(
   files: Map<string, string>,
   problems: string[],
@@ -340,8 +426,18 @@ function buildDocs(
     };
   });
   const around = sequenceLinks(manifest, docs);
+  const diagrams = placeDiagrams(
+    sources.map((source) => ({ source, md: read(source) })),
+    (rel) => (existsSync(path.join(REPO, rel)) ? read(rel) : null),
+    () =>
+      existsSync(path.join(REPO, ASSET_DIR))
+        ? readdirSync(path.join(REPO, ASSET_DIR)).map((f) => `${ASSET_DIR}/${f}`)
+        : [],
+  );
+  problems.push(...diagrams.problems);
+  for (const source of sources) problems.push(...markdownProblems(read(source), source));
   for (const d of docs) {
-    const md = read(d.source);
+    const md = replaceDiagrams(read(d.source), diagrams.blocks.get(d.source) ?? []);
     const body = codeGroups(
       collapseLongShell(keptAnchors(rewriteLinks(md, { source: d.source, known, github: GITHUB }))),
       d.source,
@@ -705,15 +801,19 @@ export const STATIC_PAGES = [
 ];
 
 export function plainText(md: string): string {
-  return md
-    .replace(/^---[\s\S]*?---/, "")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/[#>*_`|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    md
+      .replace(/^---[\s\S]*?---/, "")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/```[\s\S]*?```/g, " ")
+      // Kept anchors and the few inline tags the docs use; a placeholder like <TICKET> stays.
+      .replace(/<\/?(?:a|sub|sup|br|span|div|img)\b[^>]*>/gi, " ")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/[#>*_`|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 /**
@@ -726,6 +826,53 @@ export function pageKeywords(md: string, extra: string[]): string {
   const prose = md.replace(/```[\s\S]*?```/g, " ");
   const codes = [...prose.matchAll(/`([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`/g)].map((m) => m[1]);
   return [...new Set([...extra, ...codes])].join(" ");
+}
+
+/** Characters of each section's prose the search index carries (see sectionText). */
+export const SECTION_CHARS = 600;
+
+/** A page whose prose is at most this long is indexed whole (sectionText). */
+export const FULL_PAGE_CHARS = 6_000;
+
+/**
+ * A historical report indexes less of each section than a task page: reports are cited as
+ * evidence, and at full weight their length outranked the pages that own a task (measured on ten
+ * task queries, docs-skill-001). Titles and headings of reports are indexed in full.
+ */
+export function sectionChars(source: string): number {
+  return source.startsWith("docs/reports/") ? 200 : SECTION_CHARS;
+}
+
+/**
+ * A page's searchable text, section by section: the opening of the page and of every `##`/`###`
+ * section, each up to `chars` characters cut at a word, in page order, with a sentence repeated on
+ * the page kept once. A concept near the end of a long page is still found by its section, which
+ * one excerpt of the page's start never reached.
+ */
+export function sectionText(md: string, chars = SECTION_CHARS): string {
+  // A short page is indexed whole: the cut only pays off on long ones.
+  if (plainText(md).length <= FULL_PAGE_CHARS) return plainText(md);
+  const parts = md.split(/^(?=#{2,3}\s)/m);
+  const seen = new Set<string>();
+  return parts
+    .map((part) => {
+      const text = plainText(part.replace(/^#{2,3}\s+[^\n]*\n/, ""));
+      const cut =
+        text.length <= chars
+          ? text
+          : text.slice(0, text.lastIndexOf(" ", chars) + 1 || chars).trim();
+      return cut
+        .split(/(?<=[.!?])\s+/)
+        .filter((sentence) => {
+          const key = sentence.toLowerCase();
+          if (sentence.length > 40 && seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .join(" ");
+    })
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function searchIndex(docs: DocEntry[], pages: { route: string; title: string; text: string }[]) {
@@ -751,9 +898,22 @@ function searchIndex(docs: DocEntry[], pages: { route: string; title: string; te
         type: TYPE_LABELS[d.type] ?? d.type,
         headings,
         keywords: pageKeywords(md, [...d.keywords, ...d.interfaces]),
-        // Each page contributes its first 2,300 characters: the index stays within its budget
-        // as pages are added, without raising it (adoption-001).
-        text: plainText(md).slice(0, 2300),
+        // A diagram's source is not prose; its accessible title and description are, where it is.
+        // Every section contributes its opening (sectionText), so the index covers whole pages
+        // within its budget (docs-skill-001; it was each page's first 2,300 characters).
+        // A diagram's accessible title and description are always indexed, whatever the cut.
+        text: [
+          sectionText(
+            replaceDiagrams(
+              md,
+              findDiagrams(md, d.source).map((x) => ({ d: x, block: "" })),
+            ),
+            sectionChars(d.source),
+          ),
+          ...findDiagrams(md, d.source).map((x) => `${x.title}. ${x.description}`),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       };
     }),
   ];
@@ -865,6 +1025,18 @@ export function generate(): {
     `${JSON.stringify({ engine: "@comforge/core evaluateLifecycleAction", scenarios: buildPolicy() }, null, 2)}\n`,
   );
   files.set("data/artifact.json", `${JSON.stringify(buildArtifact(), null, 2)}\n`);
+  // Each homepage layer's recorded proof, validated from the demos' evidence (lib/proofs.ts).
+  const proofs = buildProofs(read);
+  problems.push(...proofs.problems);
+  if (proofs.proofs) {
+    const withPages = Object.fromEntries(
+      Object.entries(proofs.proofs).map(([k, p]) => [
+        k,
+        { ...p, refs: p.refs.map((r: Ref) => ({ ...r, page: docRoute(r.source) })) },
+      ]),
+    );
+    files.set("data/proofs.json", `${JSON.stringify(withPages, null, 2)}\n`);
+  }
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
   if (compare.success) {
     // Comforge's own rows cite this repository: pin them to the commit the site is built from.

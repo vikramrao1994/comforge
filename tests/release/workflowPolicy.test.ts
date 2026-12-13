@@ -150,6 +150,12 @@ describe("ci.yml", () => {
     // No command names a host or a deployment; `hosting:check` is a Wrangler dry run.
     expect(runs.filter((r) => /wrangler|cloudflare|deploy/i.test(r))).toEqual([]);
     expect(runs).toContain("bun run hosting:check");
+    // Browsers come without apt unless a launch probe fails, and diagrams are re-rendered offline.
+    const browsers = runs.find((r) => r.startsWith("bunx playwright install chromium")) ?? "";
+    expect(browsers).not.toContain("--with-deps");
+    expect(browsers).toMatch(/if ! bun -e .*chromium\.launch/);
+    expect(runs).toContain("bun run diagrams:check");
+    expect(runs.indexOf("bun run diagrams:check")).toBeGreaterThan(runs.indexOf(browsers));
   });
   test("the knowledge host job runs unless the decision says no, installs only its own lockfile and uploads nothing", () => {
     const job = wf.jobs["knowledge-host"] as Job;

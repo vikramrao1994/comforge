@@ -393,11 +393,17 @@ test.describe("composition and icons", () => {
         .toBe(true);
   });
 
-  test("each layer chapter has a stable anchor, a 32 px section glyph and a labelled schematic", async ({
+  test("each layer chapter has a stable anchor, a 32 px section glyph and its recorded proof", async ({
     page,
   }) => {
     await page.goto("/");
-    for (const id of ["knowledge", "governance", "artifacts", "ledger"]) {
+    const demos = {
+      knowledge: ["decision-search"],
+      governance: ["first-workflow", "tool-call-hook"],
+      artifacts: ["artifact-exchange"],
+      ledger: ["interrupted-recovery"],
+    };
+    for (const [id, transcripts] of Object.entries(demos)) {
       const chapter = page.locator(`#${id}`);
       await expect(chapter).toHaveCount(1);
       const glyph = chapter.locator(".iconify").first();
@@ -407,8 +413,12 @@ test.describe("composition and icons", () => {
       await expect
         .poll(() => glyph.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url(")))
         .toBe(true);
-      await expect(chapter.locator("figcaption")).toContainText("(schematic)");
-      await expect(chapter.locator("figure ol > li")).toHaveCount(3);
+      // The proof replaces the chapter's schematic; its transcript is one link away.
+      const proof = chapter.getByTestId(`layer-proof-${id}`);
+      await expect(proof.locator("figcaption")).toContainText("Recorded");
+      for (const demo of transcripts)
+        await expect(proof.locator(`figcaption a[href="/docs/demos/${demo}"]`)).toHaveCount(1);
+      await expect(chapter.locator("figure").filter({ hasText: "(schematic)" })).toHaveCount(0);
     }
     await expect(page.locator("#validation .iconify").first()).toBeAttached();
     const validation = await page.locator("#validation .iconify").first().boundingBox();
@@ -425,8 +435,9 @@ test.describe("composition and icons", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
       const tops = await page
-        .locator("#knowledge figure ol > li")
+        .locator("#validation figure:has(figcaption:text-matches('schematic', 'i')) ol > li")
         .evaluateAll((lis) => lis.map((li) => Math.round(li.getBoundingClientRect().top)));
+      expect(tops).toHaveLength(3);
       expect(new Set(tops).size === 1).toBe(!stacked);
     }
   });
@@ -440,5 +451,43 @@ test.describe("without JavaScript", () => {
       "TypeScript, Rust (bounded) and Go, each:",
     );
     await expect(page.getByTestId("capability-overview").locator("li")).toHaveCount(8);
+  });
+  test("every recorded proof, the strip and the verdicts are server-rendered", async ({ page }) => {
+    await page.goto("/");
+    for (const k of ["knowledge", "governance", "artifacts", "ledger"])
+      await expect(page.getByTestId(`layer-proof-${k}`)).toBeVisible();
+    await expect(page.getByTestId("proof-strip").locator("li")).toHaveCount(4);
+    await expect(page.getByTestId("layer-proof-artifacts")).toContainText("refused: integrity");
+    await expect(page.getByTestId("layer-proof-ledger")).toContainText("uncertain");
+    await expect(page.getByTestId("layer-proof-ledger")).toContainText("abandoned");
+    await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
+  });
+});
+
+test.describe("recorded proof", () => {
+  test("the strip links each outcome to its chapter, and the proofs pass axe in both themes", async ({
+    page,
+  }) => {
+    for (const scheme of ["light", "dark"] as const) {
+      // Settled, as the accessibility suite scans: the entrance reveal fades text in over 520 ms.
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      const links = page.getByTestId("proof-strip").getByRole("link");
+      await expect(links).toHaveCount(4);
+      expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
+        "#knowledge",
+        "#governance",
+        "#artifacts",
+        "#ledger",
+      ]);
+      const results = await new AxeBuilder({ page })
+        .include("[data-testid^=layer-proof]")
+        .include("[data-testid=proof-strip]")
+        .include("[data-testid=validation-verdicts]")
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations, scheme).toEqual([]);
+    }
   });
 });

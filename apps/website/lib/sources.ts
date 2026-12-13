@@ -14,6 +14,8 @@ export const WEBSITE_SOURCES = [
   "packages/*/package.json",
   "packages/*/CHANGELOG.md",
   "tooling/benchmarks/guided.ts",
+  // The palette (PALETTE): part of every Mermaid diagram's digest (lib/diagrams.ts).
+  "tooling/brand/brand.ts",
   ".github/workflows/ci.yml",
   "wrangler.jsonc",
   ".node-version",

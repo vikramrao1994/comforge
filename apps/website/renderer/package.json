@@ -1,0 +1,11 @@
+{
+  "name": "comforge-website-diagram-renderer",
+  "private": true,
+  "type": "module",
+  "description": "Renders the docs' Mermaid fences to committed SVG (bun run diagrams in apps/website). Its own lockfile: neither the site build nor Cloudflare installs Mermaid or a browser.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "mermaid": "12.4.1",
+    "playwright-core": "1.65.2"
+  }
+}

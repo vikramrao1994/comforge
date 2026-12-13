@@ -8,7 +8,8 @@ you have checked which tools it lists.
 
 ```sh
 npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge
-npx comforge agent install --client claude-code --mcp --toolset knowledge --offline --write
+npx comforge agent install --client claude-code --mcp --toolset knowledge --offline           # preview
+npx comforge agent install --client claude-code --mcp --toolset knowledge --offline --write   # skills and .mcp.json
 ```
 
 ## Before you begin

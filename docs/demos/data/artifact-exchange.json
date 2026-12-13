@@ -1,0 +1,33 @@
+{
+  "schema": "comforge-demo-evidence/v1",
+  "demo": "artifact-exchange",
+  "title": "Exchange files between agents",
+  "transcript": "docs/demos/artifact-exchange.md",
+  "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+  "packages": {
+    "@comforge/artifacts": "0.2.1"
+  },
+  "records": {
+    "exchange": {
+      "command": "node \"$WORK/exchange.mjs\"",
+      "exit": 0,
+      "lines": [
+        "# 1. The design agent attaches the specification and a mockup to issue #42",
+        "  art_a796945d614e77b84e03d9bf  spec.md         reference github-issue-artifact sha256 55583ce97475",
+        "  art_f65e919235d13803bc3e8bff  mockup.png      reference github-release-asset  sha256 275f1bcbbb58",
+        "# 2. The coding agent discovers them without downloading anything",
+        "  spec.md: 63 bytes, trusted=true, superseded=false",
+        "  mockup.png: 9 bytes, trusted=true, superseded=false",
+        "# 3. The mockup is revised: the new revision supersedes the first",
+        "  art_f713e0240068fdb736a21d1c  mockup.png      reference github-release-asset  sha256 379aa60c5861",
+        "# 4. A pull takes only current revisions, each verified against its manifest's sha256",
+        "  verified  ~/pulled/art_a796945d614e77b84e03d9bf-spec.md",
+        "  verified  ~/pulled/art_f713e0240068fdb736a21d1c-mockup.png",
+        "# 5. The coding agent returns a screenshot as evidence, bound to the commit it shows",
+        "  art_f392906e3984f6b98c4c086e  price-table.png evidence  github-release-asset  sha256 a72382d260eb commit 3f1c2b9",
+        "# 6. Bytes changed in storage after publication are refused, not returned",
+        "  price-table.png: verified=false (integrity: art_f392906e3984f6b98c4c086e: digest-mismatch)"
+      ]
+    }
+  }
+}

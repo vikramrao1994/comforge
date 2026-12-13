@@ -17,9 +17,18 @@ import { createWorld, parseRecipe, RECIPES_DIR } from "../docs/recipes";
 
 const REPO = path.resolve(import.meta.dir, "../..");
 const TEXT_DIR = path.join(REPO, "docs/demos");
+const DATA_DIR = path.join(REPO, "docs/demos/data");
 const SVG_DIR = path.join(REPO, "docs/assets/demos");
 
-type Step = { comment: string } | { run: string; hidden?: true; fault?: string[]; exit?: number };
+/**
+ * `evidence` names a structured record of the step, kept beside the transcript in
+ * docs/demos/data/<demo>.json: the step's normalized output, parsed when it is JSON. A hidden step
+ * with `evidence` and a read-only `--json` command records the state a shown step left, from the
+ * same run, without changing the transcript (the website's homepage proof reads these).
+ */
+type Step =
+  | { comment: string }
+  | { run: string; hidden?: true; fault?: string[]; exit?: number; evidence?: string };
 /**
  * `setup` is the page (relative to docs/) whose steps the hidden setup follows. `packages` names
  * the published packages the demo exercises (default: the CLI and the MCP server); `notes` is
@@ -202,6 +211,12 @@ export const DEMOS: Demo[] = [
     setup: "recipes/01-first-governed-initiative.md",
     steps: [
       { run: configure(), hidden: true },
+      // What is trusted before any work: the configuration as the base branch has it.
+      {
+        run: 'comforge doctor --json | jq \'{ checks: [.checks[] | select(.id == "config" or .id == "trusted-config")] }\'',
+        hidden: true,
+        evidence: "doctor",
+      },
       { run: "printf 'Add a widget command.\\n' > spec.md", hidden: true },
       { comment: "Publish the specification the work must satisfy" },
       {
@@ -222,6 +237,8 @@ export const DEMOS: Demo[] = [
       },
       { comment: "Every pull request on the repository" },
       { run: PRS },
+      // The initiative as recorded after delivery: the verified commit and what was published.
+      { run: "comforge status ACME-101 --json", hidden: true, evidence: "status" },
     ],
   },
   {
@@ -299,16 +316,20 @@ export const DEMOS: Demo[] = [
         fault: ["network-after", "network-before"],
         exit: 4,
       },
+      // The ledger after each stage, from the same run: `recover` without --execute only plans.
+      { run: "comforge recover ACME-301 --json", hidden: true, evidence: "interrupted" },
       { comment: "Agent B takes over from the recorded state and reconciles with GitHub" },
-      { run: "comforge recover ACME-301 --execute", exit: 4 },
+      { run: "comforge recover ACME-301 --execute", exit: 4, evidence: "reconciled" },
       { comment: "The comment was never created; give that one write up explicitly" },
       { run: "comforge recover ACME-301 --abandon --execute" },
+      { run: "comforge recover ACME-301 --json", hidden: true, evidence: "abandoned" },
       { comment: "Rerun the same delivery: the existing pull request is reused" },
       {
         run: `comforge deliver ACME-301 --title "Exporter" --result result.json --execute ${NO_STAGES}`,
       },
       { comment: "Still exactly one pull request" },
       { run: PRS },
+      { run: "comforge prs --json", hidden: true, evidence: "pullRequests" },
     ],
   },
   {
@@ -321,9 +342,19 @@ export const DEMOS: Demo[] = [
       { run: DECISIONS, hidden: true },
       { comment: "Search committed decisions and reports (lexical, offline, no configuration)" },
       { run: `comforge knowledge search "why not cache prices for an hour" ${HITS}` },
+      {
+        run: `comforge knowledge search "why not cache prices for an hour" --json`,
+        hidden: true,
+        evidence: "search",
+      },
       { comment: "Read only the section worth citing" },
       {
         run: `comforge knowledge get --path docs/decisions/0004-price-cache.md --section "Rejected alternatives" --json | jq -r '.sections[0].content'`,
+      },
+      {
+        run: `comforge knowledge get --path docs/decisions/0004-price-cache.md --section "Rejected alternatives" --json`,
+        hidden: true,
+        evidence: "section",
       },
     ],
   },
@@ -599,6 +630,11 @@ export const DEMOS: Demo[] = [
         run: `printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode enforce | jq -r '.hookSpecificOutput | .permissionDecision + ": " + .permissionDecisionReason'`,
       },
       {
+        run: `printf '%s' "$push_event" | node_modules/.bin/comforge-hook claude-code --mode enforce`,
+        hidden: true,
+        evidence: "denied",
+      },
+      {
         run: `printf '%s' "$local_event" | node_modules/.bin/comforge-hook claude-code --mode enforce; echo "exit $?, no output: on to Claude Code's own permission checks"`,
       },
       { comment: "Rollback removes only Comforge's entry" },
@@ -630,7 +666,7 @@ export const DEMOS: Demo[] = [
       { run: artifactsProgram(), hidden: true },
       { comment: "The host program wires the exchange to GitHub (here the synthetic stand-in)" },
       { run: `sed -n '5,15p' "$WORK/exchange.mjs"` },
-      { run: `node "$WORK/exchange.mjs"` },
+      { run: `node "$WORK/exchange.mjs"`, evidence: "exchange" },
     ],
     notes: `## What it shows
 
@@ -669,7 +705,11 @@ export function normalize(text: string, root: string): string {
 /** The synthetic GitHub's port while recording; fixed so the recorded SHAs reproduce. */
 const DEMO_PORT = 47_391;
 
-type Transcript = { lines: Array<{ kind: "comment" | "command" | "output"; text: string }> };
+type Evidence = { command: string; exit: number; json?: unknown; lines?: string[] };
+type Transcript = {
+  lines: Array<{ kind: "comment" | "command" | "output"; text: string }>;
+  evidence: Record<string, Evidence>;
+};
 
 export async function record(demo: Demo): Promise<Transcript> {
   const world = await createWorld("github", "node", {
@@ -677,6 +717,7 @@ export async function record(demo: Demo): Promise<Transcript> {
     port: DEMO_PORT,
   });
   const lines: Transcript["lines"] = [];
+  const evidence: Transcript["evidence"] = {};
   try {
     const root = (await world.run('printf %s "$ROOT"')).stdout;
     for (const step of demo.steps) {
@@ -694,6 +735,23 @@ export async function record(demo: Demo): Promise<Transcript> {
         );
       if (r.stdout.includes(world.token) || r.stderr.includes(world.token))
         throw new Error(`${demo.name}: the synthetic token appeared in output`);
+      if (step.evidence) {
+        if (evidence[step.evidence])
+          throw new Error(`${demo.name}: evidence ${step.evidence} is recorded twice`);
+        // The duration placeholder stays valid JSON in a record (the transcript shows it bare).
+        const out = normalize(r.stdout, root)
+          .replace(/("durationMs":\s*)<ms>/g, '$1"<ms>"')
+          .trim();
+        let json: unknown;
+        try {
+          json = JSON.parse(out);
+        } catch {}
+        evidence[step.evidence] = {
+          command: step.run,
+          exit: r.status,
+          ...(json === undefined ? { lines: out.split("\n") } : { json }),
+        };
+      }
       if (step.hidden) continue;
       lines.push({ kind: "command", text: `$ ${step.run}` });
       const output = normalize(`${r.stdout}${r.stderr}`, root).replace(/\n+$/, "");
@@ -703,7 +761,30 @@ export async function record(demo: Demo): Promise<Transcript> {
   } finally {
     world.dispose();
   }
-  return { lines };
+  return { lines, evidence };
+}
+
+/** docs/demos/data/<demo>.json, or null for a demo that records no evidence. */
+export function renderEvidence(demo: Demo, t: Transcript): string | null {
+  if (!Object.keys(t.evidence).length) return null;
+  const deps = JSON.parse(readFileSync(path.join(REPO, "harness/package.json"), "utf8"))
+    .dependencies as Record<string, string>;
+  const packages = Object.fromEntries(
+    (demo.packages ?? ["@comforge/cli", "@comforge/mcp"]).map((p) => [p, deps[p] ?? null]),
+  );
+  return `${JSON.stringify(
+    {
+      schema: "comforge-demo-evidence/v1",
+      demo: demo.name,
+      title: demo.title,
+      transcript: `docs/demos/${demo.name}.md`,
+      world: "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+      packages,
+      records: t.evidence,
+    },
+    null,
+    2,
+  )}\n`;
 }
 
 function harnessVersions(demo: Demo): string {
@@ -811,9 +892,11 @@ export async function checkDemos(only?: string): Promise<string[]> {
       problems.push((e as Error).message);
       continue;
     }
+    const data = renderEvidence(demo, t);
     for (const [file, content] of [
       [path.join(TEXT_DIR, `${demo.name}.md`), renderText(demo, t)],
       [path.join(SVG_DIR, `${demo.name}.svg`), renderSvg(demo, t)],
+      ...(data ? ([[path.join(DATA_DIR, `${demo.name}.json`), data]] as const) : []),
     ] as const)
       if (!existsSync(file) || readFileSync(file, "utf8") !== content)
         problems.push(
@@ -837,6 +920,11 @@ if (import.meta.main) {
     const t = await record(demo);
     writeFileSync(path.join(TEXT_DIR, `${demo.name}.md`), renderText(demo, t));
     writeFileSync(path.join(SVG_DIR, `${demo.name}.svg`), renderSvg(demo, t));
+    const data = renderEvidence(demo, t);
+    if (data) {
+      mkdirSync(DATA_DIR, { recursive: true });
+      writeFileSync(path.join(DATA_DIR, `${demo.name}.json`), data);
+    }
     console.log(`recorded ${demo.name} (${t.lines.length} lines)`);
   }
 }

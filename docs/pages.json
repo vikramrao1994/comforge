@@ -243,7 +243,7 @@
     { "source": "docs/reference/inventory/configuration.md", "group": "reference", "type": "reference" },
     { "source": "docs/reference/inventory/api.md", "group": "reference", "type": "reference" },
 
-    { "source": "docs/troubleshooting/troubleshooting.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["symptom", "fix", "not working"] },
+    { "source": "docs/troubleshooting/troubleshooting.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["symptom", "fix", "not working", "codex", "opencode", "hook", "cleanup", "recover"] },
     { "source": "docs/troubleshooting/known-limitations.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["limits", "unsupported"] },
     { "source": "docs/troubleshooting/migration-and-recovery.md", "group": "resources", "sub": "help", "type": "reference", "keywords": ["migrate", "upgrade", "rollback"] },
     { "source": "docs/getting-started/try-it.md", "group": "resources", "sub": "help", "type": "project", "label": "Try it and give feedback" },
@@ -330,6 +330,8 @@
     { "source": "docs/reports/homepage-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/adoption-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-003.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/docs-rendering-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/docs-skill-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },

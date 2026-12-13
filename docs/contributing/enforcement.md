@@ -50,12 +50,12 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 | TypeScript examples install from npm, type-check and print their expected output on Node and Bun | `tooling/docs/examples.ts` (job `examples`) | blocking | runs only when an example changed or the change is broad; not a required check |
 | Code a page shows from an example is byte-identical to it | `validate snippets`, `tests/docs/snippets.test.ts` | blocking | |
 | Every page under `docs/` has one place and one type in the page manifest; each task has one canonical page; a tutorial or how-to has the sections the authoring contract requires; no heading anchor that ever existed disappears | `validate pages`, `tests/docs/pages.test.ts` | blocking | [page types](writing.md#page-types); the website build also fails on an unlisted page |
-| A guide is short, clear and easy to follow | skill `contributor-documentation`, [writing guide](writing.md) | advisory | the check sees sections and anchors, not the quality of the prose |
+| A guide is short, clear and easy to follow | skill `contributor-technical-writing`, [writing guide](writing.md) | advisory | the check sees sections and anchors, not the quality of the prose |
 | Every indexed document has one owning collection with an authority, a freshness rule and an export class; decisions carry a status and supersession is declared both ways; no duplicate title, document or paragraph; review collections are not overdue; an initiative report lives in `docs/reports/`, and `evidence/<initiative>/README.md` only lists raw artifacts | `validate knowledge`, `tests/knowledge/manifest.test.ts` | blocking | [knowledge map](knowledge.md) |
 | Searching this repository's knowledge cites the expected documents, a stale index refuses, and the CLI and the MCP server agree | `tests/knowledge/retrieval.test.ts` | blocking | published harness, lexical |
 | This map names only enforcement that exists, and every validator | `validate enforcement`, `tests/repository/enforcement.test.ts` | blocking | |
 | Cite only committed text from a current index, and confirm it in the source | skill `comforge-knowledge-and-reports` | advisory | the index labels each answer; using the label is up to the reader |
-| Docs summarize and link; package READMEs own their reference tables | skill `contributor-documentation` | advisory | the paragraph check above catches verbatim copies only |
+| Docs summarize and link; package READMEs own their reference tables | skill `contributor-technical-writing` | advisory | the paragraph check above catches verbatim copies only |
 
 ## Release ownership
 
@@ -92,7 +92,11 @@ The owner of every row is the maintainer ([knowledge map](knowledge.md#ownership
 |---|---|---|---|
 | Motion uses the duration tokens with a reduced-motion pair, timers are owned, colours come from the semantic tokens, no orphan style rule, no React runtime, nothing loops, the ambient scene keeps one owner, runs once, moves only opacity and transform and draws with CSS gradients only | `apps/website/scripts/check-design.ts` | blocking | website job; text-level: it reads source text, it does not parse Vue templates or CSS |
 | Every claim the site makes equals the value derived from its source | `apps/website/scripts/sync.ts` | blocking | `sync:check` in the website job |
-| Generated pages have no broken internal link and stay inside the script budget | `apps/website/scripts/check-output.ts` | blocking | website job |
+| A scoped style never continues a selector after `:global(…)` | `apps/website/scripts/check-design.ts` | blocking | website job; Vue keeps only the global part |
+| Every Mermaid fence is an accepted source with committed, allowlisted, in-budget light and dark SVGs, and no unused SVG is committed; docs use no GitHub alert and no raw HTML outside the allowlist | `apps/website/lib/diagrams.ts`, `apps/website/lib/markdown.ts`, run by `apps/website/scripts/sync.ts` | blocking | `sync:check` and every build, including Cloudflare's |
+| No page shows a Mermaid fence as code, and every diagram has both images with an accessible name | `apps/website/scripts/check-output.ts` | blocking | website job |
+| Every fact the homepage's recorded proof shows comes from the demos' structured evidence, schema-valid and consistent (same commit verified and published, same writes in every ledger snapshot), and that evidence matches a fresh recording | `apps/website/lib/proofs.ts` run by `apps/website/scripts/sync.ts`; `tooling/demos/demos.ts --check` | blocking | `sync:check` and every build; `bun run validate demos` |
+| Generated pages have no broken internal link and stay inside the output budgets (homepage document 35,000 B, largest chunk 250,000 B, all JavaScript 900,000 B, search index 250,000 B, gzip; at the limit passes, one byte over fails) | `apps/website/scripts/check-output.ts` (`budgetProblems`) | blocking | website job |
 | Art direction, editorial order and component reuse | `docs/contributing/website-frontend.md`, skill `contributor-website` | advisory | review decides |
 
 ## Test selection

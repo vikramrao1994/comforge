@@ -1,0 +1,131 @@
+{
+  "schema": "docs-skill-001-assessment/v1",
+  "rubric": {
+    "file": "rubric.md",
+    "sha256": "5f081b2b7ace4594bb17e2e14836226d6d824ef4476d65e87a923b6fdd442296",
+    "frozenBefore": "any reader or author ran"
+  },
+  "base": "005a8a8d9491a54067d3456f46cb25611f09d390",
+  "readers": {
+    "model": "Claude Haiku (subscription subagent, one page each, no labels or rationale)",
+    "scoring": "0-2 per question against the rubric's key; H = claims contradicting the key",
+    "results": [
+      {
+        "page": "docs/security/authorization-and-trust.md",
+        "version": "before",
+        "score": 7,
+        "max": 8,
+        "hallucinations": 0,
+        "missed": "Q2: did not know read-only use works without an authorization mode"
+      },
+      {
+        "page": "docs/security/authorization-and-trust.md",
+        "version": "after",
+        "score": 8,
+        "max": 8,
+        "hallucinations": 0,
+        "defectFound": "diagram spelled states with underscores, text with hyphens (fixed)"
+      },
+      {
+        "page": "docs/troubleshooting/troubleshooting.md",
+        "version": "before",
+        "score": 8,
+        "max": 8,
+        "hallucinations": 0,
+        "deviation": "one call to a tool outside the single-file scope; answers did not depend on it"
+      },
+      {
+        "page": "docs/troubleshooting/troubleshooting.md",
+        "version": "after",
+        "score": 8,
+        "max": 8,
+        "hallucinations": 0
+      },
+      {
+        "page": "docs/concepts/persistence-and-reconciliation.md",
+        "version": "before",
+        "score": 4,
+        "max": 6,
+        "hallucinations": 0,
+        "missed": "Q2: no transition from indeterminate to succeeded; Q3: answered 'does not say' while quoting 'No exactly-once claim'"
+      },
+      {
+        "page": "docs/concepts/persistence-and-reconciliation.md",
+        "version": "after",
+        "score": 6,
+        "max": 6,
+        "hallucinations": 0
+      }
+    ]
+  },
+  "skillTrial": {
+    "task": "audit docs/integrations/cursor.md (identical in the primary checkout and this branch); problems with file:line, top 3 replacements; no edits",
+    "authors": "Claude Sonnet repository-explorer subagents, the skill text inline, no label; a first attempt was refused by the explorer's read guard (scratchpad and worktree outside its roots) and rerun with the text inline against the primary checkout",
+    "judge": "one Claude Sonnet repository-explorer subagent, blind to which skill produced which audit, verifying claims against the repository",
+    "scores": {
+      "oldSkill": {
+        "accuracy": 5,
+        "concreteness": 5,
+        "termPreservation": 4,
+        "usefulness": 4,
+        "contradicted": 0,
+        "unsupported": 2
+      },
+      "newSkill": {
+        "accuracy": 3,
+        "concreteness": 4,
+        "termPreservation": 4,
+        "usefulness": 3,
+        "contradicted": 0,
+        "unsupported": 4
+      }
+    },
+    "preference": "old skill",
+    "reason": "the old skill's audit found the launch-command and --offline gaps; the new skill's found the unsupported 'Cursor documents' claim but mostly wording and layout",
+    "followUp": "the new skill's claim-map step gained a rule to compare commands and configuration with their owning page and source; not re-measured"
+  },
+  "limits": "one reader per page version, one task and one judge in the skill trial; model readers; no timing measured",
+  "homepageReaders": {
+    "rubric": {
+      "file": "rubric-homepage.md",
+      "sha256": "9d96bfbc390bc1a3ed6195f6e4b2d2c8374b45d4a1f6c2212b2702a87f97962d",
+      "frozenBefore": "either reader ran"
+    },
+    "model": "Claude Haiku (subscription subagent, one text each, no labels or rationale)",
+    "texts": {
+      "before": "the four layer chapters at 1737a32 (reviewed head), from their source, disclosures closed as a reader first sees them",
+      "after": "the rendered chapters of this revision before the fixes below (innerText of the built page)"
+    },
+    "results": [
+      {
+        "version": "before",
+        "scores": [
+          0,
+          1,
+          1,
+          1,
+          1
+        ],
+        "total": 4,
+        "max": 10,
+        "hallucinations": 0,
+        "deviation": "one tool call outside the single-file scope; answers did not depend on it"
+      },
+      {
+        "version": "after",
+        "scores": [
+          2,
+          1,
+          2,
+          2,
+          2
+        ],
+        "total": 9,
+        "max": 10,
+        "hallucinations": 0,
+        "defectFound": "the exact-head publication boundary had been dropped in consolidation (Q2 only inferable from the example); restored, and 'uncertain' explained, after the trial"
+      }
+    ],
+    "limits": "one reader per version; the fixes made after the trial were not re-measured"
+  }
+}

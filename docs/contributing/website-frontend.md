@@ -62,9 +62,9 @@ not at the end.
 |---|---|---|---|
 | 1 | Hero, centred: outcome headline, one sentence, one primary action (`/start`, "Generate setup prompt"), an outline link to the quickstart, a ghost link to `#workflow`, the install command, metadata; the compatibility strip under it; the ambient scene behind it | `index.vue`, `utils/homepage.ts`, `CodeCopy compact`, `AmbientField` | the install command is the quickstart's first command, read from the generator; one strip entry per client, linked to its integration page |
 | 2 | Evidence band: the heading and its limits beside the four figures, set large | `index.vue`, `utils/homepage.ts` | values from the generator; each figure sits under the wording of its record in `data/claims.json`; the campaign's limits are in the same band |
-| 3 | Capability overview (`#capabilities`): the eight capabilities, a glyph and a name each, linked to their chapter or page | `index.vue`, `utils/capabilities.ts` | navigation only: the explanation lives in the chapter it links to ([icons](#icons)) |
-| 4 | Validation (`#validation`): one set of rules for every language, a schematic from source to rules, what each check reads, the demo | `index.vue`, `utils/validation.ts`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
-| 5 | The four layers (`#knowledge`, `#governance`, `#artifacts`, `#ledger`) | `CapabilityList`, `MechanismFlow` | same order as the plates of `ForgeStack`, which heads the section; each chapter has a section glyph, a three-step schematic and its boundary; validation is a capability and the lifecycle gate, not a fifth layer |
+| 3 | Capability overview (`#capabilities`): the eight capabilities, a glyph and a name each, linked to their chapter or page; then each layer's recorded outcome in one line | `index.vue`, `utils/capabilities.ts`, `ProofStrip` | navigation: the explanation lives in the chapter it links to ([icons](#icons)); the strip's facts are `LayerProof`'s, never a second source |
+| 4 | Validation (`#validation`): one set of rules for every language; the three outcomes first (`ValidationVerdicts`), then the languages, a schematic from source to rules and what each check reads, then the demo | `index.vue`, `utils/validation.ts`, `ValidationVerdicts`, `MechanismFlow`, `ValidationDemo` | language states and verdicts come from the published `@comforge/validation` at build time ([the demo](#the-validation-demo)) |
+| 5 | The four layers (`#knowledge`, `#governance`, `#artifacts`, `#ledger`) | `CapabilityList`, `LayerProof` | same order as the plates of `ForgeStack`, which heads the section; each chapter is a section glyph, one sentence of context and its recorded outcome at a glance (`LayerProof`, server-rendered, linking the demo transcript it comes from), with the boundaries it keeps; the outcome replaces the three-step schematic it restated; knowledge and artifacts are split and alternate sides, governance and the ledger are sequences across the full width; validation is a capability and the lifecycle gate, not a fifth layer |
 | 6 | The workflow (`#workflow`) | `FlagshipWorkflow` | the same component as `/showcase`; on the homepage it loads as its own chunk below the fold, and its server fallback is the five stages from `utils/workflow.ts` |
 | 7 | Recipes: the three install paths | `CodeCopy` | verbatim from the quickstart |
 | 8 | Go deeper | `index.vue` | links only: reference detail stays in the docs and on its own page |
@@ -73,9 +73,13 @@ not at the end.
 for every section below the hero, generous whitespace, hairlines instead of cards. Its content and
 derivations live in `utils/homepage.ts` and `utils/validation.ts`, where they are unit-tested.
 
-The homepage document has a first-round-trip budget (`bun run check:output`, 14,400 B gzip). A
-below-the-fold interactive scene that would exceed it loads as its own chunk behind a complete
-server fallback, instead of raising the budget.
+The homepage document has a budget of 35,000 B gzip (`bun run check:output`). It was 14,400 B, the
+first round trip; the owner raised it on issue #145 so that each layer can show its recorded
+outcome as a server-rendered visual that reads without JavaScript (`LayerProof`,
+`ValidationVerdicts`, `ProofStrip`), accepting that a first visit may pay a second round trip.
+The budget is a ceiling, not a target: an interactive scene still loads as its own chunk behind a
+complete server fallback, and the full recorded transcript is a link, not inlined. The other ceilings, all gzip: largest JavaScript chunk 250,000 B, all client
+JavaScript 900,000 B, search index 250,000 B ([docs-skill-001](../reports/docs-skill-001.md#budgets)).
 
 The forge motif (`ForgeStack`) is the only illustration. It is drawn with the palette tokens, has
 no gradient or glow, and is never the only carrier of a state: the row beside a plate changes
@@ -170,6 +174,7 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `SiteHeader`, `SiteFooter`, `SiteLogo`, `ThemeToggle` | site chrome | `app.vue` |
 | `DocsSearch` | search modal, lazy index, shortcuts | `SiteHeader` |
 | `DocsPage` | docs layout: breadcrumb, previous/next inside a sequence, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
+| `content/DocsDiagram` | a Mermaid diagram in a doc: both themes' images, its description, the source disclosure, the scrolling frame ([diagrams](website.md#diagrams)); `app/components/content/` holds the components Markdown blocks name | docs pages (`::docs-diagram`, written by `scripts/sync.ts`) |
 | `DocsNavTree` | the documentation tree from `docs/pages.json`: groups, sub-groups as native `<details>`, the current page | `DocsPage` (sidebar and mobile menu) |
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/` (as a lazy chunk with a five-stage fallback), `/showcase` |
 | `utils/homepage.ts` | the homepage's own content (clients, the validation schematic, links further in) and its pure derivations from the generated facts (the hero's command, the evidence figures) | `/` |
@@ -177,10 +182,13 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `AmbientField` | the homepage's ambient scene ([rules](#ambient-scene)) | `/` |
 | `ValidationDemo` | recorded validation fixtures: source, graph edge, finding, exit status ([the demo](#the-validation-demo)) | `/` |
 | `ForgeStack` | the forge motif: the four layers as hexagonal plates on one spine (decorative, `aria-hidden`) | `FlagshipWorkflow`, `/` (heading the four layers, from 640 px) |
-| `CapabilityList` | the four layers as chapters: what each does, its schematic, the boundary it keeps, its reference | `/` |
+| `CapabilityList` | the four layers as chapters: one sentence each, its recorded outcome (`LayerProof`), the boundaries it keeps, its reference | `/` |
 | `utils/capabilities.ts` | the capabilities, their glyphs and the icon roles ([icons](#icons)) | `/`, `CapabilityList`, `CapabilityGlyph`, `FlagshipWorkflow`, `ArtifactLifecycle` |
 | `CapabilityGlyph` | a capability's glyph at a role, rendered after hydration into a same-size box | `/`, `CapabilityList` |
-| `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/`, `CapabilityList`, `/security` (test-first) |
+| `MechanismFlow` | a three-step schematic: an ordered list labelled "(schematic)", stacked on a narrow screen | `/` (`#validation`), `/security` (test-first) |
+| `LayerProof` | a layer's mechanism and outcome at a glance from typed facts that `lib/proofs.ts` validates out of the demos' structured evidence (`docs/demos/data/`); server-rendered, labelled "Recorded", every label following the recorded state, linking the transcript | `CapabilityList` |
+| `ProofStrip` | the four recorded outcomes in one line each, linking to their chapters; the same facts as `LayerProof` | `/` (`#capabilities`) |
+| `ValidationVerdicts` | the three validation outcomes of the published language as small import graphs with their verdict and exit status, server-rendered from the build-time fixtures | `/` (`#validation`) |
 | `CodeCopy` | commands with copy feedback: tabbed, or `compact` for one command | `/`, `/security` (test-first) |
 | `utils/setupPrompt.ts` | the setup prompt generator's pure functions: the prompt text, the validated URL options and why a capability cannot be chosen, over the catalog `scripts/sync.ts` builds from the CLI's `src/adoption.ts` (`lib/adoption.ts`) | `/start` |
 | `URadioGroup`, `USelect`, `UCheckbox`, `UTextarea`, `UFormField` (Nuxt UI) | form controls: label, focus, keyboard and theming; disabled until mounted, so the server HTML is a complete, readable state | `/start` |
@@ -200,6 +208,6 @@ change to this table belongs in the same pull request as the component change.
 
 ```sh
 cd apps/website
-bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, the icon grammar, no orphan global rules, no React
+bun run check:design   # motion tokens only, reduced-motion pairs, no loops, the ambient scene, the icon grammar, no orphan global rules, no React, no selector after :global
 bun run test:e2e       # includes no-JS, reduced motion, observer fallback and playback lifecycle
 ```

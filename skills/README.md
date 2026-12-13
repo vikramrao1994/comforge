@@ -30,7 +30,7 @@ Portable agent skills (`SKILL.md` with `name` and `description` frontmatter). Ag
 | [`contributor-security-changes`](contributor-security-changes/SKILL.md) | Change authorization, trust boundaries, credentials handling or disclosure rules safely. |
 | [`contributor-delegation`](contributor-delegation/SKILL.md) | Decide DIRECT or DELEGATE per plan, and hand bounded work to the explorer or implementer subagents under a contract. |
 | [`contributor-testing`](contributor-testing/SKILL.md) | Choose and run the right tests; add tests that are credential-free and model-free. |
-| [`contributor-documentation`](contributor-documentation/SKILL.md) | Keep docs, package READMEs, llms.txt and skills accurate and consistent. |
+| [`contributor-technical-writing`](contributor-technical-writing/SKILL.md) | Write, audit and revise human-facing docs, READMEs, guides and site copy; keep skills and agent context accurate. |
 | [`contributor-knowledge`](contributor-knowledge/SKILL.md) | Maintain this repository's canonical knowledge: classify documents, supersede decisions, keep the manifest, the index and the enforcement map true. |
 | [`contributor-website`](contributor-website/SKILL.md) | Change the developer website (apps/website): audit the reuse inventory first, keep styling ownership and the motion vocabulary, and run the website checks. |
 | [`contributor-release`](contributor-release/SKILL.md) | Plan, prepare and publish a package release under owner authorization, with as few PRs as possible: one version PR per release round, one records PR after publication. |

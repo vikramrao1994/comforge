@@ -323,8 +323,18 @@ jobs:
         run: bun run check:output
       - name: Cloudflare Worker configuration (Wrangler dry run; no account, nothing uploaded)
         run: bun run hosting:check
+      # The pinned Chromium only. The runner image already carries Chrome's system libraries, so
+      # apt is used only when a launch probe fails: an image whose apt sources are broken (ubuntu
+      # 26.04 20261207, PR #136) no longer fails a job that needs nothing from apt (docs-skill-001).
       - name: Browsers
-        run: bunx playwright install --with-deps chromium
+        run: |
+          bunx playwright install chromium
+          if ! bun -e 'const { chromium } = await import("@playwright/test"); await (await chromium.launch()).close()'; then
+            echo "::warning::Chromium did not start; installing its system libraries with apt"
+            sudo env PATH="$PATH" bunx playwright install-deps chromium
+          fi
+      - name: Diagrams (each committed SVG is a rendering of its source, re-rendered offline)
+        run: bun run diagrams:check
       - name: End-to-end and accessibility (WCAG 2.2 A/AA, light and dark, desktop and mobile)
         env:
           CI: "true"

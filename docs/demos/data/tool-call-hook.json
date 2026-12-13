@@ -1,0 +1,23 @@
+{
+  "schema": "comforge-demo-evidence/v1",
+  "demo": "tool-call-hook",
+  "title": "Stop accidental pushes before they run",
+  "transcript": "docs/demos/tool-call-hook.md",
+  "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+  "packages": {
+    "@comforge/cli": "0.21.0"
+  },
+  "records": {
+    "denied": {
+      "command": "printf '%s' \"$push_event\" | node_modules/.bin/comforge-hook claude-code --mode enforce",
+      "exit": 0,
+      "json": {
+        "hookSpecificOutput": {
+          "hookEventName": "PreToolUse",
+          "permissionDecision": "deny",
+          "permissionDecisionReason": "Comforge tool-call policy (enforce) denied this call before it ran [git-push: git push]. Push through Comforge instead: `comforge verify <TICKET>`, then `comforge publish <TICKET> --title …` (or `comforge deliver`). Run it without --execute first and read the plan; --execute needs the owner's authorization for the ticket. Local commits are unaffected."
+        }
+      }
+    }
+  }
+}
