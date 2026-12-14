@@ -6,8 +6,13 @@
  * after the same verification the Worker repeats, so a changed input fails the build instead of
  * shipping. The published packages are bundled unchanged: since `@comforge/cli` 0.18.2 no module
  * reads its own package.json when it loads (test/unit/build.test.ts checks the bundle).
+ *
+ * MCP Apps are off in this host (src/mcp.ts never passes `apps`), so the published review
+ * dashboard View, which `@comforge/mcp` loads with a dynamic import only when Apps are on, is not
+ * bundled (`appsOff`): esbuild without splitting would otherwise inline about 430 KB the Worker
+ * never serves.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { build, type Plugin } from "esbuild";
 
@@ -39,7 +44,46 @@ const snapshotModule: Plugin = {
   },
 };
 
+/** The View module of the pinned `@comforge/mcp`, and the import its Apps extension uses. */
+const VIEW = "node_modules/@comforge/mcp/dist/apps/reviewDashboardView.js";
+const VIEW_IMPORT = /^\.\/apps\/reviewDashboardView\.js$/;
+
+/**
+ * Leaves the review dashboard View out of the bundle: its one import resolves to a module that
+ * refuses to load, so a host that turned Apps on by mistake fails that read instead of serving
+ * anything. Fails closed both ways: the build stops when the pinned package no longer has the
+ * View, and when the build never met its import (the bundle would then carry it, or the package
+ * changed how it loads it); test/unit/build.test.ts checks the bundle.
+ */
+export function appsOff(options: { view?: string } = {}): { plugin: Plugin; excluded(): boolean } {
+  const file = path.resolve(root, options.view ?? VIEW);
+  if (!existsSync(file))
+    throw new Error(
+      `the pinned @comforge/mcp no longer has ${path.relative(root, file)}: review the View exclusion in build.ts`,
+    );
+  const view = realpathSync(file);
+  let met = false;
+  const plugin: Plugin = {
+    name: "comforge-apps-off",
+    setup(b) {
+      b.onResolve({ filter: VIEW_IMPORT }, (args) => {
+        const resolved = path.resolve(args.resolveDir, args.path);
+        if (!existsSync(resolved) || realpathSync(resolved) !== view) return undefined;
+        met = true;
+        return { path: view, namespace: "comforge-apps-off" };
+      });
+      b.onLoad({ filter: /.*/, namespace: "comforge-apps-off" }, () => ({
+        contents:
+          'throw new Error("knowledge host: MCP Apps are off; the review dashboard View is not bundled");\nexport const REVIEW_DASHBOARD_HTML = "";\n',
+        loader: "js",
+      }));
+    },
+  };
+  return { plugin, excluded: () => met };
+}
+
 if (import.meta.main) {
+  const views = appsOff();
   const result = await build({
     entryPoints: [path.resolve(root, arg("--entry") ?? "src/worker.ts")],
     outfile: path.resolve(root, arg("--outfile") ?? "dist/worker.js"),
@@ -55,8 +99,12 @@ if (import.meta.main) {
     legalComments: "none",
     metafile: true,
     logLevel: "warning",
-    plugins: [snapshotModule],
+    plugins: [snapshotModule, views.plugin],
   });
+  if (!views.excluded())
+    throw new Error(
+      "the build never met @comforge/mcp's View import: review the View exclusion in build.ts",
+    );
   const bytes = Object.values(result.metafile.outputs).reduce((n, o) => n + o.bytes, 0);
   console.log(JSON.stringify({ ok: true, outfile: arg("--outfile") ?? "dist/worker.js", bytes }));
 }

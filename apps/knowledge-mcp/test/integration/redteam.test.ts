@@ -400,6 +400,42 @@ describe("tool exposure", () => {
     }
   });
 
+  test("no MCP Apps resource, UI extension or Tasks capability is advertised, in either era", async () => {
+    const t = await peer();
+    const legacyInit = await initialize(main.base, t);
+    const capabilities = JSON.stringify(legacyInit.json?.result?.capabilities ?? null);
+    expect(capabilities).not.toBe("null");
+    expect(capabilities).not.toContain("io.modelcontextprotocol/ui");
+    expect(capabilities).not.toContain("tasks");
+    const resources = await rpc(main.base, t, "resources/list");
+    expect(resources.text).not.toContain("ui://");
+    const { Client, StreamableHTTPClientTransport } = await import("@modelcontextprotocol/client");
+    const c = new Client(
+      { name: "apps-probe", version: "1.0.0" },
+      { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+    );
+    await c.connect(
+      new StreamableHTTPClientTransport(new URL(`${main.base}/mcp`), {
+        requestInit: { headers: { host: HOST, authorization: `Bearer ${t}` } },
+      }),
+    );
+    try {
+      const advertised = JSON.stringify(c.getServerCapabilities() ?? null);
+      expect(advertised).not.toBe("null");
+      expect(advertised).not.toContain("io.modelcontextprotocol/ui");
+      expect(advertised).not.toContain("tasks");
+      let listed: string;
+      try {
+        listed = JSON.stringify(await c.listResources());
+      } catch (error) {
+        listed = `refused ${(error as { code?: number }).code}`;
+      }
+      expect(listed).not.toContain("ui://");
+    } finally {
+      await c.close();
+    }
+  });
+
   test("capabilities describe the knowledge profile only", async () => {
     const r = await callTool(main.base, token, "comforge_capabilities", {});
     expect(r.result?.isError).toBeFalsy();
