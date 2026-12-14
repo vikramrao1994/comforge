@@ -46,6 +46,16 @@
   client tried declared them; no client tried declared MCP Apps, so the View is verified with the
   official reference host and a browser, not in a chat client
   ([report](../reports/mcp-modernization-001.md)).
+- **Candidate `@comforge/mcp` 0.17.0 (#158, a release candidate only):**
+  - Two MCP Apps Views on one server share one read boundary. MCP Apps cannot scope a tool to one
+    View, so either View can call the other's reads. Enable one View per server where that
+    matters ([security model](../reference/mcp.md#security-model)).
+  - Host task handlers run in the server's process and stop only cooperatively. One that ignores
+    its stop keeps its slot until it ends.
+  - Quota reconciliation covers tasks whose handler never started
+    ([host tools as tasks](../reference/mcp.md#host-tools-as-tasks)).
+  - No chat client was tried with the knowledge explorer or host tasks
+    ([report](../reports/mcp-followup-001.md)).
 - **The security check is a check.** It judges committed changes against the base's policy and
   models Claude Code settings, MCP JSON, GitHub Actions and `package.json`; other formats need
   `protected-path` rules. Local hooks can be skipped: enforce it in CI and `verification.security`
@@ -65,6 +75,9 @@ Status labels: **published** (released on npm), **implemented** (on `main`, unre
 
 - **Implemented, unreleased:** documentation changes of every package (`release-intents/`);
   they reach npm with each package's next release.
+- **Candidate:** `@comforge/mcp` 0.17.0. It adds requests a framework builds, host tools as tasks,
+  the knowledge explorer View and public View entry points ([report](../reports/mcp-followup-001.md)).
+  It is not merged or published.
 - **Published:** `@comforge/mcp` 0.16.0 on the MCP TypeScript SDK v2 with protocol 2026-07-28,
   the Tasks extension and the MCP Apps review dashboard
   ([decision 0013](../decisions/0013-mcp-protocol-eras-and-stateless-http.md)).

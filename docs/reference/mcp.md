@@ -416,6 +416,15 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
 - **Host policy.** `HostServices.hostPolicy(binding)` hands the CLI's `HostPolicy` (checkout
   parent, worker preparation and removal, validation) to the lifecycle for one repository. It is
   host code; no tool input reaches it.
+- **Apps Views share one read boundary; there is no per-View isolation.** MCP Apps (ext-apps
+  2.0.4) lets a tool say only whether a View may call it (`visibility: ["model", "app"]`), never
+  which View. With the review dashboard and the knowledge explorer both on, either View can call
+  any read of the other: the four dashboard reads and the three knowledge reads. A host that
+  enforces visibility refuses everything else, writes included. The server cannot tell a View's
+  call from the model's. Every call still passes the principal's profile and repository checks,
+  so a View reads only what the principal could. A host that needs a View confined to its own
+  reads turns on one View per server or principal. Each View's own code calls only its own reads;
+  that is the View's behaviour, not a boundary.
 - **Cancellation** is checked between the CLI's stages, never in the middle of a write. An
   interrupted delivery is recorded and settled by `comforge_recover`. Which cancellations reach a
   call depends on the [protocol era](#protocol-eras); a GitHub request in flight is bounded by its

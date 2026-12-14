@@ -234,6 +234,62 @@ describe("advertised only when opted in, where the three knowledge reads are lis
   });
 });
 
+describe("one read boundary for both Views (#158 revision, M4)", () => {
+  test("a visibility-enforcing host lets either View read the other's reads, never a write or an unrelated read, and principal checks still apply", async () => {
+    world = createWorld();
+    const s = await connect(
+      options(
+        { knowledgeExplorer: true, reviewDashboard: true },
+        { ...principal(["read-only", "publisher", "reviewer"]), repositories: ["widgets"] },
+      ),
+      "modern",
+    );
+    const listed = await tools(s);
+    const bridge = new AppBridge(
+      s.client as never,
+      { name: "test-host", version: "0" },
+      { serverTools: {}, serverResources: {} },
+    );
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const view = new App(
+      { name: "comforge-knowledge-explorer", version: "1" },
+      {},
+      { autoResize: false },
+    );
+    await Promise.all([bridge.connect(a as never), view.connect(b as never)]);
+    const forward = bridge.oncalltool;
+    bridge.oncalltool = async (params, extra) => {
+      const tool = listed.find((t) => t.name === params.name);
+      if (!tool || isToolVisibilityModelOnly(tool as never))
+        throw new Error(`${params.name} is not available to the View`);
+      return (forward as NonNullable<typeof forward>)(params, extra);
+    };
+    // The shared boundary, stated in the security model: the explorer can reach a dashboard read.
+    const crossView = await view.callServerTool({
+      name: "comforge_reviews",
+      arguments: { repository: "widgets", pr: 1 },
+    });
+    expect(JSON.stringify(crossView.content)).not.toContain("not available to the View");
+    // Never a write, and never a read neither View makes.
+    for (const name of [
+      "comforge_publish_review",
+      "comforge_publish_comment",
+      "comforge_status",
+      "comforge_issue",
+    ])
+      await expect(
+        view.callServerTool({ name, arguments: { repository: "widgets" } }),
+      ).rejects.toThrow(/not available to the View/);
+    // A read through the bridge is still the principal's: another repository is refused.
+    const foreign = await view.callServerTool({
+      name: "comforge_knowledge_search",
+      arguments: { repository: "gadgets", query: "x" },
+    });
+    expect(foreign.isError).toBe(true);
+    await s.close();
+  });
+});
+
 describe("the explorer through the official AppBridge host", () => {
   async function hosted(p: Principal) {
     const s = await connect(options({ knowledgeExplorer: true }, p), "modern");
