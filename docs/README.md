@@ -164,7 +164,8 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),
 [mcp-modernization-001](reports/mcp-modernization-001.md),
-[self-adoption-002](reports/self-adoption-002.md)
+[self-adoption-002](reports/self-adoption-002.md),
+[mcp-followup-001](reports/mcp-followup-001.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on
 `main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),
