@@ -818,7 +818,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createThreadTaskWorker` | function | The reference worker: the call on a Node worker thread, with the CLI's default runtime and the configuration's own credential source, as the `comforge-mcp` e… |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
-| `isLocalTaskWorker` | function | Whether `worker` runs calls in this process's environment (the reference worker, relabelled or not). |
+| `isLocalTaskWorker` | function | Whether `worker` is local: labelled so, or the reference worker relabelled `isolated`. |
 | `permitted` | function | — |
 | `registerComforgeTools` | function | — |
 | `serveStdio` | function | Serves comforge on stdio. |

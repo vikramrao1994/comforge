@@ -66,6 +66,27 @@ body {
 bdi {
   unicode-bidi: isolate;
 }
+/* Text from the pull request, its comments or its artifacts: one look wherever it appears. */
+.untrusted {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+/* A hidden character made visible: an element of its own, never text a sender could type. */
+.escape {
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  padding: 0 0.2em;
+  border: 1px solid currentColor;
+  border-radius: 0.2em;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 h1 {
   font-size: 1.05rem;
   margin: 0 0 0.25rem;
@@ -95,8 +116,12 @@ code {
   font-size: 0.8rem;
 }
 .label {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+/* A review that cannot be used: its claims are shown, not presented as findings. */
+.unusable .grow {
   color: var(--ui-text-muted);
-  font-size: 0.75rem;
 }
 .badge {
   display: inline-block;
@@ -113,7 +138,8 @@ code {
 }
 .s-failing,
 .s-mismatch,
-.s-error {
+.s-error,
+.s-revoked {
   color: var(--ui-error);
 }
 .s-pending,
@@ -172,9 +198,20 @@ pre:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
+/* Pressed is a fill, not a blue edge: it never looks like the focus ring. */
 button[aria-pressed="true"] {
-  border-color: var(--ui-focus);
+  background: var(--ui-text-highlighted);
+  color: var(--ui-bg);
+  border-color: var(--ui-text-highlighted);
   font-weight: 600;
+}
+/* The control keeps its place at the end of its row at every width. */
+.action {
+  margin-left: auto;
+}
+.preview:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
 }
 .preview {
   margin-top: 0.5rem;

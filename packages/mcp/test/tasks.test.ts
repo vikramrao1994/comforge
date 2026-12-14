@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -257,9 +258,11 @@ describe("comforge_verify as a task", () => {
       name: "comforge_verify",
       arguments: { ...args, with: ["check"] },
     });
+    // The caller's own working task is named: a client that lost the id can poll it.
     expect(JSON.parse(other.content[0].text)).toMatchObject({
       code: "initiative-busy",
       retryable: true,
+      detail: { taskId: first.taskId },
     });
     // Another initiative: the principal's one slot is taken.
     const elsewhere = await s.request("tools/call", {
@@ -302,7 +305,12 @@ describe("comforge_verify as a task", () => {
       arguments: { repository: "widgets", initiative: TICKET },
     });
     const done = await settle(s, task.taskId);
-    expect(done).toMatchObject({ status: "failed", error: { data: { code: "head-moved" } } });
+    expect(done).toMatchObject({
+      status: "failed",
+      error: {
+        data: { code: "head-moved", retryable: false, hint: expect.stringContaining("call again") },
+      },
+    });
     expect(existsSync(marker)).toBe(false);
     expect((await host.store.get(task.taskId))?.head).toBe(head);
     await s.close();
@@ -571,6 +579,27 @@ describe("what a task host cannot be configured to do", () => {
       expect(() => createComforgeMcpServer(options({ ...local, limits }))).toThrow(/tasks:/);
   });
 
+  test("finished tasks beyond maxStored go, oldest first, before their lifetime ends", async () => {
+    world = createWorld();
+    const host = taskHost({ maxStored: 1 });
+    const s = await serve(options(host), taskClient());
+    const ids: string[] = [];
+    for (const ticket of ["DEMO-311", "DEMO-312", "DEMO-313"]) {
+      await initiative(s, 0, ticket);
+      const t = await s.request("tools/call", {
+        name: "comforge_verify",
+        arguments: { repository: "widgets", initiative: ticket },
+      });
+      expect((await settle(s, t.taskId)).status).toBe("completed");
+      ids.push(t.taskId);
+    }
+    // The third submission's sweep kept one finished task: the second; the first is gone.
+    const kept = (await host.store.list()).map((r) => r.taskId).sort();
+    expect(kept).toEqual([ids[1], ids[2]].sort());
+    await expect(s.request("tasks/get", { taskId: ids[0] })).rejects.toThrow(/unknown task/);
+    await s.close();
+  }, 90_000);
+
   test("a 2025-era call that carries the declaration anyway is synchronous", async () => {
     world = createWorld();
     const host = taskHost();
@@ -715,6 +744,15 @@ describe("the file store and its tasks across real processes", () => {
       expect(outputs.filter((o) => o.includes("DONE"))).toHaveLength(6);
     }
   }, 60_000);
+
+  test("a store directory others can write to is refused: its records would be trusted", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-tasks-open-"));
+    stores.push(dir);
+    chmodSync(dir, 0o777);
+    expect(() => createFileTaskStore(dir)).toThrow(/mode 700/);
+    chmodSync(dir, 0o700);
+    expect(() => createFileTaskStore(dir)).not.toThrow();
+  });
 
   test("a lock whose holder died on this host is taken at once, not after it ages", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "comforge-tasks-lock-"));

@@ -161,6 +161,37 @@ describe("stateless for both eras (0.16.0)", () => {
 });
 
 describe("limits and remote execution", () => {
+  test("a 2025-era JSON-RPC batch counts each message against the rate and concurrency limits", async () => {
+    world = createWorld();
+    const batch = (n: number) =>
+      JSON.stringify(
+        Array.from({ length: n }, (_, i) => ({
+          jsonrpc: "2.0",
+          id: i + 1,
+          method: "tools/call",
+          params: { name: "comforge_capabilities", arguments: {} },
+        })),
+      );
+    const headers = { "mcp-protocol-version": "2025-03-26" };
+    const calls: string[] = [];
+    const audited = handler({
+      limits: { requestsPerMinute: 60, maxConcurrentPerPrincipal: 4 },
+      host: world.host({ audit: (e) => calls.push(e.tool) }),
+    });
+    // Over the concurrency bound in one request: refused before anything runs.
+    const big = await audited.handle(request(batch(50), headers));
+    expect(big.status).toBe(429);
+    expect(await big.text()).toContain("a batch of 50 messages needs 50 of 4");
+    expect(calls).toEqual([]);
+    // Within it: served, and charged as three requests.
+    const small = await audited.handle(request(batch(3), headers));
+    expect(small.status).toBe(200);
+    expect(calls).toHaveLength(3);
+    // The rate window counts messages, not requests.
+    const rated = handler({ limits: { requestsPerMinute: 2, maxConcurrentPerPrincipal: 4 } });
+    expect((await rated.handle(request(batch(3), headers))).status).toBe(429);
+  });
+
   test("per-principal rate limit", async () => {
     world = createWorld();
     const h = handler({ limits: { requestsPerMinute: 3 } });

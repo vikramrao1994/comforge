@@ -32,7 +32,7 @@ import type {
 } from "./host.ts";
 import { createPrincipalServing } from "./perRequest.ts";
 import { assertIsolation, createComforgeMcpServer, discoveryCacheHints } from "./server.ts";
-import { isLocalTaskWorker, limitsOf, type TaskHost } from "./tasks.ts";
+import { isLocalTaskWorker, limitsOf, stopTasks, type TaskHost } from "./tasks.ts";
 
 export interface HttpLimits {
   maxBodyBytes: number;
@@ -112,6 +112,47 @@ export interface HttpHandler {
   close(): Promise<void>;
 }
 
+/** The body, read whole up to `max` bytes; null when it is larger. */
+async function readBounded(stream: ReadableStream<Uint8Array>, max: number) {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(new ArrayBuffer(size));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
+}
+
+/** How many JSON-RPC messages a body carries: a batch's length, otherwise 1. */
+function batchSize(body: Uint8Array): number {
+  let i = 0;
+  while (
+    i < body.length &&
+    (body[i] === 0x20 || body[i] === 0x0a || body[i] === 0x0d || body[i] === 0x09)
+  )
+    i++;
+  if (body[i] !== 0x5b) return 1;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(body)) as unknown;
+    return Array.isArray(parsed) ? Math.max(1, parsed.length) : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export function createHttpHandler(options: HttpOptions): HttpHandler {
   if (options.allowedHosts.length === 0) throw new Error("allowedHosts must name the served host");
   if (options.isolation) assertIsolation(options.isolation);
@@ -152,16 +193,16 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
       }),
   });
 
-  const rateLimited = (principalId: string) => {
+  const rateLimited = (principalId: string, weight: number) => {
     // Expired windows are dropped once there are many, so the map tracks active principals only.
     if (windows.size > 1024)
       for (const [id, x] of windows) if (now() - x.start >= 60_000) windows.delete(id);
     const w = windows.get(principalId);
     if (!w || now() - w.start >= 60_000) {
-      windows.set(principalId, { start: now(), count: 1 });
-      return false;
+      windows.set(principalId, { start: now(), count: weight });
+      return weight > limits.requestsPerMinute;
     }
-    w.count += 1;
+    w.count += weight;
     return w.count > limits.requestsPerMinute;
   };
 
@@ -192,15 +233,33 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
         options.challenge ? { "www-authenticate": options.challenge } : {},
       );
     const principal = parsed.data as Principal;
-    if (rateLimited(principal.id)) return json(429, "rate limit", { "retry-after": "60" });
-    if ((inflight.get(principal.id) ?? 0) >= limits.maxConcurrentPerPrincipal)
-      return json(429, "too many concurrent requests", { "retry-after": "1" });
+    // A 2025-03-26 client may send a JSON-RPC batch (up to 100 messages) in one request: each
+    // message counts against the rate and the concurrency bound, as its own request would.
+    let body: Uint8Array | null = null;
+    // A body something already read is left to the serving path, which refuses it.
+    if (request.method === "POST" && request.body && !request.bodyUsed && !request.body.locked) {
+      body = await readBounded(request.body, limits.maxBodyBytes);
+      if (!body) return json(413, "request too large");
+    }
+    const weight = body ? batchSize(body) : 1;
+    if (rateLimited(principal.id, weight)) return json(429, "rate limit", { "retry-after": "60" });
+    if ((inflight.get(principal.id) ?? 0) + weight > limits.maxConcurrentPerPrincipal)
+      return json(
+        429,
+        weight > 1
+          ? `a batch of ${weight} messages needs ${weight} of ${limits.maxConcurrentPerPrincipal} concurrent requests`
+          : "too many concurrent requests",
+        { "retry-after": "1" },
+      );
 
-    inflight.set(principal.id, (inflight.get(principal.id) ?? 0) + 1);
+    inflight.set(principal.id, (inflight.get(principal.id) ?? 0) + weight);
     try {
-      return await serving.serve(request, principal);
+      return await serving.serve(
+        body ? new Request(request, { body: body as Uint8Array<ArrayBuffer> }) : request,
+        principal,
+      );
     } finally {
-      const left = (inflight.get(principal.id) ?? 1) - 1;
+      const left = (inflight.get(principal.id) ?? weight) - weight;
       if (left > 0) inflight.set(principal.id, left);
       else inflight.delete(principal.id);
     }
@@ -209,6 +268,10 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
   return {
     handle,
     sessions: () => 0,
-    close: () => serving.close(),
+    // Tasks this process runs stop with it: `task-stopped` now, not `worker-lost` later.
+    close: async () => {
+      await serving.close();
+      if (options.tasks) await stopTasks(options.tasks);
+    },
   };
 }

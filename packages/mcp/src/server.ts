@@ -158,7 +158,17 @@ const PAGE = z.object({
   pageSize: z.number(),
 });
 /** Each tool's own output envelope: compact, because discovery pays for it on every tool. */
-const output = (tool: ToolName) =>
+/** One output schema per tool, built once: an HTTP host builds a server for every request. */
+const outputs = new Map<ToolName, z.ZodType>();
+const output = (tool: ToolName) => {
+  let schema = outputs.get(tool);
+  if (!schema) {
+    schema = buildOutput(tool);
+    outputs.set(tool, schema);
+  }
+  return schema;
+};
+const buildOutput = (tool: ToolName) =>
   z
     .object({
       schema: z.literal(RESULT_SCHEMA),
@@ -393,15 +403,23 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
                       // host's isolated worker binds the head when it starts.
                       ...(options.transport === "stdio"
                         ? {
+                            // The record's checkout and one `git rev-parse` through the host's
+                            // runtime: not the lifecycle's whole brief on the server thread.
                             headOf: async (binding: RepositoryBinding, initiative: string) => {
-                              const brief = await createLifecycleServices({
-                                runtime: options.host.runtime(binding),
+                              const rt = options.host.runtime(binding);
+                              const status = await createLifecycleServices({
+                                runtime: rt,
                                 repository: repositoryOf(binding),
-                              }).brief({ id: initiative });
-                              const head = brief.ok
-                                ? (brief.value as { checkout?: { head?: unknown } }).checkout?.head
+                              }).status({ id: initiative });
+                              const checkout = status.ok
+                                ? (status.value as { checkout?: unknown }).checkout
                                 : null;
-                              return typeof head === "string" ? head : null;
+                              if (typeof checkout !== "string") return null;
+                              const r = rt.run("git", ["rev-parse", "--verify", "HEAD"], {
+                                cwd: checkout,
+                                timeoutMs: 15_000,
+                              });
+                              return r.status === 0 ? r.stdout.trim() || null : null;
                             },
                           }
                         : {

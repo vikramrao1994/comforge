@@ -108,6 +108,8 @@ const HINTS: Record<string, string> = {
   "task-timeout":
     "a command already running ends at its own configured timeout; call again if needed",
   "head-unknown": "comforge_context with the initiative shows the checkout's state",
+  "task-stopped": "the server shut down; call again if the work is still needed",
+  "worker-failed": "nothing was retried; call again, or call without a task",
   "head-moved": "call again: the new call is bound to the head the checkout has now",
   "initiative-busy": "poll the working task, or call again when it has finished",
 };
@@ -149,6 +151,11 @@ export function fromServiceError(error: ServiceError): McpError {
       ? { detail: bound(error.detail, 4_000) as Record<string, unknown> }
       : {}),
   };
+}
+
+/** The remedy for a code, as a refusal carries it (a failed task carries it in `error.data`). */
+export function hintFor(code: string): string | undefined {
+  return HINTS[code];
 }
 
 export function fromRefusal(r: ToolRefusal): McpError {

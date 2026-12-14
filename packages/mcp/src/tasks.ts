@@ -33,6 +33,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
   fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -54,7 +55,7 @@ import {
 import { z } from "zod";
 import { INPUTS, type Principal, type ToolName } from "./contracts.ts";
 import type { RepositoryBinding } from "./host.ts";
-import { fromRefusal, ToolRefusal } from "./results.ts";
+import { fromRefusal, hintFor, ToolRefusal } from "./results.ts";
 
 export const TASKS_EXTENSION = "io.modelcontextprotocol/tasks";
 export const TASK_RECORD_SCHEMA = "comforge-mcp-task/v1";
@@ -144,6 +145,16 @@ function alive(pid: number): boolean {
  */
 export function createFileTaskStore(directory: string): TaskStore {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
+  // Records are trusted as written: a directory another user can write to could hold forged ones.
+  const own = lstatSync(directory);
+  if (
+    !own.isDirectory() ||
+    (typeof process.getuid === "function" && own.uid !== process.getuid()) ||
+    (process.platform !== "win32" && (own.mode & 0o077) !== 0)
+  )
+    throw new Error(
+      "the task store must be a directory owned by this user and closed to others (mode 700)",
+    );
   const file = (id: string) => {
     if (!TASK_ID.test(id)) throw new Error("not a task id");
     return path.join(directory, `${id}.json`);
@@ -158,7 +169,8 @@ export function createFileTaskStore(directory: string): TaskStore {
       }
     } catch {}
   };
-  const write = (r: TaskRecord) => {
+  /** `created`: also flush the directory, so a new record's name survives a crash. */
+  const write = (r: TaskRecord, created = false) => {
     const target = file(r.taskId);
     const temporary = `${target}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
     const fd = openSync(temporary, "w", 0o600);
@@ -169,7 +181,7 @@ export function createFileTaskStore(directory: string): TaskStore {
       closeSync(fd);
     }
     renameSync(temporary, target);
-    syncDirectory();
+    if (created) syncDirectory();
   };
   /** A record, or null: missing, unreadable, or not a task record of this schema. */
   const read = (id: string): TaskRecord | null => {
@@ -280,7 +292,7 @@ export function createFileTaskStore(directory: string): TaskStore {
     async create(r) {
       await withLock(r.taskId, () => {
         if (read(r.taskId)) throw new Error(`task ${r.taskId} exists`);
-        write(r);
+        write(r, true);
       });
     },
     async get(id) {
@@ -389,7 +401,11 @@ export interface TaskRun {
  * Runs task jobs. A worker applies the host's execution environment to the call: the reference
  * worker applies the CLI's defaults (runtime, state, host policy, credentials), so a host with
  * its own `HostServices.state`, `hostPolicy` or `credentials` supplies a worker that applies them
- * (the server refuses the reference worker there).
+ * (the server refuses the reference worker there). A worker's result is the call's result
+ * envelope, already redacted (as `registerComforgeTools` does), and its failure messages are
+ * fixed text: over HTTP the server hides host paths in both, and adds nothing else.
+ * `kind: "isolated"` is the host's own claim that calls run inside its isolation: the server
+ * recognises the reference worker relabelled, not a host's wrapper around it.
  */
 export interface TaskWorker {
   /** "local": runs the call in this process's environment, which a server over HTTP refuses. */
@@ -397,9 +413,9 @@ export interface TaskWorker {
   start(job: TaskJob, events: { started(head: string | null): void }): TaskRun;
 }
 
-/** The reference worker's `start`: recognised however the object carrying it is labelled. */
+/** The reference worker's `start`: recognised when the object carrying it is relabelled. */
 const referenceStarts = new WeakSet<TaskWorker["start"]>();
-/** Whether `worker` runs calls in this process's environment (the reference worker, relabelled or not). */
+/** Whether `worker` is local: labelled so, or the reference worker relabelled `isolated`. */
 export function isLocalTaskWorker(worker: TaskWorker): boolean {
   return worker.kind !== "isolated" || referenceStarts.has(worker.start);
 }
@@ -500,6 +516,8 @@ export interface TaskLimits {
   pollIntervalMs: number;
   /** A claim not renewed for this long is a lost worker (instances sharing a store keep their clocks within it). */
   leaseMs: number;
+  /** Finished tasks kept in the store; past it, the oldest finished go before their lifetime ends. */
+  maxStored: number;
   /** A task still working after this long is stopped at its next checkpoint and failed. */
   timeoutMs: number;
 }
@@ -511,6 +529,7 @@ export const DEFAULT_TASK_LIMITS: TaskLimits = {
   pollIntervalMs: 1_000,
   leaseMs: 30_000,
   timeoutMs: 30 * 60_000,
+  maxStored: 256,
 };
 
 /** What a host passes to offer tasks: where they are kept and what runs them. */
@@ -545,8 +564,10 @@ function runnerOf(host: TaskHost): Runner {
 export const limitsOf = (host: TaskHost): TaskLimits => {
   const l = { ...DEFAULT_TASK_LIMITS, ...host.limits };
   const whole = (v: number, min: number) => Number.isSafeInteger(v) && v >= min;
-  if (!whole(l.maxWorking, 1) || !whole(l.maxWorkingPerPrincipal, 1))
-    throw new Error("tasks: maxWorking and maxWorkingPerPrincipal are integers of at least 1");
+  if (!whole(l.maxWorking, 1) || !whole(l.maxWorkingPerPrincipal, 1) || !whole(l.maxStored, 1))
+    throw new Error(
+      "tasks: maxWorking, maxWorkingPerPrincipal and maxStored are integers of at least 1",
+    );
   if (!whole(l.ttlMs, 1) || !whole(l.pollIntervalMs, 1) || !whole(l.timeoutMs, 1))
     throw new Error("tasks: ttlMs, pollIntervalMs and timeoutMs are positive integers");
   // The claim is renewed every leaseMs / 3 (at least every 50 ms): a lease shorter than three
@@ -602,8 +623,10 @@ export interface TaskContext {
 }
 
 /** A refusal in the ordinary result envelope, for a task that cannot be created. */
-const refusal = (code: string, message: string) => ({
-  content: [{ type: "text", text: JSON.stringify(fromRefusal(new ToolRefusal(code, message))) }],
+const refusal = (code: string, message: string, detail: Record<string, unknown> = {}) => ({
+  content: [
+    { type: "text", text: JSON.stringify(fromRefusal(new ToolRefusal(code, message, 1, detail))) },
+  ],
   isError: true,
 });
 
@@ -616,7 +639,7 @@ const lost = (x: TaskRecord, at: string): TaskRecord => ({
   error: {
     code: -32603,
     message: "the worker stopped before the task finished; nothing was retried",
-    data: { code: "worker-lost" },
+    data: { code: "worker-lost", retryable: false, hint: hintFor("worker-lost") },
   },
 });
 
@@ -637,14 +660,29 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
   const unclaimed = (r: TaskRecord) =>
     r.status === "working" && r.leaseUntil < now() && !runner.runs.has(r.taskId);
 
-  /** Bounded retention: finished tasks past their lifetime go, lost workers' tasks fail. */
-  const sweep = async () => {
+  /**
+   * Bounded retention: finished tasks past their lifetime go, then the oldest finished beyond
+   * `maxStored`; lost workers' tasks fail. Returns what remains, read once.
+   */
+  const sweep = async (): Promise<TaskRecord[]> => {
     runner.lastSweep = now();
     const at = new Date(now()).toISOString();
+    const kept: TaskRecord[] = [];
     for (const r of await store.list())
       if (expired(r)) await store.delete(r.taskId);
       else if (unclaimed(r))
-        await store.update(r.taskId, (x) => (x.status === "working" ? lost(x, at) : x));
+        kept.push(
+          (await store.update(r.taskId, (x) => (x.status === "working" ? lost(x, at) : x))) ?? r,
+        );
+      else kept.push(r);
+    const finished = kept
+      .filter((r) => TERMINAL.has(r.status))
+      .sort((a, b) => Date.parse(a.lastUpdatedAt) - Date.parse(b.lastUpdatedAt));
+    const surplus = new Set(
+      finished.slice(0, Math.max(0, finished.length - limits.maxStored)).map((r) => r.taskId),
+    );
+    for (const id of surplus) await store.delete(id);
+    return kept.filter((r) => !surplus.has(r.taskId));
   };
 
   /** A task the principal may see: its own, unexpired, for a tool and repository it still holds. */
@@ -688,7 +726,15 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         status: "failed",
         lastUpdatedAt: at,
         statusMessage: outcome.message,
-        error: { code: -32603, message: outcome.message, data: { code: outcome.code } },
+        error: {
+          code: -32603,
+          message: outcome.message,
+          data: {
+            code: outcome.code,
+            retryable: false,
+            ...(hintFor(outcome.code) ? { hint: hintFor(outcome.code) } : {}),
+          },
+        },
       };
     });
     if (r)
@@ -726,9 +772,8 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     // submissions (one client pipelining, or several instances on one store) cannot overrun a
     // limit or start the same call twice.
     const decided = await store.exclusive(async () => {
-      await sweep();
       const at = new Date(now()).toISOString();
-      const working = (await store.list()).filter((r) => r.status === "working");
+      const working = (await sweep()).filter((r) => r.status === "working");
       // The same call at the same head, working for this principal, is that task: not a second run.
       const same = working.find(
         (r) =>
@@ -738,12 +783,15 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
           !r.cancelRequested,
       );
       if (same) return { record: same, created: false as const };
-      // One initiative, one task at a time: they share a checkout and its evidence.
-      if (working.some((r) => r.repository === binding.id && r.initiative === initiative))
+      // One initiative, one task at a time: they share a checkout and its evidence. The caller's
+      // own working task is named, so a client that lost its id can poll it.
+      const busy = working.find((r) => r.repository === binding.id && r.initiative === initiative);
+      if (busy)
         return {
           refused: refusal(
             "initiative-busy",
             "a task for this initiative is working; poll it, or call again when it has finished",
+            busy.principal === ctx.principal.id ? { taskId: busy.taskId } : {},
           ),
         };
       if (
@@ -780,6 +828,14 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       await store.create(record);
       return { record, created: true as const };
     });
+    if ("refused" in decided && decided.refused)
+      ctx.audit?.({
+        tool,
+        outcome: "refused",
+        code: JSON.parse(decided.refused.content[0]?.text ?? "{}").code ?? null,
+        repository: binding.id,
+        durationMs: 0,
+      });
     if (!("record" in decided) || !decided.created) return decided;
     const record = decided.record;
 
@@ -867,11 +923,12 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         async (params) => {
           try {
             if (now() - runner.lastSweep > 60_000) await store.exclusive(sweep);
+
             const { r, b } = await visible(params.taskId);
-            const shown =
-              r.status === "completed" && r.result && ctx.present
-                ? { ...r, result: ctx.present(r.result, b) }
-                : r;
+            // Over HTTP everything a worker wrote is presented as a synchronous result is.
+            const shown = !ctx.present
+              ? r
+              : (ctx.present(r as unknown as Record<string, unknown>, b) as unknown as TaskRecord);
             return {
               ...wire(shown),
               ...(r.status === "working" ? { pollIntervalMs: limits.pollIntervalMs } : {}),

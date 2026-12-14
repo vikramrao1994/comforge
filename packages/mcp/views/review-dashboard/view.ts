@@ -38,24 +38,34 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 const text = (v: unknown) =>
   typeof v === "string" ? v : v === undefined || v === null ? "" : String(v);
-/** Bidirectional controls: shown, not obeyed, so `docs/<U+202E>txt.exe` cannot read as `exe.txt`. */
-const BIDI_CONTROLS = /[؜‎‏‪-‮⁦-⁩]/g;
-/** Text from the pull request or its comments: isolated, never markup. */
-const data = (v: unknown) =>
-  el(
-    "bdi",
-    {},
-    text(v).replace(
-      BIDI_CONTROLS,
-      (c) => `[U+${(c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0")}]`,
-    ),
-  );
+/**
+ * Bidirectional controls and invisible characters: shown, not obeyed, so `docs/<U+202E>txt.exe`
+ * cannot read as `exe.txt`. Each is an element of its own, so text cannot imitate one.
+ */
+const HIDDEN = /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/;
+/**
+ * Text from the pull request, its comments or its artifacts: untrusted, isolated, never markup.
+ * Names (paths, refs, logins, check and file names) read left to right whatever they contain;
+ * prose (a title, a verdict) takes its own direction.
+ */
+function data(v: unknown, kind: "name" | "prose" = "name") {
+  const node = el("bdi", { class: "untrusted", dir: kind === "name" ? "ltr" : "auto" });
+  let rest = text(v);
+  for (let m = HIDDEN.exec(rest); m; m = HIDDEN.exec(rest)) {
+    node.append(rest.slice(0, m.index));
+    const code = (m[0].codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0");
+    node.append(el("span", { class: "escape", title: "a hidden character, shown" }, `U+${code}`));
+    rest = rest.slice(m.index + 1);
+  }
+  node.append(rest);
+  return node;
+}
 const badge = (label: string, state: string) =>
   el("span", { class: `badge s-${state.replace(/[^a-z-]/g, "")}` }, label);
 const untrustedText = (v: unknown) => {
   const value = v && typeof v === "object" ? (v as Json).text : v;
   // The label is text, not CSS generated content, so assistive technology reads it too.
-  return el("span", {}, el("span", { class: "label" }, "Untrusted: "), data(value));
+  return el("span", {}, el("span", { class: "label" }, "Untrusted: "), data(value, "prose"));
 };
 const capped = (names: string[]) =>
   names.slice(0, MAX_LIST).join(", ") +
@@ -97,16 +107,20 @@ function section(title: string, ...body: (Node | null)[]) {
   const id = `section-${++sectionCount}`;
   return el("section", { "aria-labelledby": id }, el("h2", { id }, title), ...body);
 }
-const status = (message: string, kind: "note" | "error" = "note") =>
-  el("p", { class: kind, role: "status" }, message);
+/** One live region outside the re-rendered page, so each change of state is announced. */
+const announcer = el("p", { class: "visually-hidden", role: "status" });
+root.before(announcer);
+function announce(message: string) {
+  announcer.textContent = message;
+}
 
-function renderPullRequest(pr: Json, fetchedAt: string | null) {
+function renderPullRequest(pr: Json, fetchedAt: string | null, repository: string | undefined) {
   const head = (pr.head ?? {}) as Json;
   const base = (pr.base ?? {}) as Json;
   return el(
     "header",
     {},
-    el("h1", {}, `Pull request #${text(pr.number)}`),
+    el("h1", {}, `${repository ? `${repository} ` : ""}pull request #${text(pr.number)}`),
     el("p", { class: "title" }, untrustedText(pr.title)),
     el(
       "p",
@@ -116,8 +130,14 @@ function renderPullRequest(pr: Json, fetchedAt: string | null) {
       el("span", {}, "base ", typeof base.ref === "string" ? data(base.ref) : "unknown"),
     ),
     fetchedAt
-      ? el("p", { class: "note" }, `Live from comforge_pr, read ${fetchedAt}.`)
+      ? el("p", { class: "note" }, `Read from comforge_pr at ${fetchedAt}; not updated live.`)
       : el("p", { class: "note" }, "From the comforge_pr result."),
+    el(
+      "p",
+      { class: "note" },
+      el("bdi", { class: "untrusted" }, "Dotted underlined"),
+      " text comes from the pull request, its comments or its artifacts: untrusted.",
+    ),
   );
 }
 
@@ -136,7 +156,7 @@ function renderChecks(checks: Json | undefined) {
       el(
         "span",
         { class: "meta" },
-        `${text(checks.total)} runs: ${text(counts.passed)} passed, ${text(counts.skipped)} skipped, ${text(counts.neutral)} neutral, ${failing.length} failing, ${pending.length} pending`,
+        `${text(checks.total)} runs: ${text(counts.passed)} passed, ${text(counts.skipped)} skipped, ${text(counts.neutral)} neutral, ${text(counts.failing ?? failing.length)} failing, ${text(counts.pending ?? pending.length)} pending`,
       ),
     ),
     failing.length > 0 ? el("p", { class: "meta" }, "Failing: ", data(capped(failing))) : null,
@@ -150,7 +170,7 @@ function renderChecks(checks: Json | undefined) {
 }
 
 const PROVENANCE: Record<string, [string, string]> = {
-  trusted_author: ["trusted author", "verified"],
+  trusted_author: ["trusted author", "neutral"],
   untrusted_author: ["untrusted author", "unknown"],
   author_not_verified: ["author not verified", "unknown"],
 };
@@ -168,16 +188,37 @@ function renderReviews(result: { reviews: Json[]; total: number } | Error, shown
     // The reviewed head is the marker's claim; only a verified review's claim is shown as fact.
     const atShownHead = verified && !r.stale && text(r.reviewedHeadSha) === shownHead;
     const usable = atShownHead && r.provenance === "trusted_author";
+    // The first reason a review cannot be used; tampering outranks everything.
+    const reason = !verified
+      ? integrity === "mismatch"
+        ? "tampered"
+        : "integrity unreadable"
+      : r.provenance !== "trusted_author"
+        ? provenance[0]
+        : "other head";
     list.append(
       el(
         "li",
-        { class: "row" },
-        badge(usable ? "usable" : "not usable", usable ? "current" : "stale"),
-        el("span", { class: "grow" }, data(r.author), " · ", data(text(r.verdict) || "no verdict")),
-        badge(verified ? "integrity verified" : `integrity ${integrity}`, integrity),
+        { class: usable ? "row" : "row unusable" },
+        badge(
+          usable ? "usable" : `not usable: ${reason}`,
+          usable ? "current" : integrity === "mismatch" ? "mismatch" : "stale",
+        ),
+        el(
+          "span",
+          { class: "grow" },
+          data(r.author),
+          usable ? " · " : " · claims ",
+          data(text(r.verdict) || "no verdict", "prose"),
+        ),
+        // Green only for a review that can be used: a verified copy is not a usable review.
+        badge(
+          verified ? "integrity verified" : `integrity ${integrity}`,
+          verified ? (usable ? "verified" : "neutral") : integrity,
+        ),
         badge(provenance[0], provenance[1]),
         badge(
-          !verified ? "head unverified" : atShownHead ? "shown head" : "other head",
+          !verified ? "head claim unchecked" : atShownHead ? "shown head" : "other head",
           !verified ? "unknown" : atShownHead ? "neutral" : "stale",
         ),
         el("span", { class: "meta" }, "reviewed ", short(r.reviewedHeadSha)),
@@ -239,6 +280,8 @@ async function preview(
     area.status.className = kind;
     area.status.textContent = message;
   };
+  /** Keyboard focus follows to what was shown, so it is not a list away from its button. */
+  const reveal = () => area.content.focus();
   area.content.replaceChildren();
   if (!previewable(artifact)) {
     // Nothing is read: a read of this type would only produce a download link.
@@ -276,6 +319,7 @@ async function preview(
       });
       area.content.replaceChildren(img);
       say(`Shown: ${name}, image, sha256 verified.`);
+      reveal();
       return;
     }
     const t = body.text as Json | undefined;
@@ -284,6 +328,7 @@ async function preview(
         el("pre", { tabindex: "0", "aria-label": `${name} contents` }, text(t.text)),
       );
       say(`Shown: ${name}, as text, sha256 verified${t.truncated ? ", truncated" : ""}.`);
+      reveal();
       return;
     }
     say(`${name} is not previewed here (${text(body.delivery) || "no inline form"}).`);
@@ -300,18 +345,34 @@ function renderArtifacts(target: Target, result: Json | Error) {
   const area = {
     status: el("p", { class: "note", role: "status" }),
     // Not a live region: a whole file is never read out; the status line says what is shown.
-    content: el("div", { class: "preview", id: "artifact-preview" }),
+    content: el("div", {
+      class: "preview",
+      id: "artifact-preview",
+      tabindex: "-1",
+      role: "region",
+      "aria-label": "Artifact preview",
+    }),
   };
   const list = el("ul", {});
   const buttons: HTMLButtonElement[] = [];
   for (const a of artifacts) {
+    const state = a.revoked
+      ? "revoked"
+      : a.expired
+        ? "expired"
+        : a.superseded
+          ? "superseded"
+          : "not superseded";
+    const commit = text(a.commit);
+    // Unique per version: superseded versions usually share a file name.
     const button = el(
       "button",
       {
         type: "button",
-        "aria-label": `Preview ${text(a.filename)}`,
+        "aria-label": `Preview ${text(a.filename)}, sha256 ${text(a.sha256).slice(0, 12)}${state === "not superseded" ? "" : `, ${state}`}`,
         "aria-pressed": "false",
         "aria-controls": "artifact-preview",
+        "data-id": text(a.id),
       },
       "Preview",
     ) as HTMLButtonElement;
@@ -321,14 +382,6 @@ function renderArtifacts(target: Target, result: Json | Error) {
       void preview(target, area, a);
     });
     buttons.push(button);
-    const state = a.revoked
-      ? "revoked"
-      : a.expired
-        ? "expired"
-        : a.superseded
-          ? "superseded"
-          : "latest version";
-    const commit = text(a.commit);
     list.append(
       el(
         "li",
@@ -336,19 +389,21 @@ function renderArtifacts(target: Target, result: Json | Error) {
         el("span", { class: "grow" }, data(a.filename)),
         el("span", { class: "meta" }, `${text(a.mime)}, ${text(a.bytes)} bytes`),
         el("span", { class: "meta" }, "sha256 ", short(a.sha256)),
-        commit
-          ? el(
-              "span",
-              { class: "meta" },
-              ...(commit === target.head ? ["at the shown head"] : ["at commit ", short(commit)]),
-            )
-          : null,
+        // The same relation the reviews show: is this about the head on screen?
+        !commit
+          ? badge("commit unknown", "unknown")
+          : commit === target.head
+            ? badge("shown head", "neutral")
+            : el("span", {}, badge("other commit", "stale"), " ", short(commit)),
         badge(
           a.trusted ? "trusted publisher" : "untrusted publisher",
-          a.trusted ? "verified" : "unknown",
+          a.trusted ? "neutral" : "unknown",
         ),
-        badge(state, state === "latest version" ? "neutral" : "stale"),
-        button,
+        badge(
+          state,
+          state === "not superseded" ? "neutral" : state === "revoked" ? "error" : "stale",
+        ),
+        el("span", { class: "action" }, button),
       ),
     );
   }
@@ -376,13 +431,15 @@ async function show(prResult: Json, requested: { repository?: string; number?: n
   root.setAttribute("aria-busy", "true");
   if (!requested.repository) {
     root.replaceChildren(
-      renderPullRequest(pr, null),
-      status("The host did not pass the call's repository.", "error"),
+      renderPullRequest(pr, null, undefined),
+      el("p", { class: "error" }, "The host did not pass the call's repository."),
     );
+    announce("The host did not pass the call's repository.");
     root.removeAttribute("aria-busy");
     return;
   }
-  root.replaceChildren(renderPullRequest(pr, null), status("Reading the pull request…"));
+  root.replaceChildren(renderPullRequest(pr, null, requested.repository));
+  announce("Reading the pull request…");
   const target: Target = { repository: requested.repository, number, head };
   const settled = async (name: string, args: Json) => {
     try {
@@ -430,9 +487,9 @@ async function show(prResult: Json, requested: { repository?: string; number?: n
   const d = detail instanceof Error ? undefined : ((detail.data ?? {}) as Json);
   // Each result is the comforge-mcp/v1 envelope: what the View shows is its `data`.
   const dataOf = (r: Json | Error) => (r instanceof Error ? r : ((r.data ?? {}) as Json));
-  const focused = document.activeElement?.getAttribute("aria-label") ?? null;
+  const focused = document.activeElement?.getAttribute("data-id") ?? null;
   root.replaceChildren(
-    renderPullRequest((d?.pullRequest as Json | undefined) ?? pr, fetchedAt),
+    renderPullRequest((d?.pullRequest as Json | undefined) ?? pr, fetchedAt, target.repository),
     detail instanceof Error
       ? section("Pull request", el("p", { class: "error" }, detail.message))
       : renderChecks(d?.checks as Json | undefined),
@@ -444,10 +501,17 @@ async function show(prResult: Json, requested: { repository?: string; number?: n
     renderArtifacts(target, dataOf(artifacts)),
   );
   root.removeAttribute("aria-busy");
-  // A re-render keeps keyboard focus on the same control where it still exists.
+  const failed = [detail, review, artifacts].filter((r) => r instanceof Error).length;
+  const count = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+  announce(
+    failed > 0
+      ? `Loaded, with ${failed} part${failed === 1 ? "" : "s"} that could not be read.`
+      : `Loaded: ${count((review as { reviews?: unknown }).reviews)} advisory reviews, ${count(d?.files)} changed files, ${count((dataOf(artifacts) as Json).artifacts)} artifacts.`,
+  );
+  // A re-render keeps keyboard focus on the same artifact's control where it still exists.
   if (focused)
     for (const b of root.querySelectorAll("button"))
-      if (b.getAttribute("aria-label") === focused) b.focus();
+      if (b.getAttribute("data-id") === focused) b.focus();
 }
 
 app.ontoolinput = (params) => {
@@ -461,13 +525,14 @@ app.ontoolresult = (result) => {
   try {
     void show(structured(result as never), { ...input });
   } catch (error) {
-    root.replaceChildren(status((error as Error).message, "error"));
+    root.replaceChildren(el("p", { class: "error" }, (error as Error).message));
+    announce((error as Error).message);
   }
 };
 app.onhostcontextchanged = (context) => {
   if (context.theme) applyDocumentTheme(context.theme);
 };
-root.replaceChildren(status("Waiting for a comforge_pr result…"));
+root.replaceChildren(el("p", { class: "note" }, "Waiting for a comforge_pr result…"));
 await app.connect(new PostMessageTransport(window.parent, window.parent));
 const theme = app.getHostContext()?.theme;
 if (theme) applyDocumentTheme(theme);
