@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { answerFrom } from "../../src/answer.ts";
 import { audit, pseudonym } from "../../src/audit.ts";
 import { isRedirectPattern, parseConfig, redirectAllowed } from "../../src/config.ts";
 import {
@@ -129,6 +130,69 @@ describe("rate and concurrency", () => {
     for (let i = 0; i < LIMITS.maxConcurrent; i += 1) expect(l.acquire(1_000).ok).toBe(true);
     expect(l.acquire(1_000)).toMatchObject({ ok: false, reason: "concurrency" });
     expect(l.acquire(1_000 + LEASE_MS).ok).toBe(true);
+  });
+
+  test("a 2025-era batch is charged per message, against the rate and the concurrency bound", () => {
+    const l = new LimiterState();
+    const batch = l.acquire(1_000, LIMITS.maxConcurrent);
+    expect(batch.ok).toBe(true);
+    expect(l.inFlight()).toBe(LIMITS.maxConcurrent);
+    expect(l.acquire(1_000)).toMatchObject({ ok: false, reason: "concurrency" });
+    if (batch.ok) l.release(batch.lease);
+    expect(l.inFlight()).toBe(0);
+    // A batch larger than the concurrency bound is refused before anything runs.
+    expect(l.acquire(1_000, LIMITS.maxConcurrent + 1)).toMatchObject({
+      ok: false,
+      reason: "concurrency",
+    });
+    // Each message counts against the minute: no batch spends past the window.
+    const r = new LimiterState();
+    for (let i = 0; i < LIMITS.requestsPerMinute - 2; i += 1) {
+      const a = r.acquire(1_000);
+      if (a.ok) r.release(a.lease);
+    }
+    expect(r.acquire(1_000, 3)).toMatchObject({ ok: false, reason: "rate" });
+    expect(r.acquire(1_000, 2).ok).toBe(true);
+  });
+
+  test("a weight that is not a positive whole number counts as one message", () => {
+    for (const weight of [0, -3, 1.5, Number.NaN]) {
+      const l = new LimiterState();
+      const a = l.acquire(1_000, weight);
+      expect({ weight, ok: a.ok, inFlight: l.inFlight() }).toEqual({
+        weight,
+        ok: true,
+        inFlight: 1,
+      });
+    }
+  });
+});
+
+describe("the rebuilt answer", () => {
+  const served = (status: number) =>
+    new Response(null, { status, headers: { "cache-control": "private, no-store" } });
+
+  test("a null body status or an empty answer is sent without a body, never as a 500", async () => {
+    for (const status of [202, 204, 205, 304]) {
+      const r = answerFrom(new ArrayBuffer(0), served(status));
+      expect({ status: r.status, body: r.body, cache: r.headers.get("cache-control") }).toEqual({
+        status,
+        body: null,
+        cache: "private, no-store",
+      });
+    }
+    // Bytes a null body status should not carry are dropped rather than thrown on.
+    expect(answerFrom(new TextEncoder().encode("x").buffer, served(204)).body).toBeNull();
+  });
+
+  test("an answer with content keeps its bytes, status and headers", async () => {
+    const bytes = new TextEncoder().encode('{"jsonrpc":"2.0","id":1,"result":{}}').buffer;
+    const r = answerFrom(bytes, new Response("ignored", { status: 200, headers: { "x-a": "1" } }));
+    expect([r.status, r.headers.get("x-a"), await r.text()]).toEqual([
+      200,
+      "1",
+      '{"jsonrpc":"2.0","id":1,"result":{}}',
+    ]);
   });
 });
 

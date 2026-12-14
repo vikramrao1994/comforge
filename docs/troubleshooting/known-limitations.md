@@ -29,8 +29,7 @@
   no provider is bundled.
 - **Profiles are per principal, not per repository.** A principal's repository allowlist limits
   where its profiles apply.
-- **GitHub only** (github.com or GitHub Enterprise). No Jira, GitLab or other forge integration,
-  and no MCP Apps UI.
+- **GitHub only** (github.com or GitHub Enterprise). No Jira, GitLab or other forge integration.
 - **Windows is not supported** (refused; use WSL).
 - **Operator mode is policy, not enforcement.** Use `owner-grant` for unattended agents.
 - **Consumer verification starts at `@comforge/cli` 0.9.0.** A rollback below it removes the

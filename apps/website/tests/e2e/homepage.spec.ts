@@ -492,6 +492,75 @@ test.describe("without JavaScript", () => {
   });
 });
 
+test.describe("the MCP module", () => {
+  test("server-rendered in the overview after the proof strip: four uses, their links and the boundary", async ({
+    browser,
+  }) => {
+    // Without JavaScript: the module is complete in the server HTML.
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/");
+    const mcp = page.getByTestId("mcp");
+    await expect(page.locator("#capabilities").getByTestId("mcp")).toHaveCount(1);
+    await expect(mcp.getByRole("heading", { level: 3 })).toHaveText(
+      "Your engineering workflow, wherever your agents work.",
+    );
+    await expect(page.getByTestId("mcp-uses").locator("li")).toHaveCount(4);
+    expect(
+      await page
+        .getByTestId("mcp-uses")
+        .getByRole("link")
+        .evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+    ).toEqual([
+      "/docs/getting-started/quickstart-mcp",
+      "/docs/api/mcp#tools",
+      "/docs/api/mcp#programmatic-entry-points",
+      "/docs/api/mcp#protocol-eras",
+    ]);
+    await expect(page.getByTestId("mcp-uses")).toContainText("off by default");
+    await expect(page.getByTestId("mcp-boundary")).toContainText("not a sandbox");
+    const after = await page.evaluate(() => {
+      const strip = document.querySelector("[data-testid=proof-strip]");
+      const m = document.querySelector("[data-testid=mcp]");
+      return strip && m ? strip.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING : 0;
+    });
+    expect(after).toBeTruthy();
+    await context.close();
+  });
+
+  test("its links resolve to existing anchors, its targets are 44 px, and it passes axe in both themes", async ({
+    page,
+  }) => {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      const heights = await page
+        .getByTestId("mcp")
+        .getByRole("link")
+        .evaluateAll((as) => as.map((a) => a.getBoundingClientRect().height));
+      for (const h of heights.slice(0, 4)) expect(h).toBeGreaterThanOrEqual(44);
+      const results = await new AxeBuilder({ page })
+        .include("[data-testid=mcp]")
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations, scheme).toEqual([]);
+    }
+    for (const to of ["/docs/api/mcp", "/docs/getting-started/quickstart-mcp"]) {
+      await page.goto(to);
+      if (to.endsWith("/mcp"))
+        for (const id of [
+          "tools",
+          "programmatic-entry-points",
+          "protocol-eras",
+          "mcp-apps",
+          "tasks",
+        ])
+          await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+    }
+  });
+});
+
 test.describe("recorded proof", () => {
   test("the strip links each outcome to its chapter, and the proofs pass axe in both themes", async ({
     page,

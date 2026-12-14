@@ -1,0 +1,27 @@
+{
+  "package": "@comforge/mcp",
+  "version": "0.16.0",
+  "pass": true,
+  "checks": [
+    {
+      "check": "registry-integrity",
+      "pass": true,
+      "detail": "sha512-vMK7Jbchga1xVSJLYOIKdNuA5lSCAEiUwGSeSCIoe5f737qGS8H2iP9f9Dvv0sQEN9EpyXIdZufMwz+Ss0SXOg== (not pinned: expectation from the Git release)"
+    },
+    {
+      "check": "tarball-integrity",
+      "pass": true,
+      "detail": "212187 bytes"
+    },
+    {
+      "check": "files-match-release",
+      "pass": true,
+      "detail": "40 files, 0 differ"
+    },
+    {
+      "check": "provenance",
+      "pass": true,
+      "detail": "binds tarball, workflow, tag and commit"
+    }
+  ]
+}

@@ -1,0 +1,540 @@
+{
+  "measuredAt": "2026-12-14T14:06:31.692Z",
+  "runtime": "workerd via wrangler dev --local, this machine (not the Cloudflare network)",
+  "platform": "darwin arm64",
+  "bun": "1.4.1",
+  "runs": 3,
+  "cases": 22,
+  "parity": [
+    {
+      "label": "baseline",
+      "run": 1,
+      "differing": []
+    },
+    {
+      "label": "candidate",
+      "run": 1,
+      "differing": []
+    },
+    {
+      "label": "baseline",
+      "run": 2,
+      "differing": []
+    },
+    {
+      "label": "candidate",
+      "run": 2,
+      "differing": []
+    },
+    {
+      "label": "baseline",
+      "run": 3,
+      "differing": []
+    },
+    {
+      "label": "candidate",
+      "run": 3,
+      "differing": []
+    }
+  ],
+  "results": [
+    {
+      "label": "baseline",
+      "run": 1,
+      "bundle": {
+        "bytes": 4186866,
+        "gzipBytes": 1025051
+      },
+      "startupMs": 1222,
+      "coldImportMs": 181.46,
+      "coldRestartMs": 50.06,
+      "legacyDiscovery": {
+        "initializeBytes": 896,
+        "toolsListBytes": 6544,
+        "toolsListContentType": "application/json",
+        "initializeMs": 12.12,
+        "toolsListMs": 9.06,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "modern": {
+        "supported": false,
+        "error": "ERA_NEGOTIATION_FAILED"
+      },
+      "afterModernProbe": "HTTP 200",
+      "warm": {
+        "search": {
+          "n": 80,
+          "p50": 17.09,
+          "p95": 22.02,
+          "max": 23.78
+        },
+        "get": {
+          "n": 80,
+          "p50": 4.86,
+          "p95": 6.95,
+          "max": 9.12
+        },
+        "failures": 0
+      },
+      "burst": {
+        "ms": 148.11,
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "rssKb": {
+        "beforeWarm": 0,
+        "afterWarm": 0
+      },
+      "refusals": {
+        "noToken": 401,
+        "badToken": 401,
+        "get": 405,
+        "delete": 405,
+        "foreignOrigin": 403,
+        "otherRepository": "repository-not-served",
+        "writeTool": "tool-error"
+      }
+    },
+    {
+      "label": "candidate",
+      "run": 1,
+      "bundle": {
+        "bytes": 4160491,
+        "gzipBytes": 1034844
+      },
+      "startupMs": 975,
+      "coldImportMs": 183.68,
+      "coldRestartMs": 52.18,
+      "legacyDiscovery": {
+        "initializeBytes": 922,
+        "toolsListBytes": 6449,
+        "toolsListContentType": "text/event-stream",
+        "initializeMs": 10.79,
+        "toolsListMs": 6.8,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "modern": {
+        "supported": true,
+        "era": "modern",
+        "connectMs": 11.22,
+        "discoverBytes": 1016,
+        "toolsListBytes": 6571,
+        "toolsListMs": 8.87,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "afterModernProbe": "HTTP 200",
+      "warm": {
+        "search": {
+          "n": 80,
+          "p50": 17.51,
+          "p95": 22.13,
+          "max": 24.33
+        },
+        "get": {
+          "n": 80,
+          "p50": 4.32,
+          "p95": 5.86,
+          "max": 9.63
+        },
+        "failures": 0
+      },
+      "burst": {
+        "ms": 145.38,
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "rssKb": {
+        "beforeWarm": 0,
+        "afterWarm": 0
+      },
+      "refusals": {
+        "noToken": 401,
+        "badToken": 401,
+        "get": 405,
+        "delete": 405,
+        "foreignOrigin": 403,
+        "otherRepository": "repository-not-served",
+        "writeTool": -32602
+      }
+    },
+    {
+      "label": "baseline",
+      "run": 2,
+      "bundle": {
+        "bytes": 4186866,
+        "gzipBytes": 1025051
+      },
+      "startupMs": 974,
+      "coldImportMs": 177.65,
+      "coldRestartMs": 58.45,
+      "legacyDiscovery": {
+        "initializeBytes": 898,
+        "toolsListBytes": 6546,
+        "toolsListContentType": "application/json",
+        "initializeMs": 10.44,
+        "toolsListMs": 8.86,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "modern": {
+        "supported": false,
+        "error": "ERA_NEGOTIATION_FAILED"
+      },
+      "afterModernProbe": "HTTP 200",
+      "warm": {
+        "search": {
+          "n": 80,
+          "p50": 17.98,
+          "p95": 23.62,
+          "max": 31.57
+        },
+        "get": {
+          "n": 80,
+          "p50": 4.84,
+          "p95": 8.39,
+          "max": 11.21
+        },
+        "failures": 0
+      },
+      "burst": {
+        "ms": 152.37,
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "rssKb": {
+        "beforeWarm": 0,
+        "afterWarm": 0
+      },
+      "refusals": {
+        "noToken": 401,
+        "badToken": 401,
+        "get": 405,
+        "delete": 405,
+        "foreignOrigin": 403,
+        "otherRepository": "repository-not-served",
+        "writeTool": "tool-error"
+      }
+    },
+    {
+      "label": "candidate",
+      "run": 2,
+      "bundle": {
+        "bytes": 4160491,
+        "gzipBytes": 1034844
+      },
+      "startupMs": 980,
+      "coldImportMs": 181.77,
+      "coldRestartMs": 52.57,
+      "legacyDiscovery": {
+        "initializeBytes": 922,
+        "toolsListBytes": 6449,
+        "toolsListContentType": "text/event-stream",
+        "initializeMs": 9.67,
+        "toolsListMs": 6.76,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "modern": {
+        "supported": true,
+        "era": "modern",
+        "connectMs": 6.23,
+        "discoverBytes": 1016,
+        "toolsListBytes": 6571,
+        "toolsListMs": 6.13,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "afterModernProbe": "HTTP 200",
+      "warm": {
+        "search": {
+          "n": 80,
+          "p50": 16.91,
+          "p95": 22.84,
+          "max": 40.03
+        },
+        "get": {
+          "n": 80,
+          "p50": 4.46,
+          "p95": 7.36,
+          "max": 8.35
+        },
+        "failures": 0
+      },
+      "burst": {
+        "ms": 149.69,
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "rssKb": {
+        "beforeWarm": 0,
+        "afterWarm": 0
+      },
+      "refusals": {
+        "noToken": 401,
+        "badToken": 401,
+        "get": 405,
+        "delete": 405,
+        "foreignOrigin": 403,
+        "otherRepository": "repository-not-served",
+        "writeTool": -32602
+      }
+    },
+    {
+      "label": "baseline",
+      "run": 3,
+      "bundle": {
+        "bytes": 4186866,
+        "gzipBytes": 1025051
+      },
+      "startupMs": 960,
+      "coldImportMs": 181.26,
+      "coldRestartMs": 72.19,
+      "legacyDiscovery": {
+        "initializeBytes": 898,
+        "toolsListBytes": 6546,
+        "toolsListContentType": "application/json",
+        "initializeMs": 10.33,
+        "toolsListMs": 8.74,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "modern": {
+        "supported": false,
+        "error": "ERA_NEGOTIATION_FAILED"
+      },
+      "afterModernProbe": "HTTP 200",
+      "warm": {
+        "search": {
+          "n": 80,
+          "p50": 19.93,
+          "p95": 29.11,
+          "max": 31.47
+        },
+        "get": {
+          "n": 80,
+          "p50": 5.61,
+          "p95": 8.79,
+          "max": 10.9
+        },
+        "failures": 0
+      },
+      "burst": {
+        "ms": 161.3,
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "rssKb": {
+        "beforeWarm": 0,
+        "afterWarm": 0
+      },
+      "refusals": {
+        "noToken": 401,
+        "badToken": 401,
+        "get": 405,
+        "delete": 405,
+        "foreignOrigin": 403,
+        "otherRepository": "repository-not-served",
+        "writeTool": "tool-error"
+      }
+    },
+    {
+      "label": "candidate",
+      "run": 3,
+      "bundle": {
+        "bytes": 4160491,
+        "gzipBytes": 1034844
+      },
+      "startupMs": 1071,
+      "coldImportMs": 187.98,
+      "coldRestartMs": 59.01,
+      "legacyDiscovery": {
+        "initializeBytes": 923,
+        "toolsListBytes": 6450,
+        "toolsListContentType": "text/event-stream",
+        "initializeMs": 11.55,
+        "toolsListMs": 8.88,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "modern": {
+        "supported": true,
+        "era": "modern",
+        "connectMs": 6.56,
+        "discoverBytes": 1016,
+        "toolsListBytes": 6571,
+        "toolsListMs": 6,
+        "tools": [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status"
+        ]
+      },
+      "afterModernProbe": "HTTP 200",
+      "warm": {
+        "search": {
+          "n": 80,
+          "p50": 17.51,
+          "p95": 23.78,
+          "max": 25.33
+        },
+        "get": {
+          "n": 80,
+          "p50": 4.52,
+          "p95": 6.58,
+          "max": 7.28
+        },
+        "failures": 0
+      },
+      "burst": {
+        "ms": 145.72,
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "rssKb": {
+        "beforeWarm": 0,
+        "afterWarm": 0
+      },
+      "refusals": {
+        "noToken": 401,
+        "badToken": 401,
+        "get": 405,
+        "delete": 405,
+        "foreignOrigin": 403,
+        "otherRepository": "repository-not-served",
+        "writeTool": -32602
+      }
+    }
+  ]
+}

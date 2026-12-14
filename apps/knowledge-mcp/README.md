@@ -6,9 +6,11 @@ configuration, CI job (`Knowledge MCP host`) and deployment. It is never publish
 built this way: [decision 0010](../../docs/decisions/0010-knowledge-host-continuous-delivery.md).
 
 It serves `comforge_capabilities`, `comforge_knowledge_search`, `comforge_knowledge_get` and
-`comforge_knowledge_status`, from the published `@comforge/mcp` 0.12.2 and
-`@comforge/knowledge` 0.1.2, bundled unchanged. There is one repository (`comforge`), bound in code. It has no
-GitHub reads, writes, execution, shell, checkout or model calls.
+`comforge_knowledge_status`, from the published `@comforge/mcp` 0.16.0 (on
+`@modelcontextprotocol/server` 2.5.0) and `@comforge/knowledge` 0.1.2, bundled unchanged. It
+speaks MCP 2026-07-28 and the 2025 revisions, statelessly. There is one repository (`comforge`),
+bound in code. It has no GitHub reads, writes, execution, shell, checkout or model calls, and no
+MCP Tasks or Apps.
 
 ## Architecture
 
@@ -26,7 +28,8 @@ GitHub reads, writes, execution, shell, checkout or model calls.
                        ├─ OAuth provider: /authorize, /callback (GitHub identity only), /oauth/token, /oauth/register,
                        │                  /.well-known/oauth-authorization-server, /.well-known/oauth-protected-resource
                        ├─ /mcp: Host → Origin → POST → size → scope engineering:read → allowlisted user
-                       │        → PrincipalLimiter DO (60/min, 4 in flight) → published MCP server (toolset knowledge)
+                       │        → PrincipalLimiter DO (60 messages/min, 4 in flight) → published createPrincipalServing
+                       │        → one published MCP server per request (toolset knowledge), both protocol eras
                        └─ KnowledgeSnapshot DO "snapshot:<sha256>": SQLite import (once) → published openKnowledgeBundle
                                 → published bundleSource ← GitHub main head (freshness: 60 s on success,
                                                             bounded backoff on failure; see "Freshness")
@@ -39,7 +42,7 @@ GitHub reads, writes, execution, shell, checkout or model calls.
 | `build.ts` | Bundles the Worker with the published packages unchanged and embeds the verified snapshot. |
 | `src/doSqlite.ts` | The published `SqliteOpener` over Durable Object SQLite: read statements only, at most 100 bound values (the platform limit; refused by name above it). |
 | `src/snapshotStore.ts`, `src/snapshotImport.ts` | The snapshot Durable Object: import, verify, serve, check control state. |
-| `src/mcp.ts` | `/mcp`: transport checks, scope, allowlist, limits, the stateless published MCP server. |
+| `src/mcp.ts` | `/mcp`: transport checks, scope, allowlist, per-message limits, then the published `createPrincipalServing` with the verified principal. |
 | `src/auth.ts`, `src/github.ts`, `src/worker.ts`, `src/config.ts` | The OAuth provider, consent page (S256 PKCE required from every client), the GitHub identity step, registration and token policies, strict configuration. |
 | `src/limiter.ts`, `src/audit.ts`, `src/control.ts`, `src/freshness.ts` | The per-principal limits, metadata-only audit, revocation state and its cache, and reference head. |
 | `scripts/deploy.ts` | `build` (credential-free artifact and build manifest), `activate` (gate, activation, readback, probe, rollback, deployment record), and the owner's manual recovery (`deploy:guarded`). |
@@ -223,6 +226,30 @@ values: `REPOSITORY` and `REPOSITORY_ID` in `src/snapshotFormat.ts`, the GitHub 
 
 Do not copy the evaluation results or the snapshot: both describe this repository.
 
+## Protocol eras and the transport
+
+`src/mcp.ts` keeps every check in front of the MCP layer and then hands the request to one
+module-level `createPrincipalServing` of `@comforge/mcp`, with the principal it verified
+([decision 0013](../../docs/decisions/0013-mcp-protocol-eras-and-stateless-http.md)). The package
+owns what a host must not wire itself: both protocol eras from one SDK entry, the request lifetime
+(the SDK 2.5.0 listener retention fix), and `Cache-Control: private, no-store` with
+`Vary: Authorization` on every answer.
+
+| | 2026-07-28 | 2025-03-26, 2025-06-18, 2025-11-25 |
+|---|---|---|
+| Discovery | `server/discover` | `initialize`, answered per request (no `Mcp-Session-Id`) |
+| Answer | JSON | an SSE stream with one result (the client accepts both) |
+| `GET`, `DELETE` | 405, from this host | 405, from this host |
+| Batches | none | 2025-03-26 only; each message is charged against the rate and concurrency bound, all or nothing |
+| Cancellation | the client closes the stream; the read still finishes | not honoured over HTTP (known SDK limitation) |
+| A tool that is not listed (any write, GitHub or execution tool) | JSON-RPC error `-32602`, nothing runs | the same; before 0.16.0 a 2025-era client got a tool result with `isError` instead |
+
+A request's concurrency lease is released only when its work has finished, also after a 504
+deadline answer. Tasks and Apps are off: no `tasks` capability, no UI extension and no `ui://`
+resource is advertised in either era. Because Apps are off, `build.ts` leaves the package's
+review dashboard View (about 430 KB) out of the bundle and fails the build if the pinned package
+stops matching that exclusion.
+
 ## Published packages, unchanged
 
 The first Worker runs found two incompatibilities in published packages. Both are fixed upstream
@@ -231,7 +258,7 @@ and released, and this host no longer works around either:
 | Found in | Fixed in | What it was | Guard that stays |
 |---|---|---|---|
 | `@comforge/knowledge` 0.1.1 | 0.1.2 | IN lists bound more than 100 values; Durable Object SQLite refuses them | The opener refuses more than 100 by name; the broad searches that failed are tested in Bun and in workerd |
-| `@comforge/cli` 0.18.1 | 0.18.2 (through `@comforge/mcp` 0.12.2) | It read its own package.json when loading, which fails in workerd | The bundle test fails if any module reads a package.json at load |
+| `@comforge/cli` 0.18.1 | 0.18.2 (through `@comforge/mcp` 0.12.2; now 0.21.0 through 0.16.0) | It read its own package.json when loading, which fails in workerd | The bundle test fails if any module reads a package.json at load |
 
 The host's former workarounds, a build shim and parameter inlining, were removed when these
 releases were pinned.

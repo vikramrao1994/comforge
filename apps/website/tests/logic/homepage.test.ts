@@ -7,6 +7,7 @@ import {
   LIFECYCLE,
   LIFECYCLE_LINKS,
   LIFECYCLE_SCOPE,
+  MCP,
   measuredFigures,
   VALIDATION_FLOW,
 } from "../../app/utils/homepage";
@@ -92,6 +93,54 @@ describe("homepage content (utils/homepage.ts)", () => {
     expect(LIFECYCLE_SCOPE.isNot).toMatch(/Not a coding agent, a sandbox or a hosted platform/);
     expect(LIFECYCLE_LINKS.map((l) => l.to)).toContain("/docs/guides/run-test-first");
     for (const l of LIFECYCLE_LINKS) expect(l.to).toMatch(/^\/docs\//);
+  });
+  it("says what the MCP server adds, with what is opt-in, untried and not offered beside it", () => {
+    expect(MCP.heading).toBe("Your engineering workflow, wherever your agents work.");
+    // What ships leads; the two opt-in extensions share one item that carries their caveat.
+    expect(MCP.uses.map((u) => u.title)).toEqual([
+      "Connect your agents",
+      "Review with evidence",
+      "Build it into your own server",
+      "Opt in: Review Dashboard and Tasks",
+    ]);
+    // Each use links the reference section that qualifies it; nothing is a fabricated route.
+    expect(MCP.uses.map((u) => u.link.to)).toEqual([
+      "/docs/getting-started/quickstart-mcp",
+      "/docs/api/mcp#tools",
+      "/docs/api/mcp#programmatic-entry-points",
+      "/docs/api/mcp#protocol-eras",
+    ]);
+    const use = (title: string) => MCP.uses.find((u) => u.title === title)?.detail ?? "";
+    const optIn = use("Opt in: Review Dashboard and Tasks");
+    expect(optIn).toMatch(/Review Dashboard \(--apps\)/);
+    expect(optIn).toMatch(/Tasks \(--tasks\)/);
+    expect(optIn).toMatch(
+      /Each needs a client that supports it, and Tasks a host allowed to run checks/,
+    );
+    expect(optIn).toMatch(/off by default/);
+    expect(optIn).toMatch(/no client we tried does yet/);
+    expect(use("Build it into your own server")).toMatch(
+      /a write still needs the repository's own authorization/,
+    );
+    expect(MCP.boundary).toMatch(/It is not a sandbox/);
+    expect(MCP.boundary).toMatch(/No tool takes a command from the caller/);
+    expect(MCP.links.map((l) => l.to)).toEqual([
+      "/docs/troubleshooting/known-limitations",
+      "/docs/reports/mcp-modernization-001#m3-interoperability-and-the-cost-of-the-extensions",
+    ]);
+    // Facts come from the generator: no version, protocol date or figure typed into the copy, and
+    // no promise the evidence does not carry.
+    const copy = JSON.stringify(MCP);
+    expect(copy).not.toMatch(/\d+\.\d+\.\d+|20\d\d-\d\d-\d\d|%/);
+    for (const word of [
+      "every client",
+      "any client",
+      "all clients",
+      "revolutionary",
+      "seamless",
+      "AI-native",
+    ])
+      expect(copy.toLowerCase()).not.toContain(word.toLowerCase());
   });
   it("draws the validation schematic from source through normalized facts to the rules, with security apart", () => {
     expect(VALIDATION_FLOW.steps.map((s) => s.label)).toEqual([

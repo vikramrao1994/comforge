@@ -4,7 +4,7 @@
 // utils/homepage.ts and utils/validation.ts; facts come from the generator (useSite).
 import validation from "../../.generated/data/validation-languages.json";
 import { CAPABILITIES } from "~/utils/capabilities";
-import { CLIENTS, DEEPER, firstCommand, HERO, LIFECYCLE, LIFECYCLE_LINKS, LIFECYCLE_SCOPE, measuredFigures, VALIDATION_FLOW, VALIDATION_LINKS, VALIDATION_READS } from "~/utils/homepage";
+import { CLIENTS, DEEPER, firstCommand, HERO, LIFECYCLE, LIFECYCLE_LINKS, LIFECYCLE_SCOPE, MCP, measuredFigures, VALIDATION_FLOW, VALIDATION_LINKS, VALIDATION_READS } from "~/utils/homepage";
 import { languageRows, publishedLanguageList } from "~/utils/validation";
 
 const { site, repository } = useSite();
@@ -122,6 +122,23 @@ const linkRow = "inline-flex min-h-11 items-center gap-1 font-semibold text-high
           </li>
         </ul>
         <ProofStrip />
+        <!-- Where the lifecycle meets the agents: the MCP server's four uses, each qualified by the
+             reference section it links, and its boundaries in the same module (#151). -->
+        <div id="mcp" class="mt-12 scroll-mt-20 border-t border-default pt-8" data-testid="mcp">
+          <h3 id="mcp-title" class="max-w-3xl text-balance text-2xl font-semibold tracking-tight text-highlighted">{{ MCP.heading }}</h3>
+          <p class="mt-3 max-w-3xl text-muted">{{ MCP.lead }}</p>
+          <ul class="mt-6 grid gap-x-10 border-t border-default md:grid-cols-2" data-testid="mcp-uses">
+            <li v-for="u in MCP.uses" :key="u.title" class="border-b border-default py-4">
+              <h4 class="font-semibold text-highlighted">{{ u.title }}</h4>
+              <p class="mt-1 text-sm text-muted">{{ u.detail }}</p>
+              <NuxtLink :to="u.link.to" class="text-sm" :class="linkRow">{{ u.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+            </li>
+          </ul>
+          <p class="mt-4 max-w-3xl text-sm text-muted" data-testid="mcp-boundary">
+            {{ MCP.boundary }}
+            <template v-for="(l, i) in MCP.links" :key="l.to">{{ i === 0 ? " " : " · " }}<NuxtLink :to="l.to" :class="inline">{{ l.label }}</NuxtLink></template>
+          </p>
+        </div>
       </div>
     </section>
 
