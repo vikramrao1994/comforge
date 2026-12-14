@@ -18,10 +18,10 @@ so a release never verifies itself. `@comforge/cli` 0.21.0 (published).
 
 **How this page is tested.** CI runs sections 1–3 offline in a throwaway directory. The project
 there is the install this repository pins in `harness/` (`@comforge/cli` 0.21.0,
-`@comforge/mcp` 0.15.0, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.7.0,
+`@comforge/mcp` 0.16.0, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.7.0,
 `@comforge/artifacts` 0.2.1 and their dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
-`comforge consumer readback --write` for each of the eight packages (last on 2026-12-12). Section 4 is not
+`comforge consumer readback --write` for each of the eight packages (last on 2026-12-14). Section 4 is not
 executed in CI because it needs the network.
 
 ## 1. The policy and the lock record

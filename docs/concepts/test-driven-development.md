@@ -176,7 +176,7 @@ Not implemented, and each would need its own specification and authorization:
 
 The owner does these steps once, in this order. Each step changes nothing until the next one.
 
-1. **Upgrade.** Pin `@comforge/cli` 0.21.0, and `@comforge/mcp` 0.15.0 if agents use MCP (both
+1. **Upgrade.** Pin `@comforge/cli` 0.21.0, and `@comforge/mcp` 0.16.0 if agents use MCP (both
    published). Earlier versions refuse the section below as an unknown key.
 2. **Activate on the trusted base.** Add `workflow.tddRecommendation` to `comforge.config.json`
    in a change of its own, reviewed and merged to the base branch by the owner. It is a trusted

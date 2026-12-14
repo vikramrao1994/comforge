@@ -6,7 +6,7 @@
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
     "@comforge/cli": "0.21.0",
-    "@comforge/mcp": "0.15.0"
+    "@comforge/mcp": "0.16.0"
   },
   "records": {
     "interrupted": {
