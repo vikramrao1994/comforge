@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "Final review fixes inside the unreleased 0.16.0: a JSON-RPC batch counts per message against HTTP limits, close() stops tasks, cheaper task submission and bounded task storage, a private store directory, and clearer review and artifact states in the dashboard.",
+  "breaking": null,
+  "covers": ["1e67b55825ffc59b6a5f453c7c20aed863a1e87a"]
+}
