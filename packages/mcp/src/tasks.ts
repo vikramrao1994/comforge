@@ -14,10 +14,15 @@
  * No new authority: the per-call checks run when the task is submitted and again in the worker,
  * and a task is visible only to the principal that submitted it.
  *
+ * A task is bound to the initiative checkout's head when it is submitted: the same call joins a
+ * working task only at that same head, the worker refuses to start if the head moved, and
+ * `comforge_verify` runs at exactly that commit. One initiative runs one task at a time.
+ *
  * Execution is a host worker. The reference worker (`createThreadTaskWorker`) runs the call on a
- * Node worker thread with the CLI's default runtime, as the `comforge-mcp` executable does: the
- * CLI's commands block that thread, never the server's. It is local execution, so a server over
- * HTTP refuses it; a remote host supplies a worker that runs inside its isolation.
+ * Node worker thread with the CLI's default runtime, state and policy, as the `comforge-mcp`
+ * executable does: the CLI's commands block that thread, never the server's. It is local
+ * execution, so a server over HTTP refuses it however it is labelled; a remote host supplies a
+ * worker that runs inside its isolation.
  *
  * A task's scheduling state (this store) is not the operation ledger and not validation
  * evidence: `verify` and `tdd` record their evidence in the initiative's state, exactly as a
@@ -26,13 +31,17 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import {
+  closeSync,
+  fsyncSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { hostname } from "node:os";
 import path from "node:path";
@@ -50,6 +59,9 @@ import { fromRefusal, ToolRefusal } from "./results.ts";
 export const TASKS_EXTENSION = "io.modelcontextprotocol/tasks";
 export const TASK_RECORD_SCHEMA = "comforge-mcp-task/v1";
 const CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
+const PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
+/** The first protocol revision with the Tasks extension. */
+const TASKS_PROTOCOL = "2026-07-28";
 
 /** The calls that may run as a task: a long validation or a test run, nothing that writes to GitHub. */
 export function taskEligible(tool: string, input: Record<string, unknown>): boolean {
@@ -74,9 +86,9 @@ export interface TaskRecord {
   tool: "comforge_verify" | "comforge_tdd";
   action: string | null;
   initiative: string;
-  /** sha256 of the canonical tool input: what was asked, without storing it. */
+  /** sha256 of the canonical tool input and the head it was submitted at, without storing them. */
   inputDigest: string;
-  /** The initiative checkout's head when execution began; verify runs at exactly this commit. */
+  /** The initiative checkout's head when the task was submitted (null: it could not be read). */
   head: string | null;
   attempt: 1;
   /** The server instance whose worker runs the task, and until when its claim holds. */
@@ -89,9 +101,10 @@ export interface TaskRecord {
 }
 
 /**
- * Durable task storage. `update` is an atomic read-modify-write of one task; `exclusive` runs
- * `work` while no other `exclusive` section of the same store runs (in any process sharing it),
- * so a submission's limit check, join and create are one step.
+ * Durable task storage. `update` is an atomic read-modify-write of one task (a change that returns
+ * its input unchanged writes nothing); `exclusive` runs `work` while no other `exclusive` section
+ * of the same store runs (in any process sharing it), so a submission's limit check, join and
+ * create are one step.
  */
 export interface TaskStore {
   exclusive<T>(work: () => Promise<T>): Promise<T>;
@@ -103,88 +116,165 @@ export interface TaskStore {
 }
 
 const TERMINAL = new Set<TaskStatus>(["completed", "failed", "cancelled"]);
+const STATUSES = new Set<string>(["working", ...TERMINAL]);
 /** The only transitions: working to any terminal state. A terminal task never changes. */
 function transitionAllowed(from: TaskStatus, to: TaskStatus): boolean {
   return from === to || (from === "working" && TERMINAL.has(to));
 }
 const TASK_ID = /^task_[0-9a-f]{32}$/;
+/** A lock older than this whose holder cannot be checked is a crashed writer's. */
+const LOCK_STALE_MS = 30_000;
+/** How long a writer waits for a lock: longer than a stale lock lives. */
+const LOCK_WAIT_MS = 45_000;
 
-/** A store in one directory: a JSON file per task, written by rename, changed under a lock. */
+/** Whether a process on this host is alive (a permission error means it is, owned by another user). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * A store in one directory: a JSON file per task, written to a temporary file, flushed, renamed
+ * into place, and changed under a per-task lock. Several processes, on one host or on several
+ * sharing the directory, may use it at once.
+ */
 export function createFileTaskStore(directory: string): TaskStore {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const file = (id: string) => {
     if (!TASK_ID.test(id)) throw new Error("not a task id");
     return path.join(directory, `${id}.json`);
   };
+  const syncDirectory = () => {
+    try {
+      const d = openSync(directory, "r");
+      try {
+        fsyncSync(d);
+      } finally {
+        closeSync(d);
+      }
+    } catch {}
+  };
   const write = (r: TaskRecord) => {
     const target = file(r.taskId);
     const temporary = `${target}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-    writeFileSync(temporary, `${JSON.stringify(r)}\n`, { mode: 0o600 });
+    const fd = openSync(temporary, "w", 0o600);
+    try {
+      writeSync(fd, `${JSON.stringify(r)}\n`);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
     renameSync(temporary, target);
+    syncDirectory();
   };
+  /** A record, or null: missing, unreadable, or not a task record of this schema. */
   const read = (id: string): TaskRecord | null => {
     try {
-      return JSON.parse(readFileSync(file(id), "utf8")) as TaskRecord;
+      const r = JSON.parse(readFileSync(file(id), "utf8")) as TaskRecord;
+      return r?.schema === TASK_RECORD_SCHEMA &&
+        r.taskId === id &&
+        STATUSES.has(r.status) &&
+        typeof r.principal === "string"
+        ? r
+        : null;
     } catch {
       return null;
     }
   };
-  // mkdir is atomic: whoever creates a lock directory owns it, marked with a token only it knows.
-  // A lock older than 30 s is a crashed writer's: it is renamed away first (a rename succeeds for
-  // exactly one taker), so two waiters never both take it, and a holder removes only its own.
-  const acquire = async (lock: string, what: string): Promise<string> => {
-    const token = randomBytes(8).toString("hex");
-    for (let attempt = 0; ; attempt++) {
-      try {
-        mkdirSync(lock);
-        writeFileSync(path.join(lock, "owner"), token);
-        return token;
-      } catch {
-        try {
-          if (Date.now() - statSync(lock).mtimeMs > 30_000) {
-            const stale = `${lock}.stale.${randomBytes(4).toString("hex")}`;
-            renameSync(lock, stale);
-            rmSync(stale, { recursive: true, force: true });
-          }
-        } catch {}
-        if (attempt > 2_000) throw new Error(`${what} is locked`);
-        await new Promise((r) => setTimeout(r, 5));
-      }
+
+  // Locks are directories (mkdir is atomic: whoever creates one owns it) holding an `owner` file:
+  // a token only the holder knows, its pid and host. A lock is stale when its holder is a dead
+  // process on this host, or when it is older than LOCK_STALE_MS and its holder cannot be checked.
+  // Breaking a stale lock happens under a second lock (`.break`), and only if the lock still has
+  // the owner that was judged stale: a waiter that judged an old lock stale never removes the new
+  // one another waiter has taken since.
+  const owner = (lock: string) => {
+    try {
+      return readFileSync(path.join(lock, "owner"), "utf8");
+    } catch {
+      return null;
     }
   };
-  const release = (lock: string, token: string) => {
+  const age = (p: string) => {
     try {
-      if (readFileSync(path.join(lock, "owner"), "utf8") === token)
-        rmSync(lock, { recursive: true, force: true });
-    } catch {}
+      return Date.now() - statSync(p).mtimeMs;
+    } catch {
+      return 0;
+    }
+  };
+  const stale = (lock: string, seen: string | null) => {
+    if (seen !== null)
+      try {
+        const o = JSON.parse(seen) as { pid?: number; host?: string };
+        if (o.host === hostname() && typeof o.pid === "number")
+          return o.pid !== process.pid && !alive(o.pid);
+      } catch {}
+    return age(lock) > LOCK_STALE_MS;
+  };
+  const breakIfStill = (lock: string, seen: string | null) => {
+    const breaker = `${lock}.break`;
+    try {
+      mkdirSync(breaker);
+    } catch {
+      // A breaker left by a crash in the few lines below; anything younger is in use.
+      if (age(breaker) > LOCK_STALE_MS) rmSync(breaker, { recursive: true, force: true });
+      return;
+    }
+    try {
+      if (owner(lock) === seen && stale(lock, seen)) rmSync(lock, { recursive: true, force: true });
+    } finally {
+      rmSync(breaker, { recursive: true, force: true });
+    }
+  };
+  const acquire = async (lock: string, what: string): Promise<string> => {
+    const token = randomBytes(8).toString("hex");
+    const mine = JSON.stringify({ token, pid: process.pid, host: hostname() });
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    for (;;) {
+      try {
+        mkdirSync(lock);
+        writeFileSync(path.join(lock, "owner"), mine);
+        return mine;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      const seen = owner(lock);
+      if (stale(lock, seen)) breakIfStill(lock, seen);
+      if (Date.now() > deadline) throw new Error(`${what} is locked`);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  };
+  const release = (lock: string, mine: string) => {
+    if (owner(lock) === mine) rmSync(lock, { recursive: true, force: true });
   };
   const withLock = async <T>(id: string, work: () => T): Promise<T> => {
     const lock = `${file(id)}.lock`;
-    const token = await acquire(lock, `task ${id}`);
+    const mine = await acquire(lock, `task ${id}`);
     try {
       return work();
     } finally {
-      release(lock, token);
+      release(lock, mine);
     }
   };
-  /** Leftovers of a crashed writer: temporary files and stale lock directories. */
+  /** Leftovers of a crashed writer: temporary files and breakers. */
   const sweepLeftovers = () => {
     for (const f of readdirSync(directory))
-      if (/\.(tmp|stale\.[0-9a-f]+)$/.test(f))
-        try {
-          if (Date.now() - statSync(path.join(directory, f)).mtimeMs > 60_000)
-            rmSync(path.join(directory, f), { recursive: true, force: true });
-        } catch {}
+      if (/\.(tmp|break)$/.test(f) && age(path.join(directory, f)) > 2 * LOCK_STALE_MS)
+        rmSync(path.join(directory, f), { recursive: true, force: true });
   };
   return {
     async exclusive(work) {
       const lock = path.join(directory, "store.lock");
-      const token = await acquire(lock, "the task store");
+      const mine = await acquire(lock, "the task store");
       try {
         sweepLeftovers();
         return await work();
       } finally {
-        release(lock, token);
+        release(lock, mine);
       }
     },
     async create(r) {
@@ -202,6 +292,7 @@ export function createFileTaskStore(directory: string): TaskStore {
         const current = read(id);
         if (!current) return null;
         const next = change(current);
+        if (next === current) return current;
         if (!transitionAllowed(current.status, next.status))
           throw new Error(`task ${id}: ${current.status} cannot become ${next.status}`);
         write(next);
@@ -215,7 +306,7 @@ export function createFileTaskStore(directory: string): TaskStore {
         .filter((r): r is TaskRecord => r !== null);
     },
     async delete(id) {
-      if (TASK_ID.test(id)) rmSync(file(id), { force: true });
+      if (TASK_ID.test(id)) await withLock(id, () => rmSync(file(id), { force: true }));
     },
   };
 }
@@ -242,7 +333,9 @@ export function createMemoryTaskStore(): TaskStore {
     async update(id, change) {
       const current = tasks.get(id);
       if (!current) return null;
-      const next = change(copy(current));
+      const given = copy(current);
+      const next = change(given);
+      if (next === given) return given;
       if (!transitionAllowed(current.status, next.status))
         throw new Error(`task ${id}: ${current.status} cannot become ${next.status}`);
       tasks.set(id, copy(next));
@@ -264,6 +357,12 @@ export interface TaskJob {
   arguments: Record<string, unknown>;
   repository: RepositoryBinding;
   principal: Principal;
+  /**
+   * The initiative checkout's head the task was submitted at, or null when it could not be read.
+   * A worker refuses to start (`head-moved`) when the head is no longer this one, and runs
+   * `comforge_verify` at exactly this commit.
+   */
+  expectedHead: string | null;
 }
 
 export type TaskOutcome =
@@ -277,17 +376,32 @@ export interface TaskRun {
   /** Cooperative: the call stops at its next checkpoint, or finishes if it is past the last. */
   cancel(): void;
   /**
-   * Hard stop for a timeout (`task-timeout`) or shutdown (`task-stopped`); the outcome is
-   * `failed` with that code. A command already running is not interrupted by it: it ends at its
-   * own configured timeout, and its result is discarded.
+   * `task-timeout`: stop at the next checkpoint, as a cancellation does, and report `failed` with
+   * that code; a call that finished meanwhile reports its result. The run ends, and frees its
+   * slot, only when the call has: a command already running ends at its own configured timeout.
+   * A second `task-timeout` stops the run at once.
+   * `task-stopped` (shutdown): stops the run at once and reports `failed` with that code.
    */
   terminate(code: "task-timeout" | "task-stopped"): void;
 }
 
+/**
+ * Runs task jobs. A worker applies the host's execution environment to the call: the reference
+ * worker applies the CLI's defaults (runtime, state, host policy, credentials), so a host with
+ * its own `HostServices.state`, `hostPolicy` or `credentials` supplies a worker that applies them
+ * (the server refuses the reference worker there).
+ */
 export interface TaskWorker {
   /** "local": runs the call in this process's environment, which a server over HTTP refuses. */
   readonly kind: "local" | "isolated";
   start(job: TaskJob, events: { started(head: string | null): void }): TaskRun;
+}
+
+/** The reference worker's `start`: recognised however the object carrying it is labelled. */
+const referenceStarts = new WeakSet<TaskWorker["start"]>();
+/** Whether `worker` runs calls in this process's environment (the reference worker, relabelled or not). */
+export function isLocalTaskWorker(worker: TaskWorker): boolean {
+  return worker.kind !== "isolated" || referenceStarts.has(worker.start);
 }
 
 /**
@@ -296,7 +410,10 @@ export interface TaskWorker {
  */
 export function createThreadTaskWorker(
   options: {
-    /** The environment repository commands run with; default this process's. */
+    /**
+     * The environment of the thread and of the commands it runs; default this process's. The
+     * CLI drops credential variables from validation and test commands either way.
+     */
     env?: Record<string, string>;
   } = {},
 ): TaskWorker {
@@ -304,55 +421,74 @@ export function createThreadTaskWorker(
     import.meta.url.endsWith(".ts") ? "./taskWorker.ts" : "./taskWorker.js",
     import.meta.url,
   );
-  return {
-    kind: "local",
-    start(job, events) {
-      // The cancel flag is shared memory, not a message: the thread is often blocked running a
-      // command, and the CLI reads the flag at its next checkpoint without the thread's event loop.
-      const cancelFlag = new SharedArrayBuffer(4);
-      const thread = new Worker(entry, {
-        workerData: { job, cancelFlag, ...(options.env ? { env: options.env } : {}) },
-      });
-      let settle: (o: TaskOutcome) => void = () => {};
-      const done = new Promise<TaskOutcome>((resolve) => {
-        settle = resolve;
-      });
-      let ended = false;
-      const end = (o: TaskOutcome) => {
-        if (ended) return;
-        ended = true;
-        settle(o);
-        void thread.terminate();
-      };
-      thread.on("message", (m: { type: string; head?: string | null; outcome?: TaskOutcome }) => {
-        if (m.type === "started") events.started(m.head ?? null);
-        else if (m.type === "outcome" && m.outcome) end(m.outcome);
-      });
-      // A worker's own error text can name host paths: the task records a fixed message.
-      thread.on("error", () =>
-        end({ kind: "failed", message: "the worker failed", code: "worker-failed" }),
-      );
-      thread.on("exit", () =>
-        end({ kind: "failed", message: "the worker stopped", code: "worker-failed" }),
-      );
-      return {
-        done,
-        cancel: () => {
-          Atomics.store(new Int32Array(cancelFlag), 0, 1);
-          thread.postMessage({ type: "cancel" });
-        },
-        terminate: (code) =>
-          end({
-            kind: "failed",
-            message:
-              code === "task-timeout"
-                ? "the task did not finish within its time limit"
-                : "the server stopped the task",
-            code,
-          }),
-      };
-    },
+  const start: TaskWorker["start"] = (job, events) => {
+    // The cancel flag is shared memory, not a message: the thread is often blocked running a
+    // command, and the CLI reads the flag at its next checkpoint without the thread's event loop.
+    const cancelFlag = new SharedArrayBuffer(4);
+    const thread = new Worker(entry, {
+      workerData: { job, cancelFlag, ...(options.env ? { env: options.env } : {}) },
+      ...(options.env ? { env: options.env } : {}),
+    });
+    let settle: (o: TaskOutcome) => void = () => {};
+    const done = new Promise<TaskOutcome>((resolve) => {
+      settle = resolve;
+    });
+    let ended = false;
+    let stopping: "task-timeout" | null = null;
+    const failed = (code: "task-timeout" | "task-stopped"): TaskOutcome => ({
+      kind: "failed",
+      message:
+        code === "task-timeout"
+          ? "the task did not finish within its time limit"
+          : "the server stopped the task",
+      code,
+    });
+    const end = (o: TaskOutcome) => {
+      if (ended) return;
+      ended = true;
+      settle(o);
+      void thread.terminate();
+    };
+    const cancel = () => {
+      Atomics.store(new Int32Array(cancelFlag), 0, 1);
+      thread.postMessage({ type: "cancel" });
+    };
+    thread.on("message", (m: { type: string; head?: string | null; outcome?: TaskOutcome }) => {
+      if (m.type === "started") events.started(m.head ?? null);
+      else if (m.type === "outcome" && m.outcome)
+        // Past its time limit, a call that finished is a result; one that stopped is the timeout.
+        end(stopping && m.outcome.kind !== "result" ? failed(stopping) : m.outcome);
+    });
+    // A worker's own error text can name host paths: the task records a fixed message.
+    thread.on("error", () =>
+      end(
+        stopping
+          ? failed(stopping)
+          : { kind: "failed", message: "the worker failed", code: "worker-failed" },
+      ),
+    );
+    thread.on("exit", () =>
+      end(
+        stopping
+          ? failed(stopping)
+          : { kind: "failed", message: "the worker stopped", code: "worker-failed" },
+      ),
+    );
+    return {
+      done,
+      cancel,
+      terminate: (code) => {
+        if (code === "task-stopped" || stopping)
+          end(failed(code === "task-stopped" ? code : "task-timeout"));
+        else {
+          stopping = code;
+          cancel();
+        }
+      },
+    };
   };
+  referenceStarts.add(start);
+  return { kind: "local", start };
 }
 
 export interface TaskLimits {
@@ -362,9 +498,9 @@ export interface TaskLimits {
   /** How long a finished task stays readable. */
   ttlMs: number;
   pollIntervalMs: number;
-  /** A claim not renewed for this long is a lost worker. */
+  /** A claim not renewed for this long is a lost worker (instances sharing a store keep their clocks within it). */
   leaseMs: number;
-  /** A task still working after this long is stopped and failed. */
+  /** A task still working after this long is stopped at its next checkpoint and failed. */
   timeoutMs: number;
 }
 
@@ -388,7 +524,8 @@ export interface TaskHost {
 /** Runs that are in flight in this process, per host (a host outlives per-request servers). */
 interface Runner {
   instance: string;
-  runs: Map<string, { run: TaskRun; timers: ReturnType<typeof setInterval>[] }>;
+  runs: Map<string, { run: TaskRun; finished: Promise<void> }>;
+  lastSweep: number;
 }
 const runners = new WeakMap<TaskHost, Runner>();
 function runnerOf(host: TaskHost): Runner {
@@ -397,16 +534,26 @@ function runnerOf(host: TaskHost): Runner {
     r = {
       instance: `${hostname()}:${process.pid}:${randomBytes(4).toString("hex")}`,
       runs: new Map(),
+      lastSweep: 0,
     };
     runners.set(host, r);
   }
   return r;
 }
 
-export const limitsOf = (host: TaskHost): TaskLimits => ({
-  ...DEFAULT_TASK_LIMITS,
-  ...host.limits,
-});
+/** The host's limits over the defaults; a value that cannot work is a construction error. */
+export const limitsOf = (host: TaskHost): TaskLimits => {
+  const l = { ...DEFAULT_TASK_LIMITS, ...host.limits };
+  const whole = (v: number, min: number) => Number.isSafeInteger(v) && v >= min;
+  if (!whole(l.maxWorking, 1) || !whole(l.maxWorkingPerPrincipal, 1))
+    throw new Error("tasks: maxWorking and maxWorkingPerPrincipal are integers of at least 1");
+  if (!whole(l.ttlMs, 1) || !whole(l.pollIntervalMs, 1) || !whole(l.timeoutMs, 1))
+    throw new Error("tasks: ttlMs, pollIntervalMs and timeoutMs are positive integers");
+  // The claim is renewed every leaseMs / 3 (at least every 50 ms): a lease shorter than three
+  // renewals would lapse while its worker is healthy.
+  if (!whole(l.leaseMs, 150)) throw new Error("tasks: leaseMs is an integer of at least 150");
+  return l;
+};
 
 /** Wire form of a stored task (the ext-tasks v2 detailed task). */
 function wire(r: TaskRecord): Record<string, unknown> {
@@ -441,6 +588,10 @@ export interface TaskContext {
   listed: readonly ToolName[];
   /** The repository binding the principal may name, or null (then the call runs synchronously and is refused there). */
   binding(repository: unknown): RepositoryBinding | null;
+  /** The initiative checkout's head now, read with the host's own services; null if unreadable. */
+  headOf?(binding: RepositoryBinding, initiative: string): Promise<string | null>;
+  /** A stored result as this server presents results (over HTTP: host paths hidden). */
+  present?(result: Record<string, unknown>, binding: RepositoryBinding): Record<string, unknown>;
   audit?(event: {
     tool: string;
     outcome: "ok" | "error" | "refused";
@@ -469,33 +620,49 @@ const lost = (x: TaskRecord, at: string): TaskRecord => ({
   },
 });
 
+/** A store failure, without its text (it can name the store's path). */
+const storeFailed = (error: unknown): never => {
+  if (error instanceof ProtocolError) throw error;
+  throw new ProtocolError(ProtocolErrorCode.InternalError, "the task store is unavailable");
+};
+
 /** The extension object for one server (one principal). */
 export function tasksExtension(ctx: TaskContext): ServerExtension {
   const limits = limitsOf(ctx.host);
   const now = ctx.host.now ?? Date.now;
   const runner = runnerOf(ctx.host);
   const { store } = ctx.host;
+  const expired = (r: TaskRecord) =>
+    TERMINAL.has(r.status) && Date.parse(r.lastUpdatedAt) + r.ttlMs < now();
+  const unclaimed = (r: TaskRecord) =>
+    r.status === "working" && r.leaseUntil < now() && !runner.runs.has(r.taskId);
 
-  /** A task the principal may see: its own, unexpired, for a tool it still holds. */
-  const visible = async (taskId: string): Promise<TaskRecord> => {
+  /** Bounded retention: finished tasks past their lifetime go, lost workers' tasks fail. */
+  const sweep = async () => {
+    runner.lastSweep = now();
+    const at = new Date(now()).toISOString();
+    for (const r of await store.list())
+      if (expired(r)) await store.delete(r.taskId);
+      else if (unclaimed(r))
+        await store.update(r.taskId, (x) => (x.status === "working" ? lost(x, at) : x));
+  };
+
+  /** A task the principal may see: its own, unexpired, for a tool and repository it still holds. */
+  const visible = async (taskId: string): Promise<{ r: TaskRecord; b: RepositoryBinding }> => {
     const r = typeof taskId === "string" ? await store.get(taskId) : null;
-    const expired = r && TERMINAL.has(r.status) && Date.parse(r.lastUpdatedAt) + r.ttlMs < now();
-    if (
-      !r ||
-      expired ||
-      r.principal !== ctx.principal.id ||
-      !ctx.listed.includes(r.tool) ||
-      ctx.binding(r.repository) === null
-    )
+    const b = r ? ctx.binding(r.repository) : null;
+    if (!r || !b || expired(r) || r.principal !== ctx.principal.id || !ctx.listed.includes(r.tool))
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, "unknown task");
     // A claim nobody renewed is a lost worker: the task failed, and nothing is retried.
-    if (r.status === "working" && r.leaseUntil < now() && !runner.runs.has(r.taskId))
-      return (
-        (await store.update(r.taskId, (x) =>
-          x.status === "working" ? lost(x, new Date(now()).toISOString()) : x,
-        )) ?? r
-      );
-    return r;
+    if (unclaimed(r))
+      return {
+        r:
+          (await store.update(r.taskId, (x) =>
+            x.status === "working" ? lost(x, new Date(now()).toISOString()) : x,
+          )) ?? r,
+        b,
+      };
+    return { r, b };
   };
 
   const finish = async (taskId: string, outcome: TaskOutcome, started: number) => {
@@ -521,11 +688,7 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         status: "failed",
         lastUpdatedAt: at,
         statusMessage: outcome.message,
-        error: {
-          code: -32603,
-          message: outcome.message,
-          data: { code: outcome.code },
-        },
+        error: { code: -32603, message: outcome.message, data: { code: outcome.code } },
       };
     });
     if (r)
@@ -555,28 +718,34 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     input: Record<string, unknown>,
     binding: RepositoryBinding,
   ) => {
-    const inputDigest = createHash("sha256").update(canonical({ tool, input })).digest("hex");
+    const initiative = String(input.initiative);
+    // The head the task is bound to, read now, with the host's own services. Unknown: no join.
+    const head = (await ctx.headOf?.(binding, initiative).catch(() => null)) ?? null;
+    const inputDigest = createHash("sha256").update(canonical({ tool, input, head })).digest("hex");
     // One step under the store's lock: sweep, limit check, join and create, so concurrent
     // submissions (one client pipelining, or several instances on one store) cannot overrun a
     // limit or start the same call twice.
     const decided = await store.exclusive(async () => {
+      await sweep();
       const at = new Date(now()).toISOString();
-      for (const r of await store.list()) {
-        // Bounded retention: finished tasks past their lifetime are removed.
-        if (TERMINAL.has(r.status) && Date.parse(r.lastUpdatedAt) + r.ttlMs < now())
-          await store.delete(r.taskId);
-        // A claim nobody renewed and no run here: a lost worker, whoever submitted it.
-        else if (r.status === "working" && r.leaseUntil < now() && !runner.runs.has(r.taskId))
-          await store.update(r.taskId, (x) => (x.status === "working" ? lost(x, at) : x));
-      }
       const working = (await store.list()).filter((r) => r.status === "working");
-      // The same call already working for this principal is that task, not a second run,
-      // unless it is being cancelled.
+      // The same call at the same head, working for this principal, is that task: not a second run.
       const same = working.find(
         (r) =>
-          r.principal === ctx.principal.id && r.inputDigest === inputDigest && !r.cancelRequested,
+          head !== null &&
+          r.principal === ctx.principal.id &&
+          r.inputDigest === inputDigest &&
+          !r.cancelRequested,
       );
       if (same) return { record: same, created: false as const };
+      // One initiative, one task at a time: they share a checkout and its evidence.
+      if (working.some((r) => r.repository === binding.id && r.initiative === initiative))
+        return {
+          refused: refusal(
+            "initiative-busy",
+            "a task for this initiative is working; poll it, or call again when it has finished",
+          ),
+        };
       if (
         working.length >= limits.maxWorking ||
         working.filter((r) => r.principal === ctx.principal.id).length >=
@@ -600,9 +769,9 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         repository: binding.id,
         tool,
         action: typeof input.action === "string" ? input.action : null,
-        initiative: String(input.initiative),
+        initiative,
         inputDigest,
-        head: null,
+        head,
         attempt: 1,
         owner: runner.instance,
         leaseUntil: now() + limits.leaseMs,
@@ -622,26 +791,27 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         arguments: input,
         repository: binding,
         principal: ctx.principal,
+        expectedHead: head,
       },
       {
-        started: (head) =>
+        started: (at) =>
           void store
             .update(record.taskId, (x) =>
               x.status === "working"
                 ? {
                     ...x,
-                    head,
+                    head: x.head ?? at,
                     statusMessage: "running",
                     lastUpdatedAt: new Date(now()).toISOString(),
                   }
                 : x,
             )
-            // The lease and the finish record the task; a lost head note is not fatal.
+            // The lease and the finish record the task; a lost note is not fatal.
             .catch(() => {}),
       },
     );
-    // While it runs: renew the claim, pass on a cancellation requested through any instance,
-    // and stop it at the timeout.
+    // While it runs: renew the claim, pass on a cancellation requested through any instance, stop
+    // a run whose task another instance gave up on, and stop it at the timeout.
     const heartbeat = setInterval(
       () => {
         void store
@@ -649,26 +819,41 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
             x.status === "working" ? { ...x, leaseUntil: now() + limits.leaseMs } : x,
           )
           .then((x) => {
-            if (x?.cancelRequested) run.cancel();
+            if (x?.cancelRequested || (x && x.status !== "working")) run.cancel();
           })
           .catch(() => {});
       },
       Math.max(50, Math.min(limits.leaseMs / 3, 5_000)),
     );
-    const timeout = setTimeout(() => run.terminate("task-timeout"), limits.timeoutMs);
+    const timeout = setTimeout(() => {
+      run.terminate("task-timeout");
+      void store
+        .update(record.taskId, (x) =>
+          x.status === "working" ? { ...x, statusMessage: "stopping: past its time limit" } : x,
+        )
+        .catch(() => {});
+      // A call that does not reach a checkpoint within another time limit is stopped at once.
+      const hard = setTimeout(() => run.terminate("task-timeout"), limits.timeoutMs);
+      hard.unref?.();
+      void run.done.then(() => clearTimeout(hard));
+    }, limits.timeoutMs);
     heartbeat.unref?.();
     timeout.unref?.();
-    runner.runs.set(record.taskId, { run, timers: [heartbeat] });
-    void run.done
+    const finished = run.done
       .then(async (outcome) => {
-        clearInterval(heartbeat);
         clearTimeout(timeout);
-        runner.runs.delete(record.taskId);
-        await finish(record.taskId, outcome, started);
+        try {
+          await finish(record.taskId, outcome, started);
+        } finally {
+          // Removed only once the finish is stored: until then this instance still holds it.
+          clearInterval(heartbeat);
+          runner.runs.delete(record.taskId);
+        }
       })
       // A finish that could not be stored leaves the task working until its lease lapses; it
       // then reads as worker-lost. Never an unhandled rejection in the server.
       .catch(() => {});
+    runner.runs.set(record.taskId, { run, finished });
     return decided;
   };
 
@@ -680,39 +865,56 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         "tasks/get",
         { params: z.object({ taskId: z.string() }).passthrough() },
         async (params) => {
-          const r = await visible(params.taskId);
-          return {
-            ...wire(r),
-            ...(r.status === "working" ? { pollIntervalMs: limits.pollIntervalMs } : {}),
-            resultType: "complete",
-          } as never;
+          try {
+            if (now() - runner.lastSweep > 60_000) await store.exclusive(sweep);
+            const { r, b } = await visible(params.taskId);
+            const shown =
+              r.status === "completed" && r.result && ctx.present
+                ? { ...r, result: ctx.present(r.result, b) }
+                : r;
+            return {
+              ...wire(shown),
+              ...(r.status === "working" ? { pollIntervalMs: limits.pollIntervalMs } : {}),
+              resultType: "complete",
+            } as never;
+          } catch (error) {
+            return storeFailed(error);
+          }
         },
       );
       ext.setRequestHandler(
         "tasks/cancel",
         { params: z.object({ taskId: z.string() }).passthrough() },
         async (params) => {
-          const r = await visible(params.taskId);
-          if (r.status === "working") {
-            await store.update(r.taskId, (x) =>
-              x.status === "working"
-                ? { ...x, cancelRequested: true, statusMessage: "cancelling" }
-                : x,
-            );
-            runner.runs.get(r.taskId)?.run.cancel();
+          try {
+            const { r } = await visible(params.taskId);
+            if (r.status === "working") {
+              await store.update(r.taskId, (x) =>
+                x.status === "working"
+                  ? { ...x, cancelRequested: true, statusMessage: "cancelling" }
+                  : x,
+              );
+              runner.runs.get(r.taskId)?.run.cancel();
+            }
+            return { resultType: "complete" } as never;
+          } catch (error) {
+            return storeFailed(error);
           }
-          return { resultType: "complete" } as never;
         },
       );
       ext.use("tools/call", async (request, requestCtx, next) => {
         const params =
           (request as { params?: { name?: unknown; arguments?: unknown } }).params ?? {};
-        const declared = (requestCtx.mcpReq.envelope as Record<string, unknown> | undefined)?.[
-          CLIENT_CAPABILITIES
-        ] as { extensions?: Record<string, unknown> } | undefined;
+        const envelope = requestCtx.mcpReq.envelope as Record<string, unknown> | undefined;
+        const declared = envelope?.[CLIENT_CAPABILITIES] as
+          | { extensions?: Record<string, unknown> }
+          | undefined;
+        const version = envelope?.[PROTOCOL_VERSION];
         const tool = params.name;
         const input = (params.arguments ?? {}) as Record<string, unknown>;
         if (
+          typeof version !== "string" ||
+          version < TASKS_PROTOCOL ||
           !declared?.extensions ||
           !Object.hasOwn(declared.extensions, TASKS_EXTENSION) ||
           typeof tool !== "string" ||
@@ -725,24 +927,33 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         const parsed = INPUTS[tool as "comforge_verify"].safeParse(input);
         const binding = parsed.success ? ctx.binding(input.repository) : null;
         if (!parsed.success || !binding) return next(request, requestCtx);
-        const submitted = await submit(
-          tool as TaskRecord["tool"],
-          parsed.data as Record<string, unknown>,
-          binding,
-        );
-        if ("refused" in submitted) return submitted.refused as never;
-        const r = submitted.record;
-        return {
-          resultType: "task",
-          ...wire(r),
-          pollIntervalMs: limits.pollIntervalMs,
-        } as never;
+        try {
+          const submitted = await submit(
+            tool as TaskRecord["tool"],
+            parsed.data as Record<string, unknown>,
+            binding,
+          );
+          if ("refused" in submitted) return submitted.refused as never;
+          const r = submitted.record;
+          return {
+            resultType: "task",
+            ...wire(r),
+            pollIntervalMs: limits.pollIntervalMs,
+          } as never;
+        } catch (error) {
+          return storeFailed(error);
+        }
       });
     },
   };
 }
 
-/** Stops every run this process holds for `host` (shutdown); their tasks become `failed`. */
-export function stopTasks(host: TaskHost): void {
-  for (const { run } of runnerOf(host).runs.values()) run.terminate("task-stopped");
+/**
+ * Stops every run this process holds for `host` (shutdown): their tasks become `failed` with
+ * `task-stopped`. Resolves when those outcomes are stored.
+ */
+export async function stopTasks(host: TaskHost): Promise<void> {
+  const runs = [...runnerOf(host).runs.values()];
+  for (const { run } of runs) run.terminate("task-stopped");
+  await Promise.all(runs.map((r) => r.finished));
 }

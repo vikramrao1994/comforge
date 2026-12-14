@@ -22,6 +22,19 @@ export const REVIEW_DASHBOARD_TOOL_META = {
   "ui/resourceUri": REVIEW_DASHBOARD_URI,
 } as const;
 
+/**
+ * The tools the View calls. With the dashboard on, every other tool is marked
+ * `visibility: ["model"]`. The server cannot tell a View's call from the model's: keeping the
+ * View to these four is the host's duty (ext-apps' AppBridge forwards any call unless the host
+ * checks `isToolVisibilityModelOnly`), and these four are reads under the principal's own checks.
+ */
+export const REVIEW_DASHBOARD_READS: ReadonlySet<string> = new Set([
+  "comforge_pr",
+  "comforge_reviews",
+  "comforge_artifacts",
+  "comforge_artifact_content",
+]);
+
 export interface AppsOptions {
   /** The read-only pull request dashboard on `comforge_pr`. */
   reviewDashboard?: boolean;

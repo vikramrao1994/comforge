@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 import {
   Client,
@@ -8,6 +16,7 @@ import {
   InMemoryTransport,
   ProtocolError,
 } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import type { Principal } from "../src/contracts.ts";
@@ -81,11 +90,11 @@ function taskHost(limits: TaskHost["limits"] = {}): TaskHost {
 }
 
 /** A started initiative whose commit has a validation that takes `seconds`. */
-async function initiative(s: Awaited<ReturnType<typeof serve>>, seconds: number) {
-  const issue = world.specIssue(TICKET);
+async function initiative(s: Awaited<ReturnType<typeof serve>>, seconds: number, ticket = TICKET) {
+  const issue = world.specIssue(ticket);
   const started = await s.request("tools/call", {
     name: "comforge_start",
-    arguments: { repository: "widgets", initiative: TICKET, issue },
+    arguments: { repository: "widgets", initiative: ticket, issue },
   });
   const body = JSON.parse(started.content[0].text);
   const checkout = body.data.checkout as string;
@@ -93,7 +102,7 @@ async function initiative(s: Awaited<ReturnType<typeof serve>>, seconds: number)
     checkout,
     "check.sh",
     `#!/bin/sh\nsleep ${seconds}\nexit 0\n`,
-    `feat: slow check\n\nTicket: ${TICKET}`,
+    `feat: slow check\n\nTicket: ${ticket}`,
   );
   return { checkout, head: world.sh(checkout, "git", "rev-parse", "HEAD") };
 }
@@ -233,23 +242,69 @@ describe("comforge_verify as a task", () => {
     await other.close();
   }, 60_000);
 
-  test("a repeated call joins the working task; the per-principal limit refuses a third", async () => {
+  test("the same call at the same head joins; the initiative runs one task; the per-principal limit holds", async () => {
     world = createWorld();
     const host = taskHost({ maxWorkingPerPrincipal: 1 });
     const s = await serve(options(host), taskClient());
-    await initiative(s, 2);
+    const { head } = await initiative(s, 2);
+    await initiative(s, 0, "DEMO-302");
     const args = { repository: "widgets", initiative: TICKET };
     const first = await s.request("tools/call", { name: "comforge_verify", arguments: args });
     const again = await s.request("tools/call", { name: "comforge_verify", arguments: args });
     expect(again.taskId).toBe(first.taskId);
+    // Another call on the same initiative shares its checkout and evidence: busy, not run.
     const other = await s.request("tools/call", {
       name: "comforge_verify",
       arguments: { ...args, with: ["check"] },
     });
-    expect(other.isError).toBe(true);
-    expect(JSON.parse(other.content[0].text).code).toBe("task-limit");
-    expect((await settle(s, first.taskId)).status).toBe("completed");
+    expect(JSON.parse(other.content[0].text)).toMatchObject({
+      code: "initiative-busy",
+      retryable: true,
+    });
+    // Another initiative: the principal's one slot is taken.
+    const elsewhere = await s.request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: "DEMO-302" },
+    });
+    expect(JSON.parse(elsewhere.content[0].text).code).toBe("task-limit");
+    const done = await settle(s, first.taskId);
+    expect(done.status).toBe("completed");
+    expect(done.result.structuredContent.data).toMatchObject({ status: "PASS", commit: head });
     expect(await host.store.list()).toHaveLength(1);
+    await s.close();
+  }, 60_000);
+
+  test("a head that moves between submission and start is refused: nothing runs", async () => {
+    world = createWorld();
+    const thread = createThreadTaskWorker({ env: world.env as Record<string, string> });
+    let checkout = "";
+    // A commit lands after the task was submitted, before its worker starts.
+    const worker: TaskHost["worker"] = {
+      kind: "local",
+      start: (job, events) => {
+        world.commitFile(checkout, "later.txt", "x\n", `chore: later\n\nTicket: ${TICKET}`);
+        return thread.start(job, events);
+      },
+    };
+    const host = { ...taskHost(), worker };
+    const s = await serve(options(host), taskClient());
+    const marker = path.join(world.root, "ran");
+    ({ checkout } = await initiative(s, 0));
+    world.commitFile(
+      checkout,
+      "check.sh",
+      `#!/bin/sh\ntouch ${marker}\nexit 0\n`,
+      `feat: marked check\n\nTicket: ${TICKET}`,
+    );
+    const head = world.sh(checkout, "git", "rev-parse", "HEAD");
+    const task = await s.request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: TICKET },
+    });
+    const done = await settle(s, task.taskId);
+    expect(done).toMatchObject({ status: "failed", error: { data: { code: "head-moved" } } });
+    expect(existsSync(marker)).toBe(false);
+    expect((await host.store.get(task.taskId))?.head).toBe(head);
     await s.close();
   }, 60_000);
 
@@ -307,7 +362,7 @@ describe("comforge_verify as a task", () => {
 });
 
 describe("comforge_tdd red and green as tasks", () => {
-  test("red runs the pinned test runner on the worker and records verified evidence; status stays synchronous", async () => {
+  test("red and green run the pinned test runner on the worker and record verified evidence; status stays synchronous", async () => {
     world = createWorld({
       config: baseConfig({
         workflow: {
@@ -355,12 +410,50 @@ describe("comforge_tdd red and green as tasks", () => {
       ok: true,
       data: { classification: "accepted" },
     });
+    expect(done.result.structuredContent.data.tests).toEqual(["adds"]);
     const status = await tdd("status");
     expect(status.resultType ?? "complete").toBe("complete");
-    const cli = await world.cli(["tdd", "status", TICKET]);
+    let cli = await world.cli(["tdd", "status", TICKET]);
     expect(cli.json.tdd.currentCycle.phase).toBe("red-verified");
+
+    // GREEN before the implementation: a task whose result is the call's own refusal.
+    const early = await tdd("green");
+    expect(early.resultType).toBe("task");
+    const refused = await settle(s, early.taskId);
+    expect(refused.status).toBe("completed");
+    expect(refused.result.isError).toBe(true);
+    expect(JSON.parse(refused.result.content[0].text).detail.reason).toBe(
+      "tdd-invalid-green-evidence",
+    );
+
+    // GREEN with the implementation: the same frozen test, now passing, recorded as evidence.
+    mkdirSync(path.join(checkout, "src"), { recursive: true });
+    writeFileSync(
+      path.join(checkout, "src/sum.ts"),
+      "export const sum = (a: number, b: number) => a + b;\n",
+    );
+    const green = await tdd("green");
+    expect(green.resultType).toBe("task");
+    const passed = await settle(s, green.taskId);
+    expect(passed.status).toBe("completed");
+    expect(passed.result.structuredContent).toMatchObject({
+      tool: "comforge_tdd",
+      ok: true,
+      data: {
+        classification: "accepted",
+        phase: "green-verified",
+        tests: ["test/sum.test.ts::adds"],
+        counts: { total: 1, passed: 1, failed: 0, errored: 0, skipped: 0 },
+      },
+    });
+    cli = await world.cli(["tdd", "status", TICKET]);
+    expect(cli.json.tdd.currentCycle.phase).toBe("green-verified");
+    // Every task is bound to the commit it was submitted at.
+    const head = world.sh(checkout, "git", "rev-parse", "HEAD");
+    for (const id of [red.taskId, early.taskId, green.taskId])
+      expect((await host.store.get(id))?.head).toBe(head);
     await s.close();
-  }, 90_000);
+  }, 120_000);
 });
 
 describe("tasks over Streamable HTTP", () => {
@@ -370,7 +463,11 @@ describe("tasks over Streamable HTTP", () => {
     stores.push(dir);
     const thread = createThreadTaskWorker({ env: world.env as Record<string, string> });
     // Stands in for a host's isolated worker: the test's isolation is the synthetic world.
-    const isolated = { kind: "isolated" as const, start: thread.start };
+    // A wrapper, not the reference worker relabelled: that is refused over HTTP (below).
+    const isolated = {
+      kind: "isolated" as const,
+      start: (job: never, events: never) => thread.start(job, events),
+    };
     const host = (): TaskHost => ({
       store: createFileTaskStore(dir),
       worker: isolated,
@@ -413,9 +510,83 @@ describe("tasks over Streamable HTTP", () => {
     const done = await settle(s as never, created.taskId);
     expect(done.status).toBe("completed");
     expect(done.result.structuredContent.data).toMatchObject({ status: "PASS", commit: head });
-    // No host path reaches an HTTP caller, through a task either.
+    // No host path reaches an HTTP caller, through a task either: a stored result naming the
+    // checkout is presented as a synchronous HTTP result is.
     expect(JSON.stringify(done)).not.toContain(world.root);
+    await host().store.update(created.taskId, (x) => x);
+    const at = new Date().toISOString();
+    const named = `task_${"b".repeat(32)}`;
+    await host().store.create({
+      ...((await host().store.get(created.taskId)) as TaskRecord),
+      taskId: named,
+      createdAt: at,
+      lastUpdatedAt: at,
+      result: { content: [{ type: "text", text: `failed in ${world.primary}/src` }] },
+    });
+    const shown = await request("tasks/get", { taskId: named });
+    expect(JSON.stringify(shown)).not.toContain(world.root);
+    expect(shown.result.content[0].text).toBe("failed in <host>/src");
     await c.close();
+  }, 60_000);
+
+  test("the reference worker is refused over HTTP, however it is labelled", async () => {
+    world = createWorld();
+    const { createHttpHandler } = await import("../src/http.ts");
+    const relabelled = {
+      ...createThreadTaskWorker(),
+      kind: "isolated" as const,
+    };
+    expect(() =>
+      createHttpHandler({
+        repositories: [world.binding],
+        host: world.host(),
+        authenticate: () => executor,
+        allowedHosts: ["h"],
+        allowedOrigins: [],
+        isolation: { id: "test-vm", runtime: (b) => world.rt(b.root) },
+        tasks: { store: createMemoryTaskStore(), worker: relabelled },
+      }),
+    ).toThrow(/isolated worker/);
+  });
+});
+
+describe("what a task host cannot be configured to do", () => {
+  test("the local worker where the host replaces state, policy or credentials; limits that cannot work", () => {
+    world = createWorld();
+    const local: TaskHost = { store: createMemoryTaskStore(), worker: createThreadTaskWorker() };
+    for (const extra of [
+      { state: () => undefined },
+      { hostPolicy: () => undefined },
+      { credentials: () => undefined },
+    ])
+      expect(() =>
+        createComforgeMcpServer({ ...options(local), host: world.host(extra as never) }),
+      ).toThrow(/local task worker/);
+    for (const limits of [
+      { leaseMs: 100 },
+      { maxWorking: 0 },
+      { maxWorkingPerPrincipal: 1.5 },
+      { timeoutMs: -1 },
+    ])
+      expect(() => createComforgeMcpServer(options({ ...local, limits }))).toThrow(/tasks:/);
+  });
+
+  test("a 2025-era call that carries the declaration anyway is synchronous", async () => {
+    world = createWorld();
+    const host = taskHost();
+    const s = await serve(options(host), new Client({ name: "legacy", version: "0" }));
+    await initiative(s, 0);
+    const r = await s.request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: TICKET },
+      _meta: {
+        "io.modelcontextprotocol/clientCapabilities": { extensions: { [TASKS_EXTENSION]: {} } },
+      },
+    });
+    expect(r.resultType).toBeUndefined();
+    expect(r.structuredContent).toMatchObject({ tool: "comforge_verify", ok: true });
+    expect(await host.store.list()).toEqual([]);
+    await s.close();
   }, 60_000);
 });
 
@@ -424,7 +595,7 @@ describe("tasks under concurrency, limits and failure", () => {
   const call = (s: Awaited<ReturnType<typeof serve>>, extra: Record<string, unknown> = {}) =>
     s.request("tools/call", { name: "comforge_verify", arguments: { ...args, ...extra } });
 
-  test("concurrent identical calls create one task; concurrent distinct calls respect the limit", async () => {
+  test("concurrent identical calls create one task; concurrent distinct calls are refused", async () => {
     world = createWorld();
     const host = taskHost({ maxWorkingPerPrincipal: 1 });
     const s = await serve(options(host), taskClient());
@@ -435,8 +606,8 @@ describe("tasks under concurrency, limits and failure", () => {
       call(s, { with: ["check"] }),
       call(s, { with: ["check"] }),
     ]);
-    // The one working task holds the principal's only slot: both are refused, none started.
-    for (const r of distinct) expect(JSON.parse(r.content[0].text).code).toBe("task-limit");
+    // The working task holds the initiative: both are refused, none started.
+    for (const r of distinct) expect(JSON.parse(r.content[0].text).code).toBe("initiative-busy");
     expect(await host.store.list()).toHaveLength(1);
     await settle(s, same[0].taskId);
     await s.close();
@@ -514,4 +685,129 @@ describe("tasks under concurrency, limits and failure", () => {
     expect((await host.store.get(`task_${"b".repeat(32)}`))?.error?.data?.code).toBe("worker-lost");
     await s.close();
   }, 60_000);
+});
+
+describe("the file store and its tasks across real processes", () => {
+  const fixture = (name: string) => path.join(import.meta.dir, "fixtures", name);
+
+  test("a stale lock is broken once: six processes never hold the store at the same time", async () => {
+    for (let round = 0; round < 3; round++) {
+      const dir = mkdtempSync(path.join(tmpdir(), "comforge-tasks-lock-"));
+      const marks = mkdtempSync(path.join(tmpdir(), "comforge-tasks-marks-"));
+      stores.push(dir, marks);
+      // A crashed writer's lock: old, and no holder to ask.
+      mkdirSync(path.join(dir, "store.lock"));
+      const old = new Date(Date.now() - 120_000);
+      utimesSync(path.join(dir, "store.lock"), old, old);
+      const startAt = Date.now() + 1_500;
+      const runs = Array.from({ length: 6 }, () =>
+        Bun.spawn(
+          [process.execPath, fixture("storeChild.ts"), dir, marks, String(startAt), "100"],
+          {
+            stdout: "pipe",
+            stderr: "pipe",
+          },
+        ),
+      );
+      const outputs = await Promise.all(runs.map((p) => new Response(p.stdout).text()));
+      await Promise.all(runs.map((p) => p.exited));
+      expect(outputs.join("")).not.toContain("OVERLAP");
+      expect(outputs.filter((o) => o.includes("DONE"))).toHaveLength(6);
+    }
+  }, 60_000);
+
+  test("a lock whose holder died on this host is taken at once, not after it ages", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-tasks-lock-"));
+    stores.push(dir);
+    const gone = Bun.spawn([process.execPath, "-e", "0"]);
+    await gone.exited;
+    mkdirSync(path.join(dir, "store.lock"));
+    writeFileSync(
+      path.join(dir, "store.lock", "owner"),
+      JSON.stringify({ token: "x", pid: gone.pid, host: hostname() }),
+    );
+    const t0 = Date.now();
+    await createFileTaskStore(dir).exclusive(async () => {});
+    expect(Date.now() - t0).toBeLessThan(2_000);
+  });
+
+  test("a server killed mid-task: the next one reports worker-lost, runs nothing again and records no evidence", async () => {
+    world = createWorld();
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-tasks-restart-"));
+    stores.push(dir);
+    const envFile = path.join(world.root, "env.json");
+    writeFileSync(envFile, JSON.stringify(world.env));
+    const issue = world.specIssue(TICKET);
+    const started = await world.cli(["start", TICKET, "--issue", String(issue)]);
+    expect(started.code).toBe(0);
+    const checkout = (started.json.checkout ??
+      (started.json.data as { checkout?: string })?.checkout) as string;
+    const marker = path.join(world.root, "runs.log");
+    world.commitFile(
+      checkout,
+      "check.sh",
+      `#!/bin/sh\necho start >> ${marker}\nsleep 3\necho done >> ${marker}\nexit 0\n`,
+      `feat: slow check\n\nTicket: ${TICKET}`,
+    );
+    const head = world.sh(checkout, "git", "rev-parse", "HEAD");
+    const server = async () => {
+      const transport = new StdioClientTransport({
+        command: process.execPath,
+        args: [fixture("taskServer.ts"), world.primary, dir, envFile],
+        stderr: "ignore",
+      });
+      const client = taskClient();
+      await client.connect(transport);
+      // biome-ignore lint/suspicious/noExplicitAny: wire results are read by path
+      const request = (method: string, params: Record<string, unknown>): Promise<any> =>
+        client.request({ method, params } as never, z.looseObject({}) as never);
+      return { client, transport, request };
+    };
+    const runs = () => (existsSync(marker) ? readFileSync(marker, "utf8") : "");
+    const until = async (ok: () => boolean, ms: number) => {
+      for (const end = Date.now() + ms; Date.now() < end && !ok(); )
+        await new Promise((r) => setTimeout(r, 50));
+      return ok();
+    };
+
+    const a = await server();
+    const task = await a.request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: TICKET },
+    });
+    expect(task.resultType).toBe("task");
+    expect(await until(() => runs().includes("start"), 15_000)).toBe(true);
+    process.kill(a.transport.pid as number, "SIGKILL");
+    await a.client.close().catch(() => {});
+
+    const b = await server();
+    let seen: { status: string; error?: { data?: { code?: string } } } = { status: "working" };
+    await until(() => seen.status !== "working", 10_000);
+    for (const end = Date.now() + 10_000; seen.status === "working" && Date.now() < end; ) {
+      seen = await b.request("tasks/get", { taskId: task.taskId });
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(seen).toMatchObject({ status: "failed", error: { data: { code: "worker-lost" } } });
+    // The killed server's command was not interrupted: it ends on its own, and nothing ran twice.
+    expect(await until(() => runs().includes("done"), 10_000)).toBe(true);
+    expect(runs().match(/start/g)).toHaveLength(1);
+    // No evidence: the process that would have recorded the validation is gone.
+    const status = await world.cli(["status", TICKET]);
+    expect((status.json.lastValidation as { commit?: string } | null)?.commit).not.toBe(head);
+    // Running it again is the caller's decision, and works.
+    const again = await b.request("tools/call", {
+      name: "comforge_verify",
+      arguments: { repository: "widgets", initiative: TICKET },
+    });
+    expect(again.taskId).not.toBe(task.taskId);
+    let done = again;
+    for (const end = Date.now() + 20_000; done.status === "working" && Date.now() < end; ) {
+      await new Promise((r) => setTimeout(r, 100));
+      done = await b.request("tasks/get", { taskId: again.taskId });
+    }
+    expect(done.status).toBe("completed");
+    expect(done.result.structuredContent.data).toMatchObject({ status: "PASS", commit: head });
+    expect(runs().match(/start/g)).toHaveLength(2);
+    await b.client.close();
+  }, 90_000);
 });

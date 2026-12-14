@@ -4,10 +4,15 @@
  * availability and the repository allowlist again (invocation).
  */
 import path from "node:path";
-import { CliError, type Runtime, toServiceError } from "@comforge/cli";
+import { CliError, createLifecycleServices, type Runtime, toServiceError } from "@comforge/cli";
 import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { type AppsOptions, appsExtension, REVIEW_DASHBOARD_TOOL_META } from "./apps.ts";
+import {
+  type AppsOptions,
+  appsExtension,
+  REVIEW_DASHBOARD_READS,
+  REVIEW_DASHBOARD_TOOL_META,
+} from "./apps.ts";
 import {
   INPUTS,
   KNOWLEDGE_TOOLS,
@@ -31,6 +36,7 @@ import {
   type RemoteHost,
   type RemoteRepositoryBinding,
   type RepositoryBinding,
+  repositoryOf,
   resolveBinding,
   resolveRemoteBinding,
 } from "./host.ts";
@@ -43,7 +49,7 @@ import {
   ToolRefusal,
   type ToolSuccess,
 } from "./results.ts";
-import { type TaskHost, tasksExtension } from "./tasks.ts";
+import { isLocalTaskWorker, type TaskHost, tasksExtension } from "./tasks.ts";
 import {
   type CallContext,
   HANDLERS,
@@ -332,8 +338,18 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
   const planned = planTools(options);
   const cacheHints = discoveryCacheHints(options.discoveryCacheTtlMs);
   const taskTools = planned.tools.filter((n) => n === "comforge_verify" || n === "comforge_tdd");
-  if (options.tasks && options.transport === "http" && options.tasks.worker?.kind !== "isolated")
+  if (options.tasks && options.transport === "http" && isLocalTaskWorker(options.tasks.worker))
     throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
+  // The reference worker applies the CLI's own state, policy and credentials; a host that
+  // replaces them supplies a worker that applies its own, or tasks would run differently.
+  if (
+    options.tasks &&
+    isLocalTaskWorker(options.tasks.worker) &&
+    (options.host.state || options.host.hostPolicy || options.host.credentials)
+  )
+    throw new Error(
+      "the local task worker runs with the CLI's default state, policy and credentials; a host with its own supplies a TaskWorker that applies them",
+    );
   const offerTasks =
     options.tasks !== undefined && planned.executionAvailable && taskTools.length > 0;
   const offerApps = options.apps?.reviewDashboard === true && planned.tools.includes("comforge_pr");
@@ -350,7 +366,11 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
       // A server's tools are fixed when it is built (one principal, one configuration), so it
       // never sends tools/list_changed. Advertising it would invite 2026-07-28 clients to hold a
       // subscriptions/listen stream open for nothing.
-      capabilities: { tools: { listChanged: false } },
+      // The same for the View resource: its list never changes either.
+      capabilities: {
+        tools: { listChanged: false },
+        ...(offerApps ? { resources: { listChanged: false } } : {}),
+      },
       ...(offerTasks || offerApps
         ? {
             extensions: [
@@ -369,6 +389,27 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
                           return null;
                         }
                       },
+                      // Over stdio the server reads the checkout it serves; over HTTP the
+                      // host's isolated worker binds the head when it starts.
+                      ...(options.transport === "stdio"
+                        ? {
+                            headOf: async (binding: RepositoryBinding, initiative: string) => {
+                              const brief = await createLifecycleServices({
+                                runtime: options.host.runtime(binding),
+                                repository: repositoryOf(binding),
+                              }).brief({ id: initiative });
+                              const head = brief.ok
+                                ? (brief.value as { checkout?: { head?: unknown } }).checkout?.head
+                                : null;
+                              return typeof head === "string" ? head : null;
+                            },
+                          }
+                        : {
+                            present: (
+                              result: Record<string, unknown>,
+                              binding: RepositoryBinding,
+                            ) => hideHostPaths(result, binding),
+                          }),
                       audit: (e) =>
                         options.host.audit?.({
                           ...e,
@@ -524,10 +565,11 @@ export function registerComforgeTools(
         ...(options.apps?.reviewDashboard === true
           ? name === "comforge_pr"
             ? { _meta: REVIEW_DASHBOARD_TOOL_META }
-            : contract.writes || contract.executes
-              ? // An App may call only reads: a compliant host keeps writes from the View.
+            : REVIEW_DASHBOARD_READS.has(name)
+              ? {}
+              : // The View calls four reads; every other tool is the model's only, so a host
+                // that enforces visibility keeps writes and unrelated reads from the View.
                 { _meta: { ui: { visibility: ["model"] } } }
-              : {}
           : {}),
         annotations: {
           readOnlyHint: !contract.executes && !contract.writes,

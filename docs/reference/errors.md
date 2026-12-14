@@ -74,5 +74,7 @@ The MCP server returns every CLI code above plus its own:
 | `task-stopped` | candidate, a failed task: the server stopped it (shutdown) | call again |
 | `worker-failed` | candidate, a failed task: its worker failed | call again; the host checks its worker |
 | `head-unknown` | candidate, a failed task: the initiative checkout's head could not be read, so nothing ran | `comforge_context` with the initiative shows the checkout |
+| `head-moved` | candidate, a failed task: the initiative checkout's head moved after the task was submitted, so nothing ran | call again: the new call is bound to the current head |
+| `initiative-busy` | candidate, [Tasks](mcp.md#tasks): a task for this initiative is already working (retryable) | poll the working task, or call again when it has finished |
 
 More by symptom: [troubleshooting](../troubleshooting/troubleshooting.md).

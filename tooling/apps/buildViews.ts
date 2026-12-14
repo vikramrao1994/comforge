@@ -32,6 +32,15 @@ const englishOnly: Plugin = {
   },
 };
 
+/**
+ * Text placed inside an inline <script> or <style>: a closing tag in any letter case and an
+ * HTML comment opener are escaped, so the document's structure cannot change.
+ */
+export const inlineSafe = (source: string, tag: "script" | "style") =>
+  source
+    .replace(new RegExp(`</${tag}`, "gi"), (m) => `<\\/${m.slice(2)}`)
+    .replaceAll("<!--", "<\\!--");
+
 const REPO = path.resolve(import.meta.dir, "../..");
 const VIEW = path.join(REPO, "packages/mcp/views/review-dashboard");
 export const OUTPUT = path.join(REPO, "packages/mcp/src/apps/reviewDashboardView.ts");
@@ -50,8 +59,8 @@ export async function buildReviewDashboard(): Promise<string> {
     logLevel: "silent",
     plugins: [englishOnly],
   });
-  const js = (result.outputFiles[0]?.text ?? "").replaceAll("</script", "<\\/script");
-  const css = readFileSync(path.join(VIEW, "view.css"), "utf8").replaceAll("</style", "<\\/style");
+  const js = inlineSafe(result.outputFiles[0]?.text ?? "", "script");
+  const css = inlineSafe(readFileSync(path.join(VIEW, "view.css"), "utf8"), "style");
   return [
     "<!doctype html>",
     '<html lang="en">',

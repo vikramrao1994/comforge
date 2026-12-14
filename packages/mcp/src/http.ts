@@ -32,7 +32,7 @@ import type {
 } from "./host.ts";
 import { createPrincipalServing } from "./perRequest.ts";
 import { assertIsolation, createComforgeMcpServer, discoveryCacheHints } from "./server.ts";
-import type { TaskHost } from "./tasks.ts";
+import { isLocalTaskWorker, limitsOf, type TaskHost } from "./tasks.ts";
 
 export interface HttpLimits {
   maxBodyBytes: number;
@@ -120,8 +120,10 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
   if (options.legacy !== undefined && options.legacy !== "stateless" && options.legacy !== "reject")
     throw new Error('legacy must be "stateless" or "reject"');
   discoveryCacheHints(options.discoveryCacheTtlMs);
-  if (options.tasks && options.tasks.worker?.kind !== "isolated")
+  // The reference worker runs in this process's environment however it is labelled.
+  if (options.tasks && isLocalTaskWorker(options.tasks.worker))
     throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
+  if (options.tasks) limitsOf(options.tasks);
   const limits = { ...DEFAULT_HTTP_LIMITS, ...options.limits };
   const now = options.now ?? Date.now;
   const windows = new Map<string, { start: number; count: number }>();

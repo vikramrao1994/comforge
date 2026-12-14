@@ -796,6 +796,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REMOTE_GOVERNANCE_TOOLS` | constant | The governed publications a checkout-free repository serves when its host supplies governance (0.4.0): no command runs, no lifecycle state is read; every wri… |
 | `REMOTE_READ_TOOLS` | constant | The tools a checkout-free repository serves: GitHub evidence reads under a host-supplied trusted configuration. |
 | `RESULT_SCHEMA` | constant | — |
+| `REVIEW_DASHBOARD_READS` | constant | The tools the View calls. |
 | `REVIEW_DASHBOARD_TOOL_META` | constant | The `_meta` a tool carries to name its View (current and 1.x hosts' key). |
 | `REVIEW_DASHBOARD_URI` | constant | — |
 | `SERVER_INSTRUCTIONS` | constant | The opening of every server's initialization instructions. |
@@ -810,17 +811,18 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `assertBindings` | function | Refuses an allowlist with duplicate or malformed ids, or relative paths. |
 | `createCheckoutKnowledge` | function | A knowledge host over the given checkouts, or null when `@comforge/knowledge` is not installed. |
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
-| `createFileTaskStore` | function | A store in one directory: a JSON file per task, written by rename, changed under a lock. |
+| `createFileTaskStore` | function | A store in one directory: a JSON file per task, written to a temporary file, flushed, renamed into place, and changed under a per-task lock. |
 | `createHttpHandler` | function | — |
 | `createMemoryTaskStore` | function | A store in memory, for one process (tests, a single-instance host without restarts). |
 | `createPrincipalServing` | function | — |
 | `createThreadTaskWorker` | function | The reference worker: the call on a Node worker thread, with the CLI's default runtime and the configuration's own credential source, as the `comforge-mcp` e… |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
+| `isLocalTaskWorker` | function | Whether `worker` runs calls in this process's environment (the reference worker, relabelled or not). |
 | `permitted` | function | — |
 | `registerComforgeTools` | function | — |
 | `serveStdio` | function | Serves comforge on stdio. |
-| `stopTasks` | function | Stops every run this process holds for `host` (shutdown); their tasks become `failed`. |
+| `stopTasks` | function | Stops every run this process holds for `host` (shutdown): their tasks become `failed` with `task-stopped`. |
 | `taskEligible` | function | The calls that may run as a task: a long validation or a test run, nothing that writes to GitHub. |
 | `trustedConfig` | function | The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts. |
 

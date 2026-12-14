@@ -60,6 +60,11 @@ body {
   font: 14px/1.5 var(--font-sans);
   color: var(--ui-text);
   background: var(--ui-bg);
+  /* Untrusted text (titles, refs, check names, paths) can be one unbroken token. */
+  overflow-wrap: anywhere;
+}
+bdi {
+  unicode-bidi: isolate;
 }
 h1 {
   font-size: 1.05rem;
@@ -113,7 +118,8 @@ code {
 }
 .s-pending,
 .s-stale,
-.s-unknown {
+.s-unknown,
+.s-unreadable {
   color: var(--ui-warning);
 }
 .s-none,
@@ -139,6 +145,9 @@ li:first-child {
   gap: 0.5rem;
   align-items: baseline;
 }
+.row > * {
+  min-width: 0;
+}
 .grow {
   flex: 1 1 12rem;
   min-width: 0;
@@ -148,21 +157,24 @@ button {
   font: inherit;
   color: var(--ui-text-highlighted);
   background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
+  /* At least 3:1 against the section, so the control's boundary is visible (WCAG 1.4.11). */
+  border: 1px solid var(--ui-text-muted);
   border-radius: var(--ui-radius);
   padding: 0.2rem 0.6rem;
   cursor: pointer;
   transition: border-color var(--motion-fast);
 }
 button:hover {
-  border-color: var(--ui-text-muted);
+  border-color: var(--ui-text-highlighted);
 }
-button:focus-visible {
+button:focus-visible,
+pre:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
-button[aria-current="true"] {
+button[aria-pressed="true"] {
   border-color: var(--ui-focus);
+  font-weight: 600;
 }
 .preview {
   margin-top: 0.5rem;

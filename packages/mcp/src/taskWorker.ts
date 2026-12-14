@@ -4,8 +4,9 @@
  * function as every server (`registerComforgeTools`), so the profile, execution and repository
  * checks run again here, and the result is the call's ordinary envelope, redacted as usual.
  *
- * Before the call it reads the initiative checkout's head and reports it; `comforge_verify` is
- * then pinned to exactly that commit. The CLI's commands block this thread only. A cancel message
+ * Before the call it reads the initiative checkout's head and reports it. A head other than the one
+ * the task was submitted at is refused (`head-moved`) before anything runs; `comforge_verify` is
+ * pinned to exactly that commit. The CLI's commands block this thread only. A cancel message
  * aborts the call's signal, which the CLI checks between stages: a call past its last stage
  * finishes and is reported as finished.
  */
@@ -69,6 +70,12 @@ async function main(): Promise<TaskOutcome> {
       kind: "failed",
       message: "the initiative checkout's head could not be read",
       code: "head-unknown",
+    };
+  if (job.expectedHead && head !== job.expectedHead)
+    return {
+      kind: "failed",
+      message: "the initiative checkout's head moved after the task was submitted; nothing ran",
+      code: "head-moved",
     };
 
   const callbacks = new Map<string, (input: unknown, extra: unknown) => Promise<unknown>>();

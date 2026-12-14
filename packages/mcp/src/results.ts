@@ -71,6 +71,9 @@ export const MCP_CODES = {
   "task-stopped": "the server stopped the task",
   "worker-failed": "the task's worker failed",
   "head-unknown": "the initiative checkout's head could not be read, so the task was not run",
+  "head-moved":
+    "the initiative checkout's head moved after the task was submitted, so it was not run",
+  "initiative-busy": "a task for this initiative is already working",
 } as const;
 
 const HINTS: Record<string, string> = {
@@ -105,6 +108,8 @@ const HINTS: Record<string, string> = {
   "task-timeout":
     "a command already running ends at its own configured timeout; call again if needed",
   "head-unknown": "comforge_context with the initiative shows the checkout's state",
+  "head-moved": "call again: the new call is bound to the head the checkout has now",
+  "initiative-busy": "poll the working task, or call again when it has finished",
 };
 
 /** Retrying the same call can help only for transient failures, never for a refusal. */
@@ -153,7 +158,11 @@ export function fromRefusal(r: ToolRefusal): McpError {
     message: r.message,
     exit: r.exit,
     // A server refusal is final, except a snapshot the host will refresh and a busy index.
-    retryable: r.code === "config-stale" || r.code === "index-busy" || r.code === "task-limit",
+    retryable:
+      r.code === "config-stale" ||
+      r.code === "index-busy" ||
+      r.code === "task-limit" ||
+      r.code === "initiative-busy",
     ...((r.hint ?? HINTS[r.code]) ? { hint: r.hint ?? HINTS[r.code] } : {}),
     ...(Object.keys(r.detail).length > 0 ? { detail: r.detail } : {}),
   };

@@ -17,7 +17,7 @@ import type { AppsOptions } from "./apps.ts";
 import type { Principal, Toolset } from "./contracts.ts";
 import type { HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
 import { createComforgeMcpServer } from "./server.ts";
-import type { TaskHost } from "./tasks.ts";
+import { stopTasks, type TaskHost } from "./tasks.ts";
 
 export interface StdioOptions {
   repositories: readonly RepositoryBinding[];
@@ -46,7 +46,10 @@ export interface StdioOptions {
   transport?: ServeStdioOptions["transport"];
 }
 
-/** A running stdio server: `close()` ends the connection and its server. */
+/**
+ * A running stdio server: `close()` ends the connection and its server, and stops the tasks this
+ * process runs (they become `failed` with `task-stopped`, stored before it resolves).
+ */
 export interface StdioServing {
   close(): Promise<void>;
 }
@@ -60,8 +63,21 @@ export async function serveStdio(options: StdioOptions): Promise<StdioServing> {
   const { legacy, transport, ...serverOptions } = options;
   if (legacy !== undefined && legacy !== "serve" && legacy !== "reject")
     throw new Error('legacy must be "serve" or "reject"');
+  // `transport` here is a stdio-shaped transport object; the server kind is always stdio.
+  if (transport !== undefined && (transport === null || typeof transport !== "object"))
+    throw new Error("transport must be a stdio-shaped transport object (the server kind is stdio)");
   const build = () => createComforgeMcpServer({ ...serverOptions, transport: "stdio" });
   // A misconfiguration fails the launch, not the client's first request.
   await build().close();
-  return serveSdkStdio(build, { legacy: legacy ?? "serve", ...(transport ? { transport } : {}) });
+  const serving = serveSdkStdio(build, {
+    legacy: legacy ?? "serve",
+    ...(transport ? { transport } : {}),
+  });
+  const tasks = serverOptions.tasks;
+  return {
+    close: async () => {
+      await serving.close();
+      if (tasks) await stopTasks(tasks);
+    },
+  };
 }

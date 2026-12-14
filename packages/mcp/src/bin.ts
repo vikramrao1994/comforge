@@ -122,7 +122,7 @@ const knowledge = noKnowledge
   ? null
   : await createCheckoutKnowledge({ repositories: bindings, runtime });
 
-await serveStdio({
+const serving = await serveStdio({
   repositories: bindings,
   ...(knowledge ? { knowledge } : {}),
   principal: {
@@ -140,3 +140,13 @@ await serveStdio({
     ? { tasks: { store: createFileTaskStore(tasksDir), worker: createThreadTaskWorker() } }
     : {}),
 });
+// With tasks, a signal stops the running ones first, so they read `task-stopped` at once rather
+// than `worker-lost` after their claim lapses. A command already running is not interrupted.
+if (tasksDir)
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const)
+    process.once(signal, () => {
+      void serving.close().finally(() => process.exit(code));
+    });

@@ -4,10 +4,20 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { InMemoryTransport } from "@modelcontextprotocol/client";
 import { App } from "@modelcontextprotocol/ext-apps";
-import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { buildReviewDashboard, moduleFor, OUTPUT } from "../../../tooling/apps/buildViews.ts";
+import { AppBridge, isToolVisibilityModelOnly } from "@modelcontextprotocol/ext-apps/app-bridge";
+import {
+  buildReviewDashboard,
+  inlineSafe,
+  moduleFor,
+  OUTPUT,
+} from "../../../tooling/apps/buildViews.ts";
 import { REVIEW_DASHBOARD_HTML } from "../src/apps/reviewDashboardView.ts";
-import { APP_RESOURCE_MIME, APPS_EXTENSION, REVIEW_DASHBOARD_URI } from "../src/apps.ts";
+import {
+  APP_RESOURCE_MIME,
+  APPS_EXTENSION,
+  REVIEW_DASHBOARD_READS,
+  REVIEW_DASHBOARD_URI,
+} from "../src/apps.ts";
 import type { Principal } from "../src/contracts.ts";
 import type { ComforgeMcpOptions } from "../src/server.ts";
 import { connect, createWorld, principal, type World } from "./harness.ts";
@@ -92,6 +102,8 @@ describe("advertised only when opted in, where comforge_pr is listed", () => {
       expect(Object.keys(s.client.getServerCapabilities()?.extensions ?? {})).toContain(
         APPS_EXTENSION,
       );
+      // The View resource never changes: no list-changed stream to hold open for it.
+      expect(s.client.getServerCapabilities()?.resources).toEqual({ listChanged: false });
       const read = await s.client.readResource({ uri: REVIEW_DASHBOARD_URI });
       const content = read.contents[0] as { mimeType: string; text: string };
       expect(content.mimeType).toBe(APP_RESOURCE_MIME);
@@ -102,9 +114,12 @@ describe("advertised only when opted in, where comforge_pr is listed", () => {
       expect(listed?._meta).toMatchObject({
         ui: { csp: { connectDomains: [], resourceDomains: [] } },
       });
-      // Nothing else changes for a client that does not render Apps.
+      // The other tools gain only their visibility, which a client without Apps ignores.
       const others = (await s.client.listTools()).tools.filter((t) => t.name !== "comforge_pr");
-      expect(others.every((t) => t._meta === undefined)).toBe(true);
+      for (const t of others)
+        expect(t._meta).toEqual(
+          REVIEW_DASHBOARD_READS.has(t.name) ? undefined : { ui: { visibility: ["model"] } },
+        );
       await s.close();
     });
 
@@ -213,7 +228,7 @@ describe("the View through the official AppBridge host", () => {
 });
 
 describe("the View can call reads only", () => {
-  test("write and executing tools are model-only; the read content carries the CSP", async () => {
+  test("every tool but the View's four reads is model-only; the read content carries the CSP", async () => {
     seeded();
     const s = await connect(
       options(true, principal(["read-only", "publisher", "reviewer"])),
@@ -227,11 +242,69 @@ describe("the View can call reads only", () => {
     );
     expect(writes.length).toBeGreaterThan(0);
     for (const t of writes) expect(t._meta).toEqual({ ui: { visibility: ["model"] } });
+    // Reads the View does not make are the model's only too: least privilege for the View.
+    for (const name of ["comforge_issue", "comforge_comments", "comforge_status"])
+      expect(tools.find((t) => t.name === name)?._meta).toEqual({ ui: { visibility: ["model"] } });
     expect(tools.find((t) => t.name === "comforge_reviews")?._meta).toBeUndefined();
+    const appVisible = tools
+      .filter((t) => !isToolVisibilityModelOnly(t as never))
+      .map((t) => t.name)
+      .sort();
+    expect(appVisible).toEqual([...REVIEW_DASHBOARD_READS].sort());
     const read = await s.client.readResource({ uri: REVIEW_DASHBOARD_URI });
     expect(read.contents[0]?._meta).toMatchObject({
       ui: { csp: { connectDomains: [], resourceDomains: [] } },
     });
     await s.close();
+  });
+
+  test("a host that enforces visibility keeps a publisher's View from writing; the server cannot tell", async () => {
+    const pr = seeded();
+    const s = await connect(
+      options(true, principal(["read-only", "publisher", "reviewer"])),
+      "modern",
+    );
+    const tools = (await s.client.listTools()).tools;
+    const bridge = new AppBridge(
+      s.client as never,
+      { name: "test-host", version: "0" },
+      { serverTools: {}, serverResources: {} },
+    );
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const app = new App({ name: "v", version: "1" }, {}, { autoResize: false });
+    await Promise.all([bridge.connect(a as never), app.connect(b as never)]);
+    // AppBridge's default forwards every call: the enforcement is the host's, as here.
+    const forward = bridge.oncalltool;
+    bridge.oncalltool = async (params, extra) => {
+      const tool = tools.find((t) => t.name === params.name);
+      if (!tool || isToolVisibilityModelOnly(tool as never))
+        throw new Error(`${params.name} is not available to the View`);
+      return (forward as NonNullable<typeof forward>)(params, extra);
+    };
+    await expect(
+      app.callServerTool({
+        name: "comforge_publish_comment",
+        arguments: { repository: "widgets", pr: 1, body: "x", execute: true },
+      }),
+    ).rejects.toThrow(/not available to the View/);
+    const read = await app.callServerTool({
+      name: "comforge_pr",
+      arguments: { repository: "widgets", number: pr.number },
+    });
+    expect(read.isError ?? false).toBe(false);
+    await s.close();
+  });
+});
+
+describe("inline script and style stay inline", () => {
+  test("a closing tag in any case and a comment opener are escaped", () => {
+    expect(inlineSafe("a</script>b</SCRIPT>c<!--d", "script")).toBe(
+      "a<\\/script>b<\\/SCRIPT>c<\\!--d",
+    );
+    expect(inlineSafe("x</Style>", "style")).toBe("x<\\/Style>");
+    // The built document has exactly one closing tag of each, its own.
+    expect(REVIEW_DASHBOARD_HTML.match(/<\/script/gi)?.length).toBe(1);
+    expect(REVIEW_DASHBOARD_HTML.match(/<\/style/gi)?.length).toBe(1);
+    expect(REVIEW_DASHBOARD_HTML).not.toContain("<!--");
   });
 });

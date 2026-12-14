@@ -32,3 +32,5 @@ MCP results also carry every CLI error code (see [cli-errors.md](cli-errors.md))
 | `task-stopped` | the server stopped the task |
 | `worker-failed` | the task's worker failed |
 | `head-unknown` | the initiative checkout's head could not be read, so the task was not run |
+| `head-moved` | the initiative checkout's head moved after the task was submitted, so it was not run |
+| `initiative-busy` | a task for this initiative is already working |

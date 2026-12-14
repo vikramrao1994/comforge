@@ -9,6 +9,7 @@ export {
   APPS_EXTENSION,
   type AppsOptions,
   appsExtension,
+  REVIEW_DASHBOARD_READS,
   REVIEW_DASHBOARD_TOOL_META,
   REVIEW_DASHBOARD_URI,
 } from "./apps.ts";
@@ -86,6 +87,7 @@ export {
   createMemoryTaskStore,
   createThreadTaskWorker,
   DEFAULT_TASK_LIMITS,
+  isLocalTaskWorker,
   stopTasks,
   TASKS_EXTENSION,
   type TaskHost,

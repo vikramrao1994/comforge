@@ -5,16 +5,24 @@
  * checks apply as to any call; the View holds no token, fetches no URL and changes nothing.
  *
  * Rendering is DOM construction with textContent only: no HTML string from data is ever parsed.
- * Images are shown only for raster types the server delivered as image content, by data URL.
- * What it states: check runs are not merge readiness, an advisory review is not an approval, and
- * a verified artifact hash says the bytes are the published ones, not who wrote them or whether
- * they are correct.
+ * Text from the pull request is isolated (`<bdi>`), so bidirectional controls cannot reorder what
+ * surrounds it. Images are shown only for raster types the server delivered as image content, by
+ * data URL. What it states: check runs are not merge readiness, an advisory review is not an
+ * approval, and a verified artifact hash says the bytes are the published ones, not who wrote
+ * them or whether they are correct.
  */
 import { App, applyDocumentTheme, PostMessageTransport } from "@modelcontextprotocol/ext-apps";
 
 type Json = Record<string, unknown>;
 const RASTER = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+/** Types the server returns as text (when they are UTF-8); anything else is not read here. */
+const TEXTUAL =
+  /^(text\/[a-z0-9.+-]+|application\/(json|xml|yaml|x-yaml|x-ndjson)|image\/svg\+xml)$/;
+/** The server's own bound for image content (artifactTools.ts MAX_IMAGE_BYTES). */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_LIST = 50;
+/** Advisory reviews are read in pages of 50, at most this many pages. */
+const MAX_REVIEW_PAGES = 4;
 
 const root = document.getElementById("app") as HTMLElement;
 
@@ -25,25 +33,41 @@ function el<K extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  for (const c of children) if (c !== null) node.append(typeof c === "string" ? c : c);
+  for (const c of children) if (c !== null) node.append(c);
   return node;
 }
 const text = (v: unknown) =>
   typeof v === "string" ? v : v === undefined || v === null ? "" : String(v);
+/** Bidirectional controls: shown, not obeyed, so `docs/<U+202E>txt.exe` cannot read as `exe.txt`. */
+const BIDI_CONTROLS = /[؜‎‏‪-‮⁦-⁩]/g;
+/** Text from the pull request or its comments: isolated, never markup. */
+const data = (v: unknown) =>
+  el(
+    "bdi",
+    {},
+    text(v).replace(
+      BIDI_CONTROLS,
+      (c) => `[U+${(c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0")}]`,
+    ),
+  );
 const badge = (label: string, state: string) =>
   el("span", { class: `badge s-${state.replace(/[^a-z-]/g, "")}` }, label);
 const untrustedText = (v: unknown) => {
   const value = v && typeof v === "object" ? (v as Json).text : v;
   // The label is text, not CSS generated content, so assistive technology reads it too.
-  return el("span", {}, el("span", { class: "label" }, "Untrusted: "), text(value));
+  return el("span", {}, el("span", { class: "label" }, "Untrusted: "), data(value));
 };
 const capped = (names: string[]) =>
   names.slice(0, MAX_LIST).join(", ") +
   (names.length > MAX_LIST ? ` and ${names.length - MAX_LIST} more` : "");
 const short = (sha: unknown) => el("code", { title: text(sha) }, text(sha).slice(0, 12));
+const more = (shown: number, total: number, order = "") =>
+  total > shown ? el("p", { class: "note" }, `${shown} of ${total} shown${order}.`) : null;
 
 /** The structured result of a tool call, or the refusal it carried. */
 function structured(r: { structuredContent?: unknown; isError?: boolean; content?: unknown }) {
+  if (!r.isError && !r.structuredContent)
+    throw new Error("The host passed the result without its structured content.");
   if (r.isError || !r.structuredContent) {
     const first = (r.content as { text?: string }[] | undefined)?.[0]?.text ?? "";
     let message = "the call was refused";
@@ -56,33 +80,44 @@ function structured(r: { structuredContent?: unknown; isError?: boolean; content
 }
 
 const app = new App({ name: "comforge-review-dashboard", version: "1" }, {}, { autoResize: true });
+/** The repository and number of the latest tool input; each dashboard keeps its own copy. */
 let input: { repository?: string; number?: number } = {};
+interface Target {
+  repository: string;
+  number: number;
+  head: string;
+}
 
 async function call(name: string, args: Json) {
   return app.callServerTool({ name, arguments: args });
 }
 
+let sectionCount = 0;
 function section(title: string, ...body: (Node | null)[]) {
-  return el("section", { "aria-label": title }, el("h2", {}, title), ...body);
+  const id = `section-${++sectionCount}`;
+  return el("section", { "aria-labelledby": id }, el("h2", { id }, title), ...body);
 }
+const status = (message: string, kind: "note" | "error" = "note") =>
+  el("p", { class: kind, role: "status" }, message);
 
-function renderPullRequest(data: Json, fetchedAt: string) {
-  const pr = (data.pullRequest ?? {}) as Json;
+function renderPullRequest(pr: Json, fetchedAt: string | null) {
   const head = (pr.head ?? {}) as Json;
   const base = (pr.base ?? {}) as Json;
   return el(
     "header",
     {},
     el("h1", {}, `Pull request #${text(pr.number)}`),
-    el("p", {}, untrustedText(pr.title)),
+    el("p", { class: "title" }, untrustedText(pr.title)),
     el(
       "p",
       { class: "meta row" },
-      badge(pr.merged ? "merged" : pr.draft ? "draft" : text(pr.state), "neutral"),
+      badge(pr.merged ? "merged" : pr.draft ? "draft" : text(pr.state) || "unknown", "neutral"),
       el("span", {}, "head ", short(head.sha)),
-      el("span", {}, `base ${typeof base.ref === "string" ? base.ref : "unknown"}`),
+      el("span", {}, "base ", typeof base.ref === "string" ? data(base.ref) : "unknown"),
     ),
-    el("p", { class: "note" }, `Live from comforge_pr, read ${fetchedAt}.`),
+    fetchedAt
+      ? el("p", { class: "note" }, `Live from comforge_pr, read ${fetchedAt}.`)
+      : el("p", { class: "note" }, "From the comforge_pr result."),
   );
 }
 
@@ -90,63 +125,73 @@ function renderChecks(checks: Json | undefined) {
   if (!checks) return section("Checks", el("p", { class: "note" }, "Not read."));
   const counts = (checks.counts ?? {}) as Json;
   const state = text(checks.state) || "unknown";
-  const pending = (checks.pending as string[] | undefined) ?? [];
-  const failing = (checks.failing as string[] | undefined) ?? [];
+  const pending = ((checks.pending as string[] | undefined) ?? []).map(text);
+  const failing = ((checks.failing as string[] | undefined) ?? []).map(text);
   return section(
     "Checks",
     el(
       "p",
       { class: "row" },
-      badge(state, state),
+      badge(state === "none" ? "no check runs" : state, state === "none" ? "unknown" : state),
       el(
         "span",
         { class: "meta" },
         `${text(checks.total)} runs: ${text(counts.passed)} passed, ${text(counts.skipped)} skipped, ${text(counts.neutral)} neutral, ${failing.length} failing, ${pending.length} pending`,
       ),
     ),
-    failing.length > 0 ? el("p", { class: "meta" }, `Failing: ${capped(failing)}`) : null,
-    pending.length > 0 ? el("p", { class: "meta" }, `Pending: ${capped(pending)}`) : null,
+    failing.length > 0 ? el("p", { class: "meta" }, "Failing: ", data(capped(failing))) : null,
+    pending.length > 0 ? el("p", { class: "meta" }, "Pending: ", data(capped(pending))) : null,
     el(
       "p",
       { class: "note" },
-      "Check runs are evidence, not merge readiness: the repository's branch rules decide that.",
+      "Check runs only: commit statuses and the branch's required checks are not read. Check runs are evidence, not merge readiness: the repository's branch rules decide that.",
     ),
   );
 }
 
-function renderReviews(data: Json | Error, shownHead: string) {
-  if (data instanceof Error)
-    return section("Advisory reviews", el("p", { class: "error" }, data.message));
-  const reviews = ((data.reviews as Json[] | undefined) ?? []).slice(0, MAX_LIST);
+const PROVENANCE: Record<string, [string, string]> = {
+  trusted_author: ["trusted author", "verified"],
+  untrusted_author: ["untrusted author", "unknown"],
+  author_not_verified: ["author not verified", "unknown"],
+};
+
+function renderReviews(result: { reviews: Json[]; total: number } | Error, shownHead: string) {
+  if (result instanceof Error)
+    return section("Advisory reviews", el("p", { class: "error" }, result.message));
+  // Newest first: the review of the shown head is usually the latest one.
+  const reviews = [...result.reviews].reverse().slice(0, MAX_LIST);
   const list = el("ul", {});
   for (const r of reviews) {
     const integrity = text(r.integrity) || "unknown";
+    const verified = integrity === "verified";
+    const provenance = PROVENANCE[text(r.provenance)] ?? ["author unknown", "unknown"];
+    // The reviewed head is the marker's claim; only a verified review's claim is shown as fact.
+    const atShownHead = verified && !r.stale && text(r.reviewedHeadSha) === shownHead;
+    const usable = atShownHead && r.provenance === "trusted_author";
     list.append(
       el(
         "li",
         { class: "row" },
-        el("span", { class: "grow" }, text(r.author), " · ", text(r.verdict) || "no verdict"),
+        badge(usable ? "usable" : "not usable", usable ? "current" : "stale"),
+        el("span", { class: "grow" }, data(r.author), " · ", data(text(r.verdict) || "no verdict")),
+        badge(verified ? "integrity verified" : `integrity ${integrity}`, integrity),
+        badge(provenance[0], provenance[1]),
         badge(
-          integrity === "verified" ? "integrity verified" : `integrity ${integrity}`,
-          integrity,
+          !verified ? "head unverified" : atShownHead ? "shown head" : "other head",
+          !verified ? "unknown" : atShownHead ? "neutral" : "stale",
         ),
-        // Current means: bound to the head this dashboard shows, not only to GitHub's head now.
-        ...(() => {
-          const current = !r.stale && text(r.reviewedHeadSha) === shownHead;
-          return [badge(current ? "current head" : "other head", current ? "current" : "stale")];
-        })(),
         el("span", { class: "meta" }, "reviewed ", short(r.reviewedHeadSha)),
-        el("span", { class: "meta" }, text(r.provenance)),
       ),
     );
   }
   return section(
     "Advisory reviews",
     reviews.length === 0 ? el("p", { class: "note" }, "None.") : list,
+    more(reviews.length, result.total, ", newest first"),
     el(
       "p",
       { class: "note" },
-      "Advisory reviews are marked comments bound to a head: never an approval. Integrity says the review is the one published, not that it is right.",
+      "Usable means integrity verified, a trusted author and the head shown here; even then an advisory review is a marked comment, never an approval. Integrity says the review is the one published, not that it is right.",
     ),
   );
 }
@@ -159,97 +204,121 @@ function renderFiles(files: Json[] | undefined, page: Json | undefined) {
       el(
         "li",
         { class: "row" },
-        el("code", { class: "grow" }, text(f.path)),
+        el("code", { class: "grow" }, data(f.path)),
         el("span", { class: "meta" }, text(f.status)),
         el("span", { class: "meta" }, `+${text(f.additions)} −${text(f.deletions)}`),
       ),
     );
-  const total = Number(page?.total ?? files.length);
+  const shown = Math.min(files.length, MAX_LIST);
   return section(
     "Changed files",
-    list,
-    total > files.length ? el("p", { class: "note" }, `${files.length} of ${total} shown.`) : null,
+    files.length === 0 ? el("p", { class: "note" }, "None.") : list,
+    more(shown, Number(page?.total ?? files.length)),
   );
 }
 
+/** How an artifact can be shown here, decided from the listing before anything is read. */
+function previewable(a: Json): "image" | "text" | null {
+  const mime = text(a.mime);
+  if (RASTER.has(mime) && Number(a.bytes) <= MAX_IMAGE_BYTES) return "image";
+  if (TEXTUAL.test(mime)) return "text";
+  return null;
+}
+
 let previewRequest = 0;
-async function preview(target: HTMLElement, artifact: Json) {
+async function preview(
+  target: Target,
+  area: { status: HTMLElement; content: HTMLElement },
+  artifact: Json,
+) {
   // Only the latest selection may render: a slower earlier reply is dropped.
   const mine = ++previewRequest;
   const current = () => mine === previewRequest;
-  target.replaceChildren(el("p", { class: "note" }, "Reading…"));
+  const name = text(artifact.filename);
+  const say = (message: string, kind: "note" | "error" = "note") => {
+    area.status.className = kind;
+    area.status.textContent = message;
+  };
+  area.content.replaceChildren();
+  if (!previewable(artifact)) {
+    // Nothing is read: a read of this type would only produce a download link.
+    say(
+      `${name} is not previewed here (${text(artifact.mime) || "unknown type"}). Retrieve it with comforge artifacts pull.`,
+    );
+    return;
+  }
+  say(`Reading ${name}…`);
   try {
     const r = await call("comforge_artifact_content", {
-      repository: input.repository,
-      pr: input.number,
+      repository: target.repository,
+      pr: target.number,
       id: artifact.id,
     });
     if (!current()) return;
-    const data = (structured(r).data ?? {}) as Json;
-    const manifest = (data.manifest ?? {}) as Json;
+    const body = (structured(r).data ?? {}) as Json;
+    const manifest = (body.manifest ?? {}) as Json;
     if (manifest.verified !== true || text(manifest.sha256) !== text(artifact.sha256)) {
-      target.replaceChildren(
-        el(
-          "p",
-          { class: "error" },
-          "Not shown: the bytes read do not match the published manifest.",
-        ),
-      );
+      say(`${name} is not shown: the bytes read do not match the published manifest.`, "error");
       return;
     }
     const image = (r.content as { type: string; data?: string; mimeType?: string }[]).find(
       (c) => c.type === "image",
     );
-    if (data.delivery === "image" && image?.data && RASTER.has(text(image.mimeType))) {
-      target.replaceChildren(
-        el("img", {
-          src: `data:${image.mimeType};base64,${image.data}`,
-          alt: `${text(artifact.filename)} (verified sha256 ${text(artifact.sha256).slice(0, 12)})`,
-        }),
-      );
+    if (body.delivery === "image" && image?.data && RASTER.has(text(image.mimeType))) {
+      const img = el("img", {
+        src: `data:${image.mimeType};base64,${image.data}`,
+        alt: `${name} (verified sha256 ${text(artifact.sha256).slice(0, 12)})`,
+      });
+      img.addEventListener("error", () => {
+        if (!current()) return;
+        area.content.replaceChildren();
+        say(`${name}: the verified bytes are not a decodable image.`, "error");
+      });
+      area.content.replaceChildren(img);
+      say(`Shown: ${name}, image, sha256 verified.`);
       return;
     }
-    const body = data.text as Json | undefined;
-    if (data.delivery === "text" && body) {
-      target.replaceChildren(
-        el(
-          "pre",
-          { tabindex: "0", "aria-label": `${text(artifact.filename)} contents` },
-          text(body.text),
-        ),
-        ...(body.truncated ? [el("p", { class: "note" }, "Truncated.")] : []),
+    const t = body.text as Json | undefined;
+    if (body.delivery === "text" && t) {
+      area.content.replaceChildren(
+        el("pre", { tabindex: "0", "aria-label": `${name} contents` }, text(t.text)),
       );
+      say(`Shown: ${name}, as text, sha256 verified${t.truncated ? ", truncated" : ""}.`);
       return;
     }
-    target.replaceChildren(
-      el(
-        "p",
-        { class: "note" },
-        `Not previewed here (${text(data.delivery) || "no inline form"}). ${text(data.retrieve) || "Retrieve it with comforge artifacts pull."}`,
-      ),
-    );
+    say(`${name} is not previewed here (${text(body.delivery) || "no inline form"}).`);
   } catch (error) {
-    if (current()) target.replaceChildren(el("p", { class: "error" }, (error as Error).message));
+    if (current()) say(`${name}: ${(error as Error).message}`, "error");
   }
 }
 
-function renderArtifacts(data: Json | Error) {
-  if (data instanceof Error) return section("Artifacts", el("p", { class: "error" }, data.message));
-  const artifacts = ((data.artifacts as Json[] | undefined) ?? []).slice(0, MAX_LIST);
-  const target = el("div", { class: "preview", "aria-live": "polite" });
+function renderArtifacts(target: Target, result: Json | Error) {
+  if (result instanceof Error)
+    return section("Artifacts", el("p", { class: "error" }, result.message));
+  const all = (result.artifacts as Json[] | undefined) ?? [];
+  const artifacts = all.slice(0, MAX_LIST);
+  const area = {
+    status: el("p", { class: "note", role: "status" }),
+    // Not a live region: a whole file is never read out; the status line says what is shown.
+    content: el("div", { class: "preview", id: "artifact-preview" }),
+  };
   const list = el("ul", {});
   const buttons: HTMLButtonElement[] = [];
   for (const a of artifacts) {
     const button = el(
       "button",
-      { type: "button", "aria-label": `Preview ${text(a.filename)}` },
+      {
+        type: "button",
+        "aria-label": `Preview ${text(a.filename)}`,
+        "aria-pressed": "false",
+        "aria-controls": "artifact-preview",
+      },
       "Preview",
     ) as HTMLButtonElement;
     button.addEventListener("click", () => {
-      for (const b of buttons)
-        if (b === button) b.setAttribute("aria-current", "true");
-        else b.removeAttribute("aria-current");
-      void preview(target, a);
+      // Pressed state, shown by weight and border; the visible text stays within the name.
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+      void preview(target, area, a);
     });
     buttons.push(button);
     const state = a.revoked
@@ -258,19 +327,27 @@ function renderArtifacts(data: Json | Error) {
         ? "expired"
         : a.superseded
           ? "superseded"
-          : "current";
+          : "latest version";
+    const commit = text(a.commit);
     list.append(
       el(
         "li",
         { class: "row" },
-        el("span", { class: "grow" }, text(a.filename)),
+        el("span", { class: "grow" }, data(a.filename)),
         el("span", { class: "meta" }, `${text(a.mime)}, ${text(a.bytes)} bytes`),
         el("span", { class: "meta" }, "sha256 ", short(a.sha256)),
+        commit
+          ? el(
+              "span",
+              { class: "meta" },
+              ...(commit === target.head ? ["at the shown head"] : ["at commit ", short(commit)]),
+            )
+          : null,
         badge(
           a.trusted ? "trusted publisher" : "untrusted publisher",
           a.trusted ? "verified" : "unknown",
         ),
-        badge(state, state === "current" ? "current" : "stale"),
+        badge(state, state === "latest version" ? "neutral" : "stale"),
         button,
       ),
     );
@@ -278,7 +355,9 @@ function renderArtifacts(data: Json | Error) {
   return section(
     "Artifacts",
     artifacts.length === 0 ? el("p", { class: "note" }, "None.") : list,
-    target,
+    more(artifacts.length, all.length),
+    area.status,
+    area.content,
     el(
       "p",
       { class: "note" },
@@ -287,17 +366,24 @@ function renderArtifacts(data: Json | Error) {
   );
 }
 
-async function show(prResult: Json) {
-  const fetchedAt = new Date().toISOString();
+let shown = 0;
+async function show(prResult: Json, requested: { repository?: string; number?: number }) {
+  const generation = ++shown;
   const first = (prResult.data ?? {}) as Json;
   const pr = (first.pullRequest ?? {}) as Json;
   const head = text(((pr.head ?? {}) as Json).sha);
-  input.number ??= Number(pr.number);
-  root.replaceChildren(renderPullRequest(first, fetchedAt), el("p", { class: "note" }, "Reading…"));
-  if (!input.repository) {
-    root.append(el("p", { class: "error" }, "The host did not pass the call's repository."));
+  const number = requested.number ?? Number(pr.number);
+  root.setAttribute("aria-busy", "true");
+  if (!requested.repository) {
+    root.replaceChildren(
+      renderPullRequest(pr, null),
+      status("The host did not pass the call's repository.", "error"),
+    );
+    root.removeAttribute("aria-busy");
     return;
   }
+  root.replaceChildren(renderPullRequest(pr, null), status("Reading the pull request…"));
+  const target: Target = { repository: requested.repository, number, head };
   const settled = async (name: string, args: Json) => {
     try {
       return structured(await call(name, args));
@@ -305,32 +391,63 @@ async function show(prResult: Json) {
       return e as Error;
     }
   };
+  /** Advisory reviews, following pages (oldest first on the wire) up to a bound. */
+  const reviews = async (): Promise<{ reviews: Json[]; total: number } | Error> => {
+    const all: Json[] = [];
+    let cursor: string | null = null;
+    let total = 0;
+    for (let page = 0; page < MAX_REVIEW_PAGES; page++) {
+      const r = await settled("comforge_reviews", {
+        repository: target.repository,
+        pr: number,
+        pageSize: 50,
+        ...(cursor ? { cursor } : {}),
+      });
+      if (r instanceof Error) return r;
+      all.push(...((((r.data ?? {}) as Json).reviews as Json[] | undefined) ?? []));
+      const p = (r.page ?? {}) as Json;
+      total = Number(p.total ?? all.length);
+      cursor = typeof p.next === "string" ? p.next : null;
+      if (!cursor) break;
+    }
+    return { reviews: all, total: Math.max(total, all.length) };
+  };
   // The same head the opening result named; a newer head is refused, never mixed in.
-  const [detail, reviews, artifacts] = await Promise.all([
+  const [detail, review, artifacts] = await Promise.all([
     settled("comforge_pr", {
-      repository: input.repository,
-      number: input.number,
+      repository: target.repository,
+      number,
       include: ["checks", "files"],
+      pageSize: 50,
       ...(head ? { expectedHeadSha: head } : {}),
     }),
-    settled("comforge_reviews", { repository: input.repository, pr: input.number }),
-    settled("comforge_artifacts", { repository: input.repository, pr: input.number }),
+    reviews(),
+    settled("comforge_artifacts", { repository: target.repository, pr: number }),
   ]);
+  // A later result replaced this dashboard while its reads were in flight.
+  if (generation !== shown) return;
+  const fetchedAt = new Date().toISOString();
   const d = detail instanceof Error ? undefined : ((detail.data ?? {}) as Json);
   // Each result is the comforge-mcp/v1 envelope: what the View shows is its `data`.
   const dataOf = (r: Json | Error) => (r instanceof Error ? r : ((r.data ?? {}) as Json));
+  const focused = document.activeElement?.getAttribute("aria-label") ?? null;
   root.replaceChildren(
-    renderPullRequest(d ?? first, fetchedAt),
+    renderPullRequest((d?.pullRequest as Json | undefined) ?? pr, fetchedAt),
     detail instanceof Error
       ? section("Pull request", el("p", { class: "error" }, detail.message))
       : renderChecks(d?.checks as Json | undefined),
-    renderReviews(dataOf(reviews), head),
+    renderReviews(review, head),
     renderFiles(
       d?.files as Json[] | undefined,
       detail instanceof Error ? undefined : (detail.page as Json),
     ),
-    renderArtifacts(dataOf(artifacts)),
+    renderArtifacts(target, dataOf(artifacts)),
   );
+  root.removeAttribute("aria-busy");
+  // A re-render keeps keyboard focus on the same control where it still exists.
+  if (focused)
+    for (const b of root.querySelectorAll("button"))
+      if (b.getAttribute("aria-label") === focused) b.focus();
 }
 
 app.ontoolinput = (params) => {
@@ -342,15 +459,15 @@ app.ontoolinput = (params) => {
 };
 app.ontoolresult = (result) => {
   try {
-    void show(structured(result as never));
+    void show(structured(result as never), { ...input });
   } catch (error) {
-    root.replaceChildren(el("p", { class: "error" }, (error as Error).message));
+    root.replaceChildren(status((error as Error).message, "error"));
   }
 };
 app.onhostcontextchanged = (context) => {
   if (context.theme) applyDocumentTheme(context.theme);
 };
-root.replaceChildren(el("p", { class: "note" }, "Waiting for a comforge_pr result…"));
+root.replaceChildren(status("Waiting for a comforge_pr result…"));
 await app.connect(new PostMessageTransport(window.parent, window.parent));
 const theme = app.getHostContext()?.theme;
 if (theme) applyDocumentTheme(theme);
