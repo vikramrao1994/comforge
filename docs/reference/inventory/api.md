@@ -771,7 +771,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.16.0
+## `@comforge/mcp` 0.17.0
 
 ### `@comforge/mcp`
 
