@@ -9,8 +9,10 @@ import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   type AppsOptions,
+  appReads,
   appsExtension,
-  REVIEW_DASHBOARD_READS,
+  KNOWLEDGE_EXPLORER_READS,
+  KNOWLEDGE_EXPLORER_TOOL_META,
   REVIEW_DASHBOARD_TOOL_META,
 } from "./apps.ts";
 import {
@@ -378,7 +380,8 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
     throw new Error("taskTools needs tasks: { store, worker } to keep them in");
   const nativeTasks = planned.executionAvailable && taskTools.length > 0;
   const offerTasks = options.tasks !== undefined && (nativeTasks || hostTools.size > 0);
-  const offerApps = options.apps?.reviewDashboard === true && planned.tools.includes("comforge_pr");
+  const views = viewsOf(options.apps, planned.tools);
+  const offerApps = views.reviewDashboard || views.knowledgeExplorer;
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -400,7 +403,7 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
       ...(offerTasks || offerApps
         ? {
             extensions: [
-              ...(offerApps ? [appsExtension()] : []),
+              ...(offerApps ? [appsExtension(views)] : []),
               ...(offerTasks
                 ? [
                     tasksExtension({
@@ -463,6 +466,19 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
   );
   registerComforgeTools(server, options);
   return server;
+}
+
+/**
+ * The Views a server offers: the dashboard where the principal lists `comforge_pr`, the explorer
+ * where it lists all three knowledge reads. Each is off unless the host turns it on.
+ */
+function viewsOf(apps: AppsOptions | undefined, listed: readonly ToolName[]) {
+  return {
+    reviewDashboard: apps?.reviewDashboard === true && listed.includes("comforge_pr"),
+    knowledgeExplorer:
+      apps?.knowledgeExplorer === true &&
+      [...KNOWLEDGE_EXPLORER_READS].every((n) => listed.includes(n as ToolName)),
+  };
 }
 
 /** What `registerComforgeTools` registered, for the host's own discovery and audit. */
@@ -553,6 +569,26 @@ export function registerComforgeTools(
     tools,
     omittedTracker,
   } = planTools(options);
+  // The Views this server offers, and the reads they may call (their union: a host enforces
+  // visibility per tool, so it cannot tell one View's call from another's). Every other tool is
+  // the model's only, so a host that enforces visibility keeps writes and unrelated reads from
+  // the Views.
+  const appViews = {
+    reviewDashboard: options.apps?.reviewDashboard === true,
+    knowledgeExplorer: viewsOf(options.apps, tools).knowledgeExplorer,
+  };
+  const reads = appReads(appViews);
+  const viewMeta = (name: ToolName) =>
+    !appViews.reviewDashboard && !appViews.knowledgeExplorer
+      ? {}
+      : appViews.reviewDashboard && name === "comforge_pr"
+        ? { _meta: REVIEW_DASHBOARD_TOOL_META }
+        : appViews.knowledgeExplorer && KNOWLEDGE_EXPLORER_READS.has(name)
+          ? { _meta: KNOWLEDGE_EXPLORER_TOOL_META }
+          : reads.has(name)
+            ? {}
+            : { _meta: { ui: { visibility: ["model"] } } };
+
   const target = server as unknown as {
     registerTool(name: string, config: unknown, callback: unknown): unknown;
   };
@@ -597,15 +633,7 @@ export function registerComforgeTools(
         description: contract.description,
         inputSchema: INPUTS[name],
         ...(options.compactDiscovery ? {} : { outputSchema: output(name) }),
-        ...(options.apps?.reviewDashboard === true
-          ? name === "comforge_pr"
-            ? { _meta: REVIEW_DASHBOARD_TOOL_META }
-            : REVIEW_DASHBOARD_READS.has(name)
-              ? {}
-              : // The View calls four reads; every other tool is the model's only, so a host
-                // that enforces visibility keeps writes and unrelated reads from the View.
-                { _meta: { ui: { visibility: ["model"] } } }
-          : {}),
+        ...viewMeta(name),
         annotations: {
           readOnlyHint: !contract.executes && !contract.writes,
           destructiveHint: contract.destructive,

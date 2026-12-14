@@ -197,11 +197,54 @@ as any call.
 
 What the View states: check runs are not merge readiness, an advisory review is not an approval,
 and a verified hash names the published bytes, not their author or correctness. Untrusted text is
-shown as text, isolated, with bidirectional controls made visible. The View is about 430 KB of HTML
-(it bundles the official `App` class), loaded only when its resource is read. A host that bundles
-the package into one file (a Worker, for example) carries it too, about 425 KB, unless its bundler
-splits dynamic imports.
-`bun run test:mcp-view` renders it in Chromium against hostile, broken and empty fixtures.
+shown as text, isolated, with bidirectional controls made visible.
+
+### Knowledge explorer
+
+Since 0.17.0, `apps: { knowledgeExplorer: true }` gives the three knowledge tools a read-only
+View, `ui://comforge/knowledge-explorer`. It is off by default and independent of the dashboard.
+It is offered only where the principal lists all three of `comforge_knowledge_search`, `_get` and
+`_status`, so never without a knowledge source. The `comforge-mcp` executable does not turn it on.
+
+- **What it shows:** what the knowledge tools return, and nothing more.
+  - The bound repository, with the index's freshness exactly as reported: `current`, `refreshed`,
+    `stale`, `snapshot`, `behind` or `unknown`, or `unavailable` when the status cannot be read.
+  - The indexed and reference heads, and the retrieval mode (`lexical`, `hybrid`) as reported.
+  - A search with the filter the tool supports (document type). Results come in the order, rank
+    and score the search gave.
+  - Each document's sections on request, with citations: path, lines, commit and digest.
+  - Related documents only from a search for the same ticket. There is no invented graph and no
+    re-ranking.
+- **Not evidence:** results from a `stale`, `behind` or `unknown` index are marked as not
+  evidence. Sections the index no longer holds are shown as expired.
+- **It reads exactly those three tools.** With the explorer on, every other tool is marked
+  `visibility: ["model"]`. With both Views on, the tools either View reads are callable from a
+  View. Visibility is per tool, so a host cannot tell which View called. Each View's code calls
+  only its own reads.
+- **Sharing evidence is the person's act.** Sections are shared only when the person selects them
+  and presses Share: at most 5 sections of 2,000 characters each. Each is labelled as untrusted
+  repository documentation, with its citation. The View uses the host's `updateModelContext`, or
+  `sendMessage` where only that is offered. Nothing is shared automatically, and nothing in
+  retrieved text is acted on.
+- **It opens no link and fetches nothing:** the knowledge tools return no URLs, and the CSP
+  allowlists are empty.
+- **No new provider calls:** browsing uses the same tools a model would call. Retrieval, freshness
+  and citations are unchanged.
+
+Rendering is DOM construction with `textContent` only. It works with keyboard and screen readers,
+in light and dark, and honours reduced motion. The View uses no `<form>`, because a host sandbox
+without `allow-forms` blocks submission. `bun run test:mcp-view` renders both Views in Chromium
+against hostile, empty and broken fixtures, with axe.
+
+### View modules and bundle size
+
+Each View is about 430 KB of HTML (it bundles the official `App` class). Each is a module of its
+own, loaded only when its resource is read, through a public entry point:
+`@comforge/mcp/views/review-dashboard` and `@comforge/mcp/views/knowledge-explorer` (since 0.17.0).
+A host that bundles the package into one file (a Worker, for example) carries every View its
+bundler can reach, unless it leaves a View's entry point out. With Apps off, a host may resolve both
+entry points to a module that throws (see [the bundling contract](#bundling-contract)). A View left
+out that way fails its resource read; it is never served by mistake.
 
 ## Profiles
 
@@ -350,6 +393,34 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   own abort signal and detaches it when the answer is complete, which SDK 2.5.0 needs to release
   each served instance, and resolves only when every tool call of the exchange has finished, so a
   concurrency bound holds for the work even when a client disconnects.
+- **A framework's request (0.17.0).** `serve` accepts any object of `Request`'s shape. This covers
+  a route handler's request under Next.js on Bun, and one from another realm. A native request is
+  copied as before. Any other is rebuilt from this runtime's types:
+  - its URL, method and headers, without the original `Content-Length` or `Transfer-Encoding`;
+  - for a method with a body, the body's bytes, read within `maxBodyBytes`. A declared length over
+    the bound is 413 before anything is read, a body that grows past it is 413, and an unreadable
+    body is 400, as the SDK answers;
+  - its signal, followed whatever its class. `serve(request, principal, { signal: null })` follows
+    none: for a framework whose request signal aborts before the client has gone.
+
+  Before 0.17.0 such a request became a bodiless `GET` on Bun (405 for every call) and an error on
+  Node. A host that rebuilt the request itself as a workaround can drop that once it runs 0.17.0.
+
+#### Bundling contract
+
+- **One copy of `@modelcontextprotocol/server`.** `build` must return the `McpServer` of the SDK
+  copy `@comforge/mcp` itself loads. A bundler that inlines a second copy of the SDK into the
+  application while the package loads its own from `node_modules` produces a server that fails
+  only on 2026-07-28 requests, inside the SDK. Next.js, for example, does this when
+  `@comforge/mcp` is in `serverExternalPackages` and the SDK is not. Since 0.17.0 such a server is
+  refused at once with a 500 whose message names the cause. Keep the SDK external wherever the
+  package is, or bundle both. A deployment test that fails when one is external and the other is
+  not keeps it that way.
+- **Views.** A one-file bundle that serves no View may resolve `@comforge/mcp/views/*` to a module
+  that throws: the Views are reached only through those two entry points. A host that turns a View
+  on must bundle its entry point.
+- **Nothing else is loaded lazily** except the optional peers (`@comforge/knowledge`,
+  `@comforge/artifacts`) and the task worker's thread entry.
 - **What a request costs.** Each request builds its server (about 0.2 to 0.3 ms more server time
   than 0.15.0; the output schemas are built once per process) and its answer is held in memory until complete, up to the largest result (an image of
   up to 5 MB from `comforge_artifact_content`). There is no process-wide cap since the session

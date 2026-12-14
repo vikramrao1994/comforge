@@ -37,6 +37,7 @@
       "apps/website/*.config.ts",
       "apps/knowledge-mcp/**/*.ts",
       "!!packages/mcp/src/apps/reviewDashboardView.ts",
+      "!!packages/mcp/src/apps/knowledgeExplorerView.ts",
       "!!apps/knowledge-mcp/dist",
       "!!apps/knowledge-mcp/dist-test",
       "!!apps/knowledge-mcp/dist-tampered",

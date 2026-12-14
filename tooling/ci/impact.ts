@@ -88,8 +88,9 @@ export interface Decision {
     /** The TypeScript examples, installed from npm and run (job `examples`). */
     readonly examples: JobDecision;
     /**
-     * The MCP Apps review dashboard in Chromium (job `mcp-view`, tooling/apps/viewCheck.ts):
-     * whenever @comforge/mcp, which serves the View, is affected, or the change is broad.
+     * The MCP Apps Views in Chromium (job `mcp-view`, tooling/apps/checkViews.ts: the review
+     * dashboard and the knowledge explorer): whenever @comforge/mcp, which serves them, is
+     * affected, or the change is broad.
      */
     readonly mcpView: JobDecision;
   };
@@ -645,7 +646,7 @@ export function summary(d: Decision): string {
       d.jobs.examples.reason,
     ),
     row(
-      "MCP review dashboard View (Chromium, official AppBridge, axe)",
+      "MCP Apps Views (Chromium, official AppBridge, axe)",
       d.jobs.mcpView.run ? "yes" : "skipped",
       d.jobs.mcpView.reason,
     ),
