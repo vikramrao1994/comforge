@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Host tools as tasks: hostTasksExtension and the taskTools option offer a host's own registered, allowlisted tools as MCP Tasks under the existing store, limits, lease and retention, with revision and authorization rechecked at claim, a shared quota hook, and no stored input.",
+  "breaking": null,
+  "covers": []
+}

@@ -49,7 +49,13 @@ import {
   ToolRefusal,
   type ToolSuccess,
 } from "./results.ts";
-import { isLocalTaskWorker, type TaskHost, tasksExtension } from "./tasks.ts";
+import {
+  checkTaskTools,
+  isLocalTaskWorker,
+  type TaskHost,
+  type TaskToolDescriptor,
+  tasksExtension,
+} from "./tasks.ts";
 import {
   type CallContext,
   HANDLERS,
@@ -119,6 +125,13 @@ export interface ComforgeMcpOptions {
    * local reference worker is refused there.
    */
   tasks?: TaskHost;
+  /**
+   * 0.17.0: the host's own tools offered as tasks, in `tasks`' store and under its limits: a
+   * closed allowlist of tools the host registers on the returned server itself, never a name in
+   * the package's `comforge_` namespace (tasks.ts, `TaskToolDescriptor`). Needs `tasks`. A host
+   * composing with `registerComforgeTools` installs `hostTasksExtension` on its own server.
+   */
+  taskTools?: Readonly<Record<string, TaskToolDescriptor>>;
   /**
    * 0.16.0: MCP Apps (apps.ts). `reviewDashboard` puts a read-only pull request View on
    * `comforge_pr` for clients that render Apps; others see the same tool and results.
@@ -360,8 +373,11 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
     throw new Error(
       "the local task worker runs with the CLI's default state, policy and credentials; a host with its own supplies a TaskWorker that applies them",
     );
-  const offerTasks =
-    options.tasks !== undefined && planned.executionAvailable && taskTools.length > 0;
+  const hostTools = checkTaskTools(options.taskTools);
+  if (hostTools.size > 0 && !options.tasks)
+    throw new Error("taskTools needs tasks: { store, worker } to keep them in");
+  const nativeTasks = planned.executionAvailable && taskTools.length > 0;
+  const offerTasks = options.tasks !== undefined && (nativeTasks || hostTools.size > 0);
   const offerApps = options.apps?.reviewDashboard === true && planned.tools.includes("comforge_pr");
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
@@ -390,7 +406,8 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
                     tasksExtension({
                       host: options.tasks as TaskHost,
                       principal: planned.principal,
-                      listed: planned.tools,
+                      listed: nativeTasks ? planned.tools : [],
+                      hostTools,
                       binding: (id) => {
                         if (typeof id !== "string") return null;
                         try {

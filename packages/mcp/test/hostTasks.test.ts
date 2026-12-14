@@ -1,0 +1,557 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import {
+  Client,
+  type ClientExtension,
+  InMemoryTransport,
+  ProtocolError,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
+import { z } from "zod";
+import type { Principal } from "../src/contracts.ts";
+import { createPrincipalServing } from "../src/perRequest.ts";
+import { createComforgeMcpServer } from "../src/server.ts";
+import {
+  createFileTaskStore,
+  createMemoryTaskStore,
+  createThreadTaskWorker,
+  type HostTaskStore,
+  hostTasksExtension,
+  stopTasks,
+  TASK_RECORD_SCHEMA,
+  TASKS_EXTENSION,
+  type TaskRecord,
+  type TaskStore,
+} from "../src/tasks.ts";
+import { createCostfulHost } from "./fixtures/costfulHost.ts";
+import { createWorld, principal, type World } from "./harness.ts";
+
+// #153 (#158 C): a host offers its own, already registered tools as tasks, through the package's
+// store, admission, limits, lease and retention. Real 2026-07-28 wire through the SDK's client;
+// the renderer is a fake (fixtures/costfulHost.ts): no provider, no write.
+
+const ALICE: Principal = { id: "alice", profiles: ["read-only"], repositories: "*" };
+const BOB: Principal = { id: "bob", profiles: ["read-only"], repositories: "*" };
+const MALLORY: Principal = { id: "mallory", profiles: ["read-only"], repositories: "*" };
+
+let dirs: string[] = [];
+let world: World | null = null;
+afterEach(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  dirs = [];
+  world?.dispose();
+  world = null;
+});
+
+function fileStore() {
+  const dir = mkdtempSync(path.join(tmpdir(), "comforge-host-tasks-"));
+  dirs.push(dir);
+  return { dir, store: createFileTaskStore(dir) };
+}
+
+function taskClient(declare = true, era: "modern" | "legacy" = "modern") {
+  const tasks: ClientExtension = {
+    id: TASKS_EXTENSION,
+    setup(ctx) {
+      ctx.capability({});
+      ctx.acceptResultType("tools/call", "task");
+    },
+  };
+  return new Client(
+    { name: "tasks", version: "0" },
+    {
+      ...(era === "modern" ? { versionNegotiation: { mode: { pin: "2026-07-28" } } } : {}),
+      ...(declare ? { extensions: [tasks] } : {}),
+    },
+  );
+}
+
+const Any = z.looseObject({});
+/** One principal's connection to `build` over the in-process transport. */
+async function connect(build: () => McpServer, client = taskClient()) {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const serving = serveSdkStdio(build, { transport: a });
+  await client.connect(b);
+  // biome-ignore lint/suspicious/noExplicitAny: wire results are read by path
+  const request = (method: string, params: Record<string, unknown>): Promise<any> =>
+    client.request({ method, params } as never, Any as never);
+  return {
+    request,
+    call: (name: string, args: Record<string, unknown>) =>
+      request("tools/call", { name, arguments: args }),
+    close: async () => {
+      await client.close();
+      await serving.close();
+    },
+  };
+}
+type Conn = Awaited<ReturnType<typeof connect>>;
+
+async function settle(c: Conn, taskId: string) {
+  for (let i = 0; i < 400; i++) {
+    const t = await c.request("tasks/get", { taskId });
+    if (t.status !== "working") return t;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("task did not settle");
+}
+
+async function refused(p: Promise<unknown>) {
+  try {
+    await p;
+  } catch (error) {
+    if (error instanceof ProtocolError) return error.message;
+    throw error;
+  }
+  throw new Error("expected a protocol error");
+}
+
+const input = (recordId = "rec_one", tone = "warm") => ({ recordId, tone });
+const tasksOf = (store: TaskStore, limits: HostTaskStore["limits"] = {}): HostTaskStore => ({
+  store,
+  limits: { pollIntervalMs: 20, leaseMs: 300, ...limits },
+});
+
+describe("a host's own tool as a task (2026-07-28)", () => {
+  test("tools/call answers a task; tasks/get completes it with the tool's ordinary result", async () => {
+    const g = createCostfulHost({ providerMs: 80 });
+    const { dir, store } = fileStore();
+    const tasks = tasksOf(store);
+    const c = await connect(() => g.server(ALICE, tasks));
+    const created = await c.call("render_report", input("rec_one", "secret-tone-x"));
+    expect(created).toMatchObject({ resultType: "task", status: "working", ttlMs: 3_600_000 });
+    expect(created.taskId).toMatch(/^task_[0-9a-f]{32}$/);
+    const done = await settle(c, created.taskId);
+    expect(done.status).toBe("completed");
+    expect(done.result.structuredContent).toEqual({
+      documentId: "doc_report_rec_one_r1",
+      revision: "1",
+      tone: "secret-tone-x",
+    });
+    expect(done.result.content[0].text).toBe("rendered doc_report_rec_one_r1");
+    // The record holds what binds the task and the host's reference, never the input.
+    const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+    expect(files).toHaveLength(1);
+    const raw = readFileSync(path.join(dir, files[0] as string), "utf8");
+    const record = JSON.parse(raw) as TaskRecord;
+    expect(record).toMatchObject({
+      schema: TASK_RECORD_SCHEMA,
+      kind: "host",
+      tool: "render_report",
+      principal: "alice",
+      repository: "",
+      hostTask: { revision: "1", reference: "record:rec_one", costful: true, started: true },
+    });
+    expect(raw).not.toContain('rec_one","tone');
+    expect(record.inputDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(g.charges).toHaveLength(1);
+    await c.close();
+  });
+
+  test("synchronous: a client without the declaration, a 2025-era client, a server without tasks, an invalid input", async () => {
+    const g = createCostfulHost();
+    const tasks = tasksOf(createMemoryTaskStore());
+    for (const [build, client] of [
+      [() => g.server(ALICE, tasks), taskClient(false)],
+      [() => g.server(ALICE, tasks), taskClient(true, "legacy")],
+      [() => g.server(ALICE, null), taskClient(true)],
+    ] as const) {
+      const c = await connect(build, client);
+      const r = await c.call("render_summary", input());
+      expect(r.resultType ?? "complete").toBe("complete");
+      expect(r.structuredContent.documentId).toBe("doc_summary_rec_one_r1");
+      await c.close();
+    }
+    // An input the descriptor rejects is the synchronous call's, which refuses it.
+    const c = await connect(() => g.server(ALICE, tasks));
+    const bad = await c.call("render_summary", input("rec_unknown"));
+    expect(bad.resultType ?? "complete").toBe("complete");
+    expect(await tasks.store.list()).toHaveLength(0);
+    await c.close();
+  });
+
+  test("the identical call joins and is charged once; a distinct input never joins", async () => {
+    const g = createCostfulHost({ providerMs: 150 });
+    const tasks = tasksOf(createMemoryTaskStore(), { maxWorkingPerPrincipal: 4 });
+    const c = await connect(() => g.server(ALICE, tasks));
+    const [a, b, d] = await Promise.all([
+      c.call("render_report", input()),
+      c.call("render_report", input()),
+      c.call("render_report", input("rec_one", "formal")),
+    ]);
+    expect(a.taskId).toBe(b.taskId);
+    expect(d.taskId).not.toBe(a.taskId);
+    expect(g.charges).toHaveLength(2);
+    // Another tool with the same input is another task.
+    const summary = await c.call("render_summary", input());
+    expect(summary.taskId).not.toBe(a.taskId);
+    await Promise.all([a, d, summary].map((t) => settle(c, t.taskId)));
+    expect(g.provider).toHaveLength(3);
+    await c.close();
+  });
+
+  test("one quota for synchronous calls and tasks; concurrent submissions never overrun it", async () => {
+    const g = createCostfulHost({ quota: 3, providerMs: 30 });
+    const tasks = tasksOf(createMemoryTaskStore(), { maxWorking: 50, maxWorkingPerPrincipal: 50 });
+    // One synchronous call uses one of the three.
+    const sync = await connect(() => g.server(ALICE, tasks), taskClient(false));
+    expect((await sync.call("render_report", input())).structuredContent.documentId).toBeDefined();
+    await sync.close();
+    const c = await connect(() => g.server(ALICE, tasks));
+    const answers = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => c.call("render_report", input("rec_two", `t${i}`))),
+    );
+    const created = answers.filter((r) => r.resultType === "task");
+    const refusals = answers.filter((r) => r.resultType !== "task");
+    expect(created).toHaveLength(2);
+    expect(refusals).toHaveLength(6);
+    for (const r of refusals) {
+      expect(r.isError).toBe(true);
+      expect(JSON.parse(r.content[0].text)).toMatchObject({
+        code: "quota-exceeded",
+        retryable: false,
+      });
+    }
+    expect(g.used.get("alice")).toBe(3);
+    await Promise.all(created.map((t) => settle(c, t.taskId)));
+    await c.close();
+  });
+
+  test("a revision that moves between submission and claim fails the task: nothing runs, the charge is refunded", async () => {
+    const g = createCostfulHost();
+    const tasks = tasksOf(createMemoryTaskStore());
+    const c = await connect(() => g.server(ALICE, tasks));
+    g.moveRevisionAfter(1); // the read at submission, then the record changes
+    const created = await c.call("render_report", input());
+    const done = await settle(c, created.taskId);
+    expect(done.status).toBe("failed");
+    expect(done.error.data).toMatchObject({ code: "revision-moved", retryable: false });
+    expect(g.provider).toHaveLength(0);
+    expect(g.refunds).toHaveLength(1);
+    expect(g.used.get("alice")).toBe(0);
+    await c.close();
+  });
+
+  test("authorization: refused at submission; after revocation the task is unknown to reads and cancels; another principal never sees it", async () => {
+    const g = createCostfulHost({ providerMs: 200 });
+    const tasks = tasksOf(createMemoryTaskStore());
+    const m = await connect(() => g.server(MALLORY, tasks));
+    const denied = await m.call("render_report", input());
+    expect(denied.isError).toBe(true);
+    expect(JSON.parse(denied.content[0].text).code).toBe("task-unauthorized");
+    expect(g.charges).toHaveLength(0);
+    await m.close();
+
+    const a = await connect(() => g.server(ALICE, tasks));
+    const b = await connect(() => g.server(BOB, tasks));
+    const created = await a.call("render_report", input());
+    expect(await refused(b.request("tasks/get", { taskId: created.taskId }))).toContain(
+      "unknown task",
+    );
+    expect(await refused(b.request("tasks/cancel", { taskId: created.taskId }))).toContain(
+      "unknown task",
+    );
+    g.revoke("alice");
+    expect(await refused(a.request("tasks/get", { taskId: created.taskId }))).toContain(
+      "unknown task",
+    );
+    expect(await refused(a.request("tasks/cancel", { taskId: created.taskId }))).toContain(
+      "unknown task",
+    );
+    // A started provider call is not clawed back: the documented limit.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(g.provider).toHaveLength(1);
+    await a.close();
+    await b.close();
+  });
+
+  test("cancel: a handler that stops is cancelled; one that finishes anyway is completed (the result wins)", async () => {
+    for (const ignoreAbort of [false, true]) {
+      const g = createCostfulHost({ providerMs: 200, ignoreAbort });
+      const tasks = tasksOf(createMemoryTaskStore());
+      const c = await connect(() => g.server(ALICE, tasks));
+      const created = await c.call("render_report", input());
+      await new Promise((r) => setTimeout(r, 40));
+      await c.request("tasks/cancel", { taskId: created.taskId });
+      const done = await settle(c, created.taskId);
+      expect(g.provider[0]?.aborted).toBe(true);
+      expect(done.status).toBe(ignoreAbort ? "completed" : "cancelled");
+      expect(g.refunds).toHaveLength(0);
+      await c.close();
+    }
+  });
+
+  test("timeout, a failing handler and a shutdown fail with their own codes and fixed text", async () => {
+    const slow = createCostfulHost({ providerMs: 5_000 });
+    const t1 = tasksOf(createMemoryTaskStore(), { timeoutMs: 60 });
+    const c1 = await connect(() => slow.server(ALICE, t1));
+    const timed = await settle(c1, (await c1.call("render_report", input())).taskId);
+    expect(timed.error.data.code).toBe("task-timeout");
+    await c1.close();
+
+    const broken = createCostfulHost({ fail: true });
+    const t2 = tasksOf(createMemoryTaskStore());
+    const c2 = await connect(() => broken.server(ALICE, t2));
+    const failed = await settle(c2, (await c2.call("render_report", input())).taskId);
+    expect(failed.error.data.code).toBe("task-failed");
+    expect(JSON.stringify(failed)).not.toContain("/srv/secret");
+    await c2.close();
+
+    const g = createCostfulHost({ providerMs: 5_000, ignoreAbort: true });
+    const t3 = tasksOf(createMemoryTaskStore());
+    const c3 = await connect(() => g.server(ALICE, t3));
+    const working = await c3.call("render_report", input());
+    await new Promise((r) => setTimeout(r, 30));
+    await stopTasks(t3);
+    const stopped = await c3.request("tasks/get", { taskId: working.taskId });
+    expect(stopped.error.data.code).toBe("task-stopped");
+    await c3.close();
+  });
+
+  test("a lost worker: a costful call that started is outcome-unknown, one that had not is worker-lost; neither runs again", async () => {
+    const g = createCostfulHost();
+    const store = createMemoryTaskStore();
+    const at = new Date().toISOString();
+    const base = (taskId: string, started: boolean): TaskRecord => ({
+      schema: TASK_RECORD_SCHEMA,
+      taskId,
+      status: "working",
+      statusMessage: "running",
+      createdAt: at,
+      lastUpdatedAt: at,
+      ttlMs: 60_000,
+      principal: "alice",
+      repository: "",
+      tool: "render_report",
+      kind: "host",
+      hostTask: { revision: "1", reference: null, costful: true, started },
+      action: null,
+      initiative: "",
+      inputDigest: "0".repeat(64),
+      head: null,
+      attempt: 1,
+      owner: "a-crashed-instance",
+      leaseUntil: Date.now() - 1,
+      cancelRequested: false,
+    });
+    const startedId = `task_${"a".repeat(32)}`;
+    const queuedId = `task_${"b".repeat(32)}`;
+    await store.create(base(startedId, true));
+    await store.create(base(queuedId, false));
+    // The restarted instance: a new runner on the same store.
+    const c = await connect(() => g.server(ALICE, tasksOf(store)));
+    const s1 = await c.request("tasks/get", { taskId: startedId });
+    const s2 = await c.request("tasks/get", { taskId: queuedId });
+    expect(s1.status).toBe("failed");
+    expect(s1.error.data.code).toBe("outcome-unknown");
+    expect(s2.error.data.code).toBe("worker-lost");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(g.provider).toHaveLength(0);
+    // A retry is an explicit new task.
+    const again = await c.call("render_report", input());
+    expect(again.taskId).not.toBe(startedId);
+    await settle(c, again.taskId);
+    await c.close();
+  });
+
+  test("records of either kind stay where they belong; a finished task expires", async () => {
+    world = createWorld();
+    const store = createMemoryTaskStore();
+    let clock = Date.now();
+    const at = new Date(clock).toISOString();
+    // A 0.16.0 record (no kind): a host-only server does not see it.
+    const legacyId = `task_${"c".repeat(32)}`;
+    await store.create({
+      schema: TASK_RECORD_SCHEMA,
+      taskId: legacyId,
+      status: "completed",
+      createdAt: at,
+      lastUpdatedAt: at,
+      ttlMs: 60_000,
+      principal: "alice",
+      repository: "widgets",
+      tool: "comforge_verify",
+      action: null,
+      initiative: "DEMO-1",
+      inputDigest: "1".repeat(64),
+      head: "abc",
+      attempt: 1,
+      owner: "x",
+      leaseUntil: 0,
+      cancelRequested: false,
+      result: { content: [], resultType: "complete" },
+    });
+    const g = createCostfulHost();
+    const tasks = { ...tasksOf(store), now: () => clock };
+    const c = await connect(() => g.server(ALICE, tasks));
+    expect(await refused(c.request("tasks/get", { taskId: legacyId }))).toContain("unknown task");
+    const created = await c.call("render_report", input());
+    const done = await settle(c, created.taskId);
+    expect(done.status).toBe("completed");
+    await c.close();
+    // The native server reads its own record and never a host tool's.
+    const native = await connect(() =>
+      createComforgeMcpServer({
+        repositories: [(world as World).binding],
+        host: (world as World).host(),
+        principal: { ...principal(["executor", "read-only"]), id: "alice" },
+        transport: "stdio",
+        tasks: {
+          store,
+          worker: createThreadTaskWorker(),
+          now: () => clock,
+        },
+      }),
+    );
+    expect((await native.request("tasks/get", { taskId: legacyId })).status).toBe("completed");
+    expect(await refused(native.request("tasks/get", { taskId: created.taskId }))).toContain(
+      "unknown task",
+    );
+    await native.close();
+    // Past its lifetime the finished task is gone.
+    clock += 3_600_000 + 61_000;
+    const later = await connect(() => g.server(ALICE, tasks));
+    expect(await refused(later.request("tasks/get", { taskId: created.taskId }))).toContain(
+      "unknown task",
+    );
+    await later.close();
+  });
+
+  test("per-principal and global limits hold for host tasks", async () => {
+    const g = createCostfulHost({ providerMs: 200 });
+    const tasks = tasksOf(createMemoryTaskStore(), { maxWorking: 3, maxWorkingPerPrincipal: 2 });
+    const a = await connect(() => g.server(ALICE, tasks));
+    const b = await connect(() => g.server(BOB, tasks));
+    const r = await Promise.all([
+      a.call("render_report", input("rec_one", "1")),
+      a.call("render_report", input("rec_one", "2")),
+      a.call("render_report", input("rec_one", "3")),
+    ]);
+    expect(r.filter((x) => x.resultType === "task")).toHaveLength(2);
+    expect(JSON.parse(r.find((x) => x.resultType !== "task").content[0].text).code).toBe(
+      "task-limit",
+    );
+    const b1 = await b.call("render_report", input("rec_one", "4"));
+    const b2 = await b.call("render_report", input("rec_one", "5"));
+    expect(b1.resultType).toBe("task");
+    expect(JSON.parse(b2.content[0].text).code).toBe("task-limit");
+    // A refusal charged nothing.
+    expect(g.charges).toHaveLength(3);
+    await new Promise((res) => setTimeout(res, 350));
+    await a.close();
+    await b.close();
+  });
+});
+
+describe("what a host cannot configure", () => {
+  test("a name in the package's namespace, a descriptor without its hooks, no tools, taskTools without tasks", () => {
+    const g = createCostfulHost();
+    const tasks = tasksOf(createMemoryTaskStore());
+    const d = g.tools.render_report;
+    expect(() =>
+      hostTasksExtension({ tasks, principal: ALICE, tools: { comforge_verify: d } }),
+    ).toThrow("own namespace");
+    expect(() => hostTasksExtension({ tasks, principal: ALICE, tools: { Comforge_x: d } })).toThrow(
+      "own namespace",
+    );
+    expect(() =>
+      hostTasksExtension({
+        tasks,
+        principal: ALICE,
+        tools: { x: { ...d, revision: undefined } as never },
+      }),
+    ).toThrow("revision must be a function");
+    expect(() => hostTasksExtension({ tasks, principal: ALICE, tools: {} })).toThrow(
+      "at least one",
+    );
+    world = createWorld();
+    expect(() =>
+      createComforgeMcpServer({
+        repositories: [world?.binding as never],
+        host: (world as World).host(),
+        principal: ALICE,
+        transport: "stdio",
+        taskTools: { render_report: d },
+      }),
+    ).toThrow("taskTools needs tasks");
+  });
+
+  test("a descriptor for a tool the server never registered never becomes a task", async () => {
+    const g = createCostfulHost();
+    const tasks = tasksOf(createMemoryTaskStore());
+    const c = await connect(
+      () =>
+        new McpServer(
+          { name: "bare", version: "1" },
+          { extensions: [hostTasksExtension({ tasks, principal: ALICE, tools: g.tools })] },
+        ),
+    );
+    await expect(c.call("render_report", input())).rejects.toThrow();
+    expect(await tasks.store.list()).toHaveLength(0);
+    expect(g.provider).toHaveLength(0);
+    await c.close();
+  });
+});
+
+describe("host tasks over Streamable HTTP, through createPrincipalServing", () => {
+  test("submit and poll over per-request servers; the task outlives the request that made it", async () => {
+    const g = createCostfulHost({ providerMs: 60 });
+    const tasks = tasksOf(fileStore().store);
+    const serving = createPrincipalServing({ build: (p) => g.server(p, tasks) });
+    const client = taskClient();
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("https://host.example.test/mcp"), {
+        fetch: async (input, init) => serving.serve(new Request(input, init), ALICE),
+      }),
+    );
+    // biome-ignore lint/suspicious/noExplicitAny: wire results are read by path
+    const request = (method: string, params: Record<string, unknown>): Promise<any> =>
+      client.request({ method, params } as never, Any as never);
+    const created = await request("tools/call", {
+      name: "render_summary",
+      arguments: input("rec_two"),
+    });
+    expect(created.resultType).toBe("task");
+    let done = created;
+    for (let i = 0; i < 200 && done.status === "working"; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      done = await request("tasks/get", { taskId: created.taskId });
+    }
+    expect(done.status).toBe("completed");
+    expect(done.result.structuredContent.documentId).toBe("doc_summary_rec_two_r1");
+    await client.close();
+    await serving.close();
+  });
+
+  test("createComforgeMcpServer offers the host's tools as tasks next to the native ones", async () => {
+    world = createWorld();
+    const g = createCostfulHost({ providerMs: 20 });
+    const store = createMemoryTaskStore();
+    const build = () => {
+      const s = createComforgeMcpServer({
+        repositories: [(world as World).binding],
+        host: (world as World).host(),
+        principal: { ...principal(["read-only"]), id: "alice" },
+        transport: "stdio",
+        tasks: { store, worker: createThreadTaskWorker(), limits: { pollIntervalMs: 20 } },
+        taskTools: { render_report: g.tools.render_report },
+      });
+      // The host registers its tool on the returned server, as with any composition.
+      s.registerTool(
+        "render_report",
+        { description: "x", inputSchema: z.object({ recordId: z.string(), tone: z.string() }) },
+        async () => ({ content: [{ type: "text", text: "sync" }] }),
+      );
+      return s;
+    };
+    const c = await connect(build);
+    const created = await c.call("render_report", input());
+    expect(created.resultType).toBe("task");
+    expect((await settle(c, created.taskId)).status).toBe("completed");
+    await c.close();
+  });
+});

@@ -118,6 +118,57 @@ Task scheduling state is not the operation ledger and not validation evidence: v
 record their evidence in the initiative's state, as a synchronous call does. A local task is local:
 nothing about it reaches any other host. A remote host's tasks live in that host's store.
 
+### Host tools as tasks
+
+Since 0.17.0 a host can offer its own tools as tasks, under the same store, admission, limits,
+claim, retention and cancellation rules. It names them in a closed allowlist of
+`TaskToolDescriptor`s, each for a tool the host has itself registered on the same server. A name in
+the package's own `comforge_` namespace is refused when the server is built, and a descriptor for a
+tool that is not registered never becomes a task. A host composing with `registerComforgeTools`
+installs `hostTasksExtension({ tasks, principal, tools })` on its own `McpServer`. A server from
+`createComforgeMcpServer` takes `taskTools` next to `tasks`. Nothing here changes what the package's
+own tools may execute.
+
+| Descriptor member | Role |
+|---|---|
+| `parse(input)` | the tool's input check; `null` sends the call to the ordinary synchronous handler, which refuses it |
+| `binding(input, principal)` (optional) | host context folded into the input digest |
+| `revision(input, principal)` | what the task is bound to (at most 512 characters). Read at submission and again at claim; a change fails the task `revision-moved` before the handler runs |
+| `authorize(principal)` | run at submission, at claim and at every `tasks/get` and `tasks/cancel`. Once it says no, the task is `unknown task` to that principal |
+| `reference(input, principal)` (optional) | the host's own opaque reference to its payload (at most 512 characters), stored and never read |
+| `quota` (optional) | `charge` runs inside the admission step, once per created task; a refusal is `quota-exceeded` and creates nothing. `refund` runs only for a task refused at claim, before its handler started |
+| `costful` (optional) | the handler may start a costful outside effect: a lost worker after it started reads `outcome-unknown` |
+| `run(job, signal)` | the work, in this process; returns the tool's ordinary result. `signal` aborts on cancel, timeout and shutdown |
+
+**What joins.** Only the identical call joins a working task: the same principal, tool, parsed
+input, binding and revision. Joining never charges the quota again. A distinct input is always a new
+task, subject to the limits and the quota.
+
+**What is stored.** A host task's record holds its tool, principal, the input's digest, the
+revision, the host's reference and whether its handler started. It never holds the input, which
+stays in memory for the run. The result is kept as the tool's ordinary envelope and is never
+logged. The record schema stays `comforge-mcp-task/v1`: the new fields (`kind: "host"`,
+`hostTask`) are optional. A 0.16.0 record reads as before, and a server without host tools never
+shows a host task.
+
+**Outcomes.**
+- A result the handler returns wins over a cancellation or a timeout.
+- A handler that stops after an abort is `cancelled`, or `task-timeout` past the limit.
+- A handler that throws is `task-failed`, with fixed text; the handler's own message is never shown.
+- A worker lost before the handler started is `worker-lost`. One lost after a costful handler
+  started is `outcome-unknown`.
+- Nothing is retried: a retry is the caller's new task, charged as one.
+
+**The quota is the host's.** The package serializes only its own admissions. The host's counter
+must be atomic for its synchronous path and its task path together, so the two share one budget.
+
+**Revocation.** `authorize` decides every later read, cancel and claim. A handler that already
+started cannot be recalled: a costful call started before a revocation may complete, and its
+result is then readable by no one.
+
+A 2025-era call, a client that does not declare the extension, or a host without `tasks` gets the
+ordinary synchronous call, as for the native tools.
+
 ## MCP Apps
 
 `apps: { reviewDashboard: true }` (`comforge-mcp --apps`) gives `comforge_pr` a read-only View. It
@@ -221,7 +272,8 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `serveStdio(options)` | stdio transport, as `comforge-mcp` uses; resolves to `{ close() }`. Options since 0.16.0: `legacy` (`"serve"` or `"reject"`), `transport` (a stdio-shaped transport object, for tests and embedding), `tasks`, `apps`, `discoveryCacheTtlMs`; `close()` also stops running tasks |
 | `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads). Options since 0.16.0: `legacy` (`"stateless"` or `"reject"`: the 2025 leg is stateless over HTTP, not a session), `discoveryCacheTtlMs`, `tasks` (an isolated worker only), `apps`; `close()` also stops running tasks |
 | `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`); all or nothing |
-| `createPrincipalServing({ build })` | the per-request serving path for a host with its own authentication and quotas: `serve(request, principal)` |
+| `createPrincipalServing({ build })` | the per-request serving path for a host with its own authentication and quotas: `serve(request, principal, { signal }?)`. The request may be any object of `Request`'s shape (since 0.17.0, [Deploying the HTTP handler](#deploying-the-http-handler)) |
+| `hostTasksExtension({ tasks, principal, tools })`, `taskTools` | the host's own tools as tasks ([Host tools as tasks](#host-tools-as-tasks), since 0.17.0) |
 | `createFileTaskStore(dir)`, `createThreadTaskWorker()`, `stopTasks(host)`, `isLocalTaskWorker(worker)` | the reference task store and worker for `tasks`, shutdown, and the check the server applies to a worker ([Tasks](#tasks)) |
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
