@@ -824,6 +824,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `isLocalTaskWorker` | function | Whether `worker` is local: labelled so, or the reference worker relabelled `isolated`. |
 | `permitted` | function | — |
+| `reconcileHostTaskCharges` | function | 0.17.0: gives back host-quota charges for tasks whose handler never started: ended (refused or cancelled at claim, or lost before its claim, `worker-lost`) a… |
 | `registerComforgeTools` | function | — |
 | `serveStdio` | function | Serves comforge on stdio. |
 | `stopTasks` | function | Stops every run this process holds for `host` (shutdown): their tasks become `failed` with `task-stopped`. |

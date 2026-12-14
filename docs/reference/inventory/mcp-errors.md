@@ -37,5 +37,5 @@ MCP results also carry every CLI error code (see [cli-errors.md](cli-errors.md))
 | `task-unauthorized` | the host does not permit this principal to run the tool as a task |
 | `quota-exceeded` | the host's quota for this tool refused the task |
 | `revision-moved` | what the task was bound to changed after it was submitted, so it was not run |
-| `outcome-unknown` | the task's worker stopped after its call started; whether the call took effect is unknown |
+| `outcome-unknown` | the task's worker stopped after its call started, or its handler did not stop when asked; whether the call took effect is unknown |
 | `task-failed` | the tool's handler failed or returned no result |

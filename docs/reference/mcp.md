@@ -162,6 +162,37 @@ host tasks either, and applies the same expiry, retention and lost-worker rules 
   started is `outcome-unknown`.
 - Nothing is retried: a retry is the caller's new task, charged as one.
 
+**Supervision: cooperative, not forced.** A host handler runs in this process. JavaScript in a
+process cannot be stopped from outside, so cancel, timeout and shutdown abort `signal` and ask it to
+stop.
+- A handler that stops is `cancelled` or `task-timeout`. A result it returns anyway wins.
+- One that does not stop within a second time limit is given up. That is `outcome-unknown` for a
+  costful handler, whose call may still take effect, and `task-timeout` (or `task-stopped`)
+  otherwise.
+- Until such a handler ends, its task keeps its slot, under its owner's renewed claim
+  (`hostTask.uncontained`), and retention does not remove it. So admission never counts a running
+  costful call as free.
+- What the handler returns late is not kept. The task's status message says it ended.
+- Shutdown does not wait for it. If the owner's process is gone, its claim lapses and the slot is
+  free, because the handler went with it.
+
+A host that needs hard termination runs the work in its own isolation (a worker thread, a
+process, a queue), and its handler awaits that.
+
+**Charges are recorded.** A host task's record says whether the quota charged it
+(`hostTask.charged`) and whether that was given back (`hostTask.refunded`).
+`reconcileHostTaskCharges({ tasks, refund })` offers back each charge whose task ended without its
+handler starting: refused or cancelled at claim, or lost before its claim. That covers a process
+that stopped, or a `refund` that failed, at the wrong moment. It offers each one until `refund`
+returns, then marks it, at most 100 per call. `refund` must be idempotent by `taskId`: the process
+may stop between the refund and the mark. A task whose handler started is never offered, because
+its call may have taken effect. Two charges remain the host's to reconcile from its own records:
+- a charge whose task was never created (the store failed after `charge`; its refund was attempted
+  at once);
+- a `charge` that threw after counting.
+
+Nothing here promises exactly-once accounting across the store and the host's quota.
+
 **The quota is the host's.** The package serializes only its own admissions. The host's counter
 must be atomic for its synchronous path and its task path together, so the two share one budget.
 
@@ -325,7 +356,7 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads). Options since 0.16.0: `legacy` (`"stateless"` or `"reject"`: the 2025 leg is stateless over HTTP, not a session), `discoveryCacheTtlMs`, `tasks` (an isolated worker only), `apps`; `close()` also stops running tasks |
 | `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`); all or nothing |
 | `createPrincipalServing({ build })` | the per-request serving path for a host with its own authentication and quotas: `serve(request, principal, { signal }?)`. The request may be any object of `Request`'s shape (since 0.17.0, [Deploying the HTTP handler](#deploying-the-http-handler)) |
-| `hostTasksExtension({ tasks, principal, tools })`, `taskTools` | the host's own tools as tasks ([Host tools as tasks](#host-tools-as-tasks), since 0.17.0) |
+| `hostTasksExtension({ tasks, principal, tools })`, `taskTools`, `reconcileHostTaskCharges` | the host's own tools as tasks, and the reconciliation of their charges ([Host tools as tasks](#host-tools-as-tasks), since 0.17.0) |
 | `createFileTaskStore(dir)`, `createThreadTaskWorker()`, `stopTasks(host)`, `isLocalTaskWorker(worker)` | the reference task store and worker for `tasks`, shutdown, and the check the server applies to a worker ([Tasks](#tasks)) |
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |

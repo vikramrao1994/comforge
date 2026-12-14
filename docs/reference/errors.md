@@ -79,7 +79,7 @@ The MCP server returns every CLI code above plus its own:
 | `task-unauthorized` | candidate, [host tasks](mcp.md#host-tools-as-tasks): the host does not permit this principal to run the tool as a task, at submission or at claim | the host decides who may run its tools |
 | `quota-exceeded` | candidate, [host tasks](mcp.md#host-tools-as-tasks): the host's quota refused the task; nothing was created | the quota applies to tasks and ordinary calls alike |
 | `revision-moved` | candidate, a failed host task: what it was bound to changed after submission, so its handler never ran | call again: the new call is bound to the current revision |
-| `outcome-unknown` | candidate, a failed host task: its worker was lost after a costful handler started; whether the call took effect is unknown | check the effect before calling again; nothing was retried |
+| `outcome-unknown` | candidate, a failed host task: its worker was lost after a costful handler started, or the handler did not stop when asked; whether the call took effect is unknown | check the effect before calling again; nothing was retried |
 | `task-failed` | candidate, a failed host task: the handler failed or returned no result (fixed text) | call again if the work is still needed |
 
 More by symptom: [troubleshooting](../troubleshooting/troubleshooting.md).

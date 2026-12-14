@@ -108,6 +108,16 @@ export interface TaskRecord {
     costful: boolean;
     /** Whether the handler was started (claim passed). */
     started: boolean;
+    /**
+     * The task has ended but its handler has not: it ignored its abort signal. While its owner's
+     * claim is renewed, the task keeps its slot (a costful call may still be under way) and is
+     * not removed by retention.
+     */
+    uncontained?: boolean;
+    /** The host's quota charged this task (`charge` returned ok). */
+    charged?: boolean;
+    /** That charge was given back (`refund` returned). */
+    refunded?: boolean;
   };
   action: string | null;
   initiative: string;
@@ -411,6 +421,11 @@ export interface TaskRun {
   readonly done: Promise<TaskOutcome>;
   /** Cooperative: the call stops at its next checkpoint, or finishes if it is past the last. */
   cancel(): void;
+  /**
+   * 0.17.0, host tasks: settles when the work itself has ended, which may be after `done` (a
+   * handler that ignored its abort signal). Absent: the work ends with `done`.
+   */
+  readonly contained?: Promise<void>;
   /**
    * `task-timeout`: stop at the next checkpoint, as a cancellation does, and report `failed` with
    * that code; a call that finished meanwhile reports its result. The run ends, and frees its
@@ -832,6 +847,12 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     TERMINAL.has(r.status) && Date.parse(r.lastUpdatedAt) + r.ttlMs < now();
   const unclaimed = (r: TaskRecord) =>
     r.status === "working" && r.leaseUntil < now() && !runner.runs.has(r.taskId);
+  /**
+   * Whether a task holds a slot: working, or ended with a handler still running whose owner
+   * renews its claim (a lapsed claim means that process, and its handler, are gone).
+   */
+  const occupying = (r: TaskRecord) =>
+    r.status === "working" || (r.hostTask?.uncontained === true && r.leaseUntil >= now());
 
   /**
    * Bounded retention: finished tasks past their lifetime go, then the oldest finished beyond
@@ -842,14 +863,14 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     const at = new Date(now()).toISOString();
     const kept: TaskRecord[] = [];
     for (const r of await store.list())
-      if (expired(r)) await store.delete(r.taskId);
+      if (expired(r) && !occupying(r)) await store.delete(r.taskId);
       else if (unclaimed(r))
         kept.push(
           (await store.update(r.taskId, (x) => (x.status === "working" ? lost(x, at) : x))) ?? r,
         );
       else kept.push(r);
     const finished = kept
-      .filter((r) => TERMINAL.has(r.status))
+      .filter((r) => TERMINAL.has(r.status) && !occupying(r))
       .sort((a, b) => Date.parse(a.lastUpdatedAt) - Date.parse(b.lastUpdatedAt));
     const surplus = new Set(
       finished.slice(0, Math.max(0, finished.length - limits.maxStored)).map((r) => r.taskId),
@@ -963,7 +984,9 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       () => {
         void store
           .update(record.taskId, (x) =>
-            x.status === "working" ? { ...x, leaseUntil: now() + limits.leaseMs } : x,
+            x.status === "working" || x.hostTask?.uncontained
+              ? { ...x, leaseUntil: now() + limits.leaseMs }
+              : x,
           )
           .then((x) => {
             if (x?.cancelRequested || (x && x.status !== "working")) run.cancel();
@@ -986,16 +1009,47 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     }, limits.timeoutMs);
     heartbeat.unref?.();
     timeout.unref?.();
+    let contained = run.contained === undefined;
+    void run.contained?.then(() => {
+      contained = true;
+    });
+    const release = () => {
+      clearInterval(heartbeat);
+      runner.runs.delete(record.taskId);
+    };
+    // Settles when the outcome is stored (what shutdown waits for); a handler still running then
+    // is followed apart from it, so shutdown never waits on work it cannot stop.
     const finished = run.done
       .then(async (outcome) => {
         clearTimeout(timeout);
         try {
           await finish(record.taskId, outcome, started);
-        } finally {
-          // Removed only once the finish is stored: until then this instance still holds it.
-          clearInterval(heartbeat);
-          runner.runs.delete(record.taskId);
+        } catch {
+          release();
+          return;
         }
+        if (contained || !run.contained) return release();
+        // The task ended, its handler has not: it keeps its slot, under a renewed claim, until
+        // the handler does. Its late result or error is not kept.
+        await store
+          .update(record.taskId, (x) =>
+            x.hostTask ? { ...x, hostTask: { ...x.hostTask, uncontained: true } } : x,
+          )
+          .catch(() => {});
+        void run.contained
+          .then(() =>
+            store.update(record.taskId, (x) =>
+              x.hostTask?.uncontained
+                ? {
+                    ...x,
+                    hostTask: { ...x.hostTask, uncontained: false },
+                    statusMessage: `${x.statusMessage ?? ""}; the handler ended later, and what it returned was not kept`,
+                  }
+                : x,
+            ),
+          )
+          .catch(() => {})
+          .finally(release);
       })
       // A finish that could not be stored leaves the task working until its lease lapses; it
       // then reads as worker-lost. Never an unhandled rejection in the server.
@@ -1017,7 +1071,9 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     // limit or start the same call twice.
     const decided = await store.exclusive(async () => {
       const at = new Date(now()).toISOString();
-      const working = (await sweep()).filter((r) => r.status === "working");
+      const kept = await sweep();
+      const working = kept.filter((r) => r.status === "working");
+      const occupied = kept.filter(occupying);
       // The same call at the same head, working for this principal, is that task: not a second run.
       const same = working.find(
         (r) =>
@@ -1039,8 +1095,8 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
           ),
         };
       if (
-        working.length >= limits.maxWorking ||
-        working.filter((r) => r.principal === ctx.principal.id).length >=
+        occupied.length >= limits.maxWorking ||
+        occupied.filter((r) => r.principal === ctx.principal.id).length >=
           limits.maxWorkingPerPrincipal
       )
         return {
@@ -1126,9 +1182,18 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
   };
   /** The host's refund: best effort, whether it throws, rejects or hangs on nothing. */
   const refundOf = async (d: TaskToolDescriptor, charge: TaskCharge) => {
+    if (!d.quota?.refund) return;
     try {
-      await d.quota?.refund?.(charge);
-    } catch {}
+      await d.quota.refund(charge);
+    } catch {
+      // Left `charged`, not `refunded`: reconcileHostTaskCharges offers it again.
+      return;
+    }
+    await store
+      .update(charge.taskId, (x) =>
+        x.hostTask ? { ...x, hostTask: { ...x.hostTask, refunded: true } } : x,
+      )
+      .catch(() => {});
   };
   const bounded = (v: unknown, what: string): string => {
     if (typeof v !== "string" || v.length > HOST_TEXT_MAX)
@@ -1164,7 +1229,9 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       .digest("hex");
     const decided = await store.exclusive(async () => {
       const at = new Date(now()).toISOString();
-      const working = (await sweep()).filter((r) => r.status === "working");
+      const kept = await sweep();
+      const working = kept.filter((r) => r.status === "working");
+      const occupied = kept.filter(occupying);
       // Only the identical call (principal, tool, input, binding, revision) joins: same task.
       const same = working.find(
         (r) =>
@@ -1176,8 +1243,8 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       );
       if (same) return { record: same, created: false as const };
       if (
-        working.length >= limits.maxWorking ||
-        working.filter((r) => r.principal === principal.id).length >= limits.maxWorkingPerPrincipal
+        occupied.length >= limits.maxWorking ||
+        occupied.filter((r) => r.principal === principal.id).length >= limits.maxWorkingPerPrincipal
       )
         return hostRefusal(
           tool,
@@ -1211,7 +1278,13 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         repository: "",
         tool,
         kind: "host",
-        hostTask: { revision, reference, costful: d.costful === true, started: false },
+        hostTask: {
+          revision,
+          reference,
+          costful: d.costful === true,
+          started: false,
+          ...(d.quota ? { charged: true } : {}),
+        },
         action: null,
         initiative: "",
         inputDigest,
@@ -1257,14 +1330,33 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
           ? "the task did not finish within its time limit"
           : "the server stopped the task",
       );
+    /** Whether the handler was started and has not settled: work this process cannot stop. */
+    let handling = false;
+    let release: () => void = () => {};
+    const contained = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    /**
+     * The outcome when the task is given up while its handler still runs: a costful call may
+     * still take effect, so `outcome-unknown`; otherwise the stop's own code. Never a forced
+     * stop: in-process JavaScript cannot be terminated, only asked to stop.
+     */
+    const givenUp = (code: "task-timeout" | "task-stopped"): TaskOutcome =>
+      handling && d.costful === true
+        ? failure(
+            "outcome-unknown",
+            "the handler did not stop when asked; whether its call took effect is unknown",
+          )
+        : stopped(code);
     const run: TaskRun = {
       done,
+      contained,
       cancel: () => controller.abort(new Error("cancelled")),
       terminate: (code) => {
         if (code === "task-stopped" || stopping) {
           stopping = code === "task-stopped" ? code : "task-timeout";
           controller.abort(new Error(stopping));
-          end(stopped(stopping));
+          end(givenUp(stopping));
         } else {
           stopping = code;
           controller.abort(new Error(code));
@@ -1319,6 +1411,7 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
         return await refuse(failure("task-failed", "the task could not be claimed"));
       }
       let result: HostTaskResult;
+      handling = true;
       try {
         result = await d.run(
           { taskId: record.taskId, tool, input, principal, revision, reference },
@@ -1345,7 +1438,12 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       if (size > HOST_RESULT_MAX_CHARS)
         return end(failure("task-failed", "the tool's result is larger than a task may keep"));
       end({ kind: "result", result: result as unknown as Record<string, unknown> });
-    })().catch(() => end(failure("task-failed", "the task could not be run")));
+    })()
+      .catch(() => end(failure("task-failed", "the task could not be run")))
+      .finally(() => {
+        handling = false;
+        release();
+      });
     track(record, run, started);
     return decided;
   };
@@ -1513,4 +1611,62 @@ export function hostTasksExtension(options: HostTasksOptions): ServerExtension {
     binding: () => null,
     ...(options.audit ? { audit: options.audit } : {}),
   });
+}
+
+/** 0.17.0: a charge that reconciliation offers back, as the store recorded it. */
+export interface RecordedCharge {
+  taskId: string;
+  /** The principal's id (the store keeps no other part of a principal). */
+  principal: string;
+  tool: string;
+  inputDigest: string;
+}
+
+/**
+ * 0.17.0: gives back host-quota charges for tasks whose handler never started: ended (refused or
+ * cancelled at claim, or lost before its claim, `worker-lost`) and charged, but not refunded,
+ * for example because the process stopped, or `refund` failed, at the wrong moment. A task whose
+ * handler started is never offered: its call may have taken effect. Each task is offered until
+ * `refund` returns, then marked; `refund` must be idempotent by `taskId`, because a process may
+ * stop between the host's refund and the mark. At most `limit` tasks per call (default 100).
+ *
+ * Not covered, and the host's to reconcile from its own records: a charge whose task was never
+ * created (the store failed after `charge`; its refund was attempted at once), and a `charge`
+ * that threw after counting. No charge is ever made twice for one task: a join is not charged.
+ */
+export async function reconcileHostTaskCharges(options: {
+  tasks: HostTaskStore;
+  refund(charge: RecordedCharge): void | Promise<void>;
+  limit?: number;
+}): Promise<{ refunded: number; failed: number }> {
+  const { store } = options.tasks;
+  const limit = options.limit ?? 100;
+  let refunded = 0;
+  let failed = 0;
+  const candidates = (await store.list()).filter(
+    (r) =>
+      r.kind === "host" &&
+      r.status !== "working" &&
+      r.hostTask?.charged === true &&
+      r.hostTask.refunded !== true &&
+      r.hostTask.started === false,
+  );
+  for (const r of candidates.slice(0, limit)) {
+    try {
+      await options.refund({
+        taskId: r.taskId,
+        principal: r.principal,
+        tool: r.tool,
+        inputDigest: r.inputDigest,
+      });
+    } catch {
+      failed++;
+      continue;
+    }
+    await store.update(r.taskId, (x) =>
+      x.hostTask ? { ...x, hostTask: { ...x.hostTask, refunded: true } } : x,
+    );
+    refunded++;
+  }
+  return { refunded, failed };
 }

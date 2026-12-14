@@ -21,6 +21,8 @@ import {
   createThreadTaskWorker,
   type HostTaskStore,
   hostTasksExtension,
+  type RecordedCharge,
+  reconcileHostTaskCharges,
   stopTasks,
   TASK_RECORD_SCHEMA,
   TASKS_EXTENSION,
@@ -310,7 +312,8 @@ describe("a host's own tool as a task (2026-07-28)", () => {
     await new Promise((r) => setTimeout(r, 30));
     await stopTasks(t3);
     const stopped = await c3.request("tasks/get", { taskId: working.taskId });
-    expect(stopped.error.data.code).toBe("task-stopped");
+    // Its costful handler ignored the stop and still runs: whether it took effect is unknown.
+    expect(stopped.error.data.code).toBe("outcome-unknown");
     await c3.close();
   });
 
@@ -582,6 +585,278 @@ describe("host tasks after independent review (#158 revision)", () => {
     const done = await settle(c, created.taskId);
     expect(done.status).toBe("failed");
     expect(done.error.data.code).toBe("task-failed");
+    await c.close();
+  });
+});
+
+describe("a handler that does not stop (#158 revision, M1)", () => {
+  /** A one-tool host whose handler waits for the test, ignoring its abort signal. */
+  function stubborn(options: { costful: boolean; limits?: HostTaskStore["limits"] }) {
+    const tasks = tasksOf(createMemoryTaskStore(), {
+      maxWorkingPerPrincipal: 1,
+      ...options.limits,
+    });
+    const pending: { resolve(v: unknown): void; reject(e: unknown): void; aborted: boolean }[] = [];
+    const descriptor: TaskToolDescriptor = {
+      parse: (i) => i as Record<string, unknown>,
+      revision: () => "1",
+      authorize: () => true,
+      costful: options.costful,
+      run: (_job, signal) =>
+        new Promise((resolve, reject) => {
+          const entry = { resolve, reject, aborted: false };
+          signal.addEventListener("abort", () => {
+            entry.aborted = true;
+          });
+          pending.push(entry as never);
+        }),
+    };
+    const build = () => {
+      const s = new McpServer(
+        { name: "stubborn", version: "1" },
+        {
+          extensions: [
+            hostTasksExtension({ tasks, principal: ALICE, tools: { slow: descriptor } }),
+          ],
+        },
+      );
+      s.registerTool(
+        "slow",
+        { description: "x", inputSchema: z.object({ n: z.number() }) },
+        async () => ({ content: [{ type: "text", text: "sync" }] }),
+      );
+      return s;
+    };
+    return { tasks, build, pending };
+  }
+
+  test("past the hard limit a costful handler that never stops is outcome-unknown, and keeps its slot until it ends", async () => {
+    const h = stubborn({ costful: true, limits: { timeoutMs: 40 } });
+    const c = await connect(h.build);
+    const first = await c.call("slow", { n: 1 });
+    const failed = await settle(c, first.taskId);
+    expect(failed.status).toBe("failed");
+    expect(failed.error.data.code).toBe("outcome-unknown");
+    expect(h.pending[0]?.aborted).toBe(true);
+    // The handler still runs: its slot is held (one per principal here), and retention keeps it.
+    const record = await h.tasks.store.get(first.taskId);
+    expect(record?.hostTask?.uncontained).toBe(true);
+    const refused = await c.call("slow", { n: 2 });
+    expect(JSON.parse(refused.content[0].text).code).toBe("task-limit");
+    // It ends late, with a result: not kept, the task stays failed, and the slot is free.
+    h.pending[0]?.resolve({ content: [{ type: "text", text: "LATE-RESULT-7f3" }] });
+    for (let i = 0; i < 100 && (await h.tasks.store.get(first.taskId))?.hostTask?.uncontained; i++)
+      await new Promise((r) => setTimeout(r, 10));
+    const after = await c.request("tasks/get", { taskId: first.taskId });
+    expect(after.status).toBe("failed");
+    expect(JSON.stringify(after)).not.toContain("LATE-RESULT-7f3");
+    expect(after.statusMessage).toContain("not kept");
+    const next = await c.call("slow", { n: 3 });
+    expect(next.resultType).toBe("task");
+    h.pending[1]?.resolve({ content: [{ type: "text", text: "ok" }] });
+    await settle(c, next.taskId);
+    await c.close();
+  });
+
+  test("a handler that is not costful is task-timeout; a late error is not kept either", async () => {
+    const h = stubborn({ costful: false, limits: { timeoutMs: 40 } });
+    const c = await connect(h.build);
+    const t = await c.call("slow", { n: 1 });
+    const failed = await settle(c, t.taskId);
+    expect(failed.error.data.code).toBe("task-timeout");
+    h.pending[0]?.reject(new Error("late failure at /srv/secret"));
+    for (let i = 0; i < 100 && (await h.tasks.store.get(t.taskId))?.hostTask?.uncontained; i++)
+      await new Promise((r) => setTimeout(r, 10));
+    const after = await c.request("tasks/get", { taskId: t.taskId });
+    expect(after.error.data.code).toBe("task-timeout");
+    expect(JSON.stringify(after)).not.toContain("/srv/secret");
+    await c.close();
+  });
+
+  test("a cancelled handler that finishes anyway is completed; one that never does stays working until its time limit", async () => {
+    const h = stubborn({ costful: true, limits: { timeoutMs: 60, maxWorkingPerPrincipal: 2 } });
+    const c = await connect(h.build);
+    const a = await c.call("slow", { n: 1 });
+    const b = await c.call("slow", { n: 2 });
+    await new Promise((r) => setTimeout(r, 10));
+    await c.request("tasks/cancel", { taskId: a.taskId });
+    await c.request("tasks/cancel", { taskId: b.taskId });
+    expect((await c.request("tasks/get", { taskId: b.taskId })).status).toBe("working");
+    h.pending[0]?.resolve({ content: [{ type: "text", text: "finished anyway" }] });
+    const doneA = await settle(c, a.taskId);
+    expect(doneA.status).toBe("completed");
+    const doneB = await settle(c, b.taskId);
+    expect(doneB.error.data.code).toBe("outcome-unknown");
+    h.pending[1]?.resolve({ content: [] });
+    await c.close();
+  });
+
+  test("an uncontained task whose owner's claim lapsed (that process is gone) frees its slot", async () => {
+    const h = stubborn({ costful: true });
+    const at = new Date().toISOString();
+    await h.tasks.store.create({
+      schema: TASK_RECORD_SCHEMA,
+      taskId: `task_${"d".repeat(32)}`,
+      status: "failed",
+      createdAt: at,
+      lastUpdatedAt: at,
+      ttlMs: 60_000,
+      principal: "alice",
+      repository: "",
+      tool: "slow",
+      kind: "host",
+      hostTask: { revision: "1", reference: null, costful: true, started: true, uncontained: true },
+      action: null,
+      initiative: "",
+      inputDigest: "2".repeat(64),
+      head: null,
+      attempt: 1,
+      owner: "a-crashed-instance",
+      leaseUntil: Date.now() - 1,
+      cancelRequested: false,
+    });
+    const c = await connect(h.build);
+    const t = await c.call("slow", { n: 1 });
+    expect(t.resultType).toBe("task");
+    h.pending[0]?.resolve({ content: [] });
+    await settle(c, t.taskId);
+    await c.close();
+  });
+
+  test("shutdown does not wait for a handler that never stops", async () => {
+    const h = stubborn({ costful: false });
+    const c = await connect(h.build);
+    const t = await c.call("slow", { n: 1 });
+    await new Promise((r) => setTimeout(r, 20));
+    const stopped = await Promise.race([
+      stopTasks(h.tasks).then(() => "stopped"),
+      new Promise((r) => setTimeout(() => r("hung"), 2_000)),
+    ]);
+    expect(stopped).toBe("stopped");
+    expect((await c.request("tasks/get", { taskId: t.taskId })).error.data.code).toBe(
+      "task-stopped",
+    );
+    await c.close();
+  });
+});
+
+describe("charges recorded and reconciled (#158 revision, M2)", () => {
+  const at = new Date().toISOString();
+  const charged = (
+    taskId: string,
+    started: boolean,
+    status: TaskRecord["status"] = "failed",
+  ): TaskRecord => ({
+    schema: TASK_RECORD_SCHEMA,
+    taskId,
+    status,
+    createdAt: at,
+    lastUpdatedAt: at,
+    ttlMs: 60_000,
+    principal: "alice",
+    repository: "",
+    tool: "render_report",
+    kind: "host",
+    hostTask: { revision: "1", reference: null, costful: true, started, charged: true },
+    action: null,
+    initiative: "",
+    inputDigest: "3".repeat(64),
+    head: null,
+    attempt: 1,
+    owner: "gone",
+    leaseUntil: Date.now() - 1,
+    cancelRequested: false,
+  });
+
+  test("a crash before the handler started is refunded once; after it started, never", async () => {
+    const store = createMemoryTaskStore();
+    const before = `task_${"e".repeat(32)}`;
+    const after = `task_${"f".repeat(32)}`;
+    const working = `task_${"9".repeat(32)}`;
+    await store.create(charged(before, false));
+    await store.create(charged(after, true));
+    await store.create(charged(working, false, "working"));
+    const refunds: RecordedCharge[] = [];
+    let fail = true;
+    const refund = (c: RecordedCharge) => {
+      if (fail) throw new Error("quota store down");
+      refunds.push(c);
+    };
+    // The host's refund fails: nothing is marked, so it is offered again.
+    expect(await reconcileHostTaskCharges({ tasks: { store }, refund })).toEqual({
+      refunded: 0,
+      failed: 1,
+    });
+    fail = false;
+    expect(await reconcileHostTaskCharges({ tasks: { store }, refund })).toEqual({
+      refunded: 1,
+      failed: 0,
+    });
+    expect(refunds.map((r) => r.taskId)).toEqual([before]);
+    expect(refunds[0]).toEqual({
+      taskId: before,
+      principal: "alice",
+      tool: "render_report",
+      inputDigest: "3".repeat(64),
+    });
+    // Reconciliation is idempotent: a second run offers nothing.
+    expect(await reconcileHostTaskCharges({ tasks: { store }, refund })).toEqual({
+      refunded: 0,
+      failed: 0,
+    });
+    expect((await store.get(after))?.hostTask?.refunded).toBeUndefined();
+  });
+
+  test("a task created, charged and refused at claim is recorded charged and refunded", async () => {
+    const g = createCostfulHost();
+    const tasks = tasksOf(createMemoryTaskStore());
+    const c = await connect(() => g.server(ALICE, tasks));
+    g.moveRevisionAfter(1);
+    const created = await c.call("render_report", input());
+    await settle(c, created.taskId);
+    const record = await tasks.store.get(created.taskId);
+    expect(record?.hostTask).toMatchObject({ charged: true, refunded: true, started: false });
+    expect(g.refunds.map((r) => r.taskId)).toEqual([created.taskId]);
+    // Nothing is left to reconcile.
+    expect(await reconcileHostTaskCharges({ tasks, refund: () => {} })).toEqual({
+      refunded: 0,
+      failed: 0,
+    });
+    await c.close();
+  });
+
+  test("a store that fails after the charge refunds that same charge at once; nothing is created", async () => {
+    const g = createCostfulHost();
+    const memory = createMemoryTaskStore();
+    const store: TaskStore = {
+      ...memory,
+      create: async () => {
+        throw new Error("disk full");
+      },
+    };
+    const c = await connect(() => g.server(ALICE, tasksOf(store)));
+    await expect(c.call("render_report", input())).rejects.toThrow();
+    expect(g.charges).toHaveLength(1);
+    expect(g.refunds.map((r) => r.taskId)).toEqual([g.charges[0]?.taskId]);
+    expect(g.used.get("alice")).toBe(0);
+    expect(await memory.list()).toHaveLength(0);
+    await c.close();
+  });
+
+  test("concurrent identical calls are charged once; a join after revocation is refused, not charged", async () => {
+    const g = createCostfulHost({ providerMs: 150 });
+    const tasks = tasksOf(createMemoryTaskStore());
+    const c = await connect(() => g.server(ALICE, tasks));
+    const all = await Promise.all(
+      Array.from({ length: 6 }, () => c.call("render_report", input())),
+    );
+    expect(new Set(all.map((r) => r.taskId)).size).toBe(1);
+    expect(g.charges).toHaveLength(1);
+    g.revoke("alice");
+    const denied = await c.call("render_report", input());
+    expect(JSON.parse(denied.content[0].text).code).toBe("task-unauthorized");
+    expect(g.charges).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 200));
     await c.close();
   });
 });

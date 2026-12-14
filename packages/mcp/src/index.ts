@@ -97,6 +97,8 @@ export {
   type HostTasksOptions,
   hostTasksExtension,
   isLocalTaskWorker,
+  type RecordedCharge,
+  reconcileHostTaskCharges,
   stopTasks,
   TASKS_EXTENSION,
   type TaskCharge,
