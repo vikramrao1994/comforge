@@ -4,9 +4,15 @@
  * availability and the repository allowlist again (invocation).
  */
 import path from "node:path";
-import { CliError, type Runtime, toServiceError } from "@comforge/cli";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { CliError, createLifecycleServices, type Runtime, toServiceError } from "@comforge/cli";
+import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import {
+  type AppsOptions,
+  appsExtension,
+  REVIEW_DASHBOARD_READS,
+  REVIEW_DASHBOARD_TOOL_META,
+} from "./apps.ts";
 import {
   INPUTS,
   KNOWLEDGE_TOOLS,
@@ -30,6 +36,7 @@ import {
   type RemoteHost,
   type RemoteRepositoryBinding,
   type RepositoryBinding,
+  repositoryOf,
   resolveBinding,
   resolveRemoteBinding,
 } from "./host.ts";
@@ -42,6 +49,7 @@ import {
   ToolRefusal,
   type ToolSuccess,
 } from "./results.ts";
+import { isLocalTaskWorker, type TaskHost, tasksExtension } from "./tasks.ts";
 import {
   type CallContext,
   HANDLERS,
@@ -96,6 +104,41 @@ export interface ComforgeMcpOptions {
    * "available": the listing is unchanged.
    */
   trackerReads?: { available: true } | { available: false; reason: string };
+  /**
+   * 0.16.0: how long a 2026-07-28 client may reuse this server's `tools/list` and
+   * `server/discover` results, in milliseconds. Always `cacheScope: "private"`: the listing is
+   * built for one principal, profile, toolset and configuration, so a shared cache must never
+   * hold it. Default 0 (no reuse, the SDK's default). A reused listing is never authority: every
+   * call is checked again. 2025-era clients are unaffected.
+   */
+  discoveryCacheTtlMs?: number;
+  /**
+   * 0.16.0: the MCP Tasks extension for `comforge_verify` and `comforge_tdd` red/green
+   * (tasks.ts). Offered only where those tools can execute here and only to 2026-07-28 clients
+   * that declare the extension. Over HTTP the worker must be the host's isolated worker; the
+   * local reference worker is refused there.
+   */
+  tasks?: TaskHost;
+  /**
+   * 0.16.0: MCP Apps (apps.ts). `reviewDashboard` puts a read-only pull request View on
+   * `comforge_pr` for clients that render Apps; others see the same tool and results.
+   */
+  apps?: AppsOptions;
+  /**
+   * 0.16.0: called with each tool call's completion, which settles when the call's work has
+   * finished, whatever the transport answered meanwhile. `createPrincipalServing` uses it to hold
+   * a concurrency slot until the work is done.
+   */
+  onCall?(settled: Promise<unknown>): void;
+}
+
+/**
+ * The part of an MCP server `registerComforgeTools` uses. It is structural on purpose: a host on
+ * the v2 SDK (`@modelcontextprotocol/server`) and a host still on v1 (`@modelcontextprotocol/sdk`
+ * 1.x `McpServer`) both pass it, and no SDK type identity leaks into this package's API.
+ */
+export interface ToolRegistrar {
+  registerTool(name: string, config: never, callback: never): unknown;
 }
 
 /** Each tool's own output envelope: compact, because discovery pays for it on every tool. */
@@ -115,7 +158,17 @@ const PAGE = z.object({
   pageSize: z.number(),
 });
 /** Each tool's own output envelope: compact, because discovery pays for it on every tool. */
-const output = (tool: ToolName) =>
+/** One output schema per tool, built once: an HTTP host builds a server for every request. */
+const outputs = new Map<ToolName, z.ZodType>();
+const output = (tool: ToolName) => {
+  let schema = outputs.get(tool);
+  if (!schema) {
+    schema = buildOutput(tool);
+    outputs.set(tool, schema);
+  }
+  return schema;
+};
+const buildOutput = (tool: ToolName) =>
   z
     .object({
       schema: z.literal(RESULT_SCHEMA),
@@ -279,9 +332,37 @@ function allowedRepositories(options: ComforgeMcpOptions): string[] {
     : ids.filter((id) => allowed.includes(id));
 }
 
+/** The private cache hint for the per-principal listings, or none (the SDK default, ttl 0). */
+export function discoveryCacheHints(
+  ttlMs: number | undefined,
+): Partial<Record<"tools/list" | "server/discover", CacheHint>> | undefined {
+  if (ttlMs === undefined || ttlMs === 0) return undefined;
+  if (!Number.isSafeInteger(ttlMs) || ttlMs < 0 || ttlMs > 86_400_000)
+    throw new Error("discoveryCacheTtlMs must be an integer from 0 to 86400000");
+  const hint: CacheHint = { ttlMs, cacheScope: "private" };
+  return { "tools/list": hint, "server/discover": hint };
+}
+
 /** The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). */
 export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer {
   const planned = planTools(options);
+  const cacheHints = discoveryCacheHints(options.discoveryCacheTtlMs);
+  const taskTools = planned.tools.filter((n) => n === "comforge_verify" || n === "comforge_tdd");
+  if (options.tasks && options.transport === "http" && isLocalTaskWorker(options.tasks.worker))
+    throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
+  // The reference worker applies the CLI's own state, policy and credentials; a host that
+  // replaces them supplies a worker that applies its own, or tasks would run differently.
+  if (
+    options.tasks &&
+    isLocalTaskWorker(options.tasks.worker) &&
+    (options.host.state || options.host.hostPolicy || options.host.credentials)
+  )
+    throw new Error(
+      "the local task worker runs with the CLI's default state, policy and credentials; a host with its own supplies a TaskWorker that applies them",
+    );
+  const offerTasks =
+    options.tasks !== undefined && planned.executionAvailable && taskTools.length > 0;
+  const offerApps = options.apps?.reviewDashboard === true && planned.tools.includes("comforge_pr");
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -291,6 +372,76 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
         planned.tools,
         planned.omittedTracker,
       ),
+      ...(cacheHints ? { cacheHints } : {}),
+      // A server's tools are fixed when it is built (one principal, one configuration), so it
+      // never sends tools/list_changed. Advertising it would invite 2026-07-28 clients to hold a
+      // subscriptions/listen stream open for nothing.
+      // The same for the View resource: its list never changes either.
+      capabilities: {
+        tools: { listChanged: false },
+        ...(offerApps ? { resources: { listChanged: false } } : {}),
+      },
+      ...(offerTasks || offerApps
+        ? {
+            extensions: [
+              ...(offerApps ? [appsExtension()] : []),
+              ...(offerTasks
+                ? [
+                    tasksExtension({
+                      host: options.tasks as TaskHost,
+                      principal: planned.principal,
+                      listed: planned.tools,
+                      binding: (id) => {
+                        if (typeof id !== "string") return null;
+                        try {
+                          return resolveBinding(options.repositories, planned.principal, id);
+                        } catch {
+                          return null;
+                        }
+                      },
+                      // Over stdio the server reads the checkout it serves; over HTTP the
+                      // host's isolated worker binds the head when it starts.
+                      ...(options.transport === "stdio"
+                        ? {
+                            // The record's checkout and one `git rev-parse` through the host's
+                            // runtime: not the lifecycle's whole brief on the server thread.
+                            headOf: async (binding: RepositoryBinding, initiative: string) => {
+                              const rt = options.host.runtime(binding);
+                              const status = await createLifecycleServices({
+                                runtime: rt,
+                                repository: repositoryOf(binding),
+                              }).status({ id: initiative });
+                              const checkout = status.ok
+                                ? (status.value as { checkout?: unknown }).checkout
+                                : null;
+                              if (typeof checkout !== "string") return null;
+                              const r = rt.run("git", ["rev-parse", "--verify", "HEAD"], {
+                                cwd: checkout,
+                                timeoutMs: 15_000,
+                              });
+                              return r.status === 0 ? r.stdout.trim() || null : null;
+                            },
+                          }
+                        : {
+                            present: (
+                              result: Record<string, unknown>,
+                              binding: RepositoryBinding,
+                            ) => hideHostPaths(result, binding),
+                          }),
+                      audit: (e) =>
+                        options.host.audit?.({
+                          ...e,
+                          principal: planned.principal.id,
+                          transport: options.transport,
+                          toolset: options.toolset ?? null,
+                          route: null,
+                        }),
+                    }),
+                  ]
+                : []),
+            ],
+          }
+        : {}),
     },
   );
   registerComforgeTools(server, options);
@@ -372,7 +523,7 @@ function planTools(options: ComforgeMcpOptions) {
 }
 
 export function registerComforgeTools(
-  server: McpServer,
+  server: McpServer | ToolRegistrar,
   options: ComforgeMcpOptions,
 ): RegisteredComforgeTools {
   const {
@@ -385,21 +536,59 @@ export function registerComforgeTools(
     tools,
     omittedTracker,
   } = planTools(options);
-  const taken = tools.filter((name) => registeredToolNames(server).has(name));
-  if (taken.length > 0)
-    throw new Error(
-      `comforge tool names already registered on this server: ${taken.join(", ")}; nothing was registered`,
-    );
+  const target = server as unknown as {
+    registerTool(name: string, config: unknown, callback: unknown): unknown;
+  };
+  if (typeof target?.registerTool !== "function")
+    throw new Error("registerComforgeTools: unsupported server (no registerTool)");
+  // All or nothing, through the SDK's public API only: both SDK lines throw on a duplicate name
+  // and return a handle with remove(). On any failure the tools registered so far are removed
+  // before the error is thrown, so a server is never left with part of comforge.
+  const registered: { remove(): void }[] = [];
+  const rollback = () => {
+    for (const handle of registered.reverse()) handle.remove();
+  };
+  let current: ToolName | null = null;
+  try {
+    for (const name of tools) {
+      current = name;
+      const handle = registerOne(name);
+      if (typeof (handle as { remove?: unknown } | null)?.remove !== "function")
+        throw new UnsupportedRegistrar();
+      registered.push(handle as { remove(): void });
+    }
+  } catch (error) {
+    rollback();
+    if (error instanceof UnsupportedRegistrar)
+      throw new Error(
+        "registerComforgeTools: unsupported server (registerTool returned no handle with remove()); nothing was registered",
+      );
+    if (error instanceof Error && /already registered/i.test(error.message))
+      throw new Error(
+        `comforge tool names already registered on this server: ${current}; nothing was registered`,
+        { cause: error },
+      );
+    throw error;
+  }
 
-  for (const name of tools) {
+  function registerOne(name: ToolName): unknown {
     const contract = TOOLS[name];
-    server.registerTool(
+    return target.registerTool(
       name,
       {
         title: contract.title,
         description: contract.description,
         inputSchema: INPUTS[name],
         ...(options.compactDiscovery ? {} : { outputSchema: output(name) }),
+        ...(options.apps?.reviewDashboard === true
+          ? name === "comforge_pr"
+            ? { _meta: REVIEW_DASHBOARD_TOOL_META }
+            : REVIEW_DASHBOARD_READS.has(name)
+              ? {}
+              : // The View calls four reads; every other tool is the model's only, so a host
+                // that enforces visibility keeps writes and unrelated reads from the View.
+                { _meta: { ui: { visibility: ["model"] } } }
+          : {}),
         annotations: {
           readOnlyHint: !contract.executes && !contract.writes,
           destructiveHint: contract.destructive,
@@ -408,152 +597,166 @@ export function registerComforgeTools(
         },
       },
       // biome-ignore lint/suspicious/noExplicitAny: the SDK types the callback per schema
-      (async (input: any, extra: { signal: AbortSignal }) => {
-        const started = Date.now();
-        const secrets: string[] = [];
-        let binding: RepositoryBinding | null = null;
-        let remote: RemoteRepositoryBinding | null = null;
-        let knowledge: KnowledgeSource | null = null;
-        const forKnowledge = KNOWLEDGE_TOOLS.includes(name);
-        let outcome: ToolSuccess | McpError;
-        try {
-          if (!permitted(principal, name))
-            throw new ToolRefusal("profile-denied", `${name} is not permitted for this principal`);
-          if (contract.executes && !executionAvailable)
-            throw new ToolRefusal(
-              "execution-unavailable",
-              `${name} runs repository commands; this transport has no isolation`,
-            );
-          if (forKnowledge) {
-            // One refusal for an unknown id, another principal's repository, a repository
-            // without a source and a source the host failed to provide: nothing to probe.
-            const id = String(input.repository);
-            const notServed = () =>
-              new ToolRefusal(
-                "repository-not-served",
-                "no knowledge is served for this repository id",
-                1,
-                { repository: id },
+      ((input: any, extra: CallbackContext) => {
+        const call = (async () => {
+          const started = Date.now();
+          const secrets: string[] = [];
+          let binding: RepositoryBinding | null = null;
+          let remote: RemoteRepositoryBinding | null = null;
+          let knowledge: KnowledgeSource | null = null;
+          const forKnowledge = KNOWLEDGE_TOOLS.includes(name);
+          let outcome: ToolSuccess | McpError;
+          try {
+            if (!permitted(principal, name))
+              throw new ToolRefusal(
+                "profile-denied",
+                `${name} is not permitted for this principal`,
               );
-            remote = resolveRemoteBinding(remoteBindings, principal, id);
-            try {
-              binding = remote ? null : resolveBinding(options.repositories, principal, id);
-            } catch {
-              throw notServed();
+            if (contract.executes && !executionAvailable)
+              throw new ToolRefusal(
+                "execution-unavailable",
+                `${name} runs repository commands; this transport has no isolation`,
+              );
+            if (forKnowledge) {
+              // One refusal for an unknown id, another principal's repository, a repository
+              // without a source and a source the host failed to provide: nothing to probe.
+              const id = String(input.repository);
+              const notServed = () =>
+                new ToolRefusal(
+                  "repository-not-served",
+                  "no knowledge is served for this repository id",
+                  1,
+                  { repository: id },
+                );
+              remote = resolveRemoteBinding(remoteBindings, principal, id);
+              try {
+                binding = remote ? null : resolveBinding(options.repositories, principal, id);
+              } catch {
+                throw notServed();
+              }
+              knowledge = knowledgeSource(
+                options.knowledge,
+                (remote ?? binding) as RepositoryBinding,
+                principal,
+              );
+              if (!knowledge) throw notServed();
+            } else if (typeof input.repository === "string") {
+              remote = resolveRemoteBinding(remoteBindings, principal, input.repository);
+              binding = remote
+                ? null
+                : resolveBinding(options.repositories, principal, input.repository);
             }
-            knowledge = knowledgeSource(
-              options.knowledge,
-              (remote ?? binding) as RepositoryBinding,
-              principal,
-            );
-            if (!knowledge) throw notServed();
-          } else if (typeof input.repository === "string") {
-            remote = resolveRemoteBinding(remoteBindings, principal, input.repository);
-            binding = remote
-              ? null
-              : resolveBinding(options.repositories, principal, input.repository);
-          }
-          if (
-            remote &&
-            !forKnowledge &&
-            !REMOTE_READ_TOOLS.includes(name) &&
-            !(
-              REMOTE_GOVERNANCE_TOOLS.includes(name) &&
-              governanceAvailable(options.remote, remote, principal)
+            if (
+              remote &&
+              !forKnowledge &&
+              !REMOTE_READ_TOOLS.includes(name) &&
+              !(
+                REMOTE_GOVERNANCE_TOOLS.includes(name) &&
+                governanceAvailable(options.remote, remote, principal)
+              )
             )
-          )
-            throw new ToolRefusal(
-              "checkout-required",
-              `${name} needs a repository checkout; ${remote.id} is served without one`,
-              1,
-              { repository: remote.id },
-            );
-          const rt = forKnowledge
-            ? null
-            : binding
-              ? contract.executes && isolation
-                ? isolatedRuntime(isolation, binding, principal)
-                : options.host.runtime(binding)
-              : null;
-          const ctx: CallContext = {
-            principal,
-            binding,
-            remote,
-            remoteHost: options.remote ?? null,
-            rt,
-            knowledge,
-            host: options.host,
-            signal: extra.signal,
+              throw new ToolRefusal(
+                "checkout-required",
+                `${name} needs a repository checkout; ${remote.id} is served without one`,
+                1,
+                { repository: remote.id },
+              );
+            const rt = forKnowledge
+              ? null
+              : binding
+                ? contract.executes && isolation
+                  ? isolatedRuntime(isolation, binding, principal)
+                  : options.host.runtime(binding)
+                : null;
+            const ctx: CallContext = {
+              principal,
+              binding,
+              remote,
+              remoteHost: options.remote ?? null,
+              rt,
+              knowledge,
+              host: options.host,
+              signal: signalOf(extra),
+              transport: options.transport,
+              secrets,
+              server: {
+                bindings: options.repositories,
+                remoteBindings,
+                executionAvailable,
+                isolation: isolation?.id ?? null,
+                tools,
+                knowledgeRepositories,
+                ...(options.toolset
+                  ? {
+                      toolset: {
+                        name: options.toolset,
+                        omitted: permittedTools.filter(
+                          (n) => !tools.includes(n) && !omittedTracker.includes(n),
+                        ),
+                      },
+                    }
+                  : {}),
+                ...(omittedTracker.length > 0 && options.trackerReads?.available === false
+                  ? {
+                      trackerReads: {
+                        omitted: omittedTracker,
+                        reason: options.trackerReads.reason,
+                      },
+                    }
+                  : {}),
+              },
+            };
+            // Handler input is the schema-parsed tool input.
+            const handler = HANDLERS[name] as unknown as (
+              c: CallContext,
+              i: unknown,
+            ) => Promise<ToolSuccess | McpError>;
+            outcome = await handler(ctx, input);
+          } catch (error) {
+            outcome =
+              error instanceof ToolRefusal
+                ? fromRefusal(error)
+                : error instanceof CliError
+                  ? fromServiceError(toServiceError(error))
+                  : internalError();
+          }
+          // Media blocks bypass redaction and the result bound: they are bytes, not text.
+          const media = "ok" in outcome && outcome.ok === true ? outcome.media : undefined;
+          if (media) delete (outcome as ToolSuccess).media;
+          let shaped = redact(outcome, secrets) as ToolSuccess | McpError;
+          if (options.transport === "http" && binding) shaped = hideHostPaths(shaped, binding);
+          const ok = "ok" in shaped && shaped.ok === true;
+          options.host.audit?.({
+            tool: name,
+            principal: principal.id,
+            repository: binding?.id ?? remote?.id ?? null,
+            outcome: ok ? "ok" : (shaped as McpError).code === "internal" ? "error" : "refused",
+            code: ok ? null : (shaped as McpError).code,
+            durationMs: Date.now() - started,
             transport: options.transport,
-            secrets,
-            server: {
-              bindings: options.repositories,
-              remoteBindings,
-              executionAvailable,
-              isolation: isolation?.id ?? null,
-              tools,
-              knowledgeRepositories,
-              ...(options.toolset
-                ? {
-                    toolset: {
-                      name: options.toolset,
-                      omitted: permittedTools.filter(
-                        (n) => !tools.includes(n) && !omittedTracker.includes(n),
-                      ),
-                    },
-                  }
-                : {}),
-              ...(omittedTracker.length > 0 && options.trackerReads?.available === false
-                ? { trackerReads: { omitted: omittedTracker, reason: options.trackerReads.reason } }
-                : {}),
-            },
+            toolset: options.toolset ?? null,
+            route: routeOf(name, shaped),
+          });
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text:
+                  ok && options.textContent === "summary"
+                    ? `${(shaped as ToolSuccess).summary} (result in structuredContent, ${RESULT_SCHEMA})`
+                    : JSON.stringify(shaped),
+              },
+              ...(ok && media ? media : []),
+            ],
+            ...(ok
+              ? { structuredContent: shaped as unknown as Record<string, unknown> }
+              : { isError: true }),
           };
-          // Handler input is the schema-parsed tool input.
-          const handler = HANDLERS[name] as unknown as (
-            c: CallContext,
-            i: unknown,
-          ) => Promise<ToolSuccess | McpError>;
-          outcome = await handler(ctx, input);
-        } catch (error) {
-          outcome =
-            error instanceof ToolRefusal
-              ? fromRefusal(error)
-              : error instanceof CliError
-                ? fromServiceError(toServiceError(error))
-                : internalError();
-        }
-        // Media blocks bypass redaction and the result bound: they are bytes, not text.
-        const media = "ok" in outcome && outcome.ok === true ? outcome.media : undefined;
-        if (media) delete (outcome as ToolSuccess).media;
-        let shaped = redact(outcome, secrets) as ToolSuccess | McpError;
-        if (options.transport === "http" && binding) shaped = hideHostPaths(shaped, binding);
-        const ok = "ok" in shaped && shaped.ok === true;
-        options.host.audit?.({
-          tool: name,
-          principal: principal.id,
-          repository: binding?.id ?? remote?.id ?? null,
-          outcome: ok ? "ok" : (shaped as McpError).code === "internal" ? "error" : "refused",
-          code: ok ? null : (shaped as McpError).code,
-          durationMs: Date.now() - started,
-          transport: options.transport,
-          toolset: options.toolset ?? null,
-          route: routeOf(name, shaped),
-        });
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text:
-                ok && options.textContent === "summary"
-                  ? `${(shaped as ToolSuccess).summary} (result in structuredContent, ${RESULT_SCHEMA})`
-                  : JSON.stringify(shaped),
-            },
-            ...(ok && media ? media : []),
-          ],
-          ...(ok
-            ? { structuredContent: shaped as unknown as Record<string, unknown> }
-            : { isError: true }),
-        };
+        })();
+        // The host learns when the call has settled (a transport may answer earlier, e.g. on a
+        // client disconnect), so a concurrency bound can hold for the work, not the response.
+        options.onCall?.(call);
+        return call;
       }) as never,
     );
   }
@@ -611,17 +814,18 @@ function governanceAvailable(
 }
 
 /**
- * The tool names already on a server. The SDK keeps them in a private field and refuses a
- * duplicate only at the moment it is registered, which would leave earlier comforge tools behind;
- * reading the field lets the refusal happen before anything is registered.
+ * A tool callback's second argument: the v2 SDK's context (`ctx.mcpReq.signal`) or the v1 SDK's
+ * request extra (`extra.signal`), for a host composing onto either.
  */
-function registeredToolNames(server: McpServer): ReadonlySet<string> {
-  const registered = (server as unknown as { _registeredTools?: Record<string, unknown> })
-    ._registeredTools;
-  if (registered === undefined || registered === null || typeof registered !== "object")
-    throw new Error("registerComforgeTools: unsupported McpServer (no tool registry)");
-  return new Set(Object.keys(registered));
+type CallbackContext = { mcpReq?: { signal?: AbortSignal }; signal?: AbortSignal } | undefined;
+
+/** The call's cancellation signal; a callback context without one is never cancelled. */
+function signalOf(extra: CallbackContext): AbortSignal {
+  return extra?.mcpReq?.signal ?? extra?.signal ?? new AbortController().signal;
 }
+
+/** A server whose registerTool returns no removable handle: all-or-nothing is impossible. */
+class UnsupportedRegistrar extends Error {}
 
 /** A remote caller learns repository-relative facts, never the host's directory layout. */
 function hideHostPaths<T>(value: T, binding: RepositoryBinding): T {

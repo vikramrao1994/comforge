@@ -44,10 +44,20 @@ export declare const MCP_CODES: {
     readonly "index-unavailable": "the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable";
     readonly "index-busy": "another process is writing the knowledge index";
     readonly "index-stale": "the knowledge index could not be brought up to date, and the host does not serve stale answers";
+    readonly "task-limit": "too many tasks are working for this principal or this server";
+    readonly "worker-lost": "the task's worker stopped renewing its claim before the task finished";
+    readonly "task-timeout": "the task did not finish within its time limit";
+    readonly "task-stopped": "the server stopped the task";
+    readonly "worker-failed": "the task's worker failed";
+    readonly "head-unknown": "the initiative checkout's head could not be read, so the task was not run";
+    readonly "head-moved": "the initiative checkout's head moved after the task was submitted, so it was not run";
+    readonly "initiative-busy": "a task for this initiative is already working";
 };
 /** Replaces every value a caller must never see: the call's credentials and secret-like text. */
 export declare function redact(value: unknown, secrets: readonly string[]): unknown;
 export declare function fromServiceError(error: ServiceError): McpError;
+/** The remedy for a code, as a refusal carries it (a failed task carries it in `error.data`). */
+export declare function hintFor(code: string): string | undefined;
 export declare function fromRefusal(r: ToolRefusal): McpError;
 export declare function internalError(): McpError;
 /** Truncates long strings and caps the serialized size of a value. */

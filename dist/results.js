@@ -40,6 +40,14 @@ export const MCP_CODES = {
     "index-unavailable": "the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable",
     "index-busy": "another process is writing the knowledge index",
     "index-stale": "the knowledge index could not be brought up to date, and the host does not serve stale answers",
+    "task-limit": "too many tasks are working for this principal or this server",
+    "worker-lost": "the task's worker stopped renewing its claim before the task finished",
+    "task-timeout": "the task did not finish within its time limit",
+    "task-stopped": "the server stopped the task",
+    "worker-failed": "the task's worker failed",
+    "head-unknown": "the initiative checkout's head could not be read, so the task was not run",
+    "head-moved": "the initiative checkout's head moved after the task was submitted, so it was not run",
+    "initiative-busy": "a task for this initiative is already working",
 };
 const HINTS = {
     "authorization-required": "the trusted configuration has no security.authorization; that is an owner decision",
@@ -63,6 +71,14 @@ const HINTS = {
     "index-unavailable": "the host rebuilds or redeploys the index; no other repository's is used",
     "index-busy": "retry shortly",
     "index-stale": "the host repairs the checkout or rebuilds the index",
+    "task-limit": "poll or cancel a working task, or call without a task",
+    "worker-lost": "nothing was retried; call again if the work is still needed",
+    "task-timeout": "a command already running ends at its own configured timeout; call again if needed",
+    "head-unknown": "comforge_context with the initiative shows the checkout's state",
+    "task-stopped": "the server shut down; call again if the work is still needed",
+    "worker-failed": "nothing was retried; call again, or call without a task",
+    "head-moved": "call again: the new call is bound to the head the checkout has now",
+    "initiative-busy": "poll the working task, or call again when it has finished",
 };
 /** Retrying the same call can help only for transient failures, never for a refusal. */
 const RETRYABLE = new Set(["git-failed", "github-failed", "io", "ledger", "index-busy"]);
@@ -101,6 +117,10 @@ export function fromServiceError(error) {
             : {}),
     };
 }
+/** The remedy for a code, as a refusal carries it (a failed task carries it in `error.data`). */
+export function hintFor(code) {
+    return HINTS[code];
+}
 export function fromRefusal(r) {
     return {
         schema: ERROR_SCHEMA,
@@ -108,7 +128,10 @@ export function fromRefusal(r) {
         message: r.message,
         exit: r.exit,
         // A server refusal is final, except a snapshot the host will refresh and a busy index.
-        retryable: r.code === "config-stale" || r.code === "index-busy",
+        retryable: r.code === "config-stale" ||
+            r.code === "index-busy" ||
+            r.code === "task-limit" ||
+            r.code === "initiative-busy",
         ...((r.hint ?? HINTS[r.code]) ? { hint: r.hint ?? HINTS[r.code] } : {}),
         ...(Object.keys(r.detail).length > 0 ? { detail: r.detail } : {}),
     };

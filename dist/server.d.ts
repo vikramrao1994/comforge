@@ -1,6 +1,8 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
+import { type AppsOptions } from "./apps.ts";
 import { type Principal, type ToolName, type Toolset } from "./contracts.ts";
 import { type HostServices, type IsolationProvider, type KnowledgeHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
+import { type TaskHost } from "./tasks.ts";
 export interface ComforgeMcpOptions {
     repositories: readonly RepositoryBinding[];
     /**
@@ -51,6 +53,40 @@ export interface ComforgeMcpOptions {
         available: false;
         reason: string;
     };
+    /**
+     * 0.16.0: how long a 2026-07-28 client may reuse this server's `tools/list` and
+     * `server/discover` results, in milliseconds. Always `cacheScope: "private"`: the listing is
+     * built for one principal, profile, toolset and configuration, so a shared cache must never
+     * hold it. Default 0 (no reuse, the SDK's default). A reused listing is never authority: every
+     * call is checked again. 2025-era clients are unaffected.
+     */
+    discoveryCacheTtlMs?: number;
+    /**
+     * 0.16.0: the MCP Tasks extension for `comforge_verify` and `comforge_tdd` red/green
+     * (tasks.ts). Offered only where those tools can execute here and only to 2026-07-28 clients
+     * that declare the extension. Over HTTP the worker must be the host's isolated worker; the
+     * local reference worker is refused there.
+     */
+    tasks?: TaskHost;
+    /**
+     * 0.16.0: MCP Apps (apps.ts). `reviewDashboard` puts a read-only pull request View on
+     * `comforge_pr` for clients that render Apps; others see the same tool and results.
+     */
+    apps?: AppsOptions;
+    /**
+     * 0.16.0: called with each tool call's completion, which settles when the call's work has
+     * finished, whatever the transport answered meanwhile. `createPrincipalServing` uses it to hold
+     * a concurrency slot until the work is done.
+     */
+    onCall?(settled: Promise<unknown>): void;
+}
+/**
+ * The part of an MCP server `registerComforgeTools` uses. It is structural on purpose: a host on
+ * the v2 SDK (`@modelcontextprotocol/server`) and a host still on v1 (`@modelcontextprotocol/sdk`
+ * 1.x `McpServer`) both pass it, and no SDK type identity leaks into this package's API.
+ */
+export interface ToolRegistrar {
+    registerTool(name: string, config: never, callback: never): unknown;
 }
 export declare function permitted(principal: Principal, tool: ToolName): boolean;
 /** The tools a principal discovers on a transport. */
@@ -72,6 +108,8 @@ export declare const SERVER_INSTRUCTIONS = "Comforge: this repository's engineer
  * to use it, the repositories, and what it left out. They describe; they never grant anything.
  */
 export declare function instructionsFor(toolset: Toolset | undefined, repositories: readonly string[], tools?: readonly ToolName[], omittedTracker?: readonly ToolName[]): string;
+/** The private cache hint for the per-principal listings, or none (the SDK default, ttl 0). */
+export declare function discoveryCacheHints(ttlMs: number | undefined): Partial<Record<"tools/list" | "server/discover", CacheHint>> | undefined;
 /** The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). */
 export declare function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer;
 /** What `registerComforgeTools` registered, for the host's own discovery and audit. */
@@ -80,4 +118,4 @@ export interface RegisteredComforgeTools {
     /** The text a host may add to its own server instructions. */
     instructions: string;
 }
-export declare function registerComforgeTools(server: McpServer, options: ComforgeMcpOptions): RegisteredComforgeTools;
+export declare function registerComforgeTools(server: McpServer | ToolRegistrar, options: ComforgeMcpOptions): RegisteredComforgeTools;
