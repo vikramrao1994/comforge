@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Covers the follow-up's transport and host-task fixes (brand check for native requests, bounded cancellable rebuilt bodies, host task refunds), and documents each generated View export.",
+  "breaking": null,
+  "covers": ["c44cd3a262f5039aa1d4045e5a9a7d5a7dde1775", "cbd7a080cac7879ce93160be2902ea32064b2355", "5e9c1e4f34ad7dabd87e040b7ee7391e1a91e423"]
+}
