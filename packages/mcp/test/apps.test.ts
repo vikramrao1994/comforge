@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { InMemoryTransport } from "@modelcontextprotocol/client";
 import { App } from "@modelcontextprotocol/ext-apps";
@@ -306,5 +306,28 @@ describe("inline script and style stay inline", () => {
     expect(REVIEW_DASHBOARD_HTML.match(/<\/script/gi)?.length).toBe(1);
     expect(REVIEW_DASHBOARD_HTML.match(/<\/style/gi)?.length).toBe(1);
     expect(REVIEW_DASHBOARD_HTML).not.toContain("<!--");
+  });
+});
+
+describe("the hosted Worker's bundle check stays meaningful", () => {
+  test("no committed doc quotes a View's code markers", () => {
+    // apps/knowledge-mcp/test/unit/build.test.ts proves the Worker bundles no View by looking for
+    // these two strings; the bundle also carries the snapshot of the docs, so no doc may hold them.
+    const root = path.join(import.meta.dir, "..", "..", "..");
+    const markers = ['REVIEW_DASHBOARD_SHA256 = "', "<title>Comforge review dashboard</title>"];
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(p);
+        else if (entry.name.endsWith(".md")) {
+          const text = readFileSync(p, "utf8");
+          for (const m of markers)
+            if (text.includes(m)) offenders.push(`${path.relative(root, p)}: ${m}`);
+        }
+      }
+    };
+    walk(path.join(root, "docs"));
+    expect(offenders).toEqual([]);
   });
 });
