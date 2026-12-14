@@ -1,0 +1,25 @@
+{
+  "what": "Why the hosted knowledge freshness reads unknown. Metadata only: secret names, never values; status codes and counters, never a log body.",
+  "workerSecretNames": {
+    "source": "wrangler secret list --env production (names only; values are never returned), 2026-12-14",
+    "names": ["AUDIT_PEPPER", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
+    "GITHUB_READ_TOKEN": "absent"
+  },
+  "consequence": "Without GITHUB_READ_TOKEN, src/freshness.ts sends no authorization header: every lookup is anonymous, from Cloudflare's shared egress addresses, under GitHub's limit of 60 an hour per address.",
+  "staleBuild": {
+    "ruledOut": true,
+    "evidence": "The active version is tagged 2cf4a63, the main head when CI run 49261781856 activated it; KNOWLEDGE_DEPLOY is enabled and each push to main activates its own commit (production-readback.json)."
+  },
+  "upstream": {
+    "ruledOut": true,
+    "source": "the Worker's exact request (accept application/vnd.github.sha, user-agent comforge-knowledge-mcp, x-github-api-version 2022-11-28), anonymous, from a residential address, 2026-12-14",
+    "status": 200,
+    "head": "b818cfb8024b97ed848bdf0c87a083e7a28ce373",
+    "rateLimit": 60,
+    "rateRemaining": 59,
+    "mainHeadFromGit": "b818cfb8024b97ed848bdf0c87a083e7a28ce373"
+  },
+  "notObserved": "The reason code of a production lookup (rate_limited, forbidden, ...). It needs one signed-in knowledge read by an allowlisted user while `wrangler tail --env production --search knowledge-freshness` runs. The available Wrangler login has workers_tail but no observability read scope, and no agent holds an OAuth session for the host.",
+  "codeReview": "src/freshness.ts keeps unknown on every failed lookup, never reuses a head past its minute, shares one lookup per Durable Object, backs off up to 5 minutes and logs a closed set of keys; no defect found, nothing changed.",
+  "ownerAction": "Create a fine-grained token for this repository only with Contents: read, set it with `wrangler secret put GITHUB_READ_TOKEN --env production` (apps/knowledge-mcp/README.md, runbook step 4), then make one signed-in comforge_knowledge_status: freshness snapshot (or behind), referenceHead equal to the main head, and a knowledge-freshness log line with token present and reason ok."
+}

@@ -3,9 +3,10 @@
 Status: accepted.
 
 Extends [0001](0001-deterministic-governance.md): neither the protocol era nor anything a client
-sends grants anything. Leaves [0009](0009-remote-knowledge-on-workers.md) in force. The hosted
-knowledge Worker stays on the earlier `@comforge/mcp` 0.12.2 it pins until it adopts a release with this
-decision. The adoption contract is in the [report](../reports/mcp-modernization-001.md#consumers).
+sends grants anything. Leaves [0009](0009-remote-knowledge-on-workers.md) in force. Adopted by
+this repository's harness and, with the published `@comforge/mcp` 0.16.0, by the hosted
+knowledge Worker ([self-adoption-002](../reports/self-adoption-002.md)), along the adoption
+contract in the [report](../reports/mcp-modernization-001.md#consumers).
 
 ## Context
 
