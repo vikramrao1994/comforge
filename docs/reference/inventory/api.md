@@ -787,6 +787,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `INPUTS` | constant | — |
 | `KNOWLEDGE_CONFIG_FILE` | constant | — |
 | `KNOWLEDGE_CONFIG_SCHEMA` | constant | — |
+| `KNOWLEDGE_EXPLORER_READS` | constant | The tools the explorer calls: the three knowledge reads, under the principal's own checks. |
+| `KNOWLEDGE_EXPLORER_TOOL_META` | constant | The `_meta` the knowledge tools carry to name the explorer. |
+| `KNOWLEDGE_EXPLORER_URI` | constant | — |
 | `KNOWLEDGE_LIMITS` | constant | — |
 | `KNOWLEDGE_TOOLS` | constant | The knowledge reads: listed only where the host supplies a knowledge source. |
 | `LIMITS` | constant | Bounds every response is held to. |
@@ -807,7 +810,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `TOOLSETS` | constant | Tool sets (0.8.0): an operator's static choice of which tools a server lists, for one kind of task. |
 | `TOOLSET_NAMES` | constant | — |
 | `TOOL_NAMES` | constant | — |
-| `appsExtension` | function | The Apps extension for one server: the View resource, advertised under the UI extension id. |
+| `appsExtension` | function | The Apps extension for one server: the Views it offers, advertised under the UI extension id. |
 | `assertBindings` | function | Refuses an allowlist with duplicate or malformed ids, or relative paths. |
 | `createCheckoutKnowledge` | function | A knowledge host over the given checkouts, or null when `@comforge/knowledge` is not installed. |
 | `createComforgeMcpServer` | function | The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). |
@@ -817,9 +820,11 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createPrincipalServing` | function | — |
 | `createThreadTaskWorker` | function | The reference worker: the call on a Node worker thread, with the CLI's default runtime and the configuration's own credential source, as the `comforge-mcp` e… |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
+| `hostTasksExtension` | function | 0.17.0: the Tasks extension for a host's own server offering only its own tools as tasks, for a host composing with `registerComforgeTools`: new McpServer(in… |
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `isLocalTaskWorker` | function | Whether `worker` is local: labelled so, or the reference worker relabelled `isolated`. |
 | `permitted` | function | — |
+| `reconcileHostTaskCharges` | function | 0.17.0: gives back host-quota charges for tasks whose handler never started: ended (refused or cancelled at claim, or lost before its claim, `worker-lost`) a… |
 | `registerComforgeTools` | function | — |
 | `serveStdio` | function | Serves comforge on stdio. |
 | `stopTasks` | function | Stops every run this process holds for `host` (shutdown): their tasks become `failed` with `task-stopped`. |
@@ -838,3 +843,17 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `minimizeFinished` | function | The stored form of a record: a finished one keeps a digest of its body instead of the body. |
 | `retentionClass` | function | — |
 | `sqliteOperationStore` | function | The operation store over the host's SQLite database. |
+
+### `@comforge/mcp/views/review-dashboard`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `REVIEW_DASHBOARD_HTML` | constant | The Comforge review dashboard View: one self-contained HTML document (inline script and style, no network). |
+| `REVIEW_DASHBOARD_SHA256` | constant | The sha256 of the Comforge review dashboard View's HTML, for a host that records what it serves. |
+
+### `@comforge/mcp/views/knowledge-explorer`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `KNOWLEDGE_EXPLORER_HTML` | constant | The Comforge knowledge explorer View: one self-contained HTML document (inline script and style, no network). |
+| `KNOWLEDGE_EXPLORER_SHA256` | constant | The sha256 of the Comforge knowledge explorer View's HTML, for a host that records what it serves. |

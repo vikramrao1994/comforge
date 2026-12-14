@@ -118,6 +118,91 @@ Task scheduling state is not the operation ledger and not validation evidence: v
 record their evidence in the initiative's state, as a synchronous call does. A local task is local:
 nothing about it reaches any other host. A remote host's tasks live in that host's store.
 
+### Host tools as tasks
+
+Since 0.17.0 a host can offer its own tools as tasks, under the same store, admission, limits,
+claim, retention and cancellation rules. It names them in a closed allowlist of
+`TaskToolDescriptor`s, each for a tool the host has itself registered on the same server. A name in
+the package's own `comforge_` namespace is refused when the server is built, and a descriptor for a
+tool that is not registered never becomes a task. A host composing with `registerComforgeTools`
+installs `hostTasksExtension({ tasks, principal, tools })` on its own `McpServer`. A server from
+`createComforgeMcpServer` takes `taskTools` next to `tasks`. Nothing here changes what the package's
+own tools may execute.
+
+| Descriptor member | Role |
+|---|---|
+| `parse(input)` | the tool's input check; `null` sends the call to the ordinary synchronous handler, which refuses it |
+| `binding(input, principal)` (optional) | host context folded into the input digest |
+| `revision(input, principal)` | what the task is bound to (at most 512 characters). Read at submission and again at claim; a change fails the task `revision-moved` before the handler runs |
+| `authorize(principal)` | run at submission, at claim and at every `tasks/get` and `tasks/cancel`. Once it says no, the task is `unknown task` to that principal |
+| `reference(input, principal)` (optional) | the host's own opaque reference to its payload (at most 512 characters), stored and never read |
+| `quota` (optional) | `charge` runs inside the admission step, once per created task; a refusal, or a `charge` that throws, is `quota-exceeded` and creates nothing. It holds every admission while it runs, so it must answer promptly. `refund` runs for a task whose handler never started here: refused or cancelled at claim, or not created. A task lost with its process before its handler started is not refunded |
+| `costful` (optional) | the handler may start a costful outside effect: a lost worker after it started reads `outcome-unknown` |
+| `run(job, signal)` | the work, in this process; returns the tool's ordinary result. `signal` aborts on cancel, timeout and shutdown |
+
+**What joins.** Only the identical call joins a working task: the same principal, tool, parsed
+input, binding and revision. Joining never charges the quota again. A distinct input is always a new
+task, subject to the limits and the quota.
+
+**What is stored.** A host task's record holds its tool, principal, the input's digest, the
+revision, the host's reference and whether its handler started. It never holds the input, which
+stays in memory for the run. The result is kept as the tool's ordinary envelope, up to 1,000,000
+JSON characters (a larger one fails the task `task-failed`), and is never logged. A `binding`,
+`revision` or `reference` hook that fails, or returns more than 512 characters, refuses the call
+with `task-failed`: nothing is created or charged. The record schema stays `comforge-mcp-task/v1`: the new fields (`kind: "host"`,
+`hostTask`) are optional. A 0.16.0 record reads as before, and a server without host tools never
+shows a host task. An older instance sharing the store during a rolling upgrade does not show
+host tasks either, and applies the same expiry, retention and lost-worker rules to them.
+
+**Outcomes.**
+- A result the handler returns wins over a cancellation or a timeout.
+- A handler that stops after an abort is `cancelled`, or `task-timeout` past the limit.
+- A handler that throws is `task-failed`, with fixed text; the handler's own message is never shown.
+- A worker lost before the handler started is `worker-lost`. One lost after a costful handler
+  started is `outcome-unknown`.
+- Nothing is retried: a retry is the caller's new task, charged as one.
+
+**Supervision: cooperative, not forced.** A host handler runs in this process. JavaScript in a
+process cannot be stopped from outside, so cancel, timeout and shutdown abort `signal` and ask it to
+stop.
+- A handler that stops is `cancelled` or `task-timeout`. A result it returns anyway wins.
+- One that does not stop within a second time limit is given up. That is `outcome-unknown` for a
+  costful handler, whose call may still take effect, and `task-timeout` (or `task-stopped`)
+  otherwise.
+- Until such a handler ends, its task keeps its slot, under its owner's renewed claim
+  (`hostTask.uncontained`), and retention does not remove it. So admission never counts a running
+  costful call as free.
+- What the handler returns late is not kept. The task's status message says it ended.
+- Shutdown does not wait for it. If the owner's process is gone, its claim lapses and the slot is
+  free, because the handler went with it.
+
+A host that needs hard termination runs the work in its own isolation (a worker thread, a
+process, a queue), and its handler awaits that.
+
+**Charges are recorded.** A host task's record says whether the quota charged it
+(`hostTask.charged`) and whether that was given back (`hostTask.refunded`).
+`reconcileHostTaskCharges({ tasks, refund })` offers back each charge whose task ended without its
+handler starting: refused or cancelled at claim, or lost before its claim. That covers a process
+that stopped, or a `refund` that failed, at the wrong moment. It offers each one until `refund`
+returns, then marks it, at most 100 per call. `refund` must be idempotent by `taskId`: the process
+may stop between the refund and the mark. A task whose handler started is never offered, because
+its call may have taken effect. Two charges remain the host's to reconcile from its own records:
+- a charge whose task was never created (the store failed after `charge`; its refund was attempted
+  at once);
+- a `charge` that threw after counting.
+
+Nothing here promises exactly-once accounting across the store and the host's quota.
+
+**The quota is the host's.** The package serializes only its own admissions. The host's counter
+must be atomic for its synchronous path and its task path together, so the two share one budget.
+
+**Revocation.** `authorize` decides every later read, cancel and claim. A handler that already
+started cannot be recalled: a costful call started before a revocation may complete, and its
+result is then readable by no one.
+
+A 2025-era call, a client that does not declare the extension, or a host without `tasks` gets the
+ordinary synchronous call, as for the native tools.
+
 ## MCP Apps
 
 `apps: { reviewDashboard: true }` (`comforge-mcp --apps`) gives `comforge_pr` a read-only View. It
@@ -146,11 +231,60 @@ as any call.
 
 What the View states: check runs are not merge readiness, an advisory review is not an approval,
 and a verified hash names the published bytes, not their author or correctness. Untrusted text is
-shown as text, isolated, with bidirectional controls made visible. The View is about 430 KB of HTML
-(it bundles the official `App` class), loaded only when its resource is read. A host that bundles
-the package into one file (a Worker, for example) carries it too, about 425 KB, unless its bundler
-splits dynamic imports.
-`bun run test:mcp-view` renders it in Chromium against hostile, broken and empty fixtures.
+shown as text, isolated, with bidirectional controls made visible.
+
+### Knowledge explorer
+
+Since 0.17.0, `apps: { knowledgeExplorer: true }` gives the three knowledge tools a read-only
+View, `ui://comforge/knowledge-explorer`. It is off by default and independent of the dashboard.
+It is offered only where the principal lists all three of `comforge_knowledge_search`, `_get` and
+`_status`, so never without a knowledge source. The `comforge-mcp` executable does not turn it on.
+
+- **What it shows:** what the knowledge tools return, and nothing more.
+  - The bound repository, with the index's freshness exactly as reported: `current`, `refreshed`,
+    `stale`, `snapshot`, `behind` or `unknown`, or `unavailable` when the status cannot be read.
+  - The indexed and reference heads, and the retrieval mode (`lexical`, `hybrid`) as reported.
+  - A search with the filter the tool supports (document type). Results come in the order, rank
+    and score the search gave.
+  - Each document's sections on request, with citations: path, lines, commit and digest.
+  - Related documents only from a search for the same ticket. There is no invented graph and no
+    re-ranking.
+- **Not evidence:** results and sections from a `stale`, `behind` or `unknown` index are marked
+  as not evidence, each with the freshness its own read returned. Sections the index no longer
+  holds are shown as expired. A match the search marked is shown as one only for the search's own
+  terms: a document's own guillemets stay text.
+- **It reads exactly those three tools.** With the explorer on, every other tool is marked
+  `visibility: ["model"]`. With both Views on, the tools either offered View reads are callable
+  from a View; a dashboard that is not offered adds none. Visibility is per tool, so a host cannot tell which View called. Each View's code calls
+  only its own reads.
+- **Sharing evidence is the person's act.** Sections are shared only when the person selects them
+  and presses Share: at most 5 sections, each up to 2,000 characters (the Evidence list says when a
+  section is longer). Each section is one JSON object: its citation fields (path, heading, lines,
+  commit, digest, the index's freshness and whether it is evidence) and its `text`. So no section's
+  text can close a quotation or imitate another. A framing line labels the text untrusted. Hidden
+  characters reach the model as their code points, as the View shows them. The View uses the
+  host's `updateModelContext`, or `sendMessage` where only that is offered. Nothing is shared
+  automatically. The View acts on nothing in retrieved text; a model that receives shared text is
+  told it is data.
+- **It opens no link and fetches nothing:** the knowledge tools return no URLs, and the CSP
+  allowlists are empty.
+- **No new provider calls:** browsing uses the same tools a model would call. Retrieval, freshness
+  and citations are unchanged.
+
+Rendering is DOM construction with `textContent` only. It works with keyboard and screen readers,
+in light and dark, and honours reduced motion. The View uses no `<form>`, because a host sandbox
+without `allow-forms` blocks submission. `bun run test:mcp-view` renders both Views in Chromium
+against hostile, empty and broken fixtures, with axe.
+
+### View modules and bundle size
+
+Each View is about 430 KB of HTML (it bundles the official `App` class). Each is a module of its
+own, loaded only when its resource is read, through a public entry point:
+`@comforge/mcp/views/review-dashboard` and `@comforge/mcp/views/knowledge-explorer` (since 0.17.0).
+A host that bundles the package into one file (a Worker, for example) carries every View its
+bundler can reach, unless it leaves a View's entry point out. With Apps off, a host may resolve both
+entry points to a module that throws (see [the bundling contract](#bundling-contract)). A View left
+out that way fails its resource read; it is never served by mistake.
 
 ## Profiles
 
@@ -221,7 +355,8 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | `serveStdio(options)` | stdio transport, as `comforge-mcp` uses; resolves to `{ close() }`. Options since 0.16.0: `legacy` (`"serve"` or `"reject"`), `transport` (a stdio-shaped transport object, for tests and embedding), `tasks`, `apps`, `discoveryCacheTtlMs`; `close()` also stops running tasks |
 | `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads). Options since 0.16.0: `legacy` (`"stateless"` or `"reject"`: the 2025 leg is stateless over HTTP, not a session), `discoveryCacheTtlMs`, `tasks` (an isolated worker only), `apps`; `close()` also stops running tasks |
 | `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`); all or nothing |
-| `createPrincipalServing({ build })` | the per-request serving path for a host with its own authentication and quotas: `serve(request, principal)` |
+| `createPrincipalServing({ build })` | the per-request serving path for a host with its own authentication and quotas: `serve(request, principal, { signal }?)`. The request may be any object of `Request`'s shape (since 0.17.0, [Deploying the HTTP handler](#deploying-the-http-handler)) |
+| `hostTasksExtension({ tasks, principal, tools })`, `taskTools`, `reconcileHostTaskCharges` | the host's own tools as tasks, and the reconciliation of their charges ([Host tools as tasks](#host-tools-as-tasks), since 0.17.0) |
 | `createFileTaskStore(dir)`, `createThreadTaskWorker()`, `stopTasks(host)`, `isLocalTaskWorker(worker)` | the reference task store and worker for `tasks`, shutdown, and the check the server applies to a worker ([Tasks](#tasks)) |
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
@@ -281,6 +416,15 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
 - **Host policy.** `HostServices.hostPolicy(binding)` hands the CLI's `HostPolicy` (checkout
   parent, worker preparation and removal, validation) to the lifecycle for one repository. It is
   host code; no tool input reaches it.
+- **Apps Views share one read boundary; there is no per-View isolation.** MCP Apps (ext-apps
+  2.0.4) lets a tool say only whether a View may call it (`visibility: ["model", "app"]`), never
+  which View. With the review dashboard and the knowledge explorer both on, either View can call
+  any read of the other: the four dashboard reads and the three knowledge reads. A host that
+  enforces visibility refuses everything else, writes included. The server cannot tell a View's
+  call from the model's. Every call still passes the principal's profile and repository checks,
+  so a View reads only what the principal could. A host that needs a View confined to its own
+  reads turns on one View per server or principal. Each View's own code calls only its own reads;
+  that is the View's behaviour, not a boundary.
 - **Cancellation** is checked between the CLI's stages, never in the middle of a write. An
   interrupted delivery is recorded and settled by `comforge_recover`. Which cancellations reach a
   call depends on the [protocol era](#protocol-eras); a GitHub request in flight is bounded by its
@@ -298,6 +442,34 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   own abort signal and detaches it when the answer is complete, which SDK 2.5.0 needs to release
   each served instance, and resolves only when every tool call of the exchange has finished, so a
   concurrency bound holds for the work even when a client disconnects.
+- **A framework's request (0.17.0).** `serve` accepts any object of `Request`'s shape. This covers
+  a route handler's request under Next.js on Bun, and one from another realm. A native request is
+  copied as before. Any other is rebuilt from this runtime's types:
+  - its URL, method and headers, without the original `Content-Length` or `Transfer-Encoding`;
+  - for a method with a body, the body's bytes, read within `maxBodyBytes`. A declared length over
+    the bound is 413 before anything is read, a body that grows past it is 413, and an unreadable
+    body is 400, as the SDK answers;
+  - its signal, followed whatever its class. `serve(request, principal, { signal: null })` follows
+    none: for a framework whose request signal aborts before the client has gone.
+
+  Before 0.17.0 such a request became a bodiless `GET` on Bun (405 for every call) and an error on
+  Node. A host that rebuilt the request itself as a workaround can drop that once it runs 0.17.0.
+
+#### Bundling contract
+
+- **One copy of `@modelcontextprotocol/server`.** `build` must return the `McpServer` of the SDK
+  copy `@comforge/mcp` itself loads. A bundler that inlines a second copy of the SDK into the
+  application while the package loads its own from `node_modules` produces a server that fails
+  only on 2026-07-28 requests, inside the SDK. Next.js, for example, does this when
+  `@comforge/mcp` is in `serverExternalPackages` and the SDK is not. Since 0.17.0 such a server is
+  refused at once with a 500 whose message names the cause. Keep the SDK external wherever the
+  package is, or bundle both. A deployment test that fails when one is external and the other is
+  not keeps it that way.
+- **Views.** A one-file bundle that serves no View may resolve `@comforge/mcp/views/*` to a module
+  that throws: the Views are reached only through those two entry points. A host that turns a View
+  on must bundle its entry point.
+- **Nothing else is loaded lazily** except the optional peers (`@comforge/knowledge`,
+  `@comforge/artifacts`) and the task worker's thread entry.
 - **What a request costs.** Each request builds its server (about 0.2 to 0.3 ms more server time
   than 0.15.0; the output schemas are built once per process) and its answer is held in memory until complete, up to the largest result (an image of
   up to 5 MB from `comforge_artifact_content`). There is no process-wide cap since the session

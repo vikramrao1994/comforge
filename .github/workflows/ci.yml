@@ -418,12 +418,13 @@ jobs:
       - name: Install, typecheck and run every example
         run: bun tooling/docs/examples.ts --runtime node,bun
 
-  # The MCP Apps review dashboard (@comforge/mcp): the built View in Chromium, hosted by the
-  # official AppBridge, against hostile, broken and empty fixtures, with axe in light and dark at
-  # desktop and narrow widths (tooling/apps/viewCheck.ts). Offline: fake GitHub, no credential.
+  # The MCP Apps Views (@comforge/mcp), review dashboard and knowledge explorer: each built View in
+  # Chromium, hosted by the official AppBridge, against hostile, broken and empty fixtures, with axe
+  # in light and dark at desktop and narrow widths (tooling/apps/checkViews.ts). Offline: fake
+  # GitHub and a synthetic knowledge source, no credential.
   # Not a required check: skipped as a job when routed off.
   mcp-view:
-    name: MCP review dashboard · Chromium, AppBridge, axe
+    name: MCP Apps Views · Chromium, AppBridge, axe
     needs: impact
     if: ${{ !cancelled() && needs.impact.outputs.mcp-view != 'false' }}
     runs-on: ubuntu-latest

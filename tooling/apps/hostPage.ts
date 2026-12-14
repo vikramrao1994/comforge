@@ -45,10 +45,15 @@ function cspOf(csp: UiCsp): string {
   ].join("; ");
 }
 
-const resource = (await (await fetch("/view")).json()) as {
+const fixture = params.get("fixture");
+const resource = (await (
+  await fetch(fixture ? `/view?fixture=${encodeURIComponent(fixture)}` : "/view")
+).json()) as {
   html: string;
   meta: { ui?: { csp?: UiCsp } } | null;
   tools: { name: string; _meta?: Record<string, unknown> }[];
+  /** The tool call that opens the View, when the host names it. */
+  open?: { name: string; arguments: Record<string, unknown>; title: string };
 };
 const csp = cspOf(resource.meta?.ui?.csp ?? {});
 document.body.dataset.csp = csp;
@@ -58,7 +63,7 @@ const view = resource.html.replace(
 );
 const frame = document.createElement("iframe");
 frame.setAttribute("sandbox", "allow-scripts");
-frame.title = "Comforge review dashboard";
+frame.title = resource.open?.title ?? "Comforge review dashboard";
 frame.style.cssText = "width:100%;height:100vh;border:0;display:block";
 frame.srcdoc = view;
 document.body.append(frame);
@@ -67,7 +72,7 @@ await new Promise((r) => frame.addEventListener("load", r, { once: true }));
 const bridge = new AppBridge(
   null,
   { name: "comforge-view-host", version: "1" },
-  { serverTools: {} },
+  { serverTools: {}, updateModelContext: { text: {} } },
   { hostContext: { theme, displayMode: "inline" } },
 );
 const refused: string[] = [];
@@ -84,10 +89,19 @@ bridge.oncalltool = async (request) => {
 bridge.onsizechange = ({ height }) => {
   if (height) frame.style.height = `${Math.ceil(height) + 4}px`;
 };
+const shared: unknown[] = [];
+bridge.onupdatemodelcontext = async (update) => {
+  shared.push(update);
+  document.body.dataset.shared = JSON.stringify(shared);
+  return {};
+};
 bridge.oninitialized = async () => {
-  const args = { repository: "widgets", number: pr };
-  await bridge.sendToolInput({ arguments: args });
-  await bridge.sendToolResult(await call({ name: "comforge_pr", arguments: args }));
+  const opening = resource.open ?? {
+    name: "comforge_pr",
+    arguments: { repository: "widgets", number: pr },
+  };
+  await bridge.sendToolInput({ arguments: opening.arguments });
+  await bridge.sendToolResult(await call(opening));
   document.body.dataset.sent = "true";
 };
 const target = frame.contentWindow as Window;

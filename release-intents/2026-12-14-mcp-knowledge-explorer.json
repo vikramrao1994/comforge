@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "The opt-in, read-only knowledge explorer View (apps: { knowledgeExplorer: true }, ui://comforge/knowledge-explorer) over the three knowledge reads, and each View as a public entry point (@comforge/mcp/views/review-dashboard, /knowledge-explorer) a one-file bundle may leave out.",
+  "breaking": null,
+  "covers": []
+}

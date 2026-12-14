@@ -188,6 +188,8 @@ export function checkBoundaries(): string[] {
   const problems: string[] = [];
   for (const id of PACKAGES) {
     const manifest = JSON.parse(read(`packages/${id}/package.json`)) as {
+      name?: string;
+      exports?: Record<string, string>;
       dependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
     };
@@ -213,6 +215,16 @@ export function checkBoundaries(): string[] {
         const name = spec.startsWith("@")
           ? spec.split("/").slice(0, 2).join("/")
           : (spec.split("/")[0] as string);
+        // A package may load one of its own public entry points by name (@comforge/mcp's Views),
+        // and only one it exports: never its own private files.
+        if (name === manifest.name) {
+          const subpath = `.${spec.slice(name.length)}`;
+          if (subpath === "." || !Object.hasOwn(manifest.exports ?? {}, subpath))
+            problems.push(
+              `${file}: imports its own package by name, not an exported entry point: ${spec}`,
+            );
+          continue;
+        }
         if (!declared.has(name)) problems.push(`${file}: imports undeclared dependency ${name}`);
         if (id === "core" && name.startsWith("@comforge/"))
           problems.push(`${file}: core imports no sibling (${name})`);

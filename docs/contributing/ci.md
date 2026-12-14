@@ -60,9 +60,10 @@ exact published versions it pins and runs it on Node and Bun (`bun run examples`
 workspace. The offline checks of the examples and of the snippets the docs show from them
 (`validate examples snippets`) run in `checks` on every change.
 
-The MCP review dashboard job (`mcp-view`) renders the View that `@comforge/mcp` serves in
-Chromium, through the official MCP Apps host bridge, against hostile, broken and empty fixtures, and
-runs axe in light and dark at desktop and narrow widths (`bun run test:mcp-view`). It runs when
+The MCP Apps Views job (`mcp-view`) renders the two Views that `@comforge/mcp` serves, the review
+dashboard and the knowledge explorer, in Chromium, through the official MCP Apps host bridge, against
+hostile, broken and empty fixtures, and runs axe in light and dark at desktop and narrow widths
+(`bun run test:mcp-view`). It runs when
 `@comforge/mcp` is affected (any package change) and for a broad change. It is offline, holds no
 credential, and uploads its screenshots and results as a workflow artifact.
 

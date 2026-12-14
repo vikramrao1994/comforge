@@ -1,0 +1,345 @@
+/* Knowledge explorer View. Tokens mirror the developer website's design tokens (light and dark). */
+:root {
+  color-scheme: light dark;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --ui-bg: #ffffff;
+  --ui-bg-muted: #f8fafc;
+  --ui-border: #e2e8f0;
+  --ui-text-highlighted: #0f172a;
+  --ui-text: #334155;
+  --ui-text-muted: #64748b;
+  --ui-success: #166534;
+  --ui-info: #1e40af;
+  --ui-warning: #92400e;
+  --ui-error: #991b1b;
+  --ui-focus: #1e40af;
+  --ui-radius: 0.375rem;
+  --motion-fast: 160ms;
+}
+:root[data-theme="dark"] {
+  --ui-bg: #0f172a;
+  --ui-bg-muted: #1e293b;
+  --ui-border: #334155;
+  --ui-text-highlighted: #f8fafc;
+  --ui-text: #cbd5e1;
+  --ui-text-muted: #94a3b8;
+  --ui-success: #4ade80;
+  --ui-info: #60a5fa;
+  --ui-warning: #fbbf24;
+  --ui-error: #f87171;
+  --ui-focus: #60a5fa;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ui-bg: #0f172a;
+    --ui-bg-muted: #1e293b;
+    --ui-border: #334155;
+    --ui-text-highlighted: #f8fafc;
+    --ui-text: #cbd5e1;
+    --ui-text-muted: #94a3b8;
+    --ui-success: #4ade80;
+    --ui-info: #60a5fa;
+    --ui-warning: #fbbf24;
+    --ui-error: #f87171;
+    --ui-focus: #60a5fa;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 1rem;
+  font: 14px/1.5 var(--font-sans);
+  color: var(--ui-text);
+  background: var(--ui-bg);
+  /* Untrusted text (titles, refs, check names, paths) can be one unbroken token. */
+  overflow-wrap: anywhere;
+}
+bdi {
+  unicode-bidi: isolate;
+}
+/* Text from the pull request, its comments or its artifacts: one look wherever it appears. */
+.untrusted {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+/* A hidden character made visible: an element of its own, never text a sender could type. */
+.escape {
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  padding: 0 0.2em;
+  border: 1px solid currentColor;
+  border-radius: 0.2em;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+h1 {
+  font-size: 1.05rem;
+  margin: 0 0 0.25rem;
+  color: var(--ui-text-highlighted);
+}
+h2 {
+  font-size: 0.95rem;
+  margin: 0 0 0.5rem;
+  color: var(--ui-text-highlighted);
+}
+section {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: 0.75rem;
+  margin-top: 0.75rem;
+  background: var(--ui-bg-muted);
+}
+.meta,
+.note {
+  color: var(--ui-text-muted);
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}
+.mono,
+code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.label {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+/* A review that cannot be used: its claims are shown, not presented as findings. */
+.unusable .grow {
+  color: var(--ui-text-muted);
+}
+.badge {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.s-passing,
+.s-verified,
+.s-current {
+  color: var(--ui-success);
+}
+.s-failing,
+.s-mismatch,
+.s-error,
+.s-revoked {
+  color: var(--ui-error);
+}
+.s-pending,
+.s-stale,
+.s-unknown,
+.s-unreadable {
+  color: var(--ui-warning);
+}
+.s-none,
+.s-neutral,
+.s-skipped {
+  color: var(--ui-text-muted);
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--ui-border);
+}
+li:first-child {
+  border-top: none;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.row > * {
+  min-width: 0;
+}
+.grow {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+button {
+  font: inherit;
+  color: var(--ui-text-highlighted);
+  background: var(--ui-bg);
+  /* At least 3:1 against the section, so the control's boundary is visible (WCAG 1.4.11). */
+  border: 1px solid var(--ui-text-muted);
+  border-radius: var(--ui-radius);
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+  transition: border-color var(--motion-fast);
+}
+button:hover {
+  border-color: var(--ui-text-highlighted);
+}
+button:focus-visible,
+pre:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+/* Pressed is a fill, not a blue edge: it never looks like the focus ring. */
+button[aria-pressed="true"] {
+  background: var(--ui-text-highlighted);
+  color: var(--ui-bg);
+  border-color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+/* The control keeps its place at the end of its row at every width. */
+.action {
+  margin-left: auto;
+}
+.preview:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.preview {
+  margin-top: 0.5rem;
+}
+.preview img {
+  max-width: 100%;
+  max-height: 24rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+}
+.preview pre {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.error {
+  color: var(--ui-error);
+}
+/* ── Knowledge explorer ─────────────────────────────────────────────────────────────────────── */
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+  color: var(--ui-text);
+}
+.query {
+  flex: 1 1 14rem;
+}
+input,
+select {
+  font: inherit;
+  color: var(--ui-text-highlighted);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-text-muted);
+  border-radius: var(--ui-radius);
+  padding: 0.2rem 0.4rem;
+  min-width: 0;
+}
+input:focus-visible,
+select:focus-visible,
+input[type="checkbox"]:focus-visible,
+h2:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+button:disabled {
+  cursor: not-allowed;
+  color: var(--ui-text-muted);
+  border-color: var(--ui-border);
+}
+/* A matched term in a snippet: weight, never colour alone. */
+mark {
+  background: transparent;
+  color: var(--ui-text-highlighted);
+  font-weight: 700;
+  text-decoration: underline;
+}
+h3 {
+  font-size: 0.9rem;
+  margin: 0;
+  color: var(--ui-text-highlighted);
+}
+.result {
+  padding: 0.6rem 0;
+}
+.snippet {
+  margin: 0.25rem 0 0;
+}
+.excerpt {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+}
+.excerpt pre {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.35rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.citation {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ui-text-muted);
+}
+.pick {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+.facts dt {
+  color: var(--ui-text-muted);
+}
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.s-snapshot,
+.s-refreshed {
+  color: var(--ui-success);
+}
+.s-behind,
+.s-unavailable {
+  color: var(--ui-error);
+}
