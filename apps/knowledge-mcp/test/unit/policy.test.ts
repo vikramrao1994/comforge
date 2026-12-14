@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { answerFrom } from "../../src/answer.ts";
 import { audit, pseudonym } from "../../src/audit.ts";
 import { isRedirectPattern, parseConfig, redirectAllowed } from "../../src/config.ts";
 import {
@@ -164,6 +165,34 @@ describe("rate and concurrency", () => {
         inFlight: 1,
       });
     }
+  });
+});
+
+describe("the rebuilt answer", () => {
+  const served = (status: number) =>
+    new Response(null, { status, headers: { "cache-control": "private, no-store" } });
+
+  test("a null body status or an empty answer is sent without a body, never as a 500", async () => {
+    for (const status of [202, 204, 205, 304]) {
+      const r = answerFrom(new ArrayBuffer(0), served(status));
+      expect({ status: r.status, body: r.body, cache: r.headers.get("cache-control") }).toEqual({
+        status,
+        body: null,
+        cache: "private, no-store",
+      });
+    }
+    // Bytes a null body status should not carry are dropped rather than thrown on.
+    expect(answerFrom(new TextEncoder().encode("x").buffer, served(204)).body).toBeNull();
+  });
+
+  test("an answer with content keeps its bytes, status and headers", async () => {
+    const bytes = new TextEncoder().encode('{"jsonrpc":"2.0","id":1,"result":{}}').buffer;
+    const r = answerFrom(bytes, new Response("ignored", { status: 200, headers: { "x-a": "1" } }));
+    expect([r.status, r.headers.get("x-a"), await r.text()]).toEqual([
+      200,
+      "1",
+      '{"jsonrpc":"2.0","id":1,"result":{}}',
+    ]);
   });
 });
 

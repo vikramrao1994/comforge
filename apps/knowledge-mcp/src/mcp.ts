@@ -27,6 +27,7 @@ import {
   type KnowledgeHost,
   type Principal,
 } from "@comforge/mcp";
+import { answerFrom } from "./answer.ts";
 import { audit, pseudonym } from "./audit.ts";
 import { type HostConfig, parseConfig } from "./config.ts";
 import { embeddedManifest } from "./embedded.ts";
@@ -313,11 +314,23 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
       never ? {} : { "retry-after": String(acquired.retryAfterSeconds) },
     );
   }
+  // The lease is released exactly once, when the exchange's work has ended: after the answer, after
+  // a deadline answer while a read still runs, or after the client went away. `serve` settles only
+  // once it has read the whole answer and every tool call it started has settled (the package's
+  // contract), so `end(served)` waits for exactly that work. It is registered now, before anything
+  // can throw or the client can disconnect, so no path skips it; calling `end` again is a no-op.
+  let end: (work: Promise<unknown>) => void = () => undefined;
+  const over = new Promise<unknown>((resolve) => {
+    end = resolve;
+  });
+  ctx.waitUntil(
+    over.then(
+      () => limiter.release(acquired.lease),
+      () => limiter.release(acquired.lease),
+    ),
+  );
   let status = 500;
   let outcome = "error";
-  // Settles when the package has finished the exchange, including any tool work still running
-  // after a deadline answer: the lease is released only then.
-  let settled: Promise<unknown> = Promise.resolve();
   try {
     const principal: Principal = {
       id: principalId,
@@ -330,7 +343,7 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
     headers.delete("content-length");
     const forwarded = new Request(request.url, { method: "POST", headers, body });
     const served = serving.serve(forwarded, principal);
-    settled = served.catch(() => undefined);
+    end(served);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<"deadline">((resolve) => {
       timer = setTimeout(() => resolve("deadline"), HTTP_LIMITS.deadlineMs);
@@ -354,14 +367,15 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
     }
     status = response.status;
     outcome = response.ok ? "ok" : "refused";
-    return new Response(bytes, { status: response.status, headers: response.headers });
+    return answerFrom(bytes, response);
   } catch {
     // Anything the serving path throws is this host's fixed 500, never the runtime's or a message.
     status = 500;
     outcome = "error";
     return jsonError(500, "internal error");
   } finally {
-    ctx.waitUntil(settled.then(() => limiter.release(acquired.lease)));
+    // A no-op once `serve` began; if something threw before it, nothing runs and the lease goes now.
+    end(Promise.resolve());
     record(outcome, status, { principal: principalId, ...described });
   }
 }

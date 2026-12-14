@@ -50,8 +50,86 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   });
 }) as typeof fetch;
 
+/**
+ * The exchange-lifecycle seam. `/__test/gate` (POST `{ hold }`) holds every snapshot read until
+ * the test lets them go, so "work still running" is a state the test sets, not a timing guess;
+ * GET reports how many reads entered, are waiting and finished. `/__test/limiter?user=N` reports
+ * how many leases that GitHub user's principal acquired, had refused and released. The production
+ * handler, limiter and snapshot run unchanged: only the bindings it is given are wrapped.
+ */
+const gate = { held: false, entered: 0, finished: 0, waiters: [] as (() => void)[] };
+const leases = new Map<string, { acquired: number; refused: number; released: number }>();
+
+function leaseCount(principal: string) {
+  const c = leases.get(principal) ?? { acquired: 0, refused: 0, released: 0 };
+  leases.set(principal, c);
+  return c;
+}
+
+async function gated(read: () => Promise<unknown>): Promise<unknown> {
+  gate.entered += 1;
+  if (gate.held) await new Promise<void>((resolve) => gate.waiters.push(resolve));
+  try {
+    return await read();
+  } finally {
+    gate.finished += 1;
+  }
+}
+
+function instrumented(env: Env): Env {
+  const snapshot = env.SNAPSHOT;
+  const limiter = env.LIMITER;
+  return {
+    ...env,
+    SNAPSHOT: {
+      getByName(name: string) {
+        const stub = snapshot.getByName(name);
+        return {
+          search: (input: unknown) => gated(() => stub.search(input as never)),
+          get: (input: unknown) => gated(() => stub.get(input as never)),
+          status: () => gated(() => stub.status()),
+        };
+      },
+    } as unknown as Env["SNAPSHOT"],
+    LIMITER: {
+      getByName(principal: string) {
+        const stub = limiter.getByName(principal);
+        const count = leaseCount(principal);
+        return {
+          async acquire(weight?: number) {
+            const acquired = await stub.acquire(weight);
+            if (acquired.ok) count.acquired += 1;
+            else count.refused += 1;
+            return acquired;
+          },
+          async release(lease: string) {
+            count.released += 1;
+            return stub.release(lease);
+          },
+        };
+      },
+    } as unknown as Env["LIMITER"],
+  };
+}
+
 async function testRoutes(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
+  if (url.pathname === "/__test/gate") {
+    if (request.method === "POST") {
+      gate.held = Boolean(((await request.json()) as { hold?: unknown }).hold);
+      if (!gate.held) for (const release of gate.waiters.splice(0)) release();
+    }
+    return Response.json({
+      held: gate.held,
+      entered: gate.entered,
+      waiting: gate.waiters.length,
+      finished: gate.finished,
+    });
+  }
+  if (url.pathname === "/__test/limiter") {
+    const principal = await pseudonym(env.AUDIT_PEPPER, `github:${url.searchParams.get("user")}`);
+    return Response.json(leaseCount(principal));
+  }
   if (url.pathname === "/__test/github") {
     if (request.method === "POST") github.answer = (await request.json()) as GithubAnswer;
     return Response.json({ lookups: github.lookups, authorized: github.authorized });
@@ -75,6 +153,7 @@ async function testRoutes(request: Request, env: Env): Promise<Response | null> 
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    return providerFor(env, testRoutes).fetch(request, env, ctx);
+    const wrapped = instrumented(env);
+    return providerFor(wrapped, testRoutes).fetch(request, wrapped, ctx);
   },
 };

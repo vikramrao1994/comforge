@@ -90,13 +90,30 @@ let token = "";
 let clientId = "";
 
 /**
- * A second allowlisted principal (test-only 1004) for the cases that exercise transports and
- * concurrency, so they do not spend the main principal's 60-a-minute window.
+ * A principal of its own (test-only GitHub ids 1004–1030, allowlisted in wrangler.test.jsonc) for
+ * every case that spends a window or holds a concurrency slot: no case depends on what another
+ * spent, on the order cases run in, or on where a minute's window began. A case's window starts at
+ * its own first request and a case runs well inside a minute.
  */
-let peerToken: string | undefined;
+let nextUser = 1004;
+async function principal(): Promise<{ user: number; token: string }> {
+  const user = nextUser++;
+  if (user > 1030) throw new Error("allowlist more test users in wrangler.test.jsonc");
+  const token = (await authorize(main.base, user)).tokens?.access_token ?? "";
+  if (!token) throw new Error(`no token for test user ${user}`);
+  return { user, token };
+}
+/**
+ * For a case that needs served reads: the control state the opening cases seed, written again
+ * (the same value) so the case holds when it runs alone, as `-t` runs it.
+ */
+let controlSeeded = false;
+function ensureControl() {
+  if (!controlSeeded) seedControl("wrangler.test.jsonc", STATE, CONTROL_OK);
+  controlSeeded = true;
+}
 async function peer(): Promise<string> {
-  if (!peerToken) peerToken = (await authorize(main.base, 1004)).tokens?.access_token ?? "";
-  return peerToken;
+  return (await principal()).token;
 }
 
 beforeAll(async () => {
@@ -130,7 +147,7 @@ describe("fail closed before the control state exists", () => {
   });
 
   test("seeding the control state serves immediately (a refusal is not cached)", async () => {
-    seedControl("wrangler.test.jsonc", STATE, CONTROL_OK);
+    ensureControl();
     const a = await authorize(main.base, 1001);
     token = a.tokens?.access_token ?? "";
     const r = await callTool(main.base, token, "comforge_knowledge_status", {
@@ -658,6 +675,7 @@ describe("client interoperability", () => {
   }
 
   test("2026-07-28 and 2025-era official clients get the same read-only knowledge server", async () => {
+    ensureControl();
     const results = {
       modern: await drive("modern"),
       "legacy-v2": await drive("legacy-v2"),
@@ -686,8 +704,9 @@ describe("client interoperability", () => {
 
   test("each protocol revision a client may send negotiates to one this server supports", async () => {
     const supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+    const t = await peer();
     for (const asked of [...supported, "2026-07-28", "1999-01-01"]) {
-      const r = await rpc(main.base, token, "initialize", {
+      const r = await rpc(main.base, t, "initialize", {
         protocolVersion: asked,
         capabilities: {},
         clientInfo: { name: "version-probe", version: "1" },
@@ -806,42 +825,54 @@ describe("abuse limits", () => {
 
 describe("batches and concurrency (per message)", () => {
   // A 2025-03-26 client may send a JSON-RPC batch: each message is charged against the
-  // principal's rate and concurrency bound as its own request would be, all or nothing.
+  // principal's rate and concurrency bound as its own request would be, all or nothing. Every case
+  // has a principal of its own and counts from zero.
   const batch = (n: number, from: number) =>
     JSON.stringify(
       Array.from({ length: n }, (_, i) => ({ jsonrpc: "2.0", id: from + i, method: "tools/list" })),
     );
   const legacy = { "mcp-protocol-version": "2025-03-26" };
+  const send = (t: string, n: number, from: number) =>
+    rpc(main.base, t, "x", undefined, { body: batch(n, from), headers: legacy });
 
-  test("a batch larger than the concurrency bound is refused before anything runs", async () => {
-    const a = await authorize(main.base, 1003);
-    const t = a.tokens?.access_token ?? "";
-    const big = await rpc(main.base, t, "x", undefined, { body: batch(5, 100), headers: legacy });
+  test("a batch larger than the concurrency bound is refused before anything runs, and spends nothing", async () => {
+    const { token: t } = await principal();
+    const big = await send(t, 5, 100);
     expect(big.status).toBe(429);
     // It can never be served, so no retry is invited.
     expect(big.headers.get("retry-after")).toBeNull();
     expect(big.text).not.toContain("comforge_knowledge");
-    const fits = await rpc(main.base, t, "x", undefined, { body: batch(4, 200), headers: legacy });
-    expect(fits.status).toBe(200);
-    expect(fits.text).toContain("comforge_knowledge_search");
+    // The refused batches spent nothing: the whole minute is still there, 15 batches of 4.
+    for (let i = 0; i < 3; i += 1) expect((await send(t, 5, 200 + i * 5)).status).toBe(429);
+    const statuses: number[] = [];
+    for (let i = 0; i < 15; i += 1) statuses.push((await send(t, 4, 300 + i * 4)).status);
+    expect(statuses).toEqual(Array(15).fill(200));
   }, 60_000);
 
-  test("every message of a batch counts against the minute", async () => {
-    const a = await authorize(main.base, 1003);
-    const t = a.tokens?.access_token ?? "";
-    // The previous case spent 4 messages of this principal's window (the refused batch spent none).
+  test("every message of a batch counts: 60 messages fill the minute, the 61st is refused", async () => {
+    const { token: t } = await principal();
     const statuses: number[] = [];
-    for (let i = 0; i < 14; i += 1)
-      statuses.push(
-        (await rpc(main.base, t, "x", undefined, { body: batch(4, 300 + i * 4), headers: legacy }))
-          .status,
-      );
-    expect(statuses.every((s) => s === 200)).toBe(true);
-    // 4 + 14 × 4 = 60 messages: the next one, alone, is over the minute.
+    for (let i = 0; i < 15; i += 1) statuses.push((await send(t, 4, i * 4)).status);
+    expect(statuses).toEqual(Array(15).fill(200));
+    const over = await rpc(main.base, t, "tools/list");
+    expect(over.status).toBe(429);
+    expect(Number(over.headers.get("retry-after"))).toBeGreaterThan(0);
+  }, 60_000);
+
+  test("a batch that does not fit the rest of the minute is refused whole and spends nothing", async () => {
+    const { token: t } = await principal();
+    for (let i = 0; i < 14; i += 1) expect((await send(t, 4, i * 4)).status).toBe(200);
+    expect((await rpc(main.base, t, "tools/list")).status).toBe(200);
+    expect((await rpc(main.base, t, "tools/list")).status).toBe(200);
+    // 58 spent: a batch of 4 is refused whole; the two messages left are still there.
+    expect((await send(t, 4, 900)).status).toBe(429);
+    expect((await rpc(main.base, t, "tools/list")).status).toBe(200);
+    expect((await rpc(main.base, t, "tools/list")).status).toBe(200);
     expect((await rpc(main.base, t, "tools/list")).status).toBe(429);
   }, 60_000);
 
   test("concurrent reads from one principal each get their own answer", async () => {
+    ensureControl();
     const queries = ["deterministic governance", "published harness", "knowledge", "release"];
     const t = await peer();
     const answers = await Promise.all(
@@ -856,6 +887,184 @@ describe("batches and concurrency (per message)", () => {
         ok: true,
       });
     }
+  }, 60_000);
+});
+
+describe("exchange lifecycle: deadline, lease and disconnect", () => {
+  // The test Worker holds snapshot reads at a gate the case controls, and counts each principal's
+  // leases (test/support/testWorker.ts): "work still running" is a state, not a timing guess. The
+  // production handler, limiter and Durable Objects run unchanged.
+  interface Gate {
+    held: boolean;
+    entered: number;
+    waiting: number;
+    finished: number;
+  }
+  interface Leases {
+    acquired: number;
+    refused: number;
+    released: number;
+  }
+  const gate = async (hold?: boolean): Promise<Gate> =>
+    (await (
+      await fetch(`${main.base}/__test/gate`, {
+        method: hold === undefined ? "GET" : "POST",
+        headers: { host: HOST, "content-type": "application/json" },
+        ...(hold === undefined ? {} : { body: JSON.stringify({ hold }) }),
+      })
+    ).json()) as Gate;
+  const leases = async (user: number): Promise<Leases> =>
+    (await (
+      await fetch(`${main.base}/__test/limiter?user=${user}`, { headers: { host: HOST } })
+    ).json()) as Leases;
+  async function until<T>(read: () => Promise<T>, done: (v: T) => boolean, ms = 10_000) {
+    const stop = Date.now() + ms;
+    for (;;) {
+      const v = await read();
+      if (done(v)) return v;
+      if (Date.now() > stop) throw new Error(`not reached: ${JSON.stringify(v)}`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+  const search = (t: string, init: { signal?: AbortSignal } = {}) =>
+    fetch(`${main.base}/mcp`, {
+      method: "POST",
+      headers: {
+        host: HOST,
+        authorization: `Bearer ${t}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-06-18",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "comforge_knowledge_search",
+          arguments: { repository: "comforge", query: "governance" },
+        },
+      }),
+      ...init,
+    });
+  const fourMore = (t: string) =>
+    rpc(main.base, t, "x", undefined, {
+      headers: { "mcp-protocol-version": "2025-03-26" },
+      body: JSON.stringify(
+        Array.from({ length: 4 }, (_, i) => ({ jsonrpc: "2.0", id: i, method: "tools/list" })),
+      ),
+    });
+
+  test("a delayed read holds its lease until it completes; the lease is released exactly once", async () => {
+    const { user, token: t } = await principal();
+    const before = await gate(true);
+    try {
+      const answer = search(t);
+      await until(gate, (g) => g.waiting === 1);
+      expect(await leases(user)).toEqual({ acquired: 1, refused: 0, released: 0 });
+      // The held read is one message in flight: four more do not fit.
+      expect((await fourMore(t)).status).toBe(429);
+      await gate(false);
+      const r = await answer;
+      // The read's own answer (whatever the control state of this run): a result for its id.
+      expect(r.status).toBe(200);
+      expect(await r.text()).toMatch(/"result":\{.*"id":1\}/s);
+      await until(
+        () => leases(user),
+        (l) => l.released === 1,
+      );
+      expect((await gate()).finished).toBe(before.finished + 1);
+      // Exactly once: nothing releases it again, and the slot is free.
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await leases(user)).toEqual({ acquired: 1, refused: 1, released: 1 });
+      expect((await fourMore(t)).status).toBe(200);
+    } finally {
+      await gate(false);
+    }
+  }, 60_000);
+
+  test("past the deadline the answer is 504 while the read still holds its lease; it is freed once, when the read ends", async () => {
+    const { user, token: t } = await principal();
+    const before = await gate(true);
+    try {
+      const started = Date.now();
+      const r = await search(t);
+      expect(r.status).toBe(504);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(14_000);
+      const text = await r.text();
+      expect(text).toContain("deadline exceeded");
+      expect(text).not.toContain("comforge_knowledge");
+      expect(r.headers.get("cache-control")).toContain("no-store");
+      // The answer was sent; the read has not ended, so its lease is still held.
+      const g = await gate();
+      expect(g.waiting).toBe(1);
+      expect(g.finished).toBe(before.finished);
+      expect(await leases(user)).toEqual({ acquired: 1, refused: 0, released: 0 });
+      await gate(false);
+      await until(
+        () => leases(user),
+        (l) => l.released === 1,
+      );
+      expect((await gate()).finished).toBe(before.finished + 1);
+      await new Promise((r) => setTimeout(r, 300));
+      expect((await leases(user)).released).toBe(1);
+    } finally {
+      await gate(false);
+    }
+  }, 60_000);
+
+  test("a client that disconnects mid-read does not free the lease before the read ends", async () => {
+    const { user, token: t } = await principal();
+    const before = await gate(true);
+    try {
+      const controller = new AbortController();
+      const answer = search(t, { signal: controller.signal }).catch((e: Error) => e.name);
+      await until(gate, (g) => g.waiting === 1);
+      controller.abort();
+      expect(await answer).toBe("AbortError");
+      await new Promise((r) => setTimeout(r, 500));
+      expect(await leases(user)).toEqual({ acquired: 1, refused: 0, released: 0 });
+      await gate(false);
+      await until(
+        () => leases(user),
+        (l) => l.released === 1,
+      );
+      expect((await gate()).finished).toBe(before.finished + 1);
+      await new Promise((r) => setTimeout(r, 300));
+      expect((await leases(user)).released).toBe(1);
+      // The principal is whole again.
+      expect((await fourMore(t)).status).toBe(200);
+    } finally {
+      await gate(false);
+    }
+  }, 60_000);
+
+  test("notification-only requests get a bodyless 202 in both eras, and release their lease once", async () => {
+    const { user, token: t } = await principal();
+    const note = { jsonrpc: "2.0", method: "notifications/initialized" };
+    const cases = [
+      { name: "2025-era notification", version: "2025-06-18", body: JSON.stringify(note) },
+      {
+        name: "2025-03-26 batch of notifications",
+        version: "2025-03-26",
+        body: JSON.stringify([note, note]),
+      },
+      { name: "2026-07-28 notification", version: "2026-07-28", body: JSON.stringify(note) },
+    ];
+    const seen = [];
+    for (const c of cases) {
+      const r = await rpc(main.base, t, "x", undefined, {
+        body: c.body,
+        headers: { "mcp-protocol-version": c.version },
+      });
+      seen.push({ name: c.name, status: r.status, body: r.text });
+    }
+    expect(seen).toEqual(cases.map((c) => ({ name: c.name, status: 202, body: "" })));
+    await until(
+      () => leases(user),
+      (l) => l.released === 3,
+    );
+    expect(await leases(user)).toEqual({ acquired: 3, refused: 0, released: 3 });
   }, 60_000);
 });
 
