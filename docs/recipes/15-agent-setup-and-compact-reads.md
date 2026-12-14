@@ -11,12 +11,13 @@ Give a coding agent the smallest useful Comforge surface:
   agent's own tools;
 - reads that return a short marker when nothing changed.
 
-`@comforge/cli` 0.21.0, `@comforge/mcp` 0.15.0 and `@comforge/knowledge` 0.1.2 (published).
+`@comforge/cli` 0.21.0, `@comforge/mcp` 0.16.0 and `@comforge/knowledge` 0.1.2 (published).
 
 **Prerequisites**
 - A configured repository whose configuration is on the base branch
   ([recipe 1](01-first-governed-initiative.md) step 1).
-- `npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge`.
+- `npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge`, and
+  `@modelcontextprotocol/client` for the listing client in step 4.
 - No credential and no network: everything here is local and read-only.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone with the published
@@ -33,7 +34,7 @@ cat > package.json <<'EOF'
 {
   "name": "widgets",
   "private": true,
-  "devDependencies": { "@comforge/cli": "0.21.0", "@comforge/knowledge": "0.1.2", "@comforge/mcp": "0.15.0" }
+  "devDependencies": { "@comforge/cli": "0.21.0", "@comforge/knowledge": "0.1.2", "@comforge/mcp": "0.16.0" }
 }
 EOF
 ln -s "$(readlink "$WORK/node_modules")" node_modules
@@ -105,8 +106,8 @@ wins, the result is ambiguous and names both classes instead of guessing.
 
 ```sh recipe
 cat > "$WORK/listing.mjs" <<'EOF'
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const transport = new StdioClientTransport({
   command: "comforge-mcp",

@@ -1,9 +1,8 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.15.0). The unreleased candidate after it moves to MCP protocol
-2026-07-28 and the TypeScript SDK v2: see [protocol eras](#protocol-eras) and
-[upgrading to SDK v2](#upgrading-to-sdk-v2); until it is published, 0.15.0 behaves as the rest of
-this page says where the two differ. The generated [tool inventory](inventory/mcp-tools.md)
+Status: published (`@comforge/mcp` 0.16.0): MCP protocol 2026-07-28 and the 2025 revisions on the
+TypeScript SDK v2 ([protocol eras](#protocol-eras)). Moving from 0.15.0:
+[upgrading to SDK v2](#upgrading-to-sdk-v2). The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The
 [security model](#security-model) is below.
 
@@ -26,14 +25,14 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `artifacts`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
 | `--offline` | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
-| `--tasks DIR` | candidate: offer the [Tasks](#tasks) extension for `comforge_verify` and `comforge_tdd` red/green, with tasks kept in DIR |
-| `--apps` | candidate: the read-only [MCP Apps](#mcp-apps) review dashboard on `comforge_pr` |
+| `--tasks DIR` | offer the [Tasks](#tasks) extension for `comforge_verify` and `comforge_tdd` red/green, with tasks kept in DIR |
+| `--apps` | the read-only [MCP Apps](#mcp-apps) review dashboard on `comforge_pr` |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
 
 ## Protocol eras
 
-The candidate serves two protocol eras from the same tools, profiles, results and checks. The SDK
+The server serves two protocol eras from the same tools, profiles, results and checks. The SDK
 decides the era from the client's opening; a client chooses it, and nothing about the era grants
 anything.
 
@@ -52,7 +51,7 @@ result. The [Tasks](#tasks) and [MCP Apps](#mcp-apps) extensions are 2026-era an
 
 ## Tasks
 
-The candidate implements the MCP Tasks extension (`io.modelcontextprotocol/tasks`, the 2026-07-28
+The server implements the MCP Tasks extension (`io.modelcontextprotocol/tasks`, the 2026-07-28
 wire of `@modelcontextprotocol/ext-tasks` 0.2.3) for `comforge_verify` and for `comforge_tdd` with
 `red` or `green`. It is off by default. A host turns it on with `tasks: { store, worker }`
 (`comforge-mcp --tasks DIR`). It is offered only where those tools can execute, and only to a
@@ -219,11 +218,11 @@ excerpted unless a reviewer asks for detail. Error codes: [errors](errors.md).
 | Export | Use |
 |---|---|
 | `createComforgeMcpServer(options)` | the MCP server over your repository bindings and host services |
-| `serveStdio(options)` | stdio transport, as `comforge-mcp` uses; resolves to `{ close() }` in the candidate. Candidate options: `legacy` (`"serve"` or `"reject"`), `transport` (a stdio-shaped transport object, for tests and embedding), `tasks`, `apps`, `discoveryCacheTtlMs`; `close()` also stops running tasks |
-| `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads). Candidate options: `legacy` (`"stateless"` or `"reject"`: the 2025 leg is stateless over HTTP, not a session), `discoveryCacheTtlMs`, `tasks` (an isolated worker only), `apps`; `close()` also stops running tasks |
+| `serveStdio(options)` | stdio transport, as `comforge-mcp` uses; resolves to `{ close() }`. Options since 0.16.0: `legacy` (`"serve"` or `"reject"`), `transport` (a stdio-shaped transport object, for tests and embedding), `tasks`, `apps`, `discoveryCacheTtlMs`; `close()` also stops running tasks |
+| `createHttpHandler(options)` | Streamable HTTP handler (`authenticate`, `allowedHosts`, `allowedOrigins`, limits, optional `remoteRepositories` + `remote` for checkout-free reads). Options since 0.16.0: `legacy` (`"stateless"` or `"reject"`: the 2025 leg is stateless over HTTP, not a session), `discoveryCacheTtlMs`, `tasks` (an isolated worker only), `apps`; `close()` also stops running tasks |
 | `registerComforgeTools(server, options)` | the same tools on your own `McpServer`, SDK v2 or v1 (`ToolRegistrar`); all or nothing |
-| `createPrincipalServing({ build })` | candidate: the per-request serving path for a host with its own authentication and quotas: `serve(request, principal)` |
-| `createFileTaskStore(dir)`, `createThreadTaskWorker()`, `stopTasks(host)`, `isLocalTaskWorker(worker)` | candidate: the reference task store and worker for `tasks`, shutdown, and the check the server applies to a worker ([Tasks](#tasks)) |
+| `createPrincipalServing({ build })` | the per-request serving path for a host with its own authentication and quotas: `serve(request, principal)` |
+| `createFileTaskStore(dir)`, `createThreadTaskWorker()`, `stopTasks(host)`, `isLocalTaskWorker(worker)` | the reference task store and worker for `tasks`, shutdown, and the check the server applies to a worker ([Tasks](#tasks)) |
 | `createCheckoutKnowledge(options)` | a knowledge host over checkouts, or `null` without the optional package ([knowledge](#knowledge)) |
 | `@comforge/mcp/host` `createEngineeringHost(options)` | the same engineering services for your own server ([recipe 7](../recipes/07-embedded-host-services.md)) |
 
@@ -250,11 +249,11 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
 - **Streamable HTTP.** The host mounts `createHttpHandler(options)` and authenticates each request,
   returning a principal or `null`. Before any MCP message is parsed, the handler checks the `Host`
   allowlist, the `Origin` allowlist, the method, the body size, authentication (with a
-  `WWW-Authenticate` challenge on 401) and the per-principal rate and concurrency limits. In the
-  candidate every request then gets a server built for the principal it authenticated as: there is
+  `WWW-Authenticate` challenge on 401) and the per-principal rate and concurrency limits. Every
+  request then gets a server built for the principal it authenticated as: there is
   no session to present, reuse or hijack, and a changed or revoked principal takes effect on its
-  next request. In 0.15.0, sessions are created by `initialize`, bound to their principal and
-  expire when idle, and any other principal presenting the session id is refused.
+  next request. Before 0.16.0, sessions were created by `initialize`, bound to their principal and
+  expired when idle, and any other principal presenting the session id was refused.
 - **Remote execution is off by default.** Over HTTP, the tools that run repository commands
   (start, revise, verify, deliver, recover, cleanup) are neither listed nor callable unless the host
   passes an `IsolationProvider`. That is the host's attestation that its runtime runs every command
@@ -306,11 +305,11 @@ Every runtime export: [API inventory](inventory/api.md), under `@comforge/mcp`.
   and the number of principals. `Vary: Authorization` names only the header a bearer scheme uses;
   `Cache-Control: private, no-store` is what keeps shared caches out.
 - **Each request is authenticated.** A revoked principal gets 401 at once, and an authenticator
-  that throws is treated as no principal. In the candidate nothing outlives a request: there is no
+  that throws is treated as no principal. Nothing outlives a request: there is no
   session table, so any instance can answer any request of either era without affinity. Answers
-  carry `Cache-Control: private, no-store` and `Vary: Authorization`. In 0.15.0 a session belongs
-  to the principal that initialized it; a different principal is refused, and a changed profile or
-  repository set ends it.
+  carry `Cache-Control: private, no-store` and `Vary: Authorization`. Before 0.16.0 a session belonged
+  to the principal that initialized it; a different principal was refused, and a changed profile or
+  repository set ended it.
 - **A batch is its messages.** A 2025-03-26 client may send a JSON-RPC batch (up to 100
   messages) in one request. Each message counts against the rate limit and needs a concurrency
   slot, as its own request would: a batch larger than the free slots is refused with 429 before
@@ -342,7 +341,7 @@ claimed.
 
 ## Upgrading to SDK v2
 
-The candidate depends on `@modelcontextprotocol/server` 2.5.0 instead of `@modelcontextprotocol/sdk`
+0.16.0 depends on `@modelcontextprotocol/server` 2.5.0 instead of `@modelcontextprotocol/sdk`
 1.32.2. What a host changes:
 
 1. **`serveStdio`** resolves to `{ close() }` (`StdioServing`), not an `McpServer`. `close()` ends
