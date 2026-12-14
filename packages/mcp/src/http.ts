@@ -5,15 +5,22 @@
  * Order of checks, before any MCP message is parsed:
  *   Host allowlist (DNS rebinding) → Origin allowlist → method → body size →
  *   host authentication (a principal or 401) → per-principal rate and concurrency →
- *   session: created by `initialize` and bound to that principal; any other principal
- *   presenting its id is refused, an unknown or expired id is 404.
+ *   `createPrincipalServing` (perRequest.ts), which builds one server for this request's
+ *   principal through the SDK's per-request entry.
+ *
+ * 0.16.0 (SDK v2): stateless for both protocol eras. A 2026-07-28 request carries its own
+ * `_meta` envelope and has no session; a 2025-era client (`initialize`) is served per request
+ * too, so no `Mcp-Session-Id` is issued and a legacy `GET` (standalone stream) or `DELETE`
+ * answers 405, which the 2025 revisions allow. Every request is authenticated and authorized
+ * again, so there is no session to hijack and a changed or revoked principal takes effect on its
+ * next request; any instance behind a load balancer can answer any request.
  *
  * Authentication is the host's: this module never sees a password, cookie or token format,
  * only the principal `authenticate` returns. Executing tools exist on this transport only
  * with a host `IsolationProvider` (see host.ts).
  */
-import { randomUUID } from "node:crypto";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+
+import type { AppsOptions } from "./apps.ts";
 import { type Principal, PrincipalSchema } from "./contracts.ts";
 import type {
   HostServices,
@@ -23,11 +30,15 @@ import type {
   RemoteRepositoryBinding,
   RepositoryBinding,
 } from "./host.ts";
-import { assertIsolation, createComforgeMcpServer } from "./server.ts";
+import { createPrincipalServing } from "./perRequest.ts";
+import { assertIsolation, createComforgeMcpServer, discoveryCacheHints } from "./server.ts";
+import { isLocalTaskWorker, limitsOf, stopTasks, type TaskHost } from "./tasks.ts";
 
 export interface HttpLimits {
   maxBodyBytes: number;
+  /** @deprecated 0.16.0: ignored. The handler is stateless and holds no sessions. */
   maxSessions: number;
+  /** @deprecated 0.16.0: ignored. The handler is stateless and holds no sessions. */
   sessionIdleMs: number;
   requestsPerMinute: number;
   maxConcurrentPerPrincipal: number;
@@ -66,22 +77,25 @@ export interface HttpOptions {
   compactDiscovery?: boolean;
   /** See ComforgeMcpOptions.textContent. */
   textContent?: "full" | "summary";
+  /** See ComforgeMcpOptions.tasks; over HTTP the worker must be the host's isolated worker. */
+  tasks?: TaskHost;
+  /** See ComforgeMcpOptions.apps. */
+  apps?: AppsOptions;
+  /** See ComforgeMcpOptions.discoveryCacheTtlMs (always a private cache scope). */
+  discoveryCacheTtlMs?: number;
+  /**
+   * 0.16.0: whether 2025-era clients are served (default "stateless") or refused, making the
+   * endpoint 2026-07-28 only ("reject").
+   */
+  legacy?: "stateless" | "reject";
   limits?: Partial<HttpLimits>;
   now?: () => number;
-}
-
-interface Session {
-  transport: WebStandardStreamableHTTPServerTransport;
-  principalId: string;
-  /** The principal's id, profiles and repositories at initialization. */
-  fingerprint: string;
-  lastUsed: number;
 }
 
 const json = (status: number, message: string, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }), {
     status,
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
   });
 
 export const fingerprintOf = (p: Principal) =>
@@ -93,9 +107,50 @@ export const fingerprintOf = (p: Principal) =>
 
 export interface HttpHandler {
   handle(request: Request): Promise<Response>;
-  /** Live sessions (for tests and health reporting). */
+  /** @deprecated 0.16.0: always 0. The handler is stateless and holds no sessions. */
   sessions(): number;
   close(): Promise<void>;
+}
+
+/** The body, read whole up to `max` bytes; null when it is larger. */
+async function readBounded(stream: ReadableStream<Uint8Array>, max: number) {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(new ArrayBuffer(size));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
+}
+
+/** How many JSON-RPC messages a body carries: a batch's length, otherwise 1. */
+function batchSize(body: Uint8Array): number {
+  let i = 0;
+  while (
+    i < body.length &&
+    (body[i] === 0x20 || body[i] === 0x0a || body[i] === 0x0d || body[i] === 0x09)
+  )
+    i++;
+  if (body[i] !== 0x5b) return 1;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(body)) as unknown;
+    return Array.isArray(parsed) ? Math.max(1, parsed.length) : 1;
+  } catch {
+    return 1;
+  }
 }
 
 export function createHttpHandler(options: HttpOptions): HttpHandler {
@@ -103,27 +158,51 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
   if (options.isolation) assertIsolation(options.isolation);
   if ((options.remoteRepositories?.length ?? 0) > 0 && !options.remote)
     throw new Error("remoteRepositories need a remote host: { trustedConfig, credentials }");
+  if (options.legacy !== undefined && options.legacy !== "stateless" && options.legacy !== "reject")
+    throw new Error('legacy must be "stateless" or "reject"');
+  discoveryCacheHints(options.discoveryCacheTtlMs);
+  // The reference worker runs in this process's environment however it is labelled.
+  if (options.tasks && isLocalTaskWorker(options.tasks.worker))
+    throw new Error("tasks over HTTP need the host's isolated worker, not a local one");
+  if (options.tasks) limitsOf(options.tasks);
   const limits = { ...DEFAULT_HTTP_LIMITS, ...options.limits };
   const now = options.now ?? Date.now;
-  const sessions = new Map<string, Session>();
   const windows = new Map<string, { start: number; count: number }>();
   const inflight = new Map<string, number>();
+  const serving = createPrincipalServing({
+    legacy: options.legacy ?? "stateless",
+    maxBodyBytes: limits.maxBodyBytes,
+    build: (principal, exchange) =>
+      createComforgeMcpServer({
+        onCall: exchange.onCall,
+        repositories: options.repositories,
+        host: options.host,
+        principal,
+        transport: "http",
+        ...(options.remoteRepositories ? { remoteRepositories: options.remoteRepositories } : {}),
+        ...(options.remote ? { remote: options.remote } : {}),
+        ...(options.isolation ? { isolation: options.isolation } : {}),
+        ...(options.knowledge ? { knowledge: options.knowledge } : {}),
+        ...(options.compactDiscovery ? { compactDiscovery: true } : {}),
+        ...(options.textContent ? { textContent: options.textContent } : {}),
+        ...(options.discoveryCacheTtlMs !== undefined
+          ? { discoveryCacheTtlMs: options.discoveryCacheTtlMs }
+          : {}),
+        ...(options.tasks ? { tasks: options.tasks } : {}),
+        ...(options.apps ? { apps: options.apps } : {}),
+      }),
+  });
 
-  const sweep = () => {
-    for (const [id, s] of sessions)
-      if (now() - s.lastUsed > limits.sessionIdleMs) {
-        sessions.delete(id);
-        void s.transport.close();
-      }
-  };
-
-  const rateLimited = (principalId: string) => {
+  const rateLimited = (principalId: string, weight: number) => {
+    // Expired windows are dropped once there are many, so the map tracks active principals only.
+    if (windows.size > 1024)
+      for (const [id, x] of windows) if (now() - x.start >= 60_000) windows.delete(id);
     const w = windows.get(principalId);
     if (!w || now() - w.start >= 60_000) {
-      windows.set(principalId, { start: now(), count: 1 });
-      return false;
+      windows.set(principalId, { start: now(), count: weight });
+      return weight > limits.requestsPerMinute;
     }
-    w.count += 1;
+    w.count += weight;
     return w.count > limits.requestsPerMinute;
   };
 
@@ -154,80 +233,45 @@ export function createHttpHandler(options: HttpOptions): HttpHandler {
         options.challenge ? { "www-authenticate": options.challenge } : {},
       );
     const principal = parsed.data as Principal;
-    if (rateLimited(principal.id)) return json(429, "rate limit", { "retry-after": "60" });
-    if ((inflight.get(principal.id) ?? 0) >= limits.maxConcurrentPerPrincipal)
-      return json(429, "too many concurrent requests", { "retry-after": "1" });
+    // A 2025-03-26 client may send a JSON-RPC batch (up to 100 messages) in one request: each
+    // message counts against the rate and the concurrency bound, as its own request would.
+    let body: Uint8Array | null = null;
+    // A body something already read is left to the serving path, which refuses it.
+    if (request.method === "POST" && request.body && !request.bodyUsed && !request.body.locked) {
+      body = await readBounded(request.body, limits.maxBodyBytes);
+      if (!body) return json(413, "request too large");
+    }
+    const weight = body ? batchSize(body) : 1;
+    if (rateLimited(principal.id, weight)) return json(429, "rate limit", { "retry-after": "60" });
+    if ((inflight.get(principal.id) ?? 0) + weight > limits.maxConcurrentPerPrincipal)
+      return json(
+        429,
+        weight > 1
+          ? `a batch of ${weight} messages needs ${weight} of ${limits.maxConcurrentPerPrincipal} concurrent requests`
+          : "too many concurrent requests",
+        { "retry-after": "1" },
+      );
 
-    sweep();
-    inflight.set(principal.id, (inflight.get(principal.id) ?? 0) + 1);
+    inflight.set(principal.id, (inflight.get(principal.id) ?? 0) + weight);
     try {
-      const sessionId = request.headers.get("mcp-session-id");
-      if (sessionId) {
-        const session = sessions.get(sessionId);
-        if (!session) return json(404, "unknown or expired session");
-        // Session binding: the id alone never authorizes; it must be presented by its principal.
-        if (session.principalId !== principal.id)
-          return json(403, "session belongs to another principal");
-        // A changed or revoked role ends the session: its tools were registered for the old one.
-        if (session.fingerprint !== fingerprintOf(principal)) {
-          sessions.delete(sessionId);
-          void session.transport.close();
-          return json(403, "the principal's profiles or repositories changed; start a new session");
-        }
-        session.lastUsed = now();
-        const response = await session.transport.handleRequest(request);
-        if (request.method === "DELETE") sessions.delete(sessionId);
-        return response;
-      }
-      if (request.method !== "POST") return json(400, "a session id is required");
-      // A new session starts only with `initialize`; the transport refuses anything else.
-      if (sessions.size >= limits.maxSessions)
-        return json(503, "session limit reached", { "retry-after": "60" });
-      let created: string | null = null;
-      const transport = new WebStandardStreamableHTTPServerTransport({
-        sessionIdGenerator: () => randomUUID(),
-        enableJsonResponse: true,
-        maxRequestBodySize: limits.maxBodyBytes,
-        onsessioninitialized: (id) => {
-          created = id;
-          sessions.set(id, {
-            transport,
-            principalId: principal.id,
-            fingerprint: fingerprintOf(principal),
-            lastUsed: now(),
-          });
-        },
-        onsessionclosed: (id) => {
-          sessions.delete(id);
-        },
-      });
-      const server = createComforgeMcpServer({
-        repositories: options.repositories,
-        host: options.host,
+      return await serving.serve(
+        body ? new Request(request, { body: body as Uint8Array<ArrayBuffer> }) : request,
         principal,
-        transport: "http",
-        ...(options.remoteRepositories ? { remoteRepositories: options.remoteRepositories } : {}),
-        ...(options.remote ? { remote: options.remote } : {}),
-        ...(options.isolation ? { isolation: options.isolation } : {}),
-        ...(options.knowledge ? { knowledge: options.knowledge } : {}),
-        ...(options.compactDiscovery ? { compactDiscovery: true } : {}),
-        ...(options.textContent ? { textContent: options.textContent } : {}),
-      });
-      await server.connect(transport);
-      const response = await transport.handleRequest(request);
-      if (!created) await transport.close();
-      return response;
+      );
     } finally {
-      inflight.set(principal.id, (inflight.get(principal.id) ?? 1) - 1);
+      const left = (inflight.get(principal.id) ?? weight) - weight;
+      if (left > 0) inflight.set(principal.id, left);
+      else inflight.delete(principal.id);
     }
   }
 
   return {
     handle,
-    sessions: () => sessions.size,
-    async close() {
-      for (const s of sessions.values()) await s.transport.close();
-      sessions.clear();
+    sessions: () => 0,
+    // Tasks this process runs stop with it: `task-stopped` now, not `worker-lost` later.
+    close: async () => {
+      await serving.close();
+      if (options.tasks) await stopTasks(options.tasks);
     },
   };
 }

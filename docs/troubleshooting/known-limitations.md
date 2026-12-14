@@ -42,6 +42,12 @@
   reading artifact images over stdio; ChatGPT through a deployed remote host, where image
   content is dropped, embedded resources are read and download links are not fetched
   ([what each client receives](../guides/exchange-artifacts.md#what-each-client-receives)).
+- **MCP protocol 2026-07-28, Tasks and Apps are implemented, not published.** `@comforge/mcp`
+  0.16.0 is a candidate; 0.15.0 speaks the 2025 revisions only. In the candidate, a 2025-era
+  `notifications/cancelled` over HTTP is ignored; Tasks cover verify and TDD red/green only and no
+  client tried declared them; no client tried declared MCP Apps, so the View is verified with the
+  official reference host and a browser, not in a chat client
+  ([report](../reports/mcp-modernization-001.md)).
 - **The security check is a check.** It judges committed changes against the base's policy and
   models Claude Code settings, MCP JSON, GitHub Actions and `package.json`; other formats need
   `protected-path` rules. Local hooks can be skipped: enforce it in CI and `verification.security`
@@ -61,6 +67,8 @@ Status labels: **published** (released on npm), **implemented** (on `main`, unre
 
 - **Implemented, unreleased:** documentation changes of every package (`release-intents/`);
   they reach npm with each package's next release.
+- **Implemented, unreleased:** `@comforge/mcp` on the MCP TypeScript SDK v2 with protocol
+  2026-07-28 ([decision 0013](../decisions/0013-mcp-protocol-eras-and-stateless-http.md)).
 - **Known gap:** the CLI's usage lines omit four accepted flags
   ([CLI reference](../reference/cli.md#known-gap)).
 - **Experimental:** the benchmark library (`benchmarks/`) and the pre-registered end-to-end

@@ -5,7 +5,7 @@ import type { Principal } from "../src/contracts.ts";
 import type { RemoteHost, RemoteRepositoryBinding } from "../src/host.ts";
 import { createHttpHandler, type HttpOptions } from "../src/http.ts";
 import { REMOTE_READ_TOOLS } from "../src/tools.ts";
-import { baseConfig } from "./harness.ts";
+import { baseConfig, readRpc } from "./harness.ts";
 
 // Checkout-free repositories through createHttpHandler: the HTTP checks, session binding and
 // read-only restrictions still hold when the host forwards `remoteRepositories` and `remote`.
@@ -112,12 +112,12 @@ async function open(h: ReturnType<typeof setup>["h"], token = "reader") {
   const call = async (name: string, args: Record<string, unknown>) => {
     const res = await h.handle(req(rpc("tools/call", { name, arguments: args }, 7), headers));
     // biome-ignore lint/suspicious/noExplicitAny: tests read results by path
-    return { status: res.status, json: (await res.json()) as any };
+    return { status: res.status, json: (await readRpc(res)) as any };
   };
   const list = async () => {
     const res = await h.handle(req(rpc("tools/list", {}, 6), headers));
     // biome-ignore lint/suspicious/noExplicitAny: tests read results by path
-    return (((await res.json()) as any).result.tools as { name: string }[]).map((t) => t.name);
+    return (((await readRpc(res)) as any).result.tools as { name: string }[]).map((t) => t.name);
   };
   return { headers, call, list, initResponse: r };
 }
@@ -133,7 +133,7 @@ describe("remote repositories over HTTP", () => {
     expect(r.json.result.isError).not.toBe(true);
     expect(JSON.stringify(r.json)).not.toContain(TOKEN);
     // biome-ignore lint/suspicious/noExplicitAny: tests read results by path
-    const init = (await (await h.handle(req(INIT))).json()) as any;
+    const init = (await readRpc(await h.handle(req(INIT)))) as any;
     expect(init.result.serverInfo.version).toMatch(/^\d+\.\d+\.\d+/);
   });
 
@@ -182,16 +182,19 @@ describe("remote repositories over HTTP", () => {
     expect(r.json.error ?? r.json.result?.isError).toBeTruthy();
   });
 
-  test("a changed principal fingerprint ends the session", async () => {
+  test("a changed principal is served as it is now, on its next request: nothing is bound", async () => {
     let profiles: Principal["profiles"] = ["read-only"];
     const { h } = setup({
       extra: { authenticate: () => ({ id: "p", profiles, repositories: "*" }) },
     });
     const s = await open(h);
-    expect((await s.list()).length).toBeGreaterThan(0);
-    profiles = ["read-only", "executor"];
-    const res = await h.handle(req(rpc("tools/list", {}, 9), s.headers));
-    expect(res.status).toBe(403);
+    const before = await s.list();
+    expect(before.length).toBeGreaterThan(0);
+    // A narrower role (no profile) lists nothing on its very next request.
+    profiles = [];
+    expect((await h.handle(req(rpc("tools/list", {}, 9), s.headers))).status).toBe(401);
+    profiles = ["read-only"];
+    expect(await s.list()).toEqual(before);
     expect(h.sessions()).toBe(0);
   });
 

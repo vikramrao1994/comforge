@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "major",
+  "summary": "Completes the SDK v2 change notes: discovery and HTTP wire details a client or host can observe.",
+  "breaking": "createHttpHandler no longer answers 404 (unknown or expired session), 403 (another principal's session, or changed profiles or repositories), 503 (session limit) or 400 (no session id on GET/DELETE); a changed or revoked principal takes effect on its next request instead of ending a session. Answers carry Cache-Control: private, no-store and Vary: Authorization, refusals no-store. Discovery advertises tools.listChanged false (was true), tool schemas declare JSON Schema 2020-12 (was draft-07) with the same properties, and tools no longer carry execution.taskSupport. Invalid-argument results lose their 'MCP error -32602:' text prefix. A host that imported @modelcontextprotocol/sdk through this package's dependency must depend on it directly. Migration: docs/reference/mcp.md#upgrading-to-sdk-v2.",
+  "covers": []
+}

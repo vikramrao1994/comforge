@@ -9,7 +9,7 @@
 
 # @comforge/mcp
 
-The `comforge-mcp` server: Comforge's tools over the Model Context Protocol, on stdio or Streamable HTTP. Registration is verified with Claude Code and Codex, and a ChatGPT connector has used a deployed HTTP host for specifications and file exchange; other clients are untested beyond the protocol tests CI runs with the MCP SDK's own client. It calls the lifecycle in `@comforge/cli` in process, so authorization and state are exactly what they are on the command line. It never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
+The `comforge-mcp` server: Comforge's tools over the Model Context Protocol, on stdio or Streamable HTTP, for clients on protocol 2026-07-28 and on the 2025 revisions alike (MCP TypeScript SDK v2). Registration is verified with Claude Code and Codex, and a ChatGPT connector has used a deployed HTTP host for specifications and file exchange; other clients are untested beyond the protocol tests CI runs with the MCP SDK's own client. It calls the lifecycle in `@comforge/cli` in process, so authorization and state are exactly what they are on the command line. It never merges, deploys, approves, requests a review, closes an issue or runs an arbitrary command.
 
 [![npm](https://img.shields.io/npm/v/@comforge/mcp?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/mcp)
 [![License](https://img.shields.io/npm/l/@comforge/mcp?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
@@ -76,7 +76,7 @@ Measured sizes and their limits: [efficiency-001](https://github.com/vikramrao19
 |---|---|---|
 | `createComforgeMcpServer` | `@comforge/mcp` | An `McpServer` over your repository bindings, for any transport |
 | `serveStdio` | `@comforge/mcp` | The stdio transport the executable uses |
-| `createHttpHandler` | `@comforge/mcp` | Streamable HTTP with authentication, `Host` and `Origin` allowlists, limits and per-principal sessions |
+| `createHttpHandler` | `@comforge/mcp` | stateless Streamable HTTP for both protocol eras, with authentication on every request, `Host` and `Origin` allowlists and limits |
 | `registerComforgeTools` | `@comforge/mcp` | The native tools on an application's existing `McpServer`, next to its own tools |
 | `createCheckoutKnowledge` | `@comforge/mcp` | A knowledge host over checkouts, or `null` when `@comforge/knowledge` is not installed |
 | `createEngineeringHost`, `sqliteOperationStore`, `fetchTransport` | `@comforge/mcp/host` | The same engineering services for an application's own server |
@@ -91,14 +91,15 @@ Credentials stay server-owned and are never returned. Writes are authorized by t
 
 - Node.js 22.18 or later, or Bun 1.4 or later; Git on `PATH`.
 - macOS and Linux (the same platforms as `@comforge/cli`).
-- Clients that speak MCP over stdio or Streamable HTTP. Registration is verified with Claude Code 2.1.276 and Codex CLI 0.144.6; Cursor and others are untested (see Documentation).
+- Clients that speak MCP over stdio or Streamable HTTP, protocol 2026-07-28 or a 2025 revision. Claude Code 2.1.276 and Codex CLI 0.175.0 were tried against this release's candidate; Cursor and others are untested (see Documentation).
 
 Details: [compatibility](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/compatibility.md).
 
 ## Limitations
 
 - **No sandbox.** Repository commands run synchronously and block the server process; over HTTP, remote execution belongs on host-operated workers behind an `IsolationProvider`.
-- **Per-process limits.** Rate, concurrency and session limits live in one process; a multi-instance deployment needs sticky sessions and limits enforced in front.
+- **Tasks and Apps are opt-in.** `--tasks DIR` runs `comforge_verify` and `comforge_tdd` red/green as MCP Tasks for 2026-07-28 clients that declare the extension; `--apps` adds a read-only MCP Apps review dashboard to `comforge_pr`. Neither grants anything: each call they make is checked as usual. A task is bound to the head it was submitted at, and one initiative runs one task at a time; with the dashboard on, every tool but its four reads is model-only, which an Apps host must enforce.
+- **Per-process limits.** Rate and concurrency limits live in one process; enforce them in front of a multi-instance deployment. There is no session, so instances need no affinity. Upgrading from 0.15.0: see the MCP reference's "Upgrading to SDK v2".
 - **Advisory reviews are marked comments**, not native reviews or approvals, and need the repository's trusted `review` configuration section.
 - Initiative state is a file ledger with compare-and-swap: a concurrent writer on the same checkout is refused, and an interrupted delivery is settled by `comforge_recover`.
 

@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  assertCandidateConsistent,
   assertChangelogEntry,
   assertReleaseVersion,
   assertReproducible,
@@ -209,6 +211,35 @@ describe("refusals before any destination", () => {
   test("a link that leaves the mirror is reported", () => {
     const dir = variant("link", (d) => writeFileSync(path.join(d, "README.md"), "See [the report](../../docs/engineering/report.md).\n"));
     expect(brokenRelativeLinks(dir)).toEqual(["README.md → ../../docs/engineering/report.md"]);
+  });
+
+  test("git output larger than the default 1 MiB buffer is read whole", () => {
+    const dir = path.join(work, "large-output");
+    mkdirSync(dir, { recursive: true });
+    git(dir, ["init", "-q"]);
+    writeFileSync(path.join(dir, "big.txt"), `${"x".repeat(100)}\n`.repeat(30_000));
+    git(dir, ["add", "big.txt"]);
+    git(dir, ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "big"]);
+    expect(git(dir, ["show", "--patch", "HEAD"]).length).toBeGreaterThan(3_000_000);
+  });
+
+  test("a file and a directory with the same stem are listed in path order, not refused", () => {
+    // dist/apps.js beside dist/apps/: a directory walk yields dist/apps/x first, a path sort
+    // dist/apps.js first. Same files, same digests: consistent. An unrecorded file still is not.
+    const dir = path.join(work, "candidate-same-stem");
+    cpSync(candidate.dir, dir, { recursive: true });
+    mkdirSync(path.join(dir, "dist", "stem"), { recursive: true });
+    writeFileSync(path.join(dir, "dist", "stem.js"), "export const a = 1;\n");
+    writeFileSync(path.join(dir, "dist", "stem", "view.js"), "export const b = 2;\n");
+    const record = JSON.parse(readFileSync(path.join(dir, RELEASE_FILE), "utf8")) as ReleaseRecord;
+    for (const f of ["dist/stem.js", "dist/stem/view.js"])
+      record.files[f] = createHash("sha256")
+        .update(readFileSync(path.join(dir, f)))
+        .digest("hex");
+    writeFileSync(path.join(dir, RELEASE_FILE), `${JSON.stringify(record, null, 2)}\n`);
+    expect(() => assertCandidateConsistent(dir)).not.toThrow();
+    writeFileSync(path.join(dir, "dist", "stem", "extra.js"), "export {};\n");
+    expect(refusalOf(() => assertCandidateConsistent(dir))).toBe("validation-failed");
   });
 
   test("a candidate whose files no longer match RELEASE.json", () => {

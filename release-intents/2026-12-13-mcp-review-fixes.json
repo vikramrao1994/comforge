@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "Independent review fixes inside the unreleased 0.16.0: Tasks submission is one exclusive store step, concurrency slots held until tool work settles, task error codes registered, App reads only.",
+  "breaking": null,
+  "covers": ["e08c3e980cf8732515436c11c33a72296c3dda6c"]
+}

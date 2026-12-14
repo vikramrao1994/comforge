@@ -6,7 +6,7 @@ import type { Principal } from "../src/contracts.ts";
 import type { AuditEvent } from "../src/host.ts";
 import { createHttpHandler, type HttpOptions } from "../src/http.ts";
 import { createComforgeMcpServer } from "../src/server.ts";
-import { baseConfig, createWorld, principal, TOKEN, type World } from "./harness.ts";
+import { baseConfig, createWorld, principal, readRpc, TOKEN, type World } from "./harness.ts";
 
 // Review M2/M3: authentication and session isolation under attack, and the remote
 // execution boundary. Synthetic clients only; nothing is deployed.
@@ -55,7 +55,6 @@ async function open(h: ReturnType<typeof handler>) {
   const r = await h.handle(req(INIT));
   expect(r.status).toBe(200);
   const headers = {
-    "mcp-session-id": r.headers.get("mcp-session-id") as string,
     "mcp-protocol-version": "2025-06-18",
   };
   await h.handle(req(rpc("notifications/initialized", {}, null), headers));
@@ -70,7 +69,7 @@ const call = async (
   id = 9,
 ) => {
   const r = await h.handle(req(rpc("tools/call", { name, arguments: args }, id), headers));
-  const body = (await r.json()) as {
+  const body = (await readRpc(r)) as {
     result?: { content: { text: string }[]; isError?: boolean };
     error?: { message: string };
   };
@@ -82,21 +81,37 @@ const call = async (
 };
 
 describe("M2: authentication and session isolation", () => {
-  test("a revoked principal is refused at once; a changed role ends its session", async () => {
+  test("a revoked principal is refused at once; a changed role is served as it is now", async () => {
     world = createWorld();
     let who: Principal | null = principal(["read-only"]);
     const h = handler(() => who);
     const headers = await open(h);
+    const names = async () =>
+      (
+        (await readRpc(await h.handle(req(rpc("tools/list", {}, 2), headers)))).result.tools as {
+          name: string;
+        }[]
+      ).map((t) => t.name);
+    expect(await names()).not.toContain("comforge_publish_specification");
     who = null;
     expect((await h.handle(req(rpc("tools/list", {}, 2), headers))).status).toBe(401);
-    who = { ...principal(["read-only"]), profiles: ["executor", "publisher"] };
-    expect((await h.handle(req(rpc("tools/list", {}, 3), headers))).status).toBe(403);
-    // The session is gone: even the original role cannot continue it.
+    // Stateless (0.16.0): every request builds its server for the principal it authenticated
+    // as, so a widened role is the new role's listing and a narrowed one loses tools at once.
+    who = { ...principal(["read-only"]), profiles: ["publisher"] };
+    expect(await names()).toContain("comforge_publish_specification");
     who = principal(["read-only"]);
-    expect((await h.handle(req(rpc("tools/list", {}, 4), headers))).status).toBe(404);
+    expect(await names()).not.toContain("comforge_publish_specification");
     who = { ...principal(["read-only"]), repositories: ["elsewhere"] };
-    const second = await open(handler(() => principal(["read-only"])));
-    expect(second["mcp-session-id"]).toBeTruthy();
+    const refused = await readRpc(
+      await h.handle(
+        req(
+          rpc("tools/call", { name: "comforge_status", arguments: { repository: "widgets" } }, 3),
+          headers,
+        ),
+      ),
+    );
+    expect(JSON.stringify(refused)).toContain("unknown-repository");
+    expect(h.sessions()).toBe(0);
   });
 
   test("an authenticator that throws, or returns a malformed principal, is a 401, never a guess", async () => {

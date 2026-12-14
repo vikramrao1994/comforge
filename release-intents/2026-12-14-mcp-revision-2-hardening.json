@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "Revision 2 hardening inside the unreleased 0.16.0: tasks bound to the submitted head, one task per initiative, a race-free file store, cooperative timeouts, stop on shutdown; the review dashboard keeps the View to its four reads and shows review usability.",
+  "breaking": null,
+  "covers": ["b226c4864232cf9ea25a748c4f51008ade6d388b"]
+}

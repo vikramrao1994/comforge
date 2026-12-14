@@ -130,7 +130,9 @@ const refuse = (code: RefusalCode, message: string): never => {
 };
 
 export function git(cwd: string, args: string[], allowFailure = false): string {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  // A release patch can pass the default 1 MiB output buffer (the MCP Apps View is about 430 KB,
+  // twice: src and dist); an overflow failed `git show` intermittently.
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   if (r.status !== 0 && !allowFailure)
     throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${(r.stderr || r.stdout).trim()}`);
   return r.status === 0 ? r.stdout.trim() : "";
@@ -534,7 +536,11 @@ export function assertReproducible(a: Candidate, b: Candidate): void {
 /** A candidate is consistent when its RELEASE.json digests match its files exactly. */
 export function assertCandidateConsistent(dir: string): ReleaseRecord {
   const release = JSON.parse(readFileSync(path.join(dir, RELEASE_FILE), "utf8")) as ReleaseRecord;
-  const actual = listFiles(dir).filter((f) => f !== RELEASE_FILE && f !== OWNERSHIP_FILE);
+  // Both sorted as whole paths: listFiles orders each directory's entries, so `dist/apps/x`
+  // precedes `dist/apps.d.ts` there while a path sort puts `.` before `/`.
+  const actual = listFiles(dir)
+    .filter((f) => f !== RELEASE_FILE && f !== OWNERSHIP_FILE)
+    .sort();
   const recorded = Object.keys(release.files).sort();
   if (actual.join("\n") !== recorded.join("\n"))
     refuse("validation-failed", "RELEASE.json does not list exactly the candidate's files");

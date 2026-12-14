@@ -8,7 +8,12 @@ import { PACKAGE_IDS } from "./release/packages.ts";
 
 const REPO = path.resolve(import.meta.dir, "..");
 const TSC = path.join(REPO, "node_modules", ".bin", "tsc");
-const projects = [...PACKAGE_IDS.map((id) => `packages/${id}/tsconfig.json`), "tsconfig.json"];
+const projects = [
+  ...PACKAGE_IDS.map((id) => `packages/${id}/tsconfig.json`),
+  // The MCP Apps Views (browser code, bundled into packages/mcp/src/apps by tooling/apps).
+  "packages/mcp/views/tsconfig.json",
+  "tsconfig.json",
+];
 let failed = 0;
 for (const project of projects) {
   const r = spawnSync(TSC, ["-p", project], { cwd: REPO, stdio: "inherit" });

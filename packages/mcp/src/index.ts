@@ -5,6 +5,15 @@
  * run it locally with the `comforge-mcp` executable.
  */
 export {
+  APP_RESOURCE_MIME,
+  APPS_EXTENSION,
+  type AppsOptions,
+  appsExtension,
+  REVIEW_DASHBOARD_READS,
+  REVIEW_DASHBOARD_TOOL_META,
+  REVIEW_DASHBOARD_URI,
+} from "./apps.ts";
+export {
   CAPABILITIES_SCHEMA,
   ERROR_SCHEMA,
   GrantEnvelope,
@@ -55,6 +64,11 @@ export {
   KNOWLEDGE_CONFIG_FILE,
   KNOWLEDGE_CONFIG_SCHEMA,
 } from "./knowledge.ts";
+export {
+  createPrincipalServing,
+  type PrincipalServing,
+  type PrincipalServingOptions,
+} from "./perRequest.ts";
 export { MCP_CODES, type McpError, type ToolSuccess } from "./results.ts";
 export {
   type ComforgeMcpOptions,
@@ -65,8 +79,28 @@ export {
   type RegisteredComforgeTools,
   registerComforgeTools,
   SERVER_INSTRUCTIONS,
+  type ToolRegistrar,
 } from "./server.ts";
-export { type StdioOptions, serveStdio } from "./stdio.ts";
+export { type StdioOptions, type StdioServing, serveStdio } from "./stdio.ts";
+export {
+  createFileTaskStore,
+  createMemoryTaskStore,
+  createThreadTaskWorker,
+  DEFAULT_TASK_LIMITS,
+  isLocalTaskWorker,
+  stopTasks,
+  TASKS_EXTENSION,
+  type TaskHost,
+  type TaskJob,
+  type TaskLimits,
+  type TaskOutcome,
+  type TaskRecord,
+  type TaskRun,
+  type TaskStatus,
+  type TaskStore,
+  type TaskWorker,
+  taskEligible,
+} from "./tasks.ts";
 export {
   REMOTE_GOVERNANCE_TOOLS,
   REMOTE_READ_TOOLS,

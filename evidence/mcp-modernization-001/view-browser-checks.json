@@ -1,0 +1,799 @@
+{
+ "schema": "comforge-mcp-view-browser-checks/v2",
+ "commit": "2f6ebb95a9e37ba62430422dc5320fca40e21107",
+ "run": "bun run test:mcp-view (tooling/apps/viewCheck.ts), Chromium of Playwright 1.65.2, axe-core via @axe-core/playwright 4.14.1 (WCAG 2.2 A and AA tags)",
+ "failures": [],
+ "results": [
+  {
+   "theme": "light",
+   "width": "desktop",
+   "renderMs": 281,
+   "dialogs": [],
+   "consoleErrors": [],
+   "requestsOutsideHost": [],
+   "horizontalOverflowPx": 0,
+   "axeViolations": [],
+   "announced": "Loaded: 4 advisory reviews, 5 changed files, 10 artifacts.",
+   "badges": [
+    {
+     "section": "Checks",
+     "rows": [
+      [
+       "failing|s-failing"
+      ]
+     ]
+    },
+    {
+     "section": "Advisory reviews",
+     "rows": [
+      [
+       "not usable: untrusted author|s-stale",
+       "integrity verified|s-neutral",
+       "untrusted author|s-unknown",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: tampered|s-mismatch",
+       "integrity mismatch|s-mismatch",
+       "untrusted author|s-unknown",
+       "head claim unchecked|s-unknown"
+      ],
+      [
+       "usable|s-current",
+       "integrity verified|s-verified",
+       "trusted author|s-neutral",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: other head|s-stale",
+       "integrity verified|s-neutral",
+       "trusted author|s-neutral",
+       "other head|s-stale"
+      ]
+     ]
+    },
+    {
+     "section": "Changed files",
+     "rows": [
+      [],
+      [],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "section": "Artifacts",
+     "rows": [
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "superseded|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "other commit|s-stale",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "expired|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ]
+     ]
+    }
+   ],
+   "previews": [
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}, superseded$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "review-notes.md",
+     "name": "/^Preview review-notes\\.md/",
+     "text": "Shown: review-notes.md, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "diagram.svg",
+     "name": "/^Preview diagram\\.svg/",
+     "text": "Shown: diagram.svg, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "corrupt.png",
+     "name": "/^Preview corrupt\\.png/",
+     "text": "corrupt.png: the verified bytes are not a decodable image.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "large-capture.png",
+     "name": "/^Preview large-capture\\.png/",
+     "text": "large-capture.png is not previewed here (image/png). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "trace.bin",
+     "name": "/^Preview trace\\.bin/",
+     "text": "trace.bin is not previewed here (application/octet-stream). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "expiring-log.txt",
+     "name": "/^Preview expiring-log\\.txt/",
+     "text": "expiring-log.txt: art_2de12869f35bcbb50c719cca expired at 2026-12-13T12:01:00.000Z",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "gone.txt",
+     "name": "/^Preview gone\\.txt/",
+     "text": "gone.txt: this artifact is stored for writers (a draft release): reading it needs push access; ask the publisher to publish it for repository readers",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    }
+   ],
+   "viewCallsRefusedByHost": ""
+  },
+  {
+   "theme": "light",
+   "width": "narrow",
+   "renderMs": 136,
+   "dialogs": [],
+   "consoleErrors": [],
+   "requestsOutsideHost": [],
+   "horizontalOverflowPx": 0,
+   "axeViolations": [],
+   "announced": "Loaded: 4 advisory reviews, 5 changed files, 10 artifacts.",
+   "badges": [
+    {
+     "section": "Checks",
+     "rows": [
+      [
+       "failing|s-failing"
+      ]
+     ]
+    },
+    {
+     "section": "Advisory reviews",
+     "rows": [
+      [
+       "not usable: untrusted author|s-stale",
+       "integrity verified|s-neutral",
+       "untrusted author|s-unknown",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: tampered|s-mismatch",
+       "integrity mismatch|s-mismatch",
+       "untrusted author|s-unknown",
+       "head claim unchecked|s-unknown"
+      ],
+      [
+       "usable|s-current",
+       "integrity verified|s-verified",
+       "trusted author|s-neutral",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: other head|s-stale",
+       "integrity verified|s-neutral",
+       "trusted author|s-neutral",
+       "other head|s-stale"
+      ]
+     ]
+    },
+    {
+     "section": "Changed files",
+     "rows": [
+      [],
+      [],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "section": "Artifacts",
+     "rows": [
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "superseded|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "other commit|s-stale",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "expired|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ]
+     ]
+    }
+   ],
+   "previews": [
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}, superseded$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "review-notes.md",
+     "name": "/^Preview review-notes\\.md/",
+     "text": "Shown: review-notes.md, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "diagram.svg",
+     "name": "/^Preview diagram\\.svg/",
+     "text": "Shown: diagram.svg, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "corrupt.png",
+     "name": "/^Preview corrupt\\.png/",
+     "text": "corrupt.png: the verified bytes are not a decodable image.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "large-capture.png",
+     "name": "/^Preview large-capture\\.png/",
+     "text": "large-capture.png is not previewed here (image/png). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "trace.bin",
+     "name": "/^Preview trace\\.bin/",
+     "text": "trace.bin is not previewed here (application/octet-stream). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "expiring-log.txt",
+     "name": "/^Preview expiring-log\\.txt/",
+     "text": "expiring-log.txt: art_2de12869f35bcbb50c719cca expired at 2026-12-13T12:01:00.000Z",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "gone.txt",
+     "name": "/^Preview gone\\.txt/",
+     "text": "gone.txt: this artifact is stored for writers (a draft release): reading it needs push access; ask the publisher to publish it for repository readers",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    }
+   ],
+   "viewCallsRefusedByHost": ""
+  },
+  {
+   "theme": "dark",
+   "width": "desktop",
+   "renderMs": 130,
+   "dialogs": [],
+   "consoleErrors": [],
+   "requestsOutsideHost": [],
+   "horizontalOverflowPx": 0,
+   "axeViolations": [],
+   "announced": "Loaded: 4 advisory reviews, 5 changed files, 10 artifacts.",
+   "badges": [
+    {
+     "section": "Checks",
+     "rows": [
+      [
+       "failing|s-failing"
+      ]
+     ]
+    },
+    {
+     "section": "Advisory reviews",
+     "rows": [
+      [
+       "not usable: untrusted author|s-stale",
+       "integrity verified|s-neutral",
+       "untrusted author|s-unknown",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: tampered|s-mismatch",
+       "integrity mismatch|s-mismatch",
+       "untrusted author|s-unknown",
+       "head claim unchecked|s-unknown"
+      ],
+      [
+       "usable|s-current",
+       "integrity verified|s-verified",
+       "trusted author|s-neutral",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: other head|s-stale",
+       "integrity verified|s-neutral",
+       "trusted author|s-neutral",
+       "other head|s-stale"
+      ]
+     ]
+    },
+    {
+     "section": "Changed files",
+     "rows": [
+      [],
+      [],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "section": "Artifacts",
+     "rows": [
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "superseded|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "other commit|s-stale",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "expired|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ]
+     ]
+    }
+   ],
+   "previews": [
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}, superseded$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "review-notes.md",
+     "name": "/^Preview review-notes\\.md/",
+     "text": "Shown: review-notes.md, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "diagram.svg",
+     "name": "/^Preview diagram\\.svg/",
+     "text": "Shown: diagram.svg, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "corrupt.png",
+     "name": "/^Preview corrupt\\.png/",
+     "text": "corrupt.png: the verified bytes are not a decodable image.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "large-capture.png",
+     "name": "/^Preview large-capture\\.png/",
+     "text": "large-capture.png is not previewed here (image/png). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "trace.bin",
+     "name": "/^Preview trace\\.bin/",
+     "text": "trace.bin is not previewed here (application/octet-stream). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "expiring-log.txt",
+     "name": "/^Preview expiring-log\\.txt/",
+     "text": "expiring-log.txt: art_2de12869f35bcbb50c719cca expired at 2026-12-13T12:01:00.000Z",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "gone.txt",
+     "name": "/^Preview gone\\.txt/",
+     "text": "gone.txt: this artifact is stored for writers (a draft release): reading it needs push access; ask the publisher to publish it for repository readers",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    }
+   ],
+   "viewCallsRefusedByHost": ""
+  },
+  {
+   "theme": "dark",
+   "width": "narrow",
+   "renderMs": 151,
+   "dialogs": [],
+   "consoleErrors": [],
+   "requestsOutsideHost": [],
+   "horizontalOverflowPx": 0,
+   "axeViolations": [],
+   "announced": "Loaded: 4 advisory reviews, 5 changed files, 10 artifacts.",
+   "badges": [
+    {
+     "section": "Checks",
+     "rows": [
+      [
+       "failing|s-failing"
+      ]
+     ]
+    },
+    {
+     "section": "Advisory reviews",
+     "rows": [
+      [
+       "not usable: untrusted author|s-stale",
+       "integrity verified|s-neutral",
+       "untrusted author|s-unknown",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: tampered|s-mismatch",
+       "integrity mismatch|s-mismatch",
+       "untrusted author|s-unknown",
+       "head claim unchecked|s-unknown"
+      ],
+      [
+       "usable|s-current",
+       "integrity verified|s-verified",
+       "trusted author|s-neutral",
+       "shown head|s-neutral"
+      ],
+      [
+       "not usable: other head|s-stale",
+       "integrity verified|s-neutral",
+       "trusted author|s-neutral",
+       "other head|s-stale"
+      ]
+     ]
+    },
+    {
+     "section": "Changed files",
+     "rows": [
+      [],
+      [],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "section": "Artifacts",
+     "rows": [
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "superseded|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "other commit|s-stale",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "expired|s-stale"
+      ],
+      [
+       "shown head|s-neutral",
+       "trusted publisher|s-neutral",
+       "not superseded|s-neutral"
+      ]
+     ]
+    }
+   ],
+   "previews": [
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "dialog-mock.png",
+     "name": "/^Preview dialog-mock\\.png, sha256 [0-9a-f]{12}, superseded$/",
+     "text": "Shown: dialog-mock.png, image, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "review-notes.md",
+     "name": "/^Preview review-notes\\.md/",
+     "text": "Shown: review-notes.md, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "diagram.svg",
+     "name": "/^Preview diagram\\.svg/",
+     "text": "Shown: diagram.svg, as text, sha256 verified.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "corrupt.png",
+     "name": "/^Preview corrupt\\.png/",
+     "text": "corrupt.png: the verified bytes are not a decodable image.",
+     "ring": "solid",
+     "focus": "artifact-preview",
+     "pressed": "true"
+    },
+    {
+     "file": "large-capture.png",
+     "name": "/^Preview large-capture\\.png/",
+     "text": "large-capture.png is not previewed here (image/png). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "trace.bin",
+     "name": "/^Preview trace\\.bin/",
+     "text": "trace.bin is not previewed here (application/octet-stream). Retrieve it with comforge artifacts pull.",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "expiring-log.txt",
+     "name": "/^Preview expiring-log\\.txt/",
+     "text": "expiring-log.txt: art_2de12869f35bcbb50c719cca expired at 2026-12-13T12:01:00.000Z",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    },
+    {
+     "file": "gone.txt",
+     "name": "/^Preview gone\\.txt/",
+     "text": "gone.txt: this artifact is stored for writers (a draft release): reading it needs push access; ask the publisher to publish it for repository readers",
+     "ring": "solid",
+     "focus": "BUTTON",
+     "pressed": "true"
+    }
+   ],
+   "viewCallsRefusedByHost": ""
+  },
+  {
+   "fixture": "theme-over-scheme",
+   "background": "rgb(30, 41, 59)",
+   "axeViolations": []
+  },
+  {
+   "fixture": "empty",
+   "theme": "light",
+   "text": "widgets pull request #101Untrusted: Nothing here yetopenhead 111111111111base mainRead from comforge_pr at 2026-12-14T08:46:46.111Z; not updated live.Dotted underlined text comes from the pull request, its comments or its artifacts: untrusted.Checksno check runs0 runs: 0 passed, 0 skipped, 0 neutral, 0 failing, 0 pendingCheck runs only: commit statuses and the branch's required checks are not read. Check runs are evidence, not merge readiness: the repository's branch rules decide that.Advisory reviewsNone.Usable means integrity verified, a trusted author and the head shown here; even then an advisory review is a marked comment, never an approval. Integrity says the review is the one published, not that it is right.Changed filesNone.ArtifactsNone.A verified hash means these are the published bytes, not who made them or that they are correct.",
+   "axeViolations": []
+  },
+  {
+   "fixture": "moving",
+   "theme": "light",
+   "text": "widgets pull request #102Untrusted: A head that movesopenhead 222222222222base mainRead from comforge_pr at 2026-12-14T08:46:46.593Z; not updated live.Dotted underlined text comes from the pull request, its comments or its artifacts: untrusted.Pull requestThe pull request head is aaaa1c5e7b2d4f6081a3c5e7092b4d6f8a1c3e5b, not 2222222222222222222222222222222222222222Advisory reviewsNone.Usable means integrity verified, a trusted author and the head shown here; even then an advisory review is a marked comment, never an approval. Integrity says the review is the one published, not that it is right.Changed filesNot read.ArtifactsNone.A verified hash means these are the published bytes, not who made them or that they are correct.",
+   "axeViolations": [],
+   "announced": "Loaded, with 1 part that could not be read."
+  },
+  {
+   "fixture": "empty",
+   "theme": "dark",
+   "text": "widgets pull request #101Untrusted: Nothing here yetopenhead 111111111111base mainRead from comforge_pr at 2026-12-14T08:46:47.122Z; not updated live.Dotted underlined text comes from the pull request, its comments or its artifacts: untrusted.Checksno check runs0 runs: 0 passed, 0 skipped, 0 neutral, 0 failing, 0 pendingCheck runs only: commit statuses and the branch's required checks are not read. Check runs are evidence, not merge readiness: the repository's branch rules decide that.Advisory reviewsNone.Usable means integrity verified, a trusted author and the head shown here; even then an advisory review is a marked comment, never an approval. Integrity says the review is the one published, not that it is right.Changed filesNone.ArtifactsNone.A verified hash means these are the published bytes, not who made them or that they are correct.",
+   "axeViolations": []
+  },
+  {
+   "fixture": "moving",
+   "theme": "dark",
+   "text": "widgets pull request #102Untrusted: A head that movesopenhead 222222222222base mainRead from comforge_pr at 2026-12-14T08:46:47.681Z; not updated live.Dotted underlined text comes from the pull request, its comments or its artifacts: untrusted.Pull requestThe pull request head is aaaa1c5e7b2d4f6081a3c5e7092b4d6f8a1c3e5b, not 2222222222222222222222222222222222222222Advisory reviewsNone.Usable means integrity verified, a trusted author and the head shown here; even then an advisory review is a marked comment, never an approval. Integrity says the review is the one published, not that it is right.Changed filesNot read.ArtifactsNone.A verified hash means these are the published bytes, not who made them or that they are correct.",
+   "axeViolations": [],
+   "announced": "Loaded, with 1 part that could not be read."
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "README and llms.txt inside the unreleased 0.16.0: task error codes, the client trial statement corrected.",
+  "breaking": null,
+  "covers": ["0804f679381d29e851e009ab0b937e0dbf0191e8"]
+}

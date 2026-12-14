@@ -68,5 +68,13 @@ The MCP server returns every CLI code above plus its own:
 | `index-unavailable` | the repository's knowledge index or bundle cannot answer; `detail.reason` is a closed code (`missing`, `policy-invalid`, `repository-mismatch`, …) | the host rebuilds or redeploys it; no other repository's index is used |
 | `index-busy` | another process is writing the knowledge index (retryable) | retry shortly |
 | `index-stale` | the index could not be brought up to date and the host does not serve stale answers | the host repairs the checkout or rebuilds the index |
+| `task-limit` | candidate, [Tasks](mcp.md#tasks): too many tasks are working for this principal or server (retryable) | poll or cancel a working task, or call without a task |
+| `worker-lost` | candidate, a failed task's `error.data.code`: its worker stopped renewing its claim before it finished; nothing was retried | call again if the work is still needed |
+| `task-timeout` | candidate, a failed task: it did not finish within its time limit; a running command ends at its own timeout | call again if needed |
+| `task-stopped` | candidate, a failed task: the server stopped it (shutdown) | call again |
+| `worker-failed` | candidate, a failed task: its worker failed | call again; the host checks its worker |
+| `head-unknown` | candidate, a failed task: the initiative checkout's head could not be read, so nothing ran | `comforge_context` with the initiative shows the checkout |
+| `head-moved` | candidate, a failed task: the initiative checkout's head moved after the task was submitted, so nothing ran | call again: the new call is bound to the current head |
+| `initiative-busy` | candidate, [Tasks](mcp.md#tasks): a task for this initiative is already working (retryable) | poll the working task, or call again when it has finished |
 
 More by symptom: [troubleshooting](../troubleshooting/troubleshooting.md).

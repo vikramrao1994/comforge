@@ -1,0 +1,285 @@
+{
+ "schema": "comforge-mcp-extension-benchmark/v1",
+ "date": "2026-12-14",
+ "environment": {
+  "os": "macOS (darwin, arm64)",
+  "runtime": "Bun 1.4.1 (in-process server and 2026-07-28 client over the SDK's linked in-memory transport)",
+  "browser": "Chromium of Playwright 1.65.2"
+ },
+ "definitions": {
+  "toolsListBytes": "JSON of the tools/list result for an executor and read-only principal (16 tools)",
+  "capabilitiesBytes": "JSON of the server capabilities a 2026-07-28 client receives",
+  "toolsListMs": "client round trip of tools/list, 300 calls, the first 50 dropped",
+  "resource": "resources/read of ui://comforge/review-dashboard in a fresh process (the first read imports the View module), then 100 warm reads; three processes",
+  "workload": "comforge_verify whose validation is `bun test` over four CPU-bound tests (about 2 s), synchronous (client without the Tasks declaration) or as a task; tools/list sent right behind the call, then every 100 ms; tasks/get every 100 ms; peak RSS of the process above its level before the call",
+  "bounds": "eight distinct verify tasks (sleep 3 s each) submitted at once, then a ninth; foreground tools/list every 50 ms while eight run",
+  "renderMs": "browser: navigation of the host page until the View's Artifacts section is rendered, including the View's four reads"
+ },
+ "discovery": {
+  "part": "discovery",
+  "node": "v26.3.0",
+  "bun": "1.4.1",
+  "off": {
+   "tools": 16,
+   "toolsListBytes": 25629,
+   "capabilitiesBytes": 31,
+   "extensions": [],
+   "comforgePrMetaBytes": 0,
+   "toolsListMs": {
+    "n": 250,
+    "p50": 0.63,
+    "p95": 1.81,
+    "max": 3.16
+   }
+  },
+  "apps": {
+   "tools": 16,
+   "toolsListBytes": 26252,
+   "capabilitiesBytes": 153,
+   "extensions": [
+    "io.modelcontextprotocol/ui"
+   ],
+   "comforgePrMetaBytes": 134,
+   "toolsListMs": {
+    "n": 250,
+    "p50": 0.55,
+    "p95": 1.21,
+    "max": 2.2
+   }
+  },
+  "tasks": {
+   "tools": 16,
+   "toolsListBytes": 25629,
+   "capabilitiesBytes": 81,
+   "extensions": [
+    "io.modelcontextprotocol/tasks"
+   ],
+   "comforgePrMetaBytes": 0,
+   "toolsListMs": {
+    "n": 250,
+    "p50": 0.58,
+    "p95": 1.02,
+    "max": 2.04
+   }
+  },
+  "both": {
+   "tools": 16,
+   "toolsListBytes": 26252,
+   "capabilitiesBytes": 188,
+   "extensions": [
+    "io.modelcontextprotocol/ui",
+    "io.modelcontextprotocol/tasks"
+   ],
+   "comforgePrMetaBytes": 134,
+   "toolsListMs": {
+    "n": 250,
+    "p50": 0.55,
+    "p95": 0.87,
+    "max": 1.83
+   }
+  }
+ },
+ "resource": [
+  {
+   "htmlBytes": 426279,
+   "responseJsonBytes": 436204,
+   "responseGzipBytes": 119943,
+   "firstReadMs": 8.12,
+   "warmReadMs": {
+    "n": 100,
+    "p50": 0.06,
+    "p95": 0.14,
+    "max": 0.2
+   },
+   "heapBeforeFirstReadMB": 5.5
+  },
+  {
+   "htmlBytes": 426279,
+   "responseJsonBytes": 436204,
+   "responseGzipBytes": 119943,
+   "firstReadMs": 3.82,
+   "warmReadMs": {
+    "n": 100,
+    "p50": 0.05,
+    "p95": 0.15,
+    "max": 0.33
+   },
+   "heapBeforeFirstReadMB": 5.7
+  },
+  {
+   "htmlBytes": 426279,
+   "responseJsonBytes": 436204,
+   "responseGzipBytes": 119943,
+   "firstReadMs": 5.2,
+   "warmReadMs": {
+    "n": 100,
+    "p50": 0.05,
+    "p95": 0.16,
+    "max": 0.26
+   },
+   "heapBeforeFirstReadMB": 5.6
+  }
+ ],
+ "workload": [
+  {
+   "rep": 0,
+   "mode": "sync",
+   "verify": "PASS",
+   "toolsListBehindCallAnsweredMs": 2241,
+   "callReturnedMs": 2242,
+   "resultMs": 2242,
+   "foregroundToolsListMs": {
+    "n": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0
+   },
+   "pollMs": null,
+   "rssDeltaPeakMB": 3.6
+  },
+  {
+   "rep": 0,
+   "mode": "task",
+   "verify": "PASS",
+   "toolsListBehindCallAnsweredMs": 14,
+   "callReturnedMs": 16,
+   "resultMs": 2365,
+   "foregroundToolsListMs": {
+    "n": 22,
+    "p50": 1.52,
+    "p95": 1.99,
+    "max": 2.91
+   },
+   "pollMs": {
+    "n": 24,
+    "p50": 0.29,
+    "p95": 0.5,
+    "max": 0.59
+   },
+   "rssDeltaPeakMB": 55.9
+  },
+  {
+   "rep": 1,
+   "mode": "sync",
+   "verify": "PASS",
+   "toolsListBehindCallAnsweredMs": 2114,
+   "callReturnedMs": 2114,
+   "resultMs": 2114,
+   "foregroundToolsListMs": {
+    "n": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0
+   },
+   "pollMs": null,
+   "rssDeltaPeakMB": 0
+  },
+  {
+   "rep": 1,
+   "mode": "task",
+   "verify": "PASS",
+   "toolsListBehindCallAnsweredMs": 13,
+   "callReturnedMs": 14,
+   "resultMs": 2371,
+   "foregroundToolsListMs": {
+    "n": 22,
+    "p50": 1.59,
+    "p95": 2.19,
+    "max": 2.7
+   },
+   "pollMs": {
+    "n": 24,
+    "p50": 0.31,
+    "p95": 0.47,
+    "max": 0.76
+   },
+   "rssDeltaPeakMB": 0
+  },
+  {
+   "rep": 2,
+   "mode": "sync",
+   "verify": "PASS",
+   "toolsListBehindCallAnsweredMs": 2131,
+   "callReturnedMs": 2133,
+   "resultMs": 2133,
+   "foregroundToolsListMs": {
+    "n": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0
+   },
+   "pollMs": null,
+   "rssDeltaPeakMB": 0
+  },
+  {
+   "rep": 2,
+   "mode": "task",
+   "verify": "PASS",
+   "toolsListBehindCallAnsweredMs": 13,
+   "callReturnedMs": 14,
+   "resultMs": 2358,
+   "foregroundToolsListMs": {
+    "n": 22,
+    "p50": 1.26,
+    "p95": 1.72,
+    "max": 2.02
+   },
+   "pollMs": {
+    "n": 24,
+    "p50": 0.24,
+    "p95": 0.36,
+    "max": 1.17
+   },
+   "rssDeltaPeakMB": 51.5
+  }
+ ],
+ "bounds": {
+  "maxWorking": 8,
+  "accepted": 8,
+  "ninthRefusedWith": "task-limit (retryable)",
+  "submitMs": {
+   "n": 9,
+   "p50": 20.9,
+   "p95": 29.13,
+   "max": 29.13
+  },
+  "foregroundToolsListMsWhileFull": {
+   "n": 20,
+   "p50": 4.81,
+   "p95": 13.35,
+   "max": 13.35
+  },
+  "statuses": [
+   "completed"
+  ],
+  "rssPeakDeltaMB": 272.7,
+  "rssPerTaskMB": 34.1
+ },
+ "render": [
+  {
+   "theme": "light",
+   "width": "desktop",
+   "renderMs": 273
+  },
+  {
+   "theme": "light",
+   "width": "narrow",
+   "renderMs": 160
+  },
+  {
+   "theme": "dark",
+   "width": "desktop",
+   "renderMs": 130
+  },
+  {
+   "theme": "dark",
+   "width": "narrow",
+   "renderMs": 149
+  }
+ ],
+ "notes": [
+  "Tasks add nothing to tools/list; their cost is in the call (reading the checkout head before submitting, 13-16 ms) and in the result arriving 120-260 ms later than synchronously (worker start and polling).",
+  "Apps add the View's _meta to comforge_pr and visibility to the other tools (+623 B of tools/list here) and the extension to the capabilities; the View itself is read only when a host asks for it.",
+  "A synchronous verify blocks the stdio server for the whole validation (a tools/list behind it answered after about 2.1-2.2 s); as a task the server keeps answering."
+ ]
+}

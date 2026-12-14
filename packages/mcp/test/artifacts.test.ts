@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createFakeGitHub as createArtifactGitHub } from "../../artifacts/test/fakeGitHub.ts";
 import type { Principal } from "../src/contracts.ts";
 import type { RemoteGovernanceHost, RemoteHost } from "../src/host.ts";
-import { createComforgeMcpServer } from "../src/server.ts";
-import { baseConfig } from "./harness.ts";
+import { baseConfig, connect, TEST_ERA } from "./harness.ts";
 
 // Artifact exchange over MCP, checkout-free: governed attach, metadata-only listing, and content
 // as native image blocks, bounded text or host-issued links — never base64 in model-visible text.
@@ -29,7 +26,7 @@ function world(capabilities: string[] = ["issues:comment", "artifacts:write"]) {
   });
   const configText = `${JSON.stringify(config)}\n`;
   const requests: Parameters<RemoteGovernanceHost["authorize"]>[0][] = [];
-  const links: { filename: string; bytes: number }[] = [];
+  const links: { filename: string; bytes: number; sha256: string }[] = [];
   let allow = true;
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -71,7 +68,11 @@ function world(capabilities: string[] = ["issues:comment", "artifacts:write"]) {
     ...(withLinks
       ? {
           artifactDownload: async (f: { filename: string; bytes: Uint8Array }) => {
-            links.push({ filename: f.filename, bytes: f.bytes.byteLength });
+            links.push({
+              filename: f.filename,
+              bytes: f.bytes.byteLength,
+              sha256: createHash("sha256").update(f.bytes).digest("hex"),
+            });
             return {
               url: `https://host.example/dl/${links.length}`,
               expiresAt: new Date(NOW + 600_000).toISOString(),
@@ -80,29 +81,33 @@ function world(capabilities: string[] = ["issues:comment", "artifacts:write"]) {
         }
       : {}),
   });
-  async function open(profiles: Principal["profiles"], withLinks = false) {
-    const server = createComforgeMcpServer({
-      repositories: [],
-      remoteRepositories: [{ id: "widgets", owner: "acme", name: "widgets" }],
-      remote: host(withLinks),
-      host: {
-        runtime: () => {
-          throw new Error("no runtime without a checkout");
+  async function open(
+    profiles: Principal["profiles"],
+    withLinks = false,
+    era: "legacy" | "modern" = TEST_ERA,
+  ) {
+    const s = await connect(
+      {
+        repositories: [],
+        remoteRepositories: [{ id: "widgets", owner: "acme", name: "widgets" }],
+        remote: host(withLinks),
+        host: {
+          runtime: () => {
+            throw new Error("no runtime without a checkout");
+          },
         },
+        principal: { id: "owner", profiles, repositories: "*" } as Principal,
+        transport: "http",
       },
-      principal: { id: "owner", profiles, repositories: "*" } as Principal,
-      transport: "http",
-    });
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await server.connect(a);
-    const client = new Client({ name: "test", version: "0" });
-    await client.connect(b);
+      era,
+    );
+    const client = s.client;
     const raw = (name: string, args: Record<string, unknown>) =>
       client.callTool({ name, arguments: args });
     // biome-ignore lint/suspicious/noExplicitAny: tests read results by path
     const call = async (name: string, args: Record<string, unknown>): Promise<any> =>
       JSON.parse(((await raw(name, args)).content as { text: string }[])[0]?.text ?? "null");
-    return { raw, call, close: () => client.close() };
+    return { raw, call, close: s.close };
   }
   return {
     gh,
@@ -267,20 +272,24 @@ describe("artifact exchange over MCP", () => {
     const blocks = res.content as { type: string; uri?: string; name?: string }[];
     expect(blocks.map((b) => b.type)).toEqual(["text", "resource_link"]);
     expect(blocks[1]).toMatchObject({ uri: "https://host.example/dl/1", name: "dump.bin" });
-    expect(w.links).toEqual([{ filename: "dump.bin", bytes: 5 }]);
+    expect(w.links).toEqual([
+      { filename: "dump.bin", bytes: 5, sha256: sha(Buffer.from([1, 2, 3, 0, 255])) },
+    ]);
   });
 
   test("a read-only principal cannot discover or call attach, and only thread URLs are fetched", async () => {
     const w = world();
     const s = await w.open(["read-only"]);
-    const r = await s.raw("comforge_artifacts_attach", {
-      repository: "widgets",
-      issue: 3,
-      files,
-      purpose: "input",
-      execute: false,
-    });
-    expect(r.isError).toBe(true);
+    // An unlisted tool is a protocol error (-32602, SDK v2), never executed.
+    await expect(
+      s.raw("comforge_artifacts_attach", {
+        repository: "widgets",
+        issue: 3,
+        files,
+        purpose: "input",
+        execute: false,
+      }),
+    ).rejects.toThrow("comforge_artifacts_attach not found");
     expect(w.requests).toHaveLength(0);
     const u = await s.call("comforge_artifact_content", {
       repository: "widgets",
@@ -349,7 +358,9 @@ describe("delivery choices and the browser fallback", () => {
       "text",
       "resource_link",
     ]);
-    expect(w.links).toEqual([{ filename: "mockup.png", bytes: png.byteLength }]);
+    expect(w.links).toEqual([
+      { filename: "mockup.png", bytes: png.byteLength, sha256: sha(Buffer.from(png)) },
+    ]);
   });
 
   test("every result names the durable browser link of the stored file", async () => {
@@ -378,4 +389,161 @@ describe("delivery choices and the browser fallback", () => {
     });
     expect(r.isError).toBe(true);
   });
+});
+
+/** A stored (uncompressed) zip: enough structure for the archive inspector, nothing inflated. */
+function storedZip(entries: { name: string; data: string }[]): Uint8Array {
+  const crc = (b: Uint8Array) => {
+    let c = ~0;
+    for (const x of b) {
+      c ^= x;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  };
+  const enc = new TextEncoder();
+  const locals: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+  for (const e of entries) {
+    const name = enc.encode(e.name);
+    const data = enc.encode(e.data);
+    const sum = crc(data);
+    const local = new Uint8Array(30 + name.length + data.length);
+    const l = new DataView(local.buffer);
+    l.setUint32(0, 0x04034b50, true);
+    l.setUint16(4, 20, true);
+    l.setUint32(14, sum, true);
+    l.setUint32(18, data.length, true);
+    l.setUint32(22, data.length, true);
+    l.setUint16(26, name.length, true);
+    local.set(name, 30);
+    local.set(data, 30 + name.length);
+    const central = new Uint8Array(46 + name.length);
+    const c = new DataView(central.buffer);
+    c.setUint32(0, 0x02014b50, true);
+    c.setUint16(4, 20, true);
+    c.setUint16(6, 20, true);
+    c.setUint32(16, sum, true);
+    c.setUint32(20, data.length, true);
+    c.setUint32(24, data.length, true);
+    c.setUint16(28, name.length, true);
+    c.setUint32(42, offset, true);
+    central.set(name, 46);
+    locals.push(local);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const size = centrals.reduce((n, x) => n + x.length, 0);
+  const end = new Uint8Array(22);
+  const d = new DataView(end.buffer);
+  d.setUint32(0, 0x06054b50, true);
+  d.setUint16(8, entries.length, true);
+  d.setUint16(10, entries.length, true);
+  d.setUint32(12, size, true);
+  d.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + size + 22);
+  let at = 0;
+  for (const x of [...locals, ...centrals, end]) {
+    out.set(x, at);
+    at += x.length;
+  }
+  return out;
+}
+
+const sha = (b: Uint8Array | Buffer) => createHash("sha256").update(b).digest("hex");
+
+describe("artifact bytes arrive exactly, in both protocol eras", () => {
+  const markdown = "# Review notes\n\n<script>alert(1)</script> [x](javascript:alert(1))\n";
+  const pdf = Buffer.from(
+    "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+  );
+  const xlsx = storedZip([
+    { name: "[Content_Types].xml", data: "<Types/>" },
+    { name: "xl/workbook.xml", data: "<workbook/>" },
+  ]);
+  const archive = storedZip([
+    { name: "notes.txt", data: "ok" },
+    { name: "../escape.txt", data: "no" },
+  ]);
+  const fixtures = [
+    { filename: "mockup.png", contentBase64: Buffer.from(png).toString("base64") },
+    { filename: "notes.md", text: markdown },
+    { filename: "spec.pdf", contentBase64: pdf.toString("base64") },
+    { filename: "sheet.xlsx", contentBase64: Buffer.from(xlsx).toString("base64") },
+    { filename: "bundle.zip", contentBase64: Buffer.from(archive).toString("base64") },
+  ];
+  const original: Record<string, string> = {
+    "mockup.png": sha(Buffer.from(png)),
+    "notes.md": sha(Buffer.from(markdown)),
+    "spec.pdf": sha(pdf),
+    "sheet.xlsx": sha(xlsx),
+    "bundle.zip": sha(archive),
+  };
+
+  for (const era of ["legacy", "modern"] as const)
+    test(`${era}: image, embedded resource, text and link deliveries carry the original bytes`, async () => {
+      const w = world();
+      const pub = await w.open(["publisher"], false, era);
+      const r = await pub.call("comforge_artifacts_attach", {
+        repository: "widgets",
+        issue: 3,
+        files: fixtures,
+        purpose: "input",
+        execute: true,
+      });
+      expect(r.ok).toBe(true);
+      const ids = Object.fromEntries(
+        (r.data.manifests as { filename: string; id: string }[]).map((m) => [m.filename, m.id]),
+      );
+      const s = await w.open(["read-only"], true, era);
+      // biome-ignore lint/suspicious/noExplicitAny: blocks are read by path
+      const blocks = async (filename: string, delivery?: string): Promise<any[]> =>
+        (
+          await s.raw("comforge_artifact_content", {
+            repository: "widgets",
+            issue: 3,
+            id: ids[filename],
+            ...(delivery ? { delivery } : {}),
+          })
+        ).content as never;
+
+      const image = await blocks("mockup.png");
+      expect(image[1]).toMatchObject({ type: "image", mimeType: "image/png" });
+      expect(sha(Buffer.from(image[1].data, "base64"))).toBe(original["mockup.png"] as string);
+
+      for (const name of ["mockup.png", "spec.pdf"]) {
+        const res = await blocks(name, "resource");
+        expect(res[1].type).toBe("resource");
+        expect(res[1].resource.uri).toStartWith("comforge-artifact://acme/widgets/");
+        expect(sha(Buffer.from(res[1].resource.blob, "base64"))).toBe(original[name] as string);
+      }
+      expect((await blocks("spec.pdf", "resource"))[1].resource.mimeType).toBe("application/pdf");
+
+      // Markdown is bounded, untrusted text: returned as is, never rendered or executed here.
+      const md = JSON.parse((await blocks("notes.md"))[0].text);
+      expect(md.data.delivery).toBe("text");
+      expect(md.data.text).toEqual({ text: markdown, truncated: false, trust: "untrusted" });
+
+      // A PDF, a spreadsheet and an archive the client cannot take as an image go as links to
+      // the host's download, which received exactly the stored bytes.
+      for (const [name, mime] of [
+        ["spec.pdf", "application/pdf"],
+        ["sheet.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+        ["bundle.zip", "application/zip"],
+      ] as const) {
+        const link = await blocks(name);
+        expect(link[1]).toMatchObject({ type: "resource_link", name, mimeType: mime });
+        const body = JSON.parse(link[0].text);
+        expect(body.data.delivery).toBe("link");
+        expect(w.links.at(-1)).toMatchObject({ filename: name, sha256: original[name] });
+      }
+
+      // The archive's directory is inspected, never extracted: a traversal entry is named.
+      const zip = JSON.parse((await blocks("bundle.zip"))[0].text);
+      expect(JSON.stringify(zip.data.archive)).toContain("path-traversal");
+      expect(JSON.stringify(zip.data.archive)).toContain("../escape.txt");
+      await pub.close();
+      await s.close();
+    });
 });

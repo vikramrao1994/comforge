@@ -1,0 +1,832 @@
+{
+ "schema": "comforge-mcp-extension-trials/v1",
+ "date": "2026-12-14",
+ "server": "@comforge/mcp 0.16.0 candidate, workspace source at 1e67b55 (the package code this pull request delivers), run with Bun 1.4.1. stdio: comforge-mcp --apps --tasks DIR with the read-only and executor profiles. HTTP: createHttpHandler with apps on (tasks over HTTP need a host's isolated worker, which this loopback trial has not).",
+ "method": "Each client ran headless in an empty directory against a throwaway repository whose configuration names an environment credential (a dummy value, so comforge_pr and its View are listed; nothing calls GitHub), with only this server configured (Claude Code: --strict-mcp-config; Codex: -c overrides), and the prompt to call comforge_capabilities once. stdio: a logging proxy; HTTP: a loopback server around createHttpHandler. Each records per message the direction, method, protocol version, the extension keys a client declared and the server offered, never parameter values. Subscription sign-ins only; no API key.",
+ "clients": {
+  "claude-code": "2.1.276",
+  "codex": "0.175.0 (signed in with ChatGPT)",
+  "opencode": "2.4.5 installed; not run: its model provider could not be confirmed as a subscription",
+  "cursor": "not installed",
+  "chatgpt-connector": "not run: needs a public HTTPS deployment, out of scope",
+  "official-sdk": "@modelcontextprotocol/client 2.5.0 with an ext-tasks client extension, and ext-apps 2.0.4 AppBridge + App: in the test suite (tasks.test.ts, apps.test.ts) and in Chromium (view-browser-checks.json)"
+ },
+ "summary": [
+  {
+   "run": "claude-code-http",
+   "client": "claude-code",
+   "transport": "http",
+   "opening": "server/discover",
+   "negotiatedProtocol": "2026-07-28",
+   "clientDeclaredExtensions": [],
+   "tasks": {
+    "offered": false,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "claude-code-stdio-1",
+   "client": "claude-code",
+   "transport": "stdio",
+   "opening": "server/discover",
+   "negotiatedProtocol": "2026-07-28",
+   "clientDeclaredExtensions": [],
+   "tasks": {
+    "offered": true,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "claude-code-stdio-2",
+   "client": "claude-code",
+   "transport": "stdio",
+   "opening": "initialize",
+   "negotiatedProtocol": "2025-11-25",
+   "clientDeclaredExtensions": [],
+   "tasks": {
+    "offered": true,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "claude-code-stdio-3",
+   "client": "claude-code",
+   "transport": "stdio",
+   "opening": "initialize",
+   "negotiatedProtocol": "2025-11-25",
+   "clientDeclaredExtensions": [],
+   "tasks": {
+    "offered": true,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "codex-http",
+   "client": "codex",
+   "transport": "http",
+   "opening": "initialize",
+   "negotiatedProtocol": "2025-06-18",
+   "clientDeclaredExtensions": [],
+   "tasks": {
+    "offered": false,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "codex-stdio-1",
+   "client": "codex",
+   "transport": "stdio",
+   "opening": "server/discover",
+   "negotiatedProtocol": "2026-07-28",
+   "clientDeclaredExtensions": [
+    "codex/connection-lease"
+   ],
+   "tasks": {
+    "offered": true,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "codex-stdio-2",
+   "client": "codex",
+   "transport": "stdio",
+   "opening": "server/discover",
+   "negotiatedProtocol": "2026-07-28",
+   "clientDeclaredExtensions": [
+    "codex/connection-lease"
+   ],
+   "tasks": {
+    "offered": true,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  },
+  {
+   "run": "codex-stdio-3",
+   "client": "codex",
+   "transport": "stdio",
+   "opening": "server/discover",
+   "negotiatedProtocol": "2026-07-28",
+   "clientDeclaredExtensions": [
+    "codex/connection-lease"
+   ],
+   "tasks": {
+    "offered": true,
+    "declaredByClient": false,
+    "outcome": "ordinary synchronous results (not declared)"
+   },
+   "apps": {
+    "offered": true,
+    "viewNamedOnComforgePr": true,
+    "declaredByClient": false,
+    "uiResourceRead": false
+   },
+   "subscriptionsListen": 0,
+   "toolsCalled": [
+    "comforge_capabilities"
+   ],
+   "answer": "widgets"
+  }
+ ],
+ "runs": {
+  "claude-code-http": [
+   {
+    "http": "POST",
+    "method": "server/discover",
+    "protocolVersion": "2026-07-28",
+    "client": "claude-code",
+    "clientVersion": "2.1.276",
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui"
+    ],
+    "status": 200
+   },
+   {
+    "http": "POST",
+    "method": "resources/list",
+    "protocolVersion": "2026-07-28",
+    "client": "claude-code",
+    "clientVersion": "2.1.276",
+    "declaredExtensions": [],
+    "status": 200
+   },
+   {
+    "http": "POST",
+    "method": "tools/list",
+    "protocolVersion": "2026-07-28",
+    "client": "claude-code",
+    "clientVersion": "2.1.276",
+    "declaredExtensions": [],
+    "toolsListed": 12,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ],
+    "status": 200
+   },
+   {
+    "http": "POST",
+    "method": "tools/call",
+    "protocolVersion": "2026-07-28",
+    "client": "claude-code",
+    "clientVersion": "2.1.276",
+    "declaredExtensions": [],
+    "tool": "comforge_capabilities",
+    "status": 200
+   }
+  ],
+  "claude-code-stdio-1": [
+   {
+    "dir": "in",
+    "method": "server/discover",
+    "id": "server-discover-probe-1",
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "claude-code",
+     "title": "Claude Code",
+     "version": "2.1.276",
+     "description": "Anthropic's agentic coding tool",
+     "websiteUrl": "https://claude.com/claude-code"
+    },
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": "server-discover-probe-1",
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui",
+     "io.modelcontextprotocol/tasks"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "resources/list",
+    "id": 0,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "claude-code",
+     "title": "Claude Code",
+     "version": "2.1.276",
+     "description": "Anthropic's agentic coding tool",
+     "websiteUrl": "https://claude.com/claude-code"
+    },
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "tools/list",
+    "id": 1,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "claude-code",
+     "title": "Claude Code",
+     "version": "2.1.276",
+     "description": "Anthropic's agentic coding tool",
+     "websiteUrl": "https://claude.com/claude-code"
+    },
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 0,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "toolsListed": 19,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/call",
+    "id": 2,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "claude-code",
+     "title": "Claude Code",
+     "version": "2.1.276",
+     "description": "Anthropic's agentic coding tool",
+     "websiteUrl": "https://claude.com/claude-code"
+    },
+    "declaredExtensions": [],
+    "tool": "comforge_capabilities"
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   }
+  ],
+  "claude-code-stdio-2": [
+   {
+    "dir": "in",
+    "method": "initialize",
+    "id": 0,
+    "protocolVersion": "2025-11-25",
+    "client": {
+     "name": "claude-code",
+     "title": "Claude Code",
+     "version": "2.1.276",
+     "description": "Anthropic's agentic coding tool",
+     "websiteUrl": "https://claude.com/claude-code"
+    },
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 0,
+    "protocolVersion": "2025-11-25",
+    "client": null,
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui",
+     "io.modelcontextprotocol/tasks"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "notifications/initialized",
+    "id": null,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "tools/list",
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "resources/list",
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "toolsListed": 19,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "tools/call",
+    "id": 3,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "tool": "comforge_capabilities"
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 3,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   }
+  ],
+  "claude-code-stdio-3": [
+   {
+    "dir": "in",
+    "method": "initialize",
+    "id": 0,
+    "protocolVersion": "2025-11-25",
+    "client": {
+     "name": "claude-code",
+     "title": "Claude Code",
+     "version": "2.1.276",
+     "description": "Anthropic's agentic coding tool",
+     "websiteUrl": "https://claude.com/claude-code"
+    },
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 0,
+    "protocolVersion": "2025-11-25",
+    "client": null,
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui",
+     "io.modelcontextprotocol/tasks"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "notifications/initialized",
+    "id": null,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "tools/list",
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "resources/list",
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "toolsListed": 19,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   },
+   {
+    "dir": "in",
+    "method": "tools/call",
+    "id": 3,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "tool": "comforge_capabilities"
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 3,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   }
+  ],
+  "codex-http": [
+   {
+    "http": "POST",
+    "method": "initialize",
+    "protocolVersion": "2025-06-18",
+    "client": "codex-mcp-client",
+    "clientVersion": "0.175.0",
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui"
+    ],
+    "status": 200
+   },
+   {
+    "http": "POST",
+    "method": "notifications/initialized",
+    "protocolVersion": "2025-06-18",
+    "client": null,
+    "clientVersion": null,
+    "declaredExtensions": [],
+    "status": 202
+   },
+   {
+    "http": "POST",
+    "method": "tools/list",
+    "protocolVersion": "2025-06-18",
+    "client": null,
+    "clientVersion": null,
+    "declaredExtensions": [],
+    "toolsListed": 12,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ],
+    "status": 200
+   },
+   {
+    "http": "POST",
+    "method": "tools/call",
+    "protocolVersion": "2025-06-18",
+    "client": null,
+    "clientVersion": null,
+    "declaredExtensions": [],
+    "tool": "comforge_capabilities",
+    "status": 200
+   }
+  ],
+  "codex-stdio-1": [
+   {
+    "dir": "in",
+    "method": "server/discover",
+    "id": 0,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 0,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui",
+     "io.modelcontextprotocol/tasks"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/list",
+    "id": 1,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "toolsListed": 19,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/call",
+    "id": 2,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ],
+    "tool": "comforge_capabilities"
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   }
+  ],
+  "codex-stdio-2": [
+   {
+    "dir": "in",
+    "method": "server/discover",
+    "id": 0,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 0,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui",
+     "io.modelcontextprotocol/tasks"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/list",
+    "id": 1,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "toolsListed": 19,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/call",
+    "id": 2,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ],
+    "tool": "comforge_capabilities"
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   }
+  ],
+  "codex-stdio-3": [
+   {
+    "dir": "in",
+    "method": "server/discover",
+    "id": 0,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 0,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "serverExtensions": [
+     "io.modelcontextprotocol/ui",
+     "io.modelcontextprotocol/tasks"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/list",
+    "id": 1,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ]
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 1,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": [],
+    "toolsListed": 19,
+    "comforgePrListed": true,
+    "comforgePrMetaKeys": [
+     "ui",
+     "ui/resourceUri"
+    ]
+   },
+   {
+    "dir": "in",
+    "method": "tools/call",
+    "id": 2,
+    "protocolVersion": "2026-07-28",
+    "client": {
+     "name": "codex-mcp-client",
+     "title": "Codex",
+     "version": "0.175.0"
+    },
+    "declaredExtensions": [
+     "codex/connection-lease"
+    ],
+    "tool": "comforge_capabilities"
+   },
+   {
+    "dir": "out",
+    "method": null,
+    "id": 2,
+    "protocolVersion": null,
+    "client": null,
+    "declaredExtensions": []
+   }
+  ]
+ }
+}
