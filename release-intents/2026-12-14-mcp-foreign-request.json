@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "createPrincipalServing serves a request that is not the runtime's own (Next.js on Bun, another realm) instead of a bodiless GET answered 405 (#155); serve takes an optional { signal }; a server built with a second copy of the MCP SDK is refused with a 500 that names the cause.",
+  "breaking": null,
+  "covers": []
+}
