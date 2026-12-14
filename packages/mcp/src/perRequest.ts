@@ -25,7 +25,9 @@
  *  - `Cache-Control: private, no-store` and `Vary: Authorization` on every answer: a listing or
  *    result is built for one principal.
  *  - A request that is not this runtime's own (#155, 0.17.0). A framework's route request, its
- *    headers, body stream and signal may be other classes (Next.js on Bun) or another realm's.
+ *    headers, body stream and signal may be other classes or another realm's; under `next start`
+ *    on Bun the request even passes `instanceof Request` without being one (no brand), so a
+ *    request counts as native only by its brand.
  *    `new Request(foreign, init)` reads such an object as a URL on Bun (a bodiless GET: 405 for
  *    every call) and throws on Node, and both refuse a foreign signal. A native request is copied
  *    as before; any other is rebuilt from this runtime's types only: the URL string, the method,
@@ -218,6 +220,22 @@ function follow(signal: SignalLike | null, controller: AbortController): () => v
   };
 }
 
+/**
+ * Whether `request` is this runtime's own `Request`, by its brand: the built-in `method` getter
+ * works only on a real instance. `instanceof` is not enough: under `next start` on Bun the route's
+ * request has `Request.prototype` in its chain without being one, and Bun copies such an object
+ * as a bodiless GET.
+ */
+function isNativeRequest(request: unknown): request is Request {
+  if (!(request instanceof Request)) return false;
+  try {
+    Object.getOwnPropertyDescriptor(Request.prototype, "method")?.get?.call(request);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Methods whose request never carries content (Fetch refuses one). */
 const BODYLESS = new Set(["GET", "HEAD"]);
 /** Headers that describe the original framing, not the copy's. */
@@ -233,7 +251,7 @@ async function nativeCopy(
   signal: AbortSignal,
   maxBytes: number,
 ): Promise<Request | Response> {
-  if (request instanceof Request) return new Request(request, { signal });
+  if (isNativeRequest(request)) return new Request(request, { signal });
   const foreign = request as unknown as {
     url?: unknown;
     method?: unknown;

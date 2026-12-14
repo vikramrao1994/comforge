@@ -36,7 +36,7 @@ const serving = (extra: Partial<Parameters<typeof createPrincipalServing>[0]> = 
 
 // --- foreign request fixtures ------------------------------------------------------------------
 
-type Mode = "native" | "structural" | "realm";
+type Mode = "native" | "structural" | "realm" | "unbranded";
 
 /** A signal that is not an AbortSignal: what a framework or another realm hands the route. */
 function foreignSignal() {
@@ -147,6 +147,23 @@ async function foreignOf(
       signal,
     );
   const map = new Map(entries);
+  if (mode === "unbranded") {
+    // What `next start` on Bun hands a route: `Request.prototype` in its chain, so `instanceof
+    // Request` holds, but not a real instance (the built-in getters refuse it). Its own fields are
+    // public properties, its body and signal native.
+    const body = bytes ? new Blob([bytes]).stream() : null;
+    const fields = {
+      url: request.url,
+      method: request.method,
+      headers: new Headers(entries),
+      body,
+      bodyUsed: false,
+      signal: new AbortController().signal,
+    };
+    const unbranded = Object.create(Request.prototype);
+    for (const [k, v] of Object.entries(fields)) Object.defineProperty(unbranded, k, { value: v });
+    return unbranded as Request;
+  }
   return {
     url: request.url,
     method: request.method,
@@ -195,7 +212,7 @@ const post = (body: string, headers: Record<string, string> = {}) =>
   new Request(URL_, { method: "POST", headers: { ...LEGACY_HEADERS, ...headers }, body });
 
 describe("serve accepts a request that is not this runtime's own (#155)", () => {
-  for (const mode of ["native", "structural", "realm"] as const)
+  for (const mode of ["native", "structural", "realm", "unbranded"] as const)
     for (const era of ["legacy", "modern"] as const)
       test(`${mode} request, ${era} era: discovery, listing and a call are served, never 405 or 500`, async () => {
         const s = serving();
