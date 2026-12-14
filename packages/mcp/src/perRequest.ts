@@ -36,8 +36,8 @@
  *    as soon as more arrives, 400 on a read failure). The copy carries its own length.
  *  - One SDK copy. `build` must return this package's copy's `McpServer`; a server from a second
  *    copy (a bundler that inlined the SDK the package also loads from node_modules) fails only on
- *    2026-07-28 requests, with a TypeError inside the SDK. It is refused at once, with a 500 that
- *    names the cause.
+ *    2026-07-28 requests, with a TypeError inside the SDK. That failure is answered with a 500
+ *    that names the cause; what such a server served before, it still serves.
  */
 import { type AuthInfo, createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { Principal } from "./contracts.ts";
@@ -78,9 +78,8 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
     throw new Error("createPrincipalServing needs build(principal)");
   if (options.legacy !== undefined && options.legacy !== "stateless" && options.legacy !== "reject")
     throw new Error('legacy must be "stateless" or "reject"');
+  // The SDK's own rule for its bound: a positive finite number of bytes.
   const maxBodyBytes = options.maxBodyBytes ?? 1_000_000;
-  if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1)
-    throw new Error("maxBodyBytes must be a positive integer");
   const principals = new WeakMap<AuthInfo, Principal>();
   /** Each exchange's tool calls, so `serve` resolves only after their work has finished. */
   const calls = new WeakMap<AuthInfo, Promise<unknown>[]>();
@@ -92,10 +91,9 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
       if (!principal) throw new Error("comforge-mcp: a request reached the server unauthenticated");
       const pending = calls.get(authInfo as AuthInfo) as Promise<unknown>[];
       const built = await options.build(principal, { onCall: (settled) => pending.push(settled) });
-      if (!(built instanceof McpServer)) {
-        foreignServers.add(authInfo as AuthInfo);
-        throw new Error(FOREIGN_SDK);
-      }
+      // Noted, not refused: such a server served 2025-era requests in 0.16.0 and still does. A
+      // failure it causes is answered with the cause.
+      if (!(built instanceof McpServer)) foreignServers.add(authInfo as AuthInfo);
       return built;
     },
     {
@@ -142,7 +140,8 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
           return new Response(null, { status: 503, headers: { "cache-control": "no-store" } });
         throw error;
       }
-      if (foreignServers.has(authInfo)) return jsonError(500, -32603, FOREIGN_SDK);
+      if (foreignServers.has(authInfo) && response.status >= 500)
+        return jsonError(500, -32603, FOREIGN_SDK);
       const answer = response.body ? await response.arrayBuffer().catch(() => null) : null;
       // A client that went away gets its answer early (2026-07-28: closing the stream); the
       // call's work may still run. The exchange ends, and its slot is freed, when that work has.
@@ -150,7 +149,9 @@ export function createPrincipalServing(options: PrincipalServingOptions): Princi
       const headers = new Headers(response.headers);
       headers.set("cache-control", "private, no-store");
       headers.append("vary", "authorization");
-      return new Response(answer, {
+      // Fetch refuses a body for these statuses, even an empty one.
+      const bodyless = NULL_BODY.has(response.status) || !answer || answer.byteLength === 0;
+      return new Response(bodyless ? null : answer, {
         status: response.status,
         statusText: response.statusText,
         headers,
@@ -236,10 +237,27 @@ function isNativeRequest(request: unknown): request is Request {
   }
 }
 
+/** Statuses whose answer has no body (Fetch refuses one). */
+const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
 /** Methods whose request never carries content (Fetch refuses one). */
 const BODYLESS = new Set(["GET", "HEAD"]);
-/** Headers that describe the original framing, not the copy's. */
-const FRAMING = new Set(["content-length", "transfer-encoding"]);
+/**
+ * Headers that describe the original message's framing or its hop, not the copy's: the copy
+ * carries its own length, and its body is the bytes as read (a framework hands them decoded).
+ */
+const DROPPED = new Set([
+  "content-length",
+  "transfer-encoding",
+  "content-encoding",
+  "connection",
+  "keep-alive",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "upgrade",
+  "expect",
+]);
 
 /**
  * The request as this runtime's own `Request`, with `signal`: a native one copied as is (its body
@@ -267,24 +285,43 @@ async function nativeCopy(
   }
   const method = typeof foreign.method === "string" ? foreign.method.toUpperCase() : "GET";
   const headers = new Headers();
-  for (const [name, value] of headerEntries(foreign.headers))
-    if (!FRAMING.has(name.toLowerCase())) headers.append(name, value);
-  if (BODYLESS.has(method) || (foreign.body == null && typeof foreign.arrayBuffer !== "function"))
-    return new Request(url, { method, headers, signal });
-  if (Number(headerOf(foreign.headers, "content-length")) > maxBytes) return tooLarge(maxBytes);
-  let bytes: Uint8Array | null;
   try {
-    bytes = await readBounded(foreign, maxBytes);
+    for (const [name, value] of headerEntries(foreign.headers))
+      if (!DROPPED.has(name.toLowerCase())) headers.append(name, value);
+  } catch {
+    return jsonError(400, -32000, "a request header is not valid");
+  }
+  // A method Fetch refuses (CONNECT, TRACE, TRACK, or not a token) is not one MCP serves.
+  const build = (body?: Uint8Array) => {
+    try {
+      return new Request(url, {
+        method,
+        headers,
+        signal,
+        ...(body && body.byteLength > 0 ? { body: body as Uint8Array<ArrayBuffer> } : {}),
+      });
+    } catch {
+      return jsonError(405, -32000, "Method not allowed.");
+    }
+  };
+  if (BODYLESS.has(method) || (foreign.body == null && typeof foreign.arrayBuffer !== "function"))
+    return build();
+  const declared = headerOf(foreign.headers, "content-length");
+  if (Number(declared) > maxBytes) return tooLarge(maxBytes);
+  let bytes: Uint8Array | null | "length-required";
+  try {
+    bytes = await readBounded(foreign, maxBytes, signal, declared !== null && declared !== "");
   } catch {
     return jsonError(400, -32700, "Parse error: the request body could not be read");
   }
+  if (bytes === "length-required")
+    return jsonError(
+      411,
+      -32000,
+      "a body that can only be read whole needs a Content-Length within the bound",
+    );
   if (bytes === null) return tooLarge(maxBytes);
-  return new Request(url, {
-    method,
-    headers,
-    signal,
-    ...(bytes.byteLength > 0 ? { body: bytes as Uint8Array<ArrayBuffer> } : {}),
-  });
+  return build(bytes);
 }
 
 const tooLarge = (maxBytes: number) =>
@@ -338,12 +375,17 @@ function chunkBytes(value: unknown): Uint8Array {
 
 /**
  * A foreign request's body, at most `maxBytes` (null: more arrived). Read through its reader, or
- * its async iterator, or (neither offered) `arrayBuffer()`, then copied into this realm.
+ * its async iterator, chunk by chunk, each read raced against `signal` (a stalled body ends with
+ * the caller, never holds the exchange); or, offering neither, through `arrayBuffer()`, which
+ * reads it whole, so only when a length within the bound was declared ("length-required"
+ * otherwise). Then copied into this realm.
  */
 async function readBounded(
   request: { body?: unknown; arrayBuffer?: () => Promise<ArrayBuffer> },
   maxBytes: number,
-): Promise<Uint8Array | null> {
+  signal: AbortSignal,
+  declared: boolean,
+): Promise<Uint8Array | null | "length-required"> {
   const body = request.body as {
     getReader?: () => {
       read(): Promise<{ done?: boolean; value?: unknown }>;
@@ -361,27 +403,60 @@ async function readBounded(
     parts.push(part.slice());
     return true;
   };
+  /** `next()` unless the signal aborts first; an abort rejects. */
+  const raced = <T>(next: () => Promise<T>): Promise<T> => {
+    if (signal.aborted) return Promise.reject(new Error("aborted"));
+    let stop = () => {};
+    const aborted = new Promise<never>((_, reject) => {
+      stop = () => reject(new Error("aborted"));
+      signal.addEventListener("abort", stop, { once: true });
+    });
+    return Promise.race([next(), aborted]).finally(() => signal.removeEventListener("abort", stop));
+  };
+  /** A reader's or iterator's cancel: best effort, never a throw of its own. */
+  const quietly = async (cancel: (() => unknown) | undefined) => {
+    try {
+      await cancel?.();
+    } catch {}
+  };
   if (body && typeof body.getReader === "function") {
     const reader = body.getReader();
     try {
       for (;;) {
-        const { done, value } = await reader.read();
+        const { done, value } = await raced(() => reader.read());
         if (done) break;
         if (value === undefined) continue;
         if (!add(value)) {
-          await Promise.resolve(reader.cancel?.()).catch(() => {});
+          await quietly(() => reader.cancel?.());
           return null;
         }
       }
+    } catch (error) {
+      await quietly(() => reader.cancel?.());
+      throw error;
     } finally {
       try {
         reader.releaseLock?.();
       } catch {}
     }
   } else if (body && typeof body[Symbol.asyncIterator] === "function") {
-    for await (const value of body as AsyncIterable<unknown>) if (!add(value)) return null;
+    const iterator = (body[Symbol.asyncIterator] as () => AsyncIterator<unknown>)();
+    try {
+      for (;;) {
+        const { done, value } = await raced(() => iterator.next());
+        if (done) break;
+        if (!add(value)) {
+          await quietly(() => iterator.return?.());
+          return null;
+        }
+      }
+    } catch (error) {
+      await quietly(() => iterator.return?.());
+      throw error;
+    }
   } else if (typeof request.arrayBuffer === "function") {
-    if (!add(await request.arrayBuffer())) return null;
+    if (!declared) return "length-required";
+    if (!add(await raced(() => (request.arrayBuffer as () => Promise<ArrayBuffer>)()))) return null;
   } else if (body != null) throw new Error("the request body cannot be read");
   const out = new Uint8Array(received);
   let at = 0;

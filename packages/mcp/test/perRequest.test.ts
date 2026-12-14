@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import path from "node:path";
 import vm from "node:vm";
 import {
   Client,
@@ -398,17 +400,185 @@ describe("serve accepts a request that is not this runtime's own (#155)", () => 
   });
 });
 
-describe("one SDK copy (#158 B)", () => {
-  test("a server from another copy of the SDK is a 500 that names the cause, not a TypeError", async () => {
-    // What a bundler that inlines a second copy of @modelcontextprotocol/server produces: an
-    // object that is not this copy's McpServer.
-    const s = createPrincipalServing({
-      build: () => ({ connect: async () => {}, close: async () => {} }) as unknown as McpServer,
+describe("review findings on the rebuilt request (#158 revision)", () => {
+  test("a foreign body that stalls ends when the caller's signal aborts, not never", async () => {
+    const s = serving();
+    const signal = foreignSignal();
+    const req = (await foreignOf(post(INIT), "structural", { signal })) as unknown as {
+      body: unknown;
+    };
+    let cancelled = false;
+    req.body = {
+      locked: false,
+      getReader: () => ({
+        read: () => new Promise(() => {}),
+        releaseLock() {},
+        cancel: async () => {
+          cancelled = true;
+        },
+      }),
+    };
+    const answer = s.serve(req as unknown as Request, ALICE);
+    setTimeout(() => signal.abort(), 30);
+    const r = await Promise.race([
+      answer,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2_000)),
+    ]);
+    expect(r).not.toBeNull();
+    expect((r as Response).status).toBe(400);
+    expect(cancelled).toBe(true);
+    expect(signal.listeners.size).toBe(0);
+  });
+
+  test("a body readable only whole is read only with a declared length within the bound", async () => {
+    const s = serving({ maxBodyBytes: 2_000 });
+    const bytes = new TextEncoder().encode(INIT);
+    let reads = 0;
+    const whole = (length: string | null) =>
+      ({
+        url: URL_,
+        method: "POST",
+        headers: new Map(
+          Object.entries({
+            ...LEGACY_HEADERS,
+            ...(length === null ? {} : { "content-length": length }),
+          }),
+        ),
+        bodyUsed: false,
+        arrayBuffer: async () => {
+          reads++;
+          return bytes.buffer;
+        },
+      }) as unknown as Request;
+    expect((await s.serve(whole(null), ALICE)).status).toBe(411);
+    expect(reads).toBe(0);
+    expect((await s.serve(whole(String(bytes.length)), ALICE)).status).toBe(200);
+  });
+
+  test("a reader whose cancel throws still answers 413", async () => {
+    const s = serving({ maxBodyBytes: 10 });
+    const req = (await foreignOf(post(INIT), "structural", { dropLength: true })) as unknown as {
+      body: { getReader(): Record<string, unknown> };
+    };
+    const original = req.body.getReader.bind(req.body);
+    req.body.getReader = () => ({
+      ...original(),
+      cancel: () => {
+        throw new Error("cannot cancel");
+      },
     });
-    const r = await s.serve(post(INIT), ALICE);
-    expect(r.status).toBe(500);
-    const body = await r.json();
-    expect(body.error.message).toContain("another copy of @modelcontextprotocol/server");
-    expect(r.headers.get("cache-control")).toBe("private, no-store");
+    expect((await s.serve(req as unknown as Request, ALICE)).status).toBe(413);
+  });
+
+  test("a method Fetch refuses is a 405 envelope, never a thrown error", async () => {
+    const s = serving();
+    for (const method of ["TRACE", "CONNECT", "BAD METHOD"]) {
+      const req = (await foreignOf(
+        new Request(URL_, { headers: LEGACY_HEADERS }),
+        "structural",
+      )) as unknown as {
+        method: string;
+      };
+      req.method = method;
+      const r = await s.serve(req as unknown as Request, ALICE);
+      expect(r.status).toBe(405);
+      expect((await r.json()).jsonrpc).toBe("2.0");
+    }
+  });
+
+  test("hop-by-hop headers and a content encoding do not reach the copy", async () => {
+    let seen: Record<string, string> = {};
+    const s = createPrincipalServing({
+      build: (p) => {
+        const server = echoServer(p);
+        return server;
+      },
+    });
+    const req = (await foreignOf(
+      post(INIT, {
+        connection: "keep-alive, x-secret",
+        "content-encoding": "gzip",
+        te: "trailers",
+        upgrade: "h2c",
+      }),
+      "structural",
+    )) as unknown as Request;
+    const original = globalThis.Request;
+    // The copy is built with this runtime's Request: observe its headers.
+    globalThis.Request = class extends original {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        super(input, init);
+        if (init?.headers) seen = Object.fromEntries(new Headers(init.headers).entries());
+      }
+    } as typeof Request;
+    try {
+      expect((await s.serve(req, ALICE)).status).toBe(200);
+    } finally {
+      globalThis.Request = original;
+    }
+    for (const h of ["connection", "content-encoding", "te", "upgrade"])
+      expect(seen[h]).toBeUndefined();
+    expect(seen["content-type"]).toBe("application/json");
+  });
+});
+
+describe("one SDK copy (#158 B)", () => {
+  test("a server from a real second copy of the SDK: 2025 still served, 2026-07-28 failure names the cause", async () => {
+    // What a bundler that inlines a second copy of @modelcontextprotocol/server produces: the same
+    // SDK, loaded again from another path, so its McpServer is another class.
+    const sdk = path.dirname(
+      path.dirname(Bun.resolveSync("@modelcontextprotocol/server", import.meta.dir)),
+    );
+    const cache = path.join(sdk, "..", "..", ".cache");
+    mkdirSync(cache, { recursive: true });
+    const copyDir = mkdtempSync(path.join(cache, "sdk-copy-"));
+    try {
+      cpSync(sdk, copyDir, { recursive: true, dereference: true });
+      const second = (await import(path.join(copyDir, "dist", "index.mjs"))) as {
+        McpServer: typeof McpServer;
+      };
+      expect(second.McpServer).not.toBe(McpServer);
+      const s = createPrincipalServing({
+        build: () => new second.McpServer({ name: "copy", version: "1" }),
+      });
+      expect((await s.serve(post(INIT), ALICE)).status).toBe(200);
+      const modern = await s.serve(
+        new Request(URL_, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "server/discover",
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "server/discover",
+            params: {
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": { name: "t", version: "0" },
+                "io.modelcontextprotocol/clientCapabilities": {},
+              },
+            },
+          }),
+        }),
+        ALICE,
+      );
+      expect(modern.status).toBe(500);
+      expect((await modern.json()).error.message).toContain(
+        "another copy of @modelcontextprotocol/server",
+      );
+      expect(modern.headers.get("cache-control")).toBe("private, no-store");
+    } finally {
+      rmSync(copyDir, { recursive: true, force: true });
+    }
+  });
+
+  test("a server of this copy, subclassed, is served as before", async () => {
+    class Mine extends McpServer {}
+    const s = createPrincipalServing({ build: () => new Mine({ name: "m", version: "1" }) });
+    expect((await s.serve(post(INIT), ALICE)).status).toBe(200);
   });
 });

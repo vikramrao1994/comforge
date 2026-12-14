@@ -71,6 +71,7 @@ export {
   createPrincipalServing,
   type PrincipalServing,
   type PrincipalServingOptions,
+  type ServeOptions,
 } from "./perRequest.ts";
 export { MCP_CODES, type McpError, type ToolSuccess } from "./results.ts";
 export {
