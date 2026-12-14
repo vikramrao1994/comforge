@@ -818,6 +818,8 @@ describe("batches and concurrency (per message)", () => {
     const t = a.tokens?.access_token ?? "";
     const big = await rpc(main.base, t, "x", undefined, { body: batch(5, 100), headers: legacy });
     expect(big.status).toBe(429);
+    // It can never be served, so no retry is invited.
+    expect(big.headers.get("retry-after")).toBeNull();
     expect(big.text).not.toContain("comforge_knowledge");
     const fits = await rpc(main.base, t, "x", undefined, { body: batch(4, 200), headers: legacy });
     expect(fits.status).toBe(200);

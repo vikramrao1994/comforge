@@ -242,6 +242,7 @@ owns what a host must not wire itself: both protocol eras from one SDK entry, th
 | `GET`, `DELETE` | 405, from this host | 405, from this host |
 | Batches | none | 2025-03-26 only; each message is charged against the rate and concurrency bound, all or nothing |
 | Cancellation | the client closes the stream; the read still finishes | not honoured over HTTP (known SDK limitation) |
+| A tool that is not listed (any write, GitHub or execution tool) | JSON-RPC error `-32602`, nothing runs | the same; before 0.16.0 a 2025-era client got a tool result with `isError` instead |
 
 A request's concurrency lease is released only when its work has finished, also after a 504
 deadline answer. Tasks and Apps are off: no `tasks` capability, no UI extension and no `ui://`

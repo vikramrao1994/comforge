@@ -31,6 +31,7 @@ import { audit, pseudonym } from "./audit.ts";
 import { type HostConfig, parseConfig } from "./config.ts";
 import { embeddedManifest } from "./embedded.ts";
 import type { Env } from "./env.ts";
+import { LIMITS } from "./limitState.ts";
 import { REPOSITORY, REPOSITORY_ID } from "./snapshotFormat.ts";
 import type { ReadResult } from "./snapshotStore.ts";
 
@@ -300,14 +301,16 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
       principal: principalId,
       ...described,
     });
+    // A batch larger than the concurrency bound can never be served: no retry is invited.
+    const never = acquired.reason === "concurrency" && weight > LIMITS.maxConcurrent;
     return jsonError(
       429,
       acquired.reason === "rate"
         ? "rate limit"
-        : weight > 1
-          ? `a batch of ${weight} messages is more than the concurrent requests allowed`
+        : never
+          ? `a batch of ${weight} messages is more than the ${LIMITS.maxConcurrent} concurrent requests allowed`
           : "too many concurrent requests",
-      { "retry-after": String(acquired.retryAfterSeconds) },
+      never ? {} : { "retry-after": String(acquired.retryAfterSeconds) },
     );
   }
   let status = 500;
@@ -322,7 +325,10 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
       repositories: [REPOSITORY_ID],
     };
     exchanges.set(principal, { env, requestId, environment: config.environment });
-    const forwarded = new Request(request.url, { method: "POST", headers: request.headers, body });
+    // The body was decoded and is sent again as text: its length is the new body's, not the header's.
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    const forwarded = new Request(request.url, { method: "POST", headers, body });
     const served = serving.serve(forwarded, principal);
     settled = served.catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -349,6 +355,11 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
     status = response.status;
     outcome = response.ok ? "ok" : "refused";
     return new Response(bytes, { status: response.status, headers: response.headers });
+  } catch {
+    // Anything the serving path throws is this host's fixed 500, never the runtime's or a message.
+    status = 500;
+    outcome = "error";
+    return jsonError(500, "internal error");
   } finally {
     ctx.waitUntil(settled.then(() => limiter.release(acquired.lease)));
     record(outcome, status, { principal: principalId, ...described });

@@ -93,6 +93,10 @@ and the official ones do. Known limits that remain: a 2025-era cancellation over
 honoured (the SDK's), and a 2026-07-28 client that closes its stream does not stop the read, which
 still holds its lease until it finishes.
 
+One observable change for existing 2025-era clients: a call to a tool that is not listed (any
+write, GitHub or execution tool) was a tool result with `isError` and is now the JSON-RPC error
+`-32602`. Nothing runs in either case.
+
 ## Bundle
 
 The package loads its review dashboard View with a dynamic import, and esbuild without splitting
@@ -127,7 +131,8 @@ production performance is claimed (`benchmarks.json`).
 | 2026-07-28 `server/discover` / `tools/list` (bytes) | refused (negotiation fails) | 1,016 / 6,571 |
 | Refusals: no token, bad token, `GET`, `DELETE`, foreign Origin, other repository | 401, 401, 405, 405, 403, not served | identical |
 
-Latency and correctness are at parity within run-to-run spread. Transport bytes are not token
+No regression was observed: answers are identical and latency stays within run-to-run spread.
+Three runs a side is too few for a firm p95, and there is no base for 2026-07-28 latency. Transport bytes are not token
 savings and none are claimed. Not measured here: resident memory. The benchmark's probe found no
 `workerd` process and read zero, so it is not reported. Retention under the same composition is
 bounded by the package's workerd test (`tests/mcp/workerRuntime.test.ts`, 3,000 2025-era
@@ -153,6 +158,30 @@ Not observed: the reason code of a production lookup. That needs a signed-in rea
 never serves a head past its minute. It shares one lookup and backs off to 5 minutes, and it logs
 a closed set of keys. The 900 s gate and every other threshold are unchanged.
 
+## Review
+
+Two independent read-only reviewers (subscription subagents, the explorer role), one for
+security, transport and freshness, one for contracts, performance and documentation. The first
+attempt could not read the initiative checkout (the role reads the primary checkout only) and
+reported nothing; the role was not widened. The second attempt got the base from the primary
+checkout and the changed code pasted into the brief, without this report's conclusions. Neither
+found a high-severity issue.
+
+| Review | Finding | Done |
+|---|---|---|
+| security, low | an error thrown by the serving path left `handleMcp` as the runtime's 500, without `no-store` | caught: the host's fixed 500 with `no-store` |
+| security, low | the body is read before the limiter, so an allowlisted principal's slow upload is outside the concurrency bound | kept: the weight needs the body; it is bounded to 64 KB, after authentication and the allowlist |
+| security, info | a batch larger than the bound was told `retry-after: 1` | no `retry-after` for a batch that can never be served; tested |
+| security, info | the forwarded request kept the original `content-length` for a re-encoded body | dropped; the length is the body's |
+| security, low | a stuck exchange's lease expires after 30 s while its work may run on | kept: the read's own deadline is 15 s and Workers bounds `waitUntil` |
+| security, low | the View exclusion is tied to the package's import specifier | kept: it fails the build, not the Worker |
+| contracts, medium | the weight must be capped and validated | already so: all or nothing against the remaining budget, anything but a positive integer counts as 1; unit tests |
+| contracts, medium | the unlisted-tool error changed for 2025-era clients | documented here and in the Worker README |
+| contracts, low | no proof that no SDK v1 code ships | bundle test: no `@modelcontextprotocol/sdk` module, `@modelcontextprotocol/server` present |
+| contracts, low | "parity" overstates three runs | reworded |
+| contracts, medium | decision 0009 still says SDK 1.32.2 | kept: 0009 is superseded and describes its time |
+| contracts, low | the body is parsed three times, the answer copied twice | kept: 64 KB in, 512 KB out, negligible next to the read |
+
 ## Owner actions
 
 1. **Merge** after review; CI's main-only `knowledge-deploy` job then activates the merge commit.
@@ -171,6 +200,13 @@ a closed set of keys. The 900 s gate and every other threshold are unchanged.
 4. **Rollback**: activate version `875d768e…` (`2cf4a63`, the Worker on `@comforge/mcp` 0.12.2)
    with `wrangler versions deploy`, or revert the merge. Package pins: `@comforge/mcp` 0.12.2 and
    `@modelcontextprotocol/sdk` 1.32.2 in `apps/knowledge-mcp`.
+
+## Validation
+
+On the tested head: `bun run lint`, `bun run typecheck`, `bun run validate`, `bun run test`; in
+`apps/knowledge-mcp`, CI's sequence (`bun install --frozen-lockfile`, `typecheck`, `test`,
+`snapshot`, `build`, `hosting:check`, `test:integration`): 87 unit and 46 workerd tests. The
+benchmark used a disposable script outside the repository; only its results are kept.
 
 ## Limits
 
