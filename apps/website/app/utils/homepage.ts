@@ -92,6 +92,45 @@ export const LIFECYCLE_LINKS = [
   { label: "Known limitations", to: "/docs/troubleshooting/known-limitations" },
 ];
 
+/**
+ * What the MCP server adds, at the end of "How it fits together" (#151): where the lifecycle meets
+ * the agents, in four uses, each linked to the section of the MCP reference that qualifies it.
+ * Not a fifth layer or a second taxonomy, and not a version announcement: versions and protocol
+ * dates stay in the reference. What is opt-in, what is untried and what it is not sit in the
+ * same module (`boundary`), as known-limitations states them.
+ */
+export const MCP = {
+  heading: "Your engineering workflow, wherever your agents work.",
+  lead: "Comforge's MCP server connects the coding agents you already use to your repository's knowledge, governed GitHub operations and verified evidence. Run it locally, or build it into your own MCP server.",
+  uses: [
+    {
+      title: "Connect your agents",
+      detail: "Run it on your machine, or on your own server behind your sign-in. Older and newer MCP clients see the same tools.",
+      link: { label: "MCP quickstart", to: "/docs/getting-started/quickstart-mcp" },
+    },
+    {
+      title: "Review with evidence",
+      detail: "Your agent reads pull requests, check runs, advisory reviews and verified artifacts as tool results, under the same profile checks as every other call.",
+      link: { label: "The tools", to: "/docs/api/mcp#tools" },
+    },
+    {
+      title: "Build it into your own server",
+      detail: "A library as well as a server: add Comforge's tools to your own MCP server or app. Your sign-in and quotas decide who connects and with which profile; a write still needs the repository's own authorization.",
+      link: { label: "Programmatic entry points", to: "/docs/api/mcp#programmatic-entry-points" },
+    },
+    {
+      title: "Opt in: Review Dashboard and Tasks",
+      detail: "Two extras, off by default: a read-only Review Dashboard (--apps) shown inside clients that display MCP Apps, and Tasks (--tasks), so a long check runs in the background while your agent keeps working. Each needs a client that supports it, and Tasks a host allowed to run checks; no client we tried does yet.",
+      link: { label: "Protocol versions and extensions", to: "/docs/api/mcp#protocol-eras" },
+    },
+  ],
+  boundary: "So far both extras are tested with the official MCP libraries only, the dashboard also in a browser. No tool takes a command from the caller: the repository's own checks run as you on your machine, and over HTTP only inside isolation your host provides. It is not a sandbox.",
+  links: [
+    { label: "Known limitations", to: "/docs/troubleshooting/known-limitations" },
+    { label: "Client trials", to: "/docs/reports/mcp-modernization-001#m3-interoperability-and-the-cost-of-the-extensions" },
+  ],
+};
+
 /** How dependency facts reach the rules (a schematic); security reads other facts. */
 export const VALIDATION_FLOW = {
   caption: "From source to rules",
