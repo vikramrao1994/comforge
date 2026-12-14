@@ -1,5 +1,5 @@
 {
-  "what": "The production knowledge host, read without writing anything, 2026-12-14, before this initiative's change is merged: the deployed Worker is on @comforge/mcp 0.12.2 (SDK 1.32.2).",
+  "what": "The production knowledge host, read without writing anything, 2026-12-14, before this initiative's change is merged. First read at 10:31Z (deploymentRecord, wranglerDeploymentsStatus); main then advanced and CI activated b818cfb at 13:24Z, read again at 18:17Z (reread). Both versions are on @comforge/mcp 0.12.2 (SDK 1.32.2).",
   "deploymentRecord": {
     "source": "CI run 49261781856 (push of 2cf4a63 to main, #150), artifact knowledge-deployment-record",
     "record": {
@@ -35,7 +35,13 @@
           "sections": 1164
         }
       },
-      "probe": { "ok": true, "health": 200, "anonymousMcp": 401, "challenge": true, "attempts": 1 },
+      "probe": {
+        "ok": true,
+        "health": 200,
+        "anonymousMcp": 401,
+        "challenge": true,
+        "attempts": 1
+      },
       "startedAt": "2026-12-14T10:31:49.408Z",
       "finishedAt": "2026-12-14T10:31:59.266Z"
     }
@@ -50,7 +56,10 @@
   },
   "publicProbe": {
     "source": "anonymous HTTPS requests, 2026-12-14",
-    "health": { "status": 200, "body": "ok" },
+    "health": {
+      "status": 200,
+      "body": "ok"
+    },
     "anonymousMcpPost": {
       "status": 401,
       "challenge": "Bearer realm=\"OAuth\", resource_metadata=\"https://mcp.comforge.dev/.well-known/oauth-protected-resource/mcp\", scope=\"engineering:read\""
@@ -59,18 +68,50 @@
   "repositoryControls": {
     "source": "repository variables and the knowledge-production environment's secret names (names only)",
     "KNOWLEDGE_DEPLOY": "enabled",
-    "environmentSecretNames": ["CLOUDFLARE_API_TOKEN"]
+    "environmentSecretNames": [
+      "CLOUDFLARE_API_TOKEN"
+    ]
   },
   "rollback": {
-    "note": "after this change deploys, rolling back the Worker means activating the version that is current now",
+    "note": "after this change deploys, rolling back the Worker means activating the version that is current at merge time; at 18:17Z that is b62d83d0. Read it again before merging: each push to main activates its own commit.",
     "current": {
-      "versionId": "875d768e-ecc0-4930-943e-f92ae2f4e301",
-      "revision": "2cf4a637a2295667b14a9e625d270a5169d3bf63",
-      "pins": { "@comforge/mcp": "0.12.2", "@modelcontextprotocol/sdk": "1.32.2" }
+      "versionId": "b62d83d0-fca9-440e-91cd-653b22f932d6",
+      "revision": "b818cfb8024b97ed848bdf0c87a083e7a28ce373",
+      "pins": {
+        "@comforge/mcp": "0.12.2",
+        "@modelcontextprotocol/sdk": "1.32.2"
+      }
     },
     "previous": {
-      "versionId": "4af4062a-9dd2-49f8-af1a-50b621b0accd",
-      "revision": "39af49368269dd372aed50b9bfdfc35689890ee0"
+      "versionId": "875d768e-ecc0-4930-943e-f92ae2f4e301",
+      "revision": "2cf4a637a2295667b14a9e625d270a5169d3bf63"
+    }
+  },
+  "reread": {
+    "source": "wrangler deployments status --env production (read-only, 2026-12-14T18:17Z) and the knowledge-deployment-record artifact of CI run 49292839522 (push of b818cfb to main)",
+    "status": "activated",
+    "reason": "advances 2cf4a637a229 → b818cfb8024b",
+    "activeVersion": "b62d83d0-fca9-440e-91cd-653b22f932d6",
+    "share": "100%",
+    "tag": "b818cfb8024b97ed848bdf0c87a083e7a28ce373",
+    "message": "worker sha256:b8d1dd408b4450a8e5fcb265d8b7fa27de49e2ae35ba8092b98f337277553a4a",
+    "created": "2026-12-14T13:24:52.978Z",
+    "previous": {
+      "versionId": "875d768e-ecc0-4930-943e-f92ae2f4e301",
+      "revision": "2cf4a637a2295667b14a9e625d270a5169d3bf63"
+    },
+    "snapshotManifest": {
+      "sha256": "e7a8032a73a6d0ab831e99746c4b8e1eda4a3e116e4573730281c6dadba72d13",
+      "logicalDigest": "76e8402d88fabf62dd5db469300142147f6786380f804964062d472e5b9d8c56",
+      "documents": 140,
+      "sections": 1164
+    },
+    "probe": {
+      "ok": true,
+      "health": 200,
+      "anonymousMcp": 401,
+      "challenge": true,
+      "attempts": 1
     }
   }
 }
