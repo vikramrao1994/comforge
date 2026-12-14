@@ -28,6 +28,7 @@ export const EXPECTED_JOBS = [
   "website",
   "knowledge-host",
   "examples",
+  "mcp-view",
 ] as const;
 export type JobId = (typeof EXPECTED_JOBS)[number];
 
@@ -61,6 +62,7 @@ function parseDecision(raw: string | undefined): Decision | undefined {
       d.jobs?.website,
       d.jobs?.knowledgeHost,
       d.jobs?.examples,
+      d.jobs?.mcpView,
     ])
       if (typeof job?.run !== "boolean") return undefined;
     return d;
@@ -112,6 +114,9 @@ export function evaluate(needs: Needs, rawDecision: string | undefined): Verdict
     // Not a required check either; skipped as a job.
     examples:
       (decision?.jobs.examples.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
+    // Not a required check either; skipped as a job.
+    "mcp-view":
+      (decision?.jobs.mcpView.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
   };
   const show = (o: Outcome) =>
     o.executed === undefined ? o.result : `${o.result}, executed ${o.executed}`;

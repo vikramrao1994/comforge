@@ -87,6 +87,11 @@ export interface Decision {
     readonly knowledgeHost: JobDecision;
     /** The TypeScript examples, installed from npm and run (job `examples`). */
     readonly examples: JobDecision;
+    /**
+     * The MCP Apps review dashboard in Chromium (job `mcp-view`, tooling/apps/viewCheck.ts):
+     * whenever @comforge/mcp, which serves the View, is affected, or the change is broad.
+     */
+    readonly mcpView: JobDecision;
   };
   /** Eligibility only. Nothing in this repository deploys; Cloudflare's Git integration does. */
   readonly deployment: { readonly eligible: boolean; readonly reason: string };
@@ -403,6 +408,12 @@ export function decide(input: Input): Decision {
           reason: "no TypeScript example changed; they pin published packages, not the workspace",
         };
 
+  const mcpView: JobDecision = broad
+    ? { run: true, reason: broad }
+    : affected.includes("mcp")
+      ? { run: true, reason: "@comforge/mcp, which serves the review dashboard View, is affected" }
+      : { run: false, reason: "@comforge/mcp is not affected" };
+
   const deployment =
     onMain && website.run && !broad
       ? { eligible: true, reason: `main changed ${websiteInputs.length} website source(s)` }
@@ -439,7 +450,15 @@ export function decide(input: Input): Decision {
     examples,
     packages: { changed, affected },
     tests,
-    jobs: { packageSuites, workerUser, rehearsal, website, knowledgeHost, examples: examplesJob },
+    jobs: {
+      packageSuites,
+      workerUser,
+      rehearsal,
+      website,
+      knowledgeHost,
+      examples: examplesJob,
+      mcpView,
+    },
     deployment,
     knowledgeHostDeployment,
   };
@@ -568,6 +587,7 @@ export function outputs(d: Decision): Record<string, string> {
     website: String(d.jobs.website.run),
     "knowledge-host": String(d.jobs.knowledgeHost.run),
     examples: String(d.jobs.examples.run),
+    "mcp-view": String(d.jobs.mcpView.run),
     decision: JSON.stringify(d),
   };
 }
@@ -623,6 +643,11 @@ export function summary(d: Decision): string {
       "TypeScript examples (npm install, typecheck, run on Node and Bun)",
       d.jobs.examples.run ? "yes" : "skipped",
       d.jobs.examples.reason,
+    ),
+    row(
+      "MCP review dashboard View (Chromium, official AppBridge, axe)",
+      d.jobs.mcpView.run ? "yes" : "skipped",
+      d.jobs.mcpView.reason,
     ),
     row(
       "Site deployment (eligibility only)",

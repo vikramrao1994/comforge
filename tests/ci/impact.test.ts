@@ -205,6 +205,14 @@ describe("routing decisions", () => {
     expect(pr(["packages/validation/src/security/engine.ts"]).jobs.examples.run).toBe(false);
     expect(pr(["bun.lock"]).jobs.examples.run).toBe(true);
   });
+  test("the review dashboard job runs where @comforge/mcp is affected, and for a broad change", () => {
+    expect(pr(["packages/mcp/views/review-dashboard/view.ts"]).jobs.mcpView.run).toBe(true);
+    // Every package feeds @comforge/cli, which @comforge/mcp depends on.
+    expect(pr(["packages/core/src/review.ts"]).jobs.mcpView.run).toBe(true);
+    expect(pr(["docs/reference/mcp.md"]).jobs.mcpView.run).toBe(false);
+    expect(pr(["apps/website/app/app.vue"]).jobs.mcpView.run).toBe(false);
+    expect(pr(["tooling/apps/viewCheck.ts"]).jobs.mcpView.run).toBe(true);
+  });
   test("internal knowledge only: repository suites, nothing else", () => {
     const d = pr(["skills/contributor-testing/SKILL.md", "context/routing.json", "CLAUDE.md"]);
     expect(shape(d)).toEqual({ tests: ["tests/"], workerUser: false, rehearsal: false, website: false });
@@ -593,6 +601,7 @@ describe("the classifier as CI runs it", () => {
       "decision",
       "examples",
       "knowledge-host",
+      "mcp-view",
       "package-suites",
       "rehearsal",
       "test-plan",
@@ -606,6 +615,7 @@ describe("the classifier as CI runs it", () => {
       rehearsal: "true",
       website: "true",
       "knowledge-host": "true",
+      "mcp-view": "true",
       "worker-user": "true",
     });
     expect(JSON.parse(r.written.decision as string)).toEqual(r.decision);

@@ -28,6 +28,7 @@ function faithful(raw: string): Record<string, { result: string; outputs: Record
     website: { result: d.jobs.website.run ? "success" : "skipped", outputs: {} },
     "knowledge-host": { result: d.jobs.knowledgeHost.run ? "success" : "skipped", outputs: {} },
     examples: { result: d.jobs.examples.run ? "success" : "skipped", outputs: {} },
+    "mcp-view": { result: d.jobs.mcpView.run ? "success" : "skipped", outputs: {} },
   };
 }
 const withJob = (raw: string, job: string, change: { result?: string; executed?: string }): Needs => {
