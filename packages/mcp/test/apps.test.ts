@@ -311,7 +311,7 @@ describe("inline script and style stay inline", () => {
 
 describe("the hosted Worker's bundle check stays meaningful", () => {
   test("no committed doc quotes a View's code markers", () => {
-    // apps/knowledge-mcp/test/unit/build.test.ts proves the Worker bundles no View by looking for
+    // The hosted knowledge Worker's build test proves its bundle holds no View by looking for
     // these two strings; the bundle also carries the snapshot of the docs, so no doc may hold them.
     const root = path.join(import.meta.dir, "..", "..", "..");
     const markers = ['REVIEW_DASHBOARD_SHA256 = "', "<title>Comforge review dashboard</title>"];
