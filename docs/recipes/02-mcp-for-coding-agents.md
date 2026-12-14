@@ -11,7 +11,7 @@ and call. The server calls the CLI's lifecycle services in process; it adds no a
 **Prerequisites:** a configured repository (the configuration must be on the base branch,
 [recipe 1](01-first-governed-initiative.md) step 1) and
 `npm install --save-dev --save-exact @comforge/cli @comforge/mcp`, plus `@comforge/knowledge`
-for the knowledge tools.
+for the knowledge tools and `@modelcontextprotocol/client` for the probe client below.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone of `acme/widgets`
 whose GitHub is a local synthetic server. The client in step 3 is the official MCP TypeScript
@@ -62,8 +62,8 @@ output schemas out of `tools/list`, which makes discovery smaller.
 
 ```sh recipe
 cat > "$WORK/probe.mjs" <<'EOF'
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const profiles = process.argv.slice(2).flatMap((p) => ["--profile", p]);
 const transport = new StdioClientTransport({

@@ -16,7 +16,8 @@ Give a coding agent the smallest useful Comforge surface:
 **Prerequisites**
 - A configured repository whose configuration is on the base branch
   ([recipe 1](01-first-governed-initiative.md) step 1).
-- `npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge`.
+- `npm install --save-dev --save-exact @comforge/cli @comforge/mcp @comforge/knowledge`, and
+  `@modelcontextprotocol/client` for the listing client in step 4.
 - No credential and no network: everything here is local and read-only.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone with the published
@@ -105,8 +106,8 @@ wins, the result is ambiguous and names both classes instead of guessing.
 
 ```sh recipe
 cat > "$WORK/listing.mjs" <<'EOF'
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const transport = new StdioClientTransport({
   command: "comforge-mcp",

@@ -24,7 +24,8 @@ authenticates every request. This recipe runs a real HTTP listener and covers:
 | verifying a checkout-free repository's configuration bytes against GitHub | supplying that configuration (`trustedConfig`): the base head and its `comforge.config.json` |
 
 **Prerequisites:** Node.js ≥ 22.18 or Bun ≥ 1.4, and
-`npm install --save-exact @comforge/cli @comforge/mcp`. Each repository you serve needs
+`npm install --save-exact @comforge/cli @comforge/mcp` (the agent client below also needs
+`@modelcontextprotocol/client`). Each repository you serve needs
 `comforge.config.json` on its base branch.
 
 **How this page is tested.** CI runs every `sh` block in a throwaway clone of `acme/widgets`
@@ -185,8 +186,7 @@ remote servers takes the same two things:
 
 ```sh recipe
 cat > "$WORK/client.mjs" <<'EOF'
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const [url, token, pr] = process.argv.slice(2);
 const client = new Client({ name: "remote-agent", version: "1.0.0" });
