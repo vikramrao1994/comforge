@@ -186,12 +186,31 @@ async function full(context: BrowserContext, theme: "light" | "dark", width: str
   }[];
   const textShared = updates[0]?.content[0]?.text ?? "";
   check(`${label}: exactly one update`, updates.length === 1, updates.length);
+  // One JSON object per section after the two framing lines: the planted instruction stays inside
+  // its "text", the citation in its own fields.
+  const items = textShared
+    .split("\n")
+    .slice(2)
+    .map((line) => {
+      try {
+        return JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    });
   check(
-    `${label}: shared evidence is labelled untrusted, cited and bounded`,
+    `${label}: shared evidence is labelled untrusted, cited, bounded and one JSON value per section`,
     textShared.includes("untrusted repository documentation") &&
-      textShared.includes("[evidence] docs/decisions/0007-retries.md lines 12") &&
+      items.length === 1 &&
+      items[0]?.path === "docs/decisions/0007-retries.md" &&
+      String(items[0]?.lines).startsWith("12") &&
+      items[0]?.evidence === true &&
+      String(items[0]?.text).startsWith("Retries are bounded") &&
+      // A tag character reaches the model as its code point, never invisibly.
+      String(items[0]?.text).includes("[U+E0041]") &&
+      !/\u{E0041}/u.test(textShared) &&
       textShared.length < 4_000,
-    textShared.slice(0, 300),
+    textShared.slice(0, 400),
   );
   check(
     `${label}: structured citations only`,
@@ -207,7 +226,7 @@ async function full(context: BrowserContext, theme: "light" | "dark", width: str
   );
   await page.keyboard.press("Enter");
   const related = await until(async () =>
-    (await view.locator("section h2").allTextContents()).includes("Documents with the same ticket"),
+    (await view.locator("section h2").allTextContents()).includes("Documents with ticket DEMO-101"),
   );
   check(
     `${label}: related documents come from a ticket search`,

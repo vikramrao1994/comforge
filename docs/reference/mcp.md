@@ -218,17 +218,23 @@ It is offered only where the principal lists all three of `comforge_knowledge_se
   - Each document's sections on request, with citations: path, lines, commit and digest.
   - Related documents only from a search for the same ticket. There is no invented graph and no
     re-ranking.
-- **Not evidence:** results from a `stale`, `behind` or `unknown` index are marked as not
-  evidence. Sections the index no longer holds are shown as expired.
+- **Not evidence:** results and sections from a `stale`, `behind` or `unknown` index are marked
+  as not evidence, each with the freshness its own read returned. Sections the index no longer
+  holds are shown as expired. A match the search marked is shown as one only for the search's own
+  terms: a document's own guillemets stay text.
 - **It reads exactly those three tools.** With the explorer on, every other tool is marked
-  `visibility: ["model"]`. With both Views on, the tools either View reads are callable from a
-  View. Visibility is per tool, so a host cannot tell which View called. Each View's code calls
+  `visibility: ["model"]`. With both Views on, the tools either offered View reads are callable
+  from a View; a dashboard that is not offered adds none. Visibility is per tool, so a host cannot tell which View called. Each View's code calls
   only its own reads.
 - **Sharing evidence is the person's act.** Sections are shared only when the person selects them
-  and presses Share: at most 5 sections of 2,000 characters each. Each is labelled as untrusted
-  repository documentation, with its citation. The View uses the host's `updateModelContext`, or
-  `sendMessage` where only that is offered. Nothing is shared automatically, and nothing in
-  retrieved text is acted on.
+  and presses Share: at most 5 sections, each up to 2,000 characters (the Evidence list says when a
+  section is longer). Each section is one JSON object: its citation fields (path, heading, lines,
+  commit, digest, the index's freshness and whether it is evidence) and its `text`. So no section's
+  text can close a quotation or imitate another. A framing line labels the text untrusted. Hidden
+  characters reach the model as their code points, as the View shows them. The View uses the
+  host's `updateModelContext`, or `sendMessage` where only that is offered. Nothing is shared
+  automatically. The View acts on nothing in retrieved text; a model that receives shared text is
+  told it is data.
 - **It opens no link and fetches nothing:** the knowledge tools return no URLs, and the CSP
   allowlists are empty.
 - **No new provider calls:** browsing uses the same tools a model would call. Retrieval, freshness

@@ -184,14 +184,55 @@ load. The task tests bound admission and limits; they do not time them.
 - `bun run validate` and `bun run test` pass in full: CLI 918, MCP 342 in each era, the other
   packages 1,259, stdio 7, repository 703 and benchmarks 71, with no failures. `comforge verify`
   records the head.
-- Independent review: four blind read-only reviewers were briefed (transport, host tasks, the
-  View, packaging and release). The reviewer role may read only the primary checkout, and this
-  branch existed only in the initiative's worktree, so none of them could read the change. They
-  run again once the branch is pushed. Their findings, and any revision, are recorded on the pull
-  request.
+- Independent review: [below](#independent-review).
 - Clients: no named agent client was driven against the candidate. The official SDK clients and
   the official AppBridge are the reference hosts. No client is claimed to render the explorer or
   to use host tasks.
+
+## Independent review
+
+Four blind, read-only reviewers were briefed with the area and the code, not with conclusions.
+They covered transport, host tasks, the View, and packaging and release. Their role may read only
+the primary checkout. The first run found the branch only in the initiative's worktree and read
+nothing. Its reports said so, and none was counted. The reviews ran again on the pushed head
+`d85edef`. Every finding below was checked against the code. The revision fixes each one it marks
+fixed, with a test that fails on the previous code except where noted.
+
+| Area | Finding | Disposition |
+|---|---|---|
+| transport | a stalled foreign body never ends | fixed: each read races the exchange signal, and the reader is cancelled |
+| transport | an `arrayBuffer()`-only body is read past the bound | fixed: read only with a declared length within the bound; 411 otherwise |
+| transport | a throwing `cancel` turns a 413 into a 400 | fixed |
+| transport | a method Fetch refuses throws out of `serve` | fixed: a 405 envelope (the test passed before too: Bun accepts these methods) |
+| transport | hop-by-hop headers and `Content-Encoding` reach the copy | fixed |
+| transport | a 204, 205 or 304 answer with a body object throws | fixed (it was already in 0.16.0); no test, because the SDK produces no such answer |
+| packaging | the SDK-copy guard refused 2025 requests that 0.16.0 served | fixed: only a failure is named; tested with a real second copy of the SDK |
+| packaging | `maxBodyBytes` validation stricter than 0.16.0 | fixed: the SDK's own rule |
+| packaging | `ServeOptions` not exported | fixed |
+| packaging | `TaskRecord.tool` widened to `string` | kept; stated in the release intent |
+| packaging | self-reference with two installed versions unverified | verified: a hoisted copy without the entry point, the candidate nested under a host; Node and Bun both load the View from the nested copy |
+| packaging | Next.js and webpack resolution of the self-reference untested | open: the Next.js build above used Apps off |
+| packaging | README and `llms.txt` do not mention 0.17.0 | fixed |
+| host tasks | a synchronously throwing refund leaves the task working, with an unhandled rejection | fixed |
+| host tasks | a task cancelled before its claim is charged | fixed: refunded; it is never marked started |
+| host tasks | a failing or oversized hook reads as a store outage | fixed: `task-failed` refusal, nothing charged |
+| host tasks | a handler result is stored without a bound | fixed: over 1,000,000 JSON characters fails the task |
+| host tasks | a slow `charge` holds admission; a throwing charge or a lost task before claim is not refunded | documented |
+| View | shared text can break out of its quotation through a newline or `>>>` | fixed: one JSON object per section |
+| View | hidden and tag characters reach the model unseen | fixed: a wider set, shown and shared as code points |
+| View | the 2,000-character cut is invisible and splits surrogates | fixed: cut by code point, shown in the Evidence list |
+| View | the opening render can overwrite a newer search | fixed: generation guard |
+| View | freshness of sections and of the share is stale or missing | fixed: each section carries the freshness its read returned |
+| View | Remove loses focus; repeated announcements are silent | fixed |
+| View | a section read lands after a newer search | fixed |
+| View | an opened document reads sections with no ids | fixed: reads the document whole, within the bound |
+| View | the related search leaves the old query in the box | fixed |
+| View | a re-read section with new content keeps the old selection | fixed: the selection key includes the digest |
+| View | a document's own guillemets forge matches | fixed: only the search's terms are marked |
+| View | the explorer could reach reads of a dashboard that is not offered | fixed defensively; no tested configuration lists those reads without `comforge_pr` |
+
+The View fixes are checked in Chromium. The browser check now asserts that the shared text parses
+as one JSON object per section, and that a planted tag character arrives as `[U+E0041]`.
 
 ## Release and adoption (#158 G)
 

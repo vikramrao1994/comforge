@@ -201,6 +201,28 @@ describe("advertised only when opted in, where the three knowledge reads are lis
     await s.close();
   });
 
+  test("both Views asked for, the dashboard not offered: only the knowledge reads are app-visible", async () => {
+    world = createWorld();
+    // Without GitHub reads the server lists no comforge_pr, so the dashboard is not offered;
+    // whatever of its reads remain listed must not become callable from the explorer.
+    const s = await connect(
+      options({ knowledgeExplorer: true, reviewDashboard: true }, principal(["read-only"]), {
+        trackerReads: { available: false, reason: "offline" },
+      }),
+      "modern",
+    );
+    const listed = await tools(s);
+    const appVisible = listed
+      .filter((t) => !isToolVisibilityModelOnly(t as never))
+      .map((t) => t.name)
+      .sort();
+    expect(appVisible).toEqual([...KNOWLEDGE_EXPLORER_READS].sort());
+    expect((await s.client.listResources()).resources.map((r) => r.uri)).toEqual([
+      KNOWLEDGE_EXPLORER_URI,
+    ]);
+    await s.close();
+  });
+
   test("appsExtension() without options is the 0.16.0 dashboard only", () => {
     const registered: string[] = [];
     const ext = appsExtension();

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Hardening after review: bounded, cancellable reads of a rebuilt request; host task refunds that cannot stall a task; explorer evidence shared as one JSON value per section. TaskRecord.tool is now string (host tasks), which narrows nothing a JavaScript caller sees.",
+  "breaking": null,
+  "covers": []
+}

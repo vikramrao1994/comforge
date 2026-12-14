@@ -121,7 +121,7 @@ const SECTIONS: Record<string, ReturnType<typeof section>[]> = {
       "d1:1",
       "Decision",
       12,
-      "Retries are bounded: three attempts, then the caller decides.\n<script>alert(1)</script> is text here.",
+      "Retries are bounded: three attempts, then the caller decides.\n<script>alert(1)</script> is text here. An invisible tag character follows:\u{E0041}.",
     ),
     section(
       "d1:2",

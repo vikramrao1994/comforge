@@ -573,11 +573,18 @@ export function registerComforgeTools(
   // visibility per tool, so it cannot tell one View's call from another's). Every other tool is
   // the model's only, so a host that enforces visibility keeps writes and unrelated reads from
   // the Views.
+  const offered = viewsOf(options.apps, tools);
   const appViews = {
+    // As in 0.16.0, the dashboard option alone marks the tools; its reads count only where the
+    // dashboard is offered, so the explorer never widens to reads of a View that is not there.
     reviewDashboard: options.apps?.reviewDashboard === true,
-    knowledgeExplorer: viewsOf(options.apps, tools).knowledgeExplorer,
+    knowledgeExplorer: offered.knowledgeExplorer,
   };
-  const reads = appReads(appViews);
+  const reads = appReads({
+    reviewDashboard:
+      appViews.reviewDashboard && (offered.reviewDashboard || !offered.knowledgeExplorer),
+    knowledgeExplorer: offered.knowledgeExplorer,
+  });
   const viewMeta = (name: ToolName) =>
     !appViews.reviewDashboard && !appViews.knowledgeExplorer
       ? {}
