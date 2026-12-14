@@ -14,11 +14,12 @@ and measured both extensions. Tested head: the head this report is committed in.
 | State | `@comforge/mcp` 0.16.0 |
 |---|---|
 | candidate | yes: version commit, changelog, campaign `releases/campaigns/comforge-mcp-modernization-001.json`, rehearsal PASS on this head |
-| merged | no: the owner merges the pull request |
-| published | no: the release workflow publishes after the owner's signed authorization and npm approval |
-| adopted | no: harness pins, examples, the hosted knowledge Worker and the private consumer follow the readback |
+| merged | yes: pull request #150, merge commit `2cf4a63` |
+| published | yes: on npm with provenance, tag `mcp/v0.16.0` at `cb6b195`, read back file by file and recorded in `releases/records/mcp/0.16.0/` |
+| adopted | in part: the harness and both examples pin 0.16.0; the hosted knowledge Worker and the private consumer follow, with the contracts under [Consumers](#consumers) |
 
-Nothing here is published until the release is read back from npm and its Git tag. Decision:
+The state rows after "candidate" were updated when the release was recorded; the rest of the
+report describes the merged head. Decision:
 [0013](../decisions/0013-mcp-protocol-eras-and-stateless-http.md). Upgrade guide:
 [MCP reference](../reference/mcp.md#upgrading-to-sdk-v2). Raw results:
 `evidence/mcp-modernization-001/`.
