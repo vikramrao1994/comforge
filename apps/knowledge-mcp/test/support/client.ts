@@ -185,13 +185,28 @@ export async function rpc(
         }),
   });
   const text = await r.text();
-  let json: RpcResponse["json"] = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = null;
+  return { status: r.status, headers: r.headers, json: parseAnswer(r.headers, text), text };
+}
+
+/**
+ * The JSON-RPC answer in a body: plain JSON, or (a 2025-era answer from SDK v2, which streams
+ * every answer to a client that accepts both) the last `data:` event of an SSE stream. A batch's
+ * answer is an array either way.
+ */
+export function parseAnswer(headers: Headers, text: string): RpcResponse["json"] {
+  let payload = text;
+  if ((headers.get("content-type") ?? "").startsWith("text/event-stream")) {
+    const events = text
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim());
+    payload = events.at(-1) ?? "";
   }
-  return { status: r.status, headers: r.headers, json, text };
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return null;
+  }
 }
 
 export const initialize = (base: string, token: string) =>

@@ -130,6 +130,41 @@ describe("rate and concurrency", () => {
     expect(l.acquire(1_000)).toMatchObject({ ok: false, reason: "concurrency" });
     expect(l.acquire(1_000 + LEASE_MS).ok).toBe(true);
   });
+
+  test("a 2025-era batch is charged per message, against the rate and the concurrency bound", () => {
+    const l = new LimiterState();
+    const batch = l.acquire(1_000, LIMITS.maxConcurrent);
+    expect(batch.ok).toBe(true);
+    expect(l.inFlight()).toBe(LIMITS.maxConcurrent);
+    expect(l.acquire(1_000)).toMatchObject({ ok: false, reason: "concurrency" });
+    if (batch.ok) l.release(batch.lease);
+    expect(l.inFlight()).toBe(0);
+    // A batch larger than the concurrency bound is refused before anything runs.
+    expect(l.acquire(1_000, LIMITS.maxConcurrent + 1)).toMatchObject({
+      ok: false,
+      reason: "concurrency",
+    });
+    // Each message counts against the minute: no batch spends past the window.
+    const r = new LimiterState();
+    for (let i = 0; i < LIMITS.requestsPerMinute - 2; i += 1) {
+      const a = r.acquire(1_000);
+      if (a.ok) r.release(a.lease);
+    }
+    expect(r.acquire(1_000, 3)).toMatchObject({ ok: false, reason: "rate" });
+    expect(r.acquire(1_000, 2).ok).toBe(true);
+  });
+
+  test("a weight that is not a positive whole number counts as one message", () => {
+    for (const weight of [0, -3, 1.5, Number.NaN]) {
+      const l = new LimiterState();
+      const a = l.acquire(1_000, weight);
+      expect({ weight, ok: a.ok, inFlight: l.inFlight() }).toEqual({
+        weight,
+        ok: true,
+        inFlight: 1,
+      });
+    }
+  });
 });
 
 describe("control state", () => {

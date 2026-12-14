@@ -89,6 +89,16 @@ let main: Running;
 let token = "";
 let clientId = "";
 
+/**
+ * A second allowlisted principal (test-only 1004) for the cases that exercise transports and
+ * concurrency, so they do not spend the main principal's 60-a-minute window.
+ */
+let peerToken: string | undefined;
+async function peer(): Promise<string> {
+  if (!peerToken) peerToken = (await authorize(main.base, 1004)).tokens?.access_token ?? "";
+  return peerToken;
+}
+
 beforeAll(async () => {
   run("bun", ["scripts/snapshot.ts", "--revision", "HEAD"]);
   run("bun", [
@@ -537,38 +547,106 @@ describe("repository binding and input bounds", () => {
 });
 
 describe("client interoperability", () => {
-  test("the official MCP SDK client connects, lists the tools and reads, with a bearer token", async () => {
-    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-    const { StreamableHTTPClientTransport } = await import(
+  // Official clients of both protocol eras over real HTTP to workerd: SDK v2 pinned to
+  // 2026-07-28, SDK v2 negotiating a 2025 revision, and SDK v1 (2025 only).
+  type Era = "modern" | "legacy-v2" | "legacy-v1";
+  async function drive(era: Era) {
+    const { Client, StreamableHTTPClientTransport } = await import("@modelcontextprotocol/client");
+    const { Client: V1Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { StreamableHTTPClientTransport: V1Transport } = await import(
       "@modelcontextprotocol/sdk/client/streamableHttp.js"
     );
-    const client = new Client({ name: "interop-test", version: "1.0.0" });
-    const transport = new StreamableHTTPClientTransport(new URL(`${main.base}/mcp`), {
-      requestInit: { headers: { host: HOST, authorization: `Bearer ${token}` } },
-    });
-    await client.connect(transport);
-    try {
-      const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-      expect(tools).toEqual([
-        "comforge_capabilities",
-        "comforge_knowledge_get",
-        "comforge_knowledge_search",
-        "comforge_knowledge_status",
-      ]);
-      const status = await client.callTool({
-        name: "comforge_knowledge_status",
-        arguments: { repository: "comforge" },
-      });
-      expect(status.isError ?? false).toBe(false);
-      const found = await client.callTool({
-        name: "comforge_knowledge_search",
-        arguments: { repository: "comforge", query: "deterministic governance" },
-      });
-      expect(found.isError ?? false).toBe(false);
-    } finally {
-      await client.close();
+    const url = new URL(`${main.base}/mcp`);
+    const requestInit = { headers: { host: HOST, authorization: `Bearer ${await peer()}` } };
+    if (era === "legacy-v1") {
+      const c = new V1Client({ name: "interop-v1", version: "1.0.0" });
+      await c.connect(new V1Transport(url, { requestInit }));
+      try {
+        return { era: "legacy", ...(await exercise(c)) };
+      } finally {
+        await c.close();
+      }
     }
-  });
+    const c = new Client(
+      { name: `interop-${era}`, version: "1.0.0" },
+      era === "modern" ? { versionNegotiation: { mode: { pin: "2026-07-28" } } } : {},
+    );
+    await c.connect(new StreamableHTTPClientTransport(url, { requestInit }));
+    try {
+      return { era: c.getProtocolEra(), ...(await exercise(c)) };
+    } finally {
+      await c.close();
+    }
+  }
+  interface Callable {
+    listTools(): Promise<{ tools: { name: string }[] }>;
+    callTool(p: { name: string; arguments: Record<string, unknown> }): Promise<unknown>;
+  }
+  async function exercise(c: Callable) {
+    type Result = {
+      isError?: boolean;
+      structuredContent?: { ok?: boolean; data?: Record<string, unknown> };
+      content?: { text: string }[];
+    };
+    const call = (name: string, args: Record<string, unknown>) =>
+      c.callTool({ name, arguments: args }) as Promise<Result>;
+    const tools = (await c.listTools()).tools.map((t) => t.name).sort();
+    const status = await call("comforge_knowledge_status", { repository: "comforge" });
+    const found = await call("comforge_knowledge_search", {
+      repository: "comforge",
+      query: "deterministic governance",
+    });
+    const first = (
+      found.structuredContent?.data?.results as { document?: { path?: string } }[] | undefined
+    )?.[0]?.document?.path;
+    const got = first
+      ? await call("comforge_knowledge_get", { repository: "comforge", path: first })
+      : undefined;
+    const other = await call("comforge_knowledge_search", { repository: "elsewhere", query: "x" });
+    let write: string;
+    try {
+      const r = await call("comforge_publish_specification", { repository: "comforge" });
+      write = r.isError ? "tool-error" : "executed";
+    } catch (error) {
+      write = `protocol ${(error as { code?: number }).code}`;
+    }
+    return {
+      tools,
+      status: status.structuredContent?.ok,
+      search: found.structuredContent?.ok,
+      found: first !== undefined,
+      get: got?.structuredContent?.ok,
+      other: JSON.parse(other.content?.[0]?.text ?? "{}").code,
+      write,
+    };
+  }
+
+  test("2026-07-28 and 2025-era official clients get the same read-only knowledge server", async () => {
+    const results = {
+      modern: await drive("modern"),
+      "legacy-v2": await drive("legacy-v2"),
+      "legacy-v1": await drive("legacy-v1"),
+    };
+    expect(results.modern.era).toBe("modern");
+    expect(results["legacy-v2"].era).toBe("legacy");
+    for (const [client, { era: _era, ...r }] of Object.entries(results))
+      expect({ client, ...r }).toEqual({
+        client,
+        tools: [
+          "comforge_capabilities",
+          "comforge_knowledge_get",
+          "comforge_knowledge_search",
+          "comforge_knowledge_status",
+        ],
+        status: true,
+        search: true,
+        found: true,
+        get: true,
+        other: "repository-not-served",
+        // No write tool is listed, and naming one never executes it.
+        write: "protocol -32602",
+      });
+  }, 60_000);
 
   test("each protocol revision a client may send negotiates to one this server supports", async () => {
     const supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -595,6 +673,47 @@ describe("transport", () => {
     for (const method of ["GET", "DELETE"]) {
       const r = await rpc(main.base, token, "x", undefined, { httpMethod: method });
       expect({ method, status: r.status }).toEqual({ method, status: 405 });
+    }
+  });
+
+  test("every answer is private to its principal: no shared cache", async () => {
+    const r = await rpc(main.base, await peer(), "tools/list");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("cache-control")).toContain("no-store");
+    expect(r.headers.get("cache-control")).toContain("private");
+    expect((r.headers.get("vary") ?? "").toLowerCase()).toContain("authorization");
+    expect(r.headers.get("mcp-session-id")).toBeNull();
+  });
+
+  test("malformed bodies and headers are refused without running a tool or leaking detail", async () => {
+    const cases: { name: string; body?: string; headers?: Record<string, string> }[] = [
+      { name: "not JSON", body: "{not json" },
+      { name: "not JSON-RPC", body: JSON.stringify({ hello: "world" }) },
+      { name: "empty", body: "" },
+      { name: "an empty batch", body: "[]" },
+      {
+        name: "an unsupported protocol header",
+        headers: { "mcp-protocol-version": "1999-01-01" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      },
+      {
+        name: "a wrong content type",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      },
+    ];
+    const t = await peer();
+    for (const c of cases) {
+      const r = await rpc(main.base, t, "x", undefined, {
+        body: c.body ?? "",
+        ...(c.headers ? { headers: c.headers } : {}),
+      });
+      expect({ name: c.name, refused: r.status >= 400 && r.status < 500 }).toEqual({
+        name: c.name,
+        refused: true,
+      });
+      expect(r.text).not.toContain("comforge_knowledge");
+      expect(r.text).not.toMatch(/\/Users\/|\/home\/|node_modules|at [A-Za-z]+ \(/);
     }
   });
 
@@ -647,6 +766,59 @@ describe("abuse limits", () => {
     // Another principal is unaffected.
     expect((await rpc(main.base, token, "tools/list")).status).toBe(200);
   }, 120_000);
+});
+
+describe("batches and concurrency (per message)", () => {
+  // A 2025-03-26 client may send a JSON-RPC batch: each message is charged against the
+  // principal's rate and concurrency bound as its own request would be, all or nothing.
+  const batch = (n: number, from: number) =>
+    JSON.stringify(
+      Array.from({ length: n }, (_, i) => ({ jsonrpc: "2.0", id: from + i, method: "tools/list" })),
+    );
+  const legacy = { "mcp-protocol-version": "2025-03-26" };
+
+  test("a batch larger than the concurrency bound is refused before anything runs", async () => {
+    const a = await authorize(main.base, 1003);
+    const t = a.tokens?.access_token ?? "";
+    const big = await rpc(main.base, t, "x", undefined, { body: batch(5, 100), headers: legacy });
+    expect(big.status).toBe(429);
+    expect(big.text).not.toContain("comforge_knowledge");
+    const fits = await rpc(main.base, t, "x", undefined, { body: batch(4, 200), headers: legacy });
+    expect(fits.status).toBe(200);
+    expect(fits.text).toContain("comforge_knowledge_search");
+  }, 60_000);
+
+  test("every message of a batch counts against the minute", async () => {
+    const a = await authorize(main.base, 1003);
+    const t = a.tokens?.access_token ?? "";
+    // The previous case spent 4 messages of this principal's window (the refused batch spent none).
+    const statuses: number[] = [];
+    for (let i = 0; i < 14; i += 1)
+      statuses.push(
+        (await rpc(main.base, t, "x", undefined, { body: batch(4, 300 + i * 4), headers: legacy }))
+          .status,
+      );
+    expect(statuses.every((s) => s === 200)).toBe(true);
+    // 4 + 14 × 4 = 60 messages: the next one, alone, is over the minute.
+    expect((await rpc(main.base, t, "tools/list")).status).toBe(429);
+  }, 60_000);
+
+  test("concurrent reads from one principal each get their own answer", async () => {
+    const queries = ["deterministic governance", "published harness", "knowledge", "release"];
+    const t = await peer();
+    const answers = await Promise.all(
+      queries.map((query) =>
+        callTool(main.base, t, "comforge_knowledge_search", { repository: "comforge", query }),
+      ),
+    );
+    for (const [i, r] of answers.entries()) {
+      expect({ query: queries[i], status: r.status, ok: r.result?.structuredContent?.ok }).toEqual({
+        query: queries[i],
+        status: 200,
+        ok: true,
+      });
+    }
+  }, 60_000);
 });
 
 describe("revocation and removal", () => {

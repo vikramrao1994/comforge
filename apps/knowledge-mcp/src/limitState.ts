@@ -16,27 +16,34 @@ export type Acquired =
 export class LimiterState {
   #windowStart = 0;
   #count = 0;
-  readonly #leases = new Map<string, number>();
+  /** lease → its expiry and how many messages it holds. */
+  readonly #leases = new Map<string, { expires: number; weight: number }>();
   #next = 0;
 
-  acquire(now: number): Acquired {
-    for (const [id, expires] of this.#leases) if (expires <= now) this.#leases.delete(id);
+  /**
+   * Charges `weight` messages (a 2025-era JSON-RPC batch carries several in one request) against
+   * the minute's rate and the concurrency bound, all or nothing. Anything but a positive whole
+   * number counts as one message.
+   */
+  acquire(now: number, weight = 1): Acquired {
+    const w = Number.isSafeInteger(weight) && weight > 0 ? weight : 1;
+    for (const [id, lease] of this.#leases) if (lease.expires <= now) this.#leases.delete(id);
     if (now - this.#windowStart >= 60_000) {
       this.#windowStart = now;
       this.#count = 0;
     }
-    if (this.#count >= LIMITS.requestsPerMinute)
+    if (this.#count + w > LIMITS.requestsPerMinute)
       return {
         ok: false,
         reason: "rate",
         retryAfterSeconds: Math.max(1, Math.ceil((this.#windowStart + 60_000 - now) / 1000)),
       };
-    if (this.#leases.size >= LIMITS.maxConcurrent)
+    if (this.inFlight() + w > LIMITS.maxConcurrent)
       return { ok: false, reason: "concurrency", retryAfterSeconds: 1 };
-    this.#count += 1;
+    this.#count += w;
     this.#next += 1;
     const lease = `${now}-${this.#next}`;
-    this.#leases.set(lease, now + LEASE_MS);
+    this.#leases.set(lease, { expires: now + LEASE_MS, weight: w });
     return { ok: true, lease };
   }
 
@@ -44,7 +51,10 @@ export class LimiterState {
     this.#leases.delete(lease);
   }
 
+  /** Messages in flight. */
   inFlight(): number {
-    return this.#leases.size;
+    let n = 0;
+    for (const lease of this.#leases.values()) n += lease.weight;
+    return n;
   }
 }

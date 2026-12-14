@@ -150,7 +150,7 @@ const packages = Object.fromEntries(
     "@comforge/knowledge",
     "@comforge/mcp",
     "@comforge/cli",
-    "@modelcontextprotocol/sdk",
+    "@modelcontextprotocol/server",
     "@cloudflare/workers-oauth-provider",
     "wrangler",
   ].map((n) => [n, packageVersion(n)]),

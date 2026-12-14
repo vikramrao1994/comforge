@@ -6,18 +6,27 @@
  *   configuration valid → Host is the served host (DNS rebinding) → Origin, when sent, is
  *   allowlisted → POST only (stateless: no session, no server stream) → body size →
  *   scope `engineering:read` → the principal is still allowlisted (a removed user loses access
- *   on the next request, whatever their token) → per-principal rate and concurrency
- *   (a Durable Object, so the limit holds across isolates).
+ *   on the next request, whatever their token) → per-principal rate and concurrency, charged per
+ *   JSON-RPC message (a Durable Object, so the limit holds across isolates).
  *
- * Then one published `@comforge/mcp` server per request, stateless, with the `knowledge` toolset:
- * `comforge_capabilities` and the three knowledge reads, and nothing else (no checkout, no GitHub
- * reads, no writes, no execution). Its tool schemas, handlers and refusal codes are the package's.
- * The only repository is `comforge`, bound in code; a caller names it and cannot name anything
- * else. Every read goes to the deployed snapshot's Durable Object.
+ * Then the published `@comforge/mcp` serving path (`createPrincipalServing`, one per isolate, at
+ * module scope) with the principal verified here: both protocol eras (2026-07-28 and the 2025
+ * revisions, statelessly), the SDK's request lifetime, and `private, no-store` answers are the
+ * package's, never wired here. Its `build` makes one server per request with the `knowledge`
+ * toolset: `comforge_capabilities` and the three knowledge reads, and nothing else (no checkout,
+ * no GitHub reads, no writes, no execution, no Tasks, no Apps). Its tool schemas, handlers and
+ * refusal codes are the package's. The only repository is `comforge`, bound in code; a caller
+ * names it and cannot name anything else. Every read goes to the deployed snapshot's Durable
+ * Object.
  */
 import { insufficientScope, type OAuthResourceAuth } from "@cloudflare/workers-oauth-provider";
-import { type AuditEvent, createComforgeMcpServer, type KnowledgeHost } from "@comforge/mcp";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  type AuditEvent,
+  createComforgeMcpServer,
+  createPrincipalServing,
+  type KnowledgeHost,
+  type Principal,
+} from "@comforge/mcp";
 import { audit, pseudonym } from "./audit.ts";
 import { type HostConfig, parseConfig } from "./config.ts";
 import { embeddedManifest } from "./embedded.ts";
@@ -76,6 +85,20 @@ async function boundedText(request: Request, limit: number): Promise<string | nu
     offset += c.byteLength;
   }
   return new TextDecoder().decode(all);
+}
+
+/**
+ * The number of JSON-RPC messages in a body: a 2025-03-26 client may send a batch, and each of its
+ * messages is charged as its own request would be. Anything unparsable counts as one (the
+ * serving path refuses it).
+ */
+export function messageCount(body: string): number {
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    return Array.isArray(parsed) ? Math.max(1, parsed.length) : 1;
+  } catch {
+    return 1;
+  }
 }
 
 /** JSON-RPC method names and the called tool, for audit. Never params. */
@@ -149,6 +172,65 @@ export function knowledgeHost(env: Pick<Env, "SNAPSHOT">): KnowledgeHost {
   };
 }
 
+/** What one request's server needs that the principal does not carry. */
+interface Exchange {
+  env: Env;
+  requestId: string;
+  environment: HostConfig["environment"];
+}
+
+/**
+ * The per-request context, keyed by the principal object `handleMcp` creates for that request and
+ * hands to `serve`: the package passes that same object to `build`, and nothing a client sends
+ * can produce one.
+ */
+const exchanges = new WeakMap<Principal, Exchange>();
+
+const serving = createPrincipalServing({
+  maxBodyBytes: HTTP_LIMITS.maxBodyBytes,
+  build: (principal, { onCall }) => {
+    const exchange = exchanges.get(principal);
+    if (!exchange)
+      throw new Error("knowledge host: a request reached the server without its checks");
+    return createComforgeMcpServer({
+      // Holds the per-request work until it settles, so the concurrency lease covers it.
+      onCall,
+      repositories: [],
+      remoteRepositories: [{ id: REPOSITORY_ID, owner: OWNER, name: NAME }],
+      // Knowledge reads never ask for a configuration or a credential; nothing else is listed.
+      remote: {
+        trustedConfig: () => {
+          throw new Error("not served by this host");
+        },
+        credentials: () => undefined,
+      },
+      host: {
+        runtime: () => {
+          throw new Error("this host runs no repository commands");
+        },
+        audit: (event: AuditEvent) =>
+          audit({
+            type: "mcp-tool",
+            at: new Date().toISOString(),
+            requestId: exchange.requestId,
+            principal: principal.id,
+            tool: event.tool,
+            repository: event.repository,
+            outcome: event.outcome,
+            code: event.code,
+            durationMs: event.durationMs,
+            environment: exchange.environment,
+          }),
+      },
+      knowledge: knowledgeHost(exchange.env),
+      principal,
+      transport: "http",
+      toolset: "knowledge",
+      trackerReads: { available: false, reason: "this host serves committed knowledge only" },
+    });
+  },
+});
+
 export async function handleMcp(request: Request, env: Env, ctx: McpContext): Promise<Response> {
   const started = Date.now();
   const requestId = crypto.randomUUID();
@@ -202,102 +284,73 @@ export async function handleMcp(request: Request, env: Env, ctx: McpContext): Pr
   }
   const principalId = await pseudonym(env.AUDIT_PEPPER, `github:${userId}`);
 
+  // The body is read (bounded) before the limiter, so a batch is charged per message.
+  const body = await boundedText(request, HTTP_LIMITS.maxBodyBytes);
+  if (body === null) {
+    record("too-large", 413, { principal: principalId });
+    return jsonError(413, "request too large");
+  }
+  const described = describe(body);
+  const weight = messageCount(body);
+
   const limiter = env.LIMITER.getByName(principalId);
-  const acquired = await limiter.acquire();
+  const acquired = await limiter.acquire(weight);
   if (!acquired.ok) {
     record(acquired.reason === "rate" ? "rate-limited" : "concurrency-limited", 429, {
       principal: principalId,
+      ...described,
     });
     return jsonError(
       429,
-      acquired.reason === "rate" ? "rate limit" : "too many concurrent requests",
-      {
-        "retry-after": String(acquired.retryAfterSeconds),
-      },
+      acquired.reason === "rate"
+        ? "rate limit"
+        : weight > 1
+          ? `a batch of ${weight} messages is more than the concurrent requests allowed`
+          : "too many concurrent requests",
+      { "retry-after": String(acquired.retryAfterSeconds) },
     );
   }
   let status = 500;
   let outcome = "error";
-  let described: { methods: string[]; tool?: string } = { methods: [] };
+  // Settles when the package has finished the exchange, including any tool work still running
+  // after a deadline answer: the lease is released only then.
+  let settled: Promise<unknown> = Promise.resolve();
   try {
-    const body = await boundedText(request, HTTP_LIMITS.maxBodyBytes);
-    if (body === null) {
-      status = 413;
-      outcome = "too-large";
-      return jsonError(413, "request too large");
-    }
-    described = describe(body);
-    const server = createComforgeMcpServer({
-      repositories: [],
-      remoteRepositories: [{ id: REPOSITORY_ID, owner: OWNER, name: NAME }],
-      // Knowledge reads never ask for a configuration or a credential; nothing else is listed.
-      remote: {
-        trustedConfig: () => {
-          throw new Error("not served by this host");
-        },
-        credentials: () => undefined,
-      },
-      host: {
-        runtime: () => {
-          throw new Error("this host runs no repository commands");
-        },
-        audit: (event: AuditEvent) =>
-          audit({
-            type: "mcp-tool",
-            at: new Date().toISOString(),
-            requestId,
-            principal: principalId,
-            tool: event.tool,
-            repository: event.repository,
-            outcome: event.outcome,
-            code: event.code,
-            durationMs: event.durationMs,
-            environment: config.environment,
-          }),
-      },
-      knowledge: knowledgeHost(env),
-      principal: { id: principalId, profiles: ["read-only"], repositories: [REPOSITORY_ID] },
-      transport: "http",
-      toolset: "knowledge",
-      trackerReads: { available: false, reason: "this host serves committed knowledge only" },
-    });
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
-    await server.connect(transport);
-    const forwarded = new Request(request.url, {
-      method: "POST",
-      headers: request.headers,
-      body,
-    });
+    const principal: Principal = {
+      id: principalId,
+      profiles: ["read-only"],
+      repositories: [REPOSITORY_ID],
+    };
+    exchanges.set(principal, { env, requestId, environment: config.environment });
+    const forwarded = new Request(request.url, { method: "POST", headers: request.headers, body });
+    const served = serving.serve(forwarded, principal);
+    settled = served.catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<Response>((resolve) => {
-      timer = setTimeout(
-        () => resolve(jsonError(504, "deadline exceeded")),
-        HTTP_LIMITS.deadlineMs,
-      );
+    const deadline = new Promise<"deadline">((resolve) => {
+      timer = setTimeout(() => resolve("deadline"), HTTP_LIMITS.deadlineMs);
     });
-    let response: Response;
+    let response: Response | "deadline";
     try {
-      response = await Promise.race([transport.handleRequest(forwarded), deadline]);
+      response = await Promise.race([served, deadline]);
     } finally {
       clearTimeout(timer);
-      await transport.close().catch(() => {});
     }
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > HTTP_LIMITS.maxResponseBytes) {
+    if (response === "deadline") {
+      status = 504;
+      outcome = "deadline";
+      return jsonError(504, "deadline exceeded");
+    }
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength > HTTP_LIMITS.maxResponseBytes) {
       status = 502;
       outcome = "response-too-large";
       return jsonError(502, "response too large");
     }
     status = response.status;
     outcome = response.ok ? "ok" : "refused";
-    const headers = new Headers(response.headers);
-    headers.set("cache-control", "no-store");
-    return new Response(text, { status: response.status, headers });
+    return new Response(bytes, { status: response.status, headers: response.headers });
   } finally {
-    ctx.waitUntil(limiter.release(acquired.lease));
+    ctx.waitUntil(settled.then(() => limiter.release(acquired.lease)));
     record(outcome, status, { principal: principalId, ...described });
   }
 }

@@ -20,7 +20,7 @@
   "vars": {
     "ENVIRONMENT": "development",
     "PUBLIC_ORIGIN": "http://localhost:8790",
-    "ALLOWED_GITHUB_USER_IDS": "1001,1002",
+    "ALLOWED_GITHUB_USER_IDS": "1001,1002,1003,1004",
     "ALLOWED_REDIRECT_URIS": "http://127.0.0.1:*/callback",
     "ALLOWED_ORIGINS": "",
     "GITHUB_CLIENT_ID": "test-client",

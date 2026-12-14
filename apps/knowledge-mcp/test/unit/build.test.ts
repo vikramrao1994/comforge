@@ -53,7 +53,9 @@ describe("the production bundle", () => {
     // workerd has no package.json to read: a published module that reads one at load would fail
     // there (the reason for the former @comforge/cli 0.18.1 build shim).
     expect(bundle).not.toMatch(/new URL\("(\.\.\/)+package\.json", import\.meta\.url\)/);
-    expect(has('PACKAGE_VERSION = "0.18.2"')).toBe(true);
+    // The CLI the pinned MCP server requires, bundled as published.
+    const cli = JSON.parse(read("node_modules/@comforge/cli/package.json")).version;
+    expect(has(`PACKAGE_VERSION = "${cli}"`)).toBe(true);
     expect(has("comforge-knowledge-mcp build shim")).toBe(false);
     expect(has("__test")).toBe(false);
     expect(has("x-test-github-user")).toBe(false);
