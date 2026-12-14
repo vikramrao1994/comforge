@@ -372,6 +372,19 @@ export async function startViewHost(port = 0): Promise<ViewHost> {
     { filename: "large-capture.png", contentBase64: png(1400, 1300, true).toString("base64") },
     { filename: "trace.bin", contentBase64: Buffer.from([0, 1, 2, 3]).toString("base64") },
   ]);
+  // A second version of the mock-up: the first is superseded, both keep the file name.
+  const listed = await must("comforge_artifacts", { repository: "widgets", pr: full });
+  const firstMock = (
+    (listed.structuredContent as { data: { artifacts: { id: string; filename: string }[] } }).data
+      .artifacts as { id: string; filename: string }[]
+  ).find((x) => x.filename === "dialog-mock.png")?.id;
+  await attach([{ filename: "dialog-mock.png", contentBase64: png(200, 90).toString("base64") }], {
+    supersedes: firstMock,
+  });
+  // Evidence about an older head of the same pull request.
+  await attach([{ filename: "earlier-run.txt", text: "from the previous head\n" }], {
+    commit: oldHead,
+  });
   await attach([{ filename: "expiring-log.txt", text: "kept for one minute\n" }], {
     expiresAt: new Date(clock.now + 60_000).toISOString(),
   });
@@ -423,10 +436,11 @@ export async function startViewHost(port = 0): Promise<ViewHost> {
         return json(res, 403, { isError: true, content: [{ type: "text", text: "{}" }] });
       try {
         const args = (call.arguments ?? {}) as Record<string, unknown>;
+        // Fixture 102: every opening result names the first head, which moves right after it.
+        const opening = call.name === "comforge_pr" && args.number === moving && !args.include;
+        if (opening) movingPr.head.sha = "2".repeat(40);
         const result = await client.callTool({ name: call.name, arguments: args });
-        // Fixture 102: the head moves right after the opening result.
-        if (call.name === "comforge_pr" && args.number === moving && !args.include)
-          movingPr.head.sha = movedHead;
+        if (opening) movingPr.head.sha = movedHead;
         json(res, 200, result);
       } catch (error) {
         json(res, 200, {
