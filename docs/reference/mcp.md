@@ -136,7 +136,7 @@ own tools may execute.
 | `revision(input, principal)` | what the task is bound to (at most 512 characters). Read at submission and again at claim; a change fails the task `revision-moved` before the handler runs |
 | `authorize(principal)` | run at submission, at claim and at every `tasks/get` and `tasks/cancel`. Once it says no, the task is `unknown task` to that principal |
 | `reference(input, principal)` (optional) | the host's own opaque reference to its payload (at most 512 characters), stored and never read |
-| `quota` (optional) | `charge` runs inside the admission step, once per created task; a refusal is `quota-exceeded` and creates nothing. `refund` runs only for a task refused at claim, before its handler started |
+| `quota` (optional) | `charge` runs inside the admission step, once per created task; a refusal, or a `charge` that throws, is `quota-exceeded` and creates nothing. It holds every admission while it runs, so it must answer promptly. `refund` runs for a task whose handler never started here: refused or cancelled at claim, or not created. A task lost with its process before its handler started is not refunded |
 | `costful` (optional) | the handler may start a costful outside effect: a lost worker after it started reads `outcome-unknown` |
 | `run(job, signal)` | the work, in this process; returns the tool's ordinary result. `signal` aborts on cancel, timeout and shutdown |
 
@@ -146,10 +146,13 @@ task, subject to the limits and the quota.
 
 **What is stored.** A host task's record holds its tool, principal, the input's digest, the
 revision, the host's reference and whether its handler started. It never holds the input, which
-stays in memory for the run. The result is kept as the tool's ordinary envelope and is never
-logged. The record schema stays `comforge-mcp-task/v1`: the new fields (`kind: "host"`,
+stays in memory for the run. The result is kept as the tool's ordinary envelope, up to 1,000,000
+JSON characters (a larger one fails the task `task-failed`), and is never logged. A `binding`,
+`revision` or `reference` hook that fails, or returns more than 512 characters, refuses the call
+with `task-failed`: nothing is created or charged. The record schema stays `comforge-mcp-task/v1`: the new fields (`kind: "host"`,
 `hostTask`) are optional. A 0.16.0 record reads as before, and a server without host tools never
-shows a host task.
+shows a host task. An older instance sharing the store during a rolling upgrade does not show
+host tasks either, and applies the same expiry, retention and lost-worker rules to them.
 
 **Outcomes.**
 - A result the handler returns wins over a cancellation or a timeout.

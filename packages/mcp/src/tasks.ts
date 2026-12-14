@@ -597,9 +597,13 @@ export interface TaskCharge {
 /**
  * 0.17.0: the host's quota, shared with its synchronous path. `charge` runs inside the store's
  * admission step, once per created task (a join is the same task and is not charged again); a
- * refusal creates nothing. `refund` runs only for a task that never started its handler (refused
- * at claim). The host's own counter must be atomic for its synchronous and task paths together:
- * this package serializes only its own admissions.
+ * refusal creates nothing. It holds every admission while it runs, so it must answer promptly
+ * (well under the store's 30-second lock bound). A `charge` that throws is a refusal, and is not
+ * refunded: a host whose charge can fail after counting undoes it itself. `refund` runs for a
+ * task whose handler never started in this process: refused or cancelled at claim, or not
+ * created. A task lost with its process before its handler started is not refunded (nothing is
+ * left to do it). The host's own counter must be atomic for its synchronous and task paths
+ * together: this package serializes only its own admissions.
  */
 export interface TaskQuota {
   charge(
@@ -654,6 +658,8 @@ export interface TaskToolDescriptor {
 }
 
 const HOST_TEXT_MAX = 512;
+/** The largest host result a task keeps, in JSON characters: a stored result is read back whole. */
+const HOST_RESULT_MAX_CHARS = 1_000_000;
 /** The package's own tools' namespace: never a host task. */
 const NATIVE_PREFIX = "comforge_";
 
@@ -1118,6 +1124,12 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     ctx.audit?.({ tool, outcome: "refused", code, repository: "", durationMs: 0 });
     return { refused: refusal(code, message, detail) };
   };
+  /** The host's refund: best effort, whether it throws, rejects or hangs on nothing. */
+  const refundOf = async (d: TaskToolDescriptor, charge: TaskCharge) => {
+    try {
+      await d.quota?.refund?.(charge);
+    } catch {}
+  };
   const bounded = (v: unknown, what: string): string => {
     if (typeof v !== "string" || v.length > HOST_TEXT_MAX)
       throw new Error(`${what} must be a string of at most ${HOST_TEXT_MAX} characters`);
@@ -1136,11 +1148,17 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     if (!(await authorized(d)))
       return hostRefusal(tool, "task-unauthorized", `${tool} is not permitted for this principal`);
     const principal = ctx.principal;
-    const binding = d.binding ? bounded(await d.binding(input, principal), "binding") : "";
-    const revision = bounded(await d.revision(input, principal), "revision");
-    const reference = d.reference
-      ? bounded(await d.reference(input, principal), "reference")
-      : null;
+    let binding: string;
+    let revision: string;
+    let reference: string | null;
+    try {
+      binding = d.binding ? bounded(await d.binding(input, principal), "binding") : "";
+      revision = bounded(await d.revision(input, principal), "revision");
+      reference = d.reference ? bounded(await d.reference(input, principal), "reference") : null;
+    } catch {
+      // The host's hooks failed or returned more than the bound: nothing was created or charged.
+      return hostRefusal(tool, "task-failed", "the host could not bind the task");
+    }
     const inputDigest = createHash("sha256")
       .update(canonical({ kind: "host", tool, input, binding, revision }))
       .digest("hex");
@@ -1206,9 +1224,7 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       try {
         await store.create(record);
       } catch (error) {
-        await Promise.resolve(d.quota?.refund?.({ principal, tool, inputDigest, taskId })).catch(
-          () => {},
-        );
+        await refundOf(d, { principal, tool, inputDigest, taskId });
         throw error;
       }
       return { record, created: true as const };
@@ -1257,32 +1273,37 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
     };
     // The claim: authorization and revision read again; nothing runs if either changed.
     void (async () => {
-      const refuse = async (code: string, message: string) => {
-        await Promise.resolve(d.quota?.refund?.(charge)).catch(() => {});
-        end(failure(code, message));
+      // Nothing ran: the charge is given back, and the task ends with `outcome`.
+      const refuse = async (outcome: TaskOutcome) => {
+        await refundOf(d, charge);
+        end(outcome);
       };
       try {
         if (!(await authorized(d)))
-          return refuse(
-            "task-unauthorized",
-            "the principal is no longer permitted to run this tool",
+          return await refuse(
+            failure("task-unauthorized", "the principal is no longer permitted to run this tool"),
           );
         let now_: string;
         try {
           now_ = bounded(await d.revision(input, principal), "revision");
         } catch {
-          return refuse("revision-moved", "the revision could not be read again, so nothing ran");
+          return await refuse(
+            failure("revision-moved", "the revision could not be read again, so nothing ran"),
+          );
         }
         if (now_ !== revision)
-          return refuse(
-            "revision-moved",
-            "the revision moved after the task was submitted, so nothing ran",
+          return await refuse(
+            failure(
+              "revision-moved",
+              "the revision moved after the task was submitted, so nothing ran",
+            ),
           );
         if (controller.signal.aborted)
-          return end(stopping ? stopped(stopping) : { kind: "cancelled" });
+          return await refuse(stopping ? stopped(stopping) : { kind: "cancelled" });
         const marked = await store
           .update(record.taskId, (x) =>
-            x.status === "working" && x.hostTask
+            // Started only if nobody cancelled it: a cancelled task never ran.
+            x.status === "working" && x.hostTask && !x.cancelRequested
               ? {
                   ...x,
                   hostTask: { ...x.hostTask, started: true },
@@ -1292,12 +1313,10 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
               : x,
           )
           .catch(() => null);
-        if (!marked || marked.status !== "working" || marked.cancelRequested) {
-          await Promise.resolve(d.quota?.refund?.(charge)).catch(() => {});
-          return end({ kind: "cancelled" });
-        }
+        if (!marked || marked.status !== "working" || !marked.hostTask?.started)
+          return await refuse({ kind: "cancelled" });
       } catch {
-        return refuse("task-failed", "the task could not be claimed");
+        return await refuse(failure("task-failed", "the task could not be claimed"));
       }
       let result: HostTaskResult;
       try {
@@ -1318,8 +1337,15 @@ export function tasksExtension(ctx: TaskContext): ServerExtension {
       // A finished result wins over a cancellation or a timeout.
       if (!result || typeof result !== "object" || !Array.isArray(result.content))
         return end(failure("task-failed", "the tool's handler returned no result"));
+      // Stored and served as one result: within the bound of any tool result.
+      let size = Number.POSITIVE_INFINITY;
+      try {
+        size = JSON.stringify(result).length;
+      } catch {}
+      if (size > HOST_RESULT_MAX_CHARS)
+        return end(failure("task-failed", "the tool's result is larger than a task may keep"));
       end({ kind: "result", result: result as unknown as Record<string, unknown> });
-    })();
+    })().catch(() => end(failure("task-failed", "the task could not be run")));
     track(record, run, started);
     return decided;
   };

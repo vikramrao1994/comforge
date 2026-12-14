@@ -24,8 +24,10 @@ import {
   stopTasks,
   TASK_RECORD_SCHEMA,
   TASKS_EXTENSION,
+  type TaskCharge,
   type TaskRecord,
   type TaskStore,
+  type TaskToolDescriptor,
 } from "../src/tasks.ts";
 import { createCostfulHost } from "./fixtures/costfulHost.ts";
 import { createWorld, principal, type World } from "./harness.ts";
@@ -444,6 +446,143 @@ describe("a host's own tool as a task (2026-07-28)", () => {
     await new Promise((res) => setTimeout(res, 350));
     await a.close();
     await b.close();
+  });
+});
+
+describe("host tasks after independent review (#158 revision)", () => {
+  /** A one-tool host built around `descriptor`, to exercise one hook at a time. */
+  function hostWith(descriptor: TaskToolDescriptor) {
+    const tasks = tasksOf(createMemoryTaskStore());
+    const build = () => {
+      const s = new McpServer(
+        { name: "one", version: "1" },
+        {
+          extensions: [
+            hostTasksExtension({ tasks, principal: ALICE, tools: { render_one: descriptor } }),
+          ],
+        },
+      );
+      s.registerTool(
+        "render_one",
+        { description: "x", inputSchema: z.object({ n: z.number() }) },
+        async () => ({ content: [{ type: "text", text: "sync" }] }),
+      );
+      return s;
+    };
+    return { tasks, build };
+  }
+  const base = (over: Partial<TaskToolDescriptor> = {}): TaskToolDescriptor => ({
+    parse: (i) => i as Record<string, unknown>,
+    revision: () => "1",
+    authorize: () => true,
+    run: async () => ({ content: [{ type: "text", text: "done" }] }),
+    ...over,
+  });
+
+  test("a refund that throws synchronously never leaves the task working or rejects unhandled", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    let reads = 0;
+    const h = hostWith(
+      base({
+        revision: () => String(++reads),
+        quota: {
+          charge: () => ({ ok: true }),
+          refund: () => {
+            throw new Error("refund store down");
+          },
+        },
+      }),
+    );
+    const c = await connect(h.build);
+    const created = await c.call("render_one", { n: 1 });
+    const done = await settle(c, created.taskId);
+    expect(done.error.data.code).toBe("revision-moved");
+    await new Promise((r) => setTimeout(r, 20));
+    process.off("unhandledRejection", onUnhandled);
+    expect(unhandled).toEqual([]);
+    await c.close();
+  });
+
+  test("a task cancelled before its claim never runs and is refunded", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let calls = 0;
+    let ran = 0;
+    const refunds: TaskCharge[] = [];
+    const h = hostWith(
+      base({
+        // The second call is the claim's: it waits until the test has cancelled.
+        authorize: async () => {
+          if (++calls === 2) await gate;
+          return true;
+        },
+        quota: { charge: () => ({ ok: true }), refund: (c) => void refunds.push(c) },
+        run: async () => {
+          ran++;
+          return { content: [{ type: "text", text: "done" }] };
+        },
+      }),
+    );
+    const c = await connect(h.build);
+    const created = await c.call("render_one", { n: 1 });
+    await c.request("tasks/cancel", { taskId: created.taskId });
+    release();
+    const done = await settle(c, created.taskId);
+    expect(done.status).toBe("cancelled");
+    expect(ran).toBe(0);
+    expect(refunds).toHaveLength(1);
+    const stored = await h.tasks.store.get(created.taskId);
+    expect(stored?.hostTask?.started).toBe(false);
+    await c.close();
+  });
+
+  test("a host hook that fails or overflows is a refusal: nothing created, nothing charged", async () => {
+    let charged = 0;
+    for (const over of [
+      { binding: () => "x".repeat(513) },
+      {
+        revision: () => {
+          throw new Error("db at /srv/secret down");
+        },
+      },
+      { reference: async () => 42 as unknown as string },
+    ] as Partial<TaskToolDescriptor>[]) {
+      const h = hostWith(
+        base({
+          ...over,
+          quota: {
+            charge: () => {
+              charged++;
+              return { ok: true };
+            },
+          },
+        }),
+      );
+      const c = await connect(h.build);
+      const r = await c.call("render_one", { n: 1 });
+      expect(r.isError).toBe(true);
+      expect(JSON.parse(r.content[0].text).code).toBe("task-failed");
+      expect(JSON.stringify(r)).not.toContain("/srv/secret");
+      expect(await h.tasks.store.list()).toHaveLength(0);
+      await c.close();
+    }
+    expect(charged).toBe(0);
+  });
+
+  test("a result larger than a task may keep fails the task instead of being stored", async () => {
+    const h = hostWith(
+      base({ run: async () => ({ content: [{ type: "text", text: "x".repeat(1_100_000) }] }) }),
+    );
+    const c = await connect(h.build);
+    const created = await c.call("render_one", { n: 1 });
+    const done = await settle(c, created.taskId);
+    expect(done.status).toBe("failed");
+    expect(done.error.data.code).toBe("task-failed");
+    await c.close();
   });
 });
 
