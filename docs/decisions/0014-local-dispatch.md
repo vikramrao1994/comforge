@@ -134,3 +134,29 @@ Three facts from the audit shaped the decision:
   superseded versions of finished jobs and drops them from the index.
 - Future webhook ingress needs its own HMAC and replay design before any inbound endpoint exists.
   A read-only MCP view of the queue is possible later; a remote start is not.
+
+## Amendment: bounded recovery, declared adapters and the isolation gate
+
+Added with the revision of pull request #161 (2026-12-15), before any release. The decision above
+stands: a separate optional package, a per-job owner authorization, the published lifecycle as the
+only write path. Three things it left to the owner are now also decided in code.
+
+- **Recovery is opt-in and never widens an authorization.** "Never retry an ambiguous launch or
+  write by itself" becomes: never without reading the actual state back first. A step is repeated
+  only when its failure is completely observable (a timeout, a failed verification, a provider
+  refusal) or, for a delivery, when the remote branch, the pull request and the lifecycle's write
+  ledger show the job's own work at its verified head. Every automatic step counts against the
+  authorization's launches, the attempt limit, a per-job budget and a deadline. Refused: retrying
+  on a timer without reading back (it sends writes twice); a new state machine for recovery (the
+  existing states and transitions carry it, with one added transition); a client session as the
+  handoff between agents (proprietary, and it would promote an agent's words to instructions).
+- **A third-party client is data, not code.** A declared adapter is a validated launch contract in
+  the trusted local configuration. Refused: loading an adapter module (arbitrary code as the
+  dispatcher), and reading a definition from a repository (the repository would choose the
+  program that runs it). The flag list that refuses permission bypasses is a net, not a proof:
+  the owner reads the launch line, and says so by allowing the adapter.
+- **Unattended use fails closed.** `dispatch watch` needs a declared deployment whose checks hold.
+  The residual risk stated under Consequences is unchanged and is now enforced as far as it can be
+  observed: an agent with a shell reads what the dispatcher's user can read. What cannot be
+  observed (whether the account is dedicated, how narrow the delivering credential is) stays the
+  owner's, and `doctor` says so.

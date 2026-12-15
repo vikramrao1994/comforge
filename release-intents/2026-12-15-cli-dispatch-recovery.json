@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge dispatch: recovery state in status and inspect, dispatch adapter to register declared clients, doctor exits 1 on a failed check and reports isolation and the recovery budget, remote read-back and write reconciliation ports.",
+  "breaking": null,
+  "covers": [
+    "7f8227144f8fefd893ee6a8d413991b55bcc62da",
+    "6a9da2bd84a4894b722c172693d71ce1e4bbe9eb",
+    "45361427de85bb242daf3114ea45f67beeaa0583"
+  ]
+}

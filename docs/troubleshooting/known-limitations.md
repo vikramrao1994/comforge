@@ -69,6 +69,14 @@
   the host for unattended runs. Delivery without a person needs operator mode; macOS and Linux
   only; at most one active attempt per job on one machine, never exactly-once
   ([decision 0014](../decisions/0014-local-dispatch.md#consequences)).
+- **Local dispatch recovery has edges it does not cross.** A launch whose process was never
+  recorded, a live agent process, a remote branch or pull request that is not at the verified
+  head, and a GitHub write that stays unknown all stay `uncertain` for the owner. A usage limit,
+  lost sign-in or outage is recognised from the client's wording, a heuristic: an unrecognised one
+  is an ordinary failed exit. The isolation checks cannot see whether an account is really
+  dedicated or how narrow the delivering credential is. Unattended dispatch was not run on
+  Windows (refused) or against a real GitHub repository in this release
+  ([report](../reports/dispatch-001.md#revision-2-evidence)).
 - **Releases are attended.** This repository's `release.yml` is the single publisher; every
   release needs an owner-signed authorization and an npm approval
   ([release governance](../contributing/release-governance.md)).

@@ -622,15 +622,23 @@ Every runtime export of every published subpath. Types are exported alongside an
 | Export | Kind | Summary |
 |---|---|---|
 | `ACTIVE_STATES` | constant | States in which a dispatcher holds the job's lease and may be doing something. |
+| `ADAPTER_PLACEHOLDERS` | constant | — |
+| `ADAPTER_SCHEMA` | constant | A declared adapter: a third-party coding-agent client described as data, in the dispatcher's own trusted local configuration. |
+| `AdapterDefinitionError` | class | — |
+| `AdapterDefinitionSchema` | schema | — |
 | `AgentEntrySchema` | schema | — |
 | `AgentRegistry` | class | — |
 | `AuthorizationRefusal` | class | — |
 | `AuthorizationSchema` | schema | — |
 | `BUILT_IN_AGENTS` | constant | — |
+| `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
+| `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
 | `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
 | `COMMENT_MARKER` | constant | The marker of a signed authorization posted as an issue comment. |
+| `COMMON_PROVIDER_PATTERNS` | constant | Wording of the built-in clients' own provider errors. |
 | `CandidateSchema` | schema | One unit of work the dispatcher may run, exactly as it was verified at discovery. |
 | `ConfigError` | class | — |
+| `ContinuationSchema` | schema | What a later launch is told about the earlier ones: typed identifiers only, validated here again. |
 | `DELIVERY_MODES` | constant | — |
 | `DISPATCH_ERROR_CODES` | constant | The dispatcher: discovery, authorization, the durable queue and the supervised run of one job through the published lifecycle. |
 | `DISPATCH_VERSION` | constant | — |
@@ -638,7 +646,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `DispatchError` | class | — |
 | `EnqueueSchema` | schema | The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers only. |
 | `ExecutableRefusal` | class | — |
-| `HELD_STATES` | constant | States that only an owner command leaves: `retry` (blocked, failed) or `recover` (uncertain). |
+| `FAILURE_CLASSES` | constant | Bounded recovery: what kind of failure a reason is, what the dispatcher may do about it by itself, and when. |
+| `HELD_STATES` | constant | States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover` for uncertain). |
 | `JOB_STATES` | constant | — |
 | `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
 | `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
@@ -648,34 +657,47 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
 | `OutcomeSchema` | schema | What the agent reports at the end. |
 | `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
+| `PROVIDER_FAILURES` | constant | Why a provider refused a run, when the client's failure says so. |
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
+| `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
 | `SECRET_ENV` | constant | Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. |
 | `StoreConflict` | class | — |
 | `TERMINAL_STATES` | constant | States nothing leaves. |
 | `agentEnvironment` | function | The agent's whole environment: a short allowlist, a PATH of the client's own directory, the configured directories and the system ones, and nothing secret. |
 | `agentPrompt` | function | The one prompt every agent receives: a fixed template filled with typed identifiers that were validated again here (repository name, ticket id, numbers, SHAs). |
+| `agentRegistryFor` | function | The registry a configuration describes: the built-in clients, plus the adapters it declares (`agents.adapters`). |
+| `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `canTransition` | function | — |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
 | `createDispatchStore` | function | — |
 | `createDispatcher` | function | — |
+| `declaredAdapter` | function | The adapter a definition describes. |
 | `defaultPaths` | function | Default locations, following the XDG base directories on every POSIX platform. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
+| `failureClassOf` | function | The class of a job's reason. |
 | `firstSemver` | function | — |
 | `fixtureSource` | function | A deterministic source for tests and demonstrations: it returns its references once. |
 | `githubPollSource` | function | Polls one repository's tracker. |
+| `isolationProblem` | function | One sentence per problem code, for a person. |
+| `isolationReport` | function | — |
 | `jobIdFor` | function | — |
 | `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
 | `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
+| `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
 | `parseDispatchConfig` | function | — |
+| `planRecovery` | function | The plan after a failure. |
+| `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
+| `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
 | `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
 | `signingBytes` | function | — |
 | `stateDirectoryOf` | function | — |
+| `systemHost` | function | — |
 | `systemProcesses` | constant | The default process port: real processes, process groups, pid and start-time identity. |
 | `validOutcome` | function | — |
 | `verifyEnvelope` | function | Verifies an envelope's form, key and signature, and its lifetime at `now`. |

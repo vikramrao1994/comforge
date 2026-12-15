@@ -179,10 +179,209 @@ regression test (`packages/dispatch/test/review.test.ts`, the CLI's `dispatch.te
 
 After the fixes, the Claude Code smoke run was repeated on the final head ([real clients](#real-clients)).
 
+## Revision 2: unattended recovery
+
+The owner's revision of pull request #161 (issue #157, 2026-12-15, reviewed head `fdaf161`) asked
+for the merge blockers to be fixed and for the dispatcher to recover by itself, within bounds,
+from failures, crashes and provider outages. This section reports that work. Everything above
+describes the first delivery and still holds, except where this section says otherwise.
+
+### Merge blockers
+
+The three failing checks had two causes, and neither was in the dispatch package:
+
+| Check | Cause | Fix |
+|---|---|---|
+| Release rehearsal | the run was on a tree from before `main` recorded the `@comforge/mcp` 0.17.0 release; the rehearsal built 0.17.0 from it and was refused (`version-reused`). Nothing in this branch causes it | none needed in the branch: CI runs on the merge with the current `main`. The branch conflicted with `main` in one place (the report list in `docs/README.md`), which would have stopped CI from running at all; the list entry moved so the merge is clean. On that merged tree the rehearsal passes locally for all nine packages |
+| Website | the architecture page's diagram source changed with the new package, but its rendered assets and the package-count claim (8) were the old ones | both regenerated from their sources; every website step passes locally, 215 end-to-end tests |
+| CI gate | it reports the two above | follows them |
+
+`main` is not merged into the branch: the lifecycle requires every commit of a governed branch to
+carry its ticket, and `verify` refuses a branch that contains the base's commits. The owner's
+"Update branch" before merging is the accepted way to bring it up to date.
+
+The repository's required checks, read from its rulesets, are `Lint, types, repository validators,
+security` and `CI gate`. The checks at the delivered head are GitHub's to report: this report does
+not claim them.
+
+### What was added
+
+- **A failure taxonomy** (`recovery.ts`): every job reason is transient, repairable,
+  provider-unavailable, permanent, security-sensitive or ambiguous. Only the first three are acted
+  on automatically; an ambiguous one only after the actual state was read back.
+- **Durable recovery state** on the job: a checkpoint, the class and reason, the next step and
+  when, the automatic count, the candidate head, the remote as last read, the last verification
+  result and the verified head. All additive, optional fields of `comforge-dispatch-job/v1`.
+- **Bounds.** Capped exponential backoff with jitter; `recovery.maxAutomatic` steps and
+  `recovery.giveUpAfterHours` per job, on top of `limits.maxAttempts` and the authorization's
+  launches (at most 3). Authorization, pause, cancel and the lease are checked before every step.
+- **Corrective launches** continue in the same checkout with a continuation prompt of typed
+  identifiers. A dirty tree, earlier commits and a failed verification stay; the dispatcher never
+  resets, discards or commits.
+- **Delivery reconciliation.** An uncertain delivery is read back: the remote branch and pull
+  request must be the job's own at the verified head, and the lifecycle's write ledger must have
+  no unknown write. Then the lifecycle's own idempotent `deliver` resumes. The dispatcher adds no
+  write path and never forces a push.
+- **Continuity across providers.** A usage limit, lost sign-in or outage rests the agent. The job
+  waits or, with `recovery.switchAgents`, continues on the next agent its authorization names.
+  The handoff is the checkout and typed facts: no client session, no words of the first agent.
+- **Declared adapters**: a third-party client as a validated data contract in the trusted local
+  configuration, registered with `comforge dispatch adapter`. Never code, never from a Git work
+  tree, never a shell or interpreter.
+- **An isolation gate**: `dispatch watch` is refused unless `isolation.deployment` declares a
+  dedicated user or a container and its checks hold.
+- **Checks of a delivered pull request** are read and reported (`recovery.ciWatchHours`). They
+  start nothing: a correction is a revision job with its own authorization. Nothing merges.
+
+Recovery is off by default (`recovery.enabled: false`), and so is unattended `watch`
+(`isolation.deployment: "attended"`).
+
+### Revision 2 evidence
+
+**Fault injection** (`packages/dispatch/test/recovery.test.ts`, 84 tests, and the CLI's
+`dispatch.test.ts`, 12 tests, 8 of them new, on a real Git fixture with the GitHub fake's queued
+faults). Each row asserts no duplicate launch, at most one pull request, no launch beyond the
+authorization, and no lost work.
+
+| Area | Covered |
+|---|---|
+| Agent | timeout, failed exit, no commit, dirty tree, no completion result, blocked, malicious output (a refusal's words in a successful run and in standard output) |
+| Verification | fails once, never passes, could not run |
+| Provider | usage limit, lost sign-in before and during a run, outage; wait, switch, per-agent budget, an agent the authorization does not name |
+| Delivery | failed before the push; pushed without a pull request; pull request opened and the answer lost; read-back failed; branch diverged (also on real Git: never pushed over); pull request at another head; unknown writes; remote unreadable; plan failed; GitHub offline at the recheck; a revision whose own push moved the pull request |
+| Crash and restart | after the claim, the prepared checkout, the recorded launch (process never recorded), the recorded process (alive, then gone), the agent's exit, verification, the push, the pull request |
+| Authority | expired and revoked authorization, pause across a restart, cancel while waiting and while running, disabled dispatcher, changed specification, tampered Git configuration, changed agent settings (committed and uncommitted) |
+| Concurrency | two dispatchers on one due recovery and on one ambiguous delivery |
+
+**Simulation** (`evidence/dispatch-001/recovery.json`). 26 fault scenarios on the package's test
+world, one job each, simulated time, an agent run costing 600 simulated seconds. Each was played
+with recovery off, with an owner who runs `recover` and `retry` at once, and with recovery on:
+
+| | Recovery off, no owner | Recovery off, owner at the keyboard | Recovery on, no owner |
+|---|---|---|---|
+| Completed, of 26 | 2 | 22 | 22 |
+| Completed without an owner command | 2 | 2 | 22 |
+| Owner commands | 0 | 44 | 0 |
+| Left for the owner | 24 | 4 | 4 |
+| Agent launches | 25 | 47 | 37 |
+| Mean simulated time of completed jobs | 1,051 s | 1,350 s | 1,627 s |
+| Most pull requests for one job | 1 | 1 | 1 |
+| Launches beyond the authorization | 0 | 0 | 0 |
+
+How to read it. The four jobs recovery leaves for the owner are the four it must: a verification
+that never passes (stopped at the attempt limit), a tampered checkout, a diverged remote and a
+launch whose process was never recorded. Recovery is slower than an owner who acts at once,
+because it waits out backoffs, cooldowns and a lease; it needs no owner. It also used fewer
+launches than the owner's retries did, because it resumes verification or delivery where no new
+launch is needed, and it completed the dirty-tree case, which a plain retry refuses. These are
+simulated scenarios chosen to exercise each path, not a sample of real work: they say nothing
+about how often such faults happen, and they are not a productivity claim.
+
+**A real handoff between clients** (`evidence/dispatch-001/handoff.json`). On a local fixture (a
+bare remote, the in-process GitHub fake, a specification asking for two committed files), launch 1
+was the real Claude Code 2.1.276 (43 s; it committed both files). A shim then replaced its result
+with an injected usage-limit error, so the provider failure is simulated while the work and the
+second client are real. Launch 2 was the real Codex CLI 0.175.0 (27 s), given the continuation
+prompt. It reviewed the commit, ran the validation and reported completed; `verify` passed at
+that head. Two launches were spent, as authorized. One run, on macOS.
+
+**Not done, and not claimed:**
+
+- **A real GitHub delivery.** No disposable repository was named for it, and creating and
+  deleting one in the owner's account is the owner's act. Delivery, reconciliation and the
+  remote read-back were exercised against real Git with a local bare remote and against the
+  GitHub fake's faults, not against github.com.
+- **Platforms.** Run locally on macOS (arm64, Bun 1.4.1). Linux and the Node versions are CI's
+  matrix at the delivered head. Windows is refused by design and was not run. The container
+  deployment's checks are unit-tested with injected host facts; no container was started.
+- **Real provider failures.** The clients' real usage-limit, sign-in and outage errors were not
+  provoked. The patterns come from the clients' documented wording and are a heuristic.
+
+### Revision 2 review
+
+Four reviewers ran blind and read-only, on subscription models: security; recovery correctness;
+the adapter contract; operator usability. Each got the code and the intent, not this report.
+They reported 46 findings. 37 are fixed, most with a regression test named after the finding
+(`recovery.test.ts`, "revision 2 review", and the CLI's `dispatch.test.ts`); 9 are recorded here.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| SEC-1 a continuation ran under agent settings an earlier launch left uncommitted | high | fixed: settings are compared against the working tree, untracked and ignored files included |
+| SEC-2 Git ran in a resumed checkout before its configuration was compared | medium | fixed: the Git directories are recorded at the first launch and compared before any Git command on a resume and before the remote read; the digest covers `info/attributes` |
+| SEC-3, ADP-1 ordinary failing output was read as a provider refusal, and one line rested the agent for every job | medium, high | fixed: phrases from the client's error envelope or standard error only, no bare status codes, never the agent's output; only the envelope rests an agent for other jobs |
+| SEC-4, ADP-2 a declared adapter could name a shell or a bypass the list did not know | medium | narrowed: shells, interpreters and launchers are refused, the executable carries the command's name, more bypass forms and fewer legitimate flags match. The list is stated as advisory: the owner reads the launch line |
+| SEC-5, ADP-11 a FIFO or link as the outcome file hung the dispatcher | medium | fixed: regular files of bounded size only; with `outcome: file` the output is never read. The outcome line may still appear mid-line in a built-in client's output (it is evidence only; the lifecycle validates the completion) |
+| SEC-6 the isolation gate passed on weak evidence | low | fixed: more stores, the account's own home, an unreadable directory is not an empty one, a container with credentials or the Docker socket is refused. Still one check at `watch` start |
+| SEC-7, REC-8 an ambiguous `start` was repeated without a read-back | low | fixed: resumed only into a recorded checkout, otherwise left for the owner |
+| SEC-8 an uncertain job could not be cancelled; reconciliation ignored the authorization | low | fixed |
+| REC-1 an owner's cancel was dropped and the job relaunched | high | fixed: the request survives into every waiting state and every automatic move honours it |
+| REC-2 a revision's resumed delivery was superseded by its own push | high | fixed: a pull request at the job's verified head is its own; launched work is never silently superseded |
+| REC-3 a remote branch at any ancestor counted as the job's own | medium-high | fixed: absent, at the verified head, or (a revision) at the reviewed head with the job's own pull request; same-repository pull requests only |
+| REC-4 the recovery deadline was checked only when a step was scheduled | medium | fixed for the deadline. A job that waits for a resting agent is bounded by `limits.deadlineHours`, not by `maxAutomatic` |
+| REC-5 a lease that ran out was taken as proof its holder stopped | medium | fixed: nothing automatic for one more lease, within which a stalled holder is fenced |
+| REC-6 decisions on a stale snapshot | low | fixed: the write requires the job's sequence |
+| REC-7 a crash right after the agent's exit lost what the exit said | low | fixed |
+| ADP-3 only primary checkouts were refused as an adapter's source | medium | fixed: any Git work tree |
+| ADP-4 re-registering replaced a live agent's launch in one step | medium | fixed: refused while the id is allowed |
+| ADP-5 an unknown agent could be chosen | medium | fixed. A preferred agent that is missing or too old still blocks the job rather than switching: a configuration error, shown by `doctor` |
+| ADP-6 an exhausted per-agent budget read as an authorization mismatch | low | fixed: `max-attempts`, `scope: agent` |
+| ADP-7 a cooldown could not be cleared | low | fixed: the owner's `retry` asks the agent again |
+| ADP-8 provider wording that was missed | low | fixed for the phrases reported |
+| ADP-9 placeholder gaps | low | partly: `modelArgs` take only `{model}`, hidden and direction characters are refused. A placeholder is still a whole argument (`--cwd={cwd}` cannot be said), by design |
+| ADP-10 the first version-like string decides the version | low | recorded: a client that prints another program's version first is refused or accepted wrongly; no such client is built in |
+| ADP-12 the registration's write path | low | partly: the checked file is the one read, a failed write is cleaned up, a leftover temporary file is a clear refusal. The configuration is rewritten at mode 0600 and without a lock: do not edit it during a registration |
+| ADP-13 an agent id could be an inherited property name | low | fixed |
+| ADP-14 comments that claimed more than the code did | low | fixed |
+| ADP-15 two meanings of one exported name | low | fixed: `failureClassOf` for a reason's class. The pattern helpers stay exported for adapter authors and are part of the heuristic's contract |
+| ADP-16 a launch was spent before its prompt was built | low | fixed |
+| USE-1 `doctor` exited 0 with a failed check | high | fixed |
+| USE-2 the guide's scheduler unit restarted into the isolation refusal | high | fixed: the message says what to set, the unit does not restart on a refusal |
+| USE-3 `inspect` told the owner to retry while a recovery was scheduled | high | fixed |
+| USE-4 cooldowns were invisible | high | fixed: `status` lists resting agents and a waiting job says until when |
+| USE-5 four launch budgets whose defaults undercut each other | high | narrowed: `doctor` prints the effective figure, `--launches` above 3 is refused instead of capped. The four keys remain |
+| USE-6 `doctor` hid why a configuration was invalid | medium | fixed |
+| USE-7 `doctor` said "signed in" for a sign-in it never checked | medium | fixed |
+| USE-8 an adapter registration's plan and result looked the same | medium | fixed |
+| USE-9 `recovery.deadlineHours` beside `limits.deadlineHours` | medium | fixed: `recovery.giveUpAfterHours` |
+| USE-10 `watch` prints nothing per cycle | medium | recorded: `dispatch status` and the event stream show progress; a per-cycle line is a follow-up |
+| USE-11 no summary of what needs the owner; recovery events are notes | medium | partly: `status` counts the jobs that wait for the owner. Recovery steps stay `note` and `transition` events with reason codes; typed recovery events are a follow-up |
+| USE-12 `dedicated-user` passed without saying what was checked | medium | fixed |
+| USE-13 reason-code naming | low | partly: the misleading lines are gone. `max-attempts` keeps its name (a compatibility contract) |
+| USE-14 errors are JSON without `--json`; no dry run of `watch`'s gate | low | recorded: `doctor` is the dry run of the gate |
+
+### Revision 2 validation
+
+Run locally on macOS, on the branch merged with `main` as it was on 2026-12-15 (the tree CI
+tests), before the documentation's last edits:
+
+- `bun run lint`, `bun run typecheck` (11 projects) and `bun run validate` (every check) pass.
+- `bun run test`, package suites: 967 passing of 973 (6 skipped), 364, 364 (the modern MCP era),
+  1,420 and 7 (stdio). The dispatch package is 161 tests, 84 of them the recovery suite; the
+  CLI's dispatch tests are 12.
+- `bun run test`, repository suites: 703 and 71 passing of 90 (19 skipped).
+- `bun run release:rehearse` passes for all nine packages; `bun run release:plan` accepts the
+  intents.
+- The website's steps (sync, design rules, unit tests, static build, typecheck, output check,
+  hosting dry run, diagrams, 215 end-to-end and accessibility tests) passed after the merge
+  blocker fix; sync and diagrams were rerun after the documentation changes.
+- `comforge verify` (lint, typecheck, validate, test) runs on the branch itself at the delivered
+  head: the pull request's evidence. GitHub's checks at that head are not claimed here.
+
+### Owner decisions this revision leaves open
+
+1. **`recovery.abandonUnfoundWrites` is off by default.** With it off, a delivery that pushed the
+   branch but lost the pull request write stays `uncertain` until the owner runs `comforge recover
+   TICKET --execute --abandon`. Turning it on lets the dispatcher do that after two complete
+   searches find no copy. The safer default was chosen; unattended reliability argues for on.
+2. **The isolation gate changes `dispatch watch`.** It was allowed in the first delivery and is
+   now refused until a deployment is declared. Nothing was released with the old behaviour.
+3. **A real GitHub delivery test** needs a disposable repository the owner names.
+
 ## Release and adoption
 
 - **Intents.** `@comforge/dispatch` minor (first release, 0.0.0 to 0.1.0) and `@comforge/cli`
-  minor (0.21.0 to 0.22.0: the command, the hook rule and the optional peer). `release:plan`
+  minor (0.21.0 to 0.22.0: the command, the hook rule and the optional peer). Revision 2 adds one
+  intent for each package, covering its commits; the planned versions are unchanged. `release:plan`
   reports both as `version-pr-due`. The first intents were longer than the planner allows; they
   were replaced by new files that cover the earlier package commits, because intents are
   immutable once committed. The CLI's peer pin and the example's pin are `0.0.0` until the
@@ -204,7 +403,13 @@ After the fixes, the Claude Code smoke run was repeated on the final head ([real
 
 1. Review and merge this pull request (the dispatcher never merges).
 2. Create the `npm-dispatch` environment and the rulesets above, then release `@comforge/dispatch`
-   and `@comforge/cli` in one round with the CLI's peer pin raised.
+   and `@comforge/cli` in one round with the CLI's peer pin raised. `@comforge/dispatch` does not
+   exist on npm yet, so Trusted Publishing cannot be configured for it before a first version
+   exists: the owner bootstraps that first version by the documented first-release path
+   ([release governance](../contributing/release-governance.md)) and then adds the trusted
+   publisher (this repository, `release.yml`, environment `npm-dispatch`). No ruleset protects
+   `releases/dispatch` or `dispatch/v*` today (read on 2026-12-15); nothing is published by this
+   pull request.
 3. Decide whether and where to enable it: a host you isolate, operator mode for unattended
    delivery, and which agents and repositories the configuration allows.
 

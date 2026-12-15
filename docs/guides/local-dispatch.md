@@ -37,7 +37,8 @@ npx comforge dispatch doctor     # what is missing before the first run; writes 
   `deliver`, which pushes the branch and opens one pull request.
 - **Isolation.** The checkout is not a sandbox: the agent runs as you, inside its own permission
   system and Comforge's hooks. For unattended runs, use a separate user account, VM or container
-  that holds only this repository and credentials it may use.
+  that holds only this repository and credentials it may use. The unattended loop is refused
+  until you declare one ([keep it running](#keep-it-running)).
 
 ## 1. Write the configuration
 
@@ -85,10 +86,13 @@ comforge dispatch doctor: ok
   pass  enabled                  enabled
   pass  paused                   running
   pass  agent:claude-code        Claude Code 2.1.276 at …/claude, signed in; hooks: always
+  warn  isolation                attended: watch is refused: isolation.deployment is "attended" (the default): set it to "dedicated-user" or "container" in the dispatch configuration. run --once is not affected
+  pass  recovery                 off: a failed, blocked or uncertain job waits for retry or recover
   pass  repository:widgets       acme/widgets (4242)
 ```
 
-A `fail` names its cause:
+`doctor` exits 1 when a check fails, so a start script can gate on it. A `warn` does not fail
+it: `attended` is the default and is right for this guide's steps. A `fail` names its cause:
 
 - `config`: there is no configuration file, or an unsafe one;
 - `agent-auth-unaccepted`: an API-key sign-in;
@@ -136,8 +140,8 @@ comforge dispatch authorize
 ```
 
 - **Defaults.** The approval lasts 24 hours, allows a draft pull request, and covers
-  `limits.maxAttempts` agent launches (2 by default). Change them with `--hours`, `--delivery
-  none|draft|ready` and `--launches`.
+  `limits.maxAttempts` agent launches (2 by default, never more than 3). Change them with
+  `--hours`, `--delivery none|draft|ready` and `--launches`.
 - **Void.** An edited specification or a moved head makes the approval void.
 - **Queued jobs.** For a job already in the queue, `dispatch inspect JOB` prints the full digest
   or head and the exact `authorize` command.
@@ -191,7 +195,8 @@ The run goes through these steps in order:
 8. The authorization is checked once more.
 9. `deliver` opens a draft pull request with its completion record.
 
-A step that fails stops the job with a reason, and nothing is retried by itself.
+A step that fails stops the job with a reason. Nothing is retried by itself unless you turn
+[recovery](#let-it-recover-by-itself) on.
 
 ## Verify the run
 
@@ -227,17 +232,101 @@ pull request. What the agent said about itself is kept as evidence, never as the
 | job `blocked`, `no-change` | the agent committed nothing | read `dispatch inspect`; `dispatch retry JOB --execute` once the cause is fixed |
 | job `blocked`, `agent-settings-changed` or `checkout-tampered` | the checkout's agent settings differ from the base, or the agent changed Git configuration or hooks | inspect the checkout; nothing was verified or delivered |
 | job `superseded`, `specification-changed` or `head-moved` | the work changed after you authorized it | authorize the new job |
-| job `uncertain` | a dispatcher stopped mid-run, or a delivery's outcome is unknown | `dispatch recover JOB` (plan), then `--execute`; for a delivery, `comforge recover ACME-101` first; if its process was never recorded, confirm none runs (look for `COMFORGE_DISPATCH_JOB` in its environment) and pass `--confirm` |
+| job `uncertain` | a dispatcher stopped mid-run, or a delivery's outcome is unknown | with recovery on, read `dispatch inspect` first: it says whether the dispatcher is still reconciling or stopped, and why. Then `dispatch recover JOB` (plan), then `--execute`; for a delivery, `comforge recover ACME-101` first; if its process was never recorded, confirm none runs (look for `COMFORGE_DISPATCH_JOB` in its environment) and pass `--confirm` |
+| job `uncertain`, `remote-diverged` | the branch or pull request on GitHub is not at the head this job verified | someone else moved it, or it is not this job's. Look at the branch; nothing was pushed over it |
+| job `uncertain`, `writes-unresolved` | a GitHub write's answer was lost and no copy was found | `comforge recover ACME-101 --execute --abandon`, then `dispatch recover JOB`; or set `recovery.abandonUnfoundWrites` |
+| job `failed`, `agent-usage-limit`, `agent-auth-lost` or `agent-provider-outage` | the agent's provider refused | with recovery on it waits out the cooldown; sign in again if needed, then `dispatch retry JOB --execute` asks the agent again at once |
+| `recovery: … nothing automatic: stopped by max-attempts` | the launches ran out | raise `limits.maxAttempts` (at most 5) or authorize again; an authorization covers at most 3 launches |
+| `watch` exits 1, `isolation-unsupported` | no unattended deployment is declared, or its checks failed | `dispatch doctor` names each problem ([keep it running](#keep-it-running)) |
+| `dispatch adapter … --register` is refused | the file is in a Git work tree, others can write it, or the id is already allowed | keep the definition beside the dispatch configuration, `chmod 600`, and remove the id from `agents.allowed` before replacing it |
 | the hook refuses `comforge dispatch authorize` in an agent session | `dispatch-control`: steering the dispatcher is yours | run it in your own terminal |
 
 Command errors and their exit codes are in [errors](../reference/errors.md). Job reasons are in the
 [CLI reference](../reference/cli.md#job-reasons).
 
+## Let it recover by itself
+
+By default a job that stops waits for you. With `"recovery": { "enabled": true }` the dispatcher
+repairs what it can observe completely, inside the launches you already authorized:
+
+- a timeout, a failed exit or a GitHub read that failed is tried again after a backoff;
+- no commit, a dirty tree or a failing `verify` gets one more agent launch in the same checkout.
+  The work so far stays: nothing is reset, discarded or committed by the dispatcher, and the agent
+  is told only typed facts (which launch this is, the heads, whether the tree is dirty);
+- a usage limit, a lost sign-in or an outage rests that agent; the job waits, or with
+  `"switchAgents": true` continues on the next agent its authorization names (`authorize
+  --client claude-code,codex`);
+- a delivery whose outcome is unknown is read back first: the branch and pull request on GitHub
+  must be the job's own at the head that passed `verify`. Then the lifecycle's own delivery resumes
+  where it stopped. A branch someone moved, or a write that stays unknown, is left for you.
+
+```text [output]
+comforge dispatch · ACME-101 · FAILED (verify-failed)
+  job: job-39e8d51093e7deeff6d5ecc07f6418f9
+  work: acme/widgets / issue 12 · initial
+  authorization: local · draft delivery · launches 1/2 · expires 2026-12-16T10:00:00.000Z
+  agent: claude-code · attempt 1 (exited) · exit {"code":0,"signal":null,"timedOut":false,"cancelled":false}
+  lifecycle: ACME-101 · head 222222222222 · PR - · checkpoint agent-exited
+  recovery: repairable · starts an agent again in the same checkout at 2026-12-15T10:01:00.000Z (0 automatic step(s) so far)
+  next: nothing: the dispatcher starts an agent again in the same checkout at 2026-12-15T10:01:00.000Z. To stop it: comforge dispatch cancel job-39e8d51093e7deeff6d5ecc07f6418f9
+```
+
+It stops at every budget: your authorization's launches and expiry, `limits.maxAttempts`,
+`recovery.maxAutomatic` steps and `recovery.giveUpAfterHours`. `dispatch doctor` prints the
+effective figures. `dispatch pause` or `dispatch cancel JOB` stops it at once, also across a
+restart. A changed specification, a refused delivery, changed agent settings or Git configuration
+are never retried. The classes and keys are in the
+[recovery reference](../reference/cli.md#dispatch-recovery).
+
+## Add another client
+
+A client that is not built in is described as data, a declared adapter, in your dispatch
+configuration. It is a launch contract, never code, and never read from a repository:
+
+```json [~/.config/comforge/relay-adapter.json]
+{
+  "schema": "comforge-dispatch-adapter/v1",
+  "title": "Relay",
+  "command": "relay",
+  "minVersion": "3.0.0",
+  "prompt": "stdin",
+  "args": ["--out", "{outcome-file}"],
+  "outcome": "file",
+  "hooks": "plugin"
+}
+```
+
+```sh
+npx comforge dispatch adapter relay --register ~/.config/comforge/relay-adapter.json            # plan
+npx comforge dispatch adapter relay --register ~/.config/comforge/relay-adapter.json --execute
+```
+
+Registering allows nothing. Read the launch line it prints, then make it usable yourself: set
+`agents.clients.relay` to `{ "executable": "/absolute/path/relay", "acceptUnverifiedAuth": true }`,
+add `"relay"` to `agents.allowed`, and run `dispatch doctor`. A definition is refused when it names
+a shell or an interpreter, or carries a flag that looks like a permission bypass. That list is a
+net, not a proof about an unknown client: what the client may do is still its own permission
+system, and you are the one who read its arguments.
+
 ## Keep it running
 
 `dispatch watch --execute` repeats scan and run in the foreground; it has no daemon and no network
 listener. Press Ctrl-C once to let running jobs finish, twice to cancel them; a cancelled job stays
-retriable. To keep it running, let your system's scheduler start it:
+retriable.
+
+`watch` runs without you, so it is refused until the configuration declares where it runs:
+`"isolation": { "deployment": "dedicated-user" }` or `"container"`. An agent with a shell runs as
+the dispatcher's operating-system user and can read what that user can, whatever the hooks say. So:
+
+- **`dedicated-user`**: an account used for nothing else. Checked: it is not root, and its home
+  holds no other credentials (SSH keys, cloud, registry, Git, container or cluster credentials).
+- **`container`**: a Linux container. Checked: a container marker, no other credentials in its
+  home, no Docker socket. Not available on macOS or Windows.
+- **Not checked, and yours to get right**: that nothing else uses the account or container, and
+  that the GitHub credential it delivers with is limited to this repository's contents and pull
+  requests.
+
+To keep it running, let your system's scheduler start it:
 
 ```ini [~/.config/systemd/user/comforge-dispatch.service]
 [Unit]
@@ -248,6 +337,8 @@ WorkingDirectory=/work/widgets
 Environment=USER=%u LOGNAME=%u
 ExecStart=/work/widgets/node_modules/.bin/comforge dispatch watch --execute
 Restart=on-failure
+# A refusal (isolation, configuration) is not a crash: do not restart into it.
+RestartPreventExitStatus=1 2
 KillSignal=SIGTERM
 # Longer than limits.attemptTimeoutSeconds, so a stop lets a running agent finish.
 TimeoutStopSec=7500
