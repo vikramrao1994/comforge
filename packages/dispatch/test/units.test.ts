@@ -433,6 +433,70 @@ describe("owner signing", () => {
   });
 });
 
+describe("GitHub ids at their real size", () => {
+  // Found by the end-to-end run on a real repository: its id was past the 1e9 cap that issue and
+  // pull request numbers keep, and comment ids are already several billion.
+  const repositoryId = 1_498_458_467;
+  const reviewCommentId = 7_752_086_627;
+
+  test("a repository id past a billion is accepted in the configuration", () => {
+    const c = parseDispatchConfig({
+      schema: SCHEMAS.config,
+      repositories: {
+        fixture: { repository: "acme/widgets", repositoryId, checkout: "/srv/agent/widgets" },
+      },
+    });
+    expect(c.repositories.fixture?.repositoryId).toBe(repositoryId);
+  });
+
+  test("a candidate carries a real repository id and review comment id", () => {
+    const c = CandidateSchema.parse({
+      schema: SCHEMAS.candidate,
+      kind: "revision",
+      repository: REPO,
+      repositoryId,
+      ticket: "ACME-101",
+      issue: 12,
+      specDigest: DIGEST,
+      baseBranch: "main",
+      revision: {
+        pullRequest: 30,
+        reviewedHead: HEAD,
+        reviewDigest: REVIEW_DIGEST,
+        reviewCommentId,
+      },
+    });
+    expect(c.revision?.reviewCommentId).toBe(reviewCommentId);
+  });
+
+  test("an id a JavaScript number cannot hold exactly is still refused; issue numbers keep their cap", () => {
+    expect(() =>
+      parseDispatchConfig({
+        schema: SCHEMAS.config,
+        repositories: {
+          fixture: {
+            repository: "acme/widgets",
+            repositoryId: Number.MAX_SAFE_INTEGER + 2,
+            checkout: "/srv/agent/widgets",
+          },
+        },
+      }),
+    ).toThrow(ConfigError);
+    expect(() =>
+      CandidateSchema.parse({
+        schema: SCHEMAS.candidate,
+        kind: "initial",
+        repository: REPO,
+        repositoryId,
+        ticket: "ACME-101",
+        issue: 2_000_000_000,
+        specDigest: DIGEST,
+        baseBranch: "main",
+      }),
+    ).toThrow();
+  });
+});
+
 describe("configuration", () => {
   const minimal = { schema: SCHEMAS.config };
 

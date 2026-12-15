@@ -2,7 +2,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } fr
 import path from "node:path";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
-import { AgentId, Positive, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
+import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
 
 /**
  * The dispatcher's configuration: a local file on the machine that runs it, owned by the person
@@ -37,7 +37,7 @@ export { SECRET_ENV };
 export const RepositoryEntrySchema = z
   .object({
     repository: RepositoryName,
-    repositoryId: Positive,
+    repositoryId: GitHubId,
     /** The primary checkout the lifecycle runs from (never the agent's working directory). */
     checkout: AbsolutePath,
     /** Base branches whose specifications and pull requests are eligible; empty = the configured base. */

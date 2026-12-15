@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   AgentId,
   type Candidate,
+  GitHubId,
   IsoTime,
   Positive,
   type Reason,
@@ -51,7 +52,7 @@ export const AuthorizationSchema = z
     authorizationId: z.string().uuid(),
     nonce: z.string().regex(/^[0-9a-f]{32}$/),
     repository: RepositoryName,
-    repositoryId: Positive,
+    repositoryId: GitHubId,
     ticket: TicketId,
     issue: Positive,
     specDigest: Sha64,

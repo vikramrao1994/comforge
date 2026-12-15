@@ -26,6 +26,11 @@ export const Sha40 = z.string().regex(/^[0-9a-f]{40}$/, "a full 40-character com
 export const Sha64 = z.string().regex(/^[0-9a-f]{64}$/, "a 64-character SHA-256");
 export const IsoTime = z.string().datetime({ offset: true });
 export const Positive = z.number().int().positive().max(1_000_000_000);
+/**
+ * A GitHub database id (repository, comment). Already past a billion (repositories) and several
+ * billion (comments), so bounded only by what a JavaScript number holds exactly.
+ */
+export const GitHubId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 /** `owner/name`, as GitHub spells it. */
 export const RepositoryName = z
   .string()
@@ -58,7 +63,7 @@ export const CandidateSchema = z
     kind: z.enum(WORK_KINDS),
     repository: RepositoryName,
     /** GitHub's numeric repository id: survives a rename, refuses a look-alike. */
-    repositoryId: Positive,
+    repositoryId: GitHubId,
     ticket: TicketId,
     issue: Positive,
     specDigest: Sha64,
@@ -69,7 +74,7 @@ export const CandidateSchema = z
         pullRequest: Positive,
         reviewedHead: Sha40,
         reviewDigest: Sha64,
-        reviewCommentId: Positive,
+        reviewCommentId: GitHubId,
       })
       .strict()
       .optional(),
