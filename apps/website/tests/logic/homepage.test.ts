@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { CONNECTED_CLIENTS, CONSTELLATION, LANES } from "../../app/utils/connected";
 import {
   CHAPTERS,
   CLIENTS,
-  CONNECTED_CLIENTS,
-  CONSTELLATION,
   campaignMethod,
   DEEPER,
   firstCommand,
   HERO,
-  LANES,
   measuredFigures,
   TITLE,
 } from "../../app/utils/homepage";

@@ -62,9 +62,14 @@ onBeforeUnmount(() => {
     <fieldset class="mt-5" data-testid="setup-connection">
       <legend class="text-sm font-medium text-toned">Connect</legend>
       <div class="mt-3 grid gap-2 sm:grid-cols-2">
-        <label v-for="c in CONNECTIONS" :key="c.id" class="setup-connection">
+        <!-- The chosen path: a heavier border and the lane's node filled with the signal (the visual grammar). -->
+        <label
+          v-for="c in CONNECTIONS"
+          :key="c.id"
+          class="group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-(--ui-radius) border border-default px-3 py-2 text-sm font-semibold text-highlighted transition-[border-color] duration-(--motion-fast) has-checked:border-2 has-checked:border-(--ui-primary) has-checked:bg-elevated has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ui-primary)"
+        >
           <input v-model="connection" type="radio" name="setup-connection" :value="c.id" :disabled="!mounted" class="sr-only">
-          <span class="setup-node" aria-hidden="true" />
+          <span class="size-2.5 flex-none rounded-full border-[1.5px] border-(--site-connector) group-has-checked:border-(--site-signal) group-has-checked:bg-(--site-signal)" aria-hidden="true" />
           <span>{{ c.label }}</span>
         </label>
       </div>
@@ -103,31 +108,6 @@ onBeforeUnmount(() => {
   border: 2px solid var(--ui-primary);
   background: var(--ui-bg-elevated);
 }
-.setup-connection {
-  display: flex;
-  min-height: 2.75rem;
-  cursor: pointer;
-  align-items: center;
-  gap: 0.625rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ui-text-highlighted);
-  transition: border-color var(--motion-fast) var(--motion-ease-standard);
-}
-/* The lane's node (the visual grammar): hollow, filled with the signal on the chosen path. */
-.setup-node {
-  width: 0.625rem;
-  height: 0.625rem;
-  flex: none;
-  border: 1.5px solid var(--site-connector);
-  border-radius: 9999px;
-}
-.setup-connection:has(:checked) { border: 2px solid var(--ui-primary); background: var(--ui-bg-elevated); }
-.setup-connection:has(:checked) .setup-node { border-color: var(--site-signal); background: var(--site-signal); }
-.setup-connection:has(:focus-visible) { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
 .setup-agent:has(:focus-visible) {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;

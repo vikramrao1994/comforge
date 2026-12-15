@@ -1,0 +1,285 @@
+OPEN-SOURCE ENGINEERING HARNESS FOR CODING AGENTS
+
+Your agents write code.
+Comforge makes the work hold together.
+
+Your repository's decisions as context, its rules enforced by code, and pull requests opened only for the exact commit that passed. For the coding agents you already use.
+
+Get started
+Watch it work
+
+Install, read-only first:
+
+$ npm install --save-dev --save-exact @comforge/cli @comforge/knowledge
+
+Sets up Claude Code (registration), Codex (live sessions), OpenCode (live sessions), ChatGPT (deployed host), Cursor (untested), Any MCP client (SDK client, CI). Apache-2.0 · GitHub
+
+A RECORDED SESSION
+
+Don't take our word for it. Watch the work.
+
+Context found, a bad change blocked, the agent's fix, a verified pull request. Real output of the published CLI, re-recorded by CI on every change.
+
+01
+Context
+2 committed documents found
+02
+Blocked
+3 blocking findings · publish refused
+03
+Corrected
+verify PASS
+04
+Delivered
+pull request #101
+Play the session
+
+decision-search
+·
+Ready
+
+# Search committed decisions and reports (lexical, offline, no configuration)
+$ comforge knowledge search "why not cache prices for an hour" --json | …
+1. docs/decisions/0004-price-cache.md › Rejected alternatives [committed]
+   ## Rejected alternatives - **A one-hour cache.** Supplier prices change several times an hour; in the March trial a one-hour cache showed stale prices at checkout. - **No cache…
+2. docs/reports/2026-03-price-trial.md › Result [committed]
+   ## Result With a one-hour cache, 4% of checkouts showed a price that had changed upstream. With five minutes, none did, and supplier calls fell by 92%.
+
+
+Scene 1 of 4: Context, 2 committed documents found
+
+Recorded output, not a simulation, from three runs (scenes 2 and 3 are one). This scene's full transcript.
+
+REPOSITORY INTELLIGENCE
+
+Every session starts with what your team decided.
+
+Agents search your committed decisions and reports, then cite the one section that matters, with the path, the lines and the commit it came from.
+
+Find past decisions
+$ comforge knowledge search "why not cache prices for an hour"
+DECISION
+docs/decisions/0004-price-cache.md
+› Rejected alternatives · committed
+REPORT
+docs/reports/2026-03-price-trial.md
+› Result · committed
+
+AGENT CONTEXT
+254 bytes, not the whole file
+
+Rejected alternatives
+
+- **A one-hour cache.** Supplier prices change several times an hour; in the March trial a
+  one-hour cache showed stale prices at checkout.
+- **No cache.** The supplier API's rate limit (600 requests a minute) was hit at peak.
+Source
+docs/decisions/0004-price-cache.md:9–14
+Index
+current at 0872e17
+Recorded with the published CLI on a sample repository. The transcript.
+
+GOVERNANCE
+
+Rules your agents can't talk their way past.
+
+Code decides every permission. Instructions guide; they never authorize. Pick an operation to see what stops it and where that holds.
+
+The security model
+An agent tries to…
+Run git push itself
+Blocked
+Widen its own permissions, drop a CI check
+Blocked
+Import storage straight from the UI
+Blocked
+Publish a commit nobody verified
+Blocked
+Merge its own pull request
+Blocked
+Publish the exact commit that passed
+Allowed
+Follow a skill, an instruction or a review
+Advisory
+
+Blocked
+
+deny (git-push), before the command runs
+
+Decided by
+The tool-call hook, in enforce mode. It points the agent to the governed route instead.
+Where it holds
+Claude Code, Codex and OpenCode with the hook installed. It does not contain an agent: run untrusted work in a sandbox.
+Recorded run
+Architecture rules, the same in every language.
+
+Write a boundary once, as data. A missing fact is incomplete (exit 4), never a pass. Enforce your architecture
+
+AN ALLOWED IMPORT
+
+src/api/widgets.ts
+type
+src/domain/widget.ts
+
+pass · exit 0
+
+no finding: the edge is one the policy allows
+
+A FORBIDDEN DEPENDENCY
+
+src/domain/widget.ts
+runtime
+src/storage/db.ts
+
+fail · exit 1
+
+layer-dependencies: domain -> storage is not in domain's mayImport. The model; imports no other layer.
+
+INCOMPLETE COVERAGE
+
+src/api/widgets.ts
+type
+src/domain/widget.ts
+src/api/widgets.ts
+runtime
+./generated/schema (unresolved)
+
+incomplete · exit 4
+
+1 unresolved imports: never reported as a pass
+
+RECORDED · typescript fixtures, decided at build time by the published @comforge/validation 0.7.0 from the graph its analyzer recorded
+Try each language
+
+DELIVERY
+
+From a specification to a pull request you can trust.
+
+Each stage leaves evidence bound to one commit. Comforge never merges: a person does.
+
+The workflow, stage by stage
+
+01 · Specification
+
+issue #100
+
+digest c93692b…, checked again at start
+
+02 · Implementation
+
+agent/acme-101
+
+its own checkout, ~/widgets-agents/acme-101
+
+03 · Evidence
+
+verify PASS
+
+test exit 0 on commit 619c70a
+
+04 · Pull request
+
+#101
+
+opened for 619c70a only; a person merges
+
+ACME-101, recorded with the published CLI against a local synthetic GitHub. The transcript.
+
+Handed between agents, verified on read
+
+Files are pulled only when their SHA-256 matches: price-table.png was refused (digest-mismatch). Recorded run.
+
+Interrupted, never sent twice
+
+A write whose answer was lost is checked against GitHub, not resent. Recorded run.
+
+MEASURED
+
+Evidence over promises.
+Tokens
+−35.5%
+input-equivalent tokens, guided vs vanilla (exploratory, one repetition per cell)
+Elapsed time
+−27.6%
+harness wall clock, guided vs vanilla
+Cost
+−34.4%
+hypothetical cache-neutral cost, guided vs vanilla
+Blind quality (1–5)
+3.83→4.25
+mean blind quality, vanilla → guided
+Compared
+guided against vanilla: the repository and the client's own tools, no Comforge.
+Sample
+18 accepted Claude Code 2.1.276 sessions on claude-sonnet-5-5, 6 tasks, 2026-11-30.
+Status
+exploratory: one repetition per task and configuration. No significance is claimed; cost is a cache-neutral estimate, not a bill.
+
+Method, data and limits
+The end-to-end campaign that found no saving
+
+GET STARTED
+
+Your repository. Your agents. Your rules.
+
+Start read-only: no GitHub credential, no configuration. Add governed changes when you choose an authorization mode.
+
+Your coding agent
+Claude Code
+Codex
+OpenCode
+Another coding agent
+Copy setup prompt
+Choose every option
+
+Paste it into your agent: it adopts Comforge from the official documentation, and you decide every permission.
+
+Read the prompt first
+Read-only search
+Agent setup
+Governed changes
+Copy
+npm install --save-dev --save-exact @comforge/cli @comforge/knowledge   # or: bun add -d --exact …
+npx comforge knowledge search "decision"          # then a topic your documents discuss
+
+Verbatim from the quickstart.
+
+20 executable recipes run against the published harness in CI.
+
+Quickstart
+MCP server
+Recipes
+Architecture
+Case study
+Known limitations
+
+--- Links on the page ---
+Get started -> /start
+Watch it work -> #session
+Claude Code -> /integrations/claude-code
+Codex -> /integrations/codex
+OpenCode -> /integrations/opencode
+ChatGPT -> /integrations
+Cursor -> /integrations/cursor
+Any MCP client -> /integrations/generic
+GitHub -> https://github.com/vikramrao1994/comforge
+This scene's full transcript -> /docs/demos/decision-search
+Find past decisions -> /docs/guides/find-decisions
+The transcript -> /docs/demos/decision-search
+The security model -> /security
+Recorded run -> /docs/demos/tool-call-hook
+Enforce your architecture -> /docs/guides/enforce-architecture
+The workflow, stage by stage -> /showcase
+The transcript -> /docs/demos/first-workflow
+Recorded run -> /docs/demos/artifact-exchange
+Recorded run -> /docs/demos/interrupted-recovery
+Method, data and limits -> /benchmarks
+The end-to-end campaign that found no saving -> /docs/benchmarks/e2e-001-diagnosis
+Choose every option -> /start
+the quickstart -> /docs/getting-started/quickstart-cli
+Quickstart -> /docs/getting-started/quickstart-cli
+MCP server -> /docs/getting-started/quickstart-mcp
+Recipes -> /docs/recipes
+Architecture -> /architecture
+Case study -> /showcase#case-study
+Known limitations -> /docs/troubleshooting/known-limitations

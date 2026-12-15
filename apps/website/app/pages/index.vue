@@ -66,7 +66,9 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
               Apache-2.0 · <a :href="repository" target="_blank" rel="noopener" class="font-semibold text-highlighted underline-offset-4 hover:underline">GitHub</a>
             </p>
           </div>
-          <Constellation class="min-w-0" />
+          <!-- Static links: rendered on the server, never hydrated, so its code stays out of the page's
+               preloaded chunk. -->
+          <LazyConstellation hydrate-never class="min-w-0" />
         </div>
       </div>
     </section>

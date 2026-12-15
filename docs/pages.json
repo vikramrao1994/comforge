@@ -337,6 +337,7 @@
     { "source": "docs/reports/mcp-modernization-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-004.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-005.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/homepage-006.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },

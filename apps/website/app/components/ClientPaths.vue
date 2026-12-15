@@ -8,9 +8,10 @@
  *
  * The choice changes in place (one named state change, `--motion-base`); the server HTML is the
  * first client's complete state with every client's verification listed, and the choices are
- * disabled until hydrated, so nothing shifts.
+ * disabled until hydrated, so nothing shifts. Styled with utilities, so it adds no scoped CSS
+ * to the document's head.
  */
-import { CONNECTED_CLIENTS, LANES } from "~/utils/homepage";
+import { CONNECTED_CLIENTS, LANES } from "~/utils/connected";
 
 const active = ref(0);
 const mounted = ref(false);
@@ -32,7 +33,7 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <div ref="root" class="paths grid gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:gap-12" data-testid="client-paths">
+  <div ref="root" class="grid gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:gap-12" data-testid="client-paths">
     <div role="tablist" aria-label="Clients" aria-orientation="vertical" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
       <button
         v-for="(c, i) in CONNECTED_CLIENTS"
@@ -40,7 +41,7 @@ function onKey(e: KeyboardEvent, i: number) {
         :key="c.id"
         type="button"
         role="tab"
-        class="client"
+        class="flex min-h-11 flex-col items-start gap-0.5 rounded-(--ui-radius) border border-default bg-default px-3.5 py-2.5 text-left transition-[border-color] duration-(--motion-fast) aria-selected:border-2 aria-selected:border-(--ui-primary) aria-selected:px-[calc(0.875rem-1px)] aria-selected:py-[calc(0.625rem-1px)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-primary)"
         :aria-selected="i === active"
         aria-controls="client-panel"
         :tabindex="i === active ? 0 : -1"
@@ -55,16 +56,23 @@ function onKey(e: KeyboardEvent, i: number) {
     </div>
 
     <div id="client-panel" role="tabpanel" :aria-labelledby="`client-tab-${active}`" class="min-w-0">
-      <!-- The three paths, each a lane into the same records; the chosen client's lanes are live. -->
-      <ol class="lanes" aria-label="Paths to the repository's records">
-        <li v-for="l in LANES" :key="l.id" class="lane" :data-on="uses(l.id) ? '' : undefined" :data-testid="`lane-${l.id}`">
-          <span class="lane-node" aria-hidden="true" />
+      <!-- The three paths, each a lane into the same records; the chosen client's lanes are live:
+           the signal, a heavier border, node and connector, and the state named in words. -->
+      <ol class="grid gap-3" aria-label="Paths to the repository's records">
+        <li
+          v-for="l in LANES"
+          :key="l.id"
+          class="group grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1 rounded-(--ui-radius) border border-default bg-default px-4 py-3 transition-[border-color] duration-(--motion-base) data-[on]:border-(--site-signal) md:grid-cols-[0.75rem_minmax(0,15rem)_minmax(2rem,1fr)_auto]"
+          :data-on="uses(l.id) ? '' : undefined"
+          :data-testid="`lane-${l.id}`"
+        >
+          <span class="size-2.5 rounded-full border-[1.5px] border-(--site-connector) group-data-[on]:border-(--site-signal) group-data-[on]:bg-(--site-signal)" aria-hidden="true" />
           <span class="min-w-0">
             <span class="block font-semibold text-highlighted">{{ l.label }}</span>
             <span class="block text-sm text-muted">{{ l.detail }}</span>
           </span>
-          <span class="lane-wire" aria-hidden="true" />
-          <span class="lane-state font-mono text-xs">{{ uses(l.id) ? `${client.name}'s path` : "not used" }}</span>
+          <span class="hidden border-t border-dashed border-(--site-connector) md:block group-data-[on]:border-t-2 group-data-[on]:border-solid group-data-[on]:border-(--site-signal)" aria-hidden="true" />
+          <span class="col-start-2 font-mono text-xs text-muted md:col-start-auto group-data-[on]:font-semibold group-data-[on]:text-highlighted">{{ uses(l.id) ? `${client.name}'s path` : "not used" }}</span>
         </li>
       </ol>
       <Transition name="state" mode="out-in">
@@ -76,60 +84,3 @@ function onKey(e: KeyboardEvent, i: number) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.client {
-  display: flex;
-  min-height: 2.75rem;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.125rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-bg);
-  padding: 0.625rem 0.875rem;
-  text-align: left;
-  transition: border-color var(--motion-fast) var(--motion-ease-standard);
-}
-.client[aria-selected="true"] { border: 2px solid var(--ui-primary); padding: calc(0.625rem - 1px) calc(0.875rem - 1px); }
-.client:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
-.lanes { display: grid; gap: 0.75rem; }
-/* A lane: its node, what it carries, a fine connector into the records, and its state in words. */
-.lane {
-  display: grid;
-  grid-template-columns: 0.75rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.25rem 0.875rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-bg);
-  padding: 0.75rem 1rem;
-  transition: border-color var(--motion-base) var(--motion-ease-standard);
-}
-@media (min-width: 768px) {
-  .lane { grid-template-columns: 0.75rem minmax(0, 15rem) minmax(2rem, 1fr) auto; }
-}
-.lane-node {
-  width: 0.625rem;
-  height: 0.625rem;
-  border: 1.5px solid var(--site-connector);
-  border-radius: 9999px;
-}
-.lane-wire {
-  display: none;
-  height: 0;
-  border-top: 1px dashed var(--site-connector);
-}
-@media (min-width: 768px) {
-  .lane-wire { display: block; }
-}
-.lane-state { grid-column: 2 / -1; color: var(--ui-text-muted); }
-@media (min-width: 768px) {
-  .lane-state { grid-column: auto; }
-}
-/* A live lane: the signal, and a heavier border, node and connector, and its state named. */
-.lane[data-on] { border-color: var(--site-signal); }
-.lane[data-on] .lane-node { border-color: var(--site-signal); background: var(--site-signal); }
-.lane[data-on] .lane-wire { border-top: 2px solid var(--site-signal); }
-.lane[data-on] .lane-state { color: var(--ui-text-highlighted); font-weight: 600; }
-</style>
