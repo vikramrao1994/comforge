@@ -24,11 +24,18 @@ measured with homepage-005's scripts, unchanged.
 - [`trial/`](trial/rubric.md): the blind assessment's rubric, the label mapping and the
   assessors' replies
 
+After the two revisions on the pull request: `composition-revised.json`, `page-text-revised.txt`,
+`perf-revised.json` and `lighthouse-revised.json` (the same measurements on the revised head);
+[`trial-2/`](trial-2/rubric.md) (the second blind assessment: the first delivery and the revised
+page under each of two headlines); [`motion.mjs`](motion.mjs) and [`motion.json`](motion.json) (the
+handoff's playback captured on the generated site, with and without reduced motion). The switch
+between agents the page states is `../agent-interop-001/trial.json`, unchanged.
+
 The cross-agent run itself is a recorded demo, not a file here:
 [`docs/demos/connected-agents.md`](../../docs/demos/connected-agents.md), with its structured
 evidence in `docs/demos/data/connected-agents.json`; CI re-records both on every pull request.
 
 Screenshots are not committed. The before and after full-page screenshots (360 to 1920 px, light
-and dark) and the assessors' tiles are attached to the pull request as verified artifacts, each
-bound to the commit it shows. The issue's four input artifacts were pulled with
+and dark), the revised head's, the motion frames and the assessors' tiles are attached to the
+pull request as verified artifacts, each bound to the commit it shows. The issue's four input artifacts were pulled with
 `comforge artifacts pull --issue 165` and verified against their manifests before use.

@@ -30,7 +30,8 @@ test.describe("progressive enhancement", () => {
       page.getByRole("heading", { name: "Every session starts with what your team decided." }),
     ).toBeVisible();
     await expect(page.locator(".reveal-armed")).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "Install command" })).toContainText(
+    // The install command, verbatim from the quickstart, in the adoption chapter.
+    await expect(page.locator("#start")).toContainText(
       "npm install --save-dev --save-exact @comforge/cli @comforge/knowledge",
     );
     await expect(page.getByRole("heading", { name: "Evidence over promises." })).toBeVisible();

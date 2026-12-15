@@ -51,18 +51,19 @@ test("code copy copies the selected install path", async ({ page, context }) => 
   );
 });
 
-test("the hero install command is the quickstart's first command, and copies", async ({
+test("the adoption chapter's install command is the quickstart's first command, and copies", async ({
   page,
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.getByTestId("install-copy").click();
+  await page.locator("#start").getByTestId("copy-button").click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe("npm install --save-dev --save-exact @comforge/cli @comforge/knowledge");
+  const first = (copied.split("\n")[0] ?? "").replace(/\s+#.*$/, "");
+  expect(first).toBe("npm install --save-dev --save-exact @comforge/cli @comforge/knowledge");
   await page.goto("/docs/getting-started/quickstart-cli");
-  await expect(page.locator("main")).toContainText(copied);
+  await expect(page.locator("main")).toContainText(first);
 });
 
 test("the homepage's actions lead to the setup prompt and the recorded session", async ({

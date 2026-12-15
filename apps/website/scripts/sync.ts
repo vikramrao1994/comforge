@@ -29,7 +29,12 @@ import {
 import { buildAdoption, type CatalogInput } from "../lib/adoption";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
-import { buildConnected, buildRepositoryCase, ConnectedProblem } from "../lib/connected";
+import {
+  buildConnected,
+  buildRepositoryCase,
+  buildSwitch,
+  ConnectedProblem,
+} from "../lib/connected";
 import {
   ASSET_DIR,
   assetPath,
@@ -1055,9 +1060,10 @@ export function generate(): {
   try {
     const connected = buildConnected(read);
     const repositoryCase = buildRepositoryCase(read);
+    const switched = buildSwitch(read);
     files.set(
       "data/connected.json",
-      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase }, null, 2)}\n`,
+      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase, switched }, null, 2)}\n`,
     );
   } catch (e) {
     if (!(e instanceof ConnectedProblem)) throw e;

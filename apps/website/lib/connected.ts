@@ -24,6 +24,7 @@ import { displayCommand, parseTranscript, type Step } from "./session";
 export const CONNECTED_DEMO = "docs/demos/connected-agents.md";
 export const CONNECTED_DATA = "docs/demos/data/connected-agents.json";
 export const REPOSITORY_CASE = "evidence/homepage-006/repository-case.json";
+export const SWITCH_TRIAL = "evidence/agent-interop-001/trial.json";
 
 export class ConnectedProblem extends Error {}
 
@@ -331,5 +332,72 @@ export function buildRepositoryCase(read: (rel: string) => string): RepositoryCa
     mergedHead: e.mergedHead,
     reviewRecorded: review.recorded,
     source: REPOSITORY_CASE,
+  };
+}
+
+const Trial = z.object({
+  schema: z.literal("comforge-evidence-agent-interop-trial/v1"),
+  world: z.string(),
+  steps: z.array(
+    z.object({
+      role: z.string(),
+      by: z.string(),
+      context: z.string().optional(),
+      result: z.string(),
+      contamination: z.string().optional(),
+    }),
+  ),
+  duplicateWrites: z.number().int(),
+});
+
+export interface SwitchFacts {
+  /** The agents that worked on the one task, in order, as recorded. */
+  agents: string[];
+  /** All the second agent was told. */
+  prompt: string;
+  pullRequest: number;
+  duplicateWrites: number;
+  synthetic: boolean;
+  /** The second agent also read something it should not have had: stated wherever this is shown. */
+  contaminated: boolean;
+  source: string;
+}
+
+/**
+ * Switching agents mid-task without re-entering context (revision 2 of #165): the cross-agent
+ * trial of agent-interop-001, three real coding agents on one task. What the record says is
+ * stated as it is, including that the second agent's run was contaminated by a stray local file.
+ */
+export function buildSwitch(read: (rel: string) => string): SwitchFacts {
+  const parsed = Trial.safeParse(JSON.parse(read(SWITCH_TRIAL)));
+  if (!parsed.success)
+    throw new ConnectedProblem(`${SWITCH_TRIAL}: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+  const t = parsed.data;
+  const agentSteps = t.steps.filter((x) => /^(Claude Code|Codex|OpenCode)\b/.test(x.by));
+  const agents = agentSteps.map((x) => x.by.replace(/ \(.*$/, ""));
+  if (agents.length < 3 || new Set(agents).size !== agents.length)
+    throw new ConnectedProblem(
+      `${SWITCH_TRIAL}: expected three different coding agents, found ${agents.join(", ")}`,
+    );
+  const second = agentSteps[1];
+  const prompt = second?.context?.match(/^only '([^']+)'/)?.[1];
+  if (!prompt)
+    throw new ConnectedProblem(
+      `${SWITCH_TRIAL}: the second agent's context is no longer a single prompt`,
+    );
+  const pr = agentSteps.at(-1)?.result.match(/opened PR #(\d+)/)?.[1];
+  if (!pr)
+    throw new ConnectedProblem(`${SWITCH_TRIAL}: the last agent no longer opens the pull request`);
+  for (const x of agentSteps.slice(0, 2))
+    if (!/verify PASS/.test(x.result))
+      throw new ConnectedProblem(`${SWITCH_TRIAL}: ${x.by} did not end on verify PASS`);
+  return {
+    agents,
+    prompt,
+    pullRequest: Number(pr),
+    duplicateWrites: t.duplicateWrites,
+    synthetic: /synthetic GitHub/.test(t.world),
+    contaminated: agentSteps.some((x) => !!x.contamination),
+    source: SWITCH_TRIAL,
   };
 }

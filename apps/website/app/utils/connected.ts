@@ -13,9 +13,9 @@ import { CLIENTS } from "./homepage";
  * tools) and docs/concepts/tool-call-enforcement.md.
  */
 export const LANES = [
-  { id: "local", label: "Local CLI and hook", detail: "start, verify, deliver, enforce" },
-  { id: "read", label: "MCP host, read-only", detail: "knowledge and evidence" },
-  { id: "write", label: "MCP host, authorized", detail: "specifications, files, reviews, if granted" },
+  { id: "local", label: "Local CLI and hook" },
+  { id: "read", label: "MCP host, read-only" },
+  { id: "write", label: "MCP host, writes if granted" },
 ] as const;
 export type LaneId = (typeof LANES)[number]["id"];
 
@@ -23,8 +23,8 @@ const verifiedOf = (name: (typeof CLIENTS)[number]["name"]) => CLIENTS.find((c) 
 
 /**
  * The clients the chapter can select, each with the paths it uses and how far that was verified
- * (the verification is CLIENTS', so it has one owner). A path a client can use is not a
- * permission it has: the host's principal decides that.
+ * (the verification is CLIENTS', so it has one owner; an untested client is listed as untested).
+ * A path a client can use is not a permission it has: the host's principal decides that.
  */
 export const CONNECTED_CLIENTS = [
   {
@@ -32,7 +32,6 @@ export const CONNECTED_CLIENTS = [
     name: "ChatGPT",
     to: "/docs/recipes/17-remote-http-mcp",
     lanes: ["read", "write"] as LaneId[],
-    through: "Remote MCP over HTTP, via a host you run and authenticate; nothing runs locally.",
     verified: `${verifiedOf("ChatGPT")}: files read as embedded resources; images dropped, links not fetched`,
   },
   {
@@ -40,7 +39,6 @@ export const CONNECTED_CLIENTS = [
     name: "Claude Code",
     to: "/integrations/claude-code",
     lanes: ["local", "read"] as LaneId[],
-    through: "MCP over stdio, the CLI and the tool-call hook, in its own checkout.",
     verified: verifiedOf("Claude Code"),
   },
   {
@@ -48,7 +46,6 @@ export const CONNECTED_CLIENTS = [
     name: "Codex",
     to: "/integrations/codex",
     lanes: ["local", "read"] as LaneId[],
-    through: "MCP over stdio, the CLI and the tool-call hook, in its own checkout.",
     verified: `${verifiedOf("Codex")}, macOS, an alpha build`,
   },
   {
@@ -56,23 +53,30 @@ export const CONNECTED_CLIENTS = [
     name: "OpenCode",
     to: "/integrations/opencode",
     lanes: ["local", "read"] as LaneId[],
-    through: "MCP over stdio, the CLI and its plugin, in its own checkout.",
     verified: verifiedOf("OpenCode"),
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    to: "/integrations/cursor",
+    lanes: ["read"] as LaneId[],
+    verified: verifiedOf("Cursor"),
   },
   {
     id: "host",
     name: "Your own host",
     to: "/docs/api/mcp",
     lanes: ["read", "write"] as LaneId[],
-    through: "Your server, with the SDK: your authentication maps each caller to a principal with its profiles and repositories.",
     verified: verifiedOf("Any MCP client"),
   },
 ] as const;
 
 /**
- * The hero's constellation (#165): the repository at the centre, the records an agent works with
- * on the inner orbit, the ways in on the outer one. Each node links to the chapter that shows it;
- * angles in degrees, 0 at three o'clock, clockwise.
+ * The hero's constellation (#165, revisions 1 and 2): your repository at the centre, the records
+ * agents work with on the inner orbit, and on the outer one the tools you already have, each a
+ * live path into the same repository. Every node links to the chapter that shows it; a client's
+ * name here is no claim about how far it was verified, which the linked chapter states for each.
+ * Angles in degrees, 0 at three o'clock, clockwise.
  */
 export const CONSTELLATION = {
   records: [
@@ -82,9 +86,11 @@ export const CONSTELLATION = {
     { label: "Artifacts", to: "#artifacts", angle: 20 },
     { label: "Pull requests", to: "#workflow", angle: 154 },
   ],
-  paths: [
-    { label: "MCP · HTTP", to: "#connected-agents", angle: 235 },
-    { label: "MCP · stdio", to: "#connected-agents", angle: 305 },
-    { label: "CLI", to: "#connected-agents", angle: 90 },
+  tools: [
+    { label: "ChatGPT", to: "#connected-agents", angle: 218 },
+    { label: "Claude Code", to: "#connected-agents", angle: 322 },
+    { label: "Codex", to: "#connected-agents", angle: 38 },
+    { label: "OpenCode", to: "#connected-agents", angle: 142 },
+    { label: "GitHub", to: "#workflow", angle: 90 },
   ],
 } as const;

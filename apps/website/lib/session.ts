@@ -139,6 +139,8 @@ export interface Session {
     status: string;
     checks: string;
     pullRequest: number;
+    /** The change the agent committed, read from the recorded command that appended it. */
+    change: { file: string; added: string[]; subject: string };
     transcript: string;
   };
   transcripts: Record<string, string>;
@@ -196,6 +198,19 @@ export function buildSession(read: (rel: string) => string): Session {
   const start = find(flow.steps, "comforge start", flow.file);
   const verify = find(flow.steps, "comforge verify", flow.file);
   const deliver = find(flow.steps, "comforge deliver", flow.file);
+  // The commit: a recorded `printf '<lines>' >> <file> && git commit -qam $'<subject>…'`. The
+  // lines it appends are the change, so a diff of additions is read from the command, not drawn.
+  const commitStep = flow.steps.find((s) => s.command.join(" ").includes("git commit"));
+  const appended = commitStep?.command
+    .join(" ")
+    .match(/printf '((?:[^'\\]|\\.)*)' >> (\S+) && git commit -qam \$'([^\\']+)/);
+  if (!appended)
+    throw new SessionProblem(`${flow.file}: the commit step no longer appends lines with printf`);
+  const added = (appended[1] as string)
+    .split("\\n")
+    .filter((l) => l !== "")
+    .map((l) => l.replaceAll("\\t", "\t"));
+  if (added.length === 0) throw new SessionProblem(`${flow.file}: the commit appends no line`);
   const commit = value(verify, /^ {2}commit: ([0-9a-f]{40})$/, flow.file);
   const status = value(verify, /^ {2}status: ([A-Z]+)$/, flow.file);
   const pullRequest = Number(value(deliver, /^ {2}pullRequest: (\d+)$/, flow.file));
@@ -274,6 +289,7 @@ export function buildSession(read: (rel: string) => string): Session {
       status,
       checks: checks.map((c) => `${c.name} exit ${c.exitStatus}`).join(", "),
       pullRequest,
+      change: { file: appended[2] as string, added, subject: appended[3] as string },
       transcript: flow.file,
     },
     transcripts,

@@ -15,6 +15,12 @@ the head this report is committed in.
 **State: implemented, not deployed.** Deployment follows the existing hosting path after a
 person merges.
 
+**Revised twice on the pull request.** The sections up to [Verification](#verification) describe
+the first delivery (`9b978e4`). [Revision 1](#revision-1-visual-storytelling) and
+[Revision 2](#revision-2-positioning) changed the hero, the chapter order, the connected-agents
+chapter, delivery and validation. Where they differ from the first delivery, the revision
+sections and [the measurements after them](#measurements-after-the-revisions) are current.
+
 ## Inputs and baseline
 
 The issue's four artifacts were pulled with `comforge artifacts pull --issue 165`, and all four
@@ -331,6 +337,7 @@ Run on this head, macOS, Bun 1.4.1:
 |---|---|
 | `bun tooling/demos/demos.ts --check --demo connected-agents` (the new demo re-records byte for byte) | pass |
 | `apps/website`: `sync:check`, `check:design` (with the new `signal` rule), `test` (246), `generate`, `typecheck`, `check:output` (homepage document 23,871 B gzip) | pass |
+| After the revisions: `test` (250), `test:e2e` (215), `check:output`, and the demo re-recording | pass |
 | `bun run test:e2e` (214; desktop and mobile; no-JS, reduced motion, axe in both themes after the session, the gate, the clients and the relay were used) | pass |
 | New tests | `connected.test.ts` (stages, principals, joins and the build problems they raise, the repository case); `homepage.test.ts` (client labels from `CLIENTS`, lanes, constellation anchors, the kicker says MCP); `setupPrompt.test.ts` (the remote step, no credential, URL validation); `design.test.ts` (the signal rule); e2e: chapter order with `#connected-agents`, the constellation's links, client and permission labels, the relay's keyboard, playback, pause, leaving the screen, reduced motion and quiet live region, the remote setup choice through to `/start`, the grammar across chapters, no-JS reading of the relay and the clients |
 | Root `bun run lint`, `typecheck`, `validate`, `test` | pass |
@@ -338,6 +345,135 @@ Run on this head, macOS, Bun 1.4.1:
 Matched before and after screenshots (360 to 1920 px, light and dark, full page) and the
 assessors' tiles are attached to the pull request as verified artifacts, each bound to the
 commit it shows.
+
+## Revision 1: visual storytelling
+
+After the first delivery, a review of the desktop dark screenshot at `9b978e4` found the
+engineering and evidence sound but the page "too documentation-like". It was published as a
+discussion comment on #165 with three verified artifacts: two mockups and a motion note. The
+owner asked for it to be executed.
+
+| Asked | Done |
+|---|---|
+| Hero: the orbit as a signature visual, about 60% of the hero's visual area, on a full-bleed grid, with coherent active paths and restrained cyan; install and client detail moved to adoption | The constellation is about 2.5 times its former area: three fifths of the hero's width from 1024 px, on a 72 px grid that fades out from it. The tools' paths are drawn in the signal into the repository mark, with one faint glow where they meet. The install command and the client list left the hero; a test refuses `npm install` there |
+| Connected agents: a visual ecosystem instead of a dashboard; packets moving along verified paths; no implied agent messaging; the transcript behind an Evidence disclosure; playback, pause and step, reduced motion, no-JS | `AgentRelay` is now a stage. A planning client, a coding agent and a review client sit around the repository's records. In each recorded stage one packet travels the path that stage used, and the repository's records fill in as the run creates them. Every path ends at the repository, never at another client. The transcript of all five stages, the refusal and the fixture's limits are behind "Recorded evidence", a native disclosure. The default story has no fixed-height frame and no nested scrolling. The parser, the joins, the refusal and the provenance are unchanged |
+| Client marks only if permitted; configured clients apart from tested transports | No marks: none are ours to use. The stage names roles and transports as recorded. Named clients and how far each was verified are a separate, quieter section, which now lists Cursor as untested |
+| Delivery: document, diff, seal and pull request instead of timeline labels; real evidence linked | Four objects on one rail: a sheet with the issue and its digest; the two lines the recorded commit appended to the `Makefile`, parsed from its command, where a changed command fails the build; a PASS seal on the commit; the pull request for that commit only. Each links the transcript |
+| Governance: a dependency visualization instead of repetitive cards, where evidence supports it | One graph of the fixture's layers. `api → domain` is allowed (exit 0). `domain → storage` is refused (exit 1, with its rule). The import that resolved to nothing hangs from `api` as incomplete (exit 4). Layers are read from the fixtures' paths |
+| Keep repository intelligence; vary layouts; fewer bordered panels; slate and both themes | Unchanged composition there. Stations, lanes and objects hang from hairlines instead of sitting in boxes |
+
+Not done: "recognizable client marks" (not permitted), and anything the fixtures do not record.
+The #163 screenshots' provenance is stated as before: bound to `e84a9c8`, not the merged head.
+
+### Motion evidence
+
+`evidence/homepage-006/motion.mjs` presses Play on the generated site and captures the stage 120 ms
+after each stage change and again once settled, at 1440 px (dark) and 390 px (light), then with
+reduced motion ([`motion.json`](../../evidence/homepage-006/motion.json)). In transit the packet
+is 2 to 7 px from rest (the entrance curve covers most of the path in its first frames), and settled it is 0. The verify stage holds its packet (0 px, nothing
+travels). After the last stage nothing is running and nothing loops. With reduced motion, Play
+settles on the last stage in one step with no animation. The frames are attached to the pull
+request.
+
+## Revision 2: positioning
+
+A second comment, the owner's positioning: lead with vendor independence, interoperability with
+existing tools and productivity through continuity; governance and evidence are the means, not
+the pitch. It proposed the hero line *Your tools. Your agents. No lock-in.* and asked for a blind
+test of both headlines, keeping the brand headline if it was understood better.
+
+**The comparison.** Three blind assessors each read three versions: the first delivery and the
+revised page under each headline, otherwise identical. The rubric, written beforehand, is
+[`trial-2/rubric.md`](../../evidence/homepage-006/trial-2/rubric.md). The replies are in
+[`trial-2/assessors.md`](../../evidence/homepage-006/trial-2/assessors.md).
+
+| Dimension (1–5, median of 3) | First delivery | Revised, brand headline | Revised, "No lock-in" headline |
+|---|---|---|---|
+| Vendor independence (first two chapters) | 2 | **4** | 5 |
+| Interoperability with existing tools (first two chapters) | 3 | **4** | 4 |
+| Productivity through continuity (first two chapters) | 2 | **3** | 3 |
+| Visual distinctiveness | 4 | **4** | 4 |
+| Visual hierarchy | 4 | **4** | 4 |
+| MCP and permissions comprehension | 4 | **4** | 4 |
+| Product credibility | 5 | **5** | 5 |
+| Mobile usability | 4 | **4** | 4 |
+
+**The headline.** Two assessors found the brand headline understood sooner, because it "names a
+problem and a role for the product", where "No lock-in" "tells you what it is not, not what it
+does". The third split it: the proposed line says sooner why a reader would want the product,
+the brand line what it is. All three scored the proposed line equal or higher on vendor
+independence. By the revision's own rule the brand headline stays, so the README and the social
+card are unchanged. The proposed line was not dropped: it now stands directly under the
+headline, large, ahead of the summary. That change was made after the assessment, in answer to
+the weakness all three named in the brand version (the independence message was "one small grey
+line"), and was not re-assessed.
+
+**Disagreements and what the scores do not show:**
+
+- The revisions did not raise visual distinctiveness or hierarchy above the first delivery's 4,
+  on static tiles. One assessor scored the first delivery's hierarchy and MCP comprehension 3.
+- Productivity through continuity reached only 3. What is saved is named ("without re-entering
+  context") but bounded only further down the page. The chapter now links the proof ("What it
+  saved, and where it did not").
+- No assessor saw motion or an interactive state.
+
+What else changed for the positioning:
+
+| Asked | Done |
+|---|---|
+| Supporting copy; "no lock-in" qualified | "Connect your existing engineering tools, carry context across agents and ship with confidence." Under the actions: "No lock-in to one agent or provider: your context lives in your repository. Not a promise of zero migration cost or universal compatibility." |
+| Existing tools, Comforge augmenting them | The constellation's outer orbit is now the tools a team already has (ChatGPT, Claude Code, Codex, OpenCode, GitHub) instead of protocol names. Each links to where its verification is stated. The repository station reads "Your repository on GitHub", and the coding agent runs "your checks" |
+| The message in the first two chapters | Connected agents moved directly after the hero, as in the revision's mockup. The original specification placed it after the recorded session; the session is now third |
+| Switching clients without re-entering context, from recorded operations | "Switched mid-task", from the cross-agent trial (`evidence/agent-interop-001/trial.json`). Claude Code started. Codex continued from the single prompt "continue DEMO-001". OpenCode reviewed and opened the pull request, with no duplicate write. The page states that it ran on a synthetic GitHub and that Codex also read a stray local draft (the trial's recorded contamination). The build fails if the record stops saying any of it |
+| Productivity tied to continuity, with its limits | The proof's lead: "Continuity should mean less repeated context and rework. One exploratory campaign measured it; another found no saving." The figures, the method and the negative campaign are unchanged |
+| Portability and incremental adoption, where implemented | In adoption: "Nothing is locked away: decisions are Markdown in your repository; specifications and reviews are GitHub issues and comments", with the recorded [adoption of work already under way](../demos/adopt-existing-work.md). The three install paths (read-only, agent setup, governed changes) were already there. No export feature is claimed: there is none beyond those formats |
+
+## Measurements after the revisions
+
+Final head, measured with the same scripts and on the same machine as before; nine Lighthouse
+runs.
+
+| | Base `338ceb9` | First delivery | After the revisions |
+|---|---|---|---|
+| Visible words (1440 px, hydrated) | 949 | 1,164 | **1,204** |
+| Page height, 1440 / 390 / 360 px | 7,434 / 10,654 / 10,859 | 9,239 / 13,242 / 13,473 | 9,452 / 13,707 / 14,047 |
+| Horizontal overflow at 360–1920 px, both themes | none | none | none |
+| Lighthouse mobile LCP / FCP (median of 9) | 2,631 / 2,556 ms | 2,798 / 2,500 ms | **2,962** / 2,577 ms |
+| Lighthouse desktop LCP (median of 9) | 591 ms | 637 ms | **633 ms** |
+| Lighthouse performance, mobile / desktop; CLS | 93 / 100; 0 | 92 / 100; 0 | 91 / 100; 0 |
+| Unthrottled local LCP, 1440 / 390 px | 80 / 64 ms | 96 / 72 ms | 96 / 92 ms |
+| Homepage document, gzip (`check:output`) | 19,122 B | 23,871 B | 25,057 B (budget 35,000 B) |
+
+**Words.** 1,204 is 154 over the issue's ceiling and 40 more than the first delivery. Revision 2 asked for
+about 115 new words: the positioning line and its qualification (30), the switch between agents
+with its contamination (20), the proof's lead (17), portability and adoption (24), and the tools
+on the orbit and two links. Revision 1 hid the transcript (−45) and replaced three validation
+cards with one graph (−24). The hero lost its install line and client list (−35), and Cursor's
+"untested" moved into the client list. Meeting the ceiling would mean dropping a qualification
+or a disclosure, which the issue rules out, so the count is reported, not met.
+
+**Lighthouse, mobile: worse again, and partly understood.** The simulated LCP's median is now
+2,962 ms: 2,631 ms on the base, 2,798 ms at the first delivery. FCP is 2,577 ms against 2,556 ms.
+Desktop is 633 ms, and unthrottled LCP is 96 / 92 ms. Single runs land on steps one simulated
+round trip apart: 2,625, about 2,790 or about 2,962 ms.
+
+What this revision's tests add to [the first investigation](#lighthouse-lcp-a-regression-and-what-it-is):
+
+- **The step depends on the document and the render-blocking stylesheet together.** At about
+  60 KB gzip combined, FCP moves a step. At 61.4 KB every run was slow (FCP 2,719 ms); at
+  59.9 KB FCP is back at the base's median.
+- **What was done.** The Evidence disclosure now adds each stage's raw commands and output when
+  hydrated. Without JavaScript it keeps the refusal, the fixture's limits and the transcript's
+  link, and the page shows the picture, the five stages and the repository's records. That took
+  1.1 KB off the document.
+- **What was tried and not kept.** Not inlining three components' CSS made Nuxt inline the whole
+  stylesheet instead: a 60 KB document, mobile back at the base's level, desktop 60 ms worse,
+  and the document budget broken.
+- **What remains.** LCP still lands on its slower steps in six of nine runs. The cause is the
+  site-wide stylesheet (35 KB gzip, shared by every route) sitting next to a homepage document
+  that grew by 6 KB over two initiatives. homepage-005 named the fix, splitting or trimming that
+  stylesheet, and the issue says not to reopen it here. This is the main unresolved item of the
+  change.
 
 ## Limits and residual risks
 
@@ -347,9 +483,15 @@ commit it shows.
   the reason given above.
 - The chapter is long on a phone, and the client choice needs a tap to show the coding agents'
   paths.
+- After the revisions, productivity through continuity is the weakest of the three promises as
+  read by the assessors (median 3), and the revisions' motion and interactive states were not
+  assessed by anyone but the tests.
+- "Your tools" is evidenced for agents and GitHub only. No other engineering tool is integrated,
+  and the page names none.
 - The word count is over the ceiling, for the reason given above.
-- Lighthouse's mobile LCP is one simulated round trip slower and desktop 46 ms slower, both
-  [unresolved](#lighthouse-lcp-a-regression-and-what-it-is). Unthrottled LCP, FCP and CLS are
+- Lighthouse's mobile LCP is two simulated round trips slower than the base after the revisions
+  (2,962 against 2,631 ms) and desktop 42 ms slower, both
+  [unresolved](#measurements-after-the-revisions). Unthrottled LCP, FCP and CLS are close to
   unchanged.
 - `CodeCopy`'s tab row still clips at 390 px. This change does not touch `CodeCopy`, and it stays
   [deferred](homepage-005.md#deferred-findings).

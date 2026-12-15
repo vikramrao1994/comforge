@@ -23,7 +23,7 @@ const client = computed(() => CONNECTED_CLIENTS[active.value] ?? CONNECTED_CLIEN
 const uses = (lane: string) => (client.value.lanes as readonly string[]).includes(lane);
 
 function onKey(e: KeyboardEvent, i: number) {
-  const d = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
   if (!d) return;
   e.preventDefault();
   const n = (i + d + CONNECTED_CLIENTS.length) % CONNECTED_CLIENTS.length;
@@ -33,15 +33,16 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <div ref="root" class="grid gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:gap-12" data-testid="client-paths">
-    <div role="tablist" aria-label="Clients" aria-orientation="vertical" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+  <div ref="root" data-testid="client-paths">
+    <h3 class="text-lg font-semibold text-highlighted">Which client, which path</h3>
+    <div role="tablist" aria-label="Clients" class="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-b border-default">
       <button
         v-for="(c, i) in CONNECTED_CLIENTS"
         :id="`client-tab-${i}`"
         :key="c.id"
         type="button"
         role="tab"
-        class="flex min-h-11 flex-col items-start gap-0.5 rounded-(--ui-radius) border border-default bg-default px-3.5 py-2.5 text-left transition-[border-color] duration-(--motion-fast) aria-selected:border-2 aria-selected:border-(--ui-primary) aria-selected:px-[calc(0.875rem-1px)] aria-selected:py-[calc(0.625rem-1px)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-primary)"
+        class="-mb-px flex min-h-11 flex-col items-start gap-0.5 border-b-2 border-transparent pb-2 pr-1 text-left transition-[border-color] duration-(--motion-fast) aria-selected:border-(--ui-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-primary)"
         :aria-selected="i === active"
         aria-controls="client-panel"
         :tabindex="i === active ? 0 : -1"
@@ -55,21 +56,20 @@ function onKey(e: KeyboardEvent, i: number) {
       </button>
     </div>
 
-    <div id="client-panel" role="tabpanel" :aria-labelledby="`client-tab-${active}`" class="min-w-0">
+    <div id="client-panel" role="tabpanel" :aria-labelledby="`client-tab-${active}`" class="mt-2 min-w-0">
       <!-- The three paths, each a lane into the same records; the chosen client's lanes are live:
            the signal, a heavier border, node and connector, and the state named in words. -->
-      <ol class="grid gap-3" aria-label="Paths to the repository's records">
+      <ol aria-label="Paths to the repository's records">
         <li
           v-for="l in LANES"
           :key="l.id"
-          class="group grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1 rounded-(--ui-radius) border border-default bg-default px-4 py-3 transition-[border-color] duration-(--motion-base) data-[on]:border-(--site-signal) md:grid-cols-[0.75rem_minmax(0,15rem)_minmax(2rem,1fr)_auto]"
+          class="group grid grid-cols-[0.75rem_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1 border-b border-default py-3 md:grid-cols-[0.75rem_minmax(0,15rem)_minmax(2rem,1fr)_auto]"
           :data-on="uses(l.id) ? '' : undefined"
           :data-testid="`lane-${l.id}`"
         >
           <span class="size-2.5 rounded-full border-[1.5px] border-(--site-connector) group-data-[on]:border-(--site-signal) group-data-[on]:bg-(--site-signal)" aria-hidden="true" />
           <span class="min-w-0">
             <span class="block font-semibold text-highlighted">{{ l.label }}</span>
-            <span class="block text-sm text-muted">{{ l.detail }}</span>
           </span>
           <span class="hidden border-t border-dashed border-(--site-connector) md:block group-data-[on]:border-t-2 group-data-[on]:border-solid group-data-[on]:border-(--site-signal)" aria-hidden="true" />
           <span class="col-start-2 font-mono text-xs text-muted md:col-start-auto group-data-[on]:font-semibold group-data-[on]:text-highlighted">{{ uses(l.id) ? `${client.name}'s path` : "not used" }}</span>
@@ -77,7 +77,7 @@ function onKey(e: KeyboardEvent, i: number) {
       </ol>
       <Transition name="state" mode="out-in">
         <p :key="client.id" class="mt-5 text-sm text-highlighted" data-testid="client-detail">
-          {{ client.through }} <span class="text-muted">Verified: {{ client.verified }}.</span>{{ " " }}
+          Verified: {{ client.verified }}.{{ " " }}
           <NuxtLink :to="client.to" class="text-primary underline underline-offset-2">Setup and limits</NuxtLink>
         </p>
       </Transition>

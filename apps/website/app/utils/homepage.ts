@@ -23,11 +23,6 @@ export const CLIENTS = [
   { name: "Any MCP client", to: "/integrations/generic", note: "stdio or HTTP", verified: "SDK client, CI" },
 ] as const;
 
-/** The hero's one command: the quickstart's first line, verbatim, without its trailing comment. */
-export function firstCommand(quickstart: string): string {
-  return (quickstart.split("\n")[0] ?? "").replace(/\s+#.*$/, "");
-}
-
 /** A generated percentage with a typographic minus. */
 const signed = (s: string | undefined) => (s ?? "").replace("-", "−");
 
@@ -77,15 +72,33 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
 }
 
 /**
- * The hero. The headline is the brand headline (docs/contributing/visual-identity.md#identity),
- * shared with the README and the social card since #162; the category stays the kicker. The
- * sentence names what the harness gives an agent, in the order the page then shows it.
+ * The hero's two candidate headlines (#165, revision 2). `brand` is the brand headline
+ * (docs/contributing/visual-identity.md#identity), shared with the README and the social card
+ * since #162. `independence` is the owner's positioning: vendor independence, interoperability
+ * and continuity first. Both were compared blind for comprehension: two of three assessors
+ * understood the brand headline sooner (it says what the product is), and all three found the
+ * other stronger on independence. So the brand headline leads and the positioning line stands
+ * directly under it (docs/reports/homepage-006.md#revision-2-positioning).
+ */
+export const HEADLINES = {
+  brand: ["Your agents write code.", "Comforge makes the work hold together."],
+  independence: ["Your tools. Your agents.", "No lock-in."],
+} as const;
+
+/**
+ * The hero. The category stays the kicker; the sentence is the promise in the order the page
+ * then shows it (connect, carry, ship). "No lock-in" is qualified where it is said: it means
+ * independence from one agent or provider and context the repository owns, not zero migration
+ * cost and not universal compatibility.
  */
 export const HERO = {
   kicker: "Open-source engineering harness for coding agents",
-  headline: ["Your agents write code.", "Comforge makes the work hold together."] as const,
-  summary:
-    "Your repository's decisions as context, its rules enforced by code, and pull requests opened only for the exact commit that passed. For the coding agents you already use.",
+  headline: HEADLINES.brand,
+  /** The owner's positioning, as the line directly under the headline. */
+  promise: HEADLINES.independence.join(" "),
+  summary: "Connect your existing engineering tools, carry context across agents and ship with confidence.",
+  qualifier:
+    "No lock-in to one agent or provider: your context lives in your repository. Not a promise of zero migration cost or universal compatibility.",
 };
 
 /** The page title: the headline as one line. */
@@ -101,8 +114,9 @@ export const CHAPTERS = {
   connected: {
     kicker: "Connected agents · MCP",
     heading: "Different agents. One engineering context.",
-    lead: "Plan in one application. Build in another. Review from anywhere. Each client reaches the same repository records through MCP or the CLI, with only what your host grants it.",
+    lead: "Plan in one application. Build in another. Review from anywhere, without re-entering context: the work lives with your repository; each client gets only what your host grants.",
     link: { label: "MCP reference", to: "/docs/api/mcp" },
+    proof: { label: "What it saved, and where it did not", to: "#proof" },
     quickstart: { label: "MCP quickstart", to: "/docs/getting-started/quickstart-mcp" },
   },
   knowledge: {
@@ -131,6 +145,7 @@ export const CHAPTERS = {
   proof: {
     kicker: "Measured",
     heading: "Evidence over promises.",
+    lead: "Continuity should mean less repeated context and rework. One exploratory campaign measured it; another found no saving.",
     link: { label: "Method, data and limits", to: "/benchmarks" },
     negative: { label: "The end-to-end campaign that found no saving", to: "/docs/benchmarks/e2e-001-diagnosis" },
   },
@@ -138,6 +153,9 @@ export const CHAPTERS = {
     kicker: "Get started",
     heading: "Your repository. Your agents. Your rules.",
     lead: "Start read-only: no GitHub credential, no configuration. Add governed changes when you choose an authorization mode.",
+    portable:
+      "Nothing is locked away: decisions are Markdown in your repository; specifications and reviews are GitHub issues and comments.",
+    adopt: { label: "Adopt work already under way", to: "/docs/demos/adopt-existing-work" },
   },
 };
 

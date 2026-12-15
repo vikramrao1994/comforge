@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildConnected,
   buildRepositoryCase,
+  buildSwitch,
   CONNECTED_DATA,
   CONNECTED_DEMO,
   ConnectedProblem,
   REPOSITORY_CASE,
+  SWITCH_TRIAL,
 } from "../../lib/connected";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -108,5 +110,25 @@ describe("the repository case (evidence/homepage-006)", () => {
       json.replace('"pulledVerified": 3', '"pulledVerified": 2'),
     );
     expect(() => buildRepositoryCase(fewer)).toThrow(/pulled verified/);
+  });
+});
+
+describe("switching agents mid-task (evidence/agent-interop-001)", () => {
+  it("names three different agents, the one prompt the second was given, and the contamination", () => {
+    const s = buildSwitch(read);
+    expect(s.agents).toEqual(["Claude Code", "Codex", "OpenCode"]);
+    expect(s.prompt).toBe("continue DEMO-001");
+    expect(s).toMatchObject({
+      pullRequest: 101,
+      duplicateWrites: 0,
+      synthetic: true,
+      contaminated: true,
+    });
+  });
+  it("is a build problem when the second agent was given more than one prompt", () => {
+    const more = changed(SWITCH_TRIAL, (json) =>
+      json.replace("only 'continue DEMO-001'", "the full specification"),
+    );
+    expect(() => buildSwitch(more)).toThrow(/single prompt/);
   });
 });

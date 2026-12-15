@@ -5,7 +5,7 @@ import {
   CLIENTS,
   campaignMethod,
   DEEPER,
-  firstCommand,
+  HEADLINES,
   HERO,
   measuredFigures,
   TITLE,
@@ -44,7 +44,9 @@ const campaign = {
 const copy = [
   HERO.kicker,
   ...HERO.headline,
+  HERO.promise,
   HERO.summary,
+  HERO.qualifier,
   ...Object.values(CHAPTERS).flatMap((c) => [
     "kicker" in c ? c.kicker : "",
     c.heading,
@@ -53,10 +55,6 @@ const copy = [
 ].join(" ");
 
 describe("homepage content (utils/homepage.ts)", () => {
-  it("takes the hero's command from the quickstart's first line, without its comment", () => {
-    expect(firstCommand("npm i a b   # or: bun add\nnpx comforge x")).toBe("npm i a b");
-    expect(firstCommand("")).toBe("");
-  });
   it("keeps all four figures, each under its claim-register condition", () => {
     const figures = measuredFigures(values, conditions);
     expect(figures.map((f) => f.label)).toEqual([
@@ -99,14 +97,33 @@ describe("homepage content (utils/homepage.ts)", () => {
     // The negative result is linked beside the positive one, never left out.
     expect(CHAPTERS.proof.negative.to).toBe("/docs/benchmarks/e2e-001-diagnosis");
   });
-  it("leads with the issue's headline and says what kind of thing Comforge is", () => {
-    expect(HERO.headline).toEqual([
+  it("leads with one of the two compared headlines and says what kind of thing Comforge is", () => {
+    expect(HEADLINES.brand).toEqual([
       "Your agents write code.",
       "Comforge makes the work hold together.",
     ]);
-    expect(TITLE).toBe("Your agents write code. Comforge makes the work hold together.");
+    expect(HEADLINES.independence).toEqual(["Your tools. Your agents.", "No lock-in."]);
+    // The blind comparison kept the brand headline; the positioning line stands under it.
+    expect(HERO.headline).toEqual(HEADLINES.brand);
+    expect(HERO.promise).toBe("Your tools. Your agents. No lock-in.");
+    expect(TITLE).toBe(HERO.headline.join(" "));
     expect(HERO.kicker).toMatch(/engineering harness/i);
-    expect(HERO.summary).toMatch(/coding agents you already use/);
+    expect(HERO.summary).toBe(
+      "Connect your existing engineering tools, carry context across agents and ship with confidence.",
+    );
+  });
+  it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
+    expect(HERO.qualifier).toMatch(/one agent or provider/);
+    expect(HERO.qualifier).toMatch(/your context lives in your repository/);
+    expect(HERO.qualifier).toMatch(
+      /Not a promise of zero migration cost or universal compatibility/,
+    );
+  });
+  it("ties the proof to continuity without a universal claim, and adoption to portability", () => {
+    expect(CHAPTERS.proof.lead).toMatch(/less repeated context and rework/);
+    expect(CHAPTERS.proof.lead).toMatch(/another found no saving/);
+    expect(CHAPTERS.start.portable).toMatch(/Markdown in your repository/);
+    expect(CHAPTERS.start.adopt.to).toBe("/docs/demos/adopt-existing-work");
   });
   it("keeps the copy short and free of claims the evidence cannot carry", () => {
     // The page's own words, apart from the recorded evidence its visuals show (#162: 50–65%
@@ -140,18 +157,28 @@ describe("connected agents (#165)", () => {
       ["claude-code", "codex", "opencode"].includes(x.id),
     ))
       expect(c.lanes).toContain("local");
-    expect(LANES.find((l) => l.id === "write")?.detail).toMatch(/if granted/);
+    expect(LANES.find((l) => l.id === "write")?.label).toMatch(/if granted/);
+    // An untested client is listed as untested, on the read path only.
+    expect(CONNECTED_CLIENTS.find((c) => c.id === "cursor")).toMatchObject({
+      verified: "untested",
+      lanes: ["read"],
+    });
   });
   it("maps every constellation node to a chapter anchor", () => {
-    for (const n of [...CONSTELLATION.records, ...CONSTELLATION.paths])
+    for (const n of [...CONSTELLATION.records, ...CONSTELLATION.tools])
       expect(n.to).toMatch(/^#[a-z-]+$/);
-    for (const n of CONSTELLATION.paths) expect(n.to).toBe("#connected-agents");
+    // The tools on the outer orbit are ones the integrations table covers, plus GitHub itself.
+    const names = CLIENTS.map((c) => c.name as string);
+    for (const n of CONSTELLATION.tools.filter((t) => t.label !== "GitHub")) {
+      expect(names).toContain(n.label);
+      expect(n.to).toBe("#connected-agents");
+    }
   });
   it("says MCP in the chapter's kicker and keeps its lead within the limit", () => {
     expect(CHAPTERS.connected.kicker).toMatch(/MCP/);
     expect(CHAPTERS.connected.heading).toBe("Different agents. One engineering context.");
     expect(CHAPTERS.connected.lead).toMatch(
-      /^Plan in one application\. Build in another\. Review from anywhere\./,
+      /^Plan in one application\. Build in another\. Review from anywhere, without re-entering context/,
     );
   });
 });
