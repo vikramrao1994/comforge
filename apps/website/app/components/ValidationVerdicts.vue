@@ -41,7 +41,7 @@ const node = "max-w-full truncate rounded border border-default bg-default px-2 
       </li>
     </ol>
     <figcaption class="mt-3 text-xs text-muted">
-      <span class="font-mono uppercase tracking-wide text-toned">Recorded</span> · {{ language }} fixtures, decided at build time by the published {{ data.engine.package }} {{ data.engine.version }} from the graph its analyzer recorded
+      <span class="font-mono uppercase tracking-wide text-toned">Recorded</span> · {{ language }} fixtures, decided by the published {{ data.engine.package }} {{ data.engine.version }} at build time
     </figcaption>
   </figure>
 </template>

@@ -292,18 +292,19 @@ test.describe("ambient scene", () => {
   });
 });
 
-// The seven chapters in order, each with its anchor (#162).
-test("chapters read in order: claim, session, knowledge, governance, delivery, proof, start", async ({
+// The eight chapters in order, each with its anchor (#162, #165).
+test("chapters read in order: claim, session, connected agents, knowledge, governance, delivery, proof, start", async ({
   page,
 }) => {
   await page.goto("/");
   const ids = [
     "session",
+    "connected-agents",
+    "artifacts",
     "knowledge",
     "governance",
     "validation",
     "workflow",
-    "artifacts",
     "ledger",
     "proof",
     "start",
@@ -317,6 +318,7 @@ test("chapters read in order: claim, session, knowledge, governance, delivery, p
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.locator("main h2")).toHaveText([
     "Don't take our word for it. Watch the work.",
+    "Different agents. One engineering context.",
     "Every session starts with what your team decided.",
     "Rules your agents can't talk their way past.",
     "From a specification to a pull request you can trust.",
@@ -451,9 +453,10 @@ test.describe("delivery, proof and setup", () => {
     const trail = page.getByTestId("delivery-trail");
     await expect(trail).toContainText("issue #100");
     await expect(trail).toContainText("verify PASS");
-    await expect(trail).toContainText("test exit 0 on commit 619c70a");
-    await expect(trail).toContainText("opened for 619c70a only; a person merges");
-    await expect(trail).toContainText("price-table.png was refused");
+    await expect(trail).toContainText("commit 619c70a");
+    await expect(trail).toContainText("test exit 0");
+    await expect(trail).toContainText("for 619c70a only");
+    await expect(trail).toContainText("a person merges");
   });
 
   test("each oversized figure fits its own column at every width, whatever the font's metrics", async ({
@@ -517,6 +520,180 @@ test.describe("delivery, proof and setup", () => {
     await page.getByTestId("setup-customize").click();
     await expect(page).toHaveURL(/\/start\?.*agent=codex/);
   });
+
+  test("a remote host is a choice: its prompt names the host's prerequisites, asks for no credential, and travels to /start", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "agent-setup", "setup-copy");
+    await page.getByTestId("setup-connection").getByText("Also a remote MCP host").click();
+    await page.getByTestId("setup-copy").click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain(
+      "Remote MCP host (chosen by the owner): prepare it, but do not deploy",
+    );
+    expect(copied).toContain("https://comforge.dev/docs/recipes/17-remote-http-mcp");
+    expect(copied).toContain("Start every principal read-only");
+    expect(copied).toContain("never pasted into a prompt");
+    expect(copied).toContain("Never create, request, paste or store a credential");
+    await expect(page.getByTestId("setup-customize")).toHaveAttribute("href", /connection=remote/);
+    await page.getByTestId("setup-customize").click();
+    await expect(page).toHaveURL(/\/start\?.*connection=remote/);
+    await expect(
+      page.getByTestId("opt-connection").getByRole("radio", { name: /Also a remote MCP host/ }),
+    ).toBeChecked();
+  });
+});
+
+const relay = (page: Page) => page.getByTestId("agent-relay");
+test.describe("connected agents", () => {
+  test("the hero's constellation is a map: each node links to the chapter that shows it", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const map = page.getByRole("navigation", { name: "What Comforge connects" });
+    await expect(map.getByRole("link", { name: "Decisions" })).toHaveAttribute(
+      "href",
+      "#knowledge",
+    );
+    await expect(map.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "#governance");
+    await expect(map.getByRole("link", { name: "Artifacts" })).toHaveAttribute(
+      "href",
+      "#artifacts",
+    );
+    for (const way of ["MCP · HTTP", "MCP · stdio", "CLI"])
+      await expect(map.getByRole("link", { name: way })).toHaveAttribute(
+        "href",
+        "#connected-agents",
+      );
+    await map.getByRole("link", { name: "CLI" }).click();
+    await expect(page.locator("#connected-title")).toBeInViewport();
+  });
+
+  test("the chapter says MCP, labels how far each client was verified, and which path each takes", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const chapter = page.locator("#connected-agents");
+    await expect(chapter.locator(".eyebrow")).toContainText("MCP");
+    await reach(page, "client-paths", "client-chatgpt");
+    await expect(page.getByTestId("client-chatgpt")).toContainText("verified: deployed host");
+    await expect(page.getByTestId("client-codex")).toContainText("verified: live sessions");
+    await expect(page.getByTestId("client-host")).toContainText("verified: SDK client");
+    // ChatGPT: the MCP host only, never the local CLI; its limits named.
+    await page.getByTestId("client-chatgpt").click();
+    await expect(page.getByTestId("lane-local")).not.toHaveAttribute("data-on");
+    await expect(page.getByTestId("lane-local")).toContainText("not used");
+    await expect(page.getByTestId("lane-read")).toHaveAttribute("data-on", "");
+    await expect(page.getByTestId("lane-write")).toContainText("if granted");
+    await expect(page.getByTestId("client-detail")).toContainText(
+      "images dropped, links not fetched",
+    );
+    // Arrow keys move the choice; a coding agent takes the local CLI and hook.
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByTestId("client-claude-code")).toBeFocused();
+    await expect(page.getByTestId("lane-local")).toHaveAttribute("data-on", "");
+    await expect(page.getByTestId("lane-local")).toContainText("Claude Code's path");
+    await expect(page.getByTestId("lane-write")).toContainText("not used");
+  });
+
+  test("the relay is one recorded run: who acted, how, under which principal, bound to one commit", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "agent-relay", "relay-play");
+    const frame = page.getByTestId("relay-frame");
+    await expect(page.getByTestId("relay-status")).toHaveText(""); // nothing announced on load
+    await expect(frame).toContainText(
+      "planning client · MCP · principal planner · read-only, publisher",
+    );
+    await expect(frame).toContainText("comforge_publish_specification");
+    await expect(page.getByTestId("relay-decision")).toHaveText(
+      "Allowed: planner holds publisher.",
+    );
+    await page.getByTestId("relay-tab-build").click();
+    await expect(frame).toContainText("CLI, local checkout · no principal");
+    await expect(page.getByTestId("relay-decision")).toContainText(
+      "no host principal can run this",
+    );
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("relay-tab-verify")).toBeFocused();
+    const commit = (await page.getByTestId("relay-packet").textContent())?.match(
+      /[0-9a-f]{12}/,
+    )?.[0];
+    expect(commit).toBeTruthy();
+    await page.keyboard.press("End");
+    await expect(page.getByTestId("relay-tab-review")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("relay-packet")).toContainText(commit as string);
+    await expect(frame).toContainText("comforge_publish_review: advisory review of #101: created");
+    await expect(page.getByTestId("relay-refused")).toContainText(
+      "reader → comforge_publish_review: refused",
+    );
+    await expect(page.getByTestId("relay-status")).toContainText("Stage 5 of 5: Review");
+    await expect(relay(page).getByRole("link", { name: "The transcript" })).toHaveAttribute(
+      "href",
+      "/docs/demos/connected-agents",
+    );
+    await expect(relay(page)).toContainText("not hosted models");
+    // The repository case says what it did not record.
+    await expect(page.getByTestId("repository-case")).toContainText(
+      "No connected review was recorded",
+    );
+    await expect(page.getByTestId("repository-case")).toContainText("not the merged");
+  });
+
+  test("nothing plays until asked; play advances, pause holds, leaving the screen stops it", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "agent-relay", "relay-play");
+    await page.waitForTimeout(1200);
+    await expect(relay(page)).toHaveAttribute("data-playing", "false");
+    await expect(relay(page)).toHaveAttribute("data-stage", "0");
+    await page.getByTestId("relay-play").click();
+    await expect(relay(page)).toHaveAttribute("data-playing", "true");
+    await expect(relay(page)).toHaveAttribute("data-stage", "1", { timeout: 6000 });
+    await page.getByTestId("relay-play").click(); // pause
+    await expect(relay(page)).toHaveAttribute("data-playing", "false");
+    await page.waitForTimeout(3600);
+    await expect(relay(page)).toHaveAttribute("data-stage", "1");
+    await page.getByTestId("relay-play").click();
+    await expect(relay(page)).toHaveAttribute("data-playing", "true");
+    await page.getByTestId("proof-figures").scrollIntoViewIfNeeded();
+    await expect(relay(page)).toHaveAttribute("data-playing", "false");
+  });
+
+  test("with reduced motion, play settles on the last stage", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "agent-relay", "relay-play");
+    await page.getByTestId("relay-play").click();
+    await expect(relay(page)).toHaveAttribute("data-playing", "false");
+    await expect(page.getByTestId("relay-tab-review")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("the visual grammar carries through the chapters: packets, the grid, and the signal only with words", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    for (const id of ["connected-agents", "knowledge", "governance", "workflow"])
+      expect(await page.locator(`#${id} .packet`).count(), id).toBeGreaterThan(0);
+    for (const id of ["connected-agents", "workflow", "proof"])
+      await expect(page.locator(`#${id}`)).toHaveClass(/grid-band/);
+    await reach(page, "client-paths", "client-chatgpt");
+    // A live lane is never colour alone: it names whose path it is.
+    for (const lane of await page.locator("[data-testid^=lane-][data-on]").all())
+      await expect(lane).toContainText("'s path");
+  });
 });
 
 test.describe("validation demo", () => {
@@ -578,6 +755,25 @@ test.describe("without JavaScript", () => {
     await expect(page.getByTestId("operation-gate")).toContainText("Merge its own pull request");
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
     await expect(page.getByTestId("delivery-trail")).toContainText("#101");
+    // The relay: every stage in order, each with its principal or the local checkout.
+    const relayFrame = page.getByTestId("relay-frame");
+    for (const text of [
+      "01 Plan",
+      "02 Build",
+      "03 Verify",
+      "04 Deliver",
+      "05 Review",
+      "principal reviewer",
+      "refused",
+    ])
+      await expect(relayFrame).toContainText(text);
+    await expect(page.getByTestId("client-paths")).toContainText("verified: deployed host");
+    await expect(page.getByTestId("repository-case")).toContainText(
+      "No connected review was recorded",
+    );
+    await expect(
+      page.getByRole("navigation", { name: "What Comforge connects" }).getByRole("link"),
+    ).toHaveCount(8);
     await expect(page.getByTestId("proof-method")).toContainText("No significance is claimed");
     await expect(page.locator(".reveal-armed")).toHaveCount(0);
   });
@@ -595,6 +791,10 @@ test("every chapter passes axe in both themes, after the session and the gate we
     await page.getByTestId("operation-gate").scrollIntoViewIfNeeded();
     await expect(page.getByRole("radio", { name: /Merge its own/ })).toBeEnabled();
     await page.getByTestId("gate-advisory").click();
+    await reach(page, "client-paths", "client-chatgpt");
+    await page.getByTestId("client-chatgpt").click();
+    await reach(page, "agent-relay", "relay-play");
+    await page.getByTestId("relay-tab-review").click();
     await reach(page, "agent-setup", "setup-copy");
     await page.getByTestId("validation-try").click();
     await page.getByTestId("validation-demo").waitFor();

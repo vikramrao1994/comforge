@@ -1,0 +1,50 @@
+{
+  "schema": "comforge-evidence-repository-case/v1",
+  "case": "specification issue #162 and pull request #163 of this repository (the homepage-005 initiative)",
+  "readAt": "2026-12-15",
+  "readWith": [
+    "comforge artifacts list --issue 162 --json (published @comforge/cli 0.21.0): manifests, publisher trust",
+    "comforge artifacts list --pr 163 --json: evidence manifests and the commit each is bound to",
+    "gh issue view 162, gh pr view 163: specification digest, merge record"
+  ],
+  "steps": [
+    {
+      "stage": "plan",
+      "principal": "a configured remote MCP host's GitHub App (the reference consumer's host); which chat client called the host is not recorded in this repository",
+      "transport": "remote MCP: comforge_publish_specification, then an artifact attach",
+      "record": {
+        "issue": 162,
+        "digest": "e620ee684abfc0b7cfc0976795f68a0cc62f4852da2a8ce3999ef3dac2a8249b",
+        "artifacts": [
+          { "id": "art_304a34560d20b4d9e66ea477", "file": "homepage-desktop.svg", "sha256": "1c3a0ffa9ffc08613b7e75428cf5a2f454fce4518b3a4ad1e72d7fdd0c63fba0", "trusted": true },
+          { "id": "art_b492bc68d273263cee8133bb", "file": "homepage-mobile.svg", "sha256": "112849506c3d9dcee7a563b95ae879d26f00804a6ff6c29605698870a3b9a130", "trusted": true },
+          { "id": "art_eb4ecff6d679758e6d310cf2", "file": "research-and-motion-storyboard.md", "sha256": "20cc71da2fb275bc03ab736b66665e1db0c279aea5dc73a4a3222af1161eeeea", "trusted": true }
+        ]
+      }
+    },
+    {
+      "stage": "build",
+      "principal": "Claude Code in its own checkout",
+      "transport": "CLI: comforge start --expect-digest, comforge artifacts pull --issue 162 (each file compared with its manifest's SHA-256)",
+      "record": { "pulledVerified": 3, "source": "docs/reports/homepage-005.md#research" }
+    },
+    {
+      "stage": "evidence",
+      "principal": "Claude Code",
+      "transport": "CLI: comforge artifacts attach --pr 163 --commit",
+      "record": {
+        "pullRequest": 163,
+        "screenshotsAfter": { "count": 12, "commit": "e84a9c866873196692abac46b35d68d3f2bf8e79" },
+        "screenshotsBefore": { "count": 12, "commit": "7e72361d9813a4e391f3e3fd94eb0ba576fe2b38" },
+        "references": 10,
+        "mergedHead": "a2e8c74fc548fc255a323ca70848ad306400f8c8",
+        "note": "the after screenshots show the first tested head; the pull request merged at a later head (fixes on CI fonts, release records) with no new screenshots"
+      }
+    },
+    {
+      "stage": "review",
+      "recorded": false,
+      "note": "no connected review client recorded findings on #163; the owner reviewed and merged it (a person, not an agent)"
+    }
+  ]
+}

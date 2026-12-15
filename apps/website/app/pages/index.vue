@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The homepage places its seven chapters in the documented order
+// The homepage places its eight chapters in the documented order
 // (docs/contributing/website-frontend.md#homepage) and owns their scale. Words and derivations live
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 import benchmarks from "../../.generated/data/benchmarks.json";
@@ -26,12 +26,13 @@ const measured = measuredFigures(v, condition);
 const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 
 const session = ref<HTMLElement | null>(null);
+const connected = ref<HTMLElement | null>(null);
 const knowledge = ref<HTMLElement | null>(null);
 const governance = ref<HTMLElement | null>(null);
 const delivery = ref<HTMLElement | null>(null);
 const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
-useReveal([session, knowledge, governance, delivery, proof, start]);
+useReveal([session, connected, knowledge, governance, delivery, proof, start]);
 
 // The page's scale: one inner grid (up to 96rem), one chapter rhythm, readable columns of ~60ch.
 const inner = "mx-auto w-full max-w-[96rem] px-5 sm:px-8 lg:px-12";
@@ -49,16 +50,14 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
         <h1 id="hero-title" class="display-1 mt-6 text-highlighted">
           {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
         </h1>
-        <div class="mt-10 grid items-end gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-20">
-          <div class="max-w-[60ch]">
+        <div class="mt-10 grid items-center gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-20">
+          <div class="min-w-0 max-w-[60ch]">
             <p class="text-lg text-toned sm:text-xl">{{ HERO.summary }}</p>
             <div class="mt-8 flex flex-wrap gap-3">
               <UButton to="/start" size="xl" class="min-h-11" trailing-icon="i-lucide-arrow-right">Get started</UButton>
               <UButton to="#session" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play">Watch it work</UButton>
             </div>
-          </div>
-          <div class="min-w-0">
-            <p class="mb-2 text-sm text-muted">Install, read-only first:</p>
+            <p class="mb-2 mt-10 text-sm text-muted">Install, read-only first:</p>
             <CodeCopy compact :tabs="[{ label: 'Install command', code: installLine }]" />
             <!-- Each client with how far its setup was verified (docs/integrations/README.md#what-was-verified). -->
             <p class="mt-4 text-sm text-muted" data-testid="clients">
@@ -67,6 +66,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
               Apache-2.0 · <a :href="repository" target="_blank" rel="noopener" class="font-semibold text-highlighted underline-offset-4 hover:underline">GitHub</a>
             </p>
           </div>
+          <Constellation class="min-w-0" />
         </div>
       </div>
     </section>
@@ -85,7 +85,28 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
       </div>
     </section>
 
-    <!-- 3. Repository intelligence: text left, the convergence right. -->
+    <!-- 3. Connected agents: different clients, one repository context, each path's permissions. -->
+    <section id="connected-agents" ref="connected" class="grid-band scroll-mt-16 border-b border-default" aria-labelledby="connected-title">
+      <div :class="[inner, chapter]">
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+          <div>
+            <p class="eyebrow">{{ CHAPTERS.connected.kicker }}</p>
+            <h2 id="connected-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.connected.heading }}</h2>
+          </div>
+          <div class="max-w-[60ch]">
+            <p class="text-lg text-toned">{{ CHAPTERS.connected.lead }}</p>
+            <p class="mt-2 flex flex-wrap gap-x-6">
+              <NuxtLink :to="CHAPTERS.connected.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.connected.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+              <NuxtLink :to="CHAPTERS.connected.quickstart.to" class="text-highlighted" :class="link">{{ CHAPTERS.connected.quickstart.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+            </p>
+          </div>
+        </div>
+        <LazyClientPaths hydrate-on-visible class="mt-12 lg:mt-16" />
+        <LazyAgentRelay hydrate-on-visible class="mt-14 lg:mt-20" />
+      </div>
+    </section>
+
+    <!-- 4. Repository intelligence: text left, the convergence right. -->
     <section id="knowledge" ref="knowledge" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="knowledge-title">
       <div :class="[inner, chapter]" class="grid gap-12 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] xl:items-center xl:gap-16">
         <div class="max-w-[60ch]">
@@ -98,7 +119,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
       </div>
     </section>
 
-    <!-- 4. Governance: what is blocked, what is advisory, and where each holds; then architecture rules. -->
+    <!-- 5. Governance: what is blocked, what is advisory, and where each holds; then architecture rules. -->
     <section id="governance" ref="governance" class="scroll-mt-16" aria-labelledby="governance-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -134,8 +155,8 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
       </div>
     </section>
 
-    <!-- 5. Delivery: one recorded initiative, stage by stage. -->
-    <section id="workflow" ref="delivery" class="scroll-mt-16 border-y border-default bg-muted/50" aria-labelledby="delivery-title">
+    <!-- 6. Delivery: one recorded initiative, stage by stage. -->
+    <section id="workflow" ref="delivery" class="grid-band scroll-mt-16 border-y border-default bg-muted/50" aria-labelledby="delivery-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
           <div>
@@ -151,8 +172,8 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
       </div>
     </section>
 
-    <!-- 6. Proof: the figures, oversized, each under its condition, with the method beside them. -->
-    <section id="proof" ref="proof" class="code-surface scroll-mt-16" aria-labelledby="measured">
+    <!-- 7. Proof: the figures, oversized, each under its condition, with the method beside them. -->
+    <section id="proof" ref="proof" class="code-surface grid-band scroll-mt-16" aria-labelledby="measured">
       <div :class="[inner, chapter]">
         <p class="eyebrow on-dark">{{ CHAPTERS.proof.kicker }}</p>
         <h2 id="measured" class="display-2 mt-4">{{ CHAPTERS.proof.heading }}</h2>
@@ -176,7 +197,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
       </div>
     </section>
 
-    <!-- 7. The way in: the setup prompt, the install paths and the docs. -->
+    <!-- 8. The way in: the setup prompt, the install paths and the docs. -->
     <section id="start" ref="start" class="scroll-mt-16" aria-labelledby="start-title">
       <div :class="[inner, chapter]" class="grid gap-14 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-20">
         <div class="min-w-0">

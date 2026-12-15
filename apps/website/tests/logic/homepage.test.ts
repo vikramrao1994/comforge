@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   CHAPTERS,
   CLIENTS,
+  CONNECTED_CLIENTS,
+  CONSTELLATION,
   campaignMethod,
   DEEPER,
   firstCommand,
   HERO,
+  LANES,
   measuredFigures,
   TITLE,
 } from "../../app/utils/homepage";
@@ -118,5 +121,39 @@ describe("homepage content (utils/homepage.ts)", () => {
     // What Comforge does not do is said where it matters.
     expect(CHAPTERS.delivery.lead).toMatch(/never merges/);
     expect(CHAPTERS.governance.lead).toMatch(/never authorize/);
+  });
+});
+
+describe("connected agents (#165)", () => {
+  it("labels each client with CLIENTS' verification, never a stronger one", () => {
+    for (const c of CONNECTED_CLIENTS) {
+      const own = CLIENTS.find((x) => c.verified.startsWith(x.verified));
+      expect(own, c.name).toBeTruthy();
+    }
+    expect(CONNECTED_CLIENTS.find((c) => c.id === "chatgpt")?.verified).toMatch(
+      /images dropped, links not fetched/,
+    );
+  });
+  it("keeps the three paths apart: a remote chat client never takes the local CLI", () => {
+    expect(LANES.map((l) => l.id)).toEqual(["local", "read", "write"]);
+    const chatgpt = CONNECTED_CLIENTS.find((c) => c.id === "chatgpt");
+    expect(chatgpt?.lanes).not.toContain("local");
+    for (const c of CONNECTED_CLIENTS.filter((x) =>
+      ["claude-code", "codex", "opencode"].includes(x.id),
+    ))
+      expect(c.lanes).toContain("local");
+    expect(LANES.find((l) => l.id === "write")?.detail).toMatch(/if granted/);
+  });
+  it("maps every constellation node to a chapter anchor", () => {
+    for (const n of [...CONSTELLATION.records, ...CONSTELLATION.paths])
+      expect(n.to).toMatch(/^#[a-z-]+$/);
+    for (const n of CONSTELLATION.paths) expect(n.to).toBe("#connected-agents");
+  });
+  it("says MCP in the chapter's kicker and keeps its lead within the limit", () => {
+    expect(CHAPTERS.connected.kicker).toMatch(/MCP/);
+    expect(CHAPTERS.connected.heading).toBe("Different agents. One engineering context.");
+    expect(CHAPTERS.connected.lead).toMatch(
+      /^Plan in one application\. Build in another\. Review from anywhere\./,
+    );
   });
 });

@@ -29,6 +29,7 @@ import {
 import { buildAdoption, type CatalogInput } from "../lib/adoption";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
+import { buildConnected, buildRepositoryCase, ConnectedProblem } from "../lib/connected";
 import {
   ASSET_DIR,
   assetPath,
@@ -1048,6 +1049,19 @@ export function generate(): {
   } catch (e) {
     if (!(e instanceof SessionProblem)) throw e;
     problems.push(`homepage session: ${e.message}`);
+  }
+  // The connected-agents chapter: the recorded cross-agent run and this repository's own case
+  // (lib/connected.ts); every join between them is checked here, at build time.
+  try {
+    const connected = buildConnected(read);
+    const repositoryCase = buildRepositoryCase(read);
+    files.set(
+      "data/connected.json",
+      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase }, null, 2)}\n`,
+    );
+  } catch (e) {
+    if (!(e instanceof ConnectedProblem)) throw e;
+    problems.push(`homepage connected agents: ${e.message}`);
   }
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
   if (compare.success) {
