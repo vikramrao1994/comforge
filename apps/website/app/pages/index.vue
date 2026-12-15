@@ -157,7 +157,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
         <p class="eyebrow on-dark">{{ CHAPTERS.proof.kicker }}</p>
         <h2 id="measured" class="display-2 mt-4">{{ CHAPTERS.proof.heading }}</h2>
         <dl class="mt-12 grid gap-x-16 gap-y-12 md:grid-cols-2" data-testid="proof-figures">
-          <div v-for="m in measured" :key="m.label" class="min-w-0 border-t border-(--site-code-border) pt-5">
+          <div v-for="m in measured" :key="m.label" class="figure-cell min-w-0 border-t border-(--site-code-border) pt-5">
             <dt class="text-sm font-medium on-dark-muted">{{ m.label }}</dt>
             <dd class="figure mt-3 tabular-nums">{{ m.value }}</dd>
             <dd class="mt-3 text-sm on-dark-muted">{{ m.note }}</dd>
@@ -216,8 +216,11 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
+/* Sized to its own cell, not the viewport: the widest figure ("3.83→4.25", about 4.9 em) fits its
+   column whatever the fallback font's metrics (CI's Linux fonts run wider than macOS's). */
+.figure-cell { container-type: inline-size; }
 .figure {
-  font-size: clamp(3.25rem, 2rem + 4.5vw, 7rem);
+  font-size: clamp(2.75rem, 18cqi, 7rem);
   line-height: 0.95;
   font-weight: 650;
   letter-spacing: -0.05em;

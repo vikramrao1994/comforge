@@ -456,6 +456,27 @@ test.describe("delivery, proof and setup", () => {
     await expect(trail).toContainText("price-table.png was refused");
   });
 
+  test("each oversized figure fits its own column at every width, whatever the font's metrics", async ({
+    page,
+  }) => {
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const spare = await page.getByTestId("proof-figures").evaluate((dl) =>
+        [...dl.querySelectorAll("dd.figure")].map((dd) => {
+          const range = document.createRange();
+          range.selectNodeContents(dd);
+          // Room left in the cell, as a share of the text's width: a wider font must still fit.
+          return (
+            (dd.getBoundingClientRect().width - range.getBoundingClientRect().width) /
+            range.getBoundingClientRect().width
+          );
+        }),
+      );
+      for (const s of spare) expect(s, `${width} px`).toBeGreaterThan(0.08);
+    }
+  });
+
   test("proof states its comparator, sample and status beside the figures, and links the negative result", async ({
     page,
   }) => {

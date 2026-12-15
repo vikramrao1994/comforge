@@ -10,7 +10,7 @@ repository and checked in CI, so none of them can drift from its source.
 |---|---|---|
 | Mark | an accent tile with a prompt chevron and cursor bar | Comforge is used from a terminal and by agents that run commands; the mark says "developer tool" without borrowing any product's symbol |
 | Wordmark | lowercase `comforge`, geometric monoline strokes drawn as paths | renders identically with no font installed (on GitHub, npm and in the social card) |
-| Headline | *Give your coding agents more than a codebase.* (README, social card, repository About) | the outcome a developer gets: the agents they already use also get the history, rules and shared files around the code. Since #162 the homepage's hero leads with the specification's line instead, *Your agents write code. Comforge makes the work hold together.*, and keeps the category as its kicker; whether the README and the social card follow it is an owner decision |
+| Headline | *Your agents write code. Comforge makes the work hold together.* | says what the reader already has (agents that write code) and what Comforge adds (the context, rules and evidence that make that work hold together); first the homepage's hero (#162), then by the owner's decision the README, the social card and the prepared About text, so they say one thing. It replaced *Give your coding agents more than a codebase.* (#147) |
 | Category | *An open-source engineering harness for the agents you already use* | says what kind of thing it is, and that it is not itself an agent |
 | Palette | restrained slate: ink `#0f172a` / `#f8fafc`, muted `#475569` / `#94a3b8`, accent `#1f2937` / `#e2e8f0`, canvas `#ffffff` / `#0f172a` (light / dark), one source for every generated asset and the website (`PALETTE` in `tooling/brand/brand.ts`, mirrored by `apps/website/app/assets/css/main.css`) | aligned with the owner's design system; monochrome so that colour is left for meaning; every text pairing has a contrast ratio of at least 4.5:1 |
 | Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving (kept on purpose) |
@@ -62,12 +62,12 @@ release, and published releases are never rewritten.
 
 Repository settings are changed by the owner, not by a pull request. Prepared values:
 
-- **About:** Give your coding agents more than a codebase: an open-source engineering harness
+- **About:** Your agents write code. Comforge makes the work hold together: an open-source engineering harness
   for recorded decisions, agent-security checks, verified file exchange and governed pull
   requests. CLI, MCP server and TypeScript SDK.
 - **Website:** `https://comforge.dev`
 - **Topics:** `ai-agents`, `coding-agents`, `agent-harness`, `mcp`, `model-context-protocol`,
   `github`, `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`
-- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 54 KB;
+- **Social preview:** upload `docs/assets/brand/social-preview.png` (1280×640 PNG, 62 KB;
   Settings → General → Social preview). Regenerate it from `social-preview.svg` with
   `bun tooling/brand/social.ts` if the headline changes.

@@ -76,8 +76,9 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
 }
 
 /**
- * The hero. The headline is the issue's (#162); the category stays the kicker. The sentence names
- * what the harness gives an agent, in the order the page then shows it.
+ * The hero. The headline is the brand headline (docs/contributing/visual-identity.md#identity),
+ * shared with the README and the social card since #162; the category stays the kicker. The
+ * sentence names what the harness gives an agent, in the order the page then shows it.
  */
 export const HERO = {
   kicker: "Open-source engineering harness for coding agents",

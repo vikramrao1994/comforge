@@ -223,13 +223,29 @@ Matched before and after screenshots (360, 390, 768, 1024, 1440 and 1920 px, lig
 page) and the reference captures are attached to the pull request as verified artifacts, bound to
 the tested commit.
 
+## Revision after review
+
+On the pull request, the owner decided three points, and CI found one fault the local run had
+not:
+
+- **The headline is now the brand headline.** The README, the social card (`tooling/brand/brand.ts`,
+  rasterized again with `bun tooling/brand/social.ts`) and the prepared About text say *Your agents
+  write code. Comforge makes the work hold together.*
+  ([visual identity](../contributing/visual-identity.md#identity)). Applying the About text and
+  uploading the social preview remain owner actions.
+- **The MCP module stays off the homepage**, as above.
+- **Mobile LCP gets no initiative of its own** for now; the measurements and the cause stay
+  recorded [below](#deferred-findings).
+- **CI: 2 px of horizontal scroll at 768 px.** On CI's Linux fonts the widest figure
+  ("3.83→4.25") overflowed its column; on macOS it was already 1 px over its 320 px cell, inside
+  the page's padding. The figures are now sized to their own column (container query units)
+  instead of the viewport, which leaves 13% to spare at every width, and a new test fails if any
+  figure has less than 8% to spare at 360–1920 px, whatever the fonts.
+
 ## Limits and residual risks
 
 - The session's scenes come from three runs. The page says so, but a reader may still take the
   four scenes for one continuous session.
-- The headline replaces the brand headline on the homepage only. The README, the social card and
-  the prepared repository About text still say "Give your coding agents more than a codebase."
-  ([visual identity](../contributing/visual-identity.md#identity)).
 - The page's MCP module (#151) is gone; its content lives in the MCP reference and quickstart. A
   reader who wants MCP specifics has one link where there was a section.
 - Without JavaScript, the session frame holds all four scenes. It is a fixed-height scrolling
@@ -241,10 +257,8 @@ the tested commit.
    mostly Nuxt UI and Tailwind utilities for the whole site) and the shared entry chunk (182 KB
    gzip; it includes the search modal, `minisearch` and the command palette, which every page
    preloads) set the floor. Loading the search modal on first use and splitting the stylesheet
-   per route are the candidates. They are worth an initiative of their own, measured on every
-   route, not only the homepage.
+   per route are the candidates. Any such change should be measured on every route, not only the
+   homepage; the owner chose not to open an initiative for it now (#163).
 2. **The tabbed code panel on 390 px.** The tab row of `CodeCopy` is clipped at "Copy" and
    scrolls. All three assessors noticed it, in both versions.
-3. **Brand headline.** Whether the README, the social card and the About text follow the new
-   headline is an owner decision.
-4. **A re-assessment** after the post-trial fixes, ideally with human readers.
+3. **A re-assessment** after the post-trial fixes, ideally with human readers.

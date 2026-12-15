@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">Keep your coding agent. Give it more than a codebase.</h3>
+<h3 align="center">Your agents write code. Comforge makes the work hold together.</h3>
 
 <p align="center">Open-source engineering infrastructure for the agents you already use. It works alongside their own hooks, skills and permissions; it does not replace them.</p>
 
