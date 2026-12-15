@@ -249,7 +249,9 @@ export function lifecycle(world: World): LifecyclePort {
       const initiative = input.ticket;
       const checkout = path.join(world.root, "agents", initiative.toLowerCase());
       mkdirSync(checkout, { recursive: true });
-      world.heads.set(checkout, { sha: input.reviewedHead ?? HEAD, clean: true });
+      // Like `start` and `revise` on an existing initiative: the checkout's work is left as it is.
+      if (!world.heads.has(checkout))
+        world.heads.set(checkout, { sha: input.reviewedHead ?? HEAD, clean: true });
       world.initiatives.set(initiative, {
         checkout,
         stage: "started",
@@ -315,7 +317,15 @@ export function lifecycle(world: World): LifecyclePort {
       const push = () => {
         if (!world.remote || world.remote.head === head) return;
         world.pushes += 1;
-        world.remote = { ...world.remote, head, relation: "at-head" };
+        // An open pull request of the branch follows the branch.
+        world.remote = {
+          ...world.remote,
+          head,
+          relation: "at-head",
+          pullRequest: world.remote.pullRequest
+            ? { ...world.remote.pullRequest, headSha: head }
+            : null,
+        };
       };
       const open = () => {
         if (!world.remote) return;
@@ -325,6 +335,9 @@ export function lifecycle(world: World): LifecyclePort {
           pullRequest: { number: world.remote.pullRequest?.number ?? 77, headSha: head },
         };
       };
+      // Never forced: a branch that moved away rejects the update.
+      if (world.remote?.relation === "diverged")
+        throw new LifecycleError("failed", "git-failed", "the branch update was rejected");
       push();
       if (step === "throws-after-push") throw new LifecycleError("failed", "github-failed", "net");
       open();

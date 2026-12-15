@@ -9,9 +9,14 @@ import {
   validOutcome,
 } from "./adapter.ts";
 
-/** A failed run's own error text: stderr and the end of stdout (the clients print errors last). */
-const failureText = (result: ProcessResult): string =>
-  `${result.stdout.slice(-8192)}\n${result.stderr.slice(-8192)}`;
+/**
+ * A failed run's own error text: stderr only. Standard output carries the agent's words and the
+ * output of the commands it ran, which are never read for a provider failure.
+ */
+const fromStderr = (result: ProcessResult) => {
+  const kind = providerFailureIn(result.stderr.slice(-8192), COMMON_PROVIDER_PATTERNS);
+  return kind ? { kind, evidence: "text" as const } : null;
+};
 
 /**
  * The three clients' headless contracts, as their installed command-line help documents them.
@@ -124,15 +129,17 @@ export const claudeCode: AgentAdapter = {
     return outcomeFromText(result.stdout);
   },
   classifyFailure(result) {
-    // The JSON result names its own error; otherwise the text the client printed.
+    // The client's own error envelope (`is_error`) is structured evidence; otherwise stderr.
     try {
       const parsed = JSON.parse(result.stdout) as { is_error?: unknown; result?: unknown };
-      if (parsed.is_error === true && typeof parsed.result === "string")
-        return providerFailureIn(`${parsed.result}\n${result.stderr}`, COMMON_PROVIDER_PATTERNS);
+      if (parsed.is_error === true && typeof parsed.result === "string") {
+        const kind = providerFailureIn(parsed.result.slice(0, 2048), COMMON_PROVIDER_PATTERNS);
+        if (kind) return { kind, evidence: "structured" };
+      }
     } catch {
       // Not the JSON result.
     }
-    return providerFailureIn(failureText(result), COMMON_PROVIDER_PATTERNS);
+    return fromStderr(result);
   },
 };
 
@@ -211,7 +218,7 @@ export const codex: AgentAdapter = {
     }
     return outcomeFromText(result.stdout);
   },
-  classifyFailure: (result) => providerFailureIn(failureText(result), COMMON_PROVIDER_PATTERNS),
+  classifyFailure: fromStderr,
 };
 
 /**
@@ -270,7 +277,7 @@ export const opencode: AgentAdapter = {
     }
     return outcomeFromText(result.stdout);
   },
-  classifyFailure: (result) => providerFailureIn(failureText(result), COMMON_PROVIDER_PATTERNS),
+  classifyFailure: fromStderr,
 };
 
 export const BUILT_IN_AGENTS = [claudeCode, codex, opencode] as const;

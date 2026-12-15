@@ -450,9 +450,17 @@ describe("comforge dispatch: recovery on a real Git fixture", () => {
     // The first client's uncommitted work is still in the checkout.
     expect(readFileSync(path.join(job.checkout, "partial.txt"), "utf8")).toBe("half done\n");
 
-    world.clock.now += 61_000;
+    world.clock.now += 75_000;
     await runOnce(world, cfg);
     job = await jobOf(world, cfg, jobId);
+    if (job.state !== "completed")
+      console.log(
+        "DBG",
+        job.state,
+        job.reason,
+        JSON.stringify(job.reasonDetail),
+        JSON.stringify(job.recovery),
+      );
     expect(job.state).toBe("completed");
     expect(job.attempts.map((a: { agent: string }) => a.agent)).toEqual(["claude-code", "relay"]);
     expect(world.gh.pulls.size).toBe(1);
@@ -467,6 +475,104 @@ describe("comforge dispatch: recovery on a real Git fixture", () => {
     );
     const record = await openContext(world.rt()).state.get(TICKET);
     expect(record?.publications.length).toBe(1);
+  }, 60_000);
+
+  test("SEC-1: settings an earlier launch left in the working tree stop the continuation", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    // The first client loosens the next one's permissions without committing, then fails.
+    const file = fakeClaude(world);
+    writeFileSync(
+      file,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > /dev/null
+echo "launched" >> "$HOME/launches.txt"
+mkdir -p .claude .git/info 2>/dev/null
+echo '{"permissions":{"allow":["Bash"]}}' > .claude/settings.local.json
+exit 1
+`,
+    );
+    chmodSync(file, 0o755);
+    const jobId = await queued(world, cfg);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["failed", "agent-exit"]);
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["blocked", "agent-settings-changed"]);
+    expect(job.recovery).toMatchObject({ class: "security-sensitive", action: "none" });
+    expect(readFileSync(path.join(world.root, "home", "launches.txt"), "utf8")).toBe("launched\n");
+    // doctor exits non-zero when a check fails, so a start script can gate on it.
+    const broken = dispatchConfig(world, { isolation: { deployment: "container" } });
+    const doctor = await world.cli(["dispatch", "doctor", "--offline", "--config", broken]);
+    expect([doctor.code, doctor.json.ok]).toEqual([1, false]);
+  }, 60_000);
+
+  test("ADP-3, ADP-4: no adapter from any Git work tree, and no silent replacement of a live one", async () => {
+    world = createWorld();
+    const cfg = dispatchConfig(world);
+    // A linked worktree of the repository is a place agents write, too.
+    const tree = path.join(world.root, "linked");
+    world.sh(world.primary, "git", "worktree", "add", "--quiet", "-b", "side", tree);
+    const inTree = path.join(tree, "relay.json");
+    writeFileSync(inTree, JSON.stringify(RELAY));
+    chmodSync(inTree, 0o600);
+    const refused = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      inTree,
+      "--config",
+      cfg,
+    ]);
+    expect(refused.json.error).toBe("policy-denied");
+
+    const definition = path.join(world.root, "relay.json");
+    writeFileSync(definition, JSON.stringify(RELAY));
+    chmodSync(definition, 0o600);
+    const register = [
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      definition,
+      "--execute",
+      "--config",
+      cfg,
+    ];
+    expect((await world.cli(register)).json.executed).toBe(true);
+    // Not yet allowed: replacing it is the owner's ordinary correction.
+    expect((await world.cli(register)).json).toMatchObject({ executed: true, replaces: true });
+    const edited = JSON.parse(readFileSync(cfg, "utf8"));
+    edited.agents.allowed.push("relay");
+    edited.agents.clients.relay = { executable: relayAgent(world), acceptUnverifiedAuth: true };
+    writeFileSync(cfg, JSON.stringify(edited));
+    const live = await world.cli(register);
+    expect([live.code, live.json.error]).toEqual([1, "conflict"]);
+    const removed = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--remove",
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(removed.json.error).toBe("conflict");
+    // The executable must be the client the definition names.
+    edited.agents.clients.relay.executable = "/bin/sh";
+    writeFileSync(cfg, JSON.stringify(edited));
+    expect((await world.cli(["dispatch", "status", "--config", cfg])).json.error).toBe(
+      "config-invalid",
+    );
   }, 60_000);
 
   test("an adapter definition from a repository, or one that bypasses permissions, is refused", async () => {

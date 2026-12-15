@@ -138,6 +138,8 @@ export interface JobRecord extends LedgerRecord {
   verifiedHead?: string | null;
   /** What made Git run code in the checkout when the first agent started (a digest). */
   gitFingerprint?: string | null;
+  /** The Git directories that digest covers: read again before any Git command on a resume. */
+  gitDirs?: string[] | null;
   ci?: {
     state: "none" | "pending" | "passing" | "failing" | "stale";
     head: string;
@@ -313,8 +315,12 @@ export function transition(
     reasonDetail: detail,
     updatedAt: at,
     lease: ACTIVE_STATES.includes(to) ? job.lease : null,
-    // A cancel request survives into uncertain: recovery must honour it, never drop it.
-    cancelRequested: ACTIVE_STATES.includes(to) || to === "uncertain" ? job.cancelRequested : false,
+    // A cancel request survives into every state a job waits in: whatever moves the job next
+    // (a recovery, a retry) must honour it, never drop it.
+    cancelRequested:
+      ACTIVE_STATES.includes(to) || to === "uncertain" || to === "blocked" || to === "failed"
+        ? job.cancelRequested
+        : false,
   };
   const lastAt = job.events.at(-1)?.at;
   return withEvent(next, at, {

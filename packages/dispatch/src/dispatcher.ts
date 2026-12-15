@@ -1,7 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
+  closeSync,
+  constants as fsConstants,
+  fstatSync,
   lstatSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -36,7 +40,7 @@ import {
   repositoryEntry,
   SECRET_ENV,
 } from "./config.ts";
-import { type HostFacts, isolationReport, systemHost } from "./isolation.ts";
+import { type HostFacts, isolationProblem, isolationReport, systemHost } from "./isolation.ts";
 import {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -52,6 +56,7 @@ import {
   SCHEMAS,
   streamKey,
   TERMINAL_STATES,
+  transitionTable,
 } from "./model.ts";
 import {
   type CandidateRef,
@@ -66,7 +71,7 @@ import { agentPrompt, type Continuation } from "./prompt.ts";
 import {
   backoffMs,
   type Checkpoint,
-  classifyFailure,
+  failureClassOf,
   planRecovery,
   type RecoveryAction,
   type RecoveryState,
@@ -175,7 +180,7 @@ export function gitFingerprint(dirs: readonly string[] | undefined): string {
   const h = createHash("sha256");
   for (const dir of dirs ?? []) {
     h.update(`dir\0${dir}\0`);
-    for (const name of ["config", "config.worktree", "commondir", "gitdir"]) {
+    for (const name of ["config", "config.worktree", "commondir", "gitdir", "info/attributes"]) {
       try {
         h.update(`${name}\0`).update(readFileSync(path.join(dir, name)));
       } catch {
@@ -198,6 +203,29 @@ export function gitFingerprint(dirs: readonly string[] | undefined): string {
     }
   }
   return h.digest("hex");
+}
+
+/**
+ * A file an agent could have written, read safely: a regular file only (never a link, a FIFO or
+ * a device, which would block or never end), opened without following a link and without
+ * blocking, at most `max` bytes. Null for anything else.
+ */
+export function readRegular(file: string, max: number): string | null {
+  let fd: number | null = null;
+  try {
+    if (!lstatSync(file).isFile()) return null;
+    fd = openSync(
+      file,
+      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0) | (fsConstants.O_NONBLOCK ?? 0),
+    );
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > max) return null;
+    return readFileSync(fd, "utf8");
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
 }
 
 export function createDispatcher(options: DispatcherOptions) {
@@ -566,7 +594,14 @@ export function createDispatcher(options: DispatcherOptions) {
 
   /** An agent whose provider refused is left alone for the cooldown, for every job. */
   async function coolDown(agent: string, reason: Reason): Promise<void> {
-    if (!rc.enabled || classifyFailure(reason) !== "provider-unavailable") return;
+    if (!rc.enabled || failureClassOf(reason) !== "provider-unavailable") return;
+    // Never shortened by a later, shorter one: the marker only moves forward.
+    const m = await store.marker(`agent-${agent}`);
+    if (
+      typeof m?.until === "string" &&
+      Date.parse(m.until) >= clock() + rc.providerCooldownSeconds * 1000
+    )
+      return;
     await store.setMarker(`agent-${agent}`, {
       until: isoAt(clock() + rc.providerCooldownSeconds * 1000),
       reason,
@@ -582,10 +617,11 @@ export function createDispatcher(options: DispatcherOptions) {
   async function chooseAgent(
     job: JobRecord,
     entry: RepositoryEntry,
-  ): Promise<{ agent: string } | { defer: string } | { none: true }> {
+  ): Promise<{ agent: string } | { defer: string } | { exhausted: true } | { none: true }> {
     const preferred = agentFor(config, entry);
-    const named = (job.authorization?.authorization.agents ?? []).filter((a) =>
-      config.agents.allowed.includes(a),
+    // Named by the authorization, allowed here, and a client this dispatcher knows.
+    const named = (job.authorization?.authorization.agents ?? []).filter(
+      (a) => config.agents.allowed.includes(a) && options.agents.get(a) !== null,
     );
     const ordered = [
       ...named.filter((a) => a === preferred),
@@ -607,14 +643,15 @@ export function createDispatcher(options: DispatcherOptions) {
       }
       return { agent: a };
     }
-    return earliest !== null ? { defer: isoAt(earliest) } : { none: true };
+    if (earliest !== null) return { defer: isoAt(earliest) };
+    return ordered.length > 0 ? { exhausted: true } : { none: true };
   }
 
   /** A recovery budget check shared by every automatic step; null when it may go on. */
   function budget(j: JobRecord): Reason | null {
     const r = j.recovery;
     if ((r?.automatic ?? 0) >= rc.maxAutomatic) return "recovery-exhausted";
-    if (r && clock() - Date.parse(r.since) >= rc.deadlineHours * 3_600_000)
+    if (r && clock() - Date.parse(r.since) >= rc.giveUpAfterHours * 3_600_000)
       return "recovery-deadline";
     return null;
   }
@@ -658,6 +695,8 @@ export function createDispatcher(options: DispatcherOptions) {
     await write(job.operationId, (j) => {
       if (j.state !== "blocked" && j.state !== "failed") return null;
       if (!j.recovery || j.recovery.nextRetryAt !== r.nextRetryAt) return null;
+      if (j.cancelRequested)
+        return planned(transition(j, "cancelled", now(), "cancelled-by-owner"));
       if (stop) return stopRecovery(j, stop);
       return {
         ...transition(j, "ready", now(), "auto-retry", { action: r.action, n: r.automatic + 1 }),
@@ -686,15 +725,17 @@ export function createDispatcher(options: DispatcherOptions) {
     const id = job.operationId;
     const last = job.attempts.at(-1);
     if (last?.process && options.processes.alive(last.process)) return false;
+    // Decided on this snapshot: a job that changed meanwhile is looked at again, not written.
+    const same = (j: JobRecord) => j.state === "uncertain" && j.seq === job.seq;
     const hold = async (reason: Reason, remote: RecoveryState["remote"] = null) => {
       await write(id, (j) => {
-        if (j.state !== "uncertain") return null;
+        if (!same(j)) return null;
         const prev = j.recovery;
         const automatic = (prev?.automatic ?? 0) + 1;
         const since = prev?.since ?? now();
         const exhausted =
           automatic >= rc.maxAutomatic ||
-          clock() - Date.parse(since) >= rc.deadlineHours * 3_600_000;
+          clock() - Date.parse(since) >= rc.giveUpAfterHours * 3_600_000;
         // What a later read could change is read again, with backoff; the rest stops here.
         const again = reason === "remote-unreadable" || reason === "writes-unresolved";
         return withEvent(
@@ -731,8 +772,9 @@ export function createDispatcher(options: DispatcherOptions) {
       job.checkpoint === "delivery-started" || job.events.some((e) => e.to === "delivering");
     const resume = async (action: RecoveryAction, remote: RecoveryState["remote"] = null) => {
       await write(id, (j) => {
-        if (j.state !== "uncertain") return null;
-        if (j.cancelRequested) return transition(j, "cancelled", now(), "cancelled-by-owner");
+        if (!same(j)) return null;
+        if (j.cancelRequested)
+          return planned(transition(j, "cancelled", now(), "cancelled-by-owner"));
         const prev = j.recovery;
         const failed = transition(j, "failed", now(), "recovered", {
           was: j.reason ?? "unknown",
@@ -760,7 +802,30 @@ export function createDispatcher(options: DispatcherOptions) {
       await store.release(id, { stale: true }).catch(() => {});
       return true;
     };
+    // What made Git run code there must be what it was: checked before any Git command runs
+    // in the checkout again (the remote read is one).
+    if (job.gitDirs && job.gitFingerprint && gitFingerprint(job.gitDirs) !== job.gitFingerprint)
+      return hold("checkout-tampered");
     if (!reachedDelivery) {
+      // A `start` or `revise` that failed part-way, or a crash before the checkout was
+      // recorded: there is nothing to read back from, so nothing is repeated here.
+      if (!last && (!job.initiative || !job.checkout))
+        return hold(job.reason === "prepare-failed" ? "prepare-failed" : "process-unknown");
+      // What the agent's own end said is kept: a blocked agent is not asked again, and a
+      // provider refusal rests the agent as it would have without the crash.
+      if (last?.phase === "exited" && last.outcome?.status === "blocked" && last.exit?.code === 0) {
+        await write(id, (j) =>
+          same(j) ? planned(transition(j, "blocked", now(), "agent-blocked")) : null,
+        );
+        await store.release(id, { stale: true }).catch(() => {});
+        return true;
+      }
+      if (last?.phase === "exited" && last.failure) {
+        const reason = PROVIDER_REASON[last.failure];
+        await write(id, (j) => (same(j) ? planned(transition(j, "failed", now(), reason)) : null));
+        await store.release(id, { stale: true }).catch(() => {});
+        return true;
+      }
       // The process ended (or never started) before any remote write: the work is in the
       // checkout. A finished, committed run is verified; anything else is continued.
       const finished =
@@ -780,6 +845,18 @@ export function createDispatcher(options: DispatcherOptions) {
       }
     if (!job.initiative || !lifecycle.remote || !lifecycle.reconcileWrites)
       return hold("delivery-unverified");
+    // Reconciling a delivery is part of delivering: only under an authorization that still holds.
+    if (!job.authorization) return hold("authorization-missing");
+    try {
+      bindAuthorization(job.authorization, job.candidate, {
+        now: new Date(clock()),
+        revoked: config.authorization.revoked,
+        launches: false,
+      });
+    } catch (error) {
+      if (!(error instanceof AuthorizationRefusal)) throw error;
+      return hold(error.reason);
+    }
     let remote: Awaited<ReturnType<NonNullable<typeof lifecycle.remote>>>;
     try {
       remote = await lifecycle.remote(job.initiative);
@@ -792,14 +869,28 @@ export function createDispatcher(options: DispatcherOptions) {
       pullRequest: remote.pullRequest?.number ?? null,
       pullRequestHead: remote.pullRequest?.headSha ?? null,
     };
-    // The exact commit: a branch or pull request at any head this job did not verify is not its own.
-    if (remote.relation === "diverged") return hold("remote-diverged", seen);
-    if (
-      remote.pullRequest &&
-      remote.pullRequest.headSha !== job.head &&
-      remote.pullRequest.headSha !== remote.head
-    )
-      return hold("remote-diverged", seen);
+    // The exact commit. The remote is this job's own only when the branch is absent, is at the
+    // head this job verified, or (a revision) is still at the head that was reviewed; and a
+    // pull request only when it is the job's own at one of those heads. Anything else stops.
+    const verified = job.verifiedHead ?? null;
+    const reviewed = job.candidate.revision ?? null;
+    if (!job.head || job.head !== verified) return hold("remote-diverged", seen);
+    const branchOwn =
+      remote.relation === "absent"
+        ? reviewed === null
+        : remote.relation === "at-head"
+          ? remote.head === verified
+          : remote.relation === "behind" &&
+            reviewed !== null &&
+            remote.head === reviewed.reviewedHead;
+    const pr = remote.pullRequest;
+    const pullOwn =
+      pr === null
+        ? reviewed === null
+        : pr.headSha === remote.head &&
+          remote.relation !== "absent" &&
+          (reviewed === null ? remote.relation === "at-head" : pr.number === reviewed.pullRequest);
+    if (!branchOwn || !pullOwn) return hold("remote-diverged", seen);
     if (stage && (stage.stage === "published" || stage.stage === "completed")) {
       if (remote.relation !== "at-head" || remote.pullRequest?.headSha !== job.head)
         return hold("remote-diverged", seen);
@@ -916,7 +1007,18 @@ export function createDispatcher(options: DispatcherOptions) {
             return j.cancelRequested
               ? transition(j, "cancelled", now(), "cancelled-by-owner")
               : transition(j, "ready", now(), "lease-lost");
-          return planned(transition(j, "uncertain", now(), "lease-lost", { was: j.state }));
+          const lost = planned(transition(j, "uncertain", now(), "lease-lost", { was: j.state }));
+          // A lease that ran out is not proof that its holder stopped: a holder that only
+          // stalled is fenced at its next write, within a lease. Nothing automatic before then.
+          return rc.enabled && lost.recovery
+            ? {
+                ...lost,
+                recovery: {
+                  ...lost.recovery,
+                  nextRetryAt: isoAt(clock() + config.limits.leaseSeconds * 1000),
+                },
+              }
+            : lost;
         });
         changed += 1;
         continue;
@@ -1140,6 +1242,10 @@ export function createDispatcher(options: DispatcherOptions) {
             expected: input.expectHead ?? null,
             actual: c.revision?.reviewedHead ?? null,
           });
+        if (input.maxLaunches !== undefined && (input.maxLaunches < 1 || input.maxLaunches > 3))
+          fail("usage", "an authorization covers 1 to 3 agent launches", {
+            launches: input.maxLaunches,
+          });
         const agents = input.agents?.length ? input.agents : [agentFor(config, entry)];
         for (const a of agents)
           if (!config.agents.allowed.includes(a))
@@ -1328,8 +1434,29 @@ export function createDispatcher(options: DispatcherOptions) {
     } catch {
       return { reason: "prepare-failed", detail: { step: "recheck" } };
     }
-    if ("skip" in r) return { reason: r.skip, ...(r.detail ? { detail: r.detail } : {}) };
-    if (candidateKey(r.candidate) !== job.key)
+    if ("skip" in r) {
+      // A revision whose delivery already pushed: the pull request is at the head this job
+      // verified, which is its own work, not someone else's move. Everything else is read again.
+      const rev = job.candidate.revision;
+      const own =
+        phase === "delivery" &&
+        r.skip === "head-moved" &&
+        rev !== undefined &&
+        job.verifiedHead !== undefined &&
+        job.verifiedHead !== null &&
+        job.checkpoint === "delivery-started";
+      if (!own) return { reason: r.skip, ...(r.detail ? { detail: r.detail } : {}) };
+      try {
+        const pr = await ports.tracker.pullRequest(rev.pullRequest);
+        const spec = await ports.tracker.specification(job.candidate.issue);
+        if (!pr.open || pr.merged || !pr.sameRepository || pr.headSha !== job.verifiedHead)
+          return { reason: "head-moved" };
+        if (!spec.open || !spec.digestMatches || spec.digest !== job.candidate.specDigest)
+          return { reason: "specification-changed" };
+      } catch {
+        return { reason: "prepare-failed", detail: { step: "recheck" } };
+      }
+    } else if (candidateKey(r.candidate) !== job.key)
       return {
         reason: job.candidate.kind === "initial" ? "specification-changed" : "review-changed",
       };
@@ -1381,12 +1508,19 @@ export function createDispatcher(options: DispatcherOptions) {
       reason: Reason | null = null,
       detail: Record<string, string | number | boolean | null> | null = null,
     ) =>
-      guarded((j) =>
-        planned(transition(j, to, now(), reason, detail), {
-          step,
-          ...(verification !== null ? { verification } : {}),
-        }),
-      );
+      guarded((j) => {
+        // The owner's cancel wins over any stop that would wait or be recovered.
+        const cancel =
+          j.cancelRequested &&
+          (to === "blocked" || to === "failed" || to === "ready") &&
+          transitionTable()[j.state].includes("cancelled");
+        return planned(
+          cancel
+            ? transition(j, "cancelled", now(), "cancelled-by-owner")
+            : transition(j, to, now(), reason, detail),
+          { step, ...(verification !== null ? { verification } : {}) },
+        );
+      });
     // What this run is doing, and the last verification result: both shape the recovery plan.
     let step: RecoveryAction = "launch";
     let verification: RecoveryState["verification"] = null;
@@ -1431,18 +1565,31 @@ export function createDispatcher(options: DispatcherOptions) {
       if (await stopIfCancelled()) return job;
       const c = job.candidate;
       // Earlier launches left their work in the recorded checkout: it is continued, never reset.
-      const resumed =
-        rc.enabled && job.attempts.length > 0 && job.initiative !== null && job.checkout !== null;
+      const resumed = rc.enabled && job.initiative !== null && job.checkout !== null;
+      const continued = resumed && job.attempts.length > 0;
       step =
-        resumed && job.recovery && job.recovery.action !== "none" ? job.recovery.action : "launch";
+        continued && job.recovery && job.recovery.action !== "none"
+          ? job.recovery.action
+          : "launch";
+      // The recovery's own deadline holds when the step runs, not only when it was scheduled.
+      if (
+        continued &&
+        job.recovery &&
+        clock() - Date.parse(job.recovery.since) >= rc.giveUpAfterHours * 3_600_000
+      )
+        return await guarded((j) =>
+          stopRecovery(transition(j, "blocked", now(), "recovery-deadline"), "recovery-deadline"),
+        );
       let agentId: string | null = null;
       if (step === "launch") {
         const chosen = await chooseAgent(job, entry);
         if ("defer" in chosen)
-          return await guarded((j) => ({
-            ...transition(j, "ready", now(), "agent-cooldown"),
-            notBefore: chosen.defer,
-          }));
+          return await guarded((j) =>
+            j.cancelRequested
+              ? planned(transition(j, "cancelled", now(), "cancelled-by-owner"))
+              : { ...transition(j, "ready", now(), "agent-cooldown"), notBefore: chosen.defer },
+          );
+        if ("exhausted" in chosen) return await move("blocked", "max-attempts", { scope: "agent" });
         if (!("agent" in chosen))
           return await move("blocked", "authorization-mismatch", { field: "agent" });
         agentId = chosen.agent;
@@ -1456,7 +1603,10 @@ export function createDispatcher(options: DispatcherOptions) {
       );
       if (stale)
         return await move(
-          SUPERSEDING.includes(stale.reason) ? "superseded" : "blocked",
+          // Work that was already launched is never silently dropped: it stops for the owner.
+          SUPERSEDING.includes(stale.reason) && job.attempts.length === 0
+            ? "superseded"
+            : "blocked",
           stale.reason,
           stale.detail ?? null,
         );
@@ -1507,18 +1657,22 @@ export function createDispatcher(options: DispatcherOptions) {
           updatedAt: now(),
         }));
       }
+      // A checkout an agent already ran in: what makes Git run code there is compared before
+      // any Git command runs in it again.
+      if (job.gitDirs && job.gitFingerprint && gitFingerprint(job.gitDirs) !== job.gitFingerprint)
+        return await move("blocked", "checkout-tampered", { problem: "git-config" });
       const checkoutProblem = await validateCheckout(prepared, entry, ports);
       if (checkoutProblem)
         return await move("blocked", "checkout-invalid", { problem: checkoutProblem });
       const before = await ports.lifecycle.head(prepared.checkout);
-      if (!resumed) {
+      if (!continued) {
         if (!before.clean) return await move("blocked", "checkout-invalid", { problem: "dirty" });
         if (c.kind === "revision" && before.sha !== c.revision?.reviewedHead)
           return await move("blocked", "head-moved", { problem: "checkout-head" });
       }
       // What makes Git run code in the checkout is the same as when the first agent started.
       const gitNow = gitFingerprint(before.gitDirs);
-      if (resumed && job.gitFingerprint && job.gitFingerprint !== gitNow)
+      if (job.gitFingerprint && job.gitFingerprint !== gitNow)
         return await move("blocked", "checkout-tampered", { problem: "git-config" });
       const baseHead = job.baseHead ?? before.sha;
       await guarded((j) => ({ ...j, head: before.sha, baseHead }));
@@ -1551,7 +1705,7 @@ export function createDispatcher(options: DispatcherOptions) {
         const attemptId = `${id}:a${n}`;
         const previous = job.attempts.at(-1);
         const continuation: Continuation | undefined =
-          resumed && previous
+          continued && previous
             ? {
                 attempt: n,
                 previousAgent: previous.agent,
@@ -1576,28 +1730,7 @@ export function createDispatcher(options: DispatcherOptions) {
           outputTail: null,
           ...(continuation ? { continuation: true } : {}),
         };
-        // The launch is recorded (and its authorization spent) before the spawn: a crash between
-        // the two leaves a `launching` attempt, which recovery treats as uncertain, never as unrun.
-        await guarded((j) => {
-          if (!j.authorization) return null;
-          const next = transition(
-            {
-              ...j,
-              agent,
-              attempts: [...j.attempts, attempt],
-              authorization: { ...j.authorization, launchesUsed: j.authorization.launchesUsed + 1 },
-              checkpoint: "launch-recorded",
-              gitFingerprint: j.gitFingerprint ?? gitNow,
-            },
-            "running",
-            now(),
-          );
-          return withEvent(next, now(), {
-            type: "attempt",
-            attemptId,
-            detail: { agent, n, continuation: continuation !== undefined },
-          });
-        });
+        // Built first: a prompt or launch that cannot be made spends no launch.
         scratch = mkdtempSync(path.join(options.scratchParent ?? tmpdir(), "comforge-dispatch-"));
         const launch = pre.adapter.launch({
           prompt: agentPrompt(c, {
@@ -1612,6 +1745,29 @@ export function createDispatcher(options: DispatcherOptions) {
         });
         for (const [name, content] of Object.entries(launch.files ?? {}))
           writeFileSync(path.join(scratch, path.basename(name)), content, { mode: 0o600 });
+        // The launch is recorded (and its authorization spent) before the spawn: a crash between
+        // the two leaves a `launching` attempt, which recovery treats as uncertain, never as unrun.
+        await guarded((j) => {
+          if (!j.authorization) return null;
+          const next = transition(
+            {
+              ...j,
+              agent,
+              attempts: [...j.attempts, attempt],
+              authorization: { ...j.authorization, launchesUsed: j.authorization.launchesUsed + 1 },
+              checkpoint: "launch-recorded",
+              gitFingerprint: j.gitFingerprint ?? gitNow,
+              gitDirs: j.gitDirs ?? (before.gitDirs ? [...before.gitDirs] : null),
+            },
+            "running",
+            now(),
+          );
+          return withEvent(next, now(), {
+            type: "attempt",
+            attemptId,
+            detail: { agent, n, continuation: continuation !== undefined },
+          });
+        });
         const started = clock();
         const result = await options.processes.run({
           executable,
@@ -1641,18 +1797,14 @@ export function createDispatcher(options: DispatcherOptions) {
         });
         const dir = scratch;
         const reported = pre.adapter.readOutcome(result, (name) => {
-          try {
-            const text = readFileSync(path.join(dir, path.basename(name)), "utf8");
-            return text.length <= 1_048_576 ? text : null;
-          } catch {
-            return null;
-          }
+          return readRegular(path.join(dir, path.basename(name)), 1_048_576);
         });
         if (lost) return job;
         // Only a run that failed by itself is read for a provider refusal.
         const ownFailure =
           !result.spawnError && !result.cancelled && !result.timedOut && result.code !== 0;
-        const failure = ownFailure ? (pre.adapter.classifyFailure?.(result) ?? null) : null;
+        const finding = ownFailure ? (pre.adapter.classifyFailure?.(result) ?? null) : null;
+        const failure = finding?.kind ?? null;
         const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
         await guarded((j) =>
           withEvent(
@@ -1708,7 +1860,9 @@ export function createDispatcher(options: DispatcherOptions) {
         if (result.timedOut) return await move("failed", "agent-timeout");
         if (result.code !== 0) {
           if (failure) {
-            await coolDown(agent, PROVIDER_REASON[failure]);
+            // Only the client's own error envelope rests the agent for every job; wording in
+            // its output makes this job wait and nothing else.
+            if (finding?.evidence === "structured") await coolDown(agent, PROVIDER_REASON[failure]);
             return await move("failed", PROVIDER_REASON[failure], { code: result.code });
           }
           return await move("failed", "agent-exit", { code: result.code });
@@ -1872,11 +2026,7 @@ export function createDispatcher(options: DispatcherOptions) {
   // --- owner commands -------------------------------------------------------------------
 
   async function cancel(jobId: string) {
-    const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
-    if (job.state === "uncertain")
-      fail("conflict", `${jobId} is uncertain: dispatch recover reconciles its process first`, {
-        state: job.state,
-      });
+    if (!(await store.get(jobId))) fail("not-found", `no job ${jobId}`);
     let outcome = "none" as "requested" | "cancelled" | "none";
     // Decided inside one compare-and-swap: a claim or a transition in between cannot slip past.
     const j = await write(jobId, (cur) => {
@@ -1890,7 +2040,18 @@ export function createDispatcher(options: DispatcherOptions) {
               reasonCode: "cancelled-by-owner",
             });
       }
-      if (TERMINAL_STATES.includes(cur.state) || cur.state === "uncertain") {
+      if (cur.state === "uncertain") {
+        // Its process or its delivery is not known to have ended, so it cannot simply be closed.
+        // The request is kept: the next reconciliation, automatic or `recover`, honours it.
+        outcome = "requested";
+        return cur.cancelRequested
+          ? null
+          : withEvent({ ...cur, cancelRequested: true }, now(), {
+              type: "note",
+              reasonCode: "cancelled-by-owner",
+            });
+      }
+      if (TERMINAL_STATES.includes(cur.state)) {
         outcome = "none";
         return null;
       }
@@ -1925,6 +2086,9 @@ export function createDispatcher(options: DispatcherOptions) {
       fail("policy-denied", "no attempts left (limits.maxAttempts)", checks);
     if (!opts.execute) return { jobId, executed: false, checks };
     await store.index(jobId);
+    // The owner says the cause is fixed: the agent this job rested is asked again now.
+    if (job.recovery?.agent && job.recovery.class === "provider-unavailable")
+      await store.setMarker(`agent-${job.recovery.agent}`, { until: now(), reason: "retried" });
     const j = await write(jobId, (cur) =>
       cur.state === "blocked" || cur.state === "failed"
         ? {
@@ -2050,6 +2214,18 @@ export function createDispatcher(options: DispatcherOptions) {
         : null,
       reviewedHead: j.candidate.revision?.reviewedHead ?? null,
       checkpoint: j.checkpoint ?? null,
+      notBefore: j.notBefore ?? null,
+      launches: j.authorization
+        ? {
+            used: j.authorization.launchesUsed,
+            authorized: j.authorization.authorization.maxLaunches,
+            limit: config.limits.maxAttempts,
+          }
+        : null,
+      /** Whether the job waits for a person: nothing automatic is scheduled for it. */
+      needsOwner:
+        HELD_STATES.includes(j.state) &&
+        !(j.recovery && (j.recovery.action !== "none" || j.recovery.nextRetryAt !== null)),
       recovery: j.recovery
         ? {
             class: j.recovery.class,
@@ -2057,6 +2233,9 @@ export function createDispatcher(options: DispatcherOptions) {
             automatic: j.recovery.automatic,
             nextRetryAt: j.recovery.nextRetryAt,
             stopped: j.recovery.stopped,
+            reason: j.recovery.reason,
+            agent: j.recovery.agent,
+            giveUpAt: isoAt(Date.parse(j.recovery.since) + rc.giveUpAfterHours * 3_600_000),
           }
         : null,
       checks: j.ci ? j.ci.state : null,
@@ -2101,6 +2280,23 @@ export function createDispatcher(options: DispatcherOptions) {
         })),
       ),
       counts,
+      recovery: { enabled: rc.enabled, maxAutomatic: rc.maxAutomatic },
+      // Agents resting after a provider refusal: no job is launched on them before `until`.
+      cooldowns: (
+        await Promise.all(
+          config.agents.allowed.map(async (agent) => {
+            const m = await store.marker(`agent-${agent}`);
+            return typeof m?.until === "string" && Date.parse(m.until) > clock()
+              ? [{ agent, until: m.until, reason: typeof m.reason === "string" ? m.reason : null }]
+              : [];
+          }),
+        )
+      ).flat(),
+      needsOwner: jobs.filter(
+        (j) =>
+          HELD_STATES.includes(j.state) &&
+          !(j.recovery && (j.recovery.action !== "none" || j.recovery.nextRetryAt !== null)),
+      ).length,
       jobs: jobs
         .sort((a, b) => order(a.state) - order(b.state) || b.updatedAt.localeCompare(a.updatedAt))
         .map(summarize),
@@ -2154,7 +2350,7 @@ export function createDispatcher(options: DispatcherOptions) {
           ? {
               id: `agent:${agentId}`,
               status: "pass",
-              detail: `${pre.adapter.title} ${pre.version ?? "?"} at ${pre.executable}, signed in; hooks: ${pre.adapter.capabilities.hooks}`,
+              detail: `${pre.adapter.title} ${pre.version ?? "?"} at ${pre.executable}, ${pre.adapter.capabilities.auth === "inspectable" && pre.adapter.authArgs ? "signed in" : "sign-in not checked (acceptUnverifiedAuth)"}; hooks: ${pre.adapter.capabilities.hooks}`,
             }
           : {
               id: `agent:${agentId}`,
@@ -2169,8 +2365,8 @@ export function createDispatcher(options: DispatcherOptions) {
       // Attended use is the default and is fine; what is reported is whether `watch` may run.
       status: iso.unattended ? "pass" : iso.deployment === "attended" ? "warn" : "fail",
       detail: iso.unattended
-        ? `${iso.deployment}: the unattended loop (watch) may run`
-        : `${iso.deployment}: watch is refused (${iso.problems.join(", ")})`,
+        ? `${iso.deployment}: the unattended loop (watch) may run. Checked: ${iso.checked.join(", ")}. Not checked: ${iso.notChecked.join(", ")}`
+        : `${iso.deployment}: watch is refused: ${iso.problems.map(isolationProblem).join("; ")}. run --once is not affected`,
     });
     if (iso.unrestrictedShell.length > 0)
       checks.push({
@@ -2181,8 +2377,10 @@ export function createDispatcher(options: DispatcherOptions) {
     checks.push({
       id: "recovery",
       status: "pass",
+      // The effective figure: a relaunch also needs a launch left under limits.maxAttempts and
+      // in the job's authorization (at most 3).
       detail: rc.enabled
-        ? `automatic: at most ${rc.maxAutomatic} per job within ${rc.deadlineHours} h, backoff ${rc.baseSeconds}-${rc.capSeconds} s; switch agents: ${rc.switchAgents ? "yes" : "no"}; checks watched: ${rc.ciWatchHours} h`
+        ? `automatic: per job at most ${rc.maxAutomatic} steps, of which at most ${Math.min(config.limits.maxAttempts, 3) - 1} relaunch(es) (limits.maxAttempts ${config.limits.maxAttempts}, an authorization covers at most 3 launches), for ${rc.giveUpAfterHours} h after the first failure; backoff ${rc.baseSeconds}-${rc.capSeconds} s; switch agents: ${rc.switchAgents ? "yes" : "no"}; give up unfound writes: ${rc.abandonUnfoundWrites ? "yes" : "no"}; checks watched: ${rc.ciWatchHours} h`
         : "off: a failed, blocked or uncertain job waits for retry or recover",
     });
     for (const [key, entry] of Object.entries(config.repositories)) {
@@ -2235,7 +2433,7 @@ export function createDispatcher(options: DispatcherOptions) {
     if (!iso.unattended)
       fail(
         "policy-denied",
-        `dispatch watch runs unattended and this deployment is not one it supports (${iso.problems.join(", ")}): see isolation in the dispatch guide`,
+        `dispatch watch runs unattended and is refused here: ${iso.problems.map(isolationProblem).join("; ")}. Then run dispatch doctor. With a person present: dispatch run --once --execute`,
         { reason: "isolation-unsupported", deployment: iso.deployment, problems: iso.problems },
       );
     const sleep =

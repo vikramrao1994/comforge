@@ -1,4 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
+import { userInfo } from "node:os";
 import path from "node:path";
 import type { DispatchConfig } from "./config.ts";
 
@@ -26,19 +27,27 @@ export interface HostFacts {
   uid: number | undefined;
   home: string;
   exists(file: string): boolean;
-  list(dir: string): string[];
+  /** The directory's entries; empty when it does not exist; null when it cannot be read. */
+  list(dir: string): string[] | null;
 }
 
 export const systemHost = (env: Readonly<Record<string, string | undefined>>): HostFacts => ({
   platform: process.platform,
   uid: typeof process.getuid === "function" ? process.getuid() : undefined,
-  home: env.HOME ?? "",
+  // The account's own home, not whatever HOME says.
+  home: (() => {
+    try {
+      return userInfo().homedir || env.HOME || "";
+    } catch {
+      return env.HOME ?? "";
+    }
+  })(),
   exists: (file) => existsSync(file),
   list: (dir) => {
     try {
       return readdirSync(dir);
-    } catch {
-      return [];
+    } catch (error) {
+      return (error as { code?: string }).code === "ENOENT" ? [] : null;
     }
   },
 });
@@ -47,11 +56,17 @@ export const systemHost = (env: Readonly<Record<string, string | undefined>>): H
 const STORES: readonly { id: string; present(h: HostFacts): boolean }[] = [
   {
     id: "ssh-keys",
+    // Anything in ~/.ssh that is not a public key or one of its bookkeeping files may be a key;
+    // a directory that cannot be read counts as holding one.
     present: (h) =>
-      h
-        .list(path.join(h.home, ".ssh"))
-        .some((f) => /^id_[a-z0-9_]+$/i.test(f) || /\.pem$/i.test(f)),
+      (h.list(path.join(h.home, ".ssh")) ?? ["unreadable"]).some(
+        (f) => !/\.pub$|^known_hosts|^config$|^authorized_keys|^\.|^environment$/i.test(f),
+      ),
   },
+  { id: "git-credentials", present: (h) => h.exists(path.join(h.home, ".git-credentials")) },
+  { id: "gh", present: (h) => h.exists(path.join(h.home, ".config", "gh", "hosts.yml")) },
+  { id: "pypi", present: (h) => h.exists(path.join(h.home, ".pypirc")) },
+  { id: "cargo", present: (h) => h.exists(path.join(h.home, ".cargo", "credentials.toml")) },
   { id: "aws", present: (h) => h.exists(path.join(h.home, ".aws", "credentials")) },
   { id: "gcloud", present: (h) => h.exists(path.join(h.home, ".config", "gcloud")) },
   { id: "azure", present: (h) => h.exists(path.join(h.home, ".azure")) },
@@ -61,7 +76,7 @@ const STORES: readonly { id: string; present(h: HostFacts): boolean }[] = [
   { id: "kube", present: (h) => h.exists(path.join(h.home, ".kube", "config")) },
   {
     id: "gnupg",
-    present: (h) => h.list(path.join(h.home, ".gnupg", "private-keys-v1.d")).length > 0,
+    present: (h) => (h.list(path.join(h.home, ".gnupg", "private-keys-v1.d")) ?? ["?"]).length > 0,
   },
 ];
 
@@ -75,13 +90,42 @@ export interface IsolationReport {
   stores: string[];
   /** Allowed agents that have an unrestricted shell by configuration. */
   unrestrictedShell: string[];
+  /** What was checked for this deployment, and what cannot be. */
+  checked: string[];
+  notChecked: string[];
+}
+
+/** One sentence per problem code, for a person. */
+export function isolationProblem(code: string): string {
+  if (code.startsWith("credential-store:"))
+    return `the home directory holds other credentials (${code.slice("credential-store:".length)}): a dedicated account has none`;
+  switch (code) {
+    case "deployment-not-declared":
+      return 'isolation.deployment is "attended" (the default): set it to "dedicated-user" or "container" in the dispatch configuration';
+    case "platform-unsupported":
+      return "unattended dispatch is not supported on Windows";
+    case "runs-as-root":
+      return "a dedicated user is not root";
+    case "user-unknown":
+      return "the operating-system user could not be read";
+    case "home-unknown":
+      return "HOME is not set";
+    case "docker-socket":
+      return "the Docker socket is mounted: the container can start others on the host";
+    case "container-not-detected":
+      return "no Linux container was detected (/.dockerenv or /run/.containerenv)";
+    default:
+      return code;
+  }
 }
 
 export function isolationReport(config: DispatchConfig, host: HostFacts): IsolationReport {
   const deployment = config.isolation.deployment;
   const stores = host.home ? STORES.filter((s) => s.present(host)).map((s) => s.id) : [];
   const unrestrictedShell = config.agents.allowed.filter((id) =>
-    (config.agents.clients[id]?.allowedTools ?? []).some((t) => /^Bash(?:\(\*?\))?$/.test(t)),
+    (config.agents.clients[id]?.allowedTools ?? []).some((t) =>
+      /^Bash(?:\((?:\*|:\*|\*:\*)?\))?$/.test(t),
+    ),
   );
   const problems: string[] = [];
   if (host.platform === "win32") problems.push("platform-unsupported");
@@ -97,6 +141,34 @@ export function isolationReport(config: DispatchConfig, host: HostFacts): Isolat
       host.platform === "linux" &&
       (host.exists("/.dockerenv") || host.exists("/run/.containerenv"));
     if (!marked) problems.push("container-not-detected");
+    // A container that holds other credentials bounds nothing.
+    for (const s of stores) problems.push(`credential-store:${s}`);
+    if (host.exists("/var/run/docker.sock")) problems.push("docker-socket");
   }
-  return { deployment, unattended: problems.length === 0, problems, stores, unrestrictedShell };
+  const checked =
+    deployment === "dedicated-user"
+      ? ["not root", "no other credential stores in the home directory"]
+      : deployment === "container"
+        ? [
+            "a Linux container marker",
+            "no other credential stores in the home directory",
+            "no Docker socket",
+          ]
+        : [];
+  const notChecked =
+    deployment === "attended"
+      ? []
+      : [
+          "that nothing else uses this account or container",
+          "how narrow the delivering GitHub credential is",
+        ];
+  return {
+    deployment,
+    unattended: problems.length === 0,
+    problems,
+    stores,
+    unrestrictedShell,
+    checked,
+    notChecked,
+  };
 }

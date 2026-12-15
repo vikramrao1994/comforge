@@ -91,9 +91,16 @@ export {
   type DispatchErrorCode,
   type Dispatcher,
   type DispatcherOptions,
+  readRegular,
   type ScanItem,
 } from "./dispatcher.ts";
-export { type HostFacts, type IsolationReport, isolationReport, systemHost } from "./isolation.ts";
+export {
+  type HostFacts,
+  type IsolationReport,
+  isolationProblem,
+  isolationReport,
+  systemHost,
+} from "./isolation.ts";
 export {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -137,9 +144,9 @@ export {
   backoffMs,
   CHECKPOINTS,
   type Checkpoint,
-  classifyFailure,
   FAILURE_CLASSES,
   type FailureClass,
+  failureClassOf,
   planRecovery,
   RECOVERY_ACTIONS,
   type RecoveryAction,

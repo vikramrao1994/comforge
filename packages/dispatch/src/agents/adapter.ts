@@ -6,9 +6,10 @@ import type { ProcessResult } from "../supervisor.ts";
 
 /**
  * An agent adapter: how one locally installed coding-agent client is checked and launched
- * headless. Adapters are code, registered by the embedding program (`new AgentRegistry([...])`); the
- * dispatch configuration can only choose among them and narrow them, never name an executable
- * flag, a shell line or a prompt.
+ * headless. The built-in adapters are code, registered by the embedding program
+ * (`new AgentRegistry([...])`); for them the dispatch configuration can only choose and narrow,
+ * never name a flag, a shell line or a prompt. A declared adapter (`./declared.ts`) is the one
+ * exception: its fixed argument list is data in that same trusted local configuration.
  *
  * Every adapter launches with the client's own permission system and hooks in force. None passes
  * a permission bypass (`--dangerously-skip-permissions`, `--dangerously-bypass-approvals-and-sandbox`,
@@ -81,35 +82,49 @@ export function providerFailureIn(
   return null;
 }
 
-/** Wording common to the built-in clients' provider errors. */
+/**
+ * Wording of the built-in clients' own provider errors. Phrases, and a status code only next to
+ * the word that makes it one: a bare number or a word such as "unauthorized" appears in any
+ * project's failing tests.
+ */
 export const COMMON_PROVIDER_PATTERNS: Readonly<Record<ProviderFailure, readonly RegExp[]>> = {
   "usage-limit": [
     /usage limit/i,
-    /hit your (?:usage )?limit/i,
-    /rate[ _-]?limit/i,
-    /quota (?:exceeded|exhausted)/i,
+    /hit your (?:usage |session |weekly |\d+-hour )?limit/i,
+    /(?:session|weekly|\d+-hour) limit reached/i,
+    /rate[ _-]limit(?:ed|_error| exceeded| reached)/i,
+    /quota (?:exceeded|exhausted)|exceeded your current quota|insufficient_quota/i,
+    /credit balance is too low/i,
     /too many requests/i,
-    /\b429\b/,
+    /(?:api error|http error)[ :=]{1,3}429\b/i,
   ],
   "auth-lost": [
     /not logged in/i,
-    /please (?:run )?\/?login/i,
-    /authentication[ _](?:error|failed)/i,
-    /invalid (?:api key|credentials|token)/i,
-    /(?:token|session|credentials?) (?:has |have )?expired/i,
-    /\b401\b/,
-    /unauthorized/i,
+    /please run \/login/i,
+    /authentication_error/i,
+    /invalid api key/i,
+    /oauth token (?:has )?expired/i,
+    /(?:api error|http error)[ :=]{1,3}401\b/i,
   ],
   "provider-outage": [
-    /overloaded/i,
+    /overloaded_error|\boverloaded\b/i,
     /service unavailable/i,
     /bad gateway/i,
-    /\b(?:500|502|503|504|529)\b/,
-    /\bE(?:CONNRESET|CONNREFUSED|TIMEDOUT|NOTFOUND|AI_AGAIN)\b/,
-    /network (?:error|is unreachable)/i,
-    /connection (?:error|refused|reset|timed out)/i,
+    /stream disconnected/i,
+    /(?:api error|http error)[ :=]{1,3}(?:500|502|503|504|529)\b/i,
+    /\bE(?:CONNRESET|TIMEDOUT|AI_AGAIN)\b/,
   ],
 };
+
+/**
+ * A provider failure and how it is known: `structured` from the client's own error envelope,
+ * `text` from wording in what it printed. Only structured evidence rests the agent for every
+ * job; wording makes this one job wait, so a line an agent printed cannot stall the queue.
+ */
+export interface ProviderFailureFinding {
+  kind: ProviderFailure;
+  evidence: "structured" | "text";
+}
 
 export interface AgentAdapter {
   readonly id: string;
@@ -138,7 +153,7 @@ export interface AgentAdapter {
    * Optional: whether a failed run (non-zero exit) was the provider refusing: a usage limit, a
    * lost sign-in, an outage. Null when the failure is anything else or cannot be told.
    */
-  classifyFailure?(result: ProcessResult): ProviderFailure | null;
+  classifyFailure?(result: ProcessResult): ProviderFailureFinding | null;
 }
 
 /** `1.2.3` comparison; anything unparsable compares as older (fail closed). */
@@ -190,7 +205,7 @@ export class AgentRegistry {
   constructor(adapters: readonly AgentAdapter[]) {
     for (const a of adapters) this.register(a);
   }
-  /** Trusted code only: an adapter is a program, never configuration. */
+  /** Trusted input only: built-in code, or a definition from the trusted local configuration. */
   register(adapter: AgentAdapter): void {
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(adapter.id)) throw new TypeError("invalid agent id");
     if (this.adapters.has(adapter.id))

@@ -148,8 +148,17 @@ describe("lifecycle review", () => {
     await claimRunning(r, jobId);
     r.clock.now += 120_000;
     await r.dispatcher.reconcile();
-    expect((await refusal(r.dispatcher.cancel(jobId))).code).toBe("conflict");
+    // Never closed directly: its process is not known to have ended. The request is kept
+    // and the reconciliation that follows honours it.
+    const asked = await r.dispatcher.cancel(jobId);
+    expect([asked.state, asked.cancelRequested]).toEqual(["uncertain", true]);
     expect((await only(r)).state).toBe("uncertain");
+    const done = await r.dispatcher.recover(jobId, {
+      execute: true,
+      terminate: true,
+      confirm: true,
+    });
+    expect(["cancelled", "uncertain"]).toContain(done.state);
   });
 
   test("LC-5: retention keeps failed (retriable) jobs indexed", async () => {

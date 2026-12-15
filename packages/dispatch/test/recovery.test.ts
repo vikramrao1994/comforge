@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Ledger } from "@comforge/ledger";
 import { createMemoryLedger } from "@comforge/ledger";
@@ -8,11 +8,11 @@ import {
   agentPrompt,
   agentRegistryFor,
   backoffMs,
-  classifyFailure,
   claudeCode,
   DispatchError,
   declaredAdapter,
   FAILURE_CLASSES,
+  failureClassOf,
   isolationReport,
   type JobRecord,
   parseAdapterDefinition,
@@ -20,6 +20,7 @@ import {
   planRecovery,
   providerFailureIn,
   REASONS,
+  readRegular,
   SCHEMAS,
   type StoredRecord,
 } from "../src/index.ts";
@@ -33,8 +34,10 @@ import {
   newWorld,
   OTHER_HEAD,
   REPO_ID,
+  REVIEW_DIGEST,
   rig,
   type World,
+  withRevision,
 } from "./harness.ts";
 
 type Rig = ReturnType<typeof rig>;
@@ -97,26 +100,26 @@ const refusal = async (p: Promise<unknown>): Promise<DispatchError> => {
 describe("the failure taxonomy", () => {
   test("every reason has exactly one class", () => {
     for (const reason of REASONS)
-      expect(FAILURE_CLASSES as readonly string[]).toContain(classifyFailure(reason));
+      expect(FAILURE_CLASSES as readonly string[]).toContain(failureClassOf(reason));
   });
 
   test("classes by example, and the two that depend on their detail", () => {
-    expect(classifyFailure("agent-timeout")).toBe("transient");
-    expect(classifyFailure("no-change")).toBe("repairable");
-    expect(classifyFailure("verify-failed")).toBe("repairable");
-    expect(classifyFailure("verify-failed", { code: "stale-head" })).toBe("permanent");
-    expect(classifyFailure("verify-failed", { problem: "head" })).toBe("permanent");
-    expect(classifyFailure("agent-usage-limit")).toBe("provider-unavailable");
-    expect(classifyFailure("agent-auth-missing")).toBe("provider-unavailable");
-    expect(classifyFailure("specification-changed")).toBe("permanent");
-    expect(classifyFailure("checkout-tampered")).toBe("security-sensitive");
-    expect(classifyFailure("agent-settings-changed")).toBe("security-sensitive");
-    expect(classifyFailure("delivery-incomplete")).toBe("ambiguous");
-    expect(classifyFailure("prepare-failed")).toBe("ambiguous");
-    expect(classifyFailure("prepare-failed", { step: "recheck" })).toBe("transient");
-    expect(classifyFailure("delivery-refused")).toBe("permanent");
-    expect(classifyFailure("delivery-refused", { problem: "plan-failed" })).toBe("transient");
-    expect(classifyFailure(null)).toBe("permanent");
+    expect(failureClassOf("agent-timeout")).toBe("transient");
+    expect(failureClassOf("no-change")).toBe("repairable");
+    expect(failureClassOf("verify-failed")).toBe("repairable");
+    expect(failureClassOf("verify-failed", { code: "stale-head" })).toBe("permanent");
+    expect(failureClassOf("verify-failed", { problem: "head" })).toBe("permanent");
+    expect(failureClassOf("agent-usage-limit")).toBe("provider-unavailable");
+    expect(failureClassOf("agent-auth-missing")).toBe("provider-unavailable");
+    expect(failureClassOf("specification-changed")).toBe("permanent");
+    expect(failureClassOf("checkout-tampered")).toBe("security-sensitive");
+    expect(failureClassOf("agent-settings-changed")).toBe("security-sensitive");
+    expect(failureClassOf("delivery-incomplete")).toBe("ambiguous");
+    expect(failureClassOf("prepare-failed")).toBe("ambiguous");
+    expect(failureClassOf("prepare-failed", { step: "recheck" })).toBe("transient");
+    expect(failureClassOf("delivery-refused")).toBe("permanent");
+    expect(failureClassOf("delivery-refused", { problem: "plan-failed" })).toBe("transient");
+    expect(failureClassOf(null)).toBe("permanent");
   });
 });
 
@@ -315,7 +318,7 @@ describe("repairable failures: a bounded corrective launch in the same checkout"
     expect((await only(budget)).recovery?.stopped).toBe("recovery-exhausted");
 
     const late = await recovering({
-      recovery: { deadlineHours: 1, baseSeconds: 3600, capSeconds: 3600 },
+      recovery: { giveUpAfterHours: 1, baseSeconds: 3600, capSeconds: 3600 },
     });
     late.world.lifecycle.verify = "FAIL";
     await run(late);
@@ -433,7 +436,7 @@ describe("permanent and security-sensitive failures are never repeated", () => {
 
 describe("authorization, pause and cancellation hold across recovery and restart", () => {
   test("an authorization that expired or was revoked meanwhile stops the recovery", async () => {
-    const expired = await recovering({ recovery: { deadlineHours: 48 } });
+    const expired = await recovering({ recovery: { giveUpAfterHours: 48 } });
     expired.world.lifecycle.verify = "FAIL";
     await run(expired);
     advance(expired, 25 * 3600);
@@ -530,7 +533,29 @@ describe("provider failures: defer, or continue on another authorized agent", ()
     expect(providerFailureIn("API Error: 529 Overloaded", COMMON_PROVIDER_PATTERNS)).toBe(
       "provider-outage",
     );
-    expect(providerFailureIn("tests failed: 3 of 12", COMMON_PROVIDER_PATTERNS)).toBeNull();
+    // Ordinary failing output of a project's own tests and tools is none of them.
+    for (const ordinary of [
+      "tests failed: 3 of 12",
+      "expected 200, received 500",
+      "src/a.ts:401:12 - error TS2322",
+      '{"input_tokens":429}',
+      "rate limiter test FAILED",
+      "connect ECONNREFUSED 127.0.0.1:5432",
+      "returns unauthorized for a missing header",
+      "expected status 429 to equal 200",
+    ])
+      expect([ordinary, providerFailureIn(ordinary, COMMON_PROVIDER_PATTERNS)]).toEqual([
+        ordinary,
+        null,
+      ]);
+    for (const [text, kind] of [
+      ["You exceeded your current quota", "usage-limit"],
+      ["5-hour limit reached", "usage-limit"],
+      ["Credit balance is too low", "usage-limit"],
+      ["API Error: 401 authentication_error", "auth-lost"],
+      ["stream disconnected before completion", "provider-outage"],
+    ] as const)
+      expect(providerFailureIn(text, COMMON_PROVIDER_PATTERNS)).toBe(kind);
     const result = {
       code: 1,
       signal: null,
@@ -542,8 +567,19 @@ describe("provider failures: defer, or continue on another authorized agent", ()
       truncated: false,
       outputDigest: "0".repeat(64),
     };
-    expect(claudeCode.classifyFailure?.(result)).toBe("usage-limit");
+    // The client's own error envelope is structured evidence; its stderr is wording.
+    expect(claudeCode.classifyFailure?.(result)).toEqual({
+      kind: "usage-limit",
+      evidence: "structured",
+    });
     expect(claudeCode.classifyFailure?.({ ...result, stdout: "boom" })).toBeNull();
+    expect(
+      claudeCode.classifyFailure?.({ ...result, stdout: "", stderr: "API Error: 529 Overloaded" }),
+    ).toEqual({ kind: "provider-outage", evidence: "text" });
+    // What the agent printed on standard output is never read.
+    expect(
+      claudeCode.classifyFailure?.({ ...result, stdout: "usage limit reached\nAPI Error: 529" }),
+    ).toBeNull();
   });
 
   test("a successful run that prints a refusal's words is not a provider failure", async () => {
@@ -645,10 +681,38 @@ describe("provider failures: defer, or continue on another authorized agent", ()
     await drive(r, 12, 4000);
     const job = await only(r);
     expect(r.world.launchedAgents).toEqual(["claude-code", "codex"]);
-    expect(job.reason === "agent-provider-outage" || job.reason === "authorization-mismatch").toBe(
-      true,
-    );
-    expect(job.state === "failed" || job.state === "blocked").toBe(true);
+    expect([job.state, job.reason, job.reasonDetail]).toEqual([
+      "blocked",
+      "max-attempts",
+      { scope: "agent" },
+    ]);
+    expect(job.recovery).toMatchObject({ class: "permanent", action: "none" });
+  });
+
+  test("wording alone makes this job wait; it does not rest the agent for other work", async () => {
+    const world = newWorld();
+    world.issues.set(13, { open: true, digestMatches: true, ticket: "ACME-102", digest: DIGEST });
+    world.discoverable.push({ repositoryId: REPO_ID, kind: "initial", issue: 13 });
+    const r = await recovering({ world });
+    world.agent.script = ["outage"];
+    await run(r);
+    const failed = (await r.store.list()).find((j) => j.state === "failed") as JobRecord;
+    expect(failed.reason).toBe("agent-provider-outage");
+    expect(await r.store.marker("agent-claude-code")).toBeNull();
+    // The other job runs at once.
+    expect((await run(r)).job?.state).toBe("completed");
+  });
+
+  test("an owner's retry asks a resting agent again at once", async () => {
+    const r = await recovering();
+    r.world.agent.script = ["usage-limit"];
+    await run(r);
+    const job = await only(r);
+    expect(typeof (await r.store.marker("agent-claude-code"))?.until).toBe("string");
+    await r.dispatcher.retry(job.operationId, { execute: true });
+    await run(r);
+    expect((await only(r)).state).toBe("completed");
+    expect(launches(r)).toBe(2);
   });
 
   test("a sign-in lost before the launch is the provider's side: the job waits, unspent", async () => {
@@ -926,7 +990,7 @@ describe("a crash at every checkpoint, then a restart", () => {
 
   test("after the claim: nothing had happened, the job simply runs", async () => {
     const r = await crashAt((j) => j.state === "claimed");
-    await drive(r, 3);
+    await drive(r, 3, 460);
     expect((await only(r)).state).toBe("completed");
     expect(launches(r)).toBe(1);
     expect(r.world.pullRequestsOpened).toBe(1);
@@ -936,7 +1000,7 @@ describe("a crash at every checkpoint, then a restart", () => {
     const r = await crashAt((j) => j.checkpoint === "prepared");
     await run(r);
     expect((await only(r)).state).toBe("uncertain");
-    await drive(r, 4);
+    await drive(r, 4, 460);
     const job = await only(r);
     expect(job.state).toBe("completed");
     expect(launches(r)).toBe(1);
@@ -973,7 +1037,7 @@ describe("a crash at every checkpoint, then a restart", () => {
     expect((await only(r)).recovery?.stopped ?? null).toBeNull();
     expect(launches(r)).toBe(1);
     r.world.alive.delete(pid);
-    await drive(r, 4);
+    await drive(r, 4, 460);
     const job = await only(r);
     expect(job.state).toBe("completed");
     expect(launches(r)).toBe(2);
@@ -984,7 +1048,7 @@ describe("a crash at every checkpoint, then a restart", () => {
 
   test("after the agent committed, before verification: verified and delivered, no new launch", async () => {
     const r = await crashAt((j) => j.checkpoint === "agent-exited");
-    await drive(r, 4);
+    await drive(r, 4, 460);
     const job = await only(r);
     expect(job.state).toBe("completed");
     expect(launches(r)).toBe(1);
@@ -994,7 +1058,7 @@ describe("a crash at every checkpoint, then a restart", () => {
 
   test("after verification passed: delivered without verifying the same head twice", async () => {
     const r = await crashAt((j) => j.checkpoint === "verified");
-    await drive(r, 4);
+    await drive(r, 4, 460);
     expect((await only(r)).state).toBe("completed");
     expect(launches(r)).toBe(1);
     expect(count(r, "verify:ACME-101")).toBe(1);
@@ -1010,7 +1074,7 @@ describe("a crash at every checkpoint, then a restart", () => {
     );
     expect(r.world.pushes).toBe(1);
     expect(r.world.pullRequestsOpened).toBe(0);
-    await drive(r, 5);
+    await drive(r, 5, 460);
     expect((await only(r)).state).toBe("completed");
     expect(r.world.pushes).toBe(1);
     expect(r.world.pullRequestsOpened).toBe(1);
@@ -1020,7 +1084,7 @@ describe("a crash at every checkpoint, then a restart", () => {
   test("after the pull request, before the job's own record: completed from what exists", async () => {
     const r = await crashAt((j) => j.checkpoint === "delivery-started");
     expect(r.world.pullRequestsOpened).toBe(1);
-    await drive(r, 3);
+    await drive(r, 3, 460);
     const job = await only(r);
     expect(job.state).toBe("completed");
     expect(job.pullRequest).toBe(77);
@@ -1031,8 +1095,11 @@ describe("a crash at every checkpoint, then a restart", () => {
   test("a cancel the owner asked for before the crash is honoured, not lost", async () => {
     const r = await crashAt((j) => j.checkpoint === "process-recorded");
     const job = await only(r);
-    await r.store.update(job.operationId, (j) => ({ ...j, cancelRequested: true }));
-    await drive(r, 4);
+    await run(r);
+    // An uncertain job is not closed directly; the request is kept for its reconciliation.
+    const asked = await r.dispatcher.cancel(job.operationId);
+    expect([asked.state, asked.cancelRequested]).toEqual(["uncertain", true]);
+    await drive(r, 4, 460);
     expect((await only(r)).state).toBe("cancelled");
     expect(launches(r)).toBe(1);
   });
@@ -1268,7 +1335,22 @@ describe("declared adapters: a validated contract in the trusted local configura
       truncated: false,
       outputDigest: "0".repeat(64),
     };
-    expect(adapter.classifyFailure?.(failed)).toBe("usage-limit");
+    expect(adapter.classifyFailure?.(failed)).toEqual({ kind: "usage-limit", evidence: "text" });
+    // Standard output is the agent's: not read for a refusal, and with `outcome: file` not for
+    // the outcome either.
+    expect(
+      adapter.classifyFailure?.({ ...failed, stderr: "", stdout: "quota exhausted" }),
+    ).toBeNull();
+    expect(
+      adapter.readOutcome(
+        {
+          ...failed,
+          code: 0,
+          stdout: `COMFORGE-OUTCOME {"schema":"${SCHEMAS.outcome}","status":"completed","summary":"x"}`,
+        },
+        () => null,
+      ),
+    ).toBeNull();
     const outcome = adapter.readOutcome({ ...failed, code: 0 }, (name) =>
       name === "outcome.json"
         ? JSON.stringify({ schema: SCHEMAS.outcome, status: "completed", summary: "done" })
@@ -1419,5 +1501,333 @@ describe("isolation: the unattended loop fails closed", () => {
     );
     expect(shell.unrestrictedShell).toEqual([]);
     expect(shell.unattended).toBe(true);
+  });
+});
+
+// Findings of the independent review of the recovery work (docs/reports/dispatch-001.md,
+// "Revision 2 review"): each test names its finding.
+describe("revision 2 review", () => {
+  const isJob = (record: StoredRecord): record is JobRecord => record.schema === SCHEMAS.job;
+  const restartAfter = async (
+    when: (job: JobRecord) => boolean,
+    prepare: (world: World) => void = () => {},
+  ) => {
+    const inner = createMemoryLedger() as unknown as Ledger<StoredRecord>;
+    const dying = crashingLedger(inner, (record) => isJob(record) && when(record));
+    const world = newWorld();
+    prepare(world);
+    const first = await recovering({ world, ledger: dying });
+    await run(first).catch(() => {});
+    const restarted = rig({
+      world,
+      ledger: inner,
+      clock: first.clock,
+      holder: "restarted",
+      config: config({ recovery: { enabled: true } }),
+    });
+    advance(restarted, 901);
+    return restarted;
+  };
+
+  test("REC-1: a cancel asked while the agent ran wins over the recovery of what followed", async () => {
+    const r = await recovering();
+    r.world.lifecycle.verify = "FAIL";
+    const id = (await only(r)).operationId;
+    // The agent ends by itself before the dispatcher's next look at the request.
+    r.world.agent.beforeExit = async () => {
+      expect((await r.dispatcher.cancel(id)).cancelRequested).toBe(true);
+    };
+    await run(r);
+    await drive(r, 4, 4000);
+    const job = await only(r);
+    expect(job.state).toBe("cancelled");
+    expect(job.recovery ?? null).toBeNull();
+    expect(launches(r)).toBe(1);
+  });
+
+  test("REC-2: a revision whose own push moved the pull request is finished, not superseded", async () => {
+    const world = newWorld();
+    withRevision(world);
+    world.remote = { head: HEAD, relation: "behind", pullRequest: { number: 30, headSha: HEAD } };
+    const r = rig({ world, config: config({ recovery: { enabled: true } }) });
+    await r.dispatcher.scan({ record: true });
+    const queued = await only(r);
+    expect(queued.candidate.revision?.reviewDigest).toBe(REVIEW_DIGEST);
+    await r.dispatcher.authorize({ jobId: queued.operationId, expectHead: HEAD });
+    world.lifecycle.deliverScript = ["throws-after-push"];
+    await run(r);
+    let job = await only(r);
+    expect(job.state).toBe("uncertain");
+    // GitHub now shows the pull request at the pushed head, and the review as stale.
+    (world.prs.get(30) as { headSha: string }).headSha = job.head as string;
+    (world.reviews.get(30) as { stale: boolean }).stale = true;
+    await drive(r, 4);
+    job = await only(r);
+    expect([job.state, job.reason]).toEqual(["completed", null]);
+    expect(job.pullRequest).toBe(30);
+    expect(world.pushes).toBe(1);
+    expect(world.pullRequestsOpened).toBe(0);
+    expect(count(r, "deliver:execute:draft")).toBe(2);
+  });
+
+  test("REC-2: a revision's pull request moved by someone else still stops", async () => {
+    const world = newWorld();
+    withRevision(world);
+    world.remote = { head: HEAD, relation: "behind", pullRequest: { number: 30, headSha: HEAD } };
+    const r = rig({ world, config: config({ recovery: { enabled: true } }) });
+    await r.dispatcher.scan({ record: true });
+    await r.dispatcher.authorize({ jobId: (await only(r)).operationId, expectHead: HEAD });
+    world.lifecycle.deliverScript = ["throws"];
+    await run(r);
+    await run(r);
+    (world.prs.get(30) as { headSha: string }).headSha = OTHER_HEAD;
+    await drive(r, 4);
+    const job = await only(r);
+    expect(job.state).toBe("blocked");
+    expect(job.reason).toBe("head-moved");
+    expect(count(r, "deliver:execute:draft")).toBe(1);
+  });
+
+  test("REC-3: a branch or pull request that is not this job's own at its verified head stops", async () => {
+    const cases: [string, NonNullable<World["remote"]>][] = [
+      // A branch of the same name at an ancestor (the base), with someone's pull request.
+      ["behind", { head: HEAD, relation: "behind", pullRequest: { number: 99, headSha: HEAD } }],
+      ["behind, no pull request", { head: HEAD, relation: "behind", pullRequest: null }],
+      // A pull request although nothing was pushed.
+      ["absent", { head: null, relation: "absent", pullRequest: { number: 99, headSha: HEAD_2 } }],
+    ];
+    for (const [name, remote] of cases) {
+      const r = await recovering();
+      r.world.lifecycle.deliverScript = ["throws"];
+      await run(r);
+      r.world.remote = remote;
+      await drive(r, 4, 4000);
+      const job = await only(r);
+      expect([name, job.state, job.recovery?.stopped]).toEqual([
+        name,
+        "uncertain",
+        "remote-diverged",
+      ]);
+      expect(count(r, "deliver:execute:draft")).toBe(1);
+      expect(r.world.pushes).toBe(0);
+    }
+  });
+
+  test("REC-4: the recovery deadline holds when the step runs, not only when it was scheduled", async () => {
+    const r = await recovering({ recovery: { giveUpAfterHours: 1 } });
+    r.world.lifecycle.verifyScript = ["FAIL"];
+    await run(r);
+    advance(r, 61);
+    await r.dispatcher.reconcile();
+    expect((await only(r)).state).toBe("ready");
+    // The dispatcher is paused, or down, for longer than the deadline.
+    await r.dispatcher.pause();
+    advance(r, 5 * 3600);
+    await r.dispatcher.resume();
+    await run(r);
+    const job = await only(r);
+    expect([job.state, job.reason]).toEqual(["blocked", "recovery-deadline"]);
+    expect(job.recovery).toMatchObject({ action: "none", stopped: "recovery-deadline" });
+    expect(launches(r)).toBe(1);
+  });
+
+  test("REC-5: a lease that ran out is not proof its holder stopped: nothing automatic for a lease", async () => {
+    const r = await restartAfter((j) => j.checkpoint === "agent-exited");
+    await run(r);
+    let job = await only(r);
+    expect([job.state, job.reason]).toEqual(["uncertain", "lease-lost"]);
+    expect(job.recovery?.nextRetryAt).toBe(new Date(r.clock.now + 900_000).toISOString());
+    advance(r, 890);
+    await run(r);
+    await run(r);
+    expect((await only(r)).state).toBe("uncertain");
+    expect(count(r, "verify:ACME-101")).toBe(0);
+    advance(r, 20);
+    await drive(r, 3);
+    job = await only(r);
+    expect(job.state).toBe("completed");
+    expect(launches(r)).toBe(1);
+  });
+
+  test("REC-7: what the agent's own end said survives a crash right after it", async () => {
+    const blocked = await restartAfter(
+      (j) => j.checkpoint === "agent-exited",
+      (world) => {
+        world.agent.behaviour = "blocked";
+      },
+    );
+    await drive(blocked, 4, 460);
+    let job = await only(blocked);
+    expect([job.state, job.reason]).toEqual(["blocked", "agent-blocked"]);
+    expect(job.recovery).toMatchObject({ class: "permanent", action: "none" });
+    expect(launches(blocked)).toBe(1);
+
+    const limited = await restartAfter(
+      (j) => j.checkpoint === "agent-exited",
+      (world) => {
+        world.agent.script = ["usage-limit"];
+      },
+    );
+    await run(limited);
+    advance(limited, 901);
+    await run(limited);
+    job = await only(limited);
+    expect([job.state, job.reason]).toEqual(["failed", "agent-usage-limit"]);
+    expect(job.recovery).toMatchObject({ class: "provider-unavailable", action: "launch" });
+  });
+
+  test("REC-8, SEC-7: a start that failed part-way is never repeated without a recorded checkout", async () => {
+    const r = await recovering();
+    r.world.lifecycle.prepare = () => {
+      throw new Error("the disk filled up");
+    };
+    await run(r);
+    await drive(r, 4, 4000);
+    const job = await only(r);
+    expect(job.state).toBe("uncertain");
+    expect(job.recovery).toMatchObject({ stopped: "prepare-failed", action: "none" });
+    expect(count(r, "prepare:initial:ACME-101")).toBe(1);
+    expect(launches(r)).toBe(0);
+  });
+
+  test("REC-8: a crash after the checkout was recorded resumes in it, without a second start", async () => {
+    const r = await restartAfter((j) => j.checkpoint === "prepared");
+    await drive(r, 5, 460);
+    expect((await only(r)).state).toBe("completed");
+    expect(count(r, "prepare:initial:ACME-101")).toBe(1);
+    expect(launches(r)).toBe(1);
+  });
+
+  test("SEC-5: an outcome file that is a FIFO, a link or too large is not read", () => {
+    const dir = mkdtempSync(path.join(newWorld().root, "scratch-"));
+    const file = path.join(dir, "outcome.json");
+    writeFileSync(file, '{"ok":true}');
+    expect(readRegular(file, 1024)).toBe('{"ok":true}');
+    expect(readRegular(file, 4)).toBeNull();
+    const link = path.join(dir, "link.json");
+    symlinkSync(file, link);
+    expect(readRegular(link, 1024)).toBeNull();
+    const fifo = path.join(dir, "fifo.json");
+    expect(Bun.spawnSync(["mkfifo", fifo]).exitCode).toBe(0);
+    // Would block forever if it were opened and read.
+    expect(readRegular(fifo, 1024)).toBeNull();
+    expect(readRegular(path.join(dir, "missing.json"), 1024)).toBeNull();
+  });
+
+  test("SEC-8: reconciling a delivery needs an authorization that still holds", async () => {
+    const first = await recovering({ recovery: { giveUpAfterHours: 48 } });
+    first.world.lifecycle.deliverScript = ["throws-after-push"];
+    await run(first);
+    const job = await only(first);
+    const revoked = rig({
+      world: first.world,
+      ledger: first.ledger,
+      clock: first.clock,
+      holder: "after-revocation",
+      config: config({
+        recovery: { enabled: true },
+        authorization: { revoked: [job.authorization?.authorization.authorizationId as string] },
+      }),
+    });
+    await drive(revoked, 4, 4000);
+    const after = await only(revoked);
+    expect(after.state).toBe("uncertain");
+    expect(after.recovery?.stopped).toBe("authorization-revoked");
+    expect(count(revoked, "reconcile-writes")).toBe(0);
+    expect(count(revoked, "deliver:execute:draft")).toBe(1);
+  });
+
+  test("ADP-5, ADP-13: an agent this dispatcher does not know is never chosen; reserved names are refused", async () => {
+    const r = await recovering({
+      recovery: { switchAgents: true },
+      over: { agents: { default: "claude-code", allowed: ["claude-code", "ghost"] } },
+      auth: { agents: ["ghost", "claude-code"] },
+    });
+    await run(r);
+    expect(r.world.launchedAgents).toEqual(["claude-code"]);
+    expect(() =>
+      parseDispatchConfig({
+        schema: SCHEMAS.config,
+        agents: { default: "constructor", allowed: ["constructor"] },
+      }),
+    ).toThrow();
+  });
+
+  test("SEC-4: a declared adapter is a client, not a shell: interpreters and renamed programs are refused", () => {
+    const definition = {
+      schema: "comforge-dispatch-adapter/v1",
+      title: "Example",
+      command: "example-agent",
+      minVersion: "1.0.0",
+      prompt: "stdin",
+      args: ["run"],
+      outcome: "stdout",
+      hooks: "plugin",
+    };
+    for (const command of ["sh", "bash", "env", "python3", "node", "sudo", "curl", "git"])
+      expect(() => parseAdapterDefinition({ ...definition, command })).toThrow();
+    for (const flag of [
+      "danger-full-access",
+      "--yes",
+      "-y",
+      "--force",
+      "--trust",
+      "--disable-sandbox",
+      "--no-permissions",
+      "--auto-approve",
+      "never",
+      "acceptEdits",
+      "sandbox_mode=danger-full-access",
+      "--auto=true",
+    ])
+      expect(() => parseAdapterDefinition({ ...definition, args: ["run", flag] })).toThrow();
+    // Not everything that contains such a word is one.
+    for (const flag of ["--no-verify-ssl", "--bypass-cache", "--skip-trust-prompt-text"])
+      expect(() => parseAdapterDefinition({ ...definition, args: ["run", flag] })).not.toThrow();
+    expect(() => parseAdapterDefinition({ ...definition, args: ["run", "a‮b"] })).toThrow();
+    const allowed = (executable: string) => () =>
+      parseDispatchConfig({
+        schema: SCHEMAS.config,
+        agents: {
+          allowed: ["claude-code", "example"],
+          adapters: { example: definition },
+          clients: { example: { executable, acceptUnverifiedAuth: true } },
+        },
+      });
+    expect(allowed("/opt/example/bin/example-agent")).not.toThrow();
+    expect(allowed("/bin/sh")).toThrow();
+  });
+
+  test("SEC-6: more of what a dedicated account must not hold, and a container that holds it", () => {
+    const home = "/srv/agent";
+    const report = (
+      over: Partial<Parameters<typeof cleanHost>[1]>,
+      deployment = "dedicated-user",
+    ) => isolationReport(config({ isolation: { deployment } }), cleanHost(home, over));
+    expect(
+      report({ list: (d) => (d === path.join(home, ".ssh") ? ["deploy_key", "known_hosts"] : []) })
+        .problems,
+    ).toEqual(["credential-store:ssh-keys"]);
+    expect(
+      report({ list: (d) => (d === path.join(home, ".ssh") ? ["id_ed25519.pub", "config"] : []) })
+        .unattended,
+    ).toBe(true);
+    // A directory that cannot be read is not an empty one.
+    expect(report({ list: () => null }).problems).toContain("credential-store:ssh-keys");
+    expect(report({ exists: (f) => f === path.join(home, ".git-credentials") }).problems).toEqual([
+      "credential-store:git-credentials",
+    ]);
+    expect(
+      report(
+        { uid: 0, exists: (f) => f === "/.dockerenv" || f === "/var/run/docker.sock" },
+        "container",
+      ).problems,
+    ).toEqual(["docker-socket"]);
+    expect(
+      report(
+        { exists: (f) => f === "/.dockerenv" || f === path.join(home, ".aws", "credentials") },
+        "container",
+      ).problems,
+    ).toEqual(["credential-store:aws"]);
   });
 });

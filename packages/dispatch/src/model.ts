@@ -33,7 +33,11 @@ export const RepositoryName = z
 /** A ticket id: the lifecycle's own pattern is checked again by `start`. */
 export const TicketId = z.string().regex(/^[A-Za-z][A-Za-z0-9._-]{0,79}$/, "a ticket id");
 /** An agent adapter id: lowercase, no path, no flag. */
-export const AgentId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "an agent id");
+export const AgentId = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{0,39}$/, "an agent id")
+  // Never a name every object already has: an id is used as a record key.
+  .refine((id) => !(id in {}), "a reserved name");
 
 /** Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. */
 export const SECRET_ENV =
@@ -140,8 +144,9 @@ export const ACTIVE_STATES: readonly JobState[] = [
 /** States nothing leaves. */
 export const TERMINAL_STATES: readonly JobState[] = ["completed", "cancelled", "superseded"];
 /**
- * States that only an owner command leaves: `retry` (blocked, failed) or `recover` (uncertain).
- * The dispatcher never leaves them by itself.
+ * States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover`
+ * for uncertain). The dispatcher leaves them by itself only with `recovery.enabled`, and then
+ * only for what `recovery.ts` allows.
  */
 export const HELD_STATES: readonly JobState[] = ["blocked", "failed", "uncertain"];
 

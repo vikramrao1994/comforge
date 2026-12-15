@@ -1,11 +1,14 @@
 import {
   closeSync,
+  constants as fsConstants,
+  fstatSync,
   fsyncSync,
   lstatSync,
   openSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   writeSync,
 } from "node:fs";
 import path from "node:path";
@@ -417,18 +420,25 @@ function ports(
       const record = await ctx.state.get(initiative);
       if (!record) throw new d.LifecycleError("refused", "not-found", "no such initiative");
       // The agent clients' own settings must be the base's: a pull request head (or an earlier
-      // run) cannot loosen the permissions or remove the hooks the next agent runs under.
-      const r = safeGit(record.checkout, [
+      // run) cannot loosen the permissions or remove the hooks the next agent runs under. The
+      // working tree counts, not only commits: a client reads the files that are there, so a
+      // settings file an earlier launch left uncommitted, untracked or ignored is a change too.
+      const tracked = safeGit(record.checkout, [
         "diff",
         "--name-only",
         record.base.sha,
-        "HEAD",
         "--",
         ...AGENT_SETTINGS_PATHS,
       ]);
-      if (r.status !== 0)
+      const untracked = safeGit(record.checkout, [
+        "ls-files",
+        "--others",
+        "--",
+        ...AGENT_SETTINGS_PATHS,
+      ]);
+      if (tracked.status !== 0 || untracked.status !== 0)
         throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
-      return r.stdout.split("\n").filter(Boolean);
+      return [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean))];
     },
     async verify(initiative) {
       const r = await services.verify({ id: initiative });
@@ -478,7 +488,13 @@ function ports(
         relation = ancestor ? "behind" : "diverged";
       }
       const open = await gate(() => gh().evidence.listPullRequests({ state: "open" }));
-      const mine = open.filter((p) => p.headRef === record.branch);
+      const full = `${t.repository.owner}/${t.repository.name}`.toLowerCase();
+      const mine = [];
+      for (const p of open.filter((x) => x.headRef === record.branch)) {
+        // A fork's branch of the same name is someone else's pull request.
+        const pull = await gate(() => gh().evidence.getPullRequest(p.number));
+        if ((pull.head.repository ?? "").toLowerCase() === full) mine.push(p);
+      }
       // Two open pull requests of one branch is not a state the lifecycle makes: not ours to guess.
       if (mine.length > 1) relation = "diverged";
       const pr = mine[0];
@@ -525,8 +541,19 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           action: "doctor",
           schema: d.SCHEMAS.result,
           ok: false,
-          checks: [{ id: "config", status: "fail", detail: `${error.message} (${error.code})` }],
-          next: `write ${file} (mode 600): see docs/guides/local-dispatch.md`,
+          checks: [
+            {
+              id: "config",
+              status: "fail",
+              detail: `${error.message} (${error.code})${
+                Array.isArray(error.detail.issues) ? `: ${error.detail.issues.join("; ")}` : ""
+              }`,
+            },
+          ],
+          next:
+            error.code === "config-missing"
+              ? `write ${file} (mode 600): see docs/guides/local-dispatch.md`
+              : `fix ${file} (yours alone, mode 600, the keys above)`,
         },
         exit: EXIT.refused,
       };
@@ -661,6 +688,9 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   };
   try {
     const result = await run();
+    // A doctor that found a failed check does not exit 0: a start script can gate on it.
+    if (options.action === "doctor" && result.ok === false)
+      return { result: { action: options.action, ...result }, exit: EXIT.refused };
     return { result: { action: options.action, ...result } };
   } catch (error) {
     if (error instanceof d.DispatchError)
@@ -751,6 +781,24 @@ async function adapters(
       if (error instanceof CliError) throw error;
       return fail("usage", `${source} is not a readable regular file`);
     }
+    // Any Git work tree, not only the allowlisted primaries: governed checkouts, where agents
+    // write, are work trees too.
+    for (let dir = path.dirname(real); ; dir = path.dirname(dir)) {
+      let inTree = false;
+      try {
+        lstatSync(path.join(dir, ".git"));
+        inTree = true;
+      } catch {
+        inTree = false;
+      }
+      if (inTree)
+        fail(
+          "policy-denied",
+          "the definition file lies inside a Git work tree: a repository never supplies an adapter. Keep it beside the dispatch configuration",
+          { file: source },
+        );
+      if (dir === path.dirname(dir)) break;
+    }
     for (const entry of Object.values(config.repositories)) {
       let root = entry.checkout;
       try {
@@ -768,12 +816,33 @@ async function adapters(
     }
     let definition: DispatchModule.AdapterDefinition;
     try {
-      definition = d.parseAdapterDefinition(JSON.parse(readFileSync(real, "utf8")));
+      // Read from a descriptor of the very file that was checked, never by path again.
+      const fd = openSync(real, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+      let text: string;
+      try {
+        const opened = fstatSync(fd);
+        const checked = lstatSync(source);
+        if (!opened.isFile() || opened.ino !== checked.ino || opened.size > 65_536)
+          return fail("policy-denied", "the definition file changed while it was read", {
+            file: source,
+          });
+        text = readFileSync(fd, "utf8");
+      } finally {
+        closeSync(fd);
+      }
+      definition = d.parseAdapterDefinition(JSON.parse(text));
     } catch (error) {
+      if (error instanceof CliError) throw error;
       if (error instanceof d.AdapterDefinitionError)
         return fail("config-invalid", error.message, { issues: error.issues });
-      return fail("usage", `${source} is not JSON`);
+      return fail("usage", `${source} could not be read as JSON`);
     }
+    if (Object.hasOwn(declared, id) && config.agents.allowed.includes(id))
+      fail(
+        "conflict",
+        `${id} is declared and in agents.allowed: a live agent's launch is not replaced in one step. Remove it from agents.allowed first`,
+        { id },
+      );
     declared[id] = definition;
     summary = {
       title: definition.title,
@@ -796,7 +865,7 @@ async function adapters(
   }
   const change = options.remove ? "remove" : "register";
   const steps = options.remove
-    ? []
+    ? [`agents.clients.${id}: remove it too, if you no longer need it`]
     : [
         `agents.clients.${id}: { "executable": "/absolute/path", "acceptUnverifiedAuth": true }`,
         `agents.allowed: add "${id}"`,
@@ -805,14 +874,29 @@ async function adapters(
   if (!options.execute) return { id, executed: false, change, ...summary, steps };
   // Written beside the configuration and renamed over it: never a partly written file.
   const temp = `${file}.${process.pid}.tmp`;
-  const fd = openSync(temp, "wx", 0o600);
+  let fd: number;
+  try {
+    fd = openSync(temp, "wx", 0o600);
+  } catch {
+    return fail(
+      "conflict",
+      `${temp} exists: another registration is running, or one was cut short (remove the file)`,
+    );
+  }
   try {
     writeSync(fd, `${JSON.stringify(next, null, 2)}\n`);
     fsyncSync(fd);
-  } finally {
     closeSync(fd);
+    renameSync(temp, file);
+  } catch (error) {
+    try {
+      closeSync(fd);
+    } catch {
+      // Already closed.
+    }
+    rmSync(temp, { force: true });
+    throw error;
   }
-  renameSync(temp, file);
   return { id, executed: true, change, ...summary, steps };
 }
 
@@ -838,6 +922,14 @@ export function renderDispatch(result: Record<string, unknown>): string {
       lines.push(`  source: ${src.kind} every ${src.pollIntervalSeconds} s · last scan: ${last}`);
     }
     const jobs = rows(result.jobs);
+    for (const c of rows(result.cooldowns))
+      lines.push(
+        `  cooldown: ${c.agent} rests until ${c.until}${c.reason ? ` (${c.reason})` : ""}`,
+      );
+    if (typeof result.needsOwner === "number" && result.needsOwner > 0)
+      lines.push(
+        `  needs you: ${result.needsOwner} job(s) wait for retry, recover or a new authorization`,
+      );
     if (jobs.length === 0) lines.push("  no jobs");
     for (const j of jobs) {
       const where =
@@ -855,7 +947,7 @@ export function renderDispatch(result: Record<string, unknown>): string {
         `  ${String(j.ticket).padEnd(22)} ${String(j.state).toUpperCase().padEnd(24)} ${j.repository} / ${where} · ${detail}${j.reason ? ` · ${j.reason}` : ""}`,
         `    ${j.jobId}`,
       );
-      const rec = recoveryLine(j.recovery as RecoverySummary | null);
+      const rec = recoveryLine(j as SummaryLike, recoveryOn(result));
       if (rec) lines.push(`    ${rec}`);
       if (j.checks) lines.push(`    checks of the delivered head: ${j.checks}`);
     }
@@ -896,7 +988,7 @@ export function renderDispatch(result: Record<string, unknown>): string {
       `  agent: ${j.agent ?? "-"}${last ? ` · attempt ${last.n} (${last.phase})${elapsed} · exit ${JSON.stringify(last.exit)}` : ""}${j.lease ? ` · lease until ${j.lease.expiresAt}` : ""}`,
       `  lifecycle: ${j.initiative ?? "-"} · head ${j.head ? String(j.head).slice(0, 12) : "-"} · PR ${j.pullRequest ?? "-"}${j.checkpoint ? ` · checkpoint ${j.checkpoint}` : ""}`,
     );
-    const rec = recoveryLine(j.recovery as RecoverySummary | null);
+    const rec = recoveryLine(j as SummaryLike, true);
     if (rec) lines.push(`  ${rec}`);
     const remote = (j.recovery as { remote?: Record<string, unknown> | null } | null)?.remote;
     if (remote)
@@ -918,6 +1010,28 @@ export function renderDispatch(result: Record<string, unknown>): string {
         `  ${String(a.id).padEnd(16)} ${String(a.kind).padEnd(9)} ${a.allowed ? "allowed" : "not allowed"} · ${a.title} · ${a.command} >= ${a.minVersion} · hooks ${a.hooks} · sign-in ${a.auth}`,
       );
     lines.push("  register: comforge dispatch adapter ID --register FILE (plan), then --execute");
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "adapter") {
+    const id = String(result.id);
+    const steps = Array.isArray(result.steps) ? (result.steps as string[]) : [];
+    if (result.change === "remove")
+      lines.push(
+        result.executed
+          ? `comforge dispatch adapter: ${id} removed from the dispatch configuration`
+          : `comforge dispatch adapter: ${id} would be removed; nothing written. Rerun with --execute`,
+      );
+    else {
+      lines.push(
+        result.executed
+          ? `comforge dispatch adapter: ${id} written to the dispatch configuration${result.replaces ? " (REPLACED the earlier definition)" : ""}`
+          : `comforge dispatch adapter: ${id} is valid${result.replaces ? " and would REPLACE the definition registered now" : ""}; nothing written. Rerun with --execute`,
+        `  ${result.title} · ${result.command} >= ${result.minVersion} · prompt on ${result.prompt} · outcome from ${result.outcome} · hooks ${result.hooks}`,
+        `  launch: ${result.command} ${(result.args as string[]).join(" ")}`,
+        `  ${id} is declared only: not allowed, no executable. Your own edits make it usable:`,
+        ...steps.map((s, i) => `    ${i + 1}. ${s}`),
+      );
+    }
     return `${lines.join("\n")}\n`;
   }
   if (action === "doctor") {
@@ -967,16 +1081,40 @@ interface RecoverySummary {
   automatic: number;
   nextRetryAt: string | null;
   stopped: string | null;
+  agent?: string | null;
+}
+
+interface SummaryLike {
+  state?: unknown;
+  notBefore?: unknown;
+  recovery?: RecoverySummary | null;
+}
+
+const recoveryOn = (result: Record<string, unknown>): boolean =>
+  (result.recovery as { enabled?: boolean } | undefined)?.enabled === true;
+
+/** What the dispatcher will do with a job by itself, and when; null when that is nothing to say. */
+function scheduled(j: SummaryLike): string | null {
+  const r = j.recovery;
+  if (j.state === "ready" && typeof j.notBefore === "string")
+    return `waits for its agent's cooldown until ${j.notBefore}`;
+  if (!r) return null;
+  if (j.state === "ready" || !["blocked", "failed", "uncertain"].includes(String(j.state)))
+    return r.action !== "none" ? `continues with: ${r.action}` : null;
+  if (r.action !== "none" && r.nextRetryAt) return `automatic ${r.action} at ${r.nextRetryAt}`;
+  if (r.nextRetryAt) return `reads the remote again at ${r.nextRetryAt}`;
+  return null;
 }
 
 /** One line on what the dispatcher will or will not do by itself. */
-function recoveryLine(r: RecoverySummary | null | undefined): string | null {
-  if (!r) return null;
-  if (r.action !== "none" && r.nextRetryAt)
-    return `recovery: ${r.class} · automatic ${r.action} at ${r.nextRetryAt} (${r.automatic} so far)`;
-  if (r.action !== "none") return `recovery: ${r.class} · automatic ${r.action} in progress`;
-  if (r.nextRetryAt) return `recovery: ${r.class} · reads the remote again at ${r.nextRetryAt}`;
-  return `recovery: ${r.class} · nothing automatic${r.stopped ? ` (${r.stopped})` : ""}`;
+function recoveryLine(j: SummaryLike, enabled: boolean): string | null {
+  const r = j.recovery;
+  const plan = scheduled(j);
+  if (!r) return plan ? `recovery: ${plan}` : null;
+  if (plan) return `recovery: ${r.class} · ${plan} (${r.automatic} automatic step(s) so far)`;
+  if (!["blocked", "failed", "uncertain"].includes(String(j.state))) return null;
+  if (!enabled && !r.stopped) return `recovery: ${r.class} · automatic recovery is off`;
+  return `recovery: ${r.class} · nothing automatic${r.stopped ? `: stopped by ${r.stopped}` : ""}`;
 }
 
 function nextStep(
@@ -986,6 +1124,13 @@ function nextStep(
   },
 ): string {
   const id = String(j.operationId);
+  // USE: while something automatic is scheduled, the owner's part is to wait, or to stop it.
+  const plan = scheduled(j as SummaryLike);
+  if (plan && j.state !== "awaiting_authorization")
+    return `nothing: the dispatcher ${plan}. To stop it: comforge dispatch cancel ${id}`;
+  const stopped = (j as SummaryLike).recovery?.stopped;
+  if (stopped && (j.state === "blocked" || j.state === "failed"))
+    return `automatic recovery ended (${stopped}). Read the reason; comforge dispatch retry ${id} --execute needs attempts left (limits.maxAttempts) and a live authorization with launches left`;
   switch (j.state) {
     case "awaiting_authorization":
       return j.candidate.kind === "revision"

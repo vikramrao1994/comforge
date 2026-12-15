@@ -63,7 +63,7 @@ export const AgentEntrySchema = z
       .array(z.string().regex(/^[a-z0-9._-]{1,40}$/))
       .max(8)
       .optional(),
-    /** OpenCode: its sign-in cannot be inspected without reading credentials; accept it explicitly. */
+    /** A client whose sign-in cannot be inspected (OpenCode, any declared adapter): accept it explicitly. */
     acceptUnverifiedAuth: z.boolean().default(false),
     /** Extra directories for the agent's PATH (bun, node, git), absolute. */
     path: z.array(AbsolutePath).max(16).default([]),
@@ -142,8 +142,8 @@ export const RecoverySchema = z
     baseSeconds: z.number().int().min(5).max(3600).default(60),
     capSeconds: z.number().int().min(60).max(21_600).default(1800),
     jitter: z.number().min(0).max(0.5).default(0.2),
-    /** Nothing automatic happens this long after a job's first failure. */
-    deadlineHours: z.number().int().min(1).max(168).default(12),
+    /** Automatic recovery of a job stops this many hours after its first failure. */
+    giveUpAfterHours: z.number().int().min(1).max(168).default(12),
     /** How long an agent whose provider refused (usage limit, sign-in, outage) is left alone. */
     providerCooldownSeconds: z.number().int().min(60).max(86_400).default(1800),
     /**
@@ -280,6 +280,16 @@ export const DispatchConfigSchema = z
         );
       if (!client?.acceptUnverifiedAuth)
         issue(`agents.clients.${id}.acceptUnverifiedAuth is required for a declared adapter`);
+      // The program that runs is the client the definition names, not something that runs others.
+      const definition = c.agents.adapters[id];
+      if (
+        client?.executable &&
+        definition &&
+        path.basename(client.executable) !== definition.command
+      )
+        issue(
+          `agents.clients.${id}.executable must be named ${definition.command}, as its definition says`,
+        );
     }
   });
 export type DispatchConfig = z.infer<typeof DispatchConfigSchema>;

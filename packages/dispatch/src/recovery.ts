@@ -99,7 +99,7 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
  * because the lifecycle refused it (`code`) or verified another head (`problem: head`) is not
  * something another agent run repairs.
  */
-export function classifyFailure(
+export function failureClassOf(
   reason: Reason | null,
   detail: Readonly<Record<string, unknown>> | null = null,
 ): FailureClass {
@@ -176,7 +176,7 @@ export interface RecoveryLimits {
   baseSeconds: number;
   capSeconds: number;
   jitter: number;
-  deadlineHours: number;
+  giveUpAfterHours: number;
   providerCooldownSeconds: number;
 }
 
@@ -227,7 +227,7 @@ export function planRecovery(
   fraction: number,
 ): RecoveryState | null {
   if (!input.reason) return null;
-  const cls = classifyFailure(input.reason, input.detail);
+  const cls = failureClassOf(input.reason, input.detail);
   const since = input.previous?.since ?? new Date(input.now).toISOString();
   const automatic = input.previous?.automatic ?? 0;
   const base: RecoveryState = {
@@ -247,7 +247,7 @@ export function planRecovery(
   if (cls === "permanent" || cls === "security-sensitive" || cls === "ambiguous") return base;
   if (input.state !== "blocked" && input.state !== "failed") return base;
   if (automatic >= limits.maxAutomatic) return { ...base, stopped: "recovery-exhausted" };
-  if (input.now - Date.parse(since) >= limits.deadlineHours * 3_600_000)
+  if (input.now - Date.parse(since) >= limits.giveUpAfterHours * 3_600_000)
     return { ...base, stopped: "recovery-deadline" };
   // What remains decides the step: a verification that could not run needs no new launch.
   let action: RecoveryAction = "launch";

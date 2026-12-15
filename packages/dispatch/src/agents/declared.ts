@@ -40,15 +40,37 @@ const Arg = z
   .string()
   .min(1)
   .max(200)
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused
-  .refine((a) => !/[\u0000-\u001f\u007f]/.test(a), "no control characters");
+  .refine((a) => !hidden(a), "no control, zero-width or direction characters");
 
 /**
  * Flags that switch a client's own permission system, sandbox, hooks or sign-in off. Refused in
- * a definition: a best-effort list over known clients' wording, not a proof about an unknown one.
+ * a definition. Advisory: a list over known clients' wording, not a proof about an unknown
+ * client. What a definition launches is exactly its argument list, which registration prints
+ * for the owner to read; the owner's reading is the control, this list is a net under it.
  */
 const BYPASS =
-  /dangerously|bypass|yolo|skip[-_]?(?:permissions?|hooks?|approvals?|trust)|no[-_]?(?:hooks?|sandbox|verify)|^--?(?:auto|bare|full-auto|trust-all|unsafe)$|approve[-_]?all|allow[-_]?all/i;
+  /dangerously|danger-full-access|yolo|(?:bypass|skip|disable|no)[-_]?(?:permissions?|hooks?|approvals?|sandbox|trust)(?:$|[=\s])|^--?(?:auto|bare|full-auto|trust|trust-all|unsafe|yes|y|yes-always|force|no-verify)(?:=.*)?$|auto[-_]?approve|approve[-_]?all|allow[-_]?all(?:$|=)|^(?:never|acceptEdits|bypassPermissions)$|sandbox_mode=/i;
+
+/** Programs that run whatever their arguments say: never a declared adapter's command. */
+export const INTERPRETERS =
+  /^(?:sh|bash|zsh|dash|fish|ksh|csh|tcsh|env|sudo|doas|su|exec|xargs|nohup|time|timeout|python[0-9.]*|node|bun|deno|perl|ruby|php|lua|osascript|pwsh|powershell|cmd|busybox|ssh|nc|ncat|curl|wget|git|make|npx|bunx|npm|pnpm|yarn)$/i;
+
+/** Characters that hide or reorder text: never in an argument a person reviews. */
+const hidden = (text: string): boolean => {
+  for (const ch of text) {
+    const c = ch.codePointAt(0) as number;
+    if (
+      c < 0x20 ||
+      c === 0x7f ||
+      (c >= 0x200b && c <= 0x200f) ||
+      (c >= 0x2028 && c <= 0x202e) ||
+      (c >= 0x2066 && c <= 0x2069) ||
+      c === 0xfeff
+    )
+      return true;
+  }
+  return false;
+};
 
 const Marker = z.string().min(3).max(120);
 
@@ -61,7 +83,13 @@ export const AdapterDefinitionSchema = z
       .max(60)
       .regex(/^[A-Za-z0-9][A-Za-z0-9 ._()-]*$/, "letters, digits, spaces and . _ ( ) -"),
     /** The client's command name, for messages; the executable itself is the client entry's path. */
-    command: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, "a command name, no path"),
+    command: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, "a command name, no path")
+      .refine(
+        (c) => !INTERPRETERS.test(c),
+        "a shell, interpreter or launcher is not an agent client",
+      ),
     /** The oldest client version this contract was checked against; an older one is refused. */
     minVersion: z.string().regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}$/, "MAJOR.MINOR.PATCH"),
     versionArgs: z.array(Arg).min(1).max(4).default(["--version"]),
@@ -105,7 +133,7 @@ export const AdapterDefinitionSchema = z
         if (a !== ph && a.includes(ph)) issue(`${ph} must be a whole argument`);
     if (d.args.some((a) => a.includes("{model}")) || d.versionArgs.some((a) => a.includes("{")))
       issue("{model} belongs in modelArgs; versionArgs take no placeholder");
-    if (d.modelArgs.some((a) => (ADAPTER_PLACEHOLDERS as readonly string[]).includes(a)))
+    if (d.modelArgs.some((a) => (a.match(/\{[^}]*\}/g) ?? []).some((b) => b !== "{model}")))
       issue("modelArgs take only {model}");
     if (d.prompt === "argument" ? count("{prompt}") !== 1 : count("{prompt}") !== 0)
       issue("{prompt} appears exactly once with prompt: argument, and never with prompt: stdin");
@@ -181,22 +209,22 @@ export function declaredAdapter(id: string, definition: AdapterDefinition): Agen
       return { args, ...(d.prompt === "stdin" ? { stdin: input.prompt } : {}) };
     },
     readOutcome(result, readScratch) {
-      if (d.outcome === "file") {
-        const text = readScratch(OUTCOME_FILE);
-        if (text) {
-          try {
-            const structured = validOutcome(JSON.parse(text));
-            if (structured) return structured;
-          } catch {
-            // Not JSON: look for the outcome line.
-          }
-          const line = outcomeFromText(text);
-          if (line) return line;
-        }
+      // One place only: with `outcome: file`, what the client printed is never the outcome.
+      if (d.outcome === "stdout") return outcomeFromText(result.stdout);
+      const text = readScratch(OUTCOME_FILE);
+      if (!text) return null;
+      try {
+        const structured = validOutcome(JSON.parse(text));
+        if (structured) return structured;
+      } catch {
+        // Not JSON: look for the outcome line.
       }
-      return outcomeFromText(result.stdout);
+      return outcomeFromText(text);
     },
-    classifyFailure: (result: ProcessResult) =>
-      providerFailureIn(`${result.stdout.slice(-8192)}\n${result.stderr.slice(-8192)}`, patterns),
+    classifyFailure(result: ProcessResult) {
+      // Standard error only: the client's own words, not the agent's or its commands'.
+      const kind = providerFailureIn(result.stderr.slice(-8192), patterns);
+      return kind ? { kind, evidence: "text" } : null;
+    },
   };
 }
