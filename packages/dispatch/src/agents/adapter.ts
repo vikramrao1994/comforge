@@ -37,6 +37,8 @@ export interface LaunchInput {
   /** A private directory for files the client reads or writes (schemas, last message). */
   scratch: string;
   entry: AgentEntry;
+  /** Git metadata directories a commit in `cwd` writes (absolute); for sandboxed clients. */
+  gitWritable?: readonly string[];
 }
 
 export interface Launch {
@@ -94,7 +96,7 @@ export function versionAtLeast(version: string | null, min: string): boolean {
 }
 
 export const firstSemver = (text: string): string | null =>
-  /\b(\d+\.\d+\.\d+)\b/.exec(text)?.[1] ?? null;
+  /(?:^|[^0-9.])v?(\d+\.\d+\.\d+)(?![0-9])/.exec(text)?.[1] ?? null;
 
 /** The line an agent may print to report its outcome when the client has no structured output. */
 export const OUTCOME_LINE = "COMFORGE-OUTCOME ";

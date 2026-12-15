@@ -1038,6 +1038,7 @@ export function createDispatcher(options: DispatcherOptions) {
         cwd: prepared.checkout,
         scratch,
         entry: pre.client,
+        ...(before.gitWritable ? { gitWritable: before.gitWritable } : {}),
       });
       for (const [name, content] of Object.entries(launch.files ?? {}))
         writeFileSync(path.join(scratch, path.basename(name)), content, { mode: 0o600 });

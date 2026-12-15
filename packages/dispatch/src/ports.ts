@@ -122,7 +122,12 @@ export interface LifecyclePort {
   status(
     initiative: string,
   ): Promise<{ stage: string; checkout: string | null; pullRequest: number | null }>;
-  head(checkout: string): Promise<{ sha: string; clean: boolean }>;
+  /**
+   * The checkout's head and cleanliness, and where a commit in it writes Git metadata: its own
+   * Git directory and the shared object, ref and log directories (a linked worktree's live in
+   * the primary clone). A sandboxed client is given exactly these, never the primary checkout.
+   */
+  head(checkout: string): Promise<{ sha: string; clean: boolean; gitWritable?: string[] }>;
   verify(initiative: string): Promise<{ status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string }>;
   deliver(input: {
     initiative: string;

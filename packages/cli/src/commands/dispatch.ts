@@ -315,9 +315,20 @@ function ports(
       const porcelain = rt.run("git", ["status", "--porcelain", "--untracked-files=normal"], {
         cwd: checkout,
       });
-      if (sha.status !== 0 || porcelain.status !== 0)
+      const dirs = rt.run(
+        "git",
+        ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
+        { cwd: checkout },
+      );
+      if (sha.status !== 0 || porcelain.status !== 0 || dirs.status !== 0)
         throw new d.LifecycleError("failed", "git-failed", "the checkout's head could not be read");
-      return { sha: sha.stdout.trim(), clean: porcelain.stdout.trim() === "" };
+      const [gitDir, commonDir] = dirs.stdout.trim().split("\n") as [string, string];
+      return {
+        sha: sha.stdout.trim(),
+        clean: porcelain.stdout.trim() === "",
+        // A commit writes its worktree's own Git directory and the shared objects, refs and logs.
+        gitWritable: [gitDir, ...["objects", "refs", "logs"].map((d) => `${commonDir}/${d}`)],
+      };
     },
     async verify(initiative) {
       const r = await services.verify({ id: initiative });

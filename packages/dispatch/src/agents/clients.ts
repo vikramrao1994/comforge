@@ -151,6 +151,8 @@ export const codex: AgentAdapter = {
         "--json",
         "--color",
         "never",
+        // A linked worktree's index, objects and refs live outside it: writable for commits only.
+        ...(input.gitWritable ?? []).flatMap((dir) => ["--add-dir", dir]),
         ...(input.entry.model ? ["--model", input.entry.model] : []),
         "-",
       ],

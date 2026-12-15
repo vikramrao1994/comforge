@@ -180,6 +180,15 @@ describe("agent adapters", () => {
     ]);
     expect(l.args.at(-1)).toBe("-");
     expect(l.stdin).toBe("do it");
+    // Commits need the checkout's Git metadata, which the sandbox keeps read-only: only those dirs.
+    const g = codex.launch({
+      ...input,
+      gitWritable: ["/work/checkout/.git", "/work/.git/objects"],
+    });
+    expect(g.args.filter((_a, i) => g.args[i - 1] === "--add-dir")).toEqual([
+      "/work/checkout/.git",
+      "/work/.git/objects",
+    ]);
   });
 
   test("sign-in: only the subscription method is accepted by default; nothing else is read", () => {
@@ -255,6 +264,13 @@ describe("agent adapters", () => {
         () => `COMFORGE-OUTCOME ${JSON.stringify({ ...o, status: "blocked" })}`,
       )?.status,
     ).toBe("blocked");
+  });
+
+  test("versions: each client's real --version line parses", () => {
+    expect(claudeCode.parseVersion("2.1.276 (Claude Code)")).toBe("2.1.276");
+    expect(codex.parseVersion("codex-cli 0.175.0")).toBe("0.175.0");
+    expect(opencode.parseVersion("opencode v2.4.5")).toBe("2.4.5");
+    expect(opencode.parseVersion("no version here")).toBeNull();
   });
 
   test("versions: an older or unparsable client is refused", () => {
