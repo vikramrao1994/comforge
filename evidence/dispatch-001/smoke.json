@@ -1,0 +1,50 @@
+{
+  "schema": "comforge-dispatch-001/smoke/v1",
+  "setup": "A local Git fixture (bare remote, primary clone, comforge.config.json in operator mode), the in-process fake GitHub of the CLI tests, a published specification asking for one committed file, comforge dispatch scan --record, authorize --delivery none --launches 1, run --once --execute. The agent's PATH had a fixture stand-in for the comforge CLI (the fixture's GitHub is in-process). No real remote, no pull request, no paid API: each client used its own subscription sign-in.",
+  "host": {
+    "os": "macOS 26.5.1",
+    "cpu": "Apple M2 Pro",
+    "runtime": "bun 1.4.1"
+  },
+  "runs": [
+    {
+      "client": "claude-code",
+      "version": "2.1.276",
+      "model": "haiku",
+      "allowedTools": "Read Write Edit and Bash(comforge context|artifacts|complete, git add|commit|status|log)",
+      "seconds": 20,
+      "result": "completed",
+      "reason": "delivery-not-authorized",
+      "verify": "PASS at the agent's commit",
+      "notes": "Structured output through --json-schema parsed. An earlier run with Bash limited to git was honestly reported blocked by the agent (agent-blocked): it could not read the specification."
+    },
+    {
+      "client": "codex",
+      "version": "0.175.0",
+      "seconds": 21,
+      "result": "completed",
+      "reason": "delivery-not-authorized",
+      "verify": "PASS at the agent's commit",
+      "notes": "Before the fix, workspace-write kept the Git metadata read-only; codex exec rejected the approval request and reported blocked. Fixed by --add-dir for the checkout's Git directory and the shared objects, refs and logs only."
+    },
+    {
+      "client": "opencode",
+      "version": "2.4.5",
+      "acceptUnverifiedAuth": true,
+      "seconds": 50,
+      "result": "completed",
+      "reason": "delivery-not-authorized",
+      "verify": "PASS at the agent's commit",
+      "notes": "Before the fix, 'opencode v2.4.5' did not parse and the client was refused (agent-unsupported-version)."
+    }
+  ],
+  "environmentFinding": "claude auth status reports loggedIn false when USER and LOGNAME are absent (the macOS keychain lookup needs them); a terminal has them, a bare scheduler unit may not. Documented in the guide's troubleshooting and its systemd unit.",
+  "rerunAfterReview": {
+    "client": "claude-code",
+    "version": "2.1.276",
+    "seconds": 33,
+    "result": "completed",
+    "reason": "delivery-not-authorized",
+    "notes": "Repeated on the final head, with the agent-settings check, the Git fingerprint and credential-free Git in the checkout active."
+  }
+}

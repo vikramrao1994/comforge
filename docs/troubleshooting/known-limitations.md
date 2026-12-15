@@ -64,6 +64,11 @@
   (revoking withdraws the reference only); draft-release assets need push access to read; issue
   artifacts are a GitHub preview, for issues only; owner-grant repositories refuse artifact
   writes ([limitations](../concepts/artifact-exchange.md#limitations)).
+- **Local dispatch is not isolation.** `comforge dispatch` runs your signed-in agent as you, in
+  the governed checkout, inside the agent's own permissions and the repository's hooks; isolate
+  the host for unattended runs. Delivery without a person needs operator mode; macOS and Linux
+  only; at most one active attempt per job on one machine, never exactly-once
+  ([decision 0014](../decisions/0014-local-dispatch.md#consequences)).
 - **Releases are attended.** This repository's `release.yml` is the single publisher; every
   release needs an owner-signed authorization and an npm approval
   ([release governance](../contributing/release-governance.md)).

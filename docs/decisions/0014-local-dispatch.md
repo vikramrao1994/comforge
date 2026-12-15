@@ -1,0 +1,136 @@
+# 0014 — A native, optional local dispatcher, authorized per job
+
+Status: accepted.
+
+Extends [0001](0001-deterministic-governance.md): deterministic code decides whether a job may run,
+and nothing an agent, an issue, a comment or a review says changes that. Leaves
+[0002](0002-published-harness.md) and [0008](0008-agent-hooks-from-the-harness.md) in force: the
+dispatcher drives the published lifecycle, and the agents it starts run under the repository's
+hooks. Implemented in `@comforge/dispatch` and `comforge dispatch` (issue #157,
+[report](../reports/dispatch-001.md)).
+
+## Context
+
+A specification is published and reviewed remotely, but its execution starts only when a person
+opens an agent session on their machine and runs `start`. The same is true for each revision an
+advisory review asks for. Issue #157 asked to close that gap without a hosted agent platform, a
+remote shell or a mandatory external service. It should use the coding agents already installed and
+signed in with their own subscriptions (Claude Code first), and keep every existing gate:
+specifications verified by digest, exact-head verification, governed delivery, and owner-only
+merge, release and deployment.
+
+Three facts from the audit shaped the decision:
+
+- The lifecycle already offers everything the run needs as services (`createLifecycleServices`:
+  `start`, `revise`, `verify`, `deliver`, `status`). A dispatcher needs no lifecycle code of its
+  own.
+- `@comforge/ledger` already provides a versioned compare-and-swap record per identity on a
+  local filesystem without locks (immutable versions, exclusive hard links). A claim, a fencing
+  token and a replay record are each one compare-and-swap.
+- A published specification and an advisory review are evidence, never authorization.
+  `ADVISORY_REVIEW_NOTICE` says a review is "not an authorization to implement a revision". The
+  existing owner grants authorize GitHub writes bound to a candidate commit, which a dispatcher
+  cannot know before the agent has run.
+
+## Options considered
+
+- *A cron script around `claude -p`.* No durable identity, no deduplication, no fencing, no
+  recovery from a crash between launch and record, and the authorization stays implicit. Refused.
+- *An n8n (or other workflow engine) flow as the dispatcher.* A mandatory external service, and its
+  "Execute Command" nodes put a shell between untrusted trigger data and the host. Refused as the
+  dispatcher; kept as a trigger through a typed enqueue request (below).
+- *A hosted runner, or a remote endpoint that starts work.* Moves the agent's credentials off the
+  person's machine and adds an inbound execution surface. Refused for this release; no network
+  listener exists.
+- *Extend the existing owner grant with a "dispatch" mode.* A grant's meaning is bound to a
+  candidate commit and a GitHub write; giving one mode a different shape would change what
+  historical grants can mean. Refused.
+- *Chosen: a separate optional package, a separate authorization record, and the published
+  lifecycle as the only write path.*
+
+## Decision
+
+1. **Package boundary.** `@comforge/dispatch` depends on `@comforge/core` (canonical JSON, key
+   ids) and `@comforge/ledger` only. GitHub reads and the lifecycle reach it through typed ports
+   (`TrackerPort`, `LifecyclePort`, `TriggerSource`, `EventSink`, `ProcessPort`). The CLI loads it
+   as an optional peer for `comforge dispatch` and implements the ports with its own services.
+   Nothing reaches `@comforge/mcp` or the read-only Worker, and their dependencies are unchanged.
+2. **Authorization per job.** A job runs only with an owner authorization bound to its exact
+   identity: repository name and numeric id, ticket, issue, specification digest, and for a
+   revision the pull request, reviewed head and review digest. Its scope also names the agents, a
+   launch budget (at most 3), the delivery it allows (`none`, `draft`, `ready`) and an expiry (at
+   most 7 days). There are two sources:
+   - *signed* (`comforge-dispatch-authorization/v1`, Ed25519 over the canonical JSON, verified
+     against the repository's committed owner keys), as a file or as a comment on the issue, where
+     the signature and not the author counts;
+   - *local* (`dispatch authorize` with `--expect-digest` or `--expect-head`), which is policy like
+     operator mode: the hooks deny it to agents (`dispatch-control`).
+
+   Each nonce is accepted once. Revocation is a local list (it only narrows). Expiry, revocation,
+   identity, launches and the work's current state are checked at acceptance, before the launch
+   and again before delivery. Delivery itself keeps the lifecycle's own authorization.
+3. **Durable jobs.** A job's id is a hash of its identity: an initial job per specification digest,
+   a revision job per reviewed head and review. A changed digest or head is new work and supersedes
+   the old job. The states are `discovered`, `awaiting_authorization`, `ready`, `claimed`,
+   `preparing`, `running`, `verifying`, `delivering`, then `completed`, `blocked`, `failed`,
+   `cancelled`, `uncertain` or `superseded`. A claim is a compare-and-swap whose new version is
+   the lease's fencing token; every later write by the holder must still find its token. A
+   concurrency entry is reserved by compare-and-swap before the claim (global and per repository,
+   default 1).
+4. **Never repeat an ambiguous step.** The launch and its authorization spend are recorded before
+   the spawn. A crash after that point, an expired lease after the claim, or an unknown delivery
+   outcome makes the job `uncertain`. Only `dispatch recover` leaves that state, after reconciling
+   the process (pid and start time) and the lifecycle record. It never reruns anything. A
+   launch whose process was never recorded, or a delivery the lifecycle cannot show as
+   published, is never assumed ended: the owner confirms it (`--confirm`), or `comforge recover`
+   settles the delivery first. An uncertain job keeps its concurrency slot until then.
+   Semantic failures (`failed`, `blocked`) wait for an explicit `retry`, which checks everything
+   again.
+5. **Agents.** Adapters for Claude Code, Codex and OpenCode were written against the installed
+   clients' own headless contracts, each with a minimum verified version. They run headless, with
+   prompts denied rather than asked (`--permission-mode dontAsk --permission-prompts none`;
+   Codex's `workspace-write` sandbox; no OpenCode `--auto`), and never with a permission, sandbox,
+   hook or sign-in bypass. Sign-in is checked without reading a credential, and only a
+   subscription method is accepted by default. The executable must be a regular file, not
+   writable by others, and outside every checkout. Its environment is an allowlist that never
+   carries a GitHub or model API credential. The prompt is a fixed template of typed identifiers.
+   The supervisor owns the process group, timeout, bounded and redacted output, and cancellation.
+   Claude Code's default tools are the file tools and the Git and Comforge commands a job needs,
+   never unrestricted `Bash`.
+6. **The checkout an agent leaves is not trusted either.** Before the launch and after the run,
+   the agent clients' settings in the checkout (`.claude/`, `.codex/`, `.opencode/`, `.mcp.json`)
+   must equal the initiative's base: a pull request head cannot loosen the permissions or remove
+   the hooks the next agent runs under. The dispatcher runs Git there without credentials and with
+   `core.fsmonitor` and hooks disabled, and stops the job when the agent changed the Git
+   configuration, hooks or worktree links, before `verify` runs any Git command there.
+7. **The agent's word is evidence.** A run completes only if the checkout has a new, clean head,
+   `verify` passes at that head, `deliver` reports complete, and the lifecycle's record reads back
+   as published.
+8. **Integration.** Polling is native, with bounded pages, cursor overlap and backoff with jitter.
+   With `bootstrap: "preview"`, an existing backlog is never queued by discovery. External systems
+   queue through `comforge-dispatch-enqueue/v1` (typed identifiers only). Events
+   (`comforge-dispatch-event/v1`) carry identifiers only and are read with a cursor, or appended
+   to a local JSON Lines file. No external delivery is enabled by default.
+
+## Consequences
+
+- Unattended delivery needs operator mode. Under owner grants the dispatcher stops at
+  `delivery-refused` with verified work, and the owner delivers with a grant.
+- The worktree is not a sandbox. The agent runs as the person, inside its own permission system
+  and the repository's hooks. Unattended use needs host isolation (a separate account, VM or
+  container) that this package cannot provide. A shell command the hooks cannot see, and a
+  client's own permission settings, remain residual risks.
+- A local approval is only as strong as the person's control of their terminal: the hooks keep
+  agents from running it, or from writing the dispatcher's configuration and state, but they are
+  not a sandbox. An agent running as the same user with a shell the hooks cannot read can still
+  edit both; ledger records are not signed. Unattended use therefore needs a separate account or
+  machine, which also keeps the owner's signing key out of reach.
+- Signed-envelope verification is a second implementation next to core's grant verifier; moving a
+  shared primitive into `@comforge/core` is a follow-up that needs a core release.
+- Exactly-once execution is not claimed. At most one active attempt per job holds on one machine
+  with a local POSIX filesystem and no clock jump past a lease; a jump only makes a job
+  `uncertain`. Windows is refused until the ledger supports it.
+- Job identities are never reused or deleted (the ledger's rule). Retention compacts the
+  superseded versions of finished jobs and drops them from the index.
+- Future webhook ingress needs its own HMAC and replay design before any inbound endpoint exists.
+  A read-only MCP view of the queue is possible later; a remote start is not.

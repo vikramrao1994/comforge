@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="476" viewBox="0 0 1020 476" role="img" aria-labelledby="t d"><title id="t">Comforge architecture: eight packages</title><desc id="d">Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, and artifacts. They are built on six libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript, Rust and Go analyzers) and the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests). They act on Git checkouts, GitHub, local state, committed documents, source and GitHub file storage. Comforge never merges, approves, deploys or closes an issue.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="476" viewBox="0 0 1184 476" role="img" aria-labelledby="t d"><title id="t">Comforge architecture: nine packages</title><desc id="d">Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, artifacts and local dispatch. They are built on seven libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript, Rust and Go analyzers), the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests) and the optional @comforge/dispatch (owner-authorized jobs run by locally signed-in coding agents). They act on Git checkouts, GitHub, local state, committed documents, source, GitHub file storage and the person's own agent clients. Comforge never merges, approves, deploys or closes an issue.</desc>
 <style>
 .bg{fill:#ffffff;stroke:#e2e8f0}.box{stroke-width:1.2}.plain{fill:#f8fafc;stroke:#e2e8f0}.accent{fill:#1f2937;stroke:#1f2937}
 .outer{fill:none;stroke:#64748b;stroke-dasharray:4 4}.people{fill:#fff8e6;stroke:#b45309}
@@ -9,34 +9,34 @@
 .t-title{fill:#f8fafc}.t-accent{fill:#0f172a}.t-sub{fill:#94a3b8}.label{fill:#94a3b8}.edge{stroke:#94a3b8}.head{fill:#94a3b8}.t-on{fill:#0f172a}}
 </style>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="head"/></marker></defs>
-<rect class="bg" x="0.5" y="0.5" width="1019" height="475" rx="10"/>
+<rect class="bg" x="0.5" y="0.5" width="1183" height="475" rx="10"/>
 <text x="24" y="30" class="label">WHO CALLS IT</text>
-<rect x="24" y="40" width="300" height="46" rx="8" class="box people"/>
-<text x="174" y="68" text-anchor="middle" class="t-title">People, scripts, CI, agents with a shell</text>
-<rect x="352" y="40" width="300" height="46" rx="8" class="box people"/>
-<text x="502" y="57.5" text-anchor="middle" class="t-title">MCP clients</text>
-<text x="502" y="73.5" text-anchor="middle" class="t-sub">Claude Code · Codex · other MCP clients</text>
-<rect x="680" y="40" width="300" height="46" rx="8" class="box people"/>
-<text x="830" y="68" text-anchor="middle" class="t-title">Your own server or platform</text>
-<path d="M174 86 L174 112" class="edge" marker-end="url(#arrow)"/>
-<path d="M502 86 L502 112" class="edge" marker-end="url(#arrow)"/>
-<path d="M830 86 L830 112" class="edge" marker-end="url(#arrow)"/>
+<rect x="24" y="40" width="368" height="46" rx="8" class="box people"/>
+<text x="208" y="68" text-anchor="middle" class="t-title">People, scripts, CI, agents with a shell</text>
+<rect x="408" y="40" width="368" height="46" rx="8" class="box people"/>
+<text x="592" y="57.5" text-anchor="middle" class="t-title">MCP clients</text>
+<text x="592" y="73.5" text-anchor="middle" class="t-sub">Claude Code · Codex · other MCP clients</text>
+<rect x="792" y="40" width="368" height="46" rx="8" class="box people"/>
+<text x="976" y="68" text-anchor="middle" class="t-title">Your own server or platform</text>
+<path d="M208 86 L208 112" class="edge" marker-end="url(#arrow)"/>
+<path d="M592 86 L592 112" class="edge" marker-end="url(#arrow)"/>
+<path d="M976 86 L976 112" class="edge" marker-end="url(#arrow)"/>
 <text x="24" y="108" class="label">INTERFACES</text>
-<rect x="24" y="114" width="300" height="52" rx="8" class="box accent"/>
-<text x="174" y="134.5" text-anchor="middle" class="t-accent" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">comforge</text>
-<text x="174" y="150.5" text-anchor="middle" class="t-on">@comforge/cli</text>
-<rect x="352" y="114" width="300" height="52" rx="8" class="box accent"/>
-<text x="502" y="134.5" text-anchor="middle" class="t-accent" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">comforge-mcp</text>
-<text x="502" y="150.5" text-anchor="middle" class="t-on">@comforge/mcp · stdio, Streamable HTTP</text>
-<rect x="680" y="114" width="300" height="52" rx="8" class="box accent"/>
-<text x="830" y="134.5" text-anchor="middle" class="t-accent">TypeScript SDK</text>
-<text x="830" y="150.5" text-anchor="middle" class="t-on">lifecycle services · MCP host services</text>
-<path d="M174 166 L174 196" class="edge" marker-end="url(#arrow)"/>
-<path d="M502 166 L502 196" class="edge" marker-end="url(#arrow)"/>
-<path d="M830 166 L830 196" class="edge" marker-end="url(#arrow)"/>
-<rect x="24" y="198" width="972" height="52" rx="8" class="box plain"/>
-<text x="510" y="218.5" text-anchor="middle" class="t-title">One set of services behind every interface</text>
-<text x="510" y="234.5" text-anchor="middle" class="t-sub">lifecycle: specification · start · adopt · verify · deliver · recover · cleanup   |   knowledge · repository and security policy · artifacts</text>
+<rect x="24" y="114" width="368" height="52" rx="8" class="box accent"/>
+<text x="208" y="134.5" text-anchor="middle" class="t-accent" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">comforge</text>
+<text x="208" y="150.5" text-anchor="middle" class="t-on">@comforge/cli</text>
+<rect x="408" y="114" width="368" height="52" rx="8" class="box accent"/>
+<text x="592" y="134.5" text-anchor="middle" class="t-accent" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">comforge-mcp</text>
+<text x="592" y="150.5" text-anchor="middle" class="t-on">@comforge/mcp · stdio, Streamable HTTP</text>
+<rect x="792" y="114" width="368" height="52" rx="8" class="box accent"/>
+<text x="976" y="134.5" text-anchor="middle" class="t-accent">TypeScript SDK</text>
+<text x="976" y="150.5" text-anchor="middle" class="t-on">lifecycle services · MCP host services</text>
+<path d="M208 166 L208 196" class="edge" marker-end="url(#arrow)"/>
+<path d="M592 166 L592 196" class="edge" marker-end="url(#arrow)"/>
+<path d="M976 166 L976 196" class="edge" marker-end="url(#arrow)"/>
+<rect x="24" y="198" width="1136" height="52" rx="8" class="box plain"/>
+<text x="592" y="218.5" text-anchor="middle" class="t-title">One set of services behind every interface</text>
+<text x="592" y="234.5" text-anchor="middle" class="t-sub">lifecycle: specification · start · adopt · verify · deliver · recover · cleanup   |   knowledge · repository and security policy · artifacts · local dispatch</text>
 <text x="24" y="278" class="label">LIBRARIES (BUILT ON)</text>
 <rect x="24" y="288" width="155" height="62" rx="8" class="box plain"/>
 <text x="101.5" y="306" text-anchor="middle" class="t-title" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">@comforge/core</text>
@@ -62,6 +62,10 @@
 <text x="916.5" y="306" text-anchor="middle" class="t-title" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">@comforge/artifacts</text>
 <text x="916.5" y="322" text-anchor="middle" class="t-sub">optional: verified files</text>
 <text x="916.5" y="337" text-anchor="middle" class="t-sub">on issues and PRs</text>
+<rect x="1002" y="288" width="155" height="62" rx="8" class="box plain"/>
+<text x="1079.5" y="306" text-anchor="middle" class="t-title" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">@comforge/dispatch</text>
+<text x="1079.5" y="322" text-anchor="middle" class="t-sub">optional: authorized</text>
+<text x="1079.5" y="337" text-anchor="middle" class="t-sub">jobs, local agents</text>
 <text x="24" y="380" class="label">WHAT IT TOUCHES</text>
 <rect x="24" y="386" width="155" height="46" rx="8" class="box outer"/>
 <text x="101.5" y="403.5" text-anchor="middle" class="t-title">Git</text>
@@ -81,5 +85,8 @@
 <rect x="839" y="386" width="155" height="46" rx="8" class="box outer"/>
 <text x="916.5" y="403.5" text-anchor="middle" class="t-title">GitHub file storage</text>
 <text x="916.5" y="419.5" text-anchor="middle" class="t-sub">issue and release assets</text>
+<rect x="1002" y="386" width="155" height="46" rx="8" class="box outer"/>
+<text x="1079.5" y="403.5" text-anchor="middle" class="t-title">Local agents</text>
+<text x="1079.5" y="419.5" text-anchor="middle" class="t-sub">your signed-in clients</text>
 <text x="24" y="458" class="t-sub">Never merges, approves, deploys or closes an issue: every approval stays with people.</text>
 </svg>

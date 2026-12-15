@@ -268,6 +268,77 @@ Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` 
 | `artifacts prune --issue N --execute` | revokes every trusted artifact whose retention has run out | as `revoke` |
 | `artifacts inspect FILE` | local: classification, SHA-256 and, for an archive, a preliminary metadata inspection (never inflated; `extractionSafe: false`, `coverage`, `limitations`) with traversal, link, special-entry, header and size findings | nothing |
 
+## Local dispatch
+
+Runs work the owner authorized without a person starting each step: it finds published
+specification issues and pull requests whose latest trusted advisory review asks for a revision,
+queues them in a local job ledger, and, for an authorized job, runs `start` or `revise`, launches a
+locally signed-in coding agent (Claude Code, Codex or OpenCode) in the governed checkout, then
+runs `verify` at the new head and `deliver`. Needs the optional `@comforge/dispatch` package and a
+local configuration file (default `~/.config/comforge/dispatch.json`, mode 0600) that sets
+`enabled: true`; without one, every action refuses. A published specification, a label, a comment
+or an advisory review never authorizes a job: only `dispatch authorize` on this machine or an
+owner-signed authorization does. `deliver` keeps its own authorization (operator mode, or an
+owner grant the dispatcher does not hold). The dispatcher never merges, approves, deploys or
+publishes. See [local dispatch](../guides/local-dispatch.md). Status: in this repository, not yet
+published.
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `dispatch doctor [--offline]` | the configuration, the pause switch, each allowed agent (executable, version, sign-in method, never an account) and each repository's identity on GitHub; `--offline` skips GitHub | nothing |
+| `dispatch scan [--record]` | discovers eligible work and says what would be queued; `--record` queues it (`awaiting_authorization`). With `bootstrap: "preview"` the first recording scan of a repository queues nothing | the job ledger, with `--record` |
+| `dispatch authorize JOB --expect-digest HEX` / `--expect-head SHA` | the owner's local approval of exactly this job: the specification digest (initial) or reviewed head (revision) the owner read. `--repository OWNER/NAME --issue N` or `--pr N` names the work instead of a job | the job ledger |
+| `dispatch authorize ... --grant FILE` | accepts an owner-signed authorization (`comforge-dispatch-authorization/v1`) instead, verified against the repository's committed owner keys; its nonce is spent | the job ledger |
+| `dispatch authorize ... --client ID[,ID] --delivery none\|draft\|ready --hours N --launches N` | local approval options: the agents allowed (default the repository's), what delivery may do (default `draft`), the lifetime (default 24, at most 168 hours) and agent launches (at most 3) | — |
+| `dispatch run --once [--execute]` | plans the next ready job; `--execute` claims it and runs it to a final state | the ledger, the checkout, the agent's commits, a pull request |
+| `dispatch watch --execute [--max-cycles N]` | the foreground loop: scans when due, runs ready jobs within the limits, sleeps with jitter. First SIGINT or SIGTERM drains; a second cancels running jobs | as `run` |
+| `dispatch status` | the queue: every job with its state and reason | nothing |
+| `dispatch inspect JOB` | one job: candidate, authorization, attempts (exit, outcome, output digest), lifecycle state, next step | nothing |
+| `dispatch events [--since CURSOR] [--limit N]` | the event stream (`comforge-dispatch-event/v1`), oldest first, identifiers only; `nextCursor` continues it | nothing |
+| `dispatch pause` / `dispatch resume` | stops or restarts new work; running jobs finish | the ledger |
+| `dispatch cancel JOB` | cancels a queued job; for a running one, asks its dispatcher to end the agent's process tree | the ledger |
+| `dispatch retry JOB [--execute]` | a blocked or failed job back to ready, after its authorization, attempts and work are checked again | the ledger, with `--execute` |
+| `dispatch recover JOB [--execute] [--terminate] [--confirm]` | reconciles an uncertain job with its agent process (pid and start time) and the lifecycle record; never reruns. `--terminate` ends a process that still runs; `--confirm` is the owner's word that a process that was never recorded, or a delivery the lifecycle cannot show, has ended (otherwise refused) | the ledger, with `--execute` |
+| `dispatch enqueue [--request FILE]` | queues one item from a typed request (`comforge-dispatch-enqueue/v1`: repository, kind, issue or pull request) on stdin or in `FILE`; it is verified like a scan and authorizes nothing | the ledger |
+| `dispatch ... --config FILE` | another configuration file than the default | — |
+
+A flag that belongs to another action is refused (`usage`), never ignored.
+
+### Dispatch configuration
+
+`comforge-dispatch-config/v1`, a local file (default `$XDG_CONFIG_HOME/comforge/dispatch.json`,
+else `~/.config/comforge/dispatch.json`). It must be a regular file that you own; neither it nor its
+directory may be writable by others. Unknown keys are refused.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | nothing but a preview scan, `status` and `doctor` works until it is `true` |
+| `stateDirectory` | `$XDG_STATE_HOME/comforge/dispatch` | the job ledger (private, local POSIX filesystem) |
+| `sources[]` | none | `{ kind: "github-poll", repositories: [KEY], pollIntervalSeconds: 300, bootstrap: "preview" \| "record" }` |
+| `repositories.KEY` | none | `{ repository: "owner/name", repositoryId, checkout, baseBranches: [], priority: 0, revisions: true, agent }`: the trusted map every identity comes from |
+| `authorization` | local and signed on, comments off | `mode: "verified-owner"`, `requireExactIdentity: true` (both fixed), `local`, `signed`, `issueComments`, `revoked: [authorization ids]` |
+| `agents.default`, `agents.allowed` | `claude-code`, `["claude-code"]` | which adapters may run |
+| `agents.clients.ID` | — | `executable` (absolute), `model`, `allowedTools` (Claude Code; default: file tools and the Git and Comforge commands a job needs), `acceptedAuthMethods` (default: the client's subscription sign-in), `acceptUnverifiedAuth` (OpenCode), `path` (extra PATH directories), `passEnv` (non-secret variable names), `maxOutputBytes`, `options` (a registered adapter's own settings) |
+| `limits` | 1, 1, 50, 7200, 2, 900, 72, 10 | `globalConcurrent`, `perRepositoryConcurrent`, `maxQueued`, `attemptTimeoutSeconds`, `maxAttempts`, `leaseSeconds`, `deadlineHours`, `maxPages` |
+| `delivery` | `draft: true`, `autoMerge: false` | a ready pull request needs `draft: false` here and `ready` in the authorization; `autoMerge` can only be `false` |
+| `events` | `mode: "none"` | `local-jsonl` with an absolute `path` appends each event; `includePrompts` can only be `false` |
+| `retention.days` | 30 | finished jobs older than this leave the index (their records stay) |
+
+### Job reasons
+
+A job's `reason` (and an event's `reasonCode`) is a stable code. The ones an owner acts on:
+
+| Reason | Means |
+|---|---|
+| `authorization-missing`, `-expired`, `-revoked`, `-mismatch`, `-exhausted`, `-replayed` | no usable owner authorization for exactly this work |
+| `specification-changed`, `head-moved`, `review-changed`, `superseded` | the work changed after it was queued or authorized; a newer job replaces it |
+| `agent-unavailable`, `agent-unsupported-version`, `agent-auth-missing`, `agent-auth-unaccepted` | the agent could not be started as configured |
+| `agent-exit`, `agent-timeout`, `agent-cancelled`, `agent-blocked`, `agent-no-outcome`, `no-change` | what the agent's process did |
+| `agent-settings-changed`, `checkout-tampered`, `checkout-invalid` | the checkout is not one an agent may run in, or the agent changed what makes Git or its client run code |
+| `prepare-refused`, `prepare-failed`, `verify-failed`, `verify-unavailable` | the lifecycle's `start`, `revise` or `verify` said no, or could not run |
+| `delivery-not-authorized`, `delivery-refused`, `delivery-incomplete`, `delivery-unverified` | delivery was left to the owner, refused, or its outcome is unknown |
+| `lease-lost`, `process-unknown`, `recovered`, `retried`, `cancelled-by-owner`, `deadline-passed`, `max-attempts` | the dispatcher's own bookkeeping |
+
 ## Security policy
 
 Checks a change against a declarative security policy (`comforge.security.json`): agent

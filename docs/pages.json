@@ -143,6 +143,16 @@
       "keywords": ["evidence", "status", "completion record", "report", "resume", "audit"]
     },
     {
+      "source": "docs/guides/local-dispatch.md",
+      "label": "Run a local agent dispatcher",
+      "group": "guides",
+      "type": "how-to",
+      "task": "local-dispatch",
+      "audience": ["agent-user", "maintainer"],
+      "interfaces": ["cli", "typescript"],
+      "keywords": ["dispatch", "dispatcher", "queue", "authorize", "claude code", "codex", "opencode", "unattended", "watch", "n8n"]
+    },
+    {
       "source": "docs/guides/exchange-artifacts.md",
       "label": "Exchange files",
       "group": "guides",
@@ -319,6 +329,7 @@
     { "source": "docs/decisions/0011-go-analyzer.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0012-required-coverage-and-symbol-facts.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0013-mcp-protocol-eras-and-stateless-http.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0014-local-dispatch.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -340,6 +351,7 @@
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-adoption-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/mcp-followup-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/dispatch-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-003.md", "group": "project", "sub": "reports", "type": "evidence" },
