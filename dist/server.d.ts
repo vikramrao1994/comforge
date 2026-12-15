@@ -2,7 +2,7 @@ import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { type AppsOptions } from "./apps.ts";
 import { type Principal, type ToolName, type Toolset } from "./contracts.ts";
 import { type HostServices, type IsolationProvider, type KnowledgeHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
-import { type TaskHost } from "./tasks.ts";
+import { type TaskHost, type TaskToolDescriptor } from "./tasks.ts";
 export interface ComforgeMcpOptions {
     repositories: readonly RepositoryBinding[];
     /**
@@ -68,6 +68,13 @@ export interface ComforgeMcpOptions {
      * local reference worker is refused there.
      */
     tasks?: TaskHost;
+    /**
+     * 0.17.0: the host's own tools offered as tasks, in `tasks`' store and under its limits: a
+     * closed allowlist of tools the host registers on the returned server itself, never a name in
+     * the package's `comforge_` namespace (tasks.ts, `TaskToolDescriptor`). Needs `tasks`. A host
+     * composing with `registerComforgeTools` installs `hostTasksExtension` on its own server.
+     */
+    taskTools?: Readonly<Record<string, TaskToolDescriptor>>;
     /**
      * 0.16.0: MCP Apps (apps.ts). `reviewDashboard` puts a read-only pull request View on
      * `comforge_pr` for clients that render Apps; others see the same tool and results.

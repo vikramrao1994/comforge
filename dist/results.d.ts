@@ -52,6 +52,11 @@ export declare const MCP_CODES: {
     readonly "head-unknown": "the initiative checkout's head could not be read, so the task was not run";
     readonly "head-moved": "the initiative checkout's head moved after the task was submitted, so it was not run";
     readonly "initiative-busy": "a task for this initiative is already working";
+    readonly "task-unauthorized": "the host does not permit this principal to run the tool as a task";
+    readonly "quota-exceeded": "the host's quota for this tool refused the task";
+    readonly "revision-moved": "what the task was bound to changed after it was submitted, so it was not run";
+    readonly "outcome-unknown": "the task's worker stopped after its call started, or its handler did not stop when asked; whether the call took effect is unknown";
+    readonly "task-failed": "the tool's handler failed or returned no result";
 };
 /** Replaces every value a caller must never see: the call's credentials and secret-like text. */
 export declare function redact(value: unknown, secrets: readonly string[]): unknown;

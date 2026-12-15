@@ -24,6 +24,15 @@
  * execution, so a server over HTTP refuses it however it is labelled; a remote host supplies a
  * worker that runs inside its isolation.
  *
+ * Host tools (0.17.0, `taskTools`): a host may offer its own, already registered tools as tasks
+ * through a closed allowlist of `TaskToolDescriptor`s. The same store, admission, limits, lease,
+ * retention, cancellation and lost-worker rules apply; the host's descriptor supplies the input
+ * check, the revision the task is bound to, the authorization re-run at claim and at every read and
+ * cancel, an optional quota charge made inside the admission step, and the handler. The package
+ * stores no host tool input: only its digest, the revision and an optional bounded reference the
+ * host owns. A host task runs in this process, under the host's handler; nothing here widens what
+ * the package's own tools may execute.
+ *
  * A task's scheduling state (this store) is not the operation ledger and not validation
  * evidence: `verify` and `tdd` record their evidence in the initiative's state, exactly as a
  * synchronous call does. Nothing is retried: a worker that stops before finishing leaves the task
@@ -399,6 +408,32 @@ export const DEFAULT_TASK_LIMITS = {
     timeoutMs: 30 * 60_000,
     maxStored: 256,
 };
+const HOST_TEXT_MAX = 512;
+/** The largest host result a task keeps, in JSON characters: a stored result is read back whole. */
+const HOST_RESULT_MAX_CHARS = 1_000_000;
+/** The package's own tools' namespace: never a host task. */
+const NATIVE_PREFIX = "comforge_";
+/** A host's descriptor map, checked once: a closed allowlist of host tools. */
+export function checkTaskTools(tools) {
+    const out = new Map();
+    if (tools === undefined)
+        return out;
+    if (!tools || typeof tools !== "object" || Array.isArray(tools))
+        throw new Error("taskTools must be an object of TaskToolDescriptor by tool name");
+    for (const [name, d] of Object.entries(tools)) {
+        if (name.toLowerCase().startsWith(NATIVE_PREFIX))
+            throw new Error(`taskTools: ${name} is in the package's own namespace`);
+        if (!/^[A-Za-z0-9_.-]{1,128}$/.test(name))
+            throw new Error(`taskTools: ${JSON.stringify(name)} is not a tool name`);
+        for (const f of ["parse", "revision", "authorize", "run"])
+            if (typeof d?.[f] !== "function")
+                throw new Error(`taskTools.${name}.${f} must be a function`);
+        if (d.quota !== undefined && typeof d.quota?.charge !== "function")
+            throw new Error(`taskTools.${name}.quota.charge must be a function`);
+        out.set(name, d);
+    }
+    return out;
+}
 const runners = new WeakMap();
 function runnerOf(host) {
     let r = runners.get(host);
@@ -455,18 +490,29 @@ const refusal = (code, message, detail = {}) => ({
     ],
     isError: true,
 });
-/** A lost worker's task: failed, never run again. */
-const lost = (x, at) => ({
-    ...x,
-    status: "failed",
-    lastUpdatedAt: at,
-    statusMessage: "the worker stopped before the task finished",
-    error: {
-        code: -32603,
-        message: "the worker stopped before the task finished; nothing was retried",
-        data: { code: "worker-lost", retryable: false, hint: hintFor("worker-lost") },
-    },
-});
+/**
+ * A lost worker's task: failed, never run again. A costful host task whose handler had started may
+ * have had its effect: `outcome-unknown`, not `worker-lost`.
+ */
+const lost = (x, at) => {
+    const unknown = x.kind === "host" && x.hostTask?.costful === true && x.hostTask.started;
+    const code = unknown ? "outcome-unknown" : "worker-lost";
+    return {
+        ...x,
+        status: "failed",
+        lastUpdatedAt: at,
+        statusMessage: unknown
+            ? "the worker stopped after the call started; whether it took effect is unknown"
+            : "the worker stopped before the task finished",
+        error: {
+            code: -32603,
+            message: unknown
+                ? "the worker stopped after the call started; whether it took effect is unknown, and nothing was retried"
+                : "the worker stopped before the task finished; nothing was retried",
+            data: { code, retryable: false, hint: hintFor(code) },
+        },
+    };
+};
 /** A store failure, without its text (it can name the store's path). */
 const storeFailed = (error) => {
     if (error instanceof ProtocolError)
@@ -482,6 +528,11 @@ export function tasksExtension(ctx) {
     const expired = (r) => TERMINAL.has(r.status) && Date.parse(r.lastUpdatedAt) + r.ttlMs < now();
     const unclaimed = (r) => r.status === "working" && r.leaseUntil < now() && !runner.runs.has(r.taskId);
     /**
+     * Whether a task holds a slot: working, or ended with a handler still running whose owner
+     * renews its claim (a lapsed claim means that process, and its handler, are gone).
+     */
+    const occupying = (r) => r.status === "working" || (r.hostTask?.uncontained === true && r.leaseUntil >= now());
+    /**
      * Bounded retention: finished tasks past their lifetime go, then the oldest finished beyond
      * `maxStored`; lost workers' tasks fail. Returns what remains, read once.
      */
@@ -490,26 +541,50 @@ export function tasksExtension(ctx) {
         const at = new Date(now()).toISOString();
         const kept = [];
         for (const r of await store.list())
-            if (expired(r))
+            if (expired(r) && !occupying(r))
                 await store.delete(r.taskId);
             else if (unclaimed(r))
                 kept.push((await store.update(r.taskId, (x) => (x.status === "working" ? lost(x, at) : x))) ?? r);
             else
                 kept.push(r);
         const finished = kept
-            .filter((r) => TERMINAL.has(r.status))
+            .filter((r) => TERMINAL.has(r.status) && !occupying(r))
             .sort((a, b) => Date.parse(a.lastUpdatedAt) - Date.parse(b.lastUpdatedAt));
         const surplus = new Set(finished.slice(0, Math.max(0, finished.length - limits.maxStored)).map((r) => r.taskId));
         for (const id of surplus)
             await store.delete(id);
         return kept.filter((r) => !surplus.has(r.taskId));
     };
-    /** A task the principal may see: its own, unexpired, for a tool and repository it still holds. */
+    const hostTools = ctx.hostTools ?? new Map();
+    /** Whether the host still authorizes the principal for its tool; a throwing hook is a no. */
+    const authorized = async (d) => {
+        try {
+            return (await d.authorize(ctx.principal)) === true;
+        }
+        catch {
+            return false;
+        }
+    };
+    /**
+     * A task the principal may see: its own, unexpired, for a tool and repository it still holds
+     * (a host tool: one the host still offers and still authorizes the principal for).
+     */
     const visible = async (taskId) => {
         const r = typeof taskId === "string" ? await store.get(taskId) : null;
-        const b = r ? ctx.binding(r.repository) : null;
-        if (!r || !b || expired(r) || r.principal !== ctx.principal.id || !ctx.listed.includes(r.tool))
-            throw new ProtocolError(ProtocolErrorCode.InvalidParams, "unknown task");
+        const unknown = () => new ProtocolError(ProtocolErrorCode.InvalidParams, "unknown task");
+        if (!r || expired(r) || r.principal !== ctx.principal.id)
+            throw unknown();
+        let b = null;
+        if (r.kind === "host") {
+            const d = hostTools.get(r.tool);
+            if (!d || !(await authorized(d)))
+                throw unknown();
+        }
+        else {
+            b = ctx.binding(r.repository);
+            if (!b || !ctx.host.worker || !ctx.listed.includes(r.tool))
+                throw unknown();
+        }
         // A claim nobody renewed is a lost worker: the task failed, and nothing is retried.
         if (unclaimed(r))
             return {
@@ -572,6 +647,77 @@ export function tasksExtension(ctx) {
                 durationMs: now() - started,
             });
     };
+    /**
+     * While a run works: renew the claim, pass on a cancellation requested through any instance, stop
+     * a run whose task another instance gave up on, stop it at the timeout, and store its outcome.
+     */
+    const track = (record, run, started) => {
+        const heartbeat = setInterval(() => {
+            void store
+                .update(record.taskId, (x) => x.status === "working" || x.hostTask?.uncontained
+                ? { ...x, leaseUntil: now() + limits.leaseMs }
+                : x)
+                .then((x) => {
+                if (x?.cancelRequested || (x && x.status !== "working"))
+                    run.cancel();
+            })
+                .catch(() => { });
+        }, Math.max(50, Math.min(limits.leaseMs / 3, 5_000)));
+        const timeout = setTimeout(() => {
+            run.terminate("task-timeout");
+            void store
+                .update(record.taskId, (x) => x.status === "working" ? { ...x, statusMessage: "stopping: past its time limit" } : x)
+                .catch(() => { });
+            // A call that does not reach a checkpoint within another time limit is stopped at once.
+            const hard = setTimeout(() => run.terminate("task-timeout"), limits.timeoutMs);
+            hard.unref?.();
+            void run.done.then(() => clearTimeout(hard));
+        }, limits.timeoutMs);
+        heartbeat.unref?.();
+        timeout.unref?.();
+        let contained = run.contained === undefined;
+        void run.contained?.then(() => {
+            contained = true;
+        });
+        const release = () => {
+            clearInterval(heartbeat);
+            runner.runs.delete(record.taskId);
+        };
+        // Settles when the outcome is stored (what shutdown waits for); a handler still running then
+        // is followed apart from it, so shutdown never waits on work it cannot stop.
+        const finished = run.done
+            .then(async (outcome) => {
+            clearTimeout(timeout);
+            try {
+                await finish(record.taskId, outcome, started);
+            }
+            catch {
+                release();
+                return;
+            }
+            if (contained || !run.contained)
+                return release();
+            // The task ended, its handler has not: it keeps its slot, under a renewed claim, until
+            // the handler does. Its late result or error is not kept.
+            await store
+                .update(record.taskId, (x) => x.hostTask ? { ...x, hostTask: { ...x.hostTask, uncontained: true } } : x)
+                .catch(() => { });
+            void run.contained
+                .then(() => store.update(record.taskId, (x) => x.hostTask?.uncontained
+                ? {
+                    ...x,
+                    hostTask: { ...x.hostTask, uncontained: false },
+                    statusMessage: `${x.statusMessage ?? ""}; the handler ended later, and what it returned was not kept`,
+                }
+                : x))
+                .catch(() => { })
+                .finally(release);
+        })
+            // A finish that could not be stored leaves the task working until its lease lapses; it
+            // then reads as worker-lost. Never an unhandled rejection in the server.
+            .catch(() => { });
+        runner.runs.set(record.taskId, { run, finished });
+    };
     const submit = async (tool, input, binding) => {
         const initiative = String(input.initiative);
         // The head the task is bound to, read now, with the host's own services. Unknown: no join.
@@ -582,7 +728,9 @@ export function tasksExtension(ctx) {
         // limit or start the same call twice.
         const decided = await store.exclusive(async () => {
             const at = new Date(now()).toISOString();
-            const working = (await sweep()).filter((r) => r.status === "working");
+            const kept = await sweep();
+            const working = kept.filter((r) => r.status === "working");
+            const occupied = kept.filter(occupying);
             // The same call at the same head, working for this principal, is that task: not a second run.
             const same = working.find((r) => head !== null &&
                 r.principal === ctx.principal.id &&
@@ -597,8 +745,8 @@ export function tasksExtension(ctx) {
                 return {
                     refused: refusal("initiative-busy", "a task for this initiative is working; poll it, or call again when it has finished", busy.principal === ctx.principal.id ? { taskId: busy.taskId } : {}),
                 };
-            if (working.length >= limits.maxWorking ||
-                working.filter((r) => r.principal === ctx.principal.id).length >=
+            if (occupied.length >= limits.maxWorking ||
+                occupied.filter((r) => r.principal === ctx.principal.id).length >=
                     limits.maxWorkingPerPrincipal)
                 return {
                     refused: refusal("task-limit", "too many tasks are working; poll or cancel one, or call without a task"),
@@ -658,45 +806,249 @@ export function tasksExtension(ctx) {
                 // The lease and the finish record the task; a lost note is not fatal.
                 .catch(() => { }),
         });
-        // While it runs: renew the claim, pass on a cancellation requested through any instance, stop
-        // a run whose task another instance gave up on, and stop it at the timeout.
-        const heartbeat = setInterval(() => {
-            void store
-                .update(record.taskId, (x) => x.status === "working" ? { ...x, leaseUntil: now() + limits.leaseMs } : x)
-                .then((x) => {
-                if (x?.cancelRequested || (x && x.status !== "working"))
-                    run.cancel();
-            })
-                .catch(() => { });
-        }, Math.max(50, Math.min(limits.leaseMs / 3, 5_000)));
-        const timeout = setTimeout(() => {
-            run.terminate("task-timeout");
-            void store
-                .update(record.taskId, (x) => x.status === "working" ? { ...x, statusMessage: "stopping: past its time limit" } : x)
-                .catch(() => { });
-            // A call that does not reach a checkpoint within another time limit is stopped at once.
-            const hard = setTimeout(() => run.terminate("task-timeout"), limits.timeoutMs);
-            hard.unref?.();
-            void run.done.then(() => clearTimeout(hard));
-        }, limits.timeoutMs);
-        heartbeat.unref?.();
-        timeout.unref?.();
-        const finished = run.done
-            .then(async (outcome) => {
-            clearTimeout(timeout);
-            try {
-                await finish(record.taskId, outcome, started);
-            }
-            finally {
-                // Removed only once the finish is stored: until then this instance still holds it.
-                clearInterval(heartbeat);
-                runner.runs.delete(record.taskId);
-            }
-        })
-            // A finish that could not be stored leaves the task working until its lease lapses; it
-            // then reads as worker-lost. Never an unhandled rejection in the server.
+        track(record, run, started);
+        return decided;
+    };
+    /** A host tool's refusal of a task, as a result envelope; audited. */
+    const hostRefusal = (tool, code, message, detail = {}) => {
+        ctx.audit?.({ tool, outcome: "refused", code, repository: "", durationMs: 0 });
+        return { refused: refusal(code, message, detail) };
+    };
+    /** The host's refund: best effort, whether it throws, rejects or hangs on nothing. */
+    const refundOf = async (d, charge) => {
+        if (!d.quota?.refund)
+            return;
+        try {
+            await d.quota.refund(charge);
+        }
+        catch {
+            // Left `charged`, not `refunded`: reconcileHostTaskCharges offers it again.
+            return;
+        }
+        await store
+            .update(charge.taskId, (x) => x.hostTask ? { ...x, hostTask: { ...x.hostTask, refunded: true } } : x)
             .catch(() => { });
-        runner.runs.set(record.taskId, { run, finished });
+    };
+    const bounded = (v, what) => {
+        if (typeof v !== "string" || v.length > HOST_TEXT_MAX)
+            throw new Error(`${what} must be a string of at most ${HOST_TEXT_MAX} characters`);
+        return v;
+    };
+    /**
+     * A host tool's task: admitted, charged and created in one exclusive step, then claimed (the
+     * authorization and revision read again) and run in this process under the host's handler.
+     */
+    const submitHost = async (tool, d, input) => {
+        if (!(await authorized(d)))
+            return hostRefusal(tool, "task-unauthorized", `${tool} is not permitted for this principal`);
+        const principal = ctx.principal;
+        let binding;
+        let revision;
+        let reference;
+        try {
+            binding = d.binding ? bounded(await d.binding(input, principal), "binding") : "";
+            revision = bounded(await d.revision(input, principal), "revision");
+            reference = d.reference ? bounded(await d.reference(input, principal), "reference") : null;
+        }
+        catch {
+            // The host's hooks failed or returned more than the bound: nothing was created or charged.
+            return hostRefusal(tool, "task-failed", "the host could not bind the task");
+        }
+        const inputDigest = createHash("sha256")
+            .update(canonical({ kind: "host", tool, input, binding, revision }))
+            .digest("hex");
+        const decided = await store.exclusive(async () => {
+            const at = new Date(now()).toISOString();
+            const kept = await sweep();
+            const working = kept.filter((r) => r.status === "working");
+            const occupied = kept.filter(occupying);
+            // Only the identical call (principal, tool, input, binding, revision) joins: same task.
+            const same = working.find((r) => r.kind === "host" &&
+                r.tool === tool &&
+                r.principal === principal.id &&
+                r.inputDigest === inputDigest &&
+                !r.cancelRequested);
+            if (same)
+                return { record: same, created: false };
+            if (occupied.length >= limits.maxWorking ||
+                occupied.filter((r) => r.principal === principal.id).length >= limits.maxWorkingPerPrincipal)
+                return hostRefusal(tool, "task-limit", "too many tasks are working; poll or cancel one, or call without a task");
+            const taskId = `task_${randomBytes(16).toString("hex")}`;
+            if (d.quota) {
+                let decision;
+                try {
+                    decision = await d.quota.charge({ principal, tool, inputDigest, taskId });
+                }
+                catch {
+                    decision = { ok: false, message: "the quota could not be checked" };
+                }
+                if (decision?.ok !== true)
+                    return hostRefusal(tool, "quota-exceeded", String(decision?.message ?? "quota exceeded").slice(0, 200));
+            }
+            const record = {
+                schema: TASK_RECORD_SCHEMA,
+                taskId,
+                status: "working",
+                statusMessage: "queued",
+                createdAt: at,
+                lastUpdatedAt: at,
+                ttlMs: limits.ttlMs,
+                principal: principal.id,
+                repository: "",
+                tool,
+                kind: "host",
+                hostTask: {
+                    revision,
+                    reference,
+                    costful: d.costful === true,
+                    started: false,
+                    ...(d.quota ? { charged: true } : {}),
+                },
+                action: null,
+                initiative: "",
+                inputDigest,
+                head: null,
+                attempt: 1,
+                owner: runner.instance,
+                leaseUntil: now() + limits.leaseMs,
+                cancelRequested: false,
+            };
+            try {
+                await store.create(record);
+            }
+            catch (error) {
+                await refundOf(d, { principal, tool, inputDigest, taskId });
+                throw error;
+            }
+            return { record, created: true };
+        });
+        if (!("record" in decided) || !decided.created)
+            return decided;
+        const record = decided.record;
+        const charge = { principal, tool, inputDigest, taskId: record.taskId };
+        const started = now();
+        const controller = new AbortController();
+        let stopping = null;
+        let settle = () => { };
+        const done = new Promise((resolve) => {
+            settle = resolve;
+        });
+        let ended = false;
+        const end = (o) => {
+            if (ended)
+                return;
+            ended = true;
+            settle(o);
+        };
+        const failure = (code, message) => ({
+            kind: "failed",
+            code,
+            message,
+        });
+        const stopped = (code) => failure(code, code === "task-timeout"
+            ? "the task did not finish within its time limit"
+            : "the server stopped the task");
+        /** Whether the handler was started and has not settled: work this process cannot stop. */
+        let handling = false;
+        let release = () => { };
+        const contained = new Promise((resolve) => {
+            release = resolve;
+        });
+        /**
+         * The outcome when the task is given up while its handler still runs: a costful call may
+         * still take effect, so `outcome-unknown`; otherwise the stop's own code. Never a forced
+         * stop: in-process JavaScript cannot be terminated, only asked to stop.
+         */
+        const givenUp = (code) => handling && d.costful === true
+            ? failure("outcome-unknown", "the handler did not stop when asked; whether its call took effect is unknown")
+            : stopped(code);
+        const run = {
+            done,
+            contained,
+            cancel: () => controller.abort(new Error("cancelled")),
+            terminate: (code) => {
+                if (code === "task-stopped" || stopping) {
+                    stopping = code === "task-stopped" ? code : "task-timeout";
+                    controller.abort(new Error(stopping));
+                    end(givenUp(stopping));
+                }
+                else {
+                    stopping = code;
+                    controller.abort(new Error(code));
+                }
+            },
+        };
+        // The claim: authorization and revision read again; nothing runs if either changed.
+        void (async () => {
+            // Nothing ran: the charge is given back, and the task ends with `outcome`.
+            const refuse = async (outcome) => {
+                await refundOf(d, charge);
+                end(outcome);
+            };
+            try {
+                if (!(await authorized(d)))
+                    return await refuse(failure("task-unauthorized", "the principal is no longer permitted to run this tool"));
+                let now_;
+                try {
+                    now_ = bounded(await d.revision(input, principal), "revision");
+                }
+                catch {
+                    return await refuse(failure("revision-moved", "the revision could not be read again, so nothing ran"));
+                }
+                if (now_ !== revision)
+                    return await refuse(failure("revision-moved", "the revision moved after the task was submitted, so nothing ran"));
+                if (controller.signal.aborted)
+                    return await refuse(stopping ? stopped(stopping) : { kind: "cancelled" });
+                const marked = await store
+                    .update(record.taskId, (x) => 
+                // Started only if nobody cancelled it: a cancelled task never ran.
+                x.status === "working" && x.hostTask && !x.cancelRequested
+                    ? {
+                        ...x,
+                        hostTask: { ...x.hostTask, started: true },
+                        statusMessage: "running",
+                        lastUpdatedAt: new Date(now()).toISOString(),
+                    }
+                    : x)
+                    .catch(() => null);
+                if (!marked || marked.status !== "working" || !marked.hostTask?.started)
+                    return await refuse({ kind: "cancelled" });
+            }
+            catch {
+                return await refuse(failure("task-failed", "the task could not be claimed"));
+            }
+            let result;
+            handling = true;
+            try {
+                result = await d.run({ taskId: record.taskId, tool, input, principal, revision, reference }, controller.signal);
+            }
+            catch {
+                // The handler's error text is the host's and may carry anything: a fixed message.
+                return end(stopping
+                    ? stopped(stopping)
+                    : controller.signal.aborted
+                        ? { kind: "cancelled" }
+                        : failure("task-failed", "the tool's handler failed"));
+            }
+            // A finished result wins over a cancellation or a timeout.
+            if (!result || typeof result !== "object" || !Array.isArray(result.content))
+                return end(failure("task-failed", "the tool's handler returned no result"));
+            // Stored and served as one result: within the bound of any tool result.
+            let size = Number.POSITIVE_INFINITY;
+            try {
+                size = JSON.stringify(result).length;
+            }
+            catch { }
+            if (size > HOST_RESULT_MAX_CHARS)
+                return end(failure("task-failed", "the tool's result is larger than a task may keep"));
+            end({ kind: "result", result: result });
+        })()
+            .catch(() => end(failure("task-failed", "the task could not be run")))
+            .finally(() => {
+            handling = false;
+            release();
+        });
+        track(record, run, started);
         return decided;
     };
     return {
@@ -709,7 +1061,7 @@ export function tasksExtension(ctx) {
                         await store.exclusive(sweep);
                     const { r, b } = await visible(params.taskId);
                     // Over HTTP everything a worker wrote is presented as a synchronous result is.
-                    const shown = !ctx.present
+                    const shown = !ctx.present || !b
                         ? r
                         : ctx.present(r, b);
                     return {
@@ -748,7 +1100,35 @@ export function tasksExtension(ctx) {
                     version < TASKS_PROTOCOL ||
                     !declared?.extensions ||
                     !Object.hasOwn(declared.extensions, TASKS_EXTENSION) ||
-                    typeof tool !== "string" ||
+                    typeof tool !== "string")
+                    return next(request, requestCtx);
+                const hostTool = hostTools.get(tool);
+                if (hostTool) {
+                    // Only a tool the host registered on this server; anything else is the ordinary call.
+                    if (ext.mcp.toolInputSchemaJson(tool) === undefined)
+                        return next(request, requestCtx);
+                    let valid = null;
+                    try {
+                        valid = hostTool.parse(input);
+                    }
+                    catch { }
+                    if (!valid || typeof valid !== "object")
+                        return next(request, requestCtx);
+                    try {
+                        const submitted = await submitHost(tool, hostTool, valid);
+                        if ("refused" in submitted)
+                            return submitted.refused;
+                        return {
+                            resultType: "task",
+                            ...wire(submitted.record),
+                            pollIntervalMs: limits.pollIntervalMs,
+                        };
+                    }
+                    catch (error) {
+                        return storeFailed(error);
+                    }
+                }
+                if (!ctx.host.worker ||
                     !ctx.listed.includes(tool) ||
                     !taskEligible(tool, input))
                     return next(request, requestCtx);
@@ -785,4 +1165,68 @@ export async function stopTasks(host) {
     for (const { run } of runs)
         run.terminate("task-stopped");
     await Promise.all(runs.map((r) => r.finished));
+}
+/**
+ * 0.17.0: the Tasks extension for a host's own server offering only its own tools as tasks, for a
+ * host composing with `registerComforgeTools`:
+ *
+ *   new McpServer(info, { extensions: [hostTasksExtension({ tasks, principal, tools })] })
+ *
+ * then `registerTool` each of `tools` as usual. A server built by `createComforgeMcpServer` takes
+ * `taskTools` instead (one Tasks extension per server).
+ */
+export function hostTasksExtension(options) {
+    if (!options?.tasks?.store)
+        throw new Error("hostTasksExtension needs tasks: { store }");
+    const hostTools = checkTaskTools(options.tools);
+    if (hostTools.size === 0)
+        throw new Error("hostTasksExtension needs at least one tool");
+    return tasksExtension({
+        host: options.tasks,
+        principal: options.principal,
+        listed: [],
+        hostTools,
+        binding: () => null,
+        ...(options.audit ? { audit: options.audit } : {}),
+    });
+}
+/**
+ * 0.17.0: gives back host-quota charges for tasks whose handler never started: ended (refused or
+ * cancelled at claim, or lost before its claim, `worker-lost`) and charged, but not refunded,
+ * for example because the process stopped, or `refund` failed, at the wrong moment. A task whose
+ * handler started is never offered: its call may have taken effect. Each task is offered until
+ * `refund` returns, then marked; `refund` must be idempotent by `taskId`, because a process may
+ * stop between the host's refund and the mark. At most `limit` tasks per call (default 100).
+ *
+ * Not covered, and the host's to reconcile from its own records: a charge whose task was never
+ * created (the store failed after `charge`; its refund was attempted at once), and a `charge`
+ * that threw after counting. No charge is ever made twice for one task: a join is not charged.
+ */
+export async function reconcileHostTaskCharges(options) {
+    const { store } = options.tasks;
+    const limit = options.limit ?? 100;
+    let refunded = 0;
+    let failed = 0;
+    const candidates = (await store.list()).filter((r) => r.kind === "host" &&
+        r.status !== "working" &&
+        r.hostTask?.charged === true &&
+        r.hostTask.refunded !== true &&
+        r.hostTask.started === false);
+    for (const r of candidates.slice(0, limit)) {
+        try {
+            await options.refund({
+                taskId: r.taskId,
+                principal: r.principal,
+                tool: r.tool,
+                inputDigest: r.inputDigest,
+            });
+        }
+        catch {
+            failed++;
+            continue;
+        }
+        await store.update(r.taskId, (x) => x.hostTask ? { ...x, hostTask: { ...x.hostTask, refunded: true } } : x);
+        refunded++;
+    }
+    return { refunded, failed };
 }

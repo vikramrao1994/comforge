@@ -74,6 +74,12 @@ export const MCP_CODES = {
   "head-moved":
     "the initiative checkout's head moved after the task was submitted, so it was not run",
   "initiative-busy": "a task for this initiative is already working",
+  "task-unauthorized": "the host does not permit this principal to run the tool as a task",
+  "quota-exceeded": "the host's quota for this tool refused the task",
+  "revision-moved": "what the task was bound to changed after it was submitted, so it was not run",
+  "outcome-unknown":
+    "the task's worker stopped after its call started, or its handler did not stop when asked; whether the call took effect is unknown",
+  "task-failed": "the tool's handler failed or returned no result",
 } as const;
 
 const HINTS: Record<string, string> = {
@@ -112,6 +118,12 @@ const HINTS: Record<string, string> = {
   "worker-failed": "nothing was retried; call again, or call without a task",
   "head-moved": "call again: the new call is bound to the head the checkout has now",
   "initiative-busy": "poll the working task, or call again when it has finished",
+  "task-unauthorized": "the host decides who may run its tools",
+  "quota-exceeded": "the host's quota applies to tasks and ordinary calls alike",
+  "revision-moved": "call again: the new call is bound to the current revision",
+  "outcome-unknown":
+    "nothing was retried; check the effect before calling again, which starts a new task",
+  "task-failed": "nothing was retried; call again if the work is still needed",
 };
 
 /** Retrying the same call can help only for transient failures, never for a refusal. */

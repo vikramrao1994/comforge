@@ -24,8 +24,22 @@
  *    one bounded result.
  *  - `Cache-Control: private, no-store` and `Vary: Authorization` on every answer: a listing or
  *    result is built for one principal.
+ *  - A request that is not this runtime's own (#155, 0.17.0). A framework's route request, its
+ *    headers, body stream and signal may be other classes or another realm's; under `next start`
+ *    on Bun the request even passes `instanceof Request` without being one (no brand), so a
+ *    request counts as native only by its brand.
+ *    `new Request(foreign, init)` reads such an object as a URL on Bun (a bodiless GET: 405 for
+ *    every call) and throws on Node, and both refuse a foreign signal. A native request is copied
+ *    as before; any other is rebuilt from this runtime's types only: the URL string, the method,
+ *    each header, and, for a method with a body, the body's bytes, read through its reader with
+ *    the same bound and refusals as the SDK (413 by declared length before reading anything, 413
+ *    as soon as more arrives, 400 on a read failure). The copy carries its own length.
+ *  - One SDK copy. `build` must return this package's copy's `McpServer`; a server from a second
+ *    copy (a bundler that inlined the SDK the package also loads from node_modules) fails only on
+ *    2026-07-28 requests, with a TypeError inside the SDK. That failure is answered with a 500
+ *    that names the cause; what such a server served before, it still serves.
  */
-import { type McpServer } from "@modelcontextprotocol/server";
+import { McpServer } from "@modelcontextprotocol/server";
 import type { Principal } from "./contracts.ts";
 export interface PrincipalServingOptions {
     /** The server for one request's principal: `createComforgeMcpServer`, or your own server with `registerComforgeTools`. */
@@ -37,9 +51,20 @@ export interface PrincipalServingOptions {
     /** Largest request body the SDK reads, in bytes. Default 1,000,000. */
     maxBodyBytes?: number;
 }
+export interface ServeOptions {
+    /**
+     * 0.17.0: the signal whose abort cancels this exchange. Default: the request's own, followed
+     * whatever its class. `null`: none; the exchange then ends with its work. For a framework whose
+     * request signal aborts before the client has gone, which would cut a 2026-07-28 exchange short.
+     */
+    signal?: AbortSignal | null;
+}
 export interface PrincipalServing {
-    /** Serves one request the host has already authenticated as `principal`. */
-    serve(request: Request, principal: Principal): Promise<Response>;
+    /**
+     * Serves one request the host has already authenticated as `principal`. The request may be
+     * this runtime's `Request` or any object of its shape (a framework's, another realm's).
+     */
+    serve(request: Request, principal: Principal, options?: ServeOptions): Promise<Response>;
     /** Aborts 2026-07-28 exchanges in flight; nothing else is held. */
     close(): Promise<void>;
 }

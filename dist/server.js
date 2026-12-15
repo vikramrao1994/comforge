@@ -7,11 +7,11 @@ import path from "node:path";
 import { CliError, createLifecycleServices, toServiceError } from "@comforge/cli";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { appsExtension, REVIEW_DASHBOARD_READS, REVIEW_DASHBOARD_TOOL_META, } from "./apps.js";
+import { appReads, appsExtension, KNOWLEDGE_EXPLORER_READS, KNOWLEDGE_EXPLORER_TOOL_META, REVIEW_DASHBOARD_TOOL_META, } from "./apps.js";
 import { INPUTS, KNOWLEDGE_TOOLS, PrincipalSchema, RESULT_SCHEMA, TOOL_NAMES, TOOLS, TOOLSETS, TRACKER_READS, } from "./contracts.js";
 import { assertBindings, assertRemoteBindings, repositoryOf, resolveBinding, resolveRemoteBinding, } from "./host.js";
 import { fromRefusal, fromServiceError, internalError, redact, ToolRefusal, } from "./results.js";
-import { isLocalTaskWorker, tasksExtension } from "./tasks.js";
+import { checkTaskTools, isLocalTaskWorker, tasksExtension, } from "./tasks.js";
 import { HANDLERS, REMOTE_GOVERNANCE_TOOLS, REMOTE_READ_TOOLS, SERVER_NAME, SERVER_VERSION, } from "./tools.js";
 /** Each tool's own output envelope: compact, because discovery pays for it on every tool. */
 const PAGED = new Set([
@@ -187,8 +187,13 @@ export function createComforgeMcpServer(options) {
         isLocalTaskWorker(options.tasks.worker) &&
         (options.host.state || options.host.hostPolicy || options.host.credentials))
         throw new Error("the local task worker runs with the CLI's default state, policy and credentials; a host with its own supplies a TaskWorker that applies them");
-    const offerTasks = options.tasks !== undefined && planned.executionAvailable && taskTools.length > 0;
-    const offerApps = options.apps?.reviewDashboard === true && planned.tools.includes("comforge_pr");
+    const hostTools = checkTaskTools(options.taskTools);
+    if (hostTools.size > 0 && !options.tasks)
+        throw new Error("taskTools needs tasks: { store, worker } to keep them in");
+    const nativeTasks = planned.executionAvailable && taskTools.length > 0;
+    const offerTasks = options.tasks !== undefined && (nativeTasks || hostTools.size > 0);
+    const views = viewsOf(options.apps, planned.tools);
+    const offerApps = views.reviewDashboard || views.knowledgeExplorer;
     const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, {
         instructions: instructionsFor(options.toolset, allowedRepositories(options), planned.tools, planned.omittedTracker),
         ...(cacheHints ? { cacheHints } : {}),
@@ -203,13 +208,14 @@ export function createComforgeMcpServer(options) {
         ...(offerTasks || offerApps
             ? {
                 extensions: [
-                    ...(offerApps ? [appsExtension()] : []),
+                    ...(offerApps ? [appsExtension(views)] : []),
                     ...(offerTasks
                         ? [
                             tasksExtension({
                                 host: options.tasks,
                                 principal: planned.principal,
-                                listed: planned.tools,
+                                listed: nativeTasks ? planned.tools : [],
+                                hostTools,
                                 binding: (id) => {
                                     if (typeof id !== "string")
                                         return null;
@@ -263,6 +269,17 @@ export function createComforgeMcpServer(options) {
     });
     registerComforgeTools(server, options);
     return server;
+}
+/**
+ * The Views a server offers: the dashboard where the principal lists `comforge_pr`, the explorer
+ * where it lists all three knowledge reads. Each is off unless the host turns it on.
+ */
+function viewsOf(apps, listed) {
+    return {
+        reviewDashboard: apps?.reviewDashboard === true && listed.includes("comforge_pr"),
+        knowledgeExplorer: apps?.knowledgeExplorer === true &&
+            [...KNOWLEDGE_EXPLORER_READS].every((n) => listed.includes(n)),
+    };
 }
 /**
  * Composition (0.4.0): registers the native comforge tools onto an existing McpServer, next to an
@@ -332,6 +349,30 @@ function planTools(options) {
 }
 export function registerComforgeTools(server, options) {
     const { principal, isolation, executionAvailable, remoteBindings, knowledgeRepositories, permittedTools, tools, omittedTracker, } = planTools(options);
+    // The Views this server offers, and the reads they may call (their union: a host enforces
+    // visibility per tool, so it cannot tell one View's call from another's). Every other tool is
+    // the model's only, so a host that enforces visibility keeps writes and unrelated reads from
+    // the Views.
+    const offered = viewsOf(options.apps, tools);
+    const appViews = {
+        // As in 0.16.0, the dashboard option alone marks the tools; its reads count only where the
+        // dashboard is offered, so the explorer never widens to reads of a View that is not there.
+        reviewDashboard: options.apps?.reviewDashboard === true,
+        knowledgeExplorer: offered.knowledgeExplorer,
+    };
+    const reads = appReads({
+        reviewDashboard: appViews.reviewDashboard && (offered.reviewDashboard || !offered.knowledgeExplorer),
+        knowledgeExplorer: offered.knowledgeExplorer,
+    });
+    const viewMeta = (name) => !appViews.reviewDashboard && !appViews.knowledgeExplorer
+        ? {}
+        : appViews.reviewDashboard && name === "comforge_pr"
+            ? { _meta: REVIEW_DASHBOARD_TOOL_META }
+            : appViews.knowledgeExplorer && KNOWLEDGE_EXPLORER_READS.has(name)
+                ? { _meta: KNOWLEDGE_EXPLORER_TOOL_META }
+                : reads.has(name)
+                    ? {}
+                    : { _meta: { ui: { visibility: ["model"] } } };
     const target = server;
     if (typeof target?.registerTool !== "function")
         throw new Error("registerComforgeTools: unsupported server (no registerTool)");
@@ -368,15 +409,7 @@ export function registerComforgeTools(server, options) {
             description: contract.description,
             inputSchema: INPUTS[name],
             ...(options.compactDiscovery ? {} : { outputSchema: output(name) }),
-            ...(options.apps?.reviewDashboard === true
-                ? name === "comforge_pr"
-                    ? { _meta: REVIEW_DASHBOARD_TOOL_META }
-                    : REVIEW_DASHBOARD_READS.has(name)
-                        ? {}
-                        : // The View calls four reads; every other tool is the model's only, so a host
-                            // that enforces visibility keeps writes and unrelated reads from the View.
-                            { _meta: { ui: { visibility: ["model"] } } }
-                : {}),
+            ...viewMeta(name),
             annotations: {
                 readOnlyHint: !contract.executes && !contract.writes,
                 destructiveHint: contract.destructive,
