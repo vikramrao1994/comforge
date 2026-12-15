@@ -188,7 +188,9 @@ The run goes through these steps in order:
 2. The agent's version and sign-in are checked.
 3. `start` creates the governed checkout.
 4. The agent's settings in the checkout are compared with the base, and must be the same.
-5. The agent runs there, headless.
+5. The agent runs there, headless. It holds no GitHub credential, so the dispatcher writes the
+   verified specification (and, for a revision, the review) and the completion result's shape as
+   files in the checkout's Git directory, where Git never tracks them; the prompt names them.
 6. The dispatcher requires a new, clean, committed head, unchanged Git configuration and hooks,
    and unchanged agent settings.
 7. `verify` runs your validation at that head.
@@ -230,6 +232,10 @@ pull request. What the agent said about itself is kept as evidence, never as the
 | job `blocked`, `agent-blocked` | the agent stopped and said why (often a denied tool) | `dispatch inspect` shows its summary; add the tool to `allowedTools`, then `dispatch retry JOB --execute` |
 | job `blocked`, `delivery-refused` | `deliver` needs an owner grant (owner-grant mode) | deliver it yourself: `comforge deliver ACME-101 --title … --result … --grant …` |
 | job `blocked`, `no-change` | the agent committed nothing | read `dispatch inspect`; `dispatch retry JOB --execute` once the cause is fixed |
+| job `blocked`, `completion-invalid` | the work passed `verify`, but the agent's completion result did not follow the repository's contract; `reasonDetail.fields` names the fields | with recovery on and a launch left, one more launch fixes it; otherwise `dispatch retry JOB --execute` |
+| job `blocked`, `verify-failed` with `problem: trailer` | a commit's last paragraph does not hold the `Ticket:` trailer (often prose and trailers in one paragraph) | with recovery on and a launch left, one more launch rewords it; otherwise reword the commit in the checkout and `dispatch retry JOB --execute` |
+| `status` shows `heartbeat.stale: true` | no `run` or `watch` cycle within `events.staleAfterSeconds` | check that `watch` is running (its scheduler, `dispatch doctor`) |
+| a webhook target shows `failures` and a `nextAttemptAt` | the receiver answered other than 2xx, redirected, or was unreachable | fix the receiver; delivery resumes at the event that failed, or run `dispatch events --deliver --execute` |
 | job `blocked`, `agent-settings-changed` or `checkout-tampered` | the checkout's agent settings differ from the base, or the agent changed Git configuration or hooks | inspect the checkout; nothing was verified or delivered |
 | job `superseded`, `specification-changed` or `head-moved` | the work changed after you authorized it | authorize the new job |
 | job `uncertain` | a dispatcher stopped mid-run, or a delivery's outcome is unknown | with recovery on, read `dispatch inspect` first: it says whether the dispatcher is still reconciling or stopped, and why. Then `dispatch recover JOB` (plan), then `--execute`; for a delivery, `comforge recover ACME-101` first; if its process was never recorded, confirm none runs (look for `COMFORGE_DISPATCH_JOB` in its environment) and pass `--confirm` |
@@ -364,6 +370,57 @@ echo '{"schema":"comforge-dispatch-enqueue/v1","repository":"acme/widgets","kind
 A dashboard reads status from `dispatch events --since CURSOR --json`: versioned events that carry
 identifiers only, never a prompt, output or path. Set `events.mode: "local-jsonl"` to also append
 them to a file.
+
+## Send events to your own tools
+
+The dispatcher can tell a tool you choose what happened: a job blocked, an agent switched, a pull
+request published. Each event is a CloudEvents 1.0 envelope, so no particular service is assumed,
+and nothing a tool sends back authorizes or starts anything.
+
+To send them to a webhook, for example an n8n workflow that posts to Slack or ntfy, add a target
+and keep its secret in the dispatcher's environment, never in the file:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "events": {
+    "webhooks": [
+      {
+        "id": "n8n",
+        "url": "https://n8n.example.com/webhook/comforge",
+        "secretEnv": "COMFORGE_WEBHOOK_SECRET",
+        "repositories": ["acme/widgets"],
+        "types": ["io.comforge.dispatch.job.transitioned.v1"],
+        "heartbeatSeconds": 600
+      }
+    ]
+  }
+}
+```
+
+```sh
+npx comforge dispatch events --deliver             # the plan: each target, its secret, what is pending
+npx comforge dispatch events --deliver --execute   # send now; run and watch also send after each cycle
+```
+
+- **Delivery** is at least once: a target that is down is retried with a growing wait, and a
+  restarted dispatcher resumes where it stopped. Deduplicate by the event `id`.
+- **Verify** each request before you act on it: the signature covers the exact raw body, and a
+  stale timestamp is refused. Answer 2xx only once the event is stored.
+
+```ts
+import { verifyWebhook } from "@comforge/dispatch/events";
+
+const v = verifyWebhook({ body: rawBody, headers: request.headers, secret: process.env.COMFORGE_WEBHOOK_SECRET ?? "" });
+if (!v.ok) return new Response(null, { status: 401 });
+// v.id: skip it if you have seen it; otherwise store the event, then answer 204.
+```
+
+- **Without a webhook**, poll by cursor: `dispatch events --since CURSOR --format cloudevents --json`
+  from a script, or `subscribe` from `@comforge/dispatch/events` in your own program, which
+  checkpoints only after your handler returns.
+- **Is it running?** `dispatch status` shows the last cycle's heartbeat and calls the dispatcher
+  `stale` past `events.staleAfterSeconds` (15 minutes by default); with `heartbeatSeconds`, a
+  webhook also receives a heartbeat event.
 
 ## Next steps
 

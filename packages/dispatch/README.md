@@ -145,6 +145,24 @@ work, sends a write twice, ends a process or merges.
 `dispatch watch` runs unattended and is refused unless `isolation.deployment` declares a dedicated
 user or a container and `isolationReport` finds its checks hold.
 
+## Events
+
+`@comforge/dispatch/events` turns the jobs' journal into something a tool you choose can consume;
+nothing it sends back authorizes or starts anything.
+
+- `toCloudEvent(event)`: one journal event as CloudEvents 1.0, with a stable `id`
+  (`<jobId>:<sequence>`) to deduplicate by, `io.comforge.dispatch.*.v1` types and identifiers only.
+- `subscribe(source, handler, { cursor, checkpoint, filter, signal })`: cursor polling that
+  checkpoints only after the handler returns, so a failing consumer resumes at the event it failed.
+- `events.webhooks` in the configuration and `deliverWebhooks`: signed HTTPS delivery (Standard
+  Webhooks headers) at least once, from a per-target cursor, with bounded backoff, no redirects and
+  only the repositories a target lists. The secret comes from an environment variable no agent is
+  given.
+- `verifyWebhook({ body, headers, secret })` for a receiver: constant-time, over the exact raw
+  body, refusing a stale timestamp.
+- A heartbeat each cycle: `status().heartbeat` says when the dispatcher last ran and whether that is
+  stale.
+
 ## Limits
 
 - macOS and Linux, on a local POSIX filesystem with hard links; Windows is refused.

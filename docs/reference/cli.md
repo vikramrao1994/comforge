@@ -294,7 +294,8 @@ published.
 | `dispatch watch --execute [--max-cycles N]` | the foreground loop: scans when due, runs ready jobs within the limits, sleeps with jitter. First SIGINT or SIGTERM drains; a second cancels running jobs. Refused (`policy-denied`, `isolation-unsupported`) unless `isolation.deployment` declares a deployment whose checks hold | as `run` |
 | `dispatch status` | the queue: every job with its state and reason, what recovery will do with it and when, agents resting after a provider refusal, and how many jobs wait for you | nothing |
 | `dispatch inspect JOB` | one job: candidate, authorization, attempts (exit, outcome, output digest), lifecycle state, checkpoint, recovery plan, the remote as last read, the delivered head's checks, next step | nothing |
-| `dispatch events [--since CURSOR] [--limit N]` | the event stream (`comforge-dispatch-event/v1`), oldest first, identifiers only; `nextCursor` continues it | nothing |
+| `dispatch events [--since CURSOR] [--limit N] [--format journal\|cloudevents]` | the event stream (`comforge-dispatch-event/v1`), oldest first, identifiers only; `nextCursor` continues it. `--format cloudevents` gives each as a CloudEvents 1.0 envelope (see [dispatch events](#dispatch-events)) | nothing |
+| `dispatch events --deliver [--execute]` | one delivery pass to the configured webhooks (`events.webhooks`): the plan lists each target, whether its secret is set, its cursor and how many events are pending; `--execute` sends them, signed. `run` and `watch` also deliver after each cycle | the webhook targets and their delivery state, with `--execute` |
 | `dispatch pause` / `dispatch resume` | stops or restarts new work; running jobs finish | the ledger |
 | `dispatch cancel JOB` | cancels a queued or waiting job; for a running one, asks its dispatcher to end the agent's process tree; for an uncertain one, records the request, which its reconciliation honours. A cancel always wins over a recovery | the ledger |
 | `dispatch retry JOB [--execute]` | a blocked or failed job back to ready, after its authorization, attempts and work are checked again. Restarts the job's automatic budget and asks a resting agent again | the ledger, with `--execute` |
@@ -325,7 +326,7 @@ directory may be writable by others. Unknown keys are refused.
 | `agents.clients.ID` | — | `executable` (absolute), `model`, `allowedTools` (Claude Code; default: file tools and the Git and Comforge commands a job needs), `acceptedAuthMethods` (default: the client's subscription sign-in), `acceptUnverifiedAuth` (OpenCode), `path` (extra PATH directories), `passEnv` (non-secret variable names), `maxOutputBytes`, `options` (a registered adapter's own settings) |
 | `limits` | 1, 1, 50, 7200, 2, 900, 72, 10 | `globalConcurrent`, `perRepositoryConcurrent`, `maxQueued`, `attemptTimeoutSeconds`, `maxAttempts`, `leaseSeconds`, `deadlineHours`, `maxPages` |
 | `delivery` | `draft: true`, `autoMerge: false` | a ready pull request needs `draft: false` here and `ready` in the authorization; `autoMerge` can only be `false` |
-| `events` | `mode: "none"` | `local-jsonl` with an absolute `path` appends each event; `includePrompts` can only be `false` |
+| `events` | `mode: "none"`, no webhooks, `staleAfterSeconds: 900` | `local-jsonl` with an absolute `path` appends each event; `includePrompts` can only be `false`; `webhooks` (at most 8) and `staleAfterSeconds`, see [dispatch events](#dispatch-events) |
 | `retention.days` | 30 | finished jobs older than this leave the index (their records stay) |
 | `recovery` | `enabled: false` | automatic recovery, see [recovery](#dispatch-recovery): `enabled`, `maxAutomatic` (3), `baseSeconds` (60), `capSeconds` (1800), `jitter` (0.2), `giveUpAfterHours` (12), `providerCooldownSeconds` (1800), `switchAgents` (false), `maxLaunchesPerAgent` (2, with `switchAgents`), `abandonUnfoundWrites` (false), `ciWatchHours` (0), `ciPollSeconds` (300) |
 | `isolation.deployment` | `attended` | `attended`: a person starts each run, `watch` is refused. `dedicated-user`: checked for not being root and for no other credential stores in the home directory. `container`: a Linux container marker, no other credential stores, no Docker socket. Not checked: that nothing else uses the account or container, and how narrow the delivering credential is |
@@ -339,7 +340,7 @@ completely and only inside what the job's authorization already allows. Every fa
 | Class | Examples | What happens automatically |
 |---|---|---|
 | `transient` | `agent-timeout`, `agent-exit`, `verify-unavailable`, a GitHub read that failed | the same step again after the backoff |
-| `repairable` | `no-change`, `verify-failed`, a dirty tree, `agent-no-outcome` | one more agent launch in the same checkout, told only typed facts about what is there |
+| `repairable` | `no-change`, `verify-failed`, a dirty tree, `agent-no-outcome`, `completion-invalid`, a commit whose ticket is not a trailer | one more agent launch in the same checkout, told only typed facts about what is there (for `completion-invalid`, the failing field paths) |
 | `provider-unavailable` | `agent-usage-limit`, `agent-auth-lost`, `agent-provider-outage`, `agent-auth-missing` | the job waits out `providerCooldownSeconds`; with `switchAgents`, it continues on the next agent its authorization names |
 | `permanent` | a changed specification, an expired authorization, `agent-blocked`, a refused delivery | nothing |
 | `security-sensitive` | `checkout-tampered`, `agent-settings-changed`, `checkout-invalid` | nothing |
@@ -362,6 +363,36 @@ never opens a second pull request, never ends a process and never merges.
   reported in `status`, `inspect` and one event (`ci-passing` or `ci-failing`). They start nothing:
   a correction is a revision job with its own authorization.
 
+### Dispatch events
+
+Events are the jobs' own journal, already durable in the ledger; nothing a consumer sends back
+authorizes or starts anything.
+
+- **CloudEvents.** Each event as CloudEvents 1.0: `id` (`<jobId>:<sequence>`, stable: deduplicate
+  by it), `source` (`urn:comforge:repository:<repositoryId>:dispatcher`), `type`
+  (`io.comforge.dispatch.job.discovered.v1`, `.job.authorized.v1`, `.job.transitioned.v1`,
+  `.agent.attempt.v1`, `.job.noted.v1`, and `.dispatcher.heartbeat.v1` for webhooks), `subject`
+  (`jobs/<jobId>`), `time`, and `data` (`schemaVersion: 1`, `repositoryId` as a string, the
+  repository, job, ticket, sequence, `severity`, `correlationId`, the states, reason, head and pull
+  request). Identifiers only: never a prompt, output or path.
+- **Webhooks.** `events.webhooks[]`: `{ id, url, secretEnv, repositories: ["owner/name"], types?,
+  heartbeatSeconds? }`. `url` is HTTPS without credentials, or plain HTTP to `localhost` only.
+  `secretEnv` names the environment variable holding the signing secret; the file never holds it,
+  and no agent may be passed that variable. Each request is one CloudEvent
+  (`application/cloudevents+json`) signed in the Standard Webhooks form: `webhook-id`,
+  `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">`.
+  A target receives only the repositories it lists.
+- **Delivery.** At least once, from a per-target cursor that moves only on a 2xx answer.
+  Redirects are not followed. A failing target stops at that event and waits 30 seconds, doubling
+  up to an hour; a restarted dispatcher resumes at the same event. Events older than the jobs'
+  retained journal are not replayed.
+- **Heartbeat.** Each `run` and `watch` cycle records one; `status` shows its age and calls the
+  dispatcher `stale` past `events.staleAfterSeconds`, with each webhook's delivered count,
+  failures and next attempt.
+- **Consumers.** `@comforge/dispatch/events` exports `verifyWebhook` (constant-time, refuses a
+  timestamp more than 300 seconds off), `subscribe` (cursor polling that checkpoints only after the
+  handler returns) and `toCloudEvent`.
+
 ### Job reasons
 
 A job's `reason` (and an event's `reasonCode`) is a stable code. The ones an owner acts on:
@@ -376,6 +407,7 @@ A job's `reason` (and an event's `reasonCode`) is a stable code. The ones an own
 | `agent-settings-changed`, `checkout-tampered`, `checkout-invalid` | the checkout is not one an agent may run in, or the agent changed what makes Git or its client run code |
 | `prepare-refused`, `prepare-failed`, `verify-failed`, `verify-unavailable` | the lifecycle's `start`, `revise` or `verify` said no, or could not run |
 | `delivery-not-authorized`, `delivery-refused`, `delivery-incomplete`, `delivery-unverified` | delivery was left to the owner, refused, or its outcome is unknown |
+| `completion-invalid` | the agent's completion result failed the repository's completion contract; the work itself passed `verify`. `reasonDetail.fields` names the failing fields |
 | `remote-diverged`, `remote-unreadable`, `writes-unresolved` | reading back a delivery: the branch or pull request is not the job's own at its verified head, the remote could not be read, or a write is still unknown |
 | `auto-retry`, `recovery-exhausted`, `recovery-deadline` | an automatic step started, or automatic recovery ended at `maxAutomatic` or `giveUpAfterHours` |
 | `isolation-unsupported` | `watch` was refused on this deployment |

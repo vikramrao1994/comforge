@@ -160,3 +160,25 @@ only write path. Three things it left to the owner are now also decided in code.
   observed: an agent with a shell reads what the dispatcher's user can read. What cannot be
   observed (whether the account is dedicated, how narrow the delivering credential is) stays the
   owner's, and `doctor` says so.
+
+## Amendment: events for chosen consumers, and what an agent is given
+
+Added with revisions 3 and 4 of pull request #161 (2026-12-16), before any release.
+
+- **Events leave as facts, never as authority.** The jobs' journal, already durable in the ledger,
+  is projected as CloudEvents 1.0 and delivered to webhooks the owner configures, signed, at least
+  once, from a per-target cursor. Refused: a separate events package (one more first publish and
+  owner setup for a projection of one package's journal), a mandatory hosted service, and any
+  inbound endpoint on the dispatcher's machine (a consumer is reached outbound; nothing it answers
+  is read as a command). MCP resources for events were left out: the CLI and `subscribe` already
+  give cursor polling, which is what an MCP client without subscriptions would fall back to.
+- **The agent is handed its inputs; it is not given a credential.** A dispatched agent cannot read
+  GitHub, so it cannot read its own specification. The dispatcher, which verifies the
+  specification's digest anyway, writes that text (and a revision's verified review, and the
+  completion result's shape) as files in the checkout's own Git directory, and names them in the
+  prompt. The prompt itself still carries no issue text. Refused: passing a read token to the
+  agent (it would reach everything the token reaches), and placing the text in the prompt
+  (the fixed template is what keeps untrusted text out of the instructions).
+- **Identity is the lifecycle's to state.** A completion result's contract, issue, ticket,
+  specification digest, verified head and runner are set from the lifecycle's record; the agent
+  supplies only what it alone can say.

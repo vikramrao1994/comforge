@@ -77,6 +77,12 @@
   dedicated or how narrow the delivering credential is. Unattended dispatch was not run on
   Windows (refused) or against a real GitHub repository in this release
   ([report](../reports/dispatch-001.md#revision-2-evidence)).
+- **Dispatch events are a projection of a bounded journal.** Delivery is at least once (consumers
+  deduplicate by `id`); events a job no longer retains are not replayed to a target that was down
+  longer than that. There are no MCP resources for events: poll by cursor (`dispatch events
+  --since`, or `subscribe`). A dispatched agent cannot pull issue artifacts: it holds no GitHub
+  credential and is given only the specification, a revision's review and the completion shape
+  ([decision 0014](../decisions/0014-local-dispatch.md#amendment-events-for-chosen-consumers-and-what-an-agent-is-given)).
 - **Releases are attended.** This repository's `release.yml` is the single publisher; every
   release needs an owner-signed authorization and an npm approval
   ([release governance](../contributing/release-governance.md)).
