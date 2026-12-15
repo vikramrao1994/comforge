@@ -47,6 +47,7 @@ import {
 import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdown";
 import { buildProofs, type Ref } from "../lib/proofs";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
+import { buildSession, SessionProblem } from "../lib/session";
 import { siteUrl } from "../lib/site";
 import {
   analyzerLanguages,
@@ -761,7 +762,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Give your coding agents more than a codebase. An open-source engineering harness for the coding agents you already use: repository knowledge, architecture, hygiene and security rules, optional verified test-first work and governed pull requests, over four layers: knowledge, governance, artifacts and a durable ledger.",
+    text: "Your agents write code. Comforge makes the work hold together. An open-source engineering harness for the coding agents you already use: a recorded session, repository knowledge, architecture and security rules enforced by code, governed pull requests for the exact commit that passed, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/start",
@@ -1037,6 +1038,17 @@ export function generate(): {
     );
     files.set("data/proofs.json", `${JSON.stringify(withPages, null, 2)}\n`);
   }
+  // The homepage's recorded session: excerpts of the demos' transcripts (lib/session.ts).
+  try {
+    const session = buildSession(read);
+    const pages = Object.fromEntries(
+      Object.entries(session.transcripts).map(([d, f]) => [d, docRoute(f)]),
+    );
+    files.set("data/session.json", `${JSON.stringify({ ...session, pages }, null, 2)}\n`);
+  } catch (e) {
+    if (!(e instanceof SessionProblem)) throw e;
+    problems.push(`homepage session: ${e.message}`);
+  }
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
   if (compare.success) {
     // Comforge's own rows cite this repository: pin them to the commit the site is built from.
@@ -1088,7 +1100,6 @@ export function generate(): {
  */
 export async function generateValidation(): Promise<{
   content: string;
-  languages: string;
   problems: string[];
 }> {
   const problems: string[] = [];
@@ -1112,16 +1123,13 @@ export async function generateValidation(): Promise<{
   const engine = { package: ENGINE, version: pinned };
   const states = analyzerLanguages(REPO, pinned);
   const content = `${JSON.stringify({ engine, languages: states, cases }, null, 2)}\n`;
-  // The homepage's language list on its own, so the page does not load the demo's cases.
-  const languages = `${JSON.stringify({ engine, languages: states }, null, 2)}\n`;
-  return { content, languages, problems };
+  return { content, problems };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { files, problems, copies } = generate();
   const validation = await generateValidation();
   files.set("data/validation.json", validation.content);
-  files.set("data/validation-languages.json", validation.languages);
   problems.push(...validation.problems);
   if (problems.length > 0) {
     for (const p of problems) console.error(`sync: ${p}`);

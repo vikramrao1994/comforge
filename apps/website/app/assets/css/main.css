@@ -40,6 +40,10 @@
   --site-code-fg: #e2e8f0;
   --site-code-muted: #94a3b8;
   --site-code-border: #1e293b;
+  /* Denial and success on a code panel: the dark theme's state colours, AA on --site-code-bg in
+     both themes (the homepage's recorded session). */
+  --site-code-error: var(--color-red-400);
+  --site-code-success: var(--color-green-400);
 }
 
 .dark {

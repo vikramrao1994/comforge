@@ -1,6 +1,7 @@
 /**
- * The homepage's recorded proof, as typed facts: what each layer's visual shows at a glance
- * (components/LayerProof.vue).
+ * The homepage's recorded proof, as typed facts: the knowledge search and section read
+ * (components/ContextFlow.vue), the hook's denial (OperationGate), the artifact exchange and the
+ * interrupted delivery (DeliveryTrail).
  *
  * Source: the structured evidence the demo recorder keeps beside each transcript
  * (docs/demos/data/<demo>.json, `comforge-demo-evidence/v1`, written by tooling/demos/demos.ts from

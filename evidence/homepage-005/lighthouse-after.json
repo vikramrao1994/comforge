@@ -1,0 +1,144 @@
+{
+  "lighthouse": "12.8.2",
+  "conditions": "local static server with gzip on 127.0.0.1; mobile = Lighthouse default (simulated throttling: 150 ms RTT, 1.6 Mbps, 4x CPU); desktop = --preset=desktop",
+  "results": {
+    "mobile": {
+      "runs": [
+        {
+          "performance": 94,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2529,
+          "fcpMs": 2454,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2630,
+          "fcpMs": 2555,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2628,
+          "fcpMs": 2553,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2629,
+          "fcpMs": 2554,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2642,
+          "fcpMs": 2554,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        }
+      ],
+      "median": {
+        "performance": 93,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100,
+        "lcpMs": 2629,
+        "fcpMs": 2554,
+        "tbtMs": 0,
+        "cls": 0
+      }
+    },
+    "desktop": {
+      "runs": [
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 634,
+          "fcpMs": 589,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 587,
+          "fcpMs": 564,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 588,
+          "fcpMs": 564,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 588,
+          "fcpMs": 564,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 588,
+          "fcpMs": 564,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 id=\"hero-title\" class=\"display-1 mt-6 text-highlighted\" data-v-08997958=\"\">"
+        }
+      ],
+      "median": {
+        "performance": 100,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100,
+        "lcpMs": 588,
+        "fcpMs": 564,
+        "tbtMs": 0,
+        "cls": 0
+      }
+    }
+  }
+}

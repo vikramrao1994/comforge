@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { CAPABILITIES } from "../../app/utils/capabilities";
 
-// The homepage: layout at every width, touch targets, the ambient scene's
-// finite motion and its lifecycle, and the validation demo (docs/contributing/website-frontend.md).
+// The homepage (#162): layout at every width, touch targets, the ambient scene's finite motion and
+// its lifecycle, the recorded session, the governance gate, delivery, proof and the setup prompt
+// (docs/contributing/website-frontend.md#homepage).
 
 const ambient = (page: Page) => page.getByTestId("ambient-field");
 /** Animations of the ambient scene: [name, iterations, playState]. */
@@ -24,7 +24,7 @@ const ambientAnimations = (page: Page) =>
 test.describe("layout", () => {
   // 320 is 1280 CSS px at 400% zoom; 640 and 720 are 1280 and 1440 at 200%.
   for (const scheme of ["light", "dark"] as const)
-    for (const width of [320, 360, 390, 640, 720, 768, 1024, 1440])
+    for (const width of [320, 360, 390, 640, 720, 768, 1024, 1440, 1920])
       test(`no horizontal scroll at ${width} px (${scheme}); code panels scroll inside`, async ({
         page,
       }) => {
@@ -53,7 +53,7 @@ test.describe("layout", () => {
     const small = await page.evaluate(() =>
       [
         ...document.querySelectorAll(
-          "main button, main [data-testid=validation-demo] label, main ul a.inline-flex, main p a.inline-flex",
+          "main button, main [data-testid=validation-demo] label, main [data-testid=operation-gate] label, main [data-testid=agent-setup] label, main summary, main ul a.inline-flex, main p a.inline-flex, main div > a.inline-flex",
         ),
       ]
         .map(
@@ -69,22 +69,51 @@ test.describe("layout", () => {
     await context.close();
   });
 
-  test("the hero shows the outcome, both actions and the install command in the first screen", async ({
+  test("the hero shows the claim, both actions and the install command in the first screen", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /Give your coding agents\s*more than a codebase\./,
+      /Your agents write code\.\s*Comforge makes the work hold together\./,
     );
-    for (const name of ["Generate setup prompt", "Read the quickstart", "Explore the workflow"])
+    // The display size: 80–112 px on a desktop.
+    const size = await page
+      .locator("h1")
+      .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBeGreaterThanOrEqual(80);
+    expect(size).toBeLessThanOrEqual(112);
+    for (const name of ["Get started", "Watch it work"])
       await expect(page.getByRole("link", { name })).toBeInViewport();
     await expect(page.getByRole("group", { name: "Install command" })).toBeInViewport();
-    // The evidence band starts within the first two screens.
-    const top = await page
-      .getByRole("heading", { name: "Measured, not promised." })
-      .evaluate((e) => e.getBoundingClientRect().top);
-    expect(top).toBeLessThan(1800);
+    // Each client keeps how far its setup was verified: writing a configuration is not support.
+    await expect(page.getByTestId("clients")).toContainText("Cursor (untested)");
+    await expect(page.getByTestId("clients")).toContainText("Codex (live sessions)");
+  });
+
+  test("display sizes follow the scale: 36–48 px on a phone, chapter headings 48–72 px on a desktop", async ({
+    page,
+  }) => {
+    const px = (sel: string) =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const h1 = await px("h1");
+      expect(h1).toBeGreaterThanOrEqual(36);
+      expect(h1).toBeLessThanOrEqual(48);
+      expect(await px("main h2")).toBeGreaterThanOrEqual(36);
+    }
+    for (const width of [1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const h2 = await px("#session-title");
+      expect(h2).toBeGreaterThanOrEqual(48);
+      expect(h2).toBeLessThanOrEqual(72);
+    }
   });
 });
 
@@ -143,8 +172,8 @@ test.describe("ambient scene", () => {
     await page.waitForTimeout(2300); // --motion-ambient is 1800 ms
     const running = async () =>
       (await ambientAnimations(page)).filter(([, , state]) => state === "running");
-    if (!isMobile) await page.getByRole("link", { name: "Generate setup prompt" }).hover();
-    await page.getByRole("link", { name: "Explore the workflow" }).focus();
+    if (!isMobile) await page.getByRole("link", { name: "Get started" }).hover();
+    await page.getByRole("link", { name: "Watch it work" }).focus();
     expect(await running()).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 800, height: 700 });
@@ -176,7 +205,7 @@ test.describe("ambient scene", () => {
     await page.addInitScript(() => {
       const w = window as unknown as { mq: number; watched: Record<string, Set<unknown>> };
       w.mq = 0;
-      w.watched = { ambient: new Set(), workflow: new Set(), sections: new Set() };
+      w.watched = { ambient: new Set(), session: new Set(), sections: new Set() };
       const add = MediaQueryList.prototype.addEventListener;
       MediaQueryList.prototype.addEventListener = function (
         this: MediaQueryList,
@@ -189,16 +218,23 @@ test.describe("ambient scene", () => {
       IntersectionObserver.prototype.observe = function (this: IntersectionObserver, el: Element) {
         const id = el.getAttribute("data-testid");
         if (id === "ambient-field") w.watched.ambient?.add(this);
-        else if (id === "flagship-workflow") w.watched.workflow?.add(this);
+        else if (id === "session-replay") w.watched.session?.add(this);
         else if (el.tagName === "SECTION") w.watched.sections?.add(this);
         return observe.call(this, el);
+      };
+      // Live observers only: Nuxt's one-shot trigger for a component that hydrates when visible
+      // disconnects once it has fired.
+      const disconnect = IntersectionObserver.prototype.disconnect;
+      IntersectionObserver.prototype.disconnect = function (this: IntersectionObserver) {
+        w.watched.session?.delete(this);
+        return disconnect.call(this);
       };
     });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await page.getByTestId("flagship-workflow").scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("flagship-workflow")).toBeVisible();
+    await page.getByTestId("session-replay").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("session-replay")).toBeVisible();
     const counts = await page.evaluate(() => {
       const w = window as unknown as { mq: number; watched: Record<string, Set<unknown>> };
       return {
@@ -207,7 +243,7 @@ test.describe("ambient scene", () => {
       };
     });
     // One preference listener for the page; one observer per moving scene; one for every reveal.
-    expect(counts).toEqual({ mq: 1, ambient: 1, workflow: 1, sections: 1 });
+    expect(counts).toEqual({ mq: 1, ambient: 1, session: 1, sections: 1 });
   });
 
   test("with reduced motion at startup it is static: not armed, no animation", async ({ page }) => {
@@ -256,18 +292,225 @@ test.describe("ambient scene", () => {
   });
 });
 
-test.describe("validation demo", () => {
-  test("states each language from the published release, and demonstrates Go like the others", async ({
+// The seven chapters in order, each with its anchor (#162).
+test("chapters read in order: claim, session, knowledge, governance, delivery, proof, start", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ids = [
+    "session",
+    "knowledge",
+    "governance",
+    "validation",
+    "workflow",
+    "artifacts",
+    "ledger",
+    "proof",
+    "start",
+  ];
+  const tops = await page.evaluate(
+    (list) =>
+      list.map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? Number.NaN),
+    ids,
+  );
+  for (const t of tops) expect(Number.isNaN(t)).toBe(false);
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+  await expect(page.locator("main h2")).toHaveText([
+    "Don't take our word for it. Watch the work.",
+    "Every session starts with what your team decided.",
+    "Rules your agents can't talk their way past.",
+    "From a specification to a pull request you can trust.",
+    "Evidence over promises.",
+    "Your repository. Your agents. Your rules.",
+  ]);
+  await page.getByRole("link", { name: "Watch it work" }).click();
+  await expect(page.getByTestId("session-replay")).toBeInViewport();
+});
+
+const session = (page: Page) => page.getByTestId("session-replay");
+/**
+ * Bring a chapter's interactive visual on screen: it hydrates when visible (hydrate-on-visible),
+ * and its controls are disabled until then, as a reader scrolling to it would find them.
+ */
+const reach = async (page: Page, id: string, control: string) => {
+  await page.getByTestId(id).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId(control)).toBeEnabled();
+};
+
+test.describe("recorded session", () => {
+  test("scenes are chosen by click or arrow keys; each names its recorded transcript", async ({
     page,
   }) => {
     await page.goto("/");
-    const list = page.getByTestId("validation-languages");
-    await expect(list).toContainText("TypeScript / JavaScript");
-    await expect(list).toContainText("Rust (bounded)");
-    await expect(list).toContainText(/Go\s*published/);
-    await expect(list).toContainText("Any other language");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "session-replay", "session-play");
+    await expect(page.getByTestId("session-tab-context")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("session-frame")).toContainText("comforge knowledge search");
+    await page.getByTestId("session-tab-blocked").click();
+    await expect(page.getByTestId("session-frame")).toContainText("BLOCK [new] agent/allow-broad");
+    await expect(page.getByTestId("session-frame")).toContainText("[exit 1]");
+    await expect(
+      session(page).getByRole("link", { name: "This scene's full transcript" }),
+    ).toHaveAttribute("href", "/docs/demos/security-blocked-regression");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("session-tab-corrected")).toBeFocused();
+    await expect(page.getByTestId("session-frame")).toContainText('"status": "PASS"');
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("session-frame")).toContainText("pullRequest: 101");
+    await expect(session(page)).toContainText("not a simulation");
+  });
+
+  test("nothing plays until asked; play prints line by line, pause holds, the end never replays", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await session(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1200);
+    await expect(session(page)).toHaveAttribute("data-playing", "false");
+    await page.getByTestId("session-play").click();
+    await expect(session(page)).toHaveAttribute("data-playing", "true");
+    const lines = () => page.getByTestId("session-frame").locator("pre > span").count();
+    const early = await lines();
+    await page.waitForTimeout(1500);
+    expect(await lines()).toBeGreaterThan(early);
+    await page.getByTestId("session-play").click(); // pause
+    await expect(session(page)).toHaveAttribute("data-playing", "false");
+    const held = await lines();
+    await page.waitForTimeout(1200);
+    expect(await lines()).toBe(held);
+    expect(
+      await page.evaluate(
+        () =>
+          document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity)
+            .length,
+      ),
+    ).toBe(0);
+  });
+
+  test("playback stops when the session leaves the viewport", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await session(page).scrollIntoViewIfNeeded();
+    await page.getByTestId("session-play").click();
+    await expect(session(page)).toHaveAttribute("data-playing", "true");
+    await page.getByTestId("proof-figures").scrollIntoViewIfNeeded();
+    await expect(session(page)).toHaveAttribute("data-playing", "false");
+  });
+
+  test("with reduced motion, play settles on the last scene with every line shown", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "session-replay", "session-play");
+    await page.getByTestId("session-play").click();
+    await expect(session(page)).toHaveAttribute("data-playing", "false");
+    await expect(page.getByTestId("session-tab-delivered")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByTestId("session-frame")).toContainText("pullRequest: 101");
+  });
+});
+
+test.describe("governance gate", () => {
+  test("each operation states its verdict, what decides it and where it holds", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("operation-gate").scrollIntoViewIfNeeded();
+    await expect(page.getByRole("radio", { name: /Merge its own/ })).toBeEnabled();
+    const gate = page.getByTestId("operation-gate");
+    await expect(page.getByTestId("gate-verdict")).toHaveText("Blocked");
+    await expect(gate).toContainText("deny (git-push), before the command runs");
+    await expect(gate).toContainText("does not contain an agent");
+    await page.getByTestId("gate-permissions").click();
+    await expect(gate).toContainText("3 blocking findings; publish refused (validation-failed)");
+    await expect(gate).toContainText("from base");
+    await page.getByTestId("gate-publish").click();
+    await expect(page.getByTestId("gate-verdict")).toHaveText("Allowed");
+    await expect(gate).toContainText("never a merge, release or deploy");
+    // Keyboard: the options are one radio group.
+    await page.getByRole("radio", { name: /Publish the exact commit/ }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByTestId("gate-verdict")).toHaveText("Advisory");
+    await expect(gate).toContainText("it never authorizes or blocks");
+  });
+});
+
+test.describe("delivery, proof and setup", () => {
+  test("delivery is one recorded run: the commit verified is the commit the pull request was opened for", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const trail = page.getByTestId("delivery-trail");
+    await expect(trail).toContainText("issue #100");
+    await expect(trail).toContainText("verify PASS");
+    await expect(trail).toContainText("test exit 0 on commit 619c70a");
+    await expect(trail).toContainText("opened for 619c70a only; a person merges");
+    await expect(trail).toContainText("price-table.png was refused");
+  });
+
+  test("proof states its comparator, sample and status beside the figures, and links the negative result", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("proof-figures").locator("dt")).toHaveText([
+      "Tokens",
+      "Elapsed time",
+      "Cost",
+      "Blind quality (1–5)",
+    ]);
+    const method = page.getByTestId("proof-method");
+    await expect(method).toContainText("against vanilla");
+    await expect(method).toContainText("accepted Claude Code");
+    await expect(method).toContainText("No significance is claimed");
+    await expect(
+      page.getByRole("link", { name: "The end-to-end campaign that found no saving" }),
+    ).toHaveAttribute("href", "/docs/benchmarks/e2e-001-diagnosis");
+  });
+
+  test("the setup prompt follows the chosen agent, copies, and opens /start with that choice", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "agent-setup", "setup-copy");
+    const setup = page.getByTestId("agent-setup");
+    await setup.getByText("Codex", { exact: true }).click();
+    await page.getByTestId("setup-copy").click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("Coding agent: Codex");
+    expect(copied).toContain("https://comforge.dev/docs/getting-started/onboarding");
+    await expect(page.getByTestId("setup-customize")).toHaveAttribute(
+      "href",
+      /\/start\?.*agent=codex/,
+    );
+    await page.getByTestId("setup-customize").click();
+    await expect(page).toHaveURL(/\/start\?.*agent=codex/);
+  });
+});
+
+test.describe("validation demo", () => {
+  const open = async (page: Page) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("validation-try").click();
     const demo = page.getByTestId("validation-demo");
     await demo.scrollIntoViewIfNeeded();
+    return demo;
+  };
+  test("opens on request and demonstrates every published language, Go like the others", async ({
+    page,
+  }) => {
+    const demo = await open(page);
     await demo.getByRole("radio", { name: /^Go/ }).check();
     await expect(page.getByTestId("validation-outcome")).toHaveText("pass");
     await demo.getByRole("radio", { name: "Forbidden dependency" }).check();
@@ -277,315 +520,69 @@ test.describe("validation demo", () => {
     await demo.getByRole("radio", { name: "Incomplete coverage" }).check();
     await expect(page.getByTestId("validation-outcome")).toHaveText("incomplete");
     await expect(demo).toContainText("exit 4");
-    await expect(demo).toContainText("github.com/acme/telemetry");
   });
 
-  test("keyboard selection shows the source, the edge, the finding and the exit status; announced only on change", async ({
+  test("keyboard selection shows the finding and the exit status; announced only on change", async ({
     page,
   }) => {
-    await page.goto("/");
-    const demo = page.getByTestId("validation-demo");
-    await demo.scrollIntoViewIfNeeded();
+    const demo = await open(page);
     await expect(page.getByTestId("validation-announcement")).toHaveText("");
-    await expect(page.getByTestId("validation-outcome")).toHaveText("pass");
     await demo.getByRole("radio", { name: "Allowed import" }).focus();
-    await page.keyboard.press("ArrowDown"); // Forbidden dependency
-    await expect(demo.getByRole("radio", { name: "Forbidden dependency" })).toBeChecked();
+    await page.keyboard.press("ArrowDown");
     await expect(page.getByTestId("validation-outcome")).toHaveText("fail");
-    await expect(demo).toContainText("exit 1");
     await expect(demo).toContainText("error layer-dependencies:1");
-    await expect(demo).toContainText("../storage/db");
     await expect(page.getByTestId("validation-announcement")).toHaveText(
       "typescript forbidden: fail, exit 1",
     );
-    await page.keyboard.press("ArrowDown"); // Incomplete coverage
-    await expect(page.getByTestId("validation-outcome")).toHaveText("incomplete");
-    await expect(demo).toContainText("exit 4");
-    await demo.getByRole("radio", { name: /^Rust/ }).check();
-    await expect(page.getByTestId("validation-outcome")).toHaveText("incomplete");
-    await expect(demo).toContainText("telemetry::Span");
-  });
-
-  test("the homepage with the demo and the workflow loaded has no WCAG 2.2 A/AA violations, motion on", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    await page.getByTestId("validation-demo").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(2300);
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
-  });
-});
-
-// The editorial composition and its icon grammar (#123, docs/contributing/website-frontend.md).
-test.describe("composition and icons", () => {
-  test("sections read in order: proof, overview, validation, the four layers, the workflow", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const ids = [
-      "measured",
-      "overview-title",
-      "rules-title",
-      "caps",
-      "workflow-title",
-      "install-title",
-    ];
-    const { onScreen, inDom } = await page.evaluate((ids) => {
-      const els = ids.map((id) => document.getElementById(id) as HTMLElement);
-      return {
-        onScreen: els.map((el) => el.getBoundingClientRect().top + window.scrollY),
-        // Each section follows the previous one in the DOM, the order a screen reader reads.
-        inDom: els
-          .slice(1)
-          .map((el, i) =>
-            Boolean(els[i]?.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
-          ),
-      };
-    }, ids);
-    expect([...onScreen].sort((a, b) => a - b)).toEqual(onScreen);
-    expect(inDom).toEqual(ids.slice(1).map(() => true));
-    for (const anchor of ["capabilities", "validation", "workflow"])
-      await expect(page.locator(`#${anchor}`)).toHaveCount(1);
-  });
-
-  test("the overview: eight capabilities, a 20 px decorative glyph each, 44 px targets, live anchors", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const items = page.getByTestId("capability-overview").locator("li");
-    await expect(items).toHaveCount(8);
-    // The glyphs render after hydration into same-size placeholders (CapabilityGlyph).
-    await expect(page.getByTestId("capability-overview").locator(".iconify")).toHaveCount(8);
-    const facts = await page.getByTestId("capability-overview").evaluate((ul) =>
-      [...ul.querySelectorAll("li")].map((li) => {
-        const a = li.querySelector("a") as HTMLAnchorElement;
-        const icon = a.querySelector(".iconify") as HTMLElement;
-        const box = icon.getBoundingClientRect();
-        const href = a.getAttribute("href") ?? "";
-        return {
-          glyph: [...icon.classList].find((c) => c.startsWith("i-lucide")),
-          size: [Math.round(box.width), Math.round(box.height)],
-          hidden: icon.getAttribute("aria-hidden"),
-          target: a.getBoundingClientRect().height,
-          name: a.textContent?.trim(),
-          href,
-          anchor: href.startsWith("#") ? document.getElementById(href.slice(1)) !== null : null,
-        };
-      }),
-    );
-    expect(new Set(facts.map((f) => f.glyph)).size).toBe(8);
-    for (const f of facts) {
-      expect(f.size).toEqual([20, 20]);
-      expect(f.hidden).toBe("true");
-      expect(f.target).toBeGreaterThanOrEqual(44);
-      if (f.href.startsWith("#")) expect(f.anchor, f.href).toBe(true);
-      else expect((await page.request.get(f.href)).status(), f.href).toBe(200);
-    }
-    expect(facts.map((f) => f.name)).toEqual(CAPABILITIES.map((c) => c.title));
-    // Each glyph paints: its icon CSS (a mask) has arrived, not only the box.
-    for (const icon of await page.getByTestId("capability-overview").locator(".iconify").all())
-      await expect
-        .poll(() => icon.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url(")))
-        .toBe(true);
-  });
-
-  test("each layer chapter has a stable anchor, a 32 px section glyph and its recorded proof", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const demos = {
-      knowledge: ["decision-search"],
-      governance: ["first-workflow", "tool-call-hook"],
-      artifacts: ["artifact-exchange"],
-      ledger: ["interrupted-recovery"],
-    };
-    for (const [id, transcripts] of Object.entries(demos)) {
-      const chapter = page.locator(`#${id}`);
-      await expect(chapter).toHaveCount(1);
-      const glyph = chapter.locator(".iconify").first();
-      await expect(glyph).toBeAttached();
-      const box = await glyph.boundingBox();
-      expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([32, 32]);
-      await expect
-        .poll(() => glyph.evaluate((el) => getComputedStyle(el).maskImage.startsWith("url(")))
-        .toBe(true);
-      // The proof replaces the chapter's schematic; its transcript is one link away.
-      const proof = chapter.getByTestId(`layer-proof-${id}`);
-      await expect(proof.locator("figcaption")).toContainText("Recorded");
-      for (const demo of transcripts)
-        await expect(proof.locator(`figcaption a[href="/docs/demos/${demo}"]`)).toHaveCount(1);
-      await expect(chapter.locator("figure").filter({ hasText: "(schematic)" })).toHaveCount(0);
-    }
-    await expect(page.locator("#validation .iconify").first()).toBeAttached();
-    const validation = await page.locator("#validation .iconify").first().boundingBox();
-    expect(Math.round(validation?.width ?? 0)).toBe(32);
-  });
-
-  test("a schematic stacks on a narrow screen and reads left to right on a wide one", async ({
-    page,
-  }) => {
-    for (const [width, stacked] of [
-      [390, true],
-      [1440, false],
-    ] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto("/");
-      const tops = await page
-        .locator("#validation figure:has(figcaption:text-matches('schematic', 'i')) ol > li")
-        .evaluateAll((lis) => lis.map((li) => Math.round(li.getBoundingClientRect().top)));
-      expect(tops).toHaveLength(3);
-      expect(new Set(tops).size === 1).toBe(!stacked);
-    }
   });
 });
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  test("the demo's fallback names every language with recorded fixtures", async ({ page }) => {
+  test("every chapter reads in full: all four scenes, the verdicts, the trail, the proof", async ({
+    page,
+  }) => {
     await page.goto("/");
-    await expect(page.getByTestId("validation-fallback")).toContainText(
-      "TypeScript, Rust (bounded) and Go, each:",
+    const frame = page.getByTestId("session-frame");
+    for (const text of [
+      "comforge knowledge search",
+      "BLOCK [new] agent/deny-removed",
+      '"status": "PASS"',
+      "pullRequest: 101",
+    ])
+      await expect(frame).toContainText(text);
+    await expect(page.getByTestId("context-provenance")).toContainText(
+      "docs/decisions/0004-price-cache.md:9–14",
     );
-    await expect(page.getByTestId("capability-overview").locator("li")).toHaveCount(8);
-  });
-  test("every recorded proof, the strip and the verdicts are server-rendered", async ({ page }) => {
-    await page.goto("/");
-    for (const k of ["knowledge", "governance", "artifacts", "ledger"])
-      await expect(page.getByTestId(`layer-proof-${k}`)).toBeVisible();
-    await expect(page.getByTestId("proof-strip").locator("li")).toHaveCount(4);
-    await expect(page.getByTestId("layer-proof-artifacts")).toContainText("refused: integrity");
-    await expect(page.getByTestId("layer-proof-ledger")).toContainText("uncertain");
-    await expect(page.getByTestId("layer-proof-ledger")).toContainText("abandoned");
+    await expect(page.getByTestId("operation-gate")).toContainText("Merge its own pull request");
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
-  });
-  test("the lifecycle schematic reads in full, in order, before the capabilities", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const lifecycle = page.getByTestId("lifecycle");
-    await expect(lifecycle).toContainText("(schematic)");
-    await expect(lifecycle.locator("li")).toHaveCount(7);
-    await expect(lifecycle.locator("li strong")).toHaveText([
-      /^Understand/,
-      /^Specify/,
-      /^Implement/,
-      /^Verify/,
-      /^Deliver/,
-      /^Review/,
-      /^Preserve/,
-    ]);
-    await expect(lifecycle).toContainText("Comforge never merges");
-    await expect(page.locator("#capabilities")).toContainText(
-      "Not a coding agent, a sandbox or a hosted platform",
-    );
-    const order = await page.evaluate(() => {
-      const l = document.querySelector("[data-testid=lifecycle]");
-      const c = document.querySelector("[data-testid=capability-overview]");
-      return l && c ? l.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING : 0;
-    });
-    expect(order).toBeTruthy();
+    await expect(page.getByTestId("delivery-trail")).toContainText("#101");
+    await expect(page.getByTestId("proof-method")).toContainText("No significance is claimed");
+    await expect(page.locator(".reveal-armed")).toHaveCount(0);
   });
 });
 
-test.describe("the MCP module", () => {
-  test("server-rendered in the overview after the proof strip: four uses, their links and the boundary", async ({
-    browser,
-  }) => {
-    // Without JavaScript: the module is complete in the server HTML.
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
+test("every chapter passes axe in both themes, after the session and the gate were used", async ({
+  page,
+}) => {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.goto("/");
-    const mcp = page.getByTestId("mcp");
-    await expect(page.locator("#capabilities").getByTestId("mcp")).toHaveCount(1);
-    await expect(mcp.getByRole("heading", { level: 3 })).toHaveText(
-      "Your engineering workflow, wherever your agents work.",
-    );
-    await expect(page.getByTestId("mcp-uses").locator("li")).toHaveCount(4);
+    await page.waitForLoadState("networkidle");
+    await reach(page, "session-replay", "session-play");
+    await page.getByTestId("session-tab-blocked").click();
+    await page.getByTestId("operation-gate").scrollIntoViewIfNeeded();
+    await expect(page.getByRole("radio", { name: /Merge its own/ })).toBeEnabled();
+    await page.getByTestId("gate-advisory").click();
+    await reach(page, "agent-setup", "setup-copy");
+    await page.getByTestId("validation-try").click();
+    await page.getByTestId("validation-demo").waitFor();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(
-      await page
-        .getByTestId("mcp-uses")
-        .getByRole("link")
-        .evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
-    ).toEqual([
-      "/docs/getting-started/quickstart-mcp",
-      "/docs/api/mcp#tools",
-      "/docs/api/mcp#programmatic-entry-points",
-      "/docs/api/mcp#protocol-eras",
-    ]);
-    await expect(page.getByTestId("mcp-uses")).toContainText("off by default");
-    await expect(page.getByTestId("mcp-boundary")).toContainText("not a sandbox");
-    const after = await page.evaluate(() => {
-      const strip = document.querySelector("[data-testid=proof-strip]");
-      const m = document.querySelector("[data-testid=mcp]");
-      return strip && m ? strip.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING : 0;
-    });
-    expect(after).toBeTruthy();
-    await context.close();
-  });
-
-  test("its links resolve to existing anchors, its targets are 44 px, and it passes axe in both themes", async ({
-    page,
-  }) => {
-    for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-      await page.goto("/");
-      await page.waitForLoadState("networkidle");
-      const heights = await page
-        .getByTestId("mcp")
-        .getByRole("link")
-        .evaluateAll((as) => as.map((a) => a.getBoundingClientRect().height));
-      for (const h of heights.slice(0, 4)) expect(h).toBeGreaterThanOrEqual(44);
-      const results = await new AxeBuilder({ page })
-        .include("[data-testid=mcp]")
-        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
-        .analyze();
-      expect(results.violations, scheme).toEqual([]);
-    }
-    for (const to of ["/docs/api/mcp", "/docs/getting-started/quickstart-mcp"]) {
-      await page.goto(to);
-      if (to.endsWith("/mcp"))
-        for (const id of [
-          "tools",
-          "programmatic-entry-points",
-          "protocol-eras",
-          "mcp-apps",
-          "tasks",
-        ])
-          await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
-    }
-  });
-});
-
-test.describe("recorded proof", () => {
-  test("the strip links each outcome to its chapter, and the proofs pass axe in both themes", async ({
-    page,
-  }) => {
-    for (const scheme of ["light", "dark"] as const) {
-      // Settled, as the accessibility suite scans: the entrance reveal fades text in over 520 ms.
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-      await page.goto("/");
-      await page.waitForLoadState("networkidle");
-      const links = page.getByTestId("proof-strip").getByRole("link");
-      await expect(links).toHaveCount(4);
-      expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([
-        "#knowledge",
-        "#governance",
-        "#artifacts",
-        "#ledger",
-      ]);
-      const results = await new AxeBuilder({ page })
-        .include("[data-testid^=layer-proof]")
-        .include("[data-testid=proof-strip]")
-        .include("[data-testid=validation-verdicts]")
-        .include("[data-testid=lifecycle]")
-        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
-        .analyze();
-      expect(results.violations, scheme).toEqual([]);
-    }
-  });
+      results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`),
+      scheme,
+    ).toEqual([]);
+  }
 });

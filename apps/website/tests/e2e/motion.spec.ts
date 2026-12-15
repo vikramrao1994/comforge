@@ -8,8 +8,8 @@ const ready = async (page: Page) => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("workflow-play")).toBeEnabled();
 };
-// The homepage workflow sits below the fold: bring it on screen and let its one-shot section
-// reveal (--motion-slow) settle, so a measurement or a playback starts from what a reader sees.
+// The workflow lives on /showcase (#162): bring it on screen and let it settle, so a measurement
+// or a playback starts from what a reader sees.
 // An IntersectionObserver reports only changes it observes between frames.
 const onScreen = async (page: Page) => {
   await workflow(page).scrollIntoViewIfNeeded();
@@ -21,23 +21,19 @@ test.describe("progressive enhancement", () => {
   test("without JavaScript every homepage scene and every doc is readable", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("h1")).toBeVisible();
-    // The homepage loads the simulation as a chunk; without JavaScript its five stages read in full.
-    await expect(page.getByTestId("workflow-fallback").locator("li")).toHaveCount(5);
-    await expect(page.getByTestId("workflow-fallback")).toContainText("Governed operation");
+    // Every homepage scene reads as rendered on the server: the four recorded scenes in full.
+    await expect(page.getByTestId("session-frame")).toContainText("pullRequest: 101");
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
-    await expect(page.getByTestId("validation-fallback")).toContainText(
-      "the same three recorded cases",
-    );
-    await expect(page.getByTestId("validation-languages")).toContainText("TypeScript / JavaScript");
     await expect(page.getByTestId("ambient-field")).not.toHaveAttribute("data-armed");
+    await expect(page.getByTestId("context-flow")).not.toHaveAttribute("data-armed");
     await expect(
-      page.getByRole("heading", { name: "Context, governance and evidence." }),
+      page.getByRole("heading", { name: "Every session starts with what your team decided." }),
     ).toBeVisible();
     await expect(page.locator(".reveal-armed")).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Install command" })).toContainText(
       "npm install --save-dev --save-exact @comforge/cli @comforge/knowledge",
     );
-    await expect(page.getByRole("heading", { name: "Measured, not promised." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Evidence over promises." })).toBeVisible();
     await expect(page.getByText("No significance is claimed")).toBeVisible();
     // The showcase renders the same workflow on the server.
     await page.goto("/showcase");
@@ -54,7 +50,7 @@ test("no visible content is hidden after hydration (no flash); unseen sections r
   isMobile,
 }) => {
   await page.goto("/");
-  await ready(page);
+  await page.waitForLoadState("networkidle");
   const armedInView = await page.evaluate(
     () =>
       [...document.querySelectorAll(".reveal-armed")].filter(
@@ -63,7 +59,7 @@ test("no visible content is hidden after hydration (no flash); unseen sections r
   );
   expect(armedInView).toBe(0);
   const capabilities = page.locator("section", {
-    has: page.getByRole("heading", { name: "Context, governance and evidence." }),
+    has: page.getByRole("heading", { name: "Every session starts with what your team decided." }),
   });
   if (isMobile) {
     await expect(page.locator(".reveal-armed")).toHaveCount(0); // mobile: no entrance motion
@@ -85,7 +81,7 @@ test("without IntersectionObserver nothing is armed and the workflow still works
     // biome-ignore lint/suspicious/noExplicitAny: removing a global for the test
     delete (window as any).IntersectionObserver;
   });
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await expect(page.locator(".reveal-armed")).toHaveCount(0);
   await page.getByTestId("workflow-next").click();
@@ -96,7 +92,7 @@ test("playback: play advances, pause holds, reset returns, a finished run never 
   page,
 }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await page.getByTestId("workflow-play").click();
   expect(await stageOf(page)).toBe(0);
@@ -126,7 +122,7 @@ test("playback stops when the scene leaves the viewport or the page is hidden", 
   page,
 }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await onScreen(page);
   await page.getByTestId("workflow-play").click();
@@ -148,7 +144,7 @@ test("playback stops when the scene leaves the viewport or the page is hidden", 
 test("leaving the page clears playback timers", async ({ page, isMobile }) => {
   test.skip(isMobile, "the main navigation is in the menu on small screens; covered on desktop");
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await page.getByTestId("workflow-play").click();
   await page
@@ -162,7 +158,7 @@ test("leaving the page clears playback timers", async ({ page, isMobile }) => {
 
 test("reduced motion at startup settles instead of playing", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await expect(page.locator(".reveal-armed")).toHaveCount(0);
   await page.getByTestId("workflow-play").click();
@@ -174,7 +170,7 @@ test("reduced motion at startup settles instead of playing", async ({ page }) =>
 
 test("reduced motion switched on while playing stops and settles", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await page.getByTestId("workflow-play").click();
   expect(await playing(page)).toBe(true);
@@ -184,7 +180,7 @@ test("reduced motion switched on while playing stops and settles", async ({ page
 });
 
 test("the workflow is operable by keyboard alone", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await page.getByTestId("workflow-next").focus();
   await page.keyboard.press("Enter");
@@ -255,7 +251,7 @@ test("copy failure is reported", async ({ page }) => {
     });
   });
   await page.goto("/");
-  await ready(page);
+  await page.waitForLoadState("networkidle");
   await page.getByTestId("copy-button").click();
   await expect(page.getByTestId("copy-button")).toContainText("Copy failed");
 });
@@ -273,7 +269,7 @@ test("the homepage does not shift while it loads", async ({ page }) => {
     }).observe({ type: "layout-shift", buffered: true });
   });
   await page.goto("/");
-  await ready(page);
+  await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(
     0.02,
   );
@@ -291,7 +287,7 @@ test("small screens get a documentation menu", async ({ page, isMobile }) => {
 
 test("the workflow controls stay put across every stage", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await onScreen(page);
   const tops = new Set<number>();
@@ -306,7 +302,7 @@ test("the workflow controls stay put across every stage", async ({ page }) => {
 
 test("the play control changes its label without moving the other controls", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await onScreen(page);
   const position = () =>
@@ -330,7 +326,7 @@ test("a status line that wraps does not move the controls (narrow viewport)", as
   // At 320 px the ready status takes two lines and a stage status one; CI's fonts wrap it at
   // phone width too. Every status reserves its height, so the controls stay where they are.
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   const line = page.getByTestId("workflow-status").locator("p[aria-live]");
   const lineHeight = await line.evaluate((e) => Number.parseFloat(getComputedStyle(e).lineHeight));
@@ -351,7 +347,7 @@ test("a status line that wraps does not move the controls (narrow viewport)", as
 
 test("the status names the playback state: ready, playing, paused, complete", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   const mode = page.getByTestId("workflow-mode");
   await expect(mode).toHaveText("Ready");
@@ -369,7 +365,7 @@ test("the status names the playback state: ready, playing, paused, complete", as
 test("a stage lights one route in and one out, and nothing loops while playing", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   const routes = workflow(page).locator(".route.on");
   await expect(routes).toHaveCount(0); // ready: every connector is shown, none is singled out
@@ -390,7 +386,7 @@ test("resume continues the paused stage with a full dwell; it never skips a stag
   page,
 }) => {
   await page.clock.install();
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await page.getByTestId("workflow-play").click(); // start: stage 0
   expect(await stageOf(page)).toBe(0);
@@ -421,7 +417,7 @@ test("resume continues the paused stage with a full dwell; it never skips a stag
 test("assistive technology is told which agent, capability and destination are active", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/showcase");
   await ready(page);
   await page.getByTestId("workflow-next").click();
   await page.getByTestId("workflow-next").click(); // Discovery
