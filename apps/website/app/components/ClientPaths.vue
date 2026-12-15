@@ -69,7 +69,7 @@ function onKey(e: KeyboardEvent, i: number) {
       </ol>
       <Transition name="state" mode="out-in">
         <p :key="client.id" class="mt-5 text-sm text-highlighted" data-testid="client-detail">
-          {{ client.through }} <span class="text-muted">Verified: {{ client.verified }}.</span>
+          {{ client.through }} <span class="text-muted">Verified: {{ client.verified }}.</span>{{ " " }}
           <NuxtLink :to="client.to" class="text-primary underline underline-offset-2">Setup and limits</NuxtLink>
         </p>
       </Transition>

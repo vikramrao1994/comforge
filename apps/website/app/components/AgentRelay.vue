@@ -125,7 +125,7 @@ onBeforeUnmount(clearTimer);
   <div ref="root" data-testid="agent-relay" :data-playing="playing" :data-stage="active">
   <div class="relay code-surface" :style="{ '--progress': active / last }">
     <div class="flex flex-wrap items-start justify-between gap-4 px-4 pt-4 sm:px-6 sm:pt-6">
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
         <!-- The rail: one node per stage, the line filled up to the chosen one. -->
         <div role="tablist" aria-label="Stages of the recorded run" class="relay-rail">
           <span class="relay-track" aria-hidden="true"><span class="relay-fill" /></span>
@@ -262,8 +262,11 @@ onBeforeUnmount(clearTimer);
   gap: 0.125rem;
   padding: 1.125rem 0.25rem 0.25rem 0;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--site-code-muted);
+}
+@media (min-width: 640px) {
+  .relay-tab { font-size: 0.875rem; }
 }
 .relay-tab[aria-selected="true"] { color: var(--site-code-fg); }
 .relay-tab[aria-selected="true"] .font-semibold { text-decoration: underline; text-underline-offset: 4px; }

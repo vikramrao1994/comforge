@@ -40,7 +40,7 @@ const place = (n: { x: number; y: number }) => ({
       <line v-for="n in records" :key="`r-${n.label}`" class="spoke" :x1="C.x" :y1="C.y" :x2="n.x" :y2="n.y" />
       <line v-for="n in paths" :key="`p-${n.label}`" class="spoke spoke-path" :x1="C.x" :y1="C.y" :x2="n.x" :y2="n.y" />
       <circle v-for="n in records" :key="`rn-${n.label}`" class="node" :cx="n.x" :cy="n.y" r="4" />
-      <rect v-for="n in paths" :key="`pn-${n.label}`" class="node-path" :x="n.x - 4" :y="n.y - 4" width="8" height="8" :transform="`rotate(45 ${n.x} ${n.y})`" />
+      <rect v-for="n in paths" :key="`pn-${n.label}`" class="node-path" data-on :x="n.x - 4" :y="n.y - 4" width="8" height="8" :transform="`rotate(45 ${n.x} ${n.y})`" />
       <rect class="mark" :x="C.x - 24" :y="C.y - 24" width="48" height="48" rx="10" />
       <text class="mark-glyph" :x="C.x" :y="C.y + 6" text-anchor="middle">&gt;_</text>
     </svg>
@@ -70,7 +70,8 @@ const place = (n: { x: number; y: number }) => ({
 }
 .spoke-path { stroke-dasharray: 2 4; }
 .node { fill: var(--site-node); }
-.node-path {
+/* A way in is a live path: a diamond (not a dot), named in mono, and stroked with the signal. */
+.node-path[data-on] {
   fill: var(--ui-bg);
   stroke: var(--site-signal);
   stroke-width: 1.5;
