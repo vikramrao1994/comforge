@@ -16,7 +16,7 @@
  *   a line marked `motion-exception:`;
  * - icon-owner: a capability's glyph (`CAPABILITY_ICONS` in app/utils/capabilities.ts) is named
  *   only there, so one glyph keeps one meaning; another use needs `icon-role: <reason>` on its line;
- * - icon-hidden: on the homepage composition (index.vue, CapabilityList, MechanismFlow, CapabilityGlyph, FlagshipWorkflow) every
+ * - icon-hidden: on the homepage composition (index.vue, MechanismFlow, FlagshipWorkflow, OperationGate, DeliveryTrail) every
  *   UIcon is decorative and aria-hidden: a link or heading carries the name;
  * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
  *   (AmbientField.vue) uses `--motion-ambient` or declares `ambient-` keyframes, and only the
@@ -161,10 +161,10 @@ export function checkDesign(
 export const ICON_REGISTRY = "app/utils/capabilities.ts";
 const ICON_HIDDEN_FILES = [
   "app/pages/index.vue",
-  "app/components/CapabilityList.vue",
   "app/components/MechanismFlow.vue",
-  "app/components/CapabilityGlyph.vue",
   "app/components/FlagshipWorkflow.vue",
+  "app/components/OperationGate.vue",
+  "app/components/DeliveryTrail.vue",
 ];
 
 /** The icon grammar (docs/contributing/website-frontend.md#icons). */

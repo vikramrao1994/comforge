@@ -65,25 +65,18 @@ test("the hero install command is the quickstart's first command, and copies", a
   await expect(page.locator("main")).toContainText(copied);
 });
 
-test("the homepage's actions lead to the setup prompt, the quickstart and the workflow", async ({
+test("the homepage's actions lead to the setup prompt and the recorded session", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Generate setup prompt" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/start");
+  await expect(page.getByRole("link", { name: "Watch it work" })).toHaveAttribute(
     "href",
-    "/start",
+    "#session",
   );
-  await expect(page.getByRole("link", { name: "Read the quickstart" })).toHaveAttribute(
-    "href",
-    "/docs/getting-started/quickstart-cli",
-  );
-  await expect(page.getByRole("link", { name: "Explore the workflow" })).toHaveAttribute(
-    "href",
-    "#workflow",
-  );
-  await page.getByRole("link", { name: "Explore the workflow" }).click();
+  await page.getByRole("link", { name: "Watch it work" }).click();
   await expect(
-    page.getByRole("heading", { name: "From a specification to a verified pull request." }),
+    page.getByRole("heading", { name: "Don't take our word for it. Watch the work." }),
   ).toBeInViewport();
 });
 
@@ -92,7 +85,7 @@ test("a focused button has a full-strength focus ring, set off from the control"
 }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  const action = page.locator("#main").getByRole("link", { name: "Generate setup prompt" });
+  const action = page.locator("#main").getByRole("link", { name: "Get started" });
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press("Tab");
     if (await action.evaluate((e) => e === document.activeElement)) break;

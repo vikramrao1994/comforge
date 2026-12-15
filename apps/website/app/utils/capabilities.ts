@@ -1,8 +1,7 @@
 /**
  * The site's capability vocabulary: one meaning, one glyph, one size per role (#123).
  *
- * Consumers: the homepage overview (`pages/index.vue`), the layer chapters (`CapabilityList`),
- * the workflow's modules (`FlagshipWorkflow`) and the artifact demo's verify action
+ * Consumers: the workflow's modules (`FlagshipWorkflow`) and the artifact demo's verify action
  * (`ArtifactLifecycle`). A glyph is never reused for an unrelated concept; a control's own
  * glyph (search, copy, theme, playback) is a function, not a capability, and stays with it.
  * Icons are lucide from the locally bundled set (no runtime request), drawn in the inherited
@@ -31,57 +30,3 @@ export const CAPABILITY_ICONS = {
 } as const;
 
 export type CapabilityKey = keyof typeof CAPABILITY_ICONS;
-
-export interface Capability {
-  key: CapabilityKey;
-  title: string;
-  to: string;
-}
-
-/**
- * The homepage overview: navigational, one line each, in the order the page then explains them.
- * Validation (architecture, hygiene) and security are capabilities and gates, not layers: the four
- * layers stay context, governance, artifacts and ledger (`CapabilityList`).
- */
-export const CAPABILITIES: Capability[] = [
-  {
-    key: "architecture",
-    title: "Architecture validation",
-    to: "#validation",
-  },
-  {
-    key: "hygiene",
-    title: "Repository hygiene",
-    to: "/docs/concepts/repository-policy",
-  },
-  {
-    key: "knowledge",
-    title: "Engineering knowledge",
-    to: "#knowledge",
-  },
-  {
-    key: "retrieval",
-    title: "Lexical and hybrid retrieval",
-    to: "/docs/recipes/12-knowledge-retrieval",
-  },
-  {
-    key: "governance",
-    title: "Governed operations",
-    to: "#governance",
-  },
-  {
-    key: "security",
-    title: "Agent security",
-    to: "/security",
-  },
-  {
-    key: "evidence",
-    title: "Verifiable evidence",
-    to: "#artifacts",
-  },
-  {
-    key: "ledger",
-    title: "Durable operations",
-    to: "#ledger",
-  },
-];

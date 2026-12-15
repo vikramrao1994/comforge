@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CAPABILITIES, CAPABILITY_ICONS, ICON_ROLE } from "../../app/utils/capabilities";
+import { CAPABILITY_ICONS, ICON_ROLE } from "../../app/utils/capabilities";
 
 // The installed, locally bundled lucide set: a glyph that is not in it renders nothing.
 const lucide = JSON.parse(
@@ -17,13 +17,6 @@ describe("capability vocabulary", () => {
     for (const g of glyphs) {
       const name = g.replace(/^i-lucide-/, "");
       expect(name in lucide.icons || name in (lucide.aliases ?? {}), g).toBe(true);
-    }
-  });
-  it("lists each capability once, with a title and a destination", () => {
-    expect(new Set(CAPABILITIES.map((c) => c.key)).size).toBe(Object.keys(CAPABILITY_ICONS).length);
-    for (const c of CAPABILITIES) {
-      expect(c.title.length).toBeGreaterThan(0);
-      expect(c.to).toMatch(/^(#[a-z-]+|\/[a-z0-9/-]+)$/);
     }
   });
   it("has one size per role, the section glyph 32 px and the feature glyph 20 px", () => {

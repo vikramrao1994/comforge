@@ -1,0 +1,681 @@
+{
+  "words": 2040,
+  "metrics": {
+    "light": {
+      "360": {
+        "height": 16284,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "36px",
+            "y": 149
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 795
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "30px",
+            "y": 1136
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "30px",
+            "y": 1795
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "30px",
+            "y": 5155
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "30px",
+            "y": 8700
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "30px",
+            "y": 12973
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 13254
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "30px",
+            "y": 14301
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "30px",
+            "y": 14931
+          }
+        ]
+      },
+      "390": {
+        "height": 15614,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "36px",
+            "y": 149
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 775
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "30px",
+            "y": 1100
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "30px",
+            "y": 1743
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "30px",
+            "y": 4899
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "30px",
+            "y": 8380
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "30px",
+            "y": 12565
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 12846
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "30px",
+            "y": 13731
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "30px",
+            "y": 14301
+          }
+        ]
+      },
+      "768": {
+        "height": 12114,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "60px",
+            "y": 149
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 635
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "36px",
+            "y": 900
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "36px",
+            "y": 1503
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "36px",
+            "y": 3757
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "36px",
+            "y": 6576
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "36px",
+            "y": 9579
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 9760
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "36px",
+            "y": 10582
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "36px",
+            "y": 11117
+          }
+        ]
+      },
+      "1024": {
+        "height": 9707,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "60px",
+            "y": 189
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 675
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "48px",
+            "y": 928
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "48px",
+            "y": 1435
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "48px",
+            "y": 3225
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "48px",
+            "y": 5093
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "48px",
+            "y": 7623
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 7595
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "48px",
+            "y": 8482
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "48px",
+            "y": 9000
+          }
+        ]
+      },
+      "1440": {
+        "height": 9373,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "72px",
+            "y": 189
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 700
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "48px",
+            "y": 953
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "48px",
+            "y": 1468
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "48px",
+            "y": 3095
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "48px",
+            "y": 4931
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "48px",
+            "y": 7334
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 7306
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "48px",
+            "y": 8192
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "48px",
+            "y": 8686
+          }
+        ]
+      },
+      "1920": {
+        "height": 9373,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "72px",
+            "y": 189
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 700
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "48px",
+            "y": 953
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "48px",
+            "y": 1468
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "48px",
+            "y": 3095
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "48px",
+            "y": 4931
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "48px",
+            "y": 7334
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 7306
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "48px",
+            "y": 8192
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "48px",
+            "y": 8686
+          }
+        ]
+      }
+    },
+    "dark": {
+      "360": {
+        "height": 16284,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "36px",
+            "y": 149
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 795
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "30px",
+            "y": 1136
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "30px",
+            "y": 1795
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "30px",
+            "y": 5155
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "30px",
+            "y": 8700
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "30px",
+            "y": 12973
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 13254
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "30px",
+            "y": 14301
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "30px",
+            "y": 14931
+          }
+        ]
+      },
+      "390": {
+        "height": 15614,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "36px",
+            "y": 149
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 775
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "30px",
+            "y": 1100
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "30px",
+            "y": 1743
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "30px",
+            "y": 4899
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "30px",
+            "y": 8380
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "30px",
+            "y": 12565
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 12846
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "30px",
+            "y": 13731
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "30px",
+            "y": 14301
+          }
+        ]
+      },
+      "768": {
+        "height": 12114,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "60px",
+            "y": 149
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 635
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "36px",
+            "y": 900
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "36px",
+            "y": 1503
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "36px",
+            "y": 3757
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "36px",
+            "y": 6576
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "36px",
+            "y": 9579
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 9760
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "36px",
+            "y": 10582
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "36px",
+            "y": 11117
+          }
+        ]
+      },
+      "1024": {
+        "height": 9707,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "60px",
+            "y": 189
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 675
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "48px",
+            "y": 928
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "48px",
+            "y": 1435
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "48px",
+            "y": 3225
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "48px",
+            "y": 5093
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "48px",
+            "y": 7623
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 7595
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "48px",
+            "y": 8482
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "48px",
+            "y": 9000
+          }
+        ]
+      },
+      "1440": {
+        "height": 9373,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "72px",
+            "y": 189
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 700
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "48px",
+            "y": 953
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "48px",
+            "y": 1468
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "48px",
+            "y": 3095
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "48px",
+            "y": 4931
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "48px",
+            "y": 7334
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 7306
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "48px",
+            "y": 8192
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "48px",
+            "y": 8686
+          }
+        ]
+      },
+      "1920": {
+        "height": 9373,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Give your coding agents more than a codebase.",
+            "size": "72px",
+            "y": 189
+          },
+          {
+            "text": "Sets up the agents you already use",
+            "size": "14px",
+            "y": 700
+          },
+          {
+            "text": "Measured, not promised.",
+            "size": "48px",
+            "y": 953
+          },
+          {
+            "text": "From context to a reviewed pull request.",
+            "size": "48px",
+            "y": 1468
+          },
+          {
+            "text": "Different languages. One set of rules.",
+            "size": "48px",
+            "y": 3095
+          },
+          {
+            "text": "Context, governance and evidence.",
+            "size": "48px",
+            "y": 4931
+          },
+          {
+            "text": "From a specification to a verified pull request.",
+            "size": "48px",
+            "y": 7334
+          },
+          {
+            "text": "Interactive workflow · 00/05",
+            "size": "12px",
+            "y": 7306
+          },
+          {
+            "text": "Start read-only. Add writes when you want them.",
+            "size": "48px",
+            "y": 8192
+          },
+          {
+            "text": "Go deeper when you need to.",
+            "size": "48px",
+            "y": 8686
+          }
+        ]
+      }
+    }
+  }
+}
