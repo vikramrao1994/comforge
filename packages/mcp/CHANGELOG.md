@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0
+
+- Hardening after review: bounded, cancellable reads of a rebuilt request; host task refunds that cannot stall a task; explorer evidence shared as one JSON value per section. TaskRecord.tool is now string (host tasks), which narrows nothing a JavaScript caller sees.
+- Covers the follow-up's transport and host-task fixes (brand check for native requests, bounded cancellable rebuilt bodies, host task refunds), and documents each generated View export.
+- createPrincipalServing serves a request that is not the runtime's own (Next.js on Bun, another realm) instead of a bodiless GET answered 405 (#155); serve takes an optional { signal }; a server built with a second copy of the MCP SDK is refused with a 500 that names the cause.
+- Host tasks: a handler that does not stop keeps its slot until it ends and a costful one fails outcome-unknown; charges are recorded on the task, and reconcileHostTaskCharges gives back those whose handler never started.
+- Host tools as tasks: hostTasksExtension and the taskTools option offer a host's own registered, allowlisted tools as MCP Tasks under the existing store, limits, lease and retention, with revision and authorization rechecked at claim, a shared quota hook, and no stored input.
+- The opt-in, read-only knowledge explorer View (apps: { knowledgeExplorer: true }, ui://comforge/knowledge-explorer) over the three knowledge reads, and each View as a public entry point (@comforge/mcp/views/review-dashboard, /knowledge-explorer) a one-file bundle may leave out.
+
 ## 0.16.0
 
 - **Breaking:** MCP protocol 2026-07-28 alongside the 2025 revisions, on the TypeScript SDK v2 (@modelcontextprotocol/server 2.5.0): one server for both eras on stdio and HTTP; stateless HTTP that re-authorizes every request; optional private discovery caching; legacy: "reject". serveStdio resolves to { close() } (StdioServing) instead of the SDK v1 McpServer. createComforgeMcpServer returns the SDK v2 McpServer: a host that connects it must use v2 transports or serveStdio/createMcpHandler. createHttpHandler issues no Mcp-Session-Id, answers a 2025-era GET or DELETE with 405 and may answer with an SSE body; HttpLimits.maxSessions and sessionIdleMs are accepted and ignored, and sessions() is always 0. A call to a tool the server does not list is a JSON-RPC -32602 error, not an isError result. A 2025-era notifications/cancelled no longer reaches a running call over HTTP. registerComforgeTools still accepts an SDK v1 McpServer. Migration: docs/reference/mcp.md#upgrading-to-sdk-v2.
