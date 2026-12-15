@@ -220,7 +220,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
    column whatever the fallback font's metrics (CI's Linux fonts run wider than macOS's). */
 .figure-cell { container-type: inline-size; }
 .figure {
-  font-size: clamp(2.75rem, 18cqi, 7rem);
+  font-size: clamp(2.75rem, 16cqi, 7rem);
   line-height: 0.95;
   font-weight: 650;
   letter-spacing: -0.05em;

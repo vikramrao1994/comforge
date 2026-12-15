@@ -239,7 +239,7 @@ not:
 - **CI: 2 px of horizontal scroll at 768 px.** On CI's Linux fonts the widest figure
   ("3.83→4.25") overflowed its column; on macOS it was already 1 px over its 320 px cell, inside
   the page's padding. The figures are now sized to their own column (container query units)
-  instead of the viewport, which leaves 13% to spare at every width, and a new test fails if any
+  instead of the viewport, which leaves over 20% to spare at every width on macOS (CI's fonts take about 9% of it), and a new test fails if any
   figure has less than 8% to spare at 360–1920 px, whatever the fonts.
 
 ## Limits and residual risks
