@@ -2,7 +2,7 @@
   "schema": "comforge-release-intent/v1",
   "package": "@comforge/cli",
   "bump": "minor",
-  "summary": "comforge dispatch (doctor, scan, authorize, run, watch, status, inspect, events, pause, resume, cancel, recover, retry, enqueue) over the optional @comforge/dispatch peer, with the GitHub tracker and lifecycle ports built on the existing services; the tool-call policy's new prohibited rule dispatch-control keeps agents from steering the dispatcher, and recognises the CLI under npx, bunx and its entry file.",
+  "summary": "comforge dispatch over the optional @comforge/dispatch peer, with GitHub and lifecycle ports built on the existing services; the tool-call policy's new prohibited rule dispatch-control keeps agents from steering the dispatcher or writing its state.",
   "breaking": null,
   "covers": []
 }

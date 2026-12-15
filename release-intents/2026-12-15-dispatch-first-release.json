@@ -2,7 +2,7 @@
   "schema": "comforge-release-intent/v1",
   "package": "@comforge/dispatch",
   "bump": "minor",
-  "summary": "First release: an optional local dispatcher. Owner-authorized specification issues and revision requests (local approval bound to the digest or reviewed head, or an Ed25519-signed comforge-dispatch-authorization/v1) queue in a compare-and-swap job ledger with fencing, concurrency slots and replay records; Claude Code, Codex and OpenCode adapters run headless without permission bypasses under a process-group supervisor; verification and delivery go through lifecycle ports; uncertain steps are reconciled by recover, never rerun.",
+  "summary": "First release: an optional local dispatcher. Owner-authorized issues and revisions queue in a compare-and-swap job ledger; Claude Code, Codex and OpenCode run headless without permission bypasses; verify and delivery go through lifecycle ports; ambiguous steps are reconciled, never rerun.",
   "breaking": null,
   "covers": []
 }
