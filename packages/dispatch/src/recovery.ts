@@ -61,6 +61,8 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "verify-unavailable": "transient",
   "delivery-not-authorized": "permanent",
   "delivery-refused": "permanent",
+  // The work is verified; only the agent's completion result is wrong: another launch fixes it.
+  "completion-invalid": "repairable",
   "delivery-incomplete": "ambiguous",
   "delivery-unverified": "ambiguous",
   "lease-lost": "ambiguous",

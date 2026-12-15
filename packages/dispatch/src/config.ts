@@ -2,6 +2,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } fr
 import path from "node:path";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
+import { WebhookTargetSchema } from "./events.ts";
 import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
 
 /**
@@ -241,9 +242,13 @@ export const DispatchConfigSchema = z
         path: AbsolutePath.optional(),
         /** Never true: prompts, output and host paths never enter an event. */
         includePrompts: z.literal(false).default(false),
+        /** Signed CloudEvents webhooks, delivered at least once from the journal (see events.ts). */
+        webhooks: z.array(WebhookTargetSchema).max(8).default([]),
+        /** `status` calls the dispatcher stale when its last cycle is older than this. */
+        staleAfterSeconds: z.number().int().min(60).max(86_400).default(900),
       })
       .strict()
-      .default({ mode: "none", includePrompts: false }),
+      .default({ mode: "none", includePrompts: false, webhooks: [], staleAfterSeconds: 900 }),
     retention: z
       .object({ days: z.number().int().min(1).max(3650).default(30) })
       .strict()
@@ -269,6 +274,21 @@ export const DispatchConfigSchema = z
       issue("agents.default is not in agents.allowed");
     if (c.events.mode === "local-jsonl" && !c.events.path)
       issue("events.path is required for local-jsonl");
+    const served = new Set(Object.values(c.repositories).map((r) => r.repository.toLowerCase()));
+    const hookIds = new Set<string>();
+    for (const t of c.events.webhooks) {
+      if (hookIds.has(t.id)) issue(`events.webhooks: ${t.id} is listed twice`);
+      hookIds.add(t.id);
+      for (const r of t.repositories)
+        if (!served.has(r.toLowerCase()))
+          issue(`events.webhooks.${t.id}: ${r} is not a configured repository`);
+      // The signing secret is the dispatcher's: an agent never receives it.
+      for (const [id, client] of Object.entries(c.agents.clients))
+        if (client.passEnv?.includes(t.secretEnv))
+          issue(
+            `agents.clients.${id}.passEnv would give an agent the webhook secret ${t.secretEnv}`,
+          );
+    }
     for (const id of Object.keys(c.agents.adapters)) {
       if ((BUILT_IN_AGENT_IDS as readonly string[]).includes(id))
         issue(`agents.adapters.${id} would replace a built-in client`);

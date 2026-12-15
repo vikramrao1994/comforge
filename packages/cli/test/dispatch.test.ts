@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openContext } from "../src/context.ts";
@@ -140,6 +141,114 @@ describe("comforge dispatch", () => {
     expect(status.json.counts).toEqual({ completed: 1 });
     const events = await world.cli(["dispatch", "events", "--config", cfg]);
     expect(events.json.events.at(-1)).toMatchObject({ to: "completed", ticket: TICKET });
+  }, 60_000);
+
+  test("events: the CloudEvents form, a webhook delivery plan, and a signed delivery to a real receiver", async () => {
+    const hookSecret = randomBytes(24).toString("base64url");
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const received: { id: string; verified: boolean; type: string }[] = [];
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(req) {
+        const body = await req.text();
+        const { verifyWebhook } = await import("@comforge/dispatch/events");
+        const v = verifyWebhook({
+          body,
+          headers: req.headers,
+          secret: hookSecret,
+          nowMs: world.clock.now,
+        });
+        received.push({
+          id: req.headers.get("webhook-id") ?? "",
+          verified: v.ok,
+          type: JSON.parse(body).type,
+        });
+        return new Response(null, { status: v.ok ? 204 : 401 });
+      },
+    });
+    try {
+      const cfg = dispatchConfig(world, {
+        events: {
+          webhooks: [
+            {
+              id: "local",
+              url: `http://127.0.0.1:${server.port}/hook`,
+              secretEnv: "COMFORGE_TEST_HOOK_SECRET",
+              repositories: ["acme/widgets"],
+            },
+          ],
+        },
+      });
+      const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+      expect(scan.code).toBe(0);
+
+      const cloud = await world.cli([
+        "dispatch",
+        "events",
+        "--format",
+        "cloudevents",
+        "--config",
+        cfg,
+      ]);
+      expect(cloud.code).toBe(0);
+      expect(cloud.json.events[0]).toMatchObject({
+        specversion: "1.0",
+        type: "io.comforge.dispatch.job.discovered.v1",
+        source: `urn:comforge:repository:${REPO_ID}:dispatcher`,
+      });
+      expect(
+        (await world.cli(["dispatch", "events", "--format", "xml", "--config", cfg])).code,
+      ).toBe(2);
+
+      // The plan: nothing sent, the secret named but never shown.
+      const plan = await world.cli(["dispatch", "events", "--deliver", "--config", cfg]);
+      expect(plan.json.targets[0]).toMatchObject({
+        id: "local",
+        pending: cloud.json.events.length,
+        secret: "missing: set COMFORGE_TEST_HOOK_SECRET",
+      });
+      expect(received).toEqual([]);
+
+      // Execute, with the secret in the dispatcher's environment; GitHub stays the fake.
+      const { main } = await import("../src/cli.ts");
+      const base = world.rt(world.primary, { COMFORGE_TEST_HOOK_SECRET: hookSecret });
+      const ghFetch = base.fetchImpl as typeof fetch;
+      const rt = {
+        ...base,
+        fetchImpl: ((input: string | URL | Request, init?: RequestInit) =>
+          new URL(input instanceof Request ? input.url : String(input)).hostname === "127.0.0.1"
+            ? fetch(input, init)
+            : ghFetch(input, init)) as typeof fetch,
+      };
+      let out = "";
+      const code = await main(
+        ["dispatch", "events", "--deliver", "--execute", "--json", "--config", cfg],
+        rt,
+        {
+          out: (t: string) => {
+            out += t;
+          },
+          err: (t: string) => {
+            out += t;
+          },
+        },
+      );
+      expect(code).toBe(0);
+      expect(JSON.parse(out).delivery[0]).toMatchObject({
+        target: "local",
+        status: "ok",
+        delivered: cloud.json.events.length,
+      });
+      expect(received.map((r) => r.id)).toEqual(cloud.json.events.map((e: { id: string }) => e.id));
+      expect(received.every((r) => r.verified)).toBe(true);
+      // The configuration file names the variable, never the secret.
+      expect(readFileSync(cfg, "utf8")).not.toContain(hookSecret);
+    } finally {
+      server.stop(true);
+    }
   }, 60_000);
 
   test("an API-key sign-in is refused before any checkout exists", async () => {
@@ -303,6 +412,58 @@ const jobOf = async (w: World, cfg: string, jobId: string) =>
   (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
 
 describe("comforge dispatch: recovery on a real Git fixture", () => {
+  test("the lifecycle states a completion's identity; a result that fails its contract gets one corrective launch", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    // Launch 1 commits and gives only narrative, with an outcome outside the contract. Launch 2
+    // (a continuation) commits nothing and gives the narrative right. Neither states identity.
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const file = path.join(world.root, "agentbin", "claude");
+    writeFileSync(
+      file,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > "$HOME/prompt-$(ls "$HOME" | grep -c '^prompt-').txt"
+if [ ! -f dispatched.txt ]; then
+  echo "dispatched" > dispatched.txt
+  git add dispatched.txt
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched" -m "Ticket: ${TICKET}"
+  outcome=finished
+else
+  outcome=completed
+fi
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","title":"${TICKET}: dispatched","completion":{"outcome":"%s","sections":{"changed_behavior":"dispatched.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}}' "$outcome"
+`,
+    );
+    chmodSync(file, 0o755);
+    const jobId = await queued(world, cfg, ["--launches", "2"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason, job.reasonDetail]).toEqual([
+      "blocked",
+      "completion-invalid",
+      { fields: "outcome" },
+    ]);
+    expect(job.recovery).toMatchObject({ class: "repairable", action: "launch" });
+    expect(world.gh.pulls.size).toBe(0);
+
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.attempts.length]).toEqual(["completed", 2]);
+    expect(world.gh.pulls.size).toBe(1);
+    // The corrective launch was told which field failed, and nothing else about the result.
+    const second = readFileSync(path.join(world.root, "home", "prompt-1.txt"), "utf8");
+    expect(second).toContain("the completion result was refused by its contract (fields: outcome)");
+    // The published record carries the lifecycle's identity, not the agent's.
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.publications.at(-1)?.commit).toBe(job.verifiedHead);
+  }, 60_000);
+
   test("a pull request whose answer was lost is read back by the lifecycle itself: one pull request", async () => {
     world = createWorld();
     withRepository(world);

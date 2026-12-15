@@ -254,6 +254,8 @@ export const REASONS = [
   "isolation-unsupported",
   "ci-passing",
   "ci-failing",
+  // 0.1.0, delivery (added, never renamed): the agent's completion result failed its contract.
+  "completion-invalid",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

@@ -83,6 +83,7 @@ const REPEATABLE_FLAGS = new Set(["--expect-test"]);
 
 const VALUE_FLAGS = new Set([
   "--grant",
+  "--format",
   "--base-branch",
   "--language",
   "--policies",
@@ -324,6 +325,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--max-cycles",
     "--since",
     "--limit",
+    "--format",
+    "--deliver",
     "--terminate",
     "--confirm",
     "--offline",
@@ -696,6 +699,8 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         ...(int("--max-cycles") !== undefined ? { maxCycles: int("--max-cycles") } : {}),
         ...(str(p, "--since") !== undefined ? { since: str(p, "--since") } : {}),
         ...(int("--limit") !== undefined ? { limit: int("--limit") } : {}),
+        ...(str(p, "--format") !== undefined ? { format: str(p, "--format") } : {}),
+        deliver: p.flags.has("--deliver"),
         terminate: p.flags.has("--terminate"),
         confirm: p.flags.has("--confirm"),
         remove: p.flags.has("--remove"),

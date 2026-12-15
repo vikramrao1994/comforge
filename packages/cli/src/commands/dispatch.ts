@@ -9,6 +9,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  writeFileSync,
   writeSync,
 } from "node:fs";
 import path from "node:path";
@@ -73,7 +74,7 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   watch: ["--execute", "--max-cycles"],
   status: [],
   inspect: [],
-  events: ["--since", "--limit"],
+  events: ["--since", "--limit", "--format", "--deliver", "--execute"],
   pause: [],
   resume: [],
   cancel: [],
@@ -131,6 +132,10 @@ export interface DispatchOptions {
   maxCycles?: number;
   since?: string;
   limit?: number;
+  /** events: `journal` (default) or `cloudevents`, the CloudEvents 1.0 envelope. */
+  format?: string;
+  /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
+  deliver?: boolean;
   terminate?: boolean;
   /** recover: the owner confirms that no agent process of the job remains. */
   confirm?: boolean;
@@ -449,16 +454,53 @@ function ports(
       return { status: v.status, commit: v.commit };
     },
     async deliver(input) {
-      const v = unwrap(
-        d,
-        await services.deliver({
-          id: input.initiative,
-          title: input.title,
-          raw: input.result,
-          draft: input.draft,
-          execute: input.execute,
-        }),
-      );
+      const record = await ctx.state.get(input.initiative);
+      if (!record) throw new d.LifecycleError("refused", "not-found", "no such initiative");
+      const t = trusted();
+      const verified = record.validations.at(-1)?.commit;
+      // Identity is the lifecycle's to state, never the agent's: the contract, the issue, the
+      // ticket, the specification digest, the verified head and the runner come from the record
+      // and the trusted configuration. The agent's result keeps only what it alone can say.
+      const given = input.result as Record<string, unknown>;
+      const execution = (given.execution ?? {}) as Record<string, unknown>;
+      const result: Record<string, unknown> = {
+        ...given,
+        ...(t.completion ? { contract: t.completion.scheme } : {}),
+        ...(record.specification
+          ? {
+              issueNumber: record.specification.issueNumber,
+              specificationDigest: record.specification.digest,
+            }
+          : {}),
+        ticketId: record.ticket,
+        ...(verified ? { sourceRevision: verified } : {}),
+        execution: {
+          ...execution,
+          ...(t.completion ? { runner: t.completion.runner.id } : {}),
+          model:
+            typeof execution.model === "string" && execution.model
+              ? execution.model
+              : "unspecified",
+        },
+      };
+      delete result.pullRequest;
+      const r = await services.deliver({
+        id: input.initiative,
+        title: input.title,
+        raw: result,
+        draft: input.draft,
+        execute: input.execute,
+      });
+      // A completion result that fails its contract: the work stands; the result needs redoing.
+      if (!r.ok && /^the completion result/.test(r.error.message)) {
+        const issues = Array.isArray(r.error.detail.issues) ? r.error.detail.issues : [];
+        const fields = issues
+          .map((i) => String(i).split(":")[0]?.trim() ?? "")
+          .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
+          .slice(0, 10);
+        throw new d.LifecycleError("refused", "completion-invalid", r.error.message, { fields });
+      }
+      const v = unwrap(d, r);
       return { delivery: v.delivery, pullRequest: v.pullRequest ?? null };
     },
     async remote(initiative) {
@@ -575,9 +617,31 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       },
     });
   }
+  const stateDir = d.stateDirectoryOf(config, rt.env);
+  const heartbeatFile = path.join(stateDir, "heartbeat.json");
+  const observability = {
+    webhookState: d.fileWebhookState(stateDir),
+    fetch: rt.fetchImpl ?? fetch,
+    heartbeat: {
+      read(): string | null {
+        try {
+          const at = (JSON.parse(readFileSync(heartbeatFile, "utf8")) as { at?: unknown }).at;
+          return typeof at === "string" ? at : null;
+        } catch {
+          return null;
+        }
+      },
+      write(at: string) {
+        const tmp = `${heartbeatFile}.${process.pid}.tmp`;
+        writeFileSync(tmp, `${JSON.stringify({ at })}\n`, { mode: 0o600 });
+        renameSync(tmp, heartbeatFile);
+      },
+    },
+  };
   const dispatcher = d.createDispatcher({
     config,
     store,
+    observability,
     agents: d.agentRegistryFor(config),
     repositories: (_key, entry) => ports(d, rt, entry),
     processes: d.systemProcesses,
@@ -596,11 +660,55 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         return dispatcher.status();
       case "inspect":
         return dispatcher.inspect(needJob());
-      case "events":
-        return dispatcher.events({
+      case "events": {
+        if (options.format && options.format !== "journal" && options.format !== "cloudevents")
+          return fail("usage", "--format is journal or cloudevents");
+        if (options.deliver) {
+          if (options.execute)
+            return { action: "events", delivery: await dispatcher.deliverEvents() };
+          // The plan: each target, where it stands, and how many events it would be sent now.
+          const targets = [];
+          for (const t of config.events.webhooks) {
+            const st = observability.webhookState.read(t.id);
+            let pending = 0;
+            let since = st.cursor ?? undefined;
+            for (;;) {
+              const page = await dispatcher.events({ ...(since ? { since } : {}), limit: 1000 });
+              pending += page.events.filter((e) =>
+                d.eventMatches(e, {
+                  repositories: t.repositories,
+                  ...(t.types ? { types: t.types } : {}),
+                }),
+              ).length;
+              if (!page.more || !page.nextCursor) break;
+              since = page.nextCursor;
+            }
+            targets.push({
+              id: t.id,
+              url: new URL(t.url).origin,
+              repositories: t.repositories,
+              secret: rt.env[t.secretEnv] ? "present" : `missing: set ${t.secretEnv}`,
+              pending,
+              cursor: st.cursor,
+              failures: st.failures,
+              nextAttemptAt: st.nextAttemptAt,
+            });
+          }
+          return {
+            action: "events",
+            executed: false,
+            targets,
+            next: "dispatch events --deliver --execute",
+          };
+        }
+        const page = await dispatcher.events({
           ...(options.since ? { since: options.since } : {}),
           ...(options.limit ? { limit: options.limit } : {}),
         });
+        return options.format === "cloudevents"
+          ? { ...page, events: page.events.map((e) => d.toCloudEvent(e)) }
+          : page;
+      }
       case "pause":
         return dispatcher.pause();
       case "resume":

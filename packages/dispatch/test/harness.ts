@@ -13,6 +13,7 @@ import {
   createDispatcher,
   createDispatchStore,
   type DispatchConfig,
+  type DispatcherOptions,
   type DispatchStore,
   type HostFacts,
   LifecycleError,
@@ -513,6 +514,7 @@ export function rig(
     clock?: { now: number };
     host?: HostFacts;
     fraction?: () => number;
+    observability?: DispatcherOptions["observability"];
   } = {},
 ): Rig {
   const world = options.world ?? newWorld();
@@ -539,6 +541,7 @@ export function rig(
     clock: () => clock.now,
     env,
     scratchParent: world.root,
+    ...(options.observability ? { observability: options.observability } : {}),
     host: options.host ?? cleanHost(world.root),
     random: {
       uuid: () => randomUUID(),

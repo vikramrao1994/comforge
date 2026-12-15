@@ -18,6 +18,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./sign": "./src/sign.ts",
+    "./events": "./src/events.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

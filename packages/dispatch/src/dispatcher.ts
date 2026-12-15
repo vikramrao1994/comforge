@@ -40,6 +40,7 @@ import {
   repositoryEntry,
   SECRET_ENV,
 } from "./config.ts";
+import { type DeliveryReport, deliverWebhooks, type WebhookStateStore } from "./events.ts";
 import { type HostFacts, isolationProblem, isolationReport, systemHost } from "./isolation.ts";
 import {
   ACTIVE_STATES,
@@ -131,6 +132,30 @@ const fail = (
   throw new DispatchError(code, message, detail);
 };
 
+/**
+ * The completion result as delivered: the agent's, with what it left out filled from its own
+ * outcome (`outcome`, `summary`) and the usual type. Never overrides what the agent gave.
+ */
+export function withOutcomeDefaults(
+  completion: Record<string, unknown> | undefined,
+  outcome: { status: "completed" | "blocked"; summary: string },
+): Record<string, unknown> {
+  const c = { ...(completion ?? {}) };
+  c.outcome ??= outcome.status;
+  c.summary ??= outcome.summary;
+  c.issueType ??= "implementation";
+  return c;
+}
+
+/** The field paths a lifecycle refusal named (`fields`), bounded and checked. */
+function fieldsOf(detail: unknown): string[] {
+  const raw = (detail as { fields?: unknown } | null)?.fields;
+  const list = typeof raw === "string" ? raw.split(",") : Array.isArray(raw) ? raw : [];
+  return list
+    .filter((f): f is string => typeof f === "string" && /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
+    .slice(0, 10);
+}
+
 export interface DispatcherOptions {
   config: DispatchConfig;
   store: DispatchStore;
@@ -150,6 +175,15 @@ export interface DispatcherOptions {
   host?: HostFacts;
   /** Directory for per-attempt scratch files; default the OS temp directory. */
   scratchParent?: string;
+  /**
+   * Event delivery to the configured webhooks (`events.webhooks`) and the dispatcher's heartbeat.
+   * Absent: no webhook is sent and no heartbeat is kept.
+   */
+  observability?: {
+    webhookState: WebhookStateStore;
+    fetch: typeof fetch;
+    heartbeat: { read(): string | null; write(at: string): void };
+  };
 }
 
 export interface ScanItem {
@@ -1352,7 +1386,43 @@ export function createDispatcher(options: DispatcherOptions) {
     if (!("claimed" in c))
       return { ran: false, reason: c.reason, job: c.job ? summarize(c.job) : null };
     const final = await runJob(c.claimed, c.key, c.entry, opts.signal);
+    await afterCycle();
     return { ran: true, reason: "ran" as const, job: summarize(final) };
+  }
+
+  /** The heartbeat, then one webhook delivery pass. A failure here never stops dispatching. */
+  async function afterCycle() {
+    const o = options.observability;
+    if (!o) return [];
+    try {
+      o.heartbeat.write(new Date(clock()).toISOString());
+    } catch {}
+    return deliverEvents().catch(() => []);
+  }
+
+  /** One delivery pass to every configured webhook (also `dispatch events --deliver`). */
+  async function deliverEvents(): Promise<DeliveryReport[]> {
+    const o = options.observability;
+    if (!o || config.events.webhooks.length === 0) return [];
+    return deliverWebhooks({
+      targets: config.events.webhooks,
+      source: { events },
+      state: o.webhookState,
+      env: options.env,
+      fetch: o.fetch,
+      now: clock,
+    });
+  }
+
+  function heartbeat() {
+    const at = options.observability?.heartbeat.read() ?? null;
+    const ageSeconds = at ? Math.max(0, Math.round((clock() - Date.parse(at)) / 1000)) : null;
+    return {
+      at,
+      ageSeconds,
+      staleAfterSeconds: config.events.staleAfterSeconds,
+      stale: ageSeconds === null || ageSeconds > config.events.staleAfterSeconds,
+    };
   }
 
   async function preflight(
@@ -1714,6 +1784,14 @@ export function createDispatcher(options: DispatcherOptions) {
                 head: before.sha,
                 dirty: !before.clean,
                 verification: job.recovery?.verification ?? null,
+                ...(job.recovery?.reason === "completion-invalid"
+                  ? {
+                      invalidFields: fieldsOf(
+                        [...job.events].reverse().find((e) => e.reasonCode === "completion-invalid")
+                          ?.detail ?? null,
+                      ),
+                    }
+                  : {}),
               }
             : undefined;
         const attempt: Attempt = {
@@ -1924,7 +2002,8 @@ export function createDispatcher(options: DispatcherOptions) {
       const deliverInput = {
         initiative: prepared.initiative,
         title: outcome.title ?? c.ticket,
-        result: outcome.completion,
+        // What the agent left out and its own outcome already says; the lifecycle sets identity.
+        result: withOutcomeDefaults(outcome.completion, outcome),
         draft,
       };
       // The plan writes nothing: a refusal or a failure here leaves nothing to reconcile.
@@ -1933,6 +2012,10 @@ export function createDispatcher(options: DispatcherOptions) {
         if (plan.delivery !== "planned")
           return await move("blocked", "delivery-refused", { problem: "plan" });
       } catch (error) {
+        if (error instanceof LifecycleError && error.code === "completion-invalid")
+          return await move("blocked", "completion-invalid", {
+            fields: fieldsOf(error.detail).join(","),
+          });
         if (error instanceof LifecycleError && error.kind === "refused")
           return await move("blocked", "delivery-refused", { code: error.code });
         return await move("blocked", "delivery-refused", { problem: "plan-failed" });
@@ -2259,6 +2342,17 @@ export function createDispatcher(options: DispatcherOptions) {
       schema: SCHEMAS.result,
       enabled: config.enabled,
       paused: await store.paused(),
+      heartbeat: heartbeat(),
+      webhooks: config.events.webhooks.map((t) => {
+        const st = options.observability?.webhookState.read(t.id);
+        return {
+          id: t.id,
+          delivered: st?.delivered ?? 0,
+          failures: st?.failures ?? 0,
+          nextAttemptAt: st?.nextAttemptAt ?? null,
+          lastStatus: st?.lastStatus ?? null,
+        };
+      }),
       active: (await store.list()).filter((j) => ACTIVE_STATES.includes(j.state)).length,
       limits: {
         globalConcurrent: config.limits.globalConcurrent,
@@ -2485,6 +2579,7 @@ export function createDispatcher(options: DispatcherOptions) {
         errors += 1;
       }
       backoff = errors > 0 ? Math.min(backoff + 1, 6) : 0;
+      await afterCycle();
       opts.onCycle?.({ n, scanned, started, errors });
       if (opts.maxCycles !== undefined && n >= opts.maxCycles) break;
       const base = interval * 2 ** backoff;
@@ -2514,6 +2609,7 @@ export function createDispatcher(options: DispatcherOptions) {
     status,
     inspect,
     events,
+    deliverEvents,
     doctor,
     isolation: () => isolationReport(config, host),
     pause: async () => {

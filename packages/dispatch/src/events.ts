@@ -1,0 +1,492 @@
+/**
+ * Events out of the dispatcher, for consumers the owner chooses: a versioned CloudEvents 1.0
+ * envelope over the job journal, cursor-based subscription, and signed webhook delivery.
+ *
+ * - The journal is the jobs' own events, already durable in the ledger. Nothing here writes a
+ *   job: a consumer reads committed facts only, and nothing it sends back can authorize or start
+ *   anything.
+ * - A cursor names the last event a consumer finished. Delivery is at least once: a consumer
+ *   deduplicates by the event `id`, which is stable (`<jobId>:<sequence>`).
+ * - Webhooks: an HTTPS POST of one CloudEvent, signed in the Standard Webhooks form
+ *   (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA256>` over
+ *   `id.timestamp.body`). The secret comes from an environment variable the operator names; a
+ *   target's cursor advances only on a 2xx answer, and a failing target backs off, bounded.
+ * - Scope: a target receives only the repositories it lists (by `owner/name`), never another's.
+ */
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import type { JobState } from "./model.ts";
+import type { DispatchEvent } from "./store.ts";
+
+export const CLOUD_EVENTS_SPEC = "1.0";
+/** The `data.schemaVersion` of every Comforge dispatch CloudEvent. */
+export const EVENT_DATA_VERSION = 1;
+
+/** The CloudEvents `type` of each journal event; a type is never renamed or reused. */
+export const CLOUD_EVENT_TYPES = {
+  discovered: "io.comforge.dispatch.job.discovered.v1",
+  authorized: "io.comforge.dispatch.job.authorized.v1",
+  transition: "io.comforge.dispatch.job.transitioned.v1",
+  attempt: "io.comforge.dispatch.agent.attempt.v1",
+  note: "io.comforge.dispatch.job.noted.v1",
+  heartbeat: "io.comforge.dispatch.dispatcher.heartbeat.v1",
+} as const;
+export type CloudEventType = (typeof CLOUD_EVENT_TYPES)[keyof typeof CLOUD_EVENT_TYPES];
+
+export type Severity = "info" | "warning" | "error";
+
+export interface DispatchCloudEvent {
+  specversion: typeof CLOUD_EVENTS_SPEC;
+  /** Stable and unique: the journal's `<jobId>:<sequence>`; a consumer deduplicates by it. */
+  id: string;
+  source: string;
+  type: CloudEventType;
+  subject: string;
+  time: string;
+  datacontenttype: "application/json";
+  data: {
+    schemaVersion: typeof EVENT_DATA_VERSION;
+    /** GitHub's numeric repository id, as a string (CloudEvents consumers often lack 64-bit ints). */
+    repositoryId: string;
+    repository: string;
+    jobId: string;
+    ticket: string;
+    kind: "initial" | "revision";
+    sequence: number;
+    severity: Severity;
+    correlationId: string;
+    from?: JobState;
+    to?: JobState;
+    reason?: string;
+    attemptId?: string;
+    head?: string;
+    pullRequest?: number;
+    durationMs?: number;
+    /** Identifiers only, as in the journal: never output text, prompts or paths. */
+    detail?: Record<string, string | number | boolean | null>;
+  };
+}
+
+const ATTENTION: readonly JobState[] = ["blocked", "uncertain"];
+
+function severityOf(e: DispatchEvent): Severity {
+  if (e.type === "transition" && e.to === "failed") return "error";
+  if (e.type === "transition" && e.to && ATTENTION.includes(e.to)) return "warning";
+  return "info";
+}
+
+/** The CloudEvents form of one journal event. Pure: the same event always gives the same envelope. */
+export function toCloudEvent(e: DispatchEvent): DispatchCloudEvent {
+  const data: DispatchCloudEvent["data"] = {
+    schemaVersion: EVENT_DATA_VERSION,
+    repositoryId: String(e.repositoryId),
+    repository: e.repository,
+    jobId: e.jobId,
+    ticket: e.ticket,
+    kind: e.kind,
+    sequence: e.sequence,
+    severity: severityOf(e),
+    correlationId: e.jobId,
+  };
+  if (e.from) data.from = e.from;
+  if (e.to) data.to = e.to;
+  if (e.reasonCode) data.reason = e.reasonCode;
+  if (e.attemptId) data.attemptId = e.attemptId;
+  if (e.head) data.head = e.head;
+  if (e.pullRequest !== undefined) data.pullRequest = e.pullRequest;
+  if (e.durationMs !== undefined) data.durationMs = e.durationMs;
+  if (e.detail) data.detail = e.detail;
+  return {
+    specversion: CLOUD_EVENTS_SPEC,
+    id: e.eventId,
+    source: `urn:comforge:repository:${e.repositoryId}:dispatcher`,
+    type: CLOUD_EVENT_TYPES[e.type],
+    subject: `jobs/${e.jobId}`,
+    time: e.at,
+    datacontenttype: "application/json",
+    data,
+  };
+}
+
+/** A dispatcher heartbeat: not a journal event; its id is unique per instant. */
+export function heartbeatEvent(at: string, detail: { cycle?: number } = {}): DispatchCloudEvent {
+  return {
+    specversion: CLOUD_EVENTS_SPEC,
+    id: `heartbeat:${at}`,
+    source: "urn:comforge:dispatcher",
+    type: CLOUD_EVENT_TYPES.heartbeat,
+    subject: "dispatcher",
+    time: at,
+    datacontenttype: "application/json",
+    data: {
+      schemaVersion: EVENT_DATA_VERSION,
+      repositoryId: "",
+      repository: "",
+      jobId: "",
+      ticket: "",
+      kind: "initial",
+      sequence: 0,
+      severity: "info",
+      correlationId: "dispatcher",
+      ...(detail.cycle !== undefined ? { detail: { cycle: detail.cycle } } : {}),
+    },
+  };
+}
+
+/** The journal's total order (time, job, sequence): the key a cursor names. */
+export const eventKey = (e: DispatchEvent): string =>
+  `${e.at}|${e.jobId}|${String(e.sequence).padStart(10, "0")}`;
+
+// --- Filters ------------------------------------------------------------------------------------
+
+export interface EventFilter {
+  /** `owner/name`, case-insensitive; empty or absent: every repository the dispatcher serves. */
+  repositories?: readonly string[];
+  /** CloudEvents types; absent: every type. */
+  types?: readonly string[];
+}
+
+export function matches(e: DispatchEvent, filter: EventFilter): boolean {
+  if (filter.repositories?.length) {
+    const name = e.repository.toLowerCase();
+    if (!filter.repositories.some((r) => r.toLowerCase() === name)) return false;
+  }
+  if (filter.types?.length && !filter.types.includes(CLOUD_EVENT_TYPES[e.type])) return false;
+  return true;
+}
+
+// --- Subscription (SDK) -------------------------------------------------------------------------
+
+/** Anything that pages the journal after a cursor: a dispatcher, or a client of its CLI. */
+export interface EventSource {
+  events(options: { since?: string; limit?: number }): Promise<{
+    events: DispatchEvent[];
+    nextCursor: string | null;
+    more: boolean;
+  }>;
+}
+
+export interface SubscribeOptions {
+  /** Start after this cursor; absent: from the oldest event still retained. */
+  cursor?: string | null;
+  filter?: EventFilter;
+  /** Called after each event the handler finished, with the cursor to resume from. */
+  checkpoint?: (cursor: string) => Promise<void> | void;
+  signal?: AbortSignal;
+  /** Between polls once caught up. Default 5 s. */
+  pollMs?: number;
+  /** Stop when caught up instead of polling. */
+  once?: boolean;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+const abortableSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+
+/**
+ * Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the
+ * handler returned. A handler that throws stops the subscription with the cursor still before that
+ * event, so a restart delivers it again: at least once, never skipped.
+ */
+export async function subscribe(
+  source: EventSource,
+  handler: (event: DispatchCloudEvent) => Promise<void> | void,
+  options: SubscribeOptions = {},
+): Promise<{ cursor: string | null; delivered: number }> {
+  let cursor = options.cursor ?? null;
+  let delivered = 0;
+  const sleep = options.sleep ?? abortableSleep;
+  for (;;) {
+    if (options.signal?.aborted) break;
+    const page = await source.events(cursor ? { since: cursor, limit: 100 } : { limit: 100 });
+    for (const e of page.events) {
+      if (options.signal?.aborted) return { cursor, delivered };
+      if (matches(e, options.filter ?? {})) {
+        await handler(toCloudEvent(e));
+        delivered++;
+      }
+      cursor = eventKey(e);
+      await options.checkpoint?.(cursor);
+    }
+    if (page.more) continue;
+    if (options.once) break;
+    await sleep(options.pollMs ?? 5000, options.signal);
+  }
+  return { cursor, delivered };
+}
+
+// --- Webhooks -----------------------------------------------------------------------------------
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+export const WebhookTargetSchema = z
+  .object({
+    /** A short name: the delivery state's file name. */
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+    /** HTTPS; plain HTTP only to this machine (a local relay or a test receiver). */
+    url: z
+      .string()
+      .url()
+      .refine((u) => {
+        const parsed = new URL(u);
+        if (parsed.username || parsed.password) return false;
+        return (
+          parsed.protocol === "https:" ||
+          (parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname))
+        );
+      }, "an https URL without credentials (http only to localhost)"),
+    /** The environment variable holding the signing secret; the secret is never in the file. */
+    secretEnv: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
+    /** `owner/name` of each repository this target may receive; at least one. */
+    repositories: z
+      .array(z.string().regex(/^[\w.-]+\/[\w.-]+$/))
+      .min(1)
+      .max(64),
+    types: z
+      .array(z.string().regex(/^io\.comforge\.dispatch\.[a-z.]+\.v\d+$/))
+      .max(16)
+      .optional(),
+    /** Seconds; also send a heartbeat event at most this often. Absent: no heartbeats. */
+    heartbeatSeconds: z.number().int().min(60).max(86_400).optional(),
+  })
+  .strict();
+export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;
+
+/** Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. */
+export function signWebhook(secret: string, id: string, timestamp: number, body: string): string {
+  const mac = createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("base64");
+  return `v1,${mac}`;
+}
+
+export type WebhookVerdict =
+  | { ok: true; id: string; timestamp: number }
+  | { ok: false; reason: "missing-headers" | "stale" | "bad-signature" };
+
+/**
+ * For a consumer: checks a delivery's signature over the exact raw body, in constant time, and
+ * refuses a timestamp more than `toleranceSeconds` (default 300) from now. Deduplicate by the
+ * returned id before acting, and answer 2xx only once the event is durably accepted.
+ */
+export function verifyWebhook(input: {
+  body: string;
+  headers: Record<string, string | undefined> | Headers;
+  secret: string;
+  nowMs?: number;
+  toleranceSeconds?: number;
+}): WebhookVerdict {
+  const get = (name: string) =>
+    input.headers instanceof Headers
+      ? (input.headers.get(name) ?? undefined)
+      : (input.headers[name] ?? input.headers[name.toLowerCase()]);
+  const id = get("webhook-id");
+  const ts = get("webhook-timestamp");
+  const sig = get("webhook-signature");
+  if (!id || !ts || !sig || !/^\d{1,12}$/.test(ts)) return { ok: false, reason: "missing-headers" };
+  const timestamp = Number(ts);
+  const now = Math.floor((input.nowMs ?? Date.now()) / 1000);
+  if (Math.abs(now - timestamp) > (input.toleranceSeconds ?? 300))
+    return { ok: false, reason: "stale" };
+  const expected = Buffer.from(signWebhook(input.secret, id, timestamp, input.body));
+  // The header may carry several space-separated signatures (secret rotation).
+  for (const candidate of sig.split(" ")) {
+    const given = Buffer.from(candidate);
+    if (given.length === expected.length && timingSafeEqual(given, expected))
+      return { ok: true, id, timestamp };
+  }
+  return { ok: false, reason: "bad-signature" };
+}
+
+/** Where a target's delivery stands; kept in the dispatcher's state directory. */
+export interface WebhookState {
+  cursor: string | null;
+  delivered: number;
+  failures: number;
+  nextAttemptAt: string | null;
+  lastStatus: number | null;
+  lastError: string | null;
+  lastHeartbeatAt: string | null;
+}
+
+const EMPTY: WebhookState = {
+  cursor: null,
+  delivered: 0,
+  failures: 0,
+  nextAttemptAt: null,
+  lastStatus: null,
+  lastError: null,
+  lastHeartbeatAt: null,
+};
+
+export interface WebhookStateStore {
+  read(id: string): WebhookState;
+  write(id: string, state: WebhookState): void;
+}
+
+/** One JSON file per target (mode 600), replaced atomically. */
+export function fileWebhookState(directory: string): WebhookStateStore {
+  const dir = path.join(directory, "webhooks");
+  return {
+    read(id) {
+      try {
+        return { ...EMPTY, ...JSON.parse(readFileSync(path.join(dir, `${id}.json`), "utf8")) };
+      } catch {
+        return { ...EMPTY };
+      }
+    },
+    write(id, state) {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const file = path.join(dir, `${id}.json`);
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+      renameSync(tmp, file);
+    },
+  };
+}
+
+export interface DeliveryReport {
+  target: string;
+  delivered: number;
+  skipped: number;
+  status: "ok" | "caught-up" | "failed" | "waiting" | "secret-missing";
+  nextAttemptAt: string | null;
+  lastStatus: number | null;
+  heartbeat: boolean;
+}
+
+/** Bounded retry for a failing target: 30 s doubling, at most an hour. */
+export const webhookBackoffMs = (failures: number): number =>
+  Math.min(3_600_000, 30_000 * 2 ** Math.max(0, Math.min(failures - 1, 20)));
+
+/**
+ * One delivery pass over every target: events after each target's cursor, oldest first, in
+ * scope. A target stops at its first failure and waits out its backoff; its cursor stays before
+ * the event that failed, so the next pass (or a restarted dispatcher) sends it again.
+ */
+export async function deliverWebhooks(input: {
+  targets: readonly WebhookTarget[];
+  source: EventSource;
+  state: WebhookStateStore;
+  env: Readonly<Record<string, string | undefined>>;
+  fetch: typeof fetch;
+  now: () => number;
+  /** At most this many events per target per pass. Default 200. */
+  maxPerPass?: number;
+  timeoutMs?: number;
+}): Promise<DeliveryReport[]> {
+  const reports: DeliveryReport[] = [];
+  for (const target of input.targets) {
+    const state = input.state.read(target.id);
+    const report: DeliveryReport = {
+      target: target.id,
+      delivered: 0,
+      skipped: 0,
+      status: "caught-up",
+      nextAttemptAt: state.nextAttemptAt,
+      lastStatus: state.lastStatus,
+      heartbeat: false,
+    };
+    reports.push(report);
+    const secret = input.env[target.secretEnv];
+    if (!secret) {
+      report.status = "secret-missing";
+      continue;
+    }
+    if (state.nextAttemptAt && Date.parse(state.nextAttemptAt) > input.now()) {
+      report.status = "waiting";
+      continue;
+    }
+    const send = async (event: DispatchCloudEvent): Promise<boolean> => {
+      const body = JSON.stringify(event);
+      const timestamp = Math.floor(input.now() / 1000);
+      let status: number | null = null;
+      let error: string | null = null;
+      try {
+        const res = await input.fetch(target.url, {
+          method: "POST",
+          redirect: "manual",
+          headers: {
+            "content-type": "application/cloudevents+json",
+            "webhook-id": event.id,
+            "webhook-timestamp": String(timestamp),
+            "webhook-signature": signWebhook(secret, event.id, timestamp, body),
+            "user-agent": "comforge-dispatch",
+          },
+          body,
+          signal: AbortSignal.timeout(input.timeoutMs ?? 10_000),
+        });
+        status = res.status;
+        await res.body?.cancel().catch(() => undefined);
+      } catch (e) {
+        error = e instanceof Error ? e.name : "error";
+      }
+      state.lastStatus = status;
+      if (status !== null && status >= 200 && status < 300) {
+        state.failures = 0;
+        state.nextAttemptAt = null;
+        state.lastError = null;
+        return true;
+      }
+      state.failures++;
+      state.lastError = error ?? `http-${status}`;
+      state.nextAttemptAt = new Date(input.now() + webhookBackoffMs(state.failures)).toISOString();
+      report.status = "failed";
+      report.nextAttemptAt = state.nextAttemptAt;
+      report.lastStatus = status;
+      return false;
+    };
+    const filter: EventFilter = {
+      repositories: target.repositories,
+      ...(target.types ? { types: target.types } : {}),
+    };
+    let budget = input.maxPerPass ?? 200;
+    let failed = false;
+    outer: for (;;) {
+      const page = await input.source.events(
+        state.cursor ? { since: state.cursor, limit: 100 } : { limit: 100 },
+      );
+      for (const e of page.events) {
+        if (budget-- <= 0) break outer;
+        if (matches(e, filter)) {
+          if (!(await send(toCloudEvent(e)))) {
+            failed = true;
+            break outer;
+          }
+          state.delivered++;
+          report.delivered++;
+        } else report.skipped++;
+        state.cursor = eventKey(e);
+        input.state.write(target.id, state);
+      }
+      if (!page.more) break;
+    }
+    if (!failed && report.delivered > 0) report.status = "ok";
+    const hb = target.heartbeatSeconds;
+    if (
+      !failed &&
+      hb !== undefined &&
+      (!state.lastHeartbeatAt || input.now() - Date.parse(state.lastHeartbeatAt) >= hb * 1000)
+    ) {
+      const at = new Date(input.now()).toISOString();
+      if (await send(heartbeatEvent(at))) {
+        state.lastHeartbeatAt = at;
+        report.heartbeat = true;
+      }
+    }
+    report.lastStatus = state.lastStatus;
+    input.state.write(target.id, state);
+  }
+  return reports;
+}
