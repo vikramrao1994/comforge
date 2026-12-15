@@ -242,6 +242,15 @@ not:
   instead of the viewport, which leaves over 20% to spare at every width on macOS (CI's fonts take about 9% of it), and a new test fails if any
   figure has less than 8% to spare at 360–1920 px, whatever the fonts.
 
+- **CI: release rehearsal.** `@comforge/mcp` 0.17.0 was published after the last `main` build
+  and before its release record existed, so every rehearsal refused it as "already released
+  with different content". At the owner's request this pull request carries the records:
+  `releases/records/mcp/0.17.0/` from a verified readback (the registry tarball against the
+  `mcp/v0.17.0` tag file by file, 42 files, 0 differ, with provenance; its integrity is the
+  registry's), and the planning baseline `releases/baseline/mcp/` copied from it. The rehearsal
+  then passes for every package. The security check reports the baseline as a modified
+  protected path (a warning, not a block), as every records round does.
+
 ## Limits and residual risks
 
 - The session's scenes come from three runs. The page says so, but a reader may still take the
