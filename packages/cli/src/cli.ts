@@ -15,6 +15,12 @@ import {
 import { ARTIFACT_ACTIONS, type ArtifactAction, artifacts } from "./commands/artifacts.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
+import {
+  DISPATCH_ACTIONS,
+  type DispatchAction,
+  dispatch,
+  renderDispatch,
+} from "./commands/dispatch.ts";
 import { grantCommand } from "./commands/grant.ts";
 import { INIT_LANGUAGES, init, POLICY_CHOICES, type PolicyChoice } from "./commands/init.ts";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.ts";
@@ -150,6 +156,13 @@ const VALUE_FLAGS = new Set([
   "--event",
   "--github-servers",
   "--other-servers",
+  "--config",
+  "--repository",
+  "--delivery",
+  "--launches",
+  "--max-cycles",
+  "--since",
+  "--request",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -290,6 +303,28 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--max-bytes",
     "--revision",
     "--out",
+  ],
+  dispatch: [
+    "--config",
+    "--record",
+    "--repository",
+    "--issue",
+    "--pr",
+    "--expect-digest",
+    "--expect-head",
+    "--grant",
+    "--client",
+    "--delivery",
+    "--hours",
+    "--launches",
+    "--once",
+    "--execute",
+    "--max-cycles",
+    "--since",
+    "--limit",
+    "--terminate",
+    "--offline",
+    "--request",
   ],
 };
 const GLOBAL_FLAGS = [
@@ -614,6 +649,49 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         ...(str(p, "--reason") !== undefined && { reason: str(p, "--reason") }),
         sarif: str(p, "--sarif")?.split(",").filter(Boolean) ?? [],
         requireTrustedPolicy: p.flags.has("--require-trusted-policy"),
+      });
+    }
+    case "dispatch": {
+      const action = p.positional[0];
+      if (
+        !(DISPATCH_ACTIONS as readonly string[]).includes(action ?? "") ||
+        p.positional.length > 2
+      )
+        fail("usage", `dispatch <${DISPATCH_ACTIONS.join("|")}> [JOB]`);
+      const int = (flag: string) =>
+        p.flags.has(flag) ? intArg(str(p, flag) as string, flag) : undefined;
+      return dispatch(rt, {
+        action: action as DispatchAction,
+        ...(p.positional[1] !== undefined ? { job: p.positional[1] } : {}),
+        ...(str(p, "--config") !== undefined
+          ? { config: path.resolve(rt.cwd, str(p, "--config") as string) }
+          : {}),
+        record: p.flags.has("--record"),
+        ...(str(p, "--repository") !== undefined ? { repository: str(p, "--repository") } : {}),
+        ...(int("--issue") !== undefined ? { issue: int("--issue") } : {}),
+        ...(int("--pr") !== undefined ? { pr: int("--pr") } : {}),
+        ...(str(p, "--expect-digest") !== undefined
+          ? { expectDigest: str(p, "--expect-digest") }
+          : {}),
+        ...(str(p, "--expect-head") !== undefined ? { expectHead: str(p, "--expect-head") } : {}),
+        ...(str(p, "--grant") !== undefined
+          ? { grant: path.resolve(rt.cwd, str(p, "--grant") as string) }
+          : {}),
+        ...(str(p, "--client") !== undefined ? { client: str(p, "--client") } : {}),
+        ...(str(p, "--delivery") !== undefined ? { delivery: str(p, "--delivery") } : {}),
+        ...(int("--hours") !== undefined ? { hours: int("--hours") } : {}),
+        ...(int("--launches") !== undefined ? { launches: int("--launches") } : {}),
+        once: p.flags.has("--once"),
+        execute: p.flags.has("--execute"),
+        ...(int("--max-cycles") !== undefined ? { maxCycles: int("--max-cycles") } : {}),
+        ...(str(p, "--since") !== undefined ? { since: str(p, "--since") } : {}),
+        ...(int("--limit") !== undefined ? { limit: int("--limit") } : {}),
+        terminate: p.flags.has("--terminate"),
+        offline: p.flags.has("--offline"),
+        ...(str(p, "--request") !== undefined
+          ? { request: path.resolve(rt.cwd, str(p, "--request") as string) }
+          : {}),
+        stdin: () => readFileSync(0, "utf8"),
       });
     }
     case "knowledge": {
@@ -988,6 +1066,7 @@ function readText(file: string): string {
 export function renderHuman(command: string, result: Record<string, unknown>): string {
   if (command === "hygiene" || command === "architecture") return renderValidation(command, result);
   if (command === "security") return renderSecurity(result);
+  if (command === "dispatch") return renderDispatch(result);
   const lines = [`comforge ${command}`];
   for (const [key, value] of Object.entries(result)) {
     if (value === undefined) continue;

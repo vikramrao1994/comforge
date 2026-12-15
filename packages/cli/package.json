@@ -40,11 +40,15 @@
   },
   "peerDependencies": {
     "@comforge/artifacts": "0.2.1",
+    "@comforge/dispatch": "0.0.0",
     "@comforge/knowledge": "0.1.2",
     "@comforge/validation": "0.7.0"
   },
   "peerDependenciesMeta": {
     "@comforge/artifacts": {
+      "optional": true
+    },
+    "@comforge/dispatch": {
       "optional": true
     },
     "@comforge/knowledge": {

@@ -117,6 +117,11 @@ export const RULES = {
     guidance:
       "The agent settings that hold this policy are the owner's to change (`comforge agent hooks uninstall` is an owner command). Ask the owner.",
   },
+  "dispatch-control": {
+    class: "prohibited",
+    guidance:
+      "Authorizing, starting, resuming, retrying, recovering, cancelling or feeding the local dispatcher is the owner's decision, made outside an agent session (`comforge dispatch status` and `inspect` stay readable). Ask the owner.",
+  },
   "mcp-unidentified-write": {
     class: "opaque",
     guidance:
@@ -709,9 +714,32 @@ function writesFile(
   }
 }
 
+/**
+ * The Comforge CLI however it is spelled: `comforge`, a path ending in it, the package
+ * (`@comforge/cli`, `@comforge/cli@x.y.z` through npx or bunx) or its entry file run by a runtime
+ * (`node …/@comforge/cli/dist/cli.js`, the way a published harness is run).
+ */
+const COMFORGE_CLI =
+  /(?:^|\/)@comforge\/cli(?:@[0-9A-Za-z.+-]+)?(?:\/(?:dist\/cli\.js|src\/cli\.ts))?$/;
+const isComforgeCli = (w: string): boolean =>
+  w === "comforge" || basename(w) === "comforge" || COMFORGE_CLI.test(w);
+
+/** `comforge dispatch` actions that change what the dispatcher does: the owner's alone. */
+const DISPATCH_CONTROL = new Set([
+  "authorize",
+  "run",
+  "watch",
+  "resume",
+  "pause",
+  "cancel",
+  "retry",
+  "recover",
+  "enqueue",
+]);
+
 function classifyComforge(words: readonly string[]): Finding | null {
   // `comforge agent hooks uninstall --write`, or a reinstall that changes the hook, run by the agent.
-  const at = words.findIndex((w) => basename(w) === "comforge" || w === "comforge");
+  const at = words.findIndex(isComforgeCli);
   if (at < 0) return null;
   // Global options (`--cwd DIR`, `--json`, `--agent`) may come before the command.
   const rest: string[] = [];
@@ -719,6 +747,15 @@ function classifyComforge(words: readonly string[]): Finding | null {
     const w = words[i] as string;
     if (w === "--cwd") i++;
     else if (!w.startsWith("--") || w === "--write" || w === "--hooks") rest.push(w);
+  }
+  // The local dispatcher: an agent may read it, never steer it. Any controlling word anywhere
+  // after `dispatch` counts (a flag's value that happens to be one is denied too: fail safe).
+  if (rest[0] === "dispatch") {
+    const controls = rest.slice(1).find((w) => DISPATCH_CONTROL.has(w));
+    if (controls) return finding("dispatch-control", `comforge dispatch ${controls}`);
+    if (rest[1] === "scan" && words.slice(at).includes("--record"))
+      return finding("dispatch-control", "comforge dispatch scan --record");
+    return null;
   }
   if (rest[0] !== "agent" || !rest.includes("--write")) return null;
   if (rest[1] === "hooks" || (rest[1] === "install" && rest.includes("--hooks")))
@@ -839,7 +876,15 @@ function classifySimple(cmd: SimpleCommand, depth: number, out: Finding[], line:
     // `bun run comforge …`
     if (!f) f = classifyComforge(args);
   }
-  if (!f && (name === "comforge" || head.endsWith("/comforge"))) f = classifyComforge(words);
+  if (
+    !f &&
+    (name === "comforge" ||
+      head.endsWith("/comforge") ||
+      isComforgeCli(head) ||
+      name === "node" ||
+      name === "deno")
+  )
+    f = classifyComforge(words);
   if (f) out.push(f);
 }
 
