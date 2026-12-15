@@ -776,3 +776,48 @@ describe("secrets and the agent's environment", () => {
     expect(JSON.stringify(await r.store.list())).not.toContain("someone@example.com");
   });
 });
+
+describe("watch", () => {
+  test("scans, runs authorized work within the limits, and stops on drain", async () => {
+    const r = rig();
+    const signed = ownerKey(r.world);
+    r.world.comments.set(12, [
+      {
+        commentId: 1,
+        body: `<!-- comforge-dispatch-authorization:v1 -->\n\`\`\`json\n${JSON.stringify(signedAuthorization(signed))}\n\`\`\``,
+      },
+    ]);
+    const w = rig({
+      world: r.world,
+      ledger: r.ledger,
+      clock: r.clock,
+      config: config({ authorization: { issueComments: true } }),
+    });
+    const drain = new AbortController();
+    const cycles: number[] = [];
+    const result = await w.dispatcher.watch({
+      drain: drain.signal,
+      abort: new AbortController().signal,
+      maxCycles: 3,
+      sleep: async () => {},
+      onCycle: (c) => {
+        cycles.push(c.started);
+        if (c.n === 2) drain.abort();
+      },
+    });
+    expect(result.cycles).toBe(2);
+    expect(cycles[0]).toBe(1);
+    expect((await only(w)).state).toBe("completed");
+  });
+
+  test("a disabled dispatcher refuses to watch", async () => {
+    const r = rig({ config: config({ enabled: false }) });
+    const e = await refusal(
+      r.dispatcher.watch({
+        drain: new AbortController().signal,
+        abort: new AbortController().signal,
+      }),
+    );
+    expect(e.code).toBe("policy-denied");
+  });
+});

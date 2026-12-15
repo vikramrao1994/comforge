@@ -208,7 +208,7 @@ export interface DispatchStore {
   marker(name: string): Promise<Record<string, string | number | boolean | null> | null>;
   setMarker(name: string, value: Record<string, string | number | boolean | null>): Promise<void>;
   activeHoldings(): Promise<SlotsRecord["holdings"]>;
-  /** Compacts finished jobs older than `retainDays` and drops them from the index. */
+  /** Stubs superseded versions of finished jobs and of the control records; drops finished jobs older than `retainDays` from the index. */
   retain(retainDays: number): Promise<{ compacted: number; dropped: number }>;
 }
 
@@ -570,23 +570,28 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
 
     async retain(retainDays) {
       const cutoff = options.clock() - retainDays * 86_400_000;
-      const done: string[] = [];
-      for (const job of await list())
-        if (
-          (TERMINAL_STATES.includes(job.state) || job.state === "failed") &&
-          Date.parse(job.updatedAt) < cutoff
-        )
-          done.push(job.operationId);
+      const finished: string[] = [];
+      const expired: string[] = [];
+      for (const job of await list()) {
+        if (!TERMINAL_STATES.includes(job.state) && job.state !== "failed") continue;
+        finished.push(job.operationId);
+        if (Date.parse(job.updatedAt) < cutoff) expired.push(job.operationId);
+      }
       let compacted = 0;
-      if (file)
-        for (const id of done)
-          compacted += await (file as FileLedger<StoredRecord>).compactHistory(id);
-      if (done.length > 0)
+      if (file) {
+        const f = file as FileLedger<StoredRecord>;
+        // A finished job's current version holds its whole history; earlier versions are stubbed.
+        for (const id of finished) compacted += await f.compactHistory(id);
+        // The control and slot records gain a version per claim and change: stub the old ones.
+        compacted += await f.compactHistory("control");
+        compacted += await f.compactHistory("slots");
+      }
+      if (expired.length > 0)
         await cas("control", control, (cur) => ({
           ...cur,
-          jobs: cur.jobs.filter((id) => !done.includes(id)),
+          jobs: cur.jobs.filter((id) => !expired.includes(id)),
         }));
-      return { compacted, dropped: done.length };
+      return { compacted, dropped: expired.length };
     },
   };
 }

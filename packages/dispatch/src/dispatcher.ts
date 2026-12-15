@@ -1538,6 +1538,7 @@ export function createDispatcher(options: DispatcherOptions) {
         }));
     const interval = Math.min(...config.sources.map((s) => s.pollIntervalSeconds), 3600) * 1000;
     let backoff = 0;
+    let retained = clock();
     const running = new Set<Promise<unknown>>();
     let n = 0;
     while (!opts.drain.aborted && !opts.abort.aborted) {
@@ -1552,6 +1553,11 @@ export function createDispatcher(options: DispatcherOptions) {
           errors = items.filter((i) => i.action === "error").length;
         }
         await reconcile();
+        // Hourly: stub superseded versions so a long watch does not grow the ledger unbounded.
+        if (clock() - retained >= 3_600_000) {
+          retained = clock();
+          await store.retain(config.retention.days);
+        }
         while (!opts.drain.aborted && running.size < config.limits.globalConcurrent) {
           const c = await claimNext();
           if (!("claimed" in c)) break;

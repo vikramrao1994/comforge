@@ -459,6 +459,45 @@ describe("configuration", () => {
   });
 });
 
+describe("retention", () => {
+  test.skipIf(!posix)(
+    "finished jobs are compacted at once and dropped from the index after retainDays",
+    async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "dispatch-retain-"));
+      chmodSync(dir, 0o700);
+      const clock = { now: Date.parse("2026-12-15T10:00:00Z") };
+      const store = createDispatchStore({ directory: dir, clock: () => clock.now, holder: "h" });
+      const candidate = CandidateSchema.parse({
+        schema: SCHEMAS.candidate,
+        kind: "initial",
+        repository: REPO,
+        repositoryId: REPO_ID,
+        ticket: "ACME-101",
+        issue: 12,
+        specDigest: DIGEST,
+        baseBranch: "main",
+      });
+      const { job } = await store.record(candidate, {
+        priority: 0,
+        deadlineHours: 72,
+        maxQueue: 10,
+      });
+      for (let i = 0; i < 5; i++)
+        await store.update(job.operationId, (j) => ({ ...j, priority: i }));
+      await store.update(job.operationId, (j) => ({ ...j, state: "cancelled" }));
+      const first = await store.retain(30);
+      expect(first.compacted).toBeGreaterThanOrEqual(6);
+      expect(first.dropped).toBe(0);
+      expect((await store.get(job.operationId))?.state).toBe("cancelled");
+      clock.now += 31 * 86_400_000;
+      expect((await store.retain(30)).dropped).toBe(1);
+      expect(await store.list()).toEqual([]);
+      // The identity stays used: the record is still readable by id.
+      expect((await store.get(job.operationId))?.state).toBe("cancelled");
+    },
+  );
+});
+
 describe("the file ledger across processes", () => {
   test.skipIf(!posix)(
     "dispatchers in separate processes: one claim wins",
