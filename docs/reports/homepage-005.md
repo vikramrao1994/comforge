@@ -249,7 +249,11 @@ not:
   `mcp/v0.17.0` tag file by file, 42 files, 0 differ, with provenance; its integrity is the
   registry's), and the planning baseline `releases/baseline/mcp/` copied from it. The rehearsal
   then passes for every package. The security check reports the baseline as a modified
-  protected path (a warning, not a block), as every records round does.
+  protected path (a warning, not a block), as every records round does. With the record, the
+  docs that name the published `@comforge/mcp` now name 0.17.0 (`bun run validate versions`), and
+  the `mcp-host` example pins it (installed from npm, type-checked and run on Node and Bun).
+  Decision 0013 keeps 0.16.0, reworded: it is the release the harness and the hosted Worker
+  adopted, and both still pin it; moving them is a separate change.
 
 ## Limits and residual risks
 
