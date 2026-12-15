@@ -124,6 +124,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     const manifest = JSON.parse(readFileSync(path.join(consumer, "node_modules", "@comforge", "cli", "package.json"), "utf8"));
     expect(manifest.peerDependenciesMeta).toEqual({
       "@comforge/artifacts": { optional: true },
+      "@comforge/dispatch": { optional: true },
       "@comforge/knowledge": { optional: true },
       "@comforge/validation": { optional: true },
     });
@@ -144,6 +145,9 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     const exchange = spawnSync(runtime, [bin, "artifacts", "inspect", "x", "--json"], { cwd: repo, env, encoding: "utf8" });
     expect(exchange.status).toBe(2);
     expect(JSON.parse(exchange.stderr.slice(exchange.stderr.indexOf("{"))).detail.reason).toBe("artifacts-not-installed");
+    const dispatcher = spawnSync(runtime, [bin, "dispatch", "status", "--json"], { cwd: repo, env, encoding: "utf8" });
+    expect(dispatcher.status).toBe(2);
+    expect(JSON.parse(dispatcher.stderr.slice(dispatcher.stderr.indexOf("{"))).detail.reason).toBe("dispatch-not-installed");
     // Every other command still starts: nothing knowledge-related is loaded for it.
     const other = spawnSync(runtime, [bin, "capabilities", "--json"], { cwd: repo, env, encoding: "utf8" });
     expect(other.status).toBe(0);
