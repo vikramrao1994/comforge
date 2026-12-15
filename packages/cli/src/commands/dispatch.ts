@@ -1093,6 +1093,12 @@ interface SummaryLike {
 const recoveryOn = (result: Record<string, unknown>): boolean =>
   (result.recovery as { enabled?: boolean } | undefined)?.enabled === true;
 
+const AUTOMATIC: Readonly<Record<string, string>> = {
+  launch: "starts an agent again in the same checkout",
+  verify: "verifies the committed head",
+  deliver: "resumes the delivery",
+};
+
 /** What the dispatcher will do with a job by itself, and when; null when that is nothing to say. */
 function scheduled(j: SummaryLike): string | null {
   const r = j.recovery;
@@ -1100,8 +1106,9 @@ function scheduled(j: SummaryLike): string | null {
     return `waits for its agent's cooldown until ${j.notBefore}`;
   if (!r) return null;
   if (j.state === "ready" || !["blocked", "failed", "uncertain"].includes(String(j.state)))
-    return r.action !== "none" ? `continues with: ${r.action}` : null;
-  if (r.action !== "none" && r.nextRetryAt) return `automatic ${r.action} at ${r.nextRetryAt}`;
+    return r.action !== "none" ? `${AUTOMATIC[r.action] ?? r.action} next` : null;
+  if (r.action !== "none" && r.nextRetryAt)
+    return `${AUTOMATIC[r.action] ?? r.action} at ${r.nextRetryAt}`;
   if (r.nextRetryAt) return `reads the remote again at ${r.nextRetryAt}`;
   return null;
 }

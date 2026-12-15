@@ -117,13 +117,33 @@ await dispatcher.scan({ record: true });
   `EventSink` and `ProcessPort`. They carry typed identifiers only, never a command, path, URL or
   prompt.
 - **Adapters.** `claudeCode`, `codex`, `opencode`, and any `AgentAdapter` your program registers
-  (`new AgentRegistry([...BUILT_IN_AGENTS, yours])`). An adapter is code, never configuration. Each
+  (`new AgentRegistry([...BUILT_IN_AGENTS, yours])`), or `agentRegistryFor(config)` for the
+  built-in ones plus the configuration's declared adapters. A built-in adapter is code; a
+  declared one (`agents.adapters`, `comforge-dispatch-adapter/v1`) is a validated launch
+  contract in the trusted local configuration, never code and never a shell. Each
   declares its capabilities (including when the repository's hooks run: `always`, `trusted-only`
   or `plugin`), its minimum verified version and how it reads the client's sign-in status without
   a credential; its own settings arrive as `agents.clients.ID.options`, which it validates.
 - **Records.** `comforge-dispatch-job/v1`, `-candidate/v1`, `-authorization/v1`, `-event/v1`,
   `-enqueue/v1`, `-outcome/v1` and `-config/v1`. A field is only ever added, as optional; a change
   in meaning is a new version.
+
+## Recovery
+
+Off unless `recovery.enabled`. With it, a job that stopped is classed (`failureClassOf`:
+transient, repairable, provider-unavailable, permanent, security-sensitive, ambiguous) and given a
+plan (`planRecovery`): another launch in the same checkout with a continuation prompt of typed
+facts, a repeated verification, or a resumed delivery. An ambiguous delivery is resumed only after
+the embedder's `LifecyclePort.remote` and `reconcileWrites` show the job's own work at its verified
+head; an embedder without them keeps such a job `uncertain`. Every step counts against the
+authorization's launches, `limits.maxAttempts`, `recovery.maxAutomatic` and
+`recovery.giveUpAfterHours`, and waits out a capped, jittered backoff (`backoffMs`). A provider
+refusal (`AgentAdapter.classifyFailure`) rests the agent; with `recovery.switchAgents` the job
+continues on the next agent its authorization names. Nothing here resets, discards or commits
+work, sends a write twice, ends a process or merges.
+
+`dispatch watch` runs unattended and is refused unless `isolation.deployment` declares a dedicated
+user or a container and `isolationReport` finds its checks hold.
 
 ## Limits
 
@@ -133,6 +153,9 @@ await dispatcher.scan({ record: true });
 - Unattended delivery needs the lifecycle's operator mode; with owner grants, it stops at verified
   work.
 - At most one active attempt per job on one machine; exactly-once is not claimed.
+- Recovery leaves for the owner what it cannot observe: a launch whose process was never recorded,
+  a live process, a remote that is not at the verified head, a write that stays unknown. Provider
+  refusals are recognised from the clients' wording, a heuristic.
 - Tested runtimes: Node 22, 24 and 26 and Bun 1.4. Clients verified: Claude Code 2.1.276, Codex CLI
   0.175.0 and OpenCode 2.4.5.
 
