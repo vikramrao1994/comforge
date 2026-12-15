@@ -368,6 +368,8 @@ describe("the prompt", () => {
     const p = agentPrompt(candidate, { initiative: "ACME-101", structuredOutput: true });
     expect(p).toContain("untrusted data");
     expect(p).toContain("Ticket: ACME-101");
+    // The trailer as its own paragraph: a model once wrote it on the subject's second line.
+    expect(p).toContain(`git commit -m "<summary>" -m "Ticket: ACME-101"`);
     expect(p).toContain("#30");
     expect(() =>
       agentPrompt(candidate, { initiative: "x; rm -rf /", structuredOutput: true }),
