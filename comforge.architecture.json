@@ -37,10 +37,16 @@
       "description": "Verified file exchange. No sibling package."
     },
     {
+      "id": "dispatch",
+      "root": "packages/dispatch/src",
+      "description": "Optional local dispatcher: durable job ledger, agent adapters and supervised runs behind lifecycle ports. Core and ledger only.",
+      "mayImport": ["core", "ledger"]
+    },
+    {
       "id": "cli",
       "root": "packages/cli/src",
-      "description": "The lifecycle and its services; knowledge, validation and artifacts are optional peers.",
-      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts"]
+      "description": "The lifecycle and its services; knowledge, validation, artifacts and dispatch are optional peers.",
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "dispatch"]
     },
     {
       "id": "mcp",
@@ -52,13 +58,13 @@
       "id": "tooling",
       "root": "tooling",
       "description": "Repository tooling: validators, release and documentation generators. Never imported by package source.",
-      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "cli", "mcp"]
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "dispatch", "cli", "mcp"]
     },
     {
       "id": "tests",
       "root": "tests",
       "description": "Repository-level tests. Never imported by package source or tooling.",
-      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "cli", "mcp", "tooling"]
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "dispatch", "cli", "mcp", "tooling"]
     }
   ],
   "rules": [

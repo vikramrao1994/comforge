@@ -1,0 +1,138 @@
+<p align="center">
+  <a href="https://github.com/vikramrao1994/comforge">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/vikramrao1994/comforge/raw/main/docs/assets/brand/comforge-logo-dark.svg">
+      <img alt="Comforge" src="https://github.com/vikramrao1994/comforge/raw/main/docs/assets/brand/comforge-logo-light.svg" height="40">
+    </picture>
+  </a>
+</p>
+
+# @comforge/dispatch
+
+A local dispatcher for Comforge. It finds the specifications and revision requests you
+authorized, runs your signed-in coding agent (Claude Code, Codex or OpenCode) in the governed
+checkout, and verifies and delivers through the Comforge lifecycle. It runs on your machine with
+your agents' own logins: no hosted service, no daemon, no network listener. It never merges.
+
+[![npm](https://img.shields.io/npm/v/@comforge/dispatch?label=npm&color=1f2937)](https://www.npmjs.com/package/@comforge/dispatch)
+[![License](https://img.shields.io/npm/l/@comforge/dispatch?color=1f2937)](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)
+
+Part of [Comforge](https://github.com/vikramrao1994/comforge). Most people use it through
+[`@comforge/cli`](https://www.npmjs.com/package/@comforge/cli) (`comforge dispatch …`), which loads
+it as an optional peer. [Guide](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/local-dispatch.md)
+· [decision](https://github.com/vikramrao1994/comforge/blob/main/docs/decisions/0014-local-dispatch.md)
+
+## Install
+
+```sh
+npm install --save-exact @comforge/cli @comforge/dispatch      # or: bun add --exact …
+```
+
+## With the CLI
+
+```sh
+comforge dispatch doctor                       # configuration, agents' versions and sign-in method
+comforge dispatch scan --record                # queue eligible work; it waits for you
+comforge dispatch authorize JOB --expect-digest HEX
+comforge dispatch run --once                   # plan: the job it would take
+comforge dispatch run --once --execute         # start → agent → verify → deliver (draft)
+comforge dispatch watch --execute              # the same, in a foreground loop
+comforge dispatch status                       # the queue; inspect JOB for one job
+```
+
+The configuration is a local file (`~/.config/comforge/dispatch.json`, mode 0600), off until
+`enabled: true`; the [guide](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/local-dispatch.md)
+walks through it.
+
+## What decides that a job runs
+
+Only an owner authorization bound to the job's exact identity: repository name and numeric id,
+ticket, issue and specification digest, plus the pull request, reviewed head and review digest for
+a revision. Its scope also names the agents, launches, delivery and expiry. It comes from
+`dispatch authorize` on your machine, or as an Ed25519-signed `comforge-dispatch-authorization/v1`
+checked against the repository's committed owner keys (`signAuthorization` signs one). A label,
+comment text, an advisory review or a published specification never authorizes anything. The
+authorization and the work are checked again before the launch and before delivery, and
+`deliver` keeps its own authorization.
+
+## Job states
+
+```mermaid
+stateDiagram-v2
+  accTitle: Dispatch job states
+  accDescr: A job is discovered, waits for authorization, becomes ready, is claimed, prepared, run, verified and delivered. Any step can block or fail it; an ambiguous one makes it uncertain, which only owner recovery leaves. A newer identity supersedes a queued job.
+  [*] --> discovered
+  discovered --> awaiting_authorization
+  awaiting_authorization --> ready: exact owner authorization
+  ready --> claimed: compare-and-swap, fencing token
+  claimed --> preparing: rechecked
+  preparing --> running: governed checkout validated
+  running --> verifying: agent exited 0
+  verifying --> delivering: verify PASS at the new head
+  verifying --> completed: delivery left to the owner
+  delivering --> completed: published, read back
+  running --> failed: exit, timeout
+  preparing --> blocked: refusal
+  running --> uncertain: lease lost, crash
+  delivering --> uncertain: ambiguous write
+  uncertain --> blocked: dispatch recover
+  blocked --> ready: dispatch retry
+  failed --> ready: dispatch retry
+  ready --> superseded: new digest or head
+```
+
+An `uncertain` job is never run again by itself: `dispatch recover` reconciles the agent process
+(pid and start time) and the lifecycle record first.
+
+## As a library
+
+```ts
+import {
+  AgentRegistry,
+  BUILT_IN_AGENTS,
+  createDispatcher,
+  createDispatchStore,
+  defaultPaths,
+  loadDispatchConfig,
+  stateDirectoryOf,
+  systemProcesses,
+} from "@comforge/dispatch";
+
+const config = loadDispatchConfig(defaultPaths(process.env).config);
+const dispatcher = createDispatcher({
+  config,
+  store: createDispatchStore({ directory: stateDirectoryOf(config, process.env), clock: Date.now }),
+  agents: new AgentRegistry(BUILT_IN_AGENTS),
+  repositories: (key, entry) => myPorts(entry), // your TrackerPort and LifecyclePort
+  processes: systemProcesses,
+  clock: Date.now,
+  env: process.env,
+});
+await dispatcher.scan({ record: true });
+```
+
+- **Ports.** `TrackerPort` (GitHub reads), `LifecyclePort` (start or revise, verify, deliver,
+  status), `TriggerSource` (`githubPollSource`, `fixtureSource`, your own webhook or CI source),
+  `EventSink` and `ProcessPort`. They carry typed identifiers only, never a command, path, URL or
+  prompt.
+- **Adapters.** `claudeCode`, `codex`, `opencode`, and any `AgentAdapter` your program registers.
+  An adapter is code, never configuration. Each declares its capabilities, its minimum verified
+  version and how it reads the client's sign-in status without a credential.
+- **Records.** `comforge-dispatch-job/v1`, `-candidate/v1`, `-authorization/v1`, `-event/v1`,
+  `-enqueue/v1`, `-outcome/v1` and `-config/v1`. A field is only ever added, as optional; a change
+  in meaning is a new version.
+
+## Limits
+
+- macOS and Linux, on a local POSIX filesystem with hard links; Windows is refused.
+- The checkout is not a sandbox: agents run as you, inside their own permissions and the
+  repository's hooks. Isolate the host for unattended use.
+- Unattended delivery needs the lifecycle's operator mode; with owner grants, it stops at verified
+  work.
+- At most one active attempt per job on one machine; exactly-once is not claimed.
+- Tested runtimes: Node 22, 24 and 26 and Bun 1.4. Clients verified: Claude Code 2.1.276, Codex CLI
+  0.175.0 and OpenCode 2.4.5.
+
+## License
+
+[Apache-2.0](https://github.com/vikramrao1994/comforge/blob/main/LICENSE)

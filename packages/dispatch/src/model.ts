@@ -1,0 +1,296 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+
+/**
+ * The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the
+ * job state machine. Pure: no I/O, no clock, no environment.
+ *
+ * A schema name is a compatibility contract. A field is only ever added as optional; a change in
+ * meaning is a new `/vN` schema, and the old one keeps being read.
+ */
+
+export const SCHEMAS = {
+  candidate: "comforge-dispatch-candidate/v1",
+  authorization: "comforge-dispatch-authorization/v1",
+  job: "comforge-dispatch-job/v1",
+  event: "comforge-dispatch-event/v1",
+  enqueue: "comforge-dispatch-enqueue/v1",
+  outcome: "comforge-dispatch-outcome/v1",
+  config: "comforge-dispatch-config/v1",
+  control: "comforge-dispatch-control/v1",
+  slots: "comforge-dispatch-slots/v1",
+  result: "comforge-dispatch-result/v1",
+} as const;
+
+export const Sha40 = z.string().regex(/^[0-9a-f]{40}$/, "a full 40-character commit SHA");
+export const Sha64 = z.string().regex(/^[0-9a-f]{64}$/, "a 64-character SHA-256");
+export const IsoTime = z.string().datetime({ offset: true });
+export const Positive = z.number().int().positive().max(1_000_000_000);
+/** `owner/name`, as GitHub spells it. */
+export const RepositoryName = z
+  .string()
+  .regex(/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/, "owner/name");
+/** A ticket id: the lifecycle's own pattern is checked again by `start`. */
+export const TicketId = z.string().regex(/^[A-Za-z][A-Za-z0-9._-]{0,79}$/, "a ticket id");
+/** An agent adapter id: lowercase, no path, no flag. */
+export const AgentId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "an agent id");
+
+export const WORK_KINDS = ["initial", "revision"] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+
+/**
+ * One unit of work the dispatcher may run, exactly as it was verified at discovery. Everything in
+ * it is a typed identifier read from GitHub by the tracker and checked there: an issue whose
+ * published specification marker matches its body, or an open, same-repository pull request
+ * whose latest trusted advisory review is at its current head. Nothing in it is prose.
+ */
+export const CandidateSchema = z
+  .object({
+    schema: z.literal(SCHEMAS.candidate),
+    kind: z.enum(WORK_KINDS),
+    repository: RepositoryName,
+    /** GitHub's numeric repository id: survives a rename, refuses a look-alike. */
+    repositoryId: Positive,
+    ticket: TicketId,
+    issue: Positive,
+    specDigest: Sha64,
+    baseBranch: z.string().min(1).max(255),
+    /** Revision only: the pull request, its head as reviewed, and the review's digest. */
+    revision: z
+      .object({
+        pullRequest: Positive,
+        reviewedHead: Sha40,
+        reviewDigest: Sha64,
+        reviewCommentId: Positive,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .superRefine((c, ctx) => {
+    if ((c.kind === "revision") !== (c.revision !== undefined))
+      ctx.addIssue({
+        code: "custom",
+        message: "a revision, and only a revision, names its review",
+      });
+  });
+export type Candidate = z.infer<typeof CandidateSchema>;
+
+/**
+ * The deduplication key. An initial job is one per specification revision (a changed body is new
+ * work and needs a new authorization); a revision job is one per reviewed head and review.
+ */
+export function candidateKey(c: Candidate): string {
+  return c.kind === "initial"
+    ? ["initial", c.repositoryId, c.ticket, c.issue, c.specDigest].join("\n")
+    : [
+        "revision",
+        c.repositoryId,
+        c.ticket,
+        c.revision?.pullRequest,
+        c.revision?.reviewedHead,
+        c.revision?.reviewDigest,
+      ].join("\n");
+}
+
+/** What a newer candidate of the same stream supersedes: one issue, or one pull request. */
+export function streamKey(c: Candidate): string {
+  return c.kind === "initial"
+    ? `initial:${c.repositoryId}:${c.issue}`
+    : `revision:${c.repositoryId}:${c.revision?.pullRequest}`;
+}
+
+export const jobIdFor = (c: Candidate): string =>
+  `job-${createHash("sha256").update(candidateKey(c)).digest("hex").slice(0, 32)}`;
+
+export const JOB_ID = /^job-[0-9a-f]{32}$/;
+
+// --- the state machine --------------------------------------------------------------------
+
+export const JOB_STATES = [
+  "discovered",
+  "awaiting_authorization",
+  "ready",
+  "claimed",
+  "preparing",
+  "running",
+  "verifying",
+  "delivering",
+  "completed",
+  "blocked",
+  "failed",
+  "cancelled",
+  "uncertain",
+  "superseded",
+] as const;
+export type JobState = (typeof JOB_STATES)[number];
+
+/** States in which a dispatcher holds the job's lease and may be doing something. */
+export const ACTIVE_STATES: readonly JobState[] = [
+  "claimed",
+  "preparing",
+  "running",
+  "verifying",
+  "delivering",
+];
+/** States nothing leaves. */
+export const TERMINAL_STATES: readonly JobState[] = ["completed", "cancelled", "superseded"];
+/**
+ * States that only an owner command leaves: `retry` (blocked, failed) or `recover` (uncertain).
+ * The dispatcher never leaves them by itself.
+ */
+export const HELD_STATES: readonly JobState[] = ["blocked", "failed", "uncertain"];
+
+const TRANSITIONS: Readonly<Record<JobState, readonly JobState[]>> = {
+  discovered: ["awaiting_authorization", "ready", "superseded", "cancelled", "blocked"],
+  awaiting_authorization: ["ready", "superseded", "cancelled", "blocked"],
+  ready: ["claimed", "awaiting_authorization", "superseded", "cancelled", "blocked"],
+  claimed: ["preparing", "ready", "blocked", "failed", "cancelled", "superseded", "uncertain"],
+  preparing: ["running", "blocked", "failed", "cancelled", "superseded", "uncertain"],
+  running: ["verifying", "blocked", "failed", "cancelled", "uncertain"],
+  verifying: ["delivering", "completed", "blocked", "failed", "cancelled", "uncertain"],
+  delivering: ["completed", "blocked", "failed", "uncertain"],
+  completed: [],
+  blocked: ["ready", "cancelled", "superseded"],
+  failed: ["ready", "cancelled", "superseded"],
+  // Only `recover`, after it reconciled the process and the lifecycle, leaves uncertain. A lease
+  // timeout is not proof that a process ended: nothing else moves a job out of uncertain.
+  uncertain: ["completed", "failed", "blocked", "cancelled"],
+  cancelled: [],
+  superseded: [],
+};
+
+export const canTransition = (from: JobState, to: JobState): boolean =>
+  TRANSITIONS[from].includes(to);
+
+export function transitionTable(): Readonly<Record<JobState, readonly JobState[]>> {
+  return TRANSITIONS;
+}
+
+// --- reasons ------------------------------------------------------------------------------
+
+/**
+ * Stable reason codes on a job, an event or a refusal. A code is never renamed or reused for
+ * another meaning; `detail` carries sanitized, bounded identifiers only, never output text.
+ */
+export const REASONS = [
+  "authorization-missing",
+  "authorization-expired",
+  "authorization-revoked",
+  "authorization-mismatch",
+  "authorization-exhausted",
+  "authorization-replayed",
+  "specification-changed",
+  "specification-closed",
+  "head-moved",
+  "review-changed",
+  "pull-request-closed",
+  "fork",
+  "repository-mismatch",
+  "superseded",
+  "paused",
+  "disabled",
+  "agent-unavailable",
+  "agent-unsupported-version",
+  "agent-auth-missing",
+  "agent-auth-unaccepted",
+  "agent-timeout",
+  "agent-cancelled",
+  "agent-exit",
+  "agent-blocked",
+  "agent-no-outcome",
+  "no-change",
+  "checkout-invalid",
+  "prepare-refused",
+  "prepare-failed",
+  "verify-failed",
+  "verify-unavailable",
+  "delivery-not-authorized",
+  "delivery-refused",
+  "delivery-incomplete",
+  "delivery-unverified",
+  "lease-lost",
+  "process-unknown",
+  "deadline-passed",
+  "cancelled-by-owner",
+  "recovered",
+  "retried",
+  "max-attempts",
+  "not-an-initiative",
+  "base-not-allowed",
+  "review-missing",
+  "review-not-actionable",
+  "queue-full",
+  "bootstrap-preview",
+  "known",
+] as const;
+export type Reason = (typeof REASONS)[number];
+
+// --- outcome ------------------------------------------------------------------------------
+
+/**
+ * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.
+ * Completion is the lifecycle's verification at the checkout's head, then its delivery.
+ */
+export const OutcomeSchema = z
+  .object({
+    schema: z.literal(SCHEMAS.outcome),
+    status: z.enum(["completed", "blocked"]),
+    summary: z.string().min(1).max(2000),
+    /** The pull request title the agent proposes (one line); the lifecycle bounds it again. */
+    title: z
+      .string()
+      .min(1)
+      .max(120)
+      .refine((t) => !/[\r\n]/.test(t), "one line")
+      .optional(),
+    /**
+     * The completion result for `deliver` (the repository's completion contract). The lifecycle
+     * validates it; the dispatcher only passes it on, bounded in size.
+     */
+    completion: z
+      .record(z.string(), z.unknown())
+      .refine((c) => JSON.stringify(c).length <= 65_536, "at most 64 KiB")
+      .optional(),
+  })
+  .strict();
+export type AgentOutcome = z.infer<typeof OutcomeSchema>;
+
+/** The JSON Schema an agent client validates its final answer against. */
+export const OUTCOME_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["schema", "status", "summary"],
+  properties: {
+    schema: { type: "string", const: SCHEMAS.outcome },
+    status: { type: "string", enum: ["completed", "blocked"] },
+    summary: { type: "string", minLength: 1, maxLength: 2000 },
+    title: { type: "string", minLength: 1, maxLength: 120 },
+    completion: { type: "object" },
+  },
+} as const;
+
+// --- enqueue ------------------------------------------------------------------------------
+
+/**
+ * The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers
+ * only. No command, path, environment, URL or prompt can be expressed. The dispatcher resolves
+ * the repository through its own allowlist and verifies everything on GitHub again; an enqueue
+ * never authorizes anything.
+ */
+export const EnqueueSchema = z
+  .object({
+    schema: z.literal(SCHEMAS.enqueue),
+    repository: RepositoryName,
+    kind: z.enum(WORK_KINDS),
+    issue: Positive.optional(),
+    pullRequest: Positive.optional(),
+  })
+  .strict()
+  .superRefine((e, ctx) => {
+    if (e.kind === "initial" && (e.issue === undefined || e.pullRequest !== undefined))
+      ctx.addIssue({ code: "custom", message: "an initial request names an issue only" });
+    if (e.kind === "revision" && (e.pullRequest === undefined || e.issue !== undefined))
+      ctx.addIssue({ code: "custom", message: "a revision request names a pull request only" });
+  });
+export type EnqueueRequest = z.infer<typeof EnqueueSchema>;

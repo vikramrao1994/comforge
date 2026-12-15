@@ -25,6 +25,7 @@ export const PACKAGE_IDS = [
   "knowledge",
   "validation",
   "artifacts",
+  "dispatch",
   "cli",
   "mcp",
 ] as const;
@@ -173,6 +174,26 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     tests: ["packages/artifacts/test"],
     // Not installed by a downstream consumer yet; adoption starts after its first release.
     consumedDownstream: false,
+  },
+  // Optional local dispatcher: the CLI loads it as an optional peer for `comforge dispatch`.
+  "@comforge/dispatch": {
+    id: "dispatch",
+    name: "@comforge/dispatch",
+    dir: "packages/dispatch",
+    example: "examples/dispatch-consumer",
+    tagPrefix: "dispatch/v",
+    releaseBranch: "releases/dispatch",
+    assets: {
+      ".github/workflows/npm-publish-dispatch.yml": `${ASSETS_DIR}/npm-publish-dispatch.yml`,
+      ...NPM_HELPER,
+    },
+    npmWorkflow: ".github/workflows/npm-publish-dispatch.yml",
+    pinDir: "releases/baseline/dispatch",
+    dependsOn: ["@comforge/core", "@comforge/ledger"],
+    tests: ["packages/dispatch/test"],
+    // Not installed by a downstream consumer; adoption is a consumer's own decision.
+    consumedDownstream: false,
+    versionConstant: { file: "src/index.ts", name: "DISPATCH_VERSION" },
   },
   "@comforge/cli": {
     id: "cli",

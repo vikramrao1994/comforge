@@ -1,0 +1,316 @@
+import { lstatSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { AgentId, Positive, RepositoryName, SCHEMAS } from "./model.ts";
+
+/**
+ * The dispatcher's configuration: a local file on the machine that runs it, owned by the person
+ * who runs it and writable by nobody else. Never committed: it names local paths and local
+ * agents, and holds no secret (agents keep their own sign-in; trusted keys come from each
+ * repository's committed configuration, never from here).
+ *
+ * Opt-in: `enabled` is false unless set. Unknown keys are refused, not ignored. Every limit has
+ * a safe default and a hard ceiling.
+ */
+
+const AbsolutePath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((p) => path.isAbsolute(p) && !p.includes("\0"), "an absolute path");
+const EnvName = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/, "an environment variable name");
+/** A model alias or id: letters, digits, dots, dashes; never a flag. */
+const ModelName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/, "a model name");
+/** A Claude Code permission rule such as `Edit` or `Bash(bun test:*)`. */
+const ToolRule = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}(?:\([^\n()]{1,200}\))?$/, "a tool permission rule");
+
+/** Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. */
+export const SECRET_ENV =
+  /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_KEY|APIKEY|PRIVATE_KEY|ACCESS_KEY|SESSION_KEY|AUTH)/;
+
+/**
+ * The trusted local repository map: a source names repositories by these keys, and every identity
+ * (GitHub repository and its numeric id, the primary checkout) comes from here, never from an
+ * event, an enqueue request or an issue.
+ */
+export const RepositoryEntrySchema = z
+  .object({
+    repository: RepositoryName,
+    repositoryId: Positive,
+    /** The primary checkout the lifecycle runs from (never the agent's working directory). */
+    checkout: AbsolutePath,
+    /** Base branches whose specifications and pull requests are eligible; empty = the configured base. */
+    baseBranches: z.array(z.string().min(1).max(255)).max(16).default([]),
+    priority: z.number().int().min(-100).max(100).default(0),
+    /** Whether open pull requests with a trusted revision review are discovered. */
+    revisions: z.boolean().default(true),
+    /** This repository's agent, when not `agents.default`. */
+    agent: AgentId.optional(),
+  })
+  .strict();
+export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
+
+export const AgentEntrySchema = z
+  .object({
+    /** Absolute path of the client executable; resolved on PATH (and reported by `doctor`) when absent. */
+    executable: AbsolutePath.optional(),
+    model: ModelName.optional(),
+    /** Claude Code: the tools allowed without a prompt (anything else is denied, never asked). */
+    allowedTools: z.array(ToolRule).max(64).optional(),
+    /** Sign-in methods accepted; the default accepts only the client's own subscription sign-in. */
+    acceptedAuthMethods: z
+      .array(z.string().regex(/^[a-z0-9._-]{1,40}$/))
+      .max(8)
+      .optional(),
+    /** OpenCode: its sign-in cannot be inspected without reading credentials; accept it explicitly. */
+    acceptUnverifiedAuth: z.boolean().default(false),
+    /** Extra directories for the agent's PATH (bun, node, git), absolute. */
+    path: z.array(AbsolutePath).max(16).default([]),
+    /** Further variable names passed through; secret-looking names are refused. */
+    passEnv: z
+      .array(EnvName)
+      .max(32)
+      .default([])
+      .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    maxOutputBytes: z
+      .number()
+      .int()
+      .min(4096)
+      .max(16 * 1024 * 1024)
+      .default(1024 * 1024),
+  })
+  .strict();
+export type AgentEntry = z.infer<typeof AgentEntrySchema>;
+
+export const SourceSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("github-poll"),
+      /** Keys of `repositories`. */
+      repositories: z
+        .array(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/))
+        .min(1)
+        .max(64),
+      pollIntervalSeconds: z.number().int().min(60).max(86_400).default(300),
+      /**
+       * `preview`: the first scan of a repository records nothing and only sets its cursor, so a
+       * backlog that predates enablement is never queued by discovery (an owner can still
+       * `authorize` one item explicitly). `record`: the first scan queues what it finds.
+       */
+      bootstrap: z.enum(["preview", "record"]).default("preview"),
+    })
+    .strict(),
+]);
+export type SourceConfig = z.infer<typeof SourceSchema>;
+
+export const LimitsSchema = z
+  .object({
+    globalConcurrent: z.number().int().min(1).max(8).default(1),
+    perRepositoryConcurrent: z.number().int().min(1).max(4).default(1),
+    maxQueued: z.number().int().min(1).max(1000).default(50),
+    attemptTimeoutSeconds: z.number().int().min(60).max(43_200).default(7200),
+    /** Agent launches per job, across explicit retries (an authorization may allow fewer). */
+    maxAttempts: z.number().int().min(1).max(5).default(2),
+    leaseSeconds: z.number().int().min(60).max(86_400).default(900),
+    /** A queued job not started within this many hours is blocked (`deadline-passed`). */
+    deadlineHours: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 30)
+      .default(72),
+    /** Upper bound on GitHub pages read per repository and scan. */
+    maxPages: z.number().int().min(1).max(50).default(10),
+  })
+  .strict();
+
+export const DispatchConfigSchema = z
+  .object({
+    schema: z.literal(SCHEMAS.config),
+    enabled: z.boolean().default(false),
+    /** Where the job ledger lives; default under the user's state directory. */
+    stateDirectory: AbsolutePath.optional(),
+    sources: z.array(SourceSchema).max(8).default([]),
+    repositories: z
+      .record(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/), RepositoryEntrySchema)
+      .default({}),
+    authorization: z
+      .object({
+        /** v1 has one mode: an owner decision, verified, bound to the exact identity. */
+        mode: z.literal("verified-owner").default("verified-owner"),
+        requireExactIdentity: z.literal(true).default(true),
+        /** `dispatch authorize` on this machine (policy, like the lifecycle's operator mode). */
+        local: z.boolean().default(true),
+        /** Owner-signed authorizations, verified against each repository's committed keys. */
+        signed: z.boolean().default(true),
+        /** Look for signed authorizations in specification issue comments (unattended approval). */
+        issueComments: z.boolean().default(false),
+        /** Authorization ids refused from now on (revocation only narrows). */
+        revoked: z.array(z.string().uuid()).max(1000).default([]),
+      })
+      .strict()
+      .default({
+        mode: "verified-owner",
+        requireExactIdentity: true,
+        local: true,
+        signed: true,
+        issueComments: false,
+        revoked: [],
+      }),
+    agents: z
+      .object({
+        default: AgentId.default("claude-code"),
+        allowed: z.array(AgentId).min(1).max(8).default(["claude-code"]),
+        clients: z.record(AgentId, AgentEntrySchema).default({}),
+      })
+      .strict()
+      .default({ default: "claude-code", allowed: ["claude-code"], clients: {} }),
+    limits: LimitsSchema.default(LimitsSchema.parse({})),
+    delivery: z
+      .object({
+        /** Pull requests are opened as drafts unless an authorization and this both allow ready. */
+        draft: z.boolean().default(true),
+        /** Never true: the dispatcher never merges. Present so the intent is explicit. */
+        autoMerge: z.literal(false).default(false),
+      })
+      .strict()
+      .default({ draft: true, autoMerge: false }),
+    events: z
+      .object({
+        /** `local-jsonl`: also append each event as a JSON line to `path` (metadata only). */
+        mode: z.enum(["none", "local-jsonl"]).default("none"),
+        path: AbsolutePath.optional(),
+        /** Never true: prompts, output and host paths never enter an event. */
+        includePrompts: z.literal(false).default(false),
+      })
+      .strict()
+      .default({ mode: "none", includePrompts: false }),
+    retention: z
+      .object({ days: z.number().int().min(1).max(3650).default(30) })
+      .strict()
+      .default({ days: 30 }),
+  })
+  .strict()
+  .superRefine((c, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    const seen = new Set<string>();
+    for (const [key, r] of Object.entries(c.repositories)) {
+      const name = r.repository.toLowerCase();
+      if (seen.has(name)) issue(`${r.repository} is listed twice`);
+      seen.add(name);
+      if (r.agent && !c.agents.allowed.includes(r.agent))
+        issue(`repositories.${key}.agent is not in agents.allowed`);
+    }
+    for (const source of c.sources)
+      for (const key of source.repositories)
+        if (!c.repositories[key]) issue(`source repository ${key} is not in repositories`);
+    if (!c.agents.allowed.includes(c.agents.default))
+      issue("agents.default is not in agents.allowed");
+    if (c.events.mode === "local-jsonl" && !c.events.path)
+      issue("events.path is required for local-jsonl");
+  });
+export type DispatchConfig = z.infer<typeof DispatchConfigSchema>;
+
+/** The agent a repository's work runs on. */
+export const agentFor = (config: DispatchConfig, entry: RepositoryEntry): string =>
+  entry.agent ?? config.agents.default;
+
+/** The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. */
+export function repositoryEntry(
+  config: DispatchConfig,
+  repository: string,
+): { key: string; entry: RepositoryEntry } | null {
+  for (const [key, entry] of Object.entries(config.repositories))
+    if (entry.repository.toLowerCase() === repository.toLowerCase()) return { key, entry };
+  return null;
+}
+
+export class ConfigError extends Error {
+  readonly code: "config-missing" | "config-invalid" | "config-unsafe";
+  readonly detail: Record<string, unknown>;
+  constructor(code: ConfigError["code"], message: string, detail: Record<string, unknown> = {}) {
+    super(message);
+    this.name = "ConfigError";
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+export function parseDispatchConfig(value: unknown): DispatchConfig {
+  const parsed = DispatchConfigSchema.safeParse(value);
+  if (!parsed.success)
+    throw new ConfigError("config-invalid", "the dispatch configuration is invalid", {
+      issues: parsed.error.issues
+        .slice(0, 10)
+        .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`),
+    });
+  return parsed.data;
+}
+
+/** Default locations, following the XDG base directories on every POSIX platform. */
+export function defaultPaths(env: Readonly<Record<string, string | undefined>>): {
+  config: string;
+  state: string;
+} {
+  const home = env.HOME ?? "";
+  const configHome =
+    env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME)
+      ? env.XDG_CONFIG_HOME
+      : path.join(home, ".config");
+  const stateHome =
+    env.XDG_STATE_HOME && path.isAbsolute(env.XDG_STATE_HOME)
+      ? env.XDG_STATE_HOME
+      : path.join(home, ".local", "state");
+  return {
+    config: path.join(configHome, "comforge", "dispatch.json"),
+    state: path.join(stateHome, "comforge", "dispatch"),
+  };
+}
+
+/**
+ * Reads the configuration file, refusing one that another user could have written: a symbolic
+ * link, a non-file, a file owned by someone else, or one writable by group or others.
+ */
+export function loadDispatchConfig(file: string, options: { uid?: number } = {}): DispatchConfig {
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(file);
+  } catch {
+    throw new ConfigError(
+      "config-missing",
+      `no dispatch configuration at ${file}; the dispatcher is off until one exists`,
+      { file },
+    );
+  }
+  if (stat.isSymbolicLink() || !stat.isFile())
+    throw new ConfigError("config-unsafe", "the dispatch configuration is not a regular file", {
+      file,
+    });
+  const uid = options.uid ?? (typeof process.getuid === "function" ? process.getuid() : undefined);
+  if (uid !== undefined && stat.uid !== uid)
+    throw new ConfigError("config-unsafe", "the dispatch configuration is owned by another user", {
+      file,
+    });
+  if ((stat.mode & 0o022) !== 0)
+    throw new ConfigError(
+      "config-unsafe",
+      "the dispatch configuration is writable by group or others (chmod 600)",
+      { file },
+    );
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new ConfigError("config-invalid", "the dispatch configuration is not JSON", { file });
+  }
+  return parseDispatchConfig(value);
+}
+
+export function stateDirectoryOf(
+  config: DispatchConfig,
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  return config.stateDirectory ?? defaultPaths(env).state;
+}

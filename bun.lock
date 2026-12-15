@@ -10,6 +10,7 @@
         "@comforge/artifacts": "workspace:*",
         "@comforge/cli": "workspace:*",
         "@comforge/core": "workspace:*",
+        "@comforge/dispatch": "workspace:*",
         "@comforge/github": "workspace:*",
         "@comforge/knowledge": "workspace:*",
         "@comforge/ledger": "workspace:*",
@@ -60,11 +61,13 @@
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
+        "@comforge/dispatch": "0.0.0",
         "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.7.0",
       },
       "optionalPeers": [
         "@comforge/artifacts",
+        "@comforge/dispatch",
         "@comforge/knowledge",
         "@comforge/validation",
       ],
@@ -73,6 +76,15 @@
       "name": "@comforge/core",
       "version": "0.4.0",
       "dependencies": {
+        "zod": "^4.6.6",
+      },
+    },
+    "packages/dispatch": {
+      "name": "@comforge/dispatch",
+      "version": "0.0.0",
+      "dependencies": {
+        "@comforge/core": "0.4.0",
+        "@comforge/ledger": "0.1.1",
         "zod": "^4.6.6",
       },
     },
@@ -185,6 +197,8 @@
     "@comforge/cli": ["@comforge/cli@workspace:packages/cli"],
 
     "@comforge/core": ["@comforge/core@workspace:packages/core"],
+
+    "@comforge/dispatch": ["@comforge/dispatch@workspace:packages/dispatch"],
 
     "@comforge/github": ["@comforge/github@workspace:packages/github"],
 
@@ -829,6 +843,8 @@
     "@comforge/cli/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/core/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "@comforge/dispatch/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/github/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
