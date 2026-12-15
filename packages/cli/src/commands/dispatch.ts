@@ -429,6 +429,18 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   try {
     config = d.loadDispatchConfig(file, { uid: uid() });
   } catch (error) {
+    // `doctor` diagnoses: a missing or unsafe configuration is its first failed check.
+    if (error instanceof d.ConfigError && options.action === "doctor")
+      return {
+        result: {
+          action: "doctor",
+          schema: d.SCHEMAS.result,
+          ok: false,
+          checks: [{ id: "config", status: "fail", detail: `${error.message} (${error.code})` }],
+          next: `write ${file} (mode 600): see docs/guides/local-dispatch.md`,
+        },
+        exit: EXIT.refused,
+      };
     if (error instanceof d.ConfigError)
       return fail(CODE_MAP[error.code] ?? "config-invalid", error.message, error.detail);
     throw error;
@@ -579,58 +591,119 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   }
 }
 
-/** The queue and a job's detail as people read them (`--json` keeps the full result). */
+/** The queue, a job, and each action's answer as people read them (`--json` keeps everything). */
 export function renderDispatch(result: Record<string, unknown>): string {
   const action = result.action;
+  const lines: string[] = [];
+  const rows = (items: unknown) =>
+    Array.isArray(items) ? (items as Record<string, unknown>[]) : [];
   if (action === "status") {
-    const jobs = (result.jobs as Record<string, unknown>[]) ?? [];
     const limits = result.limits as { globalConcurrent?: number } | undefined;
-    const lines = [
+    const counts = Object.entries((result.counts as Record<string, number>) ?? {})
+      .map(([k, v]) => `${v} ${k}`)
+      .join(", ");
+    lines.push(
       "comforge dispatch",
-      `  dispatcher: ${result.enabled ? "enabled" : "disabled"} · paused: ${result.paused ? "yes" : "no"} · active ${result.active} / ${limits?.globalConcurrent ?? "?"}`,
-    ];
+      `  dispatcher: ${result.enabled ? "enabled" : "disabled"} · paused: ${result.paused ? "yes" : "no"} · active ${result.active} / ${limits?.globalConcurrent ?? "?"}${counts ? ` · ${counts}` : ""}`,
+    );
+    for (const src of rows(result.sources)) {
+      const last = Object.entries((src.lastScan as Record<string, string | null>) ?? {})
+        .map(([k, v]) => `${k} ${v ?? "never"}`)
+        .join(", ");
+      lines.push(`  source: ${src.kind} every ${src.pollIntervalSeconds} s · last scan: ${last}`);
+    }
+    const jobs = rows(result.jobs);
     if (jobs.length === 0) lines.push("  no jobs");
     for (const j of jobs) {
-      const where = j.kind === "revision" ? `PR ${j.pullRequest}` : `issue ${j.issue}`;
+      const where =
+        j.kind === "revision"
+          ? `PR ${j.pullRequest} · reviewed head ${String(j.reviewedHead ?? "").slice(0, 7)}`
+          : `issue ${j.issue}`;
+      const auth = j.authorization as { source: string; expiresAt: string } | null;
       const detail =
         j.state === "awaiting_authorization"
           ? "authorization missing"
-          : `${j.agent ?? "no agent yet"} · attempt ${j.attempts}`;
+          : j.state === "ready" && auth
+            ? `${auth.source} authorization until ${auth.expiresAt}`
+            : `${j.agent ?? "no agent yet"} · attempt ${j.attempts}`;
       lines.push(
         `  ${String(j.ticket).padEnd(22)} ${String(j.state).toUpperCase().padEnd(24)} ${j.repository} / ${where} · ${detail}${j.reason ? ` · ${j.reason}` : ""}`,
         `    ${j.jobId}`,
       );
     }
+    lines.push(
+      "  actions: inspect JOB · authorize JOB · pause · cancel JOB · recover JOB · retry JOB",
+    );
     return `${lines.join("\n")}\n`;
   }
   if (action === "inspect") {
     const j = result.job as Record<string, unknown> & {
-      candidate: Record<string, unknown>;
+      candidate: Record<string, unknown> & { revision?: Record<string, unknown> };
       authorization: {
         authorization: Record<string, unknown>;
         source: Record<string, unknown>;
         launchesUsed: number;
       } | null;
       attempts: Record<string, unknown>[];
+      lease: { expiresAt: string } | null;
+      delivery: { result: string } | null;
     };
     const c = j.candidate;
     const a = j.authorization;
     const last = j.attempts.at(-1);
-    const where =
-      c.kind === "revision"
-        ? `PR ${(c.revision as Record<string, unknown>)?.pullRequest}`
-        : `issue ${c.issue}`;
-    return `${[
+    const where = c.kind === "revision" ? `PR ${c.revision?.pullRequest}` : `issue ${c.issue}`;
+    const at = Date.parse(String(result.at ?? ""));
+    const elapsed =
+      last && !last.endedAt && Number.isFinite(at)
+        ? ` · running ${Math.round((at - Date.parse(String(last.startedAt))) / 60000)} min`
+        : "";
+    lines.push(
       `comforge dispatch · ${c.ticket} · ${String(j.state).toUpperCase()}${j.reason ? ` (${j.reason})` : ""}`,
       `  job: ${j.operationId}`,
-      `  work: ${c.repository} / ${where} · ${c.kind} · digest ${String(c.specDigest).slice(0, 12)}`,
+      `  work: ${c.repository} / ${where} · ${c.kind}`,
+      c.kind === "revision"
+        ? `  reviewed head: ${c.revision?.reviewedHead} · review digest ${c.revision?.reviewDigest}`
+        : `  specification digest: ${c.specDigest}`,
       `  authorization: ${a ? `${a.source.kind} · ${a.authorization.delivery} delivery · launches ${a.launchesUsed}/${a.authorization.maxLaunches} · expires ${a.authorization.expiresAt}` : "none"}`,
-      `  agent: ${j.agent ?? "-"}${last ? ` · attempt ${last.n} (${last.phase}) · exit ${JSON.stringify(last.exit)}` : ""}`,
+      `  agent: ${j.agent ?? "-"}${last ? ` · attempt ${last.n} (${last.phase})${elapsed} · exit ${JSON.stringify(last.exit)}` : ""}${j.lease ? ` · lease until ${j.lease.expiresAt}` : ""}`,
       `  lifecycle: ${j.initiative ?? "-"} · head ${j.head ? String(j.head).slice(0, 12) : "-"} · PR ${j.pullRequest ?? "-"}`,
-      `  next: ${nextStep(String(j.state))}`,
-    ].join("\n")}\n`;
+      `  next: ${nextStep(j)}`,
+    );
+    return `${lines.join("\n")}\n`;
   }
-  const lines = [`comforge dispatch ${String(action)}`];
+  if (action === "doctor") {
+    lines.push(`comforge dispatch doctor: ${result.ok ? "ok" : "problems found"}`);
+    for (const c of rows(result.checks))
+      lines.push(`  ${String(c.status).padEnd(5)} ${String(c.id).padEnd(24)} ${c.detail}`);
+    if (result.next) lines.push(`  next: ${result.next}`);
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "scan") {
+    const items = rows(result.items);
+    lines.push(`comforge dispatch scan: ${items.length} item(s)`);
+    for (const i of items) {
+      const c = (i.candidate as Record<string, unknown> | undefined) ?? {};
+      const what = c.ticket
+        ? `${c.ticket} ${c.kind === "revision" ? `PR ${c.pullRequest}` : `issue ${c.issue}`}`
+        : JSON.stringify(i.ref ?? {});
+      lines.push(
+        `  ${String(i.action).padEnd(18)} ${i.repository} · ${what}${i.state ? ` · ${i.state}` : ""}${i.reason ? ` · ${i.reason}` : ""}${i.jobId ? ` · ${i.jobId}` : ""}`,
+      );
+      if (c.reviewedHead) lines.push(`    reviewed head ${c.reviewedHead}`);
+      else if (c.specDigest) lines.push(`    digest ${c.specDigest}`);
+    }
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "run") {
+    const j = result.job as Record<string, unknown> | null;
+    lines.push(
+      `comforge dispatch run: ${result.ran ? "ran" : `nothing run (${result.reason})`}`,
+      ...(j ? [`  ${j.ticket} · ${j.state}${j.reason ? ` (${j.reason})` : ""} · ${j.jobId}`] : []),
+      ...(result.reason === "planned" ? ["  next: dispatch run --once --execute"] : []),
+    );
+    return `${lines.join("\n")}\n`;
+  }
+  lines.push(`comforge dispatch ${String(action)}`);
   for (const [key, value] of Object.entries(result))
     if (key !== "action" && value !== undefined)
       lines.push(
@@ -639,19 +712,29 @@ export function renderDispatch(result: Record<string, unknown>): string {
   return `${lines.join("\n")}\n`;
 }
 
-function nextStep(state: string): string {
-  switch (state) {
+function nextStep(
+  j: Record<string, unknown> & {
+    candidate: Record<string, unknown> & { revision?: Record<string, unknown> };
+    delivery: { result: string } | null;
+  },
+): string {
+  const id = String(j.operationId);
+  switch (j.state) {
     case "awaiting_authorization":
-      return "the owner runs dispatch authorize (or posts a signed authorization)";
+      return j.candidate.kind === "revision"
+        ? `read the review, then: comforge dispatch authorize ${id} --expect-head ${j.candidate.revision?.reviewedHead}`
+        : `read issue #${j.candidate.issue}, then: comforge dispatch authorize ${id} --expect-digest ${j.candidate.specDigest}`;
     case "ready":
-      return "dispatch run --once --execute, or a running dispatch watch";
+      return "comforge dispatch run --once --execute, or a running dispatch watch";
     case "blocked":
     case "failed":
-      return "read the reason; dispatch retry JOB --execute once the cause is fixed";
+      return `read the reason; comforge dispatch retry ${id} --execute once the cause is fixed`;
     case "uncertain":
-      return "dispatch recover JOB (plan), then --execute; for a delivery, comforge recover first";
+      return `comforge dispatch recover ${id} (plan), then --execute; for a delivery, comforge recover ${j.initiative ?? "TICKET"} first`;
     case "completed":
-      return "people review the pull request; the dispatcher never merges";
+      return j.delivery?.result === "complete"
+        ? "people review the pull request; the dispatcher never merges"
+        : `verified, not delivered: comforge deliver ${j.initiative ?? "TICKET"} --title … --result … (plan first)`;
     default:
       return "none";
   }

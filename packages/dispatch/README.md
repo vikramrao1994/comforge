@@ -50,7 +50,8 @@ Only an owner authorization bound to the job's exact identity: repository name a
 ticket, issue and specification digest, plus the pull request, reviewed head and review digest for
 a revision. Its scope also names the agents, launches, delivery and expiry. It comes from
 `dispatch authorize` on your machine, or as an Ed25519-signed `comforge-dispatch-authorization/v1`
-checked against the repository's committed owner keys (`signAuthorization` signs one). A label,
+checked against the repository's committed owner keys (`signAuthorization` from
+`@comforge/dispatch/sign` signs one, on the owner's machine). A label,
 comment text, an advisory review or a published specification never authorizes anything. The
 authorization and the work are checked again before the launch and before delivery, and
 `deliver` keeps its own authorization.
@@ -115,9 +116,11 @@ await dispatcher.scan({ record: true });
   status), `TriggerSource` (`githubPollSource`, `fixtureSource`, your own webhook or CI source),
   `EventSink` and `ProcessPort`. They carry typed identifiers only, never a command, path, URL or
   prompt.
-- **Adapters.** `claudeCode`, `codex`, `opencode`, and any `AgentAdapter` your program registers.
-  An adapter is code, never configuration. Each declares its capabilities, its minimum verified
-  version and how it reads the client's sign-in status without a credential.
+- **Adapters.** `claudeCode`, `codex`, `opencode`, and any `AgentAdapter` your program registers
+  (`new AgentRegistry([...BUILT_IN_AGENTS, yours])`). An adapter is code, never configuration. Each
+  declares its capabilities (including when the repository's hooks run: `always`, `trusted-only`
+  or `plugin`), its minimum verified version and how it reads the client's sign-in status without
+  a credential; its own settings arrive as `agents.clients.ID.options`, which it validates.
 - **Records.** `comforge-dispatch-job/v1`, `-candidate/v1`, `-authorization/v1`, `-event/v1`,
   `-enqueue/v1`, `-outcome/v1` and `-config/v1`. A field is only ever added, as optional; a change
   in meaning is a new version.

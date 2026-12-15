@@ -7,7 +7,11 @@ import { type AgentAdapter, firstSemver, outcomeFromText, validOutcome } from ".
  * refused (`agent-unsupported-version`), never driven with flags it may not honour.
  */
 
-/** Tools Claude Code may use without asking when the configuration lists none. */
+/**
+ * Tools Claude Code may use without asking when the configuration lists none: file tools, and
+ * only the Git and Comforge commands a job needs. Not unrestricted `Bash`: a repository adds its
+ * own build and test commands (`"Bash(bun test:*)"`) to `agents.clients.claude-code.allowedTools`.
+ */
 export const CLAUDE_DEFAULT_TOOLS = [
   "Read",
   "Glob",
@@ -17,7 +21,18 @@ export const CLAUDE_DEFAULT_TOOLS = [
   "MultiEdit",
   "NotebookEdit",
   "TodoWrite",
-  "Bash",
+  "Bash(git status:*)",
+  "Bash(git diff:*)",
+  "Bash(git log:*)",
+  "Bash(git show:*)",
+  "Bash(git add:*)",
+  "Bash(git commit:*)",
+  "Bash(comforge context:*)",
+  "Bash(comforge status:*)",
+  "Bash(comforge artifacts list:*)",
+  "Bash(comforge artifacts pull:*)",
+  "Bash(comforge review get:*)",
+  "Bash(comforge complete --template:*)",
 ] as const;
 
 /**
@@ -40,7 +55,7 @@ export const claudeCode: AgentAdapter = {
     auth: "inspectable",
     structuredOutput: true,
     prompt: "stdin",
-    hooks: true,
+    hooks: "always",
     cancellation: "process-group",
     interactive: false,
   },
@@ -118,7 +133,7 @@ export const codex: AgentAdapter = {
     auth: "inspectable",
     structuredOutput: false,
     prompt: "stdin",
-    hooks: true,
+    hooks: "trusted-only",
     cancellation: "process-group",
     interactive: false,
   },
@@ -192,7 +207,7 @@ export const opencode: AgentAdapter = {
     auth: "unverifiable",
     structuredOutput: false,
     prompt: "argument",
-    hooks: true,
+    hooks: "plugin",
     cancellation: "process-group",
     interactive: false,
   },

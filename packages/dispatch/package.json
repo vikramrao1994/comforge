@@ -17,6 +17,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./sign": "./src/sign.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

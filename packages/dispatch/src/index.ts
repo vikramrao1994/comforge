@@ -17,11 +17,13 @@ export {
   type AuthJudgement,
   agentEnvironment,
   ExecutableRefusal,
+  firstSemver,
   type Launch,
   type LaunchInput,
   OUTCOME_LINE,
   outcomeFromText,
   resolveExecutable,
+  validOutcome,
   versionAtLeast,
 } from "./agents/adapter.ts";
 export {
@@ -44,15 +46,15 @@ export {
   type DeliveryMode,
   envelopeDigestOf,
   envelopesInComment,
-  localAuthorization,
   MAX_AUTHORIZATION_LIFETIME_MS,
   MAX_LAUNCHES,
-  signAuthorization,
   signingBytes,
   type TrustedKey,
   verifyEnvelope,
 } from "./authorization.ts";
 export {
+  type AgentEntry,
+  AgentEntrySchema,
   ConfigError,
   type DispatchConfig,
   DispatchConfigSchema,
@@ -78,7 +80,6 @@ export {
   type AgentOutcome,
   type Candidate,
   CandidateSchema,
-  candidateKey,
   canTransition,
   type EnqueueRequest,
   EnqueueSchema,
@@ -91,9 +92,7 @@ export {
   REASONS,
   type Reason,
   SCHEMAS,
-  streamKey,
   TERMINAL_STATES,
-  transitionTable,
   type WorkKind,
 } from "./model.ts";
 export {
@@ -120,18 +119,12 @@ export {
   type DispatchStore,
   type JobRecord,
   LeaseLost,
-  newHolder,
   StoreConflict,
   type StoredRecord,
 } from "./store.ts";
-export {
-  type ProcessResult,
-  type ProcessSpec,
-  processAlive,
-  processStartToken,
-  redact,
-  runSupervised,
-  terminateGroup,
+export type {
+  ProcessResult,
+  ProcessSpec,
 } from "./supervisor.ts";
 
 /** The default process port: real processes, process groups, pid and start-time identity. */

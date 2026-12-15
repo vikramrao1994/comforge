@@ -8,8 +8,8 @@ import {
   LeaseLost,
   SCHEMAS,
   type StoredRecord,
-  transitionTable,
 } from "../src/index.ts";
+import { transitionTable } from "../src/model.ts";
 import { transition } from "../src/store.ts";
 import {
   config,

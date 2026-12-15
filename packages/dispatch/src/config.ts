@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { AgentId, Positive, RepositoryName, SCHEMAS } from "./model.ts";
@@ -74,6 +74,8 @@ export const AgentEntrySchema = z
       .max(32)
       .default([])
       .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    /** Settings of an adapter the embedding program registered; that adapter validates them. */
+    options: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/), z.unknown()).optional(),
     maxOutputBytes: z
       .number()
       .int()
@@ -274,6 +276,19 @@ export function defaultPaths(env: Readonly<Record<string, string | undefined>>):
  * link, a non-file, a file owned by someone else, or one writable by group or others.
  */
 export function loadDispatchConfig(file: string, options: { uid?: number } = {}): DispatchConfig {
+  // The directory too: one others can write lets them swap the file between check and read.
+  const uid = options.uid ?? (typeof process.getuid === "function" ? process.getuid() : undefined);
+  try {
+    const dir = lstatSync(path.dirname(file));
+    if ((uid !== undefined && dir.uid !== uid && dir.uid !== 0) || (dir.mode & 0o022) !== 0)
+      throw new ConfigError(
+        "config-unsafe",
+        "the dispatch configuration's directory is writable by others or owned by another user",
+        { file },
+      );
+  } catch (error) {
+    if (error instanceof ConfigError) throw error;
+  }
   let stat: ReturnType<typeof lstatSync>;
   try {
     stat = lstatSync(file);
@@ -288,7 +303,6 @@ export function loadDispatchConfig(file: string, options: { uid?: number } = {})
     throw new ConfigError("config-unsafe", "the dispatch configuration is not a regular file", {
       file,
     });
-  const uid = options.uid ?? (typeof process.getuid === "function" ? process.getuid() : undefined);
   if (uid !== undefined && stat.uid !== uid)
     throw new ConfigError("config-unsafe", "the dispatch configuration is owned by another user", {
       file,
@@ -299,11 +313,42 @@ export function loadDispatchConfig(file: string, options: { uid?: number } = {})
       "the dispatch configuration is writable by group or others (chmod 600)",
       { file },
     );
+  // Read from the descriptor that was checked again (no link followed), not by path once more.
+  let fd: number;
+  try {
+    fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  } catch {
+    throw new ConfigError(
+      "config-unsafe",
+      "the dispatch configuration could not be opened safely",
+      {
+        file,
+      },
+    );
+  }
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    throw new ConfigError("config-invalid", "the dispatch configuration is not JSON", { file });
+    const opened = fstatSync(fd);
+    if (
+      !opened.isFile() ||
+      opened.ino !== stat.ino ||
+      (uid !== undefined && opened.uid !== uid) ||
+      (opened.mode & 0o022) !== 0
+    )
+      throw new ConfigError(
+        "config-unsafe",
+        "the dispatch configuration changed while it was read",
+        {
+          file,
+        },
+      );
+    try {
+      value = JSON.parse(readFileSync(fd, "utf8"));
+    } catch {
+      throw new ConfigError("config-invalid", "the dispatch configuration is not JSON", { file });
+    }
+  } finally {
+    closeSync(fd);
   }
   return parseDispatchConfig(value);
 }

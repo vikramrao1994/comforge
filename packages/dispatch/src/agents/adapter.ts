@@ -7,7 +7,7 @@ import type { ProcessResult } from "../supervisor.ts";
 
 /**
  * An agent adapter: how one locally installed coding-agent client is checked and launched
- * headless. Adapters are code, registered by the embedding program (`createAgentRegistry`); the
+ * headless. Adapters are code, registered by the embedding program (`new AgentRegistry([...])`); the
  * dispatch configuration can only choose among them and narrow them, never name an executable
  * flag, a shell line or a prompt.
  *
@@ -23,8 +23,13 @@ export interface AgentCapabilities {
   structuredOutput: boolean;
   /** How the prompt reaches the client. */
   prompt: "stdin" | "argument";
-  /** The client runs the repository's installed Comforge hooks in headless mode. */
-  hooks: boolean;
+  /**
+   * When the repository's installed Comforge hooks run in headless mode: `always` (Claude Code's
+   * project settings), `trusted-only` (Codex runs project hooks only after the person trusted
+   * them), `plugin` (OpenCode's plugin, when installed). Reported by `doctor`; the hooks are a
+   * check, never a sandbox.
+   */
+  hooks: "always" | "trusted-only" | "plugin";
   /** Cancellation is the dispatcher's: the process group is ended. */
   cancellation: "process-group";
   /** The client never waits for a person: anything that would prompt is refused or ends. */

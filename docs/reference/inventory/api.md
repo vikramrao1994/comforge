@@ -615,6 +615,80 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
+## `@comforge/dispatch` 0.0.0
+
+### `@comforge/dispatch`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ACTIVE_STATES` | constant | States in which a dispatcher holds the job's lease and may be doing something. |
+| `AgentEntrySchema` | schema | — |
+| `AgentRegistry` | class | — |
+| `AuthorizationRefusal` | class | — |
+| `AuthorizationSchema` | schema | — |
+| `BUILT_IN_AGENTS` | constant | — |
+| `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
+| `COMMENT_MARKER` | constant | The marker of a signed authorization posted as an issue comment. |
+| `CandidateSchema` | schema | One unit of work the dispatcher may run, exactly as it was verified at discovery. |
+| `ConfigError` | class | — |
+| `DELIVERY_MODES` | constant | — |
+| `DISPATCH_ERROR_CODES` | constant | The dispatcher: discovery, authorization, the durable queue and the supervised run of one job through the published lifecycle. |
+| `DISPATCH_VERSION` | constant | — |
+| `DispatchConfigSchema` | schema | — |
+| `DispatchError` | class | — |
+| `EnqueueSchema` | schema | The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers only. |
+| `ExecutableRefusal` | class | — |
+| `HELD_STATES` | constant | States that only an owner command leaves: `retry` (blocked, failed) or `recover` (uncertain). |
+| `JOB_STATES` | constant | — |
+| `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
+| `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
+| `MAX_AUTHORIZATION_LIFETIME_MS` | constant | Dispatch authorization: the owner's decision that one exact unit of work may be run by a local agent. |
+| `MAX_LAUNCHES` | constant | — |
+| `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
+| `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
+| `OutcomeSchema` | schema | What the agent reports at the end. |
+| `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
+| `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
+| `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
+| `SECRET_ENV` | constant | Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. |
+| `StoreConflict` | class | — |
+| `TERMINAL_STATES` | constant | States nothing leaves. |
+| `agentEnvironment` | function | The agent's whole environment: a short allowlist, a PATH of the client's own directory, the configured directories and the system ones, and nothing secret. |
+| `agentPrompt` | function | The one prompt every agent receives: a fixed template filled with typed identifiers that were validated again here (repository name, ticket id, numbers, SHAs). |
+| `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
+| `canTransition` | function | — |
+| `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
+| `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
+| `createDispatchStore` | function | — |
+| `createDispatcher` | function | — |
+| `defaultPaths` | function | Default locations, following the XDG base directories on every POSIX platform. |
+| `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
+| `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
+| `firstSemver` | function | — |
+| `fixtureSource` | function | A deterministic source for tests and demonstrations: it returns its references once. |
+| `githubPollSource` | function | Polls one repository's tracker. |
+| `jobIdFor` | function | — |
+| `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
+| `opencode` | constant | OpenCode, headless (`opencode run`). |
+| `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
+| `parseDispatchConfig` | function | — |
+| `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
+| `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
+| `signingBytes` | function | — |
+| `stateDirectoryOf` | function | — |
+| `systemProcesses` | constant | The default process port: real processes, process groups, pid and start-time identity. |
+| `validOutcome` | function | — |
+| `verifyEnvelope` | function | Verifies an envelope's form, key and signature, and its lifetime at `now`. |
+| `versionAtLeast` | function | `1.2.3` comparison; anything unparsable compares as older (fail closed). |
+
+### `@comforge/dispatch/sign`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `AuthorizationSchema` | schema | — |
+| `signAuthorization` | function | Signs an authorization with the owner's Ed25519 private key: run by the owner, on the owner's machine. |
+| `signingBytes` | function | — |
+
 <a id="comforgecli-0182"></a>
 
 ## `@comforge/cli` 0.21.0

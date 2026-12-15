@@ -141,7 +141,10 @@ export interface ScanItem {
   state?: JobState;
   action: "queued" | "known" | "would-queue" | "skipped" | "bootstrap-preview" | "error";
   reason?: Reason | string;
-  candidate?: Pick<Candidate, "kind" | "ticket" | "issue"> & { pullRequest?: number };
+  candidate?: Pick<Candidate, "kind" | "ticket" | "issue" | "specDigest"> & {
+    pullRequest?: number;
+    reviewedHead?: string;
+  };
 }
 
 type Resolved =
@@ -574,7 +577,11 @@ export function createDispatcher(options: DispatcherOptions) {
               kind: c.kind,
               ticket: c.ticket,
               issue: c.issue,
-              ...(c.revision ? { pullRequest: c.revision.pullRequest } : {}),
+              // What an owner approves: the digest read, or the reviewed head.
+              specDigest: c.specDigest,
+              ...(c.revision
+                ? { pullRequest: c.revision.pullRequest, reviewedHead: c.revision.reviewedHead }
+                : {}),
             };
             const existing = await store.get(jobIdFor(c));
             if (existing) {
@@ -1506,6 +1513,14 @@ export function createDispatcher(options: DispatcherOptions) {
       agent: j.agent,
       attempts: j.attempts.length,
       authorized: j.authorization !== null,
+      authorization: j.authorization
+        ? {
+            source: j.authorization.source.kind,
+            delivery: j.authorization.authorization.delivery,
+            expiresAt: j.authorization.authorization.expiresAt,
+          }
+        : null,
+      reviewedHead: j.candidate.revision?.reviewedHead ?? null,
       updatedAt: j.updatedAt,
     };
   }
@@ -1531,11 +1546,21 @@ export function createDispatcher(options: DispatcherOptions) {
         globalConcurrent: config.limits.globalConcurrent,
         perRepositoryConcurrent: config.limits.perRepositoryConcurrent,
       },
-      sources: config.sources.map((s) => ({
-        kind: s.kind,
-        repositories: s.repositories,
-        pollIntervalSeconds: s.pollIntervalSeconds,
-      })),
+      sources: await Promise.all(
+        config.sources.map(async (s) => ({
+          kind: s.kind,
+          repositories: s.repositories,
+          pollIntervalSeconds: s.pollIntervalSeconds,
+          lastScan: Object.fromEntries(
+            await Promise.all(
+              s.repositories.map(async (key) => {
+                const m = await store.marker(`cursor-${key}`);
+                return [key, typeof m?.at === "string" ? m.at : null] as const;
+              }),
+            ),
+          ),
+        })),
+      ),
       counts,
       jobs: jobs
         .sort((a, b) => order(a.state) - order(b.state) || b.updatedAt.localeCompare(a.updatedAt))
@@ -1590,7 +1615,7 @@ export function createDispatcher(options: DispatcherOptions) {
           ? {
               id: `agent:${agentId}`,
               status: "pass",
-              detail: `${pre.adapter.title} ${pre.version ?? "?"} at ${pre.executable}, signed in`,
+              detail: `${pre.adapter.title} ${pre.version ?? "?"} at ${pre.executable}, signed in; hooks: ${pre.adapter.capabilities.hooks}`,
             }
           : {
               id: `agent:${agentId}`,

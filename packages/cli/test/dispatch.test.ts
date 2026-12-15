@@ -193,6 +193,14 @@ describe("comforge dispatch", () => {
       path.join(world.root, "none.json"),
     ]);
     expect([missing.code, missing.json.error]).toEqual([2, "config-missing"]);
+    // doctor diagnoses instead of refusing.
+    const diag = await world.cli([
+      "dispatch",
+      "doctor",
+      "--config",
+      path.join(world.root, "none.json"),
+    ]);
+    expect([diag.code, diag.json.ok, diag.json.checks[0].id]).toEqual([1, false, "config"]);
     const cfg = dispatchConfig(world);
     chmodSync(cfg, 0o666);
     expect((await world.cli(["dispatch", "status", "--config", cfg])).json.error).toBe(

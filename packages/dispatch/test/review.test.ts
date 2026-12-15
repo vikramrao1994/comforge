@@ -3,14 +3,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Ledger } from "@comforge/ledger";
 import { createMemoryLedger } from "@comforge/ledger";
-import {
-  DispatchError,
-  type JobRecord,
-  jobIdFor,
-  redact,
-  type StoredRecord,
-} from "../src/index.ts";
+import { DispatchError, type JobRecord, jobIdFor, type StoredRecord } from "../src/index.ts";
 import { transition } from "../src/store.ts";
+import { redact } from "../src/supervisor.ts";
 import { config, DIGEST, ownerKey, rig, signedAuthorization } from "./harness.ts";
 
 // Regression tests for the findings of the independent review of the dispatcher

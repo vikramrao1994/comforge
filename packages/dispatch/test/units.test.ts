@@ -8,6 +8,7 @@ import {
   agentEnvironment,
   agentPrompt,
   CandidateSchema,
+  CLAUDE_DEFAULT_TOOLS,
   ConfigError,
   claudeCode,
   codex,
@@ -18,13 +19,11 @@ import {
   opencode,
   outcomeFromText,
   parseDispatchConfig,
-  processAlive,
-  redact,
   resolveExecutable,
-  runSupervised,
   SCHEMAS,
   versionAtLeast,
 } from "../src/index.ts";
+import { processAlive, redact, runSupervised } from "../src/supervisor.ts";
 import { DIGEST, HEAD, REPO, REPO_ID, REVIEW_DIGEST } from "./harness.ts";
 
 const posix = process.platform !== "win32";
@@ -164,7 +163,10 @@ describe("agent adapters", () => {
       "none",
     ]);
     expect(l.args).toContain("--json-schema");
-    expect(l.args.at(-10)).toBe("--allowedTools");
+    // The allowlist is last, exactly the default, and never unrestricted Bash.
+    const at = l.args.indexOf("--allowedTools");
+    expect(l.args.slice(at + 1)).toEqual([...CLAUDE_DEFAULT_TOOLS]);
+    expect(l.args).not.toContain("Bash");
     expect(l.stdin).toBe("do it");
     expect(l.args).not.toContain("do it");
   });
@@ -401,7 +403,8 @@ describe("the prompt", () => {
 describe("owner signing", () => {
   test("signAuthorization produces an envelope verifyEnvelope accepts, under the owner's key id", async () => {
     const { generateKeyPairSync, randomUUID, randomBytes } = await import("node:crypto");
-    const { signAuthorization, verifyEnvelope } = await import("../src/index.ts");
+    const { signAuthorization } = await import("../src/sign.ts");
+    const { verifyEnvelope } = await import("../src/index.ts");
     const { publicKey, privateKey } = generateKeyPairSync("ed25519");
     const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
     const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();

@@ -1,5 +1,24 @@
+import { z } from "zod";
 import { OUTCOME_LINE } from "./agents/adapter.ts";
-import { type Candidate, CandidateSchema, SCHEMAS } from "./model.ts";
+import {
+  type Candidate,
+  Positive,
+  RepositoryName,
+  SCHEMAS,
+  Sha40,
+  Sha64,
+  TicketId,
+  WORK_KINDS,
+} from "./model.ts";
+
+const CandidateCore = z.object({
+  kind: z.enum(WORK_KINDS),
+  repository: RepositoryName,
+  ticket: TicketId,
+  issue: Positive,
+  specDigest: Sha64,
+  revision: z.object({ pullRequest: Positive, reviewedHead: Sha40 }).optional(),
+});
 
 /**
  * The one prompt every agent receives: a fixed template filled with typed identifiers that were
@@ -11,7 +30,8 @@ export function agentPrompt(
   candidate: Candidate,
   options: { initiative: string; structuredOutput: boolean },
 ): string {
-  const c = CandidateSchema.parse(candidate);
+  // Only the fields used here are checked: a record written by a newer version may carry more.
+  const c = CandidateCore.parse(candidate);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(options.initiative))
     throw new TypeError("invalid initiative id");
   const work =
