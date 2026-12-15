@@ -15,7 +15,7 @@ lockfile, and `bun run harness:install` installs with `--frozen-lockfile`.
 | Package | Version | How it is pinned |
 |---|---|---|
 | `@comforge/cli` | 0.21.0 | `harness/package.json` |
-| `@comforge/mcp` | 0.16.0 | `harness/package.json` |
+| `@comforge/mcp` | 0.17.0 | `harness/package.json` |
 | `@comforge/knowledge` | 0.1.2 | `harness/package.json` |
 | `@comforge/validation` | 0.7.0 | `harness/package.json` |
 | `@comforge/artifacts` | 0.2.1 | `harness/package.json` |
@@ -39,7 +39,7 @@ included when the plan says so.
 | Corpus policy parsing and document discovery | `parsePolicy`, `scanRepository` of `@comforge/knowledge@0.1.2` | `repositoryFacts` in `tooling/knowledge.ts`: loads the module, calls both, decodes bytes (about 60 lines, no discovery logic of its own) | `validate knowledge`, `tests/knowledge/manifest.test.ts`; CI checks and test jobs |
 | Ownership, authority, freshness, public subset, decision status, duplicates | none: repository-specific (the manifest `context/knowledge.json` is this repository's own schema; no published package reads it) | `checkManifest`, `checkDecisions`, `checkDuplicates` in `tooling/knowledge.ts` (about 290 lines) | `validate knowledge`, negative tests in `tests/knowledge/manifest.test.ts` |
 | Search, get, status, provenance, freshness labels, stale refusal | `comforge knowledge` of `@comforge/cli@0.21.0` over `@comforge/knowledge@0.1.2` | none: `bun run harness -- knowledge …` | `tests/knowledge/retrieval.test.ts` with `tests/knowledge/fixtures/retrieval-cases.json`; CI test job |
-| Retrieval for agent clients | `comforge-mcp` of `@comforge/mcp@0.16.0`: read-only profile, knowledge tool set, offline | configuration only: `.mcp.json`, `.codex/config.toml`, `opencode.json` | CLI and MCP ranking parity in `tests/knowledge/retrieval.test.ts`; servers run from `harness/` in `tests/repository/agentHooks.test.ts` |
+| Retrieval for agent clients | `comforge-mcp` of `@comforge/mcp@0.17.0`: read-only profile, knowledge tool set, offline | configuration only: `.mcp.json`, `.codex/config.toml`, `opencode.json` | CLI and MCP ranking parity in `tests/knowledge/retrieval.test.ts`; servers run from `harness/` in `tests/repository/agentHooks.test.ts` |
 | Bundle of the public subset | `comforge knowledge bundle` of `@comforge/cli@0.21.0`; scope from `comforge.knowledge.json` | none | `validate knowledge` checks the scope equals what is classified public |
 | Package dependency graph, cycles, policy integrity | `comforge architecture validate` of `@comforge/cli@0.21.0` with `@comforge/validation@0.7.0` (rules `manifest-integrity`, `domain-dependencies`, `cycles`) | `checkArchitecture` over `checkPolicy` in `tooling/enforcement.ts`: spawns the CLI, reads its JSON (about 40 lines shared by the three engines) | `validate architecture`, `tests/repository/architecturePolicy.test.ts`; CI checks job |
 | Core imports only `node:crypto` and `node:buffer`; imports match `package.json`; no relative import leaves its package | none at the pinned version (see the audit) | `checkBoundaries` in `tooling/checks.ts` (about 40 lines) | `validate boundaries`, `tests/repository/validators.test.ts` |
