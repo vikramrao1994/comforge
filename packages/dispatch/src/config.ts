@@ -1,7 +1,8 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { AgentId, Positive, RepositoryName, SCHEMAS } from "./model.ts";
+import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
+import { AgentId, Positive, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
 
 /**
  * The dispatcher's configuration: a local file on the machine that runs it, owned by the person
@@ -26,9 +27,7 @@ const ToolRule = z
   .string()
   .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}(?:\([^\n()]{1,200}\))?$/, "a tool permission rule");
 
-/** Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. */
-export const SECRET_ENV =
-  /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|APIKEY|AUTH|(?:^|_)KEY(?:_|$))/;
+export { SECRET_ENV };
 
 /**
  * The trusted local repository map: a source names repositories by these keys, and every identity
@@ -128,6 +127,56 @@ export const LimitsSchema = z
   })
   .strict();
 
+/**
+ * Bounded automatic recovery. Off unless enabled: without it a failed, blocked or uncertain job
+ * waits for the owner's `retry` or `recover`, exactly as before. With it the dispatcher repairs
+ * what it can observe completely, inside the job's own authorization and attempt limit, and
+ * stops at every budget here. Nothing in it widens what an authorization allows.
+ */
+export const RecoverySchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** Automatic recoveries per job, of every kind (launches, verifications, deliveries, reads). */
+    maxAutomatic: z.number().int().min(1).max(10).default(3),
+    /** Backoff: `baseSeconds * 2^(n-1)`, at most `capSeconds`, spread by `±jitter`. */
+    baseSeconds: z.number().int().min(5).max(3600).default(60),
+    capSeconds: z.number().int().min(60).max(21_600).default(1800),
+    jitter: z.number().min(0).max(0.5).default(0.2),
+    /** Nothing automatic happens this long after a job's first failure. */
+    deadlineHours: z.number().int().min(1).max(168).default(12),
+    /** How long an agent whose provider refused (usage limit, sign-in, outage) is left alone. */
+    providerCooldownSeconds: z.number().int().min(60).max(86_400).default(1800),
+    /**
+     * Whether a job may continue on another agent when its own is unavailable. Only ever an
+     * agent the job's authorization names and `agents.allowed` lists; false = wait for the same.
+     */
+    switchAgents: z.boolean().default(false),
+    /** Launches of one job on one agent, when agents may be switched. */
+    maxLaunchesPerAgent: z.number().int().min(1).max(3).default(2),
+    /**
+     * A write whose answer was lost and of which two complete searches, a backoff apart, found
+     * no copy is given up (the lifecycle's `recover --abandon`, which itself refuses anything
+     * else), so the delivery can be resumed. False: such a job stays uncertain for the owner.
+     */
+    abandonUnfoundWrites: z.boolean().default(false),
+    /** Watch a delivered pull request's checks for this many hours (0 = do not). Read-only. */
+    ciWatchHours: z.number().int().min(0).max(72).default(0),
+    ciPollSeconds: z.number().int().min(60).max(3600).default(300),
+  })
+  .strict()
+  .refine((r) => r.capSeconds >= r.baseSeconds, "capSeconds is at least baseSeconds");
+export type RecoveryConfig = z.infer<typeof RecoverySchema>;
+
+/**
+ * Where the dispatcher runs. An agent with a shell runs as the dispatcher's own operating-system
+ * user and can read what that user can: the hooks are a check, never a sandbox. `attended` (the
+ * default) is a person at the machine starting each run; the unattended loop (`dispatch watch`)
+ * is refused unless a deployment that bounds that exposure is declared here and its checks pass.
+ */
+export const IsolationSchema = z
+  .object({ deployment: z.enum(["attended", "dedicated-user", "container"]).default("attended") })
+  .strict();
+
 export const DispatchConfigSchema = z
   .object({
     schema: z.literal(SCHEMAS.config),
@@ -166,9 +215,15 @@ export const DispatchConfigSchema = z
         default: AgentId.default("claude-code"),
         allowed: z.array(AgentId).min(1).max(8).default(["claude-code"]),
         clients: z.record(AgentId, AgentEntrySchema).default({}),
+        /**
+         * Third-party clients, declared here (never in a repository): a validated launch
+         * contract, not code. One is used only when `allowed` lists it, `clients` names its
+         * executable by absolute path and accepts its unverifiable sign-in.
+         */
+        adapters: z.record(AgentId, AdapterDefinitionSchema).default({}),
       })
       .strict()
-      .default({ default: "claude-code", allowed: ["claude-code"], clients: {} }),
+      .default({ default: "claude-code", allowed: ["claude-code"], clients: {}, adapters: {} }),
     limits: LimitsSchema.default(LimitsSchema.parse({})),
     delivery: z
       .object({
@@ -193,6 +248,8 @@ export const DispatchConfigSchema = z
       .object({ days: z.number().int().min(1).max(3650).default(30) })
       .strict()
       .default({ days: 30 }),
+    recovery: RecoverySchema.default(RecoverySchema.parse({})),
+    isolation: IsolationSchema.default({ deployment: "attended" }),
   })
   .strict()
   .superRefine((c, ctx) => {
@@ -212,6 +269,18 @@ export const DispatchConfigSchema = z
       issue("agents.default is not in agents.allowed");
     if (c.events.mode === "local-jsonl" && !c.events.path)
       issue("events.path is required for local-jsonl");
+    for (const id of Object.keys(c.agents.adapters)) {
+      if ((BUILT_IN_AGENT_IDS as readonly string[]).includes(id))
+        issue(`agents.adapters.${id} would replace a built-in client`);
+      if (!c.agents.allowed.includes(id)) continue;
+      const client = c.agents.clients[id];
+      if (!client?.executable)
+        issue(
+          `agents.clients.${id}.executable (an absolute path) is required for a declared adapter`,
+        );
+      if (!client?.acceptUnverifiedAuth)
+        issue(`agents.clients.${id}.acceptUnverifiedAuth is required for a declared adapter`);
+    }
   });
 export type DispatchConfig = z.infer<typeof DispatchConfigSchema>;
 

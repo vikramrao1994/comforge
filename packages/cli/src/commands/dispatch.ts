@@ -1,4 +1,14 @@
-import { readFileSync } from "node:fs";
+import {
+  closeSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeSync,
+} from "node:fs";
+import path from "node:path";
 import type * as DispatchModule from "@comforge/dispatch";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
 import { openContext } from "../context.ts";
@@ -36,6 +46,7 @@ export const DISPATCH_ACTIONS = [
   "recover",
   "retry",
   "enqueue",
+  "adapter",
 ] as const;
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 
@@ -66,6 +77,7 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   recover: ["--execute", "--terminate", "--confirm"],
   retry: ["--execute"],
   enqueue: ["--request"],
+  adapter: ["--register", "--remove", "--execute"],
 };
 
 const PACKAGE = "@comforge/dispatch";
@@ -121,6 +133,9 @@ export interface DispatchOptions {
   confirm?: boolean;
   offline?: boolean;
   request?: string;
+  /** adapter: a definition file to register under the id, or the removal of that id. */
+  register?: string;
+  remove?: boolean;
   /** For `enqueue` without `--request`: the request read from standard input. */
   stdin?: () => string;
 }
@@ -307,6 +322,28 @@ function ports(
         ? a.trustedKeys.map((k) => ({ keyId: k.keyId, publicKeyPem: k.publicKeyPem }))
         : [];
     },
+    async checks(number) {
+      const pr = await gate(() => gh().evidence.getPullRequest(number));
+      const evidence = await gate(() => gh().evidence.getChecks(pr.head.sha));
+      const done = evidence.checks.filter((c) => c.status === "completed");
+      const failing = done.filter(
+        (c) => !["success", "neutral", "skipped"].includes(c.conclusion ?? ""),
+      ).length;
+      return {
+        headSha: pr.head.sha,
+        open: pr.state === "open",
+        state:
+          evidence.checks.length === 0
+            ? "none"
+            : failing > 0
+              ? "failing"
+              : done.length < evidence.checks.length
+                ? "pending"
+                : "passing",
+        total: evidence.checks.length,
+        failing,
+      };
+    },
   };
 
   const lifecycle: DispatchModule.LifecyclePort = {
@@ -414,6 +451,58 @@ function ports(
       );
       return { delivery: v.delivery, pullRequest: v.pullRequest ?? null };
     },
+    async remote(initiative) {
+      const record = await ctx.state.get(initiative);
+      if (!record || record.cleanedAt)
+        throw new d.LifecycleError("refused", "not-found", "no such initiative");
+      const t = trusted();
+      const head = safeGit(record.checkout, ["rev-parse", "HEAD"]);
+      const line = safeGit(record.checkout, [
+        "ls-remote",
+        t.repository.remote,
+        `refs/heads/${record.branch}`,
+      ]);
+      if (head.status !== 0 || line.status !== 0)
+        throw new d.LifecycleError("failed", "git-failed", "the remote branch could not be read");
+      const local = head.stdout.trim();
+      const remoteHead = line.stdout.trim().split(/\s/)[0] || null;
+      let relation: DispatchModule.RemoteState["relation"] = "absent";
+      if (remoteHead === local) relation = "at-head";
+      else if (remoteHead) {
+        // An ancestor of the head this checkout already has is an earlier publication of this
+        // branch. A commit the checkout does not know, or one that is not an ancestor, is not.
+        const known = safeGit(record.checkout, ["cat-file", "-e", `${remoteHead}^{commit}`]);
+        const ancestor =
+          known.status === 0 &&
+          safeGit(record.checkout, ["merge-base", "--is-ancestor", remoteHead, local]).status === 0;
+        relation = ancestor ? "behind" : "diverged";
+      }
+      const open = await gate(() => gh().evidence.listPullRequests({ state: "open" }));
+      const mine = open.filter((p) => p.headRef === record.branch);
+      // Two open pull requests of one branch is not a state the lifecycle makes: not ours to guess.
+      if (mine.length > 1) relation = "diverged";
+      const pr = mine[0];
+      return {
+        head: remoteHead,
+        relation,
+        pullRequest: pr ? { number: pr.number, headSha: pr.headSha } : null,
+      };
+    },
+    async reconcileWrites(initiative, options) {
+      // `comforge recover`: it reads GitHub and settles the write ledger. With `abandon`, the
+      // lifecycle gives up only a write of which a complete search found no copy.
+      const r = await services.recover({
+        id: initiative,
+        execute: true,
+        ...(options?.abandonUnfound ? { abandon: true } : {}),
+      });
+      if (!r.ok) throw new d.LifecycleError("failed", r.error.code, r.error.message);
+      const reconciled = (r.value as { reconciled?: { status?: unknown }[] }).reconciled ?? [];
+      return {
+        unresolved: reconciled.filter((o) => o.status !== "verified" && o.status !== "abandoned")
+          .length,
+      };
+    },
   };
   return { tracker, lifecycle };
 }
@@ -462,7 +551,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const dispatcher = d.createDispatcher({
     config,
     store,
-    agents: new d.AgentRegistry(d.BUILT_IN_AGENTS),
+    agents: d.agentRegistryFor(config),
     repositories: (_key, entry) => ports(d, rt, entry),
     processes: d.systemProcesses,
     clock: () => rt.now(),
@@ -541,6 +630,8 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
         });
       }
+      case "adapter":
+        return adapters(d, file, config, options);
       case "run": {
         if (!options.once) fail("usage", "dispatch run takes --once (the loop is dispatch watch)");
         return dispatcher.runOnce({ execute: options.execute === true });
@@ -591,6 +682,140 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   }
 }
 
+/**
+ * `dispatch adapter`: the clients this dispatcher can launch, and the registration of a declared
+ * one. A definition is data, validated as a contract and copied into the dispatcher's own local
+ * configuration; nothing is loaded or run from it. A file inside an allowlisted repository's
+ * checkout, or one another user could have written, is refused: a repository never supplies the
+ * program that runs it. Registering allows nothing: `agents.allowed` and the client's executable
+ * are the owner's own edits.
+ */
+async function adapters(
+  d: typeof DispatchModule,
+  file: string,
+  config: DispatchModule.DispatchConfig,
+  options: DispatchOptions,
+): Promise<Record<string, unknown>> {
+  const id = options.job;
+  const listed = () => {
+    const registry = d.agentRegistryFor(config);
+    return registry.ids().map((agent) => {
+      const a = registry.get(agent) as DispatchModule.AgentAdapter;
+      return {
+        id: agent,
+        title: a.title,
+        kind: (d.BUILT_IN_AGENT_IDS as readonly string[]).includes(agent) ? "built-in" : "declared",
+        command: a.command,
+        minVersion: a.minVersion,
+        allowed: config.agents.allowed.includes(agent),
+        hooks: a.capabilities.hooks,
+        auth: a.capabilities.auth,
+      };
+    });
+  };
+  if (!options.register && !options.remove) {
+    if (id) fail("usage", "dispatch adapter ID takes --register FILE or --remove");
+    return { adapters: listed() };
+  }
+  if (options.register && options.remove) fail("usage", "--register or --remove, not both");
+  if (!id || !/^[a-z][a-z0-9-]{0,39}$/.test(id))
+    return fail("usage", "dispatch adapter needs an id: lowercase letters, digits and dashes");
+  if ((d.BUILT_IN_AGENT_IDS as readonly string[]).includes(id))
+    fail("policy-denied", `${id} is a built-in client and cannot be replaced`, { id });
+  const raw = JSON.parse(readFileSync(file, "utf8")) as {
+    agents?: { adapters?: Record<string, unknown>; allowed?: string[] };
+  };
+  const agents = { ...(raw.agents ?? {}) };
+  const declared = { ...(agents.adapters ?? {}) };
+  let summary: Record<string, unknown> = {};
+  if (options.remove) {
+    if (!Object.hasOwn(declared, id)) fail("not-found", `no declared adapter ${id}`, { id });
+    if (config.agents.allowed.includes(id))
+      fail("conflict", `${id} is in agents.allowed: remove it there first`, { id });
+    delete declared[id];
+  } else {
+    const source = options.register as string;
+    let real: string;
+    try {
+      const stat = lstatSync(source);
+      const me = uid();
+      if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("not a regular file");
+      if ((me !== undefined && stat.uid !== me) || (stat.mode & 0o022) !== 0)
+        return fail(
+          "policy-denied",
+          "the definition file is owned by another user or writable by group or others",
+          { file: source },
+        );
+      real = realpathSync(source);
+    } catch (error) {
+      if (error instanceof CliError) throw error;
+      return fail("usage", `${source} is not a readable regular file`);
+    }
+    for (const entry of Object.values(config.repositories)) {
+      let root = entry.checkout;
+      try {
+        root = realpathSync(entry.checkout);
+      } catch {
+        // Compared as written.
+      }
+      const rel = path.relative(root, real);
+      if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+        fail(
+          "policy-denied",
+          "the definition file lies inside a repository checkout: a repository never supplies an adapter",
+          { file: source, repository: entry.repository },
+        );
+    }
+    let definition: DispatchModule.AdapterDefinition;
+    try {
+      definition = d.parseAdapterDefinition(JSON.parse(readFileSync(real, "utf8")));
+    } catch (error) {
+      if (error instanceof d.AdapterDefinitionError)
+        return fail("config-invalid", error.message, { issues: error.issues });
+      return fail("usage", `${source} is not JSON`);
+    }
+    declared[id] = definition;
+    summary = {
+      title: definition.title,
+      command: definition.command,
+      minVersion: definition.minVersion,
+      prompt: definition.prompt,
+      outcome: definition.outcome,
+      hooks: definition.hooks,
+      args: definition.args,
+      replaces: Object.hasOwn(agents.adapters ?? {}, id),
+    };
+  }
+  const next = { ...raw, agents: { ...agents, adapters: declared } };
+  // The whole configuration must still be valid with the change, before anything is written.
+  try {
+    d.parseDispatchConfig(next);
+  } catch (error) {
+    if (error instanceof d.ConfigError) return fail("config-invalid", error.message, error.detail);
+    throw error;
+  }
+  const change = options.remove ? "remove" : "register";
+  const steps = options.remove
+    ? []
+    : [
+        `agents.clients.${id}: { "executable": "/absolute/path", "acceptUnverifiedAuth": true }`,
+        `agents.allowed: add "${id}"`,
+        "comforge dispatch doctor",
+      ];
+  if (!options.execute) return { id, executed: false, change, ...summary, steps };
+  // Written beside the configuration and renamed over it: never a partly written file.
+  const temp = `${file}.${process.pid}.tmp`;
+  const fd = openSync(temp, "wx", 0o600);
+  try {
+    writeSync(fd, `${JSON.stringify(next, null, 2)}\n`);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(temp, file);
+  return { id, executed: true, change, ...summary, steps };
+}
+
 /** The queue, a job, and each action's answer as people read them (`--json` keeps everything). */
 export function renderDispatch(result: Record<string, unknown>): string {
   const action = result.action;
@@ -630,6 +855,9 @@ export function renderDispatch(result: Record<string, unknown>): string {
         `  ${String(j.ticket).padEnd(22)} ${String(j.state).toUpperCase().padEnd(24)} ${j.repository} / ${where} · ${detail}${j.reason ? ` · ${j.reason}` : ""}`,
         `    ${j.jobId}`,
       );
+      const rec = recoveryLine(j.recovery as RecoverySummary | null);
+      if (rec) lines.push(`    ${rec}`);
+      if (j.checks) lines.push(`    checks of the delivered head: ${j.checks}`);
     }
     lines.push(
       "  actions: inspect JOB · authorize JOB · pause · cancel JOB · recover JOB · retry JOB",
@@ -666,9 +894,30 @@ export function renderDispatch(result: Record<string, unknown>): string {
         : `  specification digest: ${c.specDigest}`,
       `  authorization: ${a ? `${a.source.kind} · ${a.authorization.delivery} delivery · launches ${a.launchesUsed}/${a.authorization.maxLaunches} · expires ${a.authorization.expiresAt}` : "none"}`,
       `  agent: ${j.agent ?? "-"}${last ? ` · attempt ${last.n} (${last.phase})${elapsed} · exit ${JSON.stringify(last.exit)}` : ""}${j.lease ? ` · lease until ${j.lease.expiresAt}` : ""}`,
-      `  lifecycle: ${j.initiative ?? "-"} · head ${j.head ? String(j.head).slice(0, 12) : "-"} · PR ${j.pullRequest ?? "-"}`,
-      `  next: ${nextStep(j)}`,
+      `  lifecycle: ${j.initiative ?? "-"} · head ${j.head ? String(j.head).slice(0, 12) : "-"} · PR ${j.pullRequest ?? "-"}${j.checkpoint ? ` · checkpoint ${j.checkpoint}` : ""}`,
     );
+    const rec = recoveryLine(j.recovery as RecoverySummary | null);
+    if (rec) lines.push(`  ${rec}`);
+    const remote = (j.recovery as { remote?: Record<string, unknown> | null } | null)?.remote;
+    if (remote)
+      lines.push(
+        `  remote as last read: ${remote.relation} · branch ${remote.head ? String(remote.head).slice(0, 12) : "-"} · PR ${remote.pullRequest ?? "-"}`,
+      );
+    const ci = j.ci as { state: string; failing: number; total: number; checkedAt: string } | null;
+    if (ci)
+      lines.push(
+        `  checks of the delivered head: ${ci.state} (${ci.failing} failing of ${ci.total}, read ${ci.checkedAt})`,
+      );
+    lines.push(`  next: ${nextStep(j)}`);
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "adapter" && Array.isArray(result.adapters)) {
+    lines.push("comforge dispatch adapter");
+    for (const a of rows(result.adapters))
+      lines.push(
+        `  ${String(a.id).padEnd(16)} ${String(a.kind).padEnd(9)} ${a.allowed ? "allowed" : "not allowed"} · ${a.title} · ${a.command} >= ${a.minVersion} · hooks ${a.hooks} · sign-in ${a.auth}`,
+      );
+    lines.push("  register: comforge dispatch adapter ID --register FILE (plan), then --execute");
     return `${lines.join("\n")}\n`;
   }
   if (action === "doctor") {
@@ -710,6 +959,24 @@ export function renderDispatch(result: Record<string, unknown>): string {
         `  ${key}: ${typeof value === "object" && value !== null ? JSON.stringify(value) : String(value)}`,
       );
   return `${lines.join("\n")}\n`;
+}
+
+interface RecoverySummary {
+  class: string;
+  action: string;
+  automatic: number;
+  nextRetryAt: string | null;
+  stopped: string | null;
+}
+
+/** One line on what the dispatcher will or will not do by itself. */
+function recoveryLine(r: RecoverySummary | null | undefined): string | null {
+  if (!r) return null;
+  if (r.action !== "none" && r.nextRetryAt)
+    return `recovery: ${r.class} · automatic ${r.action} at ${r.nextRetryAt} (${r.automatic} so far)`;
+  if (r.action !== "none") return `recovery: ${r.class} · automatic ${r.action} in progress`;
+  if (r.nextRetryAt) return `recovery: ${r.class} · reads the remote again at ${r.nextRetryAt}`;
+  return `recovery: ${r.class} · nothing automatic${r.stopped ? ` (${r.stopped})` : ""}`;
 }
 
 function nextStep(

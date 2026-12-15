@@ -36,8 +36,10 @@ import {
   repositoryEntry,
   SECRET_ENV,
 } from "./config.ts";
+import { type HostFacts, isolationReport, systemHost } from "./isolation.ts";
 import {
   ACTIVE_STATES,
+  type AgentOutcome,
   type Candidate,
   CandidateSchema,
   candidateKey,
@@ -60,7 +62,15 @@ import {
   type RepositoryPorts,
   type TriggerSource,
 } from "./ports.ts";
-import { agentPrompt } from "./prompt.ts";
+import { agentPrompt, type Continuation } from "./prompt.ts";
+import {
+  backoffMs,
+  type Checkpoint,
+  classifyFailure,
+  planRecovery,
+  type RecoveryAction,
+  type RecoveryState,
+} from "./recovery.ts";
 import {
   type Attempt,
   type DispatchEvent,
@@ -129,7 +139,10 @@ export interface DispatcherOptions {
   /** The dispatcher's own environment: the agent's is built from an allowlist of it. */
   env: Readonly<Record<string, string | undefined>>;
   sinks?: readonly EventSink[];
-  random?: { uuid(): string; nonce(): string };
+  /** `fraction` (a number in [0, 1)) spreads the recovery backoff; default `Math.random`. */
+  random?: { uuid(): string; nonce(): string; fraction?(): number };
+  /** Facts about the machine, for the isolation checks; default the real ones. */
+  host?: HostFacts;
   /** Directory for per-attempt scratch files; default the OS temp directory. */
   scratchParent?: string;
 }
@@ -194,6 +207,9 @@ export function createDispatcher(options: DispatcherOptions) {
     nonce: () => randomBytes(16).toString("hex"),
   };
   const now = () => isoAt(clock());
+  const rc = config.recovery;
+  const fraction = () => options.random?.fraction?.() ?? Math.random();
+  const host = options.host ?? systemHost(options.env);
   const portsCache = new Map<string, RepositoryPorts>();
   const portsFor = (key: string, entry: RepositoryEntry): RepositoryPorts => {
     let p = portsCache.get(key);
@@ -357,7 +373,10 @@ export function createDispatcher(options: DispatcherOptions) {
       if (other.operationId !== id && supersedable.includes(other.state))
         await write(other.operationId, (j) =>
           supersedable.includes(j.state)
-            ? { ...transition(j, "superseded", now(), "superseded", { by: id }), supersededBy: id }
+            ? {
+                ...planned(transition(j, "superseded", now(), "superseded", { by: id })),
+                supersededBy: id,
+              }
             : null,
         );
     if (job.state === "discovered") {
@@ -483,6 +502,383 @@ export function createDispatcher(options: DispatcherOptions) {
     });
   }
 
+  // --- recovery -------------------------------------------------------------------------
+
+  const PROVIDER_REASON = {
+    "usage-limit": "agent-usage-limit",
+    "auth-lost": "agent-auth-lost",
+    "provider-outage": "agent-provider-outage",
+  } as const;
+
+  /** Other agents this job may continue on: named by its authorization, allowed here, within budget. */
+  function alternates(j: JobRecord): string[] {
+    if (!rc.enabled || !rc.switchAgents || !j.authorization) return [];
+    return j.authorization.authorization.agents.filter(
+      (a) =>
+        a !== j.agent &&
+        config.agents.allowed.includes(a) &&
+        options.agents.get(a) !== null &&
+        j.attempts.filter((x) => x.agent === a).length < rc.maxLaunchesPerAgent,
+    );
+  }
+
+  /**
+   * Attaches the recovery plan to a job that just stopped (and clears it from one that ended).
+   * Pure over the job: it runs inside the same compare-and-swap as the transition.
+   */
+  function planned(
+    j: JobRecord,
+    context: { step?: RecoveryAction; verification?: RecoveryState["verification"] } = {},
+  ): JobRecord {
+    if (TERMINAL_STATES.includes(j.state))
+      return j.recovery || j.notBefore ? { ...j, recovery: null, notBefore: null } : j;
+    if (!HELD_STATES.includes(j.state)) return j;
+    const auth = j.authorization;
+    const plan = planRecovery(
+      {
+        state: j.state,
+        reason: j.reason,
+        detail: j.reasonDetail,
+        attempts: j.attempts.length,
+        maxAttempts: config.limits.maxAttempts,
+        launchesLeft: auth ? auth.authorization.maxLaunches - auth.launchesUsed : 0,
+        hasCompletion: j.attempts.some((a) => a.outcome?.completion !== undefined),
+        delivers: (auth?.authorization.delivery ?? "none") !== "none",
+        previous: j.recovery ?? null,
+        head: j.head,
+        now: clock(),
+        ...(context.step ? { resumeAction: context.step } : {}),
+        alternateAgent: alternates(j).length > 0,
+      },
+      rc,
+      fraction(),
+    );
+    if (!plan) return j;
+    return {
+      ...j,
+      recovery: {
+        ...plan,
+        verification: context.verification !== undefined ? context.verification : plan.verification,
+        agent: plan.class === "provider-unavailable" ? j.agent : plan.agent,
+      },
+    };
+  }
+
+  /** An agent whose provider refused is left alone for the cooldown, for every job. */
+  async function coolDown(agent: string, reason: Reason): Promise<void> {
+    if (!rc.enabled || classifyFailure(reason) !== "provider-unavailable") return;
+    await store.setMarker(`agent-${agent}`, {
+      until: isoAt(clock() + rc.providerCooldownSeconds * 1000),
+      reason,
+    });
+  }
+
+  /**
+   * The agent a launch runs on. Without recovery: the repository's agent when the authorization
+   * names it, else the first it names that is allowed here. With recovery, an agent in cooldown
+   * is skipped: the job waits for it (`defer`), or, only when `switchAgents` is on, continues on
+   * the next agent its authorization names.
+   */
+  async function chooseAgent(
+    job: JobRecord,
+    entry: RepositoryEntry,
+  ): Promise<{ agent: string } | { defer: string } | { none: true }> {
+    const preferred = agentFor(config, entry);
+    const named = (job.authorization?.authorization.agents ?? []).filter((a) =>
+      config.agents.allowed.includes(a),
+    );
+    const ordered = [
+      ...named.filter((a) => a === preferred),
+      ...named.filter((a) => a !== preferred),
+    ];
+    if (!rc.enabled) return ordered[0] ? { agent: ordered[0] } : { none: true };
+    let earliest: number | null = null;
+    for (const a of rc.switchAgents ? ordered : ordered.slice(0, 1)) {
+      if (
+        rc.switchAgents &&
+        job.attempts.filter((x) => x.agent === a).length >= rc.maxLaunchesPerAgent
+      )
+        continue;
+      const m = await store.marker(`agent-${a}`);
+      const until = typeof m?.until === "string" ? Date.parse(m.until) : 0;
+      if (until > clock()) {
+        earliest = earliest === null ? until : Math.min(earliest, until);
+        continue;
+      }
+      return { agent: a };
+    }
+    return earliest !== null ? { defer: isoAt(earliest) } : { none: true };
+  }
+
+  /** A recovery budget check shared by every automatic step; null when it may go on. */
+  function budget(j: JobRecord): Reason | null {
+    const r = j.recovery;
+    if ((r?.automatic ?? 0) >= rc.maxAutomatic) return "recovery-exhausted";
+    if (r && clock() - Date.parse(r.since) >= rc.deadlineHours * 3_600_000)
+      return "recovery-deadline";
+    return null;
+  }
+
+  const stopRecovery = (j: JobRecord, stopped: Reason): JobRecord =>
+    withEvent(
+      {
+        ...j,
+        recovery: j.recovery ? { ...j.recovery, action: "none", nextRetryAt: null, stopped } : null,
+        updatedAt: now(),
+      },
+      now(),
+      { type: "note", reasonCode: stopped },
+    );
+
+  /**
+   * A held job whose next automatic step is due goes back to `ready`. Its authorization is
+   * checked now and again when it is claimed; a job the owner cancelled or paused never moves.
+   */
+  async function resumeDue(job: JobRecord): Promise<boolean> {
+    const r = job.recovery;
+    if (!r || r.action === "none" || !r.nextRetryAt || Date.parse(r.nextRetryAt) > clock())
+      return false;
+    if (job.state !== "blocked" && job.state !== "failed") return false;
+    let stop: Reason | null = budget(job);
+    if (!stop && !job.authorization) stop = "authorization-missing";
+    if (!stop && job.authorization)
+      try {
+        bindAuthorization(job.authorization, job.candidate, {
+          now: new Date(clock()),
+          revoked: config.authorization.revoked,
+          launches: r.action === "launch",
+        });
+      } catch (error) {
+        if (!(error instanceof AuthorizationRefusal)) throw error;
+        stop = error.reason;
+      }
+    if (!stop && r.action === "launch" && job.attempts.length >= config.limits.maxAttempts)
+      stop = "max-attempts";
+    await store.index(job.operationId);
+    await write(job.operationId, (j) => {
+      if (j.state !== "blocked" && j.state !== "failed") return null;
+      if (!j.recovery || j.recovery.nextRetryAt !== r.nextRetryAt) return null;
+      if (stop) return stopRecovery(j, stop);
+      return {
+        ...transition(j, "ready", now(), "auto-retry", { action: r.action, n: r.automatic + 1 }),
+        recovery: { ...j.recovery, automatic: j.recovery.automatic + 1, nextRetryAt: null },
+        notBefore: null,
+      };
+    });
+    return true;
+  }
+
+  /**
+   * An uncertain job, reconciled against what is observable, without a person: the agent's
+   * process (by pid and start time), the lifecycle's record, and for a delivery the remote
+   * branch, the pull request and the lifecycle's own write ledger. Everything here is a read
+   * (the lifecycle's reconciliation settles its ledger; it sends nothing).
+   *
+   * It resolves only what it can observe completely. A live process is never ended, a launch
+   * whose process was never recorded is never assumed gone, and a remote that diverged or a
+   * write that stays unknown is left for the owner: those keep the job uncertain.
+   */
+  async function resolveUncertain(job: JobRecord): Promise<boolean> {
+    if (job.state !== "uncertain") return false;
+    const r = job.recovery;
+    if (r?.stopped) return false;
+    if (r?.nextRetryAt && Date.parse(r.nextRetryAt) > clock()) return false;
+    const id = job.operationId;
+    const last = job.attempts.at(-1);
+    if (last?.process && options.processes.alive(last.process)) return false;
+    const hold = async (reason: Reason, remote: RecoveryState["remote"] = null) => {
+      await write(id, (j) => {
+        if (j.state !== "uncertain") return null;
+        const prev = j.recovery;
+        const automatic = (prev?.automatic ?? 0) + 1;
+        const since = prev?.since ?? now();
+        const exhausted =
+          automatic >= rc.maxAutomatic ||
+          clock() - Date.parse(since) >= rc.deadlineHours * 3_600_000;
+        // What a later read could change is read again, with backoff; the rest stops here.
+        const again = reason === "remote-unreadable" || reason === "writes-unresolved";
+        return withEvent(
+          {
+            ...j,
+            recovery: {
+              class: "ambiguous",
+              reason,
+              action: "none",
+              automatic,
+              since,
+              nextRetryAt:
+                again && !exhausted ? isoAt(clock() + backoffMs(automatic, rc, fraction())) : null,
+              stopped: again ? (exhausted ? "recovery-exhausted" : null) : reason,
+              candidateHead: j.head,
+              remote: remote ?? prev?.remote ?? null,
+              verification: prev?.verification ?? null,
+              agent: prev?.agent ?? null,
+            },
+            updatedAt: now(),
+          },
+          now(),
+          { type: "note", reasonCode: reason },
+        );
+      });
+      return true;
+    };
+    // A launch whose process was never recorded cannot be shown to have ended.
+    if (last && last.phase !== "exited" && !last.process) return hold("process-unknown");
+    const found = repositoryEntry(config, job.candidate.repository);
+    if (!found) return false;
+    const { lifecycle } = portsFor(found.key, found.entry);
+    const reachedDelivery =
+      job.checkpoint === "delivery-started" || job.events.some((e) => e.to === "delivering");
+    const resume = async (action: RecoveryAction, remote: RecoveryState["remote"] = null) => {
+      await write(id, (j) => {
+        if (j.state !== "uncertain") return null;
+        if (j.cancelRequested) return transition(j, "cancelled", now(), "cancelled-by-owner");
+        const prev = j.recovery;
+        const failed = transition(j, "failed", now(), "recovered", {
+          was: j.reason ?? "unknown",
+          action,
+        });
+        const base: RecoveryState = {
+          class: "ambiguous",
+          reason: j.reason ?? "process-unknown",
+          action,
+          automatic: prev?.automatic ?? 0,
+          since: prev?.since ?? now(),
+          nextRetryAt: isoAt(clock() + backoffMs((prev?.automatic ?? 0) + 1, rc, fraction())),
+          stopped: null,
+          candidateHead: j.head,
+          remote: remote ?? prev?.remote ?? null,
+          verification: prev?.verification ?? null,
+          agent: prev?.agent ?? null,
+        };
+        const stop = budget({ ...failed, recovery: base });
+        return {
+          ...failed,
+          recovery: stop ? { ...base, action: "none", nextRetryAt: null, stopped: stop } : base,
+        };
+      });
+      await store.release(id, { stale: true }).catch(() => {});
+      return true;
+    };
+    if (!reachedDelivery) {
+      // The process ended (or never started) before any remote write: the work is in the
+      // checkout. A finished, committed run is verified; anything else is continued.
+      const finished =
+        last?.phase === "exited" &&
+        last.exit?.code === 0 &&
+        !last.exit.timedOut &&
+        !last.exit.cancelled &&
+        last.outcome?.status === "completed";
+      return resume(finished ? "verify" : "launch");
+    }
+    let stage: { stage: string; pullRequest: number | null } | null = null;
+    if (job.initiative)
+      try {
+        stage = await lifecycle.status(job.initiative);
+      } catch {
+        stage = null;
+      }
+    if (!job.initiative || !lifecycle.remote || !lifecycle.reconcileWrites)
+      return hold("delivery-unverified");
+    let remote: Awaited<ReturnType<NonNullable<typeof lifecycle.remote>>>;
+    try {
+      remote = await lifecycle.remote(job.initiative);
+    } catch {
+      return hold("remote-unreadable");
+    }
+    const seen: RecoveryState["remote"] = {
+      relation: remote.relation,
+      head: remote.head,
+      pullRequest: remote.pullRequest?.number ?? null,
+      pullRequestHead: remote.pullRequest?.headSha ?? null,
+    };
+    // The exact commit: a branch or pull request at any head this job did not verify is not its own.
+    if (remote.relation === "diverged") return hold("remote-diverged", seen);
+    if (
+      remote.pullRequest &&
+      remote.pullRequest.headSha !== job.head &&
+      remote.pullRequest.headSha !== remote.head
+    )
+      return hold("remote-diverged", seen);
+    if (stage && (stage.stage === "published" || stage.stage === "completed")) {
+      if (remote.relation !== "at-head" || remote.pullRequest?.headSha !== job.head)
+        return hold("remote-diverged", seen);
+      await write(id, (j) =>
+        j.state === "uncertain"
+          ? planned({
+              ...transition(j, "completed", now(), "recovered"),
+              pullRequest: remote.pullRequest?.number ?? stage?.pullRequest ?? j.pullRequest,
+              delivery: { mode: j.delivery?.mode ?? "draft", result: "complete" },
+              checkpoint: "delivered",
+            })
+          : null,
+      );
+      await store.release(id, { stale: true }).catch(() => {});
+      return true;
+    }
+    let unresolved: number;
+    try {
+      // Given up only when configured, and only on a later pass than the one that first found
+      // the write unknown: two complete searches, a backoff apart, saw no copy of it.
+      const abandonUnfound =
+        rc.abandonUnfoundWrites && r?.reason === "writes-unresolved" && r.automatic >= 1;
+      ({ unresolved } = await lifecycle.reconcileWrites(job.initiative, { abandonUnfound }));
+    } catch {
+      return hold("remote-unreadable", seen);
+    }
+    if (unresolved > 0) return hold("writes-unresolved", seen);
+    // Every write is known and the remote is this job's own: the lifecycle's delivery resumes
+    // from its recorded stages, with its own idempotency keys. Nothing is sent twice.
+    if (!job.attempts.some((a) => a.outcome?.completion !== undefined))
+      return hold("delivery-unverified", seen);
+    return resume("deliver", seen);
+  }
+
+  /** A delivered pull request's checks, read on their own cadence. Reports; starts nothing. */
+  async function watchChecks(job: JobRecord): Promise<boolean> {
+    if (rc.ciWatchHours === 0 || job.state !== "completed") return false;
+    if (job.delivery?.result !== "complete" || !job.pullRequest || !job.head) return false;
+    const ci = job.ci ?? null;
+    if (ci && ci.state !== "pending" && ci.state !== "none") return false;
+    const since = ci?.since ?? job.updatedAt;
+    if (clock() - Date.parse(since) > rc.ciWatchHours * 3_600_000) return false;
+    if (ci && clock() - Date.parse(ci.checkedAt) < rc.ciPollSeconds * 1000) return false;
+    const found = repositoryEntry(config, job.candidate.repository);
+    const tracker = found ? portsFor(found.key, found.entry).tracker : null;
+    if (!tracker?.checks) return false;
+    let read: Awaited<ReturnType<NonNullable<typeof tracker.checks>>>;
+    try {
+      read = await tracker.checks(job.pullRequest);
+    } catch {
+      return false;
+    }
+    // Checks of another head say nothing about what this job delivered.
+    const state = read.headSha === job.head && read.open ? read.state : "stale";
+    await write(job.operationId, (j) => {
+      if (j.state !== "completed") return null;
+      const next: JobRecord = {
+        ...j,
+        ci: {
+          state,
+          head: job.head as string,
+          since,
+          checkedAt: now(),
+          total: read.total,
+          failing: read.failing,
+        },
+      };
+      if (state === j.ci?.state || (state !== "passing" && state !== "failing")) return next;
+      return withEvent(next, now(), {
+        type: "note",
+        reasonCode: state === "passing" ? "ci-passing" : "ci-failing",
+        head: job.head as string,
+        pullRequest: job.pullRequest as number,
+        detail: { total: read.total, failing: read.failing },
+      });
+    });
+    return true;
+  }
+
   // --- reconciliation -------------------------------------------------------------------
 
   /**
@@ -490,10 +886,23 @@ export function createDispatcher(options: DispatcherOptions) {
    * back to `ready` when it was only claimed: nothing had happened yet); a queued job past its
    * deadline is blocked; a ready job whose authorization expired or was revoked waits again.
    */
-  async function reconcile(): Promise<{ changed: number }> {
+  async function reconcile(opts: { automatic?: boolean } = {}): Promise<{ changed: number }> {
     let changed = 0;
     const t = clock();
+    // Automatic steps stop with the dispatcher: disabled or paused, nothing moves by itself.
+    const automatic =
+      opts.automatic !== false && rc.enabled && config.enabled && !(await store.paused());
     for (const job of await store.list()) {
+      if (automatic)
+        try {
+          if ((await resumeDue(job)) || (await resolveUncertain(job)) || (await watchChecks(job))) {
+            changed += 1;
+            continue;
+          }
+        } catch (error) {
+          // One job's failed read never stops the reconciliation of the rest.
+          if (error instanceof DispatchError) throw error;
+        }
       if (ACTIVE_STATES.includes(job.state) && job.lease && Date.parse(job.lease.expiresAt) <= t) {
         await write(job.operationId, (j) => {
           if (
@@ -507,7 +916,7 @@ export function createDispatcher(options: DispatcherOptions) {
             return j.cancelRequested
               ? transition(j, "cancelled", now(), "cancelled-by-owner")
               : transition(j, "ready", now(), "lease-lost");
-          return transition(j, "uncertain", now(), "lease-lost", { was: j.state });
+          return planned(transition(j, "uncertain", now(), "lease-lost", { was: j.state }));
         });
         changed += 1;
         continue;
@@ -776,7 +1185,12 @@ export function createDispatcher(options: DispatcherOptions) {
     for (const j of jobs)
       if (ACTIVE_STATES.includes(j.state))
         active.set(j.candidate.repositoryId, (active.get(j.candidate.repositoryId) ?? 0) + 1);
-    const ready = jobs.filter((j) => j.state === "ready" && !j.cancelRequested);
+    const ready = jobs.filter(
+      (j) =>
+        j.state === "ready" &&
+        !j.cancelRequested &&
+        !(j.notBefore && Date.parse(j.notBefore) > clock()),
+    );
     // Fairness: the repository with the fewest active jobs first, then priority, then age.
     ready.sort(
       (a, b) =>
@@ -966,7 +1380,16 @@ export function createDispatcher(options: DispatcherOptions) {
       to: JobState,
       reason: Reason | null = null,
       detail: Record<string, string | number | boolean | null> | null = null,
-    ) => guarded((j) => transition(j, to, now(), reason, detail));
+    ) =>
+      guarded((j) =>
+        planned(transition(j, to, now(), reason, detail), {
+          step,
+          ...(verification !== null ? { verification } : {}),
+        }),
+      );
+    // What this run is doing, and the last verification result: both shape the recovery plan.
+    let step: RecoveryAction = "launch";
+    let verification: RecoveryState["verification"] = null;
     const stopIfCancelled = async (): Promise<boolean> => {
       const current = await store.get(id);
       if (current?.cancelRequested) {
@@ -1003,248 +1426,335 @@ export function createDispatcher(options: DispatcherOptions) {
     cancelPoll.unref?.();
     let scratch: string | null = null;
     try {
-      // 1. Recheck the work and its authorization, choose and check the agent.
+      // 1. What this run is: a first launch, or the next step of a recovery. Then the work and
+      // its authorization are read again, and for a launch the agent is chosen and checked.
       if (await stopIfCancelled()) return job;
-      const auth = job.authorization;
-      const preferred = agentFor(config, entry);
-      const agentId =
-        auth?.authorization.agents.find((a) => a === preferred) ??
-        auth?.authorization.agents.find((a) => config.agents.allowed.includes(a));
-      if (!agentId) return await move("blocked", "authorization-mismatch", { field: "agent" });
-      const stale = await precheck(job, ports, entry, agentId);
+      const c = job.candidate;
+      // Earlier launches left their work in the recorded checkout: it is continued, never reset.
+      const resumed =
+        rc.enabled && job.attempts.length > 0 && job.initiative !== null && job.checkout !== null;
+      step =
+        resumed && job.recovery && job.recovery.action !== "none" ? job.recovery.action : "launch";
+      let agentId: string | null = null;
+      if (step === "launch") {
+        const chosen = await chooseAgent(job, entry);
+        if ("defer" in chosen)
+          return await guarded((j) => ({
+            ...transition(j, "ready", now(), "agent-cooldown"),
+            notBefore: chosen.defer,
+          }));
+        if (!("agent" in chosen))
+          return await move("blocked", "authorization-mismatch", { field: "agent" });
+        agentId = chosen.agent;
+      }
+      const stale = await precheck(
+        job,
+        ports,
+        entry,
+        agentId ?? undefined,
+        step === "launch" ? "launch" : "delivery",
+      );
       if (stale)
         return await move(
           SUPERSEDING.includes(stale.reason) ? "superseded" : "blocked",
           stale.reason,
           stale.detail ?? null,
         );
-      if (job.attempts.length >= config.limits.maxAttempts)
-        return await move("blocked", "max-attempts", { attempts: job.attempts.length });
-      const pre = await preflight(agentId, [entry.checkout]);
-      if (!pre.ok) return await move("blocked", pre.reason, pre.detail);
-
-      // 2. The governed checkout, through the lifecycle.
-      await move("preparing");
-      const c = job.candidate;
-      let prepared: { initiative: string; checkout: string };
-      try {
-        prepared = await ports.lifecycle.prepare({
-          kind: c.kind,
-          ticket: c.ticket,
-          issue: c.issue,
-          specDigest: c.specDigest,
-          ...(c.revision
-            ? { pullRequest: c.revision.pullRequest, reviewedHead: c.revision.reviewedHead }
-            : {}),
-        });
-      } catch (error) {
-        if (error instanceof LifecycleError && error.kind === "refused")
-          return await move("blocked", "prepare-refused", { code: error.code });
-        // `start` or `revise` may have done part of its work: never repeat it blindly.
-        return await move("uncertain", "prepare-failed", {
-          code: error instanceof LifecycleError ? error.code : "error",
-        });
+      let pre: Extract<Awaited<ReturnType<typeof preflight>>, { ok: true }> | null = null;
+      if (agentId !== null) {
+        if (job.attempts.length >= config.limits.maxAttempts)
+          return await move("blocked", "max-attempts", { attempts: job.attempts.length });
+        const checked = await preflight(agentId, [entry.checkout]);
+        if (!checked.ok) {
+          // A sign-in that is gone is the provider's side: the agent rests, the job may wait.
+          await guarded((j) => ({ ...j, agent: agentId }));
+          await coolDown(agentId, checked.reason);
+          return await move("blocked", checked.reason, checked.detail);
+        }
+        pre = checked;
       }
-      await guarded((j) => ({
-        ...j,
-        initiative: prepared.initiative,
-        checkout: prepared.checkout,
-        updatedAt: now(),
-      }));
+
+      // 2. The governed checkout, through the lifecycle (or the one this job already has).
+      await move("preparing");
+      let prepared: { initiative: string; checkout: string };
+      if (resumed) {
+        prepared = { initiative: job.initiative as string, checkout: job.checkout as string };
+      } else {
+        try {
+          prepared = await ports.lifecycle.prepare({
+            kind: c.kind,
+            ticket: c.ticket,
+            issue: c.issue,
+            specDigest: c.specDigest,
+            ...(c.revision
+              ? { pullRequest: c.revision.pullRequest, reviewedHead: c.revision.reviewedHead }
+              : {}),
+          });
+        } catch (error) {
+          if (error instanceof LifecycleError && error.kind === "refused")
+            return await move("blocked", "prepare-refused", { code: error.code });
+          // `start` or `revise` may have done part of its work: never repeat it blindly.
+          return await move("uncertain", "prepare-failed", {
+            code: error instanceof LifecycleError ? error.code : "error",
+          });
+        }
+        const made = prepared;
+        await guarded((j) => ({
+          ...j,
+          initiative: made.initiative,
+          checkout: made.checkout,
+          checkpoint: "prepared" as Checkpoint,
+          updatedAt: now(),
+        }));
+      }
       const checkoutProblem = await validateCheckout(prepared, entry, ports);
       if (checkoutProblem)
         return await move("blocked", "checkout-invalid", { problem: checkoutProblem });
       const before = await ports.lifecycle.head(prepared.checkout);
-      if (!before.clean) return await move("blocked", "checkout-invalid", { problem: "dirty" });
-      if (c.kind === "revision" && before.sha !== c.revision?.reviewedHead)
-        return await move("blocked", "head-moved", { problem: "checkout-head" });
-      await guarded((j) => ({ ...j, head: before.sha }));
+      if (!resumed) {
+        if (!before.clean) return await move("blocked", "checkout-invalid", { problem: "dirty" });
+        if (c.kind === "revision" && before.sha !== c.revision?.reviewedHead)
+          return await move("blocked", "head-moved", { problem: "checkout-head" });
+      }
+      // What makes Git run code in the checkout is the same as when the first agent started.
+      const gitNow = gitFingerprint(before.gitDirs);
+      if (resumed && job.gitFingerprint && job.gitFingerprint !== gitNow)
+        return await move("blocked", "checkout-tampered", { problem: "git-config" });
+      const baseHead = job.baseHead ?? before.sha;
+      await guarded((j) => ({ ...j, head: before.sha, baseHead }));
 
-      // 3. Recheck right before the launch, then launch once.
-      if (await stopIfCancelled()) return job;
-      const again = await precheck(job, ports, entry, agentId);
-      if (again)
-        return await move(
-          SUPERSEDING.includes(again.reason) ? "superseded" : "blocked",
-          again.reason,
-        );
-      if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "launch" });
       // The agent client reads its settings from the checkout: they must be the base's own.
       const settingsBefore =
         (await ports.lifecycle.agentSettingsChanged?.(prepared.initiative)) ?? [];
       if (settingsBefore.length > 0)
         return await move("blocked", "agent-settings-changed", { files: settingsBefore.length });
-      const gitBefore = gitFingerprint(before.gitDirs);
-      const executable = resolveExecutable(pre.adapter, pre.client, {
-        pathVariable: options.env.PATH ?? "",
-        forbiddenRoots: [entry.checkout, prepared.checkout],
-      });
-      const n = job.attempts.length + 1;
-      const attemptId = `${id}:a${n}`;
-      const attempt: Attempt = {
-        n,
-        agent: agentId,
-        agentVersion: pre.version,
-        startedAt: now(),
-        endedAt: null,
-        phase: "launching",
-        process: null,
-        exit: null,
-        outcome: null,
-        outputDigest: null,
-        outputTail: null,
-      };
-      // The launch is recorded (and its authorization spent) before the spawn: a crash between
-      // the two leaves a `launching` attempt, which recovery treats as uncertain, never as unrun.
-      await guarded((j) => {
-        if (!j.authorization) return null;
-        const next = transition(
-          {
-            ...j,
-            agent: agentId,
-            attempts: [...j.attempts, attempt],
-            authorization: { ...j.authorization, launchesUsed: j.authorization.launchesUsed + 1 },
-          },
-          "running",
-          now(),
-        );
-        return withEvent(next, now(), {
-          type: "attempt",
-          attemptId,
-          detail: { agent: agentId, n },
+
+      let outcome: AgentOutcome | null =
+        [...job.attempts].reverse().find((a) => a.outcome?.completion !== undefined)?.outcome ??
+        null;
+      if (pre !== null && agentId !== null) {
+        const agent = agentId;
+        // 3. Recheck right before the launch, then launch once.
+        if (await stopIfCancelled()) return job;
+        const again = await precheck(job, ports, entry, agent);
+        if (again)
+          return await move(
+            SUPERSEDING.includes(again.reason) ? "superseded" : "blocked",
+            again.reason,
+          );
+        if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "launch" });
+        const executable = resolveExecutable(pre.adapter, pre.client, {
+          pathVariable: options.env.PATH ?? "",
+          forbiddenRoots: [entry.checkout, prepared.checkout],
         });
-      });
-      scratch = mkdtempSync(path.join(options.scratchParent ?? tmpdir(), "comforge-dispatch-"));
-      const launch = pre.adapter.launch({
-        prompt: agentPrompt(c, {
-          initiative: prepared.initiative,
-          structuredOutput: pre.adapter.capabilities.structuredOutput,
-        }),
-        cwd: prepared.checkout,
-        scratch,
-        entry: pre.client,
-        ...(before.gitWritable ? { gitWritable: before.gitWritable } : {}),
-      });
-      for (const [name, content] of Object.entries(launch.files ?? {}))
-        writeFileSync(path.join(scratch, path.basename(name)), content, { mode: 0o600 });
-      const started = clock();
-      const result = await options.processes.run({
-        executable,
-        args: launch.args,
-        cwd: prepared.checkout,
-        env: agentEnvironment(options.env, executable, pre.client, {
-          COMFORGE_DISPATCH_JOB: id,
-          COMFORGE_DISPATCH_ATTEMPT: attemptId,
-        }),
-        ...(launch.stdin !== undefined ? { stdin: launch.stdin } : {}),
-        timeoutMs: config.limits.attemptTimeoutSeconds * 1000,
-        maxOutputBytes: pre.client.maxOutputBytes,
-        // The dispatcher's own credentials never reach the agent; masked anyway if echoed.
-        redact: Object.entries(options.env)
-          .filter(([k, v]) => SECRET_ENV.test(k) && typeof v === "string" && v.length >= 8)
-          .map(([, v]) => v as string),
-        signal: abort.signal,
-        onSpawn: async (identity) => {
-          await guarded((j) => ({
-            ...j,
-            attempts: j.attempts.map((a) =>
-              a.n === n ? { ...a, phase: "running" as const, process: identity } : a,
-            ),
-          }));
-        },
-      });
-      const dir = scratch;
-      const outcome = pre.adapter.readOutcome(result, (name) => {
-        try {
-          const text = readFileSync(path.join(dir, path.basename(name)), "utf8");
-          return text.length <= 1_048_576 ? text : null;
-        } catch {
-          return null;
-        }
-      });
-      if (lost) return job;
-      const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
-      await guarded((j) =>
-        withEvent(
-          {
-            ...j,
-            attempts: j.attempts.map((a) =>
-              a.n === n
-                ? {
-                    ...a,
-                    phase: "exited" as const,
-                    endedAt: now(),
-                    exit: {
-                      code: result.code,
-                      signal: result.signal,
-                      timedOut: result.timedOut,
-                      cancelled: result.cancelled,
-                    },
-                    outcome,
-                    outputDigest: result.outputDigest,
-                    outputTail: tail.length > 0 ? tail : null,
-                  }
-                : a,
-            ),
-          },
-          now(),
-          {
+        const n = job.attempts.length + 1;
+        const attemptId = `${id}:a${n}`;
+        const previous = job.attempts.at(-1);
+        const continuation: Continuation | undefined =
+          resumed && previous
+            ? {
+                attempt: n,
+                previousAgent: previous.agent,
+                reason: job.recovery?.reason ?? "retried",
+                baseHead,
+                head: before.sha,
+                dirty: !before.clean,
+                verification: job.recovery?.verification ?? null,
+              }
+            : undefined;
+        const attempt: Attempt = {
+          n,
+          agent,
+          agentVersion: pre.version,
+          startedAt: now(),
+          endedAt: null,
+          phase: "launching",
+          process: null,
+          exit: null,
+          outcome: null,
+          outputDigest: null,
+          outputTail: null,
+          ...(continuation ? { continuation: true } : {}),
+        };
+        // The launch is recorded (and its authorization spent) before the spawn: a crash between
+        // the two leaves a `launching` attempt, which recovery treats as uncertain, never as unrun.
+        await guarded((j) => {
+          if (!j.authorization) return null;
+          const next = transition(
+            {
+              ...j,
+              agent,
+              attempts: [...j.attempts, attempt],
+              authorization: { ...j.authorization, launchesUsed: j.authorization.launchesUsed + 1 },
+              checkpoint: "launch-recorded",
+              gitFingerprint: j.gitFingerprint ?? gitNow,
+            },
+            "running",
+            now(),
+          );
+          return withEvent(next, now(), {
             type: "attempt",
             attemptId,
-            durationMs: clock() - started,
-            detail: {
-              exitCode: result.code,
-              timedOut: result.timedOut,
-              cancelled: result.cancelled,
-              outcome: outcome?.status ?? null,
-            },
+            detail: { agent, n, continuation: continuation !== undefined },
+          });
+        });
+        scratch = mkdtempSync(path.join(options.scratchParent ?? tmpdir(), "comforge-dispatch-"));
+        const launch = pre.adapter.launch({
+          prompt: agentPrompt(c, {
+            initiative: prepared.initiative,
+            structuredOutput: pre.adapter.capabilities.structuredOutput,
+            ...(continuation ? { continuation } : {}),
+          }),
+          cwd: prepared.checkout,
+          scratch,
+          entry: pre.client,
+          ...(before.gitWritable ? { gitWritable: before.gitWritable } : {}),
+        });
+        for (const [name, content] of Object.entries(launch.files ?? {}))
+          writeFileSync(path.join(scratch, path.basename(name)), content, { mode: 0o600 });
+        const started = clock();
+        const result = await options.processes.run({
+          executable,
+          args: launch.args,
+          cwd: prepared.checkout,
+          env: agentEnvironment(options.env, executable, pre.client, {
+            COMFORGE_DISPATCH_JOB: id,
+            COMFORGE_DISPATCH_ATTEMPT: attemptId,
+          }),
+          ...(launch.stdin !== undefined ? { stdin: launch.stdin } : {}),
+          timeoutMs: config.limits.attemptTimeoutSeconds * 1000,
+          maxOutputBytes: pre.client.maxOutputBytes,
+          // The dispatcher's own credentials never reach the agent; masked anyway if echoed.
+          redact: Object.entries(options.env)
+            .filter(([k, v]) => SECRET_ENV.test(k) && typeof v === "string" && v.length >= 8)
+            .map(([, v]) => v as string),
+          signal: abort.signal,
+          onSpawn: async (identity) => {
+            await guarded((j) => ({
+              ...j,
+              checkpoint: "process-recorded",
+              attempts: j.attempts.map((a) =>
+                a.n === n ? { ...a, phase: "running" as const, process: identity } : a,
+              ),
+            }));
           },
-        ),
-      );
+        });
+        const dir = scratch;
+        const reported = pre.adapter.readOutcome(result, (name) => {
+          try {
+            const text = readFileSync(path.join(dir, path.basename(name)), "utf8");
+            return text.length <= 1_048_576 ? text : null;
+          } catch {
+            return null;
+          }
+        });
+        if (lost) return job;
+        // Only a run that failed by itself is read for a provider refusal.
+        const ownFailure =
+          !result.spawnError && !result.cancelled && !result.timedOut && result.code !== 0;
+        const failure = ownFailure ? (pre.adapter.classifyFailure?.(result) ?? null) : null;
+        const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
+        await guarded((j) =>
+          withEvent(
+            {
+              ...j,
+              checkpoint: "agent-exited",
+              attempts: j.attempts.map((a) =>
+                a.n === n
+                  ? {
+                      ...a,
+                      phase: "exited" as const,
+                      endedAt: now(),
+                      exit: {
+                        code: result.code,
+                        signal: result.signal,
+                        timedOut: result.timedOut,
+                        cancelled: result.cancelled,
+                      },
+                      outcome: reported,
+                      outputDigest: result.outputDigest,
+                      outputTail: tail.length > 0 ? tail : null,
+                      ...(failure ? { failure } : {}),
+                    }
+                  : a,
+              ),
+            },
+            now(),
+            {
+              type: "attempt",
+              attemptId,
+              durationMs: clock() - started,
+              detail: {
+                exitCode: result.code,
+                timedOut: result.timedOut,
+                cancelled: result.cancelled,
+                outcome: reported?.status ?? null,
+                failure,
+              },
+            },
+          ),
+        );
 
-      // 4. What the process did (not what it says).
-      if (result.spawnError)
-        return await move("blocked", "agent-unavailable", { problem: "spawn" });
-      if (result.cancelled) {
-        const current = await store.get(id);
-        // The owner's cancel is final; a shutdown of the dispatcher is not: the job can be retried.
-        return current?.cancelRequested
-          ? await move("cancelled", "cancelled-by-owner")
-          : await move("failed", "agent-cancelled");
+        // 4. What the process did (not what it says).
+        if (result.spawnError)
+          return await move("blocked", "agent-unavailable", { problem: "spawn" });
+        if (result.cancelled) {
+          const current = await store.get(id);
+          // The owner's cancel is final; a shutdown of the dispatcher is not: the job can be retried.
+          return current?.cancelRequested
+            ? await move("cancelled", "cancelled-by-owner")
+            : await move("failed", "agent-cancelled");
+        }
+        if (result.timedOut) return await move("failed", "agent-timeout");
+        if (result.code !== 0) {
+          if (failure) {
+            await coolDown(agent, PROVIDER_REASON[failure]);
+            return await move("failed", PROVIDER_REASON[failure], { code: result.code });
+          }
+          return await move("failed", "agent-exit", { code: result.code });
+        }
+        if (reported?.status === "blocked") return await move("blocked", "agent-blocked");
+        // The newest report with a completion result is the one a delivery carries.
+        if (reported?.completion !== undefined || outcome === null) outcome = reported;
+
+        // 5. Did the agent change what makes Git or its client run code (Git config, hooks, the
+        // worktree links, agent settings)? Checked before any further Git command runs there.
+        if (gitFingerprint(before.gitDirs) !== (job.gitFingerprint ?? gitNow))
+          return await move("blocked", "checkout-tampered", { problem: "git-config" });
+        const settingsAfter =
+          (await ports.lifecycle.agentSettingsChanged?.(prepared.initiative)) ?? [];
+        if (settingsAfter.length > 0)
+          return await move("blocked", "agent-settings-changed", { files: settingsAfter.length });
       }
-      if (result.timedOut) return await move("failed", "agent-timeout");
-      if (result.code !== 0) return await move("failed", "agent-exit", { code: result.code });
-      if (outcome?.status === "blocked") return await move("blocked", "agent-blocked");
 
-      // 5. Independent verification at the exact head. First: did the agent change what makes
-      // Git or its client run code (Git config, hooks, the worktree links, agent settings)?
-      if (gitFingerprint(before.gitDirs) !== gitBefore)
-        return await move("blocked", "checkout-tampered", { problem: "git-config" });
-      const settingsAfter =
-        (await ports.lifecycle.agentSettingsChanged?.(prepared.initiative)) ?? [];
-      if (settingsAfter.length > 0)
-        return await move("blocked", "agent-settings-changed", { files: settingsAfter.length });
+      // 6. Independent verification at the exact head.
       await move("verifying");
       const after = await ports.lifecycle.head(prepared.checkout);
       if (!after.clean) return await move("blocked", "verify-failed", { problem: "dirty" });
-      if (after.sha === before.sha) return await move("blocked", "no-change");
+      if (after.sha === baseHead) return await move("blocked", "no-change");
       await guarded((j) => ({ ...j, head: after.sha }));
-      let verified: { status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string };
-      try {
-        verified = await ports.lifecycle.verify(prepared.initiative);
-      } catch (error) {
-        if (error instanceof LifecycleError && error.kind === "refused")
-          return await move("blocked", "verify-failed", { code: error.code });
-        return await move("blocked", "verify-unavailable", {
-          code: error instanceof LifecycleError ? error.code : "error",
-        });
+      // A head that already passed is not verified again; any other head is.
+      if (job.verifiedHead !== after.sha) {
+        let verified: { status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string };
+        try {
+          verified = await ports.lifecycle.verify(prepared.initiative);
+        } catch (error) {
+          verification = "UNAVAILABLE";
+          if (error instanceof LifecycleError && error.kind === "refused")
+            return await move("blocked", "verify-failed", { code: error.code });
+          return await move("blocked", "verify-unavailable", {
+            code: error instanceof LifecycleError ? error.code : "error",
+          });
+        }
+        verification = verified.status;
+        if (verified.status === "FAIL") return await move("failed", "verify-failed");
+        if (verified.status === "UNAVAILABLE") return await move("blocked", "verify-unavailable");
+        if (verified.commit !== after.sha)
+          return await move("blocked", "verify-failed", { problem: "head" });
+        await guarded((j) => ({ ...j, verifiedHead: after.sha, checkpoint: "verified" }));
       }
-      if (verified.status === "FAIL") return await move("failed", "verify-failed");
-      if (verified.status === "UNAVAILABLE") return await move("blocked", "verify-unavailable");
-      if (verified.commit !== after.sha)
-        return await move("blocked", "verify-failed", { problem: "head" });
 
-      // 6. Delivery, only as far as the authorization and the configuration both allow.
+      // 7. Delivery, only as far as the authorization and the configuration both allow.
       const mode = job.authorization?.authorization.delivery ?? "none";
       if (mode === "none") {
         await guarded((j) => ({ ...j, delivery: { mode, result: "left-to-owner" } }));
@@ -1256,7 +1766,6 @@ export function createDispatcher(options: DispatcherOptions) {
       if (final) return await move("blocked", final.reason);
       if (await stopIfCancelled()) return job;
       if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "delivery" });
-      await move("delivering");
       const draft = mode === "draft" || config.delivery.draft;
       const deliverInput = {
         initiative: prepared.initiative,
@@ -1264,6 +1773,7 @@ export function createDispatcher(options: DispatcherOptions) {
         result: outcome.completion,
         draft,
       };
+      // The plan writes nothing: a refusal or a failure here leaves nothing to reconcile.
       try {
         const plan = await ports.lifecycle.deliver({ ...deliverInput, execute: false });
         if (plan.delivery !== "planned")
@@ -1273,13 +1783,17 @@ export function createDispatcher(options: DispatcherOptions) {
           return await move("blocked", "delivery-refused", { code: error.code });
         return await move("blocked", "delivery-refused", { problem: "plan-failed" });
       }
+      await guarded((j) => ({
+        ...transition(j, "delivering", now()),
+        checkpoint: "delivery-started",
+      }));
       let delivered: { delivery: string; pullRequest: number | null };
       try {
         delivered = await ports.lifecycle.deliver({ ...deliverInput, execute: true });
       } catch (error) {
         if (error instanceof LifecycleError && error.kind === "refused")
           return await move("blocked", "delivery-refused", { code: error.code });
-        // A write may have happened: `comforge recover`, never a resend.
+        // A write may have happened: reconciled against the remote, never sent again blind.
         return await move("uncertain", "delivery-incomplete", {
           code: error instanceof LifecycleError ? error.code : "error",
         });
@@ -1292,6 +1806,7 @@ export function createDispatcher(options: DispatcherOptions) {
         ...j,
         pullRequest: delivered.pullRequest ?? stage.pullRequest ?? j.pullRequest,
         delivery: { mode: draft ? "draft" : "ready", result: "complete" },
+        checkpoint: "delivered",
       }));
       return await move("completed");
     } catch (error) {
@@ -1380,7 +1895,7 @@ export function createDispatcher(options: DispatcherOptions) {
         return null;
       }
       outcome = "cancelled";
-      return transition(cur, "cancelled", now(), "cancelled-by-owner");
+      return planned(transition(cur, "cancelled", now(), "cancelled-by-owner"));
     });
     if (outcome === "none")
       fail("conflict", `${jobId} is ${j.state}: nothing to cancel`, { state: j.state });
@@ -1412,7 +1927,14 @@ export function createDispatcher(options: DispatcherOptions) {
     await store.index(jobId);
     const j = await write(jobId, (cur) =>
       cur.state === "blocked" || cur.state === "failed"
-        ? transition(cur, "ready", now(), "retried")
+        ? {
+            ...transition(cur, "ready", now(), "retried"),
+            notBefore: null,
+            // The owner's retry restarts the recovery budget; the step that remained is kept.
+            recovery: cur.recovery
+              ? { ...cur.recovery, automatic: 0, since: now(), nextRetryAt: null, stopped: null }
+              : null,
+          }
         : null,
     );
     return { jobId, executed: true, state: j.state, checks };
@@ -1427,7 +1949,8 @@ export function createDispatcher(options: DispatcherOptions) {
     jobId: string,
     opts: { execute: boolean; terminate: boolean; confirm?: boolean },
   ) {
-    await reconcile();
+    // The owner's own reconciliation: nothing automatic moves the job under it.
+    await reconcile({ automatic: false });
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
     if (job.state !== "uncertain")
       fail("conflict", `only an uncertain job is recovered; ${jobId} is ${job.state}`, {
@@ -1488,13 +2011,18 @@ export function createDispatcher(options: DispatcherOptions) {
     }
     const j = await write(jobId, (cur) => {
       if (cur.state !== "uncertain") return null;
-      return resolution === "completed"
-        ? {
-            ...transition(cur, "completed", now(), "recovered"),
-            pullRequest: stage?.pullRequest ?? cur.pullRequest,
-          }
-        : transition(cur, "blocked", now(), "recovered", { stage: stage?.stage ?? null });
+      if (resolution === "completed")
+        return planned({
+          ...transition(cur, "completed", now(), "recovered"),
+          pullRequest: stage?.pullRequest ?? cur.pullRequest,
+        });
+      // A cancel the owner asked for while the job ran is honoured once its process is gone.
+      if (cur.cancelRequested) return transition(cur, "cancelled", now(), "cancelled-by-owner");
+      return planned(
+        transition(cur, "blocked", now(), "recovered", { stage: stage?.stage ?? null }),
+      );
     });
+    await store.release(jobId, { stale: true }).catch(() => {});
     return { jobId, executed: true, evidence, resolution, state: j.state };
   }
 
@@ -1521,6 +2049,17 @@ export function createDispatcher(options: DispatcherOptions) {
           }
         : null,
       reviewedHead: j.candidate.revision?.reviewedHead ?? null,
+      checkpoint: j.checkpoint ?? null,
+      recovery: j.recovery
+        ? {
+            class: j.recovery.class,
+            action: j.recovery.action,
+            automatic: j.recovery.automatic,
+            nextRetryAt: j.recovery.nextRetryAt,
+            stopped: j.recovery.stopped,
+          }
+        : null,
+      checks: j.ci ? j.ci.state : null,
       updatedAt: j.updatedAt,
     };
   }
@@ -1624,6 +2163,28 @@ export function createDispatcher(options: DispatcherOptions) {
             },
       );
     }
+    const iso = isolationReport(config, host);
+    checks.push({
+      id: "isolation",
+      // Attended use is the default and is fine; what is reported is whether `watch` may run.
+      status: iso.unattended ? "pass" : iso.deployment === "attended" ? "warn" : "fail",
+      detail: iso.unattended
+        ? `${iso.deployment}: the unattended loop (watch) may run`
+        : `${iso.deployment}: watch is refused (${iso.problems.join(", ")})`,
+    });
+    if (iso.unrestrictedShell.length > 0)
+      checks.push({
+        id: "agent-shell",
+        status: "warn",
+        detail: `unrestricted shell allowed for ${iso.unrestrictedShell.join(", ")}: it reads whatever this user can`,
+      });
+    checks.push({
+      id: "recovery",
+      status: "pass",
+      detail: rc.enabled
+        ? `automatic: at most ${rc.maxAutomatic} per job within ${rc.deadlineHours} h, backoff ${rc.baseSeconds}-${rc.capSeconds} s; switch agents: ${rc.switchAgents ? "yes" : "no"}; checks watched: ${rc.ciWatchHours} h`
+        : "off: a failed, blocked or uncertain job waits for retry or recover",
+    });
     for (const [key, entry] of Object.entries(config.repositories)) {
       if (opts.offline) {
         checks.push({ id: `repository:${key}`, status: "warn", detail: "not checked (--offline)" });
@@ -1668,6 +2229,15 @@ export function createDispatcher(options: DispatcherOptions) {
   }) {
     if (!config.enabled)
       fail("policy-denied", "the dispatcher is disabled", { reason: "disabled" });
+    // Unattended: refused unless a deployment that bounds what an agent's shell can read is
+    // declared and its checks hold. `run --once`, started by a person, is not affected.
+    const iso = isolationReport(config, host);
+    if (!iso.unattended)
+      fail(
+        "policy-denied",
+        `dispatch watch runs unattended and this deployment is not one it supports (${iso.problems.join(", ")}): see isolation in the dispatch guide`,
+        { reason: "isolation-unsupported", deployment: iso.deployment, problems: iso.problems },
+      );
     const sleep =
       opts.sleep ??
       ((ms: number, signal: AbortSignal) =>
@@ -1747,6 +2317,7 @@ export function createDispatcher(options: DispatcherOptions) {
     inspect,
     events,
     doctor,
+    isolation: () => isolationReport(config, host),
     pause: async () => {
       await store.setPaused(true);
       return { paused: true };

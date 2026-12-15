@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openContext } from "../src/context.ts";
 import { createWorld, type World } from "./harness.ts";
@@ -219,4 +219,318 @@ describe("comforge dispatch", () => {
     const wrong = await world.cli(["dispatch", "scan", "--execute", "--config", off]);
     expect([wrong.json.error, wrong.json.detail.flag]).toEqual(["usage", "--execute"]);
   });
+});
+
+// Recovery over the same real fixture: real Git for the remote read-back, the GitHub fake's
+// queued faults for a write whose answer is lost, and the world's clock for the backoff.
+
+/** A client whose provider refuses: it leaves uncommitted work behind and fails like a usage limit. */
+function limitedClaude(w: World): string {
+  const file = fakeClaude(w);
+  writeFileSync(
+    file,
+    `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > /dev/null
+echo "half done" > partial.txt
+echo '{"type":"result","is_error":true,"result":"You have hit your usage limit"}'
+exit 1
+`,
+  );
+  chmodSync(file, 0o755);
+  return file;
+}
+
+/** A third-party client, as a declared adapter drives it: prompt on stdin, outcome in a file. */
+function relayAgent(w: World): string {
+  const bin = path.join(w.root, "relaybin");
+  mkdirSync(bin, { recursive: true });
+  const file = path.join(bin, "relay");
+  writeFileSync(
+    file,
+    `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "relay 3.1.0"; exit 0; fi
+cat > "$HOME/relay-prompt.txt"
+echo "$@" > "$HOME/relay-args.txt"
+git add -A
+git -c user.name=Relay -c user.email=relay@example.invalid commit --quiet -m "feat: finished by the second client
+
+Ticket: ${TICKET}"
+head=$(git rev-parse HEAD)
+printf '{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Finished.","title":"${TICKET}: handed over","completion":{"contract":"acme-completion/v1","issueType":"implementation","outcome":"completed","sourceRevision":"%s","execution":{"runner":"test-agent","model":"test-model"},"summary":"Finished.","sections":{"changed_behavior":"partial.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}' "$head" > "$2"
+`,
+  );
+  chmodSync(file, 0o755);
+  return file;
+}
+
+const RELAY = {
+  schema: "comforge-dispatch-adapter/v1",
+  title: "Relay",
+  command: "relay",
+  minVersion: "3.0.0",
+  prompt: "stdin",
+  args: ["--out", "{outcome-file}"],
+  outcome: "file",
+  hooks: "plugin",
+};
+
+async function queued(w: World, cfg: string, extra: string[] = []): Promise<string> {
+  const scan = await w.cli(["dispatch", "scan", "--record", "--config", cfg]);
+  const jobId = scan.json.items[0].jobId as string;
+  const digest = (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job.candidate
+    .specDigest;
+  const auth = await w.cli([
+    "dispatch",
+    "authorize",
+    jobId,
+    "--expect-digest",
+    digest,
+    ...extra,
+    "--config",
+    cfg,
+  ]);
+  expect(auth.json.state).toBe("ready");
+  return jobId;
+}
+
+const runOnce = (w: World, cfg: string) =>
+  w.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+const jobOf = async (w: World, cfg: string, jobId: string) =>
+  (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+
+describe("comforge dispatch: recovery on a real Git fixture", () => {
+  test("a pull request whose answer was lost is read back by the lifecycle itself: one pull request", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const jobId = await queued(world, cfg);
+    // The first GitHub write of the delivery is the pull request: applied, its answer lost.
+    world.gh.faults.push("network-after");
+    await runOnce(world, cfg);
+    const job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.checkpoint]).toEqual(["completed", "delivered"]);
+    expect(world.gh.pulls.size).toBe(1);
+  }, 60_000);
+
+  for (const abandon of [false, true])
+    test(`pushed, but the pull request was never opened (${abandon ? "unfound writes given up: resumed, one pull request" : "default: left for the owner, nothing resent"})`, async () => {
+      world = createWorld();
+      withRepository(world);
+      world.specIssue(TICKET);
+      const cfg = dispatchConfig(world, {
+        recovery: { enabled: true, abandonUnfoundWrites: abandon },
+      });
+      const jobId = await queued(world, cfg);
+      world.gh.faults.push("network-before");
+      await runOnce(world, cfg);
+      let job = await jobOf(world, cfg, jobId);
+      expect([job.state, job.checkpoint]).toEqual(["uncertain", "delivery-started"]);
+      const branch = (await openContext(world.rt()).state.get(TICKET))?.branch as string;
+      // The push itself happened: the real remote branch is at the verified head.
+      expect(world.sh(world.remote, "git", "rev-parse", `refs/heads/${branch}`)).toBe(job.head);
+      expect(world.gh.pulls.size).toBe(0);
+
+      // Read back from the real remote and the lifecycle's write ledger: the write is unknown.
+      await runOnce(world, cfg);
+      job = await jobOf(world, cfg, jobId);
+      expect(job.state).toBe("uncertain");
+      expect(job.recovery).toMatchObject({ reason: "writes-unresolved", action: "none" });
+      expect(job.recovery.remote).toMatchObject({ relation: "at-head", head: job.head });
+      for (let i = 0; i < 5; i++) {
+        world.clock.now += 125_000;
+        await runOnce(world, cfg);
+      }
+      job = await jobOf(world, cfg, jobId);
+      expect(job.attempts.length).toBe(1);
+      if (!abandon) {
+        expect(job.state).toBe("uncertain");
+        expect(job.recovery.stopped).toBe("recovery-exhausted");
+        expect(world.gh.pulls.size).toBe(0);
+        // The owner's own tools still decide.
+        const recover = await world.cli(["recover", TICKET]);
+        expect(recover.json.unresolved.length).toBe(1);
+        return;
+      }
+      expect(job.state).toBe("completed");
+      expect(job.delivery).toEqual({ mode: "draft", result: "complete" });
+      expect(world.gh.pulls.size).toBe(1);
+      expect([...world.gh.pulls.values()][0]).toMatchObject({ head: { sha: job.head } });
+      const record = await openContext(world.rt()).state.get(TICKET);
+      expect(record?.validations.length).toBe(1);
+    }, 60_000);
+
+  test("a branch someone else moved is never pushed over: the job stays uncertain", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const jobId = await queued(world, cfg);
+    world.gh.faults.push("network-before");
+    await runOnce(world, cfg);
+    const branch = (await openContext(world.rt()).state.get(TICKET))?.branch as string;
+    // Another writer replaces the remote branch with a commit this checkout does not have.
+    const other = path.join(world.root, "other");
+    world.sh(world.root, "git", "clone", "--quiet", world.remote, other);
+    world.commitFile(other, "other.txt", "x\n", "someone else");
+    world.sh(other, "git", "push", "--quiet", "--force", "origin", `HEAD:refs/heads/${branch}`);
+    const moved = world.sh(world.remote, "git", "rev-parse", `refs/heads/${branch}`);
+    for (let i = 0; i < 4; i++) {
+      await runOnce(world, cfg);
+      world.clock.now += 4_000_000;
+    }
+    const job = await jobOf(world, cfg, jobId);
+    expect(job.state).toBe("uncertain");
+    expect(job.recovery).toMatchObject({ reason: "remote-diverged", stopped: "remote-diverged" });
+    expect(job.recovery.remote).toMatchObject({ relation: "diverged", head: moved });
+    expect(world.sh(world.remote, "git", "rev-parse", `refs/heads/${branch}`)).toBe(moved);
+    expect(world.gh.pulls.size).toBe(0);
+    const text = await world.cli(["dispatch", "inspect", jobId, "--config", cfg]);
+    expect(text.code).toBe(0);
+  }, 60_000);
+
+  test("handoff between clients: a declared adapter continues what the first client left", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true, switchAgents: true } });
+    limitedClaude(world);
+    const definition = path.join(world.root, "relay.json");
+    writeFileSync(definition, JSON.stringify(RELAY));
+    chmodSync(definition, 0o600);
+
+    // A plan first; registering allows nothing by itself.
+    const plan = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      definition,
+      "--config",
+      cfg,
+    ]);
+    expect(plan.json).toMatchObject({ executed: false, change: "register", command: "relay" });
+    expect(JSON.parse(readFileSync(cfg, "utf8")).agents.adapters).toBeUndefined();
+    const done = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      definition,
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(done.json.executed).toBe(true);
+    const list = (await world.cli(["dispatch", "adapter", "--config", cfg])).json.adapters;
+    expect(list.find((a: { id: string }) => a.id === "relay")).toMatchObject({
+      kind: "declared",
+      allowed: false,
+      auth: "unverifiable",
+    });
+    // The owner's own edits: the executable, its sign-in accepted, the agent allowed.
+    const edited = JSON.parse(readFileSync(cfg, "utf8"));
+    edited.agents.allowed.push("relay");
+    edited.agents.clients.relay = { executable: relayAgent(world), acceptUnverifiedAuth: true };
+    writeFileSync(cfg, JSON.stringify(edited));
+    const doctor = await world.cli(["dispatch", "doctor", "--offline", "--config", cfg]);
+    expect(doctor.json.checks.find((c: { id: string }) => c.id === "agent:relay")).toMatchObject({
+      status: "pass",
+    });
+
+    const jobId = await queued(world, cfg, ["--client", "claude-code,relay"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["failed", "agent-usage-limit"]);
+    expect(job.recovery).toMatchObject({ class: "provider-unavailable", action: "launch" });
+    // The first client's uncommitted work is still in the checkout.
+    expect(readFileSync(path.join(job.checkout, "partial.txt"), "utf8")).toBe("half done\n");
+
+    world.clock.now += 61_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect(job.state).toBe("completed");
+    expect(job.attempts.map((a: { agent: string }) => a.agent)).toEqual(["claude-code", "relay"]);
+    expect(world.gh.pulls.size).toBe(1);
+    // The second client got the fixed prompt and typed facts, not the first one's words.
+    const prompt = readFileSync(path.join(world.root, "home", "relay-prompt.txt"), "utf8");
+    expect(prompt).toContain("This is launch 2 of this job");
+    expect(prompt).toContain("agent claude-code) stopped: agent-usage-limit");
+    expect(prompt).toContain("uncommitted changes");
+    expect(prompt).not.toContain("hit your usage limit");
+    expect(world.sh(job.checkout, "git", "show", "--stat", "--format=%an", "HEAD")).toContain(
+      "partial.txt",
+    );
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.publications.length).toBe(1);
+  }, 60_000);
+
+  test("an adapter definition from a repository, or one that bypasses permissions, is refused", async () => {
+    world = createWorld();
+    const cfg = dispatchConfig(world);
+    const inside = path.join(world.primary, "relay.json");
+    writeFileSync(inside, JSON.stringify(RELAY));
+    chmodSync(inside, 0o600);
+    const repo = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      inside,
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect([repo.code, repo.json.error]).toEqual([1, "policy-denied"]);
+    const bypass = path.join(world.root, "bypass.json");
+    writeFileSync(
+      bypass,
+      JSON.stringify({
+        ...RELAY,
+        args: ["--dangerously-skip-permissions", "--out", "{outcome-file}"],
+      }),
+    );
+    chmodSync(bypass, 0o600);
+    const refused = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      bypass,
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(refused.json.error).toBe("config-invalid");
+    const open = path.join(world.root, "open.json");
+    writeFileSync(open, JSON.stringify(RELAY));
+    chmodSync(open, 0o666);
+    expect(
+      (await world.cli(["dispatch", "adapter", "relay", "--register", open, "--config", cfg])).json
+        .error,
+    ).toBe("policy-denied");
+    expect(
+      (await world.cli(["dispatch", "adapter", "codex", "--register", bypass, "--config", cfg]))
+        .json.error,
+    ).toBe("policy-denied");
+    expect(JSON.parse(readFileSync(cfg, "utf8")).agents.adapters).toBeUndefined();
+    // The unattended loop is refused on an undeclared deployment.
+    const watch = await world.cli([
+      "dispatch",
+      "watch",
+      "--execute",
+      "--max-cycles",
+      "1",
+      "--config",
+      cfg,
+    ]);
+    expect([watch.json.error, watch.json.detail.reason]).toEqual([
+      "policy-denied",
+      "isolation-unsupported",
+    ]);
+  }, 60_000);
 });

@@ -4,6 +4,9 @@
  * locally signed-in coding agent in the governed checkout, and verifies and delivers through the
  * published Comforge lifecycle. No daemon, no network listener, no hosted service.
  */
+import { AgentRegistry as AgentRegistryClass } from "./agents/adapter.ts";
+import { BUILT_IN_AGENTS as BUILT_INS } from "./agents/clients.ts";
+import { declaredAdapter as makeDeclared } from "./agents/declared.ts";
 import {
   processAlive as alive,
   runSupervised as run,
@@ -16,12 +19,16 @@ export {
   AgentRegistry,
   type AuthJudgement,
   agentEnvironment,
+  COMMON_PROVIDER_PATTERNS,
   ExecutableRefusal,
   firstSemver,
   type Launch,
   type LaunchInput,
   OUTCOME_LINE,
   outcomeFromText,
+  PROVIDER_FAILURES,
+  type ProviderFailure,
+  providerFailureIn,
   resolveExecutable,
   validOutcome,
   versionAtLeast,
@@ -33,6 +40,16 @@ export {
   codex,
   opencode,
 } from "./agents/clients.ts";
+export {
+  ADAPTER_PLACEHOLDERS,
+  ADAPTER_SCHEMA,
+  type AdapterDefinition,
+  AdapterDefinitionError,
+  AdapterDefinitionSchema,
+  BUILT_IN_AGENT_IDS,
+  declaredAdapter,
+  parseAdapterDefinition,
+} from "./agents/declared.ts";
 export {
   type AcceptedAuthorization,
   type Authorization,
@@ -61,6 +78,7 @@ export {
   defaultPaths,
   loadDispatchConfig,
   parseDispatchConfig,
+  type RecoveryConfig,
   type RepositoryEntry,
   repositoryEntry,
   SECRET_ENV,
@@ -75,6 +93,7 @@ export {
   type DispatcherOptions,
   type ScanItem,
 } from "./dispatcher.ts";
+export { type HostFacts, type IsolationReport, isolationReport, systemHost } from "./isolation.ts";
 export {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -97,6 +116,7 @@ export {
 } from "./model.ts";
 export {
   type CandidateRef,
+  type ChecksState,
   type EventSink,
   fixtureSource,
   githubPollSource,
@@ -105,13 +125,26 @@ export {
   PORTS_VERSION,
   type ProcessPort,
   type PullRequestState,
+  type RemoteState,
   type RepositoryPorts,
   type ReviewState,
   type SpecificationState,
   type TrackerPort,
   type TriggerSource,
 } from "./ports.ts";
-export { agentPrompt } from "./prompt.ts";
+export { agentPrompt, type Continuation, ContinuationSchema } from "./prompt.ts";
+export {
+  backoffMs,
+  CHECKPOINTS,
+  type Checkpoint,
+  classifyFailure,
+  FAILURE_CLASSES,
+  type FailureClass,
+  planRecovery,
+  RECOVERY_ACTIONS,
+  type RecoveryAction,
+  type RecoveryState,
+} from "./recovery.ts";
 export {
   type Attempt,
   createDispatchStore,
@@ -135,3 +168,16 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
 };
 
 export const DISPATCH_VERSION = "0.0.0";
+
+/**
+ * The registry a configuration describes: the built-in clients, plus the adapters it declares
+ * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
+ */
+export function agentRegistryFor(
+  config: import("./config.ts").DispatchConfig,
+): import("./agents/adapter.ts").AgentRegistry {
+  const registry = new AgentRegistryClass(BUILT_INS);
+  for (const [id, definition] of Object.entries(config.agents.adapters))
+    registry.register(makeDeclared(id, definition));
+  return registry;
+}

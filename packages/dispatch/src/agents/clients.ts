@@ -1,5 +1,17 @@
 import { OUTCOME_JSON_SCHEMA } from "../model.ts";
-import { type AgentAdapter, firstSemver, outcomeFromText, validOutcome } from "./adapter.ts";
+import type { ProcessResult } from "../supervisor.ts";
+import {
+  type AgentAdapter,
+  COMMON_PROVIDER_PATTERNS,
+  firstSemver,
+  outcomeFromText,
+  providerFailureIn,
+  validOutcome,
+} from "./adapter.ts";
+
+/** A failed run's own error text: stderr and the end of stdout (the clients print errors last). */
+const failureText = (result: ProcessResult): string =>
+  `${result.stdout.slice(-8192)}\n${result.stderr.slice(-8192)}`;
 
 /**
  * The three clients' headless contracts, as their installed command-line help documents them.
@@ -111,6 +123,17 @@ export const claudeCode: AgentAdapter = {
     }
     return outcomeFromText(result.stdout);
   },
+  classifyFailure(result) {
+    // The JSON result names its own error; otherwise the text the client printed.
+    try {
+      const parsed = JSON.parse(result.stdout) as { is_error?: unknown; result?: unknown };
+      if (parsed.is_error === true && typeof parsed.result === "string")
+        return providerFailureIn(`${parsed.result}\n${result.stderr}`, COMMON_PROVIDER_PATTERNS);
+    } catch {
+      // Not the JSON result.
+    }
+    return providerFailureIn(failureText(result), COMMON_PROVIDER_PATTERNS);
+  },
 };
 
 /**
@@ -188,6 +211,7 @@ export const codex: AgentAdapter = {
     }
     return outcomeFromText(result.stdout);
   },
+  classifyFailure: (result) => providerFailureIn(failureText(result), COMMON_PROVIDER_PATTERNS),
 };
 
 /**
@@ -246,6 +270,7 @@ export const opencode: AgentAdapter = {
     }
     return outcomeFromText(result.stdout);
   },
+  classifyFailure: (result) => providerFailureIn(failureText(result), COMMON_PROVIDER_PATTERNS),
 };
 
 export const BUILT_IN_AGENTS = [claudeCode, codex, opencode] as const;

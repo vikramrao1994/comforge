@@ -35,6 +35,10 @@ export const TicketId = z.string().regex(/^[A-Za-z][A-Za-z0-9._-]{0,79}$/, "a ti
 /** An agent adapter id: lowercase, no path, no flag. */
 export const AgentId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "an agent id");
 
+/** Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. */
+export const SECRET_ENV =
+  /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|APIKEY|AUTH|(?:^|_)KEY(?:_|$))/;
+
 export const WORK_KINDS = ["initial", "revision"] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 
@@ -146,7 +150,8 @@ const TRANSITIONS: Readonly<Record<JobState, readonly JobState[]>> = {
   awaiting_authorization: ["ready", "superseded", "cancelled", "blocked"],
   ready: ["claimed", "awaiting_authorization", "superseded", "cancelled", "blocked"],
   claimed: ["preparing", "ready", "blocked", "failed", "cancelled", "superseded", "uncertain"],
-  preparing: ["running", "blocked", "failed", "cancelled", "superseded", "uncertain"],
+  // `verifying` directly: a recovery resumes a finished agent's commits without a new launch.
+  preparing: ["running", "verifying", "blocked", "failed", "cancelled", "superseded", "uncertain"],
   running: ["verifying", "blocked", "failed", "cancelled", "uncertain"],
   verifying: ["delivering", "completed", "blocked", "failed", "cancelled", "uncertain"],
   delivering: ["completed", "blocked", "failed", "uncertain"],
@@ -225,6 +230,20 @@ export const REASONS = [
   "known",
   "checkout-tampered",
   "agent-settings-changed",
+  // 0.1.0, recovery and continuity (added, never renamed):
+  "agent-usage-limit",
+  "agent-auth-lost",
+  "agent-provider-outage",
+  "agent-cooldown",
+  "auto-retry",
+  "recovery-exhausted",
+  "recovery-deadline",
+  "remote-diverged",
+  "remote-unreadable",
+  "writes-unresolved",
+  "isolation-unsupported",
+  "ci-passing",
+  "ci-failing",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

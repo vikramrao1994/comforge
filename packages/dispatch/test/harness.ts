@@ -9,16 +9,19 @@ import {
   type Authorization,
   BUILT_IN_AGENTS,
   type CandidateRef,
+  type ChecksState,
   createDispatcher,
   createDispatchStore,
   type DispatchConfig,
   type DispatchStore,
+  type HostFacts,
   LifecycleError,
   type LifecyclePort,
   type ProcessPort,
   type ProcessResult,
   type ProcessSpec,
   parseDispatchConfig,
+  type RemoteState,
   SCHEMAS,
   type StoredRecord,
   signingBytes,
@@ -38,6 +41,31 @@ export const DIGEST = "a".repeat(64);
 export const DIGEST_2 = "b".repeat(64);
 export const HEAD = "1".repeat(40);
 export const HEAD_2 = "2".repeat(40);
+export const HEAD_3 = "3".repeat(40);
+export const OTHER_HEAD = "9".repeat(40);
+
+export type Behaviour =
+  | "commit"
+  | "no-commit"
+  | "exit-1"
+  | "timeout"
+  | "blocked"
+  | "dirty"
+  | "hang-until-abort"
+  | "no-outcome"
+  | "usage-limit"
+  | "auth-lost"
+  | "outage"
+  | "fake-limit-text";
+export type DeliverStep =
+  | "complete"
+  | "incomplete"
+  | "refused"
+  | "throws"
+  | "throws-after-push"
+  | "throws-after-pr"
+  | "lost-response"
+  | "incomplete-after-pr";
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
@@ -75,15 +103,12 @@ export interface World {
   calls: string[];
   /** What the fake agent does on launch. */
   agent: {
-    behaviour:
-      | "commit"
-      | "no-commit"
-      | "exit-1"
-      | "timeout"
-      | "blocked"
-      | "dirty"
-      | "hang-until-abort"
-      | "no-outcome";
+    behaviour: Behaviour;
+    /** Behaviours of successive launches (then `behaviour`), and per agent id when set. */
+    script?: Behaviour[];
+    scripts?: Record<string, Behaviour[]>;
+    /** Whether the sign-in status command reports a sign-in. */
+    loggedIn?: boolean;
     authMethod: string;
     version: string;
     beforeExit?: () => Promise<void> | void;
@@ -91,9 +116,32 @@ export interface World {
   lifecycle: {
     prepare?: () => never;
     verify: "PASS" | "FAIL" | "UNAVAILABLE";
-    deliver: "complete" | "incomplete" | "refused" | "throws";
+    deliver: DeliverStep;
+    /** Results of successive executed deliveries (then `deliver`) and verifications (then `verify`). */
+    deliverScript?: DeliverStep[];
+    verifyScript?: ("PASS" | "FAIL" | "UNAVAILABLE" | "throws")[];
     stageAfterDeliver: string;
   };
+  /**
+   * The remote as the lifecycle would read it back; null = the port has no `remote` (an older
+   * embedder). `remoteReads` scripts failures of the read itself.
+   */
+  remote: RemoteState | null;
+  remoteReads: ("ok" | "throws")[];
+  /** Writes still unknown after each reconciliation (then 0). */
+  unresolvedWrites: number[];
+  /** The unknown writes are ones a complete search finds no copy of (abandonable). */
+  unfoundWrites?: boolean;
+  /** What a delivery really did: pushes of the branch and pull requests opened. */
+  pushes: number;
+  pullRequestsOpened: number;
+  checks: ChecksState | null;
+  /** Makes tracker reads fail (offline, rate limit) while true. */
+  offline: boolean;
+  /** Prompts given to launched agents, in order. */
+  prompts: string[];
+  launchedAgents: string[];
+  commits: number;
   spawned: ProcessSpec[];
   /** Agent settings that differ from the base (per call: before launch, after the run). */
   settingsChanged: string[][];
@@ -127,13 +175,28 @@ export function newWorld(): World {
     tamperGit: false,
     alive: new Set(),
     root,
+    remote: { head: null, relation: "absent", pullRequest: null },
+    remoteReads: [],
+    unresolvedWrites: [],
+    pushes: 0,
+    pullRequestsOpened: 0,
+    checks: null,
+    offline: false,
+    prompts: [],
+    launchedAgents: [],
+    commits: 0,
   };
 }
 
 export function tracker(world: World): TrackerPort {
   return {
     async identity() {
+      if (world.offline) throw new Error("offline");
       return world.identity;
+    },
+    async checks() {
+      if (!world.checks) throw new Error("no checks");
+      return world.checks;
     },
     async discover() {
       world.calls.push("discover");
@@ -213,24 +276,65 @@ export function lifecycle(world: World): LifecyclePort {
       world.calls.push(`verify:${initiative}`);
       const i = world.initiatives.get(initiative);
       const head = i ? world.heads.get(i.checkout) : undefined;
-      return { status: world.lifecycle.verify, commit: head?.sha ?? HEAD };
+      const status = world.lifecycle.verifyScript?.shift() ?? world.lifecycle.verify;
+      if (status === "throws") throw new LifecycleError("failed", "runner-failed", "no runner");
+      return { status, commit: head?.sha ?? HEAD };
     },
+    ...(world.remote
+      ? {
+          async remote() {
+            world.calls.push("remote");
+            if ((world.remoteReads.shift() ?? "ok") === "throws") throw new Error("rate limited");
+            return world.remote as RemoteState;
+          },
+          async reconcileWrites(_initiative: string, options?: { abandonUnfound?: boolean }) {
+            world.calls.push(`reconcile-writes${options?.abandonUnfound ? ":abandon" : ""}`);
+            // A write no search finds is given up only on request.
+            if (options?.abandonUnfound && world.unfoundWrites) {
+              world.unresolvedWrites = [];
+              return { unresolved: 0 };
+            }
+            return { unresolved: world.unresolvedWrites.shift() ?? 0 };
+          },
+        }
+      : {}),
     async deliver(input) {
       world.calls.push(
         `deliver:${input.execute ? "execute" : "plan"}:${input.draft ? "draft" : "ready"}`,
       );
       if (!input.execute) return { delivery: "planned", pullRequest: null };
-      if (world.lifecycle.deliver === "refused")
+      const step = world.lifecycle.deliverScript?.shift() ?? world.lifecycle.deliver;
+      if (step === "refused")
         throw new LifecycleError("refused", "authorization-required", "no authorization");
-      if (world.lifecycle.deliver === "throws")
-        throw new LifecycleError("failed", "github-failed", "network");
-      if (world.lifecycle.deliver === "incomplete")
-        return { delivery: "incomplete", pullRequest: null };
+      if (step === "throws") throw new LifecycleError("failed", "github-failed", "network");
+      if (step === "incomplete") return { delivery: "incomplete", pullRequest: null };
       const i = world.initiatives.get(input.initiative);
+      const head = (i ? world.heads.get(i.checkout)?.sha : undefined) ?? HEAD;
+      // Like the lifecycle: a branch already at the head is not pushed again, an open pull
+      // request of the branch is reused, never opened twice.
+      const push = () => {
+        if (!world.remote || world.remote.head === head) return;
+        world.pushes += 1;
+        world.remote = { ...world.remote, head, relation: "at-head" };
+      };
+      const open = () => {
+        if (!world.remote) return;
+        if (!world.remote.pullRequest) world.pullRequestsOpened += 1;
+        world.remote = {
+          ...world.remote,
+          pullRequest: { number: world.remote.pullRequest?.number ?? 77, headSha: head },
+        };
+      };
+      push();
+      if (step === "throws-after-push") throw new LifecycleError("failed", "github-failed", "net");
+      open();
+      if (step === "throws-after-pr") throw new LifecycleError("failed", "github-failed", "net");
+      if (step === "incomplete-after-pr") return { delivery: "incomplete", pullRequest: null };
       if (i) {
         i.stage = world.lifecycle.stageAfterDeliver;
         i.pullRequest = i.pullRequest ?? 77;
       }
+      if (step === "lost-response") throw new Error("socket hang up");
       return { delivery: "complete", pullRequest: i?.pullRequest ?? 77 };
     },
   };
@@ -267,10 +371,11 @@ export function processes(world: World): ProcessPort {
       world.spawned.push(spec);
       if (spec.args[0] === "--version")
         return result({ stdout: `${world.agent.version} (Claude Code)\n` });
+      if (spec.args[0] === "login") return result({ stdout: "Logged in using ChatGPT\n" });
       if (spec.args[0] === "auth")
         return result({
           stdout: JSON.stringify({
-            loggedIn: true,
+            loggedIn: world.agent.loggedIn !== false,
             authMethod: world.agent.authMethod,
             email: "someone@example.com",
           }),
@@ -278,7 +383,18 @@ export function processes(world: World): ProcessPort {
       const pid = nextPid++;
       world.alive.add(pid);
       await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
-      const b = world.agent.behaviour;
+      const agentId = path.basename(spec.executable) === "codex" ? "codex" : "claude-code";
+      const b =
+        world.agent.scripts?.[agentId]?.shift() ??
+        world.agent.script?.shift() ??
+        world.agent.behaviour;
+      world.launchedAgents.push(agentId);
+      world.prompts.push(spec.stdin ?? spec.args.at(-1) ?? "");
+      // Codex has no structured output: its outcome is the line in its output.
+      const done = (status: "completed" | "blocked") =>
+        agentId === "codex"
+          ? `COMFORGE-OUTCOME ${JSON.stringify(JSON.parse(outcomeJson(status)).structured_output)}`
+          : outcomeJson(status);
       try {
         await world.agent.beforeExit?.();
         if (b === "hang-until-abort")
@@ -288,20 +404,35 @@ export function processes(world: World): ProcessPort {
           });
         if (spec.signal?.aborted) return result({ code: null, signal: "SIGTERM", cancelled: true });
         if (b === "timeout") return result({ code: null, signal: "SIGTERM", timedOut: true });
-        if (b === "exit-1") return result({ code: 1, stderr: "rate limit reached" });
+        if (b === "exit-1") return result({ code: 1, stderr: "segmentation fault" });
+        if (b === "usage-limit")
+          return result({
+            code: 1,
+            stdout: JSON.stringify({ is_error: true, result: "You've hit your usage limit" }),
+          });
+        if (b === "auth-lost")
+          return result({ code: 1, stderr: "Invalid API key · Please run /login" });
+        if (b === "outage") return result({ code: 1, stderr: "API Error: 529 Overloaded" });
         if (world.tamperGit && world.gitDir)
           writeFileSync(
             path.join(world.gitDir, "config"),
             "[core]\n\tfsmonitor = touch /tmp/pwned\n",
           );
         const head = world.heads.get(spec.cwd);
-        if (head && (b === "commit" || b === "no-outcome" || b === "dirty")) {
-          head.sha = HEAD_2;
-          if (b === "dirty") head.clean = false;
+        if (
+          head &&
+          (b === "commit" || b === "no-outcome" || b === "dirty" || b === "fake-limit-text")
+        ) {
+          world.commits += 1;
+          head.sha = world.commits === 1 ? HEAD_2 : String(world.commits + 1).repeat(40);
+          head.clean = b !== "dirty";
         }
-        if (b === "blocked") return result({ stdout: outcomeJson("blocked") });
+        if (b === "blocked") return result({ stdout: done("blocked") });
         if (b === "no-outcome") return result({ stdout: "{}" });
-        return result({ stdout: outcomeJson("completed") });
+        // Words of a provider refusal in a run that succeeded: never read as one.
+        if (b === "fake-limit-text")
+          return result({ stdout: done("completed"), stderr: "usage limit reached, 401, 529" });
+        return result({ stdout: done("completed") });
       } finally {
         world.alive.delete(pid);
       }
@@ -317,9 +448,11 @@ export function processes(world: World): ProcessPort {
 export function fakeClaudeOnPath(world: World): string {
   const bin = path.join(world.root, "bin");
   mkdirSync(bin, { recursive: true });
-  const file = path.join(bin, "claude");
-  writeFileSync(file, "#!/bin/sh\nexit 0\n");
-  chmodSync(file, 0o755);
+  for (const name of ["claude", "codex"]) {
+    const file = path.join(bin, name);
+    writeFileSync(file, "#!/bin/sh\nexit 0\n");
+    chmodSync(file, 0o755);
+  }
   return bin;
 }
 
@@ -343,6 +476,8 @@ export function config(over: Record<string, unknown> = {}): DispatchConfig {
       },
     },
     agents: { default: "claude-code", allowed: ["claude-code"] },
+    // The rig's host is a dedicated account with nothing else in its home: `watch` may run.
+    isolation: { deployment: "dedicated-user" },
     ...over,
   });
 }
@@ -363,6 +498,8 @@ export function rig(
     ledger?: Ledger<StoredRecord>;
     holder?: string;
     clock?: { now: number };
+    host?: HostFacts;
+    fraction?: () => number;
   } = {},
 ): Rig {
   const world = options.world ?? newWorld();
@@ -389,8 +526,48 @@ export function rig(
     clock: () => clock.now,
     env,
     scratchParent: world.root,
+    host: options.host ?? cleanHost(world.root),
+    random: {
+      uuid: () => randomUUID(),
+      nonce: () => randomBytes(16).toString("hex"),
+      // Mid-range: no jitter, so a test can name the exact retry time.
+      fraction: options.fraction ?? (() => 0.5),
+    },
   });
   return { world, store, ledger, clock, env, dispatcher };
+}
+
+/** A dedicated account on Linux with an empty home. */
+export function cleanHost(home: string, over: Partial<HostFacts> = {}): HostFacts {
+  return { platform: "linux", uid: 1001, home, exists: () => false, list: () => [], ...over };
+}
+
+/**
+ * A ledger that dies: after the first write `when` matches, every later write throws, as if the
+ * dispatcher process had been killed right after that write reached the disk.
+ */
+export function crashingLedger(
+  inner: Ledger<StoredRecord>,
+  when: (record: StoredRecord) => boolean,
+): Ledger<StoredRecord> & { dead: boolean } {
+  const wrapped = {
+    ...inner,
+    dead: false,
+    get: (id: string) => inner.get(id),
+    async create(record: StoredRecord) {
+      if (wrapped.dead) throw new Error("killed");
+      const ok = await inner.create(record);
+      if (ok && when(record)) wrapped.dead = true;
+      return ok;
+    },
+    async replace(id: string, version: number, record: StoredRecord) {
+      if (wrapped.dead) throw new Error("killed");
+      const ok = await inner.replace(id, version, record);
+      if (ok && when(record)) wrapped.dead = true;
+      return ok;
+    },
+  };
+  return wrapped as unknown as Ledger<StoredRecord> & { dead: boolean };
 }
 
 /** An owner key, trusted by the fake repository's committed configuration. */

@@ -1,8 +1,7 @@
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import type { AgentEntry } from "../config.ts";
-import { SECRET_ENV } from "../config.ts";
-import { type AgentOutcome, OutcomeSchema, SCHEMAS } from "../model.ts";
+import { type AgentOutcome, OutcomeSchema, SCHEMAS, SECRET_ENV } from "../model.ts";
 import type { ProcessResult } from "../supervisor.ts";
 
 /**
@@ -60,6 +59,58 @@ export interface AuthJudgement {
   reason?: "agent-auth-missing" | "agent-auth-unaccepted";
 }
 
+/** Why a provider refused a run, when the client's failure says so. */
+export const PROVIDER_FAILURES = ["usage-limit", "auth-lost", "provider-outage"] as const;
+export type ProviderFailure = (typeof PROVIDER_FAILURES)[number];
+
+/**
+ * Reads a failed run's text for a provider refusal. A heuristic over the client's own error
+ * wording: it is consulted only for a run that already failed (a non-zero exit), it decides only
+ * when and on which authorized agent the job is tried again, and anything it does not recognise
+ * stays an ordinary failed exit. The first match in this order wins.
+ */
+export function providerFailureIn(
+  text: string,
+  patterns: Readonly<Record<ProviderFailure, readonly (RegExp | string)[]>>,
+): ProviderFailure | null {
+  const sample = text.slice(-16_384);
+  const lower = sample.toLowerCase();
+  for (const kind of PROVIDER_FAILURES)
+    for (const p of patterns[kind])
+      if (typeof p === "string" ? lower.includes(p.toLowerCase()) : p.test(sample)) return kind;
+  return null;
+}
+
+/** Wording common to the built-in clients' provider errors. */
+export const COMMON_PROVIDER_PATTERNS: Readonly<Record<ProviderFailure, readonly RegExp[]>> = {
+  "usage-limit": [
+    /usage limit/i,
+    /hit your (?:usage )?limit/i,
+    /rate[ _-]?limit/i,
+    /quota (?:exceeded|exhausted)/i,
+    /too many requests/i,
+    /\b429\b/,
+  ],
+  "auth-lost": [
+    /not logged in/i,
+    /please (?:run )?\/?login/i,
+    /authentication[ _](?:error|failed)/i,
+    /invalid (?:api key|credentials|token)/i,
+    /(?:token|session|credentials?) (?:has |have )?expired/i,
+    /\b401\b/,
+    /unauthorized/i,
+  ],
+  "provider-outage": [
+    /overloaded/i,
+    /service unavailable/i,
+    /bad gateway/i,
+    /\b(?:500|502|503|504|529)\b/,
+    /\bE(?:CONNRESET|CONNREFUSED|TIMEDOUT|NOTFOUND|AI_AGAIN)\b/,
+    /network (?:error|is unreachable)/i,
+    /connection (?:error|refused|reset|timed out)/i,
+  ],
+};
+
 export interface AgentAdapter {
   readonly id: string;
   readonly title: string;
@@ -83,6 +134,11 @@ export interface AgentAdapter {
     result: ProcessResult,
     readScratch: (name: string) => string | null,
   ): AgentOutcome | null;
+  /**
+   * Optional: whether a failed run (non-zero exit) was the provider refusing: a usage limit, a
+   * lost sign-in, an outage. Null when the failure is anything else or cannot be told.
+   */
+  classifyFailure?(result: ProcessResult): ProviderFailure | null;
 }
 
 /** `1.2.3` comparison; anything unparsable compares as older (fail closed). */

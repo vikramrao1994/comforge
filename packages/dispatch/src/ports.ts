@@ -82,6 +82,38 @@ export interface TrackerPort {
   comments(issue: number): Promise<{ commentId: number; body: string }[]>;
   /** The owner-signing keys of the repository's committed configuration (base revision). */
   trustedKeys(): Promise<TrustedKey[]>;
+  /**
+   * Optional: the checks GitHub recorded for a pull request's current head. A read, used only to
+   * report a delivered pull request's checks; it starts nothing.
+   */
+  checks?(pr: number): Promise<ChecksState>;
+}
+
+/** A pull request's checks at its current head, summarized. */
+export interface ChecksState {
+  headSha: string;
+  open: boolean;
+  /** `none`: no check has reported; `pending`: some still run; otherwise the settled result. */
+  state: "none" | "pending" | "passing" | "failing";
+  total: number;
+  failing: number;
+}
+
+/**
+ * The initiative's branch on the remote and its pull request, as they are now: read back before
+ * a delivery is resumed, so a retry starts from what actually happened, not from what was sent.
+ */
+export interface RemoteState {
+  /** The remote branch's head; null when the branch does not exist there. */
+  head: string | null;
+  /**
+   * How the remote branch relates to the checkout's head: `absent` (not pushed), `at-head`
+   * (pushed), `behind` (an ancestor of the head: an earlier publication) or `diverged` (anything
+   * else: someone else's commits, or a head this checkout does not know).
+   */
+  relation: "absent" | "at-head" | "behind" | "diverged";
+  /** The open pull request of the branch, when one exists. */
+  pullRequest: { number: number; headSha: string } | null;
 }
 
 /** A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. */
@@ -147,6 +179,26 @@ export interface LifecyclePort {
     draft: boolean;
     execute: boolean;
   }): Promise<{ delivery: "planned" | "complete" | "incomplete"; pullRequest: number | null }>;
+  /**
+   * Optional: the remote branch and pull request as they are now (reads only). Without it the
+   * dispatcher never resumes a delivery by itself.
+   */
+  remote?(initiative: string): Promise<RemoteState>;
+  /**
+   * Optional: the lifecycle's own reconciliation of writes whose answer was lost (`comforge
+   * recover`, without abandoning anything): it reads GitHub and settles its write ledger, and
+   * sends nothing. `unresolved` is how many writes are still unknown afterwards.
+   */
+  reconcileWrites?(
+    initiative: string,
+    options?: {
+      /**
+       * Also give up a write of which a complete search found no copy (`recover --abandon`).
+       * The lifecycle decides which writes qualify; nothing else is ever abandoned.
+       */
+      abandonUnfound?: boolean;
+    },
+  ): Promise<{ unresolved: number }>;
 }
 
 /** A destination for events: local JSON Lines, a notifier. Failures never stop dispatching. */

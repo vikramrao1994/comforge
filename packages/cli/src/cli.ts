@@ -164,6 +164,7 @@ const VALUE_FLAGS = new Set([
   "--max-cycles",
   "--since",
   "--request",
+  "--register",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -327,6 +328,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--confirm",
     "--offline",
     "--request",
+    "--register",
+    "--remove",
   ],
 };
 const GLOBAL_FLAGS = [
@@ -695,6 +698,10 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         ...(int("--limit") !== undefined ? { limit: int("--limit") } : {}),
         terminate: p.flags.has("--terminate"),
         confirm: p.flags.has("--confirm"),
+        remove: p.flags.has("--remove"),
+        ...(str(p, "--register") !== undefined
+          ? { register: path.resolve(rt.cwd, str(p, "--register") as string) }
+          : {}),
         offline: p.flags.has("--offline"),
         ...(str(p, "--request") !== undefined
           ? { request: path.resolve(rt.cwd, str(p, "--request") as string) }

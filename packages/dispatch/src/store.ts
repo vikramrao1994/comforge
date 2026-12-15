@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Ledger, LedgerRecord } from "@comforge/ledger";
 import { createFileLedger, type FileLedger } from "@comforge/ledger/file";
+import type { ProviderFailure } from "./agents/adapter.ts";
 import type { AcceptedAuthorization } from "./authorization.ts";
 import {
   ACTIVE_STATES,
@@ -17,6 +18,7 @@ import {
   streamKey,
   TERMINAL_STATES,
 } from "./model.ts";
+import type { Checkpoint, RecoveryState } from "./recovery.ts";
 
 /**
  * The dispatcher's durable state, on a `@comforge/ledger` ledger (files by default): one record per
@@ -87,6 +89,10 @@ export interface Attempt {
   /** SHA-256 of the captured (redacted, bounded) output, and its last lines for inspection. */
   outputDigest: string | null;
   outputTail: string | null;
+  /** The provider refusal the client's failure named, when it did (additive, optional). */
+  failure?: ProviderFailure | null;
+  /** Whether this launch continued earlier work in the same checkout. */
+  continuation?: boolean;
 }
 
 export interface JobRecord extends LedgerRecord {
@@ -118,6 +124,28 @@ export interface JobRecord extends LedgerRecord {
   supersededBy: string | null;
   /** Every authorization this job has carried: none is ever accepted twice (its launches reset). */
   authorizationHistory?: string[];
+  /**
+   * Recovery (all optional and additive: a record written before them has none).
+   * `checkpoint`: the last step durably reached. `recovery`: the failure's class and the next
+   * automatic step, if any. `notBefore`: a ready job is not claimed before then. `baseHead`: the
+   * checkout's head when the job first started. `verifiedHead`: the head verification passed at.
+   * `ci`: a delivered pull request's checks, as last read.
+   */
+  checkpoint?: Checkpoint | null;
+  recovery?: RecoveryState | null;
+  notBefore?: string | null;
+  baseHead?: string | null;
+  verifiedHead?: string | null;
+  /** What made Git run code in the checkout when the first agent started (a digest). */
+  gitFingerprint?: string | null;
+  ci?: {
+    state: "none" | "pending" | "passing" | "failing" | "stale";
+    head: string;
+    since: string;
+    checkedAt: string;
+    total: number;
+    failing: number;
+  } | null;
   seq: number;
   events: DispatchEvent[];
 }
@@ -204,8 +232,12 @@ export interface DispatchStore {
   ): Promise<JobRecord | null>;
   /** Makes sure the index names a job (repairs a crash between create and index). */
   index(jobId: string): Promise<void>;
-  /** Drops the job's concurrency entry (after it left the active states). */
-  release(jobId: string): Promise<void>;
+  /**
+   * Drops the job's concurrency entry (after it left the active states). `stale`: also an entry
+   * another dispatcher process left for it (a job resolved out of `uncertain` after a restart),
+   * and only while the job is neither active nor uncertain.
+   */
+  release(jobId: string, options?: { stale?: boolean }): Promise<void>;
   /** Records a nonce as used; false when it already was. */
   useNonce(nonce: string, detail: Record<string, string>): Promise<boolean>;
   paused(): Promise<boolean>;
@@ -416,14 +448,16 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
     return ACTIVE_STATES.includes(job.state) && job.lease?.holder === h.holder;
   };
 
-  const release = async (jobId: string): Promise<void> => {
+  const release = async (jobId: string, opts: { stale?: boolean } = {}): Promise<void> => {
+    let any = false;
+    if (opts.stale) {
+      const job = await get(jobId);
+      any = !!job && !ACTIVE_STATES.includes(job.state) && job.state !== "uncertain";
+    }
+    const mine = (h: SlotsRecord["holdings"][number]) =>
+      h.jobId === jobId && (any || h.holder === holder);
     await cas("slots", slots, (cur) =>
-      cur.holdings.some((h) => h.jobId === jobId && h.holder === holder)
-        ? {
-            ...cur,
-            holdings: cur.holdings.filter((h) => !(h.jobId === jobId && h.holder === holder)),
-          }
-        : null,
+      cur.holdings.some(mine) ? { ...cur, holdings: cur.holdings.filter((h) => !mine(h)) } : null,
     );
   };
 
