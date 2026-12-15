@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { AgentEntrySchema } from "../src/config.ts";
@@ -683,5 +692,28 @@ describe("a completion result that fails its contract", () => {
       summary: "S",
       issueType: "implementation",
     });
+  });
+});
+
+describe("input files for an agent", () => {
+  test("a link an earlier launch left at the path is replaced, never followed", async () => {
+    const { writeInput } = await import("../src/dispatcher.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "comforge-inputs-"));
+    const outside = path.join(root, "outside.txt");
+    writeFileSync(outside, "keep me");
+    const dir = path.join(root, "git", "comforge-dispatch");
+    mkdirSync(dir, { recursive: true });
+    symlinkSync(outside, path.join(dir, "specification.md"));
+    const file = writeInput(dir, "specification.md", "the specification");
+    expect(readFileSync(file, "utf8")).toBe("the specification");
+    expect(readFileSync(outside, "utf8")).toBe("keep me");
+    // The directory itself as a link: replaced by a real directory.
+    const linked = path.join(root, "git2", "comforge-dispatch");
+    mkdirSync(path.dirname(linked), { recursive: true });
+    mkdirSync(path.join(root, "elsewhere"));
+    symlinkSync(path.join(root, "elsewhere"), linked);
+    writeInput(linked, "specification.md", "x");
+    expect(lstatSync(linked).isDirectory()).toBe(true);
+    expect(readdirSync(path.join(root, "elsewhere"))).toEqual([]);
   });
 });

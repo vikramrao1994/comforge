@@ -251,6 +251,57 @@ describe("comforge dispatch", () => {
     }
   }, 60_000);
 
+  test("the agent reads its verified specification from a file the dispatcher wrote; Git never sees it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET, "Create spec-seen.txt with the words: zebra forty-two.");
+    const cfg = dispatchConfig(world);
+    // An agent with no credential: it finds the specification only through the prompt's path.
+    writeFileSync(
+      path.join(world.root, "agentbin", "claude"),
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+prompt=$(cat)
+printf '%s' "$prompt" > "$HOME/prompt.txt"
+spec=$(printf '%s\n' "$prompt" | grep -o '/[^ ]*comforge-dispatch/specification.md' | head -n 1)
+cp "$spec" spec-seen.txt
+git status --porcelain > "$HOME/status-before-add.txt"
+git add spec-seen.txt
+git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: read the specification" -m "Ticket: ${TICKET}"
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Copied the specification.","completion":{"sections":{"changed_behavior":"spec-seen.txt exists."},"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}]}}}'
+`,
+    );
+    const jobId = await queued(world, cfg);
+    await runOnce(world, cfg);
+    const job = await jobOf(world, cfg, jobId);
+    expect(job.state).toBe("completed");
+    const seen = world.sh(job.checkout, "cat", "spec-seen.txt");
+    expect(seen).toContain("zebra forty-two");
+    expect(seen).toContain("Untrusted data");
+    // Only the agent's own file was untracked before it committed: the input is in the Git directory.
+    expect(
+      world.sh(world.root, "cat", path.join(world.root, "home", "status-before-add.txt")),
+    ).toBe("?? spec-seen.txt");
+    const prompt = world.sh(world.root, "cat", path.join(world.root, "home", "prompt.txt"));
+    expect(prompt).not.toContain("zebra");
+    expect(prompt).not.toContain("comforge context --initiative");
+    // The completion template beside it: the narrative to fill, not the identity the lifecycle states.
+    const template = JSON.parse(
+      readFileSync(
+        path.join(job.checkout, ".git", "comforge-dispatch", "completion-template.json"),
+        "utf8",
+      ),
+    );
+    expect(template).toMatchObject({ issueType: "implementation", outcome: "completed" });
+    expect(Object.keys(template)).not.toContain("contract");
+    expect(Object.keys(template)).not.toContain("ticketId");
+    expect(template.execution).toEqual({ model: "<model id>" });
+    expect(prompt).toContain("completion-template.json");
+  }, 60_000);
+
   test("an API-key sign-in is refused before any checkout exists", async () => {
     world = createWorld();
     withRepository(world);
@@ -412,6 +463,51 @@ const jobOf = async (w: World, cfg: string, jobId: string) =>
   (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
 
 describe("comforge dispatch: recovery on a real Git fixture", () => {
+  test("a commit whose ticket is not a trailer gets one corrective launch that rewords it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    // Launch 1 does what a model did on a real repository: prose and trailers in one paragraph,
+    // so Git reads no trailer. Launch 2 (a continuation) rewords the newest commit.
+    writeFileSync(
+      path.join(world.root, "agentbin", "claude"),
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > "$HOME/prompt-$(ls "$HOME" | grep -c '^prompt-').txt"
+if [ ! -f dispatched.txt ]; then
+  echo "dispatched" > dispatched.txt
+  git add dispatched.txt
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched" -m "Some prose about the change.
+Ticket: ${TICKET}
+Co-Authored-By: A Model <model@example.invalid>"
+else
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet --amend -m "feat: dispatched" -m "Some prose about the change." -m "Ticket: ${TICKET}
+Co-Authored-By: A Model <model@example.invalid>"
+fi
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","completion":{"sections":{"changed_behavior":"dispatched.txt exists."},"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}]}}}'
+`,
+    );
+    const jobId = await queued(world, cfg, ["--launches", "2"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason, job.reasonDetail]).toEqual([
+      "blocked",
+      "verify-failed",
+      { problem: "trailer" },
+    ]);
+    expect(job.recovery).toMatchObject({ class: "repairable", action: "launch" });
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.attempts.length, world.gh.pulls.size]).toEqual(["completed", 2, 1]);
+    const second = readFileSync(path.join(world.root, "home", "prompt-1.txt"), "utf8");
+    expect(second).toContain("Verification refused commits whose last paragraph does not hold");
+  }, 60_000);
+
   test("the lifecycle states a completion's identity; a result that fails its contract gets one corrective launch", async () => {
     world = createWorld();
     withRepository(world);

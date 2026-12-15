@@ -40,6 +40,12 @@ export interface SpecificationState {
   ticket: string | null;
   digest: string | null;
   isPullRequest: boolean;
+  /**
+   * Optional: the published specification's title and body, only when its digest verified. The
+   * dispatcher hands it to the agent as a file of untrusted data: an agent holds no credential,
+   * so it cannot read the issue itself.
+   */
+  text?: { title: string; body: string } | null;
 }
 
 export interface PullRequestState {
@@ -64,6 +70,8 @@ export interface ReviewState {
   trusted: boolean;
   /** The pull request's head has moved since the review. */
   stale: boolean;
+  /** Optional: the verified review's findings as JSON text, handed to the agent as data. */
+  content?: string | null;
 }
 
 /**
@@ -171,6 +179,11 @@ export interface LifecyclePort {
    * (`.claude/`, `.codex/`, `.opencode/`, `opencode.json`): the client would run under them.
    */
   agentSettingsChanged?(initiative: string): Promise<string[]>;
+  /**
+   * Optional: the completion result's shape for this repository, without the identity fields the
+   * lifecycle states itself. Handed to the agent as a file, so it need not discover the contract.
+   */
+  completionTemplate?(initiative: string): Promise<Record<string, unknown>>;
   verify(initiative: string): Promise<{ status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string }>;
   deliver(input: {
     initiative: string;

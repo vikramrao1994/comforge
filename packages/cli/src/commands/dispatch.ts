@@ -21,6 +21,7 @@ import { specificationProtocol } from "../protocols.ts";
 import { locateRepository, trustedBase } from "../repository.ts";
 import { gitRun, type Runtime } from "../runtime.ts";
 import { createLifecycleServices, type ServiceResult } from "../services.ts";
+import { completionTemplate } from "./delivery.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
 /**
@@ -268,6 +269,11 @@ function ports(
           ticket: r.verification?.ticketId ?? null,
           digest: r.verification?.digest ?? null,
           isPullRequest: false,
+          // Only verified text: the agent reads it as data, never an unverified edit.
+          text:
+            r.verified && typeof r.specification === "string"
+              ? { title: r.issue.title.text, body: r.specification }
+              : null,
         };
       } catch (error) {
         if (error instanceof GitHubAdapterError && error.code === "wrong-target")
@@ -318,6 +324,12 @@ function ports(
         verdict: review.verdict as DispatchModule.ReviewState["verdict"],
         trusted: review.integrity === "verified" && review.provenance === "trusted_author",
         stale: review.stale === true,
+        // The review as the agent needs it: its findings and summary, bounded; no metadata.
+        content: (() => {
+          const { integrity: _i, provenance: _p, ...rest } = review;
+          const text = JSON.stringify(rest, null, 2);
+          return text.length <= 65_536 ? text : null;
+        })(),
       };
     },
     async comments(issue) {
@@ -445,8 +457,30 @@ function ports(
         throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
       return [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean))];
     },
+    async completionTemplate() {
+      const t = completionTemplate(ctx, { issueType: "implementation", outcome: "completed" })
+        .result as Record<string, unknown>;
+      // The identity the lifecycle states itself (see deliver below) is not the agent's to fill.
+      for (const k of [
+        "contract",
+        "issueNumber",
+        "ticketId",
+        "specificationDigest",
+        "sourceRevision",
+        "pullRequest",
+      ])
+        delete t[k];
+      const execution = t.execution as Record<string, unknown> | undefined;
+      if (execution) delete execution.runner;
+      return t;
+    },
     async verify(initiative) {
       const r = await services.verify({ id: initiative });
+      // The lifecycle's trailer rule, as its own code: the agent can reword its unpublished commits.
+      if (!r.ok && r.error.code === "policy-denied" && /^commits without /.test(r.error.message))
+        throw new d.LifecycleError("refused", "trailer-missing", r.error.message, {
+          commits: Array.isArray(r.error.detail.commits) ? r.error.detail.commits.length : 0,
+        });
       // A failing validation is a result, not an error.
       if (!r.ok && r.error.code === "validation-failed")
         return { status: "FAIL", commit: String(r.error.detail.commit ?? "") };
