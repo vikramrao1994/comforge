@@ -279,6 +279,7 @@
     { "source": "docs/demos/tool-call-hook.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/adopt-existing-work.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/evidence-history.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/connected-agents.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/parallel-agents.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/interrupted-recovery.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/artifact-exchange.md", "group": "resources", "sub": "demos", "type": "evidence" },

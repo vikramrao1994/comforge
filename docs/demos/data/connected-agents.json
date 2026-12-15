@@ -1,0 +1,152 @@
+{
+  "schema": "comforge-demo-evidence/v1",
+  "demo": "connected-agents",
+  "title": "Different agents, one engineering context",
+  "transcript": "docs/demos/connected-agents.md",
+  "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+  "packages": {
+    "@comforge/cli": "0.21.0",
+    "@comforge/mcp": "0.17.0"
+  },
+  "records": {
+    "plan": {
+      "command": "cat \"$WORK/last.json\"",
+      "exit": 0,
+      "json": {
+        "schema": "comforge-mcp/v1",
+        "tool": "comforge_publish_specification",
+        "ok": true,
+        "exit": 0,
+        "summary": "ACME-301: created",
+        "data": {
+          "ticket": "ACME-301",
+          "digest": "3d2ee33227164b370df380b9bf61858421c3ce6d06ecc924ea4571866d027541",
+          "executed": true,
+          "action": "created",
+          "issueNumber": 100,
+          "url": "https://github.com/acme/widgets/issues/100",
+          "operationId": "specification-739149f532b011072696875547d7fdfda005f97e",
+          "authorization": {
+            "mode": "operator"
+          }
+        }
+      }
+    },
+    "review": {
+      "command": "cat \"$WORK/last.json\"",
+      "exit": 0,
+      "json": {
+        "schema": "comforge-mcp/v1",
+        "tool": "comforge_publish_review",
+        "ok": true,
+        "exit": 0,
+        "summary": "advisory review of #101: created",
+        "data": {
+          "kind": "advisory",
+          "pullRequest": 101,
+          "reviewedHead": "b606b61919365704a351afd9d4a2b527b6a6c872",
+          "digest": "695c969caf3cfbdb4ca4e26a8f9d0b2243894ef6092326977b2844d679f120ab",
+          "executed": true,
+          "action": "created",
+          "commentId": 103,
+          "operationId": "review-a931472d936184c2c2f00ddfac9164af93a7a696",
+          "authorization": {
+            "mode": "operator"
+          }
+        }
+      }
+    },
+    "status": {
+      "command": "comforge status ACME-301 --json",
+      "exit": 0,
+      "json": {
+        "base": {
+          "branch": "main",
+          "remote": "origin",
+          "sha": "45e38468efac69821b5e7f1d7cc00c6be3fbf035"
+        },
+        "branch": "agent/acme-301",
+        "checkout": "~/widgets-agents/acme-301",
+        "cleanedAt": null,
+        "completions": [
+          {
+            "at": "<time>",
+            "commentId": 102,
+            "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
+            "completionDigest": "3c92414ce8337d68d7896d4ce6d4ceba5bec6745d080fba7aabc3ae90fd66dca",
+            "issueNumber": 100,
+            "outcome": "completed",
+            "prNumber": 101
+          }
+        ],
+        "initiative": "ACME-301",
+        "lastCompletion": {
+          "at": "<time>",
+          "commentId": 102,
+          "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
+          "completionDigest": "3c92414ce8337d68d7896d4ce6d4ceba5bec6745d080fba7aabc3ae90fd66dca",
+          "issueNumber": 100,
+          "outcome": "completed",
+          "prNumber": 101
+        },
+        "lastPublication": {
+          "at": "<time>",
+          "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
+          "prNumber": 101,
+          "url": "https://github.com/acme/widgets/pull/101"
+        },
+        "lastValidation": {
+          "at": "<time>",
+          "commands": [
+            {
+              "durationMs": "<ms>",
+              "exitStatus": 0,
+              "name": "test",
+              "timedOut": false
+            }
+          ],
+          "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
+          "snapshot": false,
+          "status": "PASS",
+          "tree": "168737234868392511a8aa4bfdcec40a3021f6ce"
+        },
+        "operations": [
+          "pr-create-abd66cf013dbbd92c64c6b9a5e92e704db7a802b",
+          "completion-599ed087efc2a636c0f5242dc3154aa52d27e000",
+          "pr-link-e75699be5914cbb3318e18affab46f788c3a708e"
+        ],
+        "publications": [
+          {
+            "at": "<time>",
+            "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
+            "prNumber": 101,
+            "url": "https://github.com/acme/widgets/pull/101"
+          }
+        ],
+        "revisions": [],
+        "specification": {
+          "digest": "3d2ee33227164b370df380b9bf61858421c3ce6d06ecc924ea4571866d027541",
+          "issueNumber": 100
+        },
+        "stage": "completed",
+        "validations": [
+          {
+            "at": "<time>",
+            "commands": [
+              {
+                "durationMs": "<ms>",
+                "exitStatus": 0,
+                "name": "test",
+                "timedOut": false
+              }
+            ],
+            "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
+            "snapshot": false,
+            "status": "PASS",
+            "tree": "168737234868392511a8aa4bfdcec40a3021f6ce"
+          }
+        ]
+      }
+    }
+  }
+}
