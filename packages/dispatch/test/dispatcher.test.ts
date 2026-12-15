@@ -481,10 +481,18 @@ describe("persistence, concurrency and fencing", () => {
     );
     r.clock.now += 120_000;
     const plan = await r.dispatcher.recover(job.operationId, { execute: false, terminate: false });
+    // Never observed is never assumed ended: the owner confirms, or the lifecycle shows the result.
     expect(plan).toMatchObject({
-      resolution: "blocked",
+      resolution: "confirm-required",
       evidence: { process: "unknown", attemptPhase: "launching" },
     });
+    expect(
+      (await refusal(r.dispatcher.recover(job.operationId, { execute: true, terminate: false })))
+        .code,
+    ).toBe("conflict");
+    expect(
+      (await r.dispatcher.retry(job.operationId, { execute: false }).catch((e) => e)).code,
+    ).toBe("conflict");
     r.world.initiatives.set("ACME-101", { checkout: "/x", stage: "published", pullRequest: 88 });
     const done = await r.dispatcher.recover(job.operationId, { execute: true, terminate: false });
     expect(done).toMatchObject({ resolution: "completed", state: "completed" });

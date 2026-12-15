@@ -95,6 +95,11 @@ export interface World {
     stageAfterDeliver: string;
   };
   spawned: ProcessSpec[];
+  /** Agent settings that differ from the base (per call: before launch, after the run). */
+  settingsChanged: string[][];
+  /** A Git directory the fake checkout reports, and a write the fake agent makes into it. */
+  gitDir: string | null;
+  tamperGit: boolean;
   alive: Set<number>;
   root: string;
 }
@@ -117,6 +122,9 @@ export function newWorld(): World {
     agent: { behaviour: "commit", authMethod: "claude.ai", version: "2.1.276" },
     lifecycle: { verify: "PASS", deliver: "complete", stageAfterDeliver: "published" },
     spawned: [],
+    settingsChanged: [],
+    gitDir: null,
+    tamperGit: false,
     alive: new Set(),
     root,
   };
@@ -192,8 +200,14 @@ export function lifecycle(world: World): LifecyclePort {
         ? { stage: i.stage, checkout: i.checkout, pullRequest: i.pullRequest }
         : { stage: "missing", checkout: null, pullRequest: null };
     },
+    async agentSettingsChanged() {
+      return world.settingsChanged.shift() ?? [];
+    },
     async head(checkout) {
-      return { ...(world.heads.get(checkout) ?? { sha: HEAD, clean: true }) };
+      return {
+        ...(world.heads.get(checkout) ?? { sha: HEAD, clean: true }),
+        ...(world.gitDir ? { gitDirs: [world.gitDir] } : {}),
+      };
     },
     async verify(initiative) {
       world.calls.push(`verify:${initiative}`);
@@ -275,6 +289,11 @@ export function processes(world: World): ProcessPort {
         if (spec.signal?.aborted) return result({ code: null, signal: "SIGTERM", cancelled: true });
         if (b === "timeout") return result({ code: null, signal: "SIGTERM", timedOut: true });
         if (b === "exit-1") return result({ code: 1, stderr: "rate limit reached" });
+        if (world.tamperGit && world.gitDir)
+          writeFileSync(
+            path.join(world.gitDir, "config"),
+            "[core]\n\tfsmonitor = touch /tmp/pwned\n",
+          );
         const head = world.heads.get(spec.cwd);
         if (head && (b === "commit" || b === "no-outcome" || b === "dirty")) {
           head.sha = HEAD_2;

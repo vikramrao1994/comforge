@@ -23,6 +23,8 @@ export interface ProcessSpec {
   maxOutputBytes: number;
   graceMs?: number;
   signal?: AbortSignal;
+  /** Further values masked in the captured output (the caller's own credentials). */
+  redact?: readonly string[];
   /** Called once the process exists, before waiting: the caller records its identity. */
   onSpawn?: (identity: { pid: number; startToken: string | null }) => Promise<void> | void;
 }
@@ -129,8 +131,11 @@ export function processAlive(identity: { pid: number; startToken: string | null 
   return processStartToken(identity.pid) === identity.startToken;
 }
 
-/** Ends a process group: TERM, then KILL after the grace. Never throws. */
-export function terminateGroup(pid: number, graceMs = 10_000): void {
+/**
+ * Ends a process group: TERM, then KILL after the grace. Never throws. Returns a function that
+ * cancels the pending KILL (called once the group has exited, so a reused pid is never hit).
+ */
+export function terminateGroup(pid: number, graceMs = 10_000): () => void {
   const kill = (signal: NodeJS.Signals) => {
     try {
       if (process.platform === "win32") process.kill(pid, signal);
@@ -142,23 +147,31 @@ export function terminateGroup(pid: number, graceMs = 10_000): void {
   kill("SIGTERM");
   const timer = setTimeout(() => kill("SIGKILL"), graceMs);
   timer.unref?.();
+  return () => clearTimeout(timer);
 }
 
 export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
   const stdout = new Bounded(spec.maxOutputBytes);
   const stderr = new Bounded(Math.max(4096, Math.floor(spec.maxOutputBytes / 4)));
-  const secrets = Object.entries(spec.env)
-    .filter(([name]) => /TOKEN|SECRET|KEY|PASSWORD/i.test(name))
-    .map(([, v]) => v);
+  const secrets = [
+    ...Object.entries(spec.env)
+      .filter(([name]) => /TOKEN|SECRET|KEY|PASSWORD/i.test(name))
+      .map(([, v]) => v),
+    ...(spec.redact ?? []),
+  ];
   return new Promise((resolve) => {
     let child: ChildProcess;
     let settled = false;
     let timedOut = false;
     let cancelled = false;
+    let cancelKill: (() => void) | null = null;
+    let drainTimer: ReturnType<typeof setTimeout> | null = null;
     const finish = (code: number | null, signal: string | null, spawnError: string | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (drainTimer) clearTimeout(drainTimer);
+      cancelKill?.();
       spec.signal?.removeEventListener("abort", onAbort);
       const out = redact(stdout.text(), secrets);
       const err = redact(stderr.text(), secrets);
@@ -188,7 +201,8 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       return;
     }
     const stop = () => {
-      if (child.pid !== undefined) terminateGroup(child.pid, spec.graceMs ?? 10_000);
+      if (child.pid !== undefined && !cancelKill)
+        cancelKill = terminateGroup(child.pid, spec.graceMs ?? 10_000);
     };
     const onAbort = () => {
       cancelled = true;
@@ -205,6 +219,15 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
     child.stderr?.on("data", (c: Buffer) => stderr.push(c));
     child.on("error", (error) => finish(null, null, error.message));
     child.on("close", (code, signal) => finish(code, signal, null));
+    // A descendant that left the group may hold the output open: after the agent itself exits,
+    // the streams get a bounded time to drain, then the run settles anyway.
+    child.on("exit", (code, signal) => {
+      drainTimer = setTimeout(() => {
+        if (child.pid !== undefined) terminateGroup(child.pid, 1000);
+        finish(code, signal, null);
+      }, 5000);
+      drainTimer.unref?.();
+    });
     child.stdin?.on("error", () => {});
     child.stdin?.end(spec.stdin ?? "");
     if (child.pid !== undefined && spec.onSpawn) {

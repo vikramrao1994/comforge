@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import type * as DispatchModule from "@comforge/dispatch";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
 import { openContext } from "../context.ts";
-import { CliError, type ErrorCode, EXIT, fail } from "../errors.ts";
+import { CliError, ERROR_CODES, type ErrorCode, EXIT, fail } from "../errors.ts";
 import { specificationProtocol } from "../protocols.ts";
 import { locateRepository, trustedBase } from "../repository.ts";
-import type { Runtime } from "../runtime.ts";
+import { gitRun, type Runtime } from "../runtime.ts";
 import { createLifecycleServices, type ServiceResult } from "../services.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
@@ -16,8 +16,9 @@ import type { CommandResult } from "./lifecycle.ts";
  *
  * The package is optional and loaded on first use, like `knowledge`. Its configuration is a local
  * file (`~/.config/comforge/dispatch.json`, or `--config`), off until it says `enabled: true`.
- * Every command that changes anything is a plan without `--execute` (run, watch, retry, recover),
- * except `authorize`, `cancel`, `pause` and `resume`, which are the owner's own direct acts.
+ * Every command that starts work or changes a job's course is a plan without `--execute` (run,
+ * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
+ * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
  */
 
 export const DISPATCH_ACTIONS = [
@@ -38,7 +39,46 @@ export const DISPATCH_ACTIONS = [
 ] as const;
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 
+/** The flags each action takes (besides `--config` and the global ones). */
+export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>> = {
+  doctor: ["--offline"],
+  scan: ["--record"],
+  authorize: [
+    "--repository",
+    "--issue",
+    "--pr",
+    "--expect-digest",
+    "--expect-head",
+    "--grant",
+    "--client",
+    "--delivery",
+    "--hours",
+    "--launches",
+  ],
+  run: ["--once", "--execute"],
+  watch: ["--execute", "--max-cycles"],
+  status: [],
+  inspect: [],
+  events: ["--since", "--limit"],
+  pause: [],
+  resume: [],
+  cancel: [],
+  recover: ["--execute", "--terminate", "--confirm"],
+  retry: ["--execute"],
+  enqueue: ["--request"],
+};
+
 const PACKAGE = "@comforge/dispatch";
+
+/** Where the agent clients read project settings (permissions, hooks, environment). */
+const AGENT_SETTINGS_PATHS = [
+  ".claude",
+  ".codex",
+  ".opencode",
+  "opencode.json",
+  "opencode.jsonc",
+  ".mcp.json",
+];
 
 async function load(): Promise<typeof DispatchModule> {
   const specifier = PACKAGE;
@@ -77,6 +117,8 @@ export interface DispatchOptions {
   since?: string;
   limit?: number;
   terminate?: boolean;
+  /** recover: the owner confirms that no agent process of the job remains. */
+  confirm?: boolean;
   offline?: boolean;
   request?: string;
   /** For `enqueue` without `--request`: the request read from standard input. */
@@ -108,8 +150,6 @@ function unwrap<T>(d: typeof DispatchModule, r: ServiceResult<T>): T {
         : "refused";
   throw new d.LifecycleError(kind, r.error.code, r.error.message, r.error.detail);
 }
-
-const SPEC_MARKER = /engineering-spec v1 ticket=/;
 
 function ports(
   d: typeof DispatchModule,
@@ -147,6 +187,8 @@ function ports(
     at: number;
     value: { repository: string; repositoryId: number; defaultBranch: string };
   } | null = null;
+  const safeGit = (cwd: string, args: readonly string[]) =>
+    gitRun(rt, cwd, ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args]);
   const tracker: DispatchModule.TrackerPort = {
     async identity() {
       // Read once per five minutes, not once per candidate.
@@ -172,11 +214,13 @@ function ports(
     },
     async discover(since) {
       const evidence = gh().evidence;
+      // The published marker in this repository's own namespace; the tracker verifies it again.
+      const marker = `<!-- ${trusted().specification?.markerNamespace ?? "comforge-spec"}:engineering-spec v1 ticket=`;
       const refs: DispatchModule.CandidateRef[] = [];
       const id = await tracker.identity();
       const after = (at: string | null) => since === null || (at !== null && at >= since);
       for (const issue of await gate(() => evidence.listIssues({ state: "open" })))
-        if (!issue.isPullRequest && SPEC_MARKER.test(issue.body.text) && after(issue.updatedAt))
+        if (!issue.isPullRequest && issue.body.text.includes(marker) && after(issue.updatedAt))
           refs.push({ repositoryId: id.repositoryId, kind: "initial", issue: issue.number });
       for (const pr of await gate(() => evidence.listPullRequests({ state: "open" })))
         if (after(pr.updatedAt) && (await initiativeFor(pr.headRef)))
@@ -311,15 +355,16 @@ function ports(
       };
     },
     async head(checkout) {
-      const sha = rt.run("git", ["rev-parse", "HEAD"], { cwd: checkout });
-      const porcelain = rt.run("git", ["status", "--porcelain", "--untracked-files=normal"], {
-        cwd: checkout,
-      });
-      const dirs = rt.run(
-        "git",
-        ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
-        { cwd: checkout },
-      );
+      // Git in a checkout an agent wrote: no credential in the environment, and nothing the
+      // checkout's own config could make Git run (fsmonitor, hooks).
+      const sha = safeGit(checkout, ["rev-parse", "HEAD"]);
+      const porcelain = safeGit(checkout, ["status", "--porcelain", "--untracked-files=normal"]);
+      const dirs = safeGit(checkout, [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-dir",
+        "--git-common-dir",
+      ]);
       if (sha.status !== 0 || porcelain.status !== 0 || dirs.status !== 0)
         throw new d.LifecycleError("failed", "git-failed", "the checkout's head could not be read");
       const [gitDir, commonDir] = dirs.stdout.trim().split("\n") as [string, string];
@@ -328,7 +373,25 @@ function ports(
         clean: porcelain.stdout.trim() === "",
         // A commit writes its worktree's own Git directory and the shared objects, refs and logs.
         gitWritable: [gitDir, ...["objects", "refs", "logs"].map((d) => `${commonDir}/${d}`)],
+        gitDirs: gitDir === commonDir ? [gitDir] : [gitDir, commonDir],
       };
+    },
+    async agentSettingsChanged(initiative) {
+      const record = await ctx.state.get(initiative);
+      if (!record) throw new d.LifecycleError("refused", "not-found", "no such initiative");
+      // The agent clients' own settings must be the base's: a pull request head (or an earlier
+      // run) cannot loosen the permissions or remove the hooks the next agent runs under.
+      const r = safeGit(record.checkout, [
+        "diff",
+        "--name-only",
+        record.base.sha,
+        "HEAD",
+        "--",
+        ...AGENT_SETTINGS_PATHS,
+      ]);
+      if (r.status !== 0)
+        throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
+      return r.stdout.split("\n").filter(Boolean);
     },
     async verify(initiative) {
       const r = await services.verify({ id: initiative });
@@ -422,6 +485,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         return dispatcher.recover(needJob(), {
           execute: options.execute === true,
           terminate: options.terminate === true,
+          confirm: options.confirm === true,
         });
       case "enqueue": {
         let raw: string;
@@ -498,8 +562,17 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   } catch (error) {
     if (error instanceof d.DispatchError)
       throw new CliError(CODE_MAP[error.code] ?? "policy-denied", error.message, error.detail);
-    if (error instanceof d.LifecycleError)
-      throw new CliError(CODE_MAP[error.code] ?? "github-failed", error.message, error.detail);
+    if (error instanceof d.LifecycleError) {
+      // The lifecycle's own code and exit class pass through; anything else is classed by kind.
+      const code: ErrorCode = Object.hasOwn(ERROR_CODES, error.code)
+        ? (error.code as ErrorCode)
+        : error.kind === "refused"
+          ? "policy-denied"
+          : error.kind === "incomplete"
+            ? "incomplete"
+            : "io";
+      throw new CliError(code, error.message, error.detail);
+    }
     if (error instanceof d.StoreConflict)
       throw new CliError("conflict", error.message, { reason: error.reason });
     throw error;

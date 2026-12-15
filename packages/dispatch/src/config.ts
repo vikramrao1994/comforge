@@ -28,7 +28,7 @@ const ToolRule = z
 
 /** Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. */
 export const SECRET_ENV =
-  /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_KEY|APIKEY|PRIVATE_KEY|ACCESS_KEY|SESSION_KEY|AUTH)/;
+  /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|APIKEY|AUTH|(?:^|_)KEY(?:_|$))/;
 
 /**
  * The trusted local repository map: a source names repositories by these keys, and every identity

@@ -9,6 +9,7 @@ import {
   candidateKey,
   canTransition,
   JOB_ID,
+  JOB_STATES,
   type JobState,
   jobIdFor,
   type Reason,
@@ -115,6 +116,8 @@ export interface JobRecord extends LedgerRecord {
   pullRequest: number | null;
   delivery: { mode: string; result: "complete" | "incomplete" | "left-to-owner" } | null;
   supersededBy: string | null;
+  /** Every authorization this job has carried: none is ever accepted twice (its launches reset). */
+  authorizationHistory?: string[];
   seq: number;
   events: DispatchEvent[];
 }
@@ -199,6 +202,8 @@ export interface DispatchStore {
     jobId: string,
     limits: { global: number; repository: number; leaseSeconds: number },
   ): Promise<JobRecord | null>;
+  /** Makes sure the index names a job (repairs a crash between create and index). */
+  index(jobId: string): Promise<void>;
   /** Drops the job's concurrency entry (after it left the active states). */
   release(jobId: string): Promise<void>;
   /** Records a nonce as used; false when it already was. */
@@ -276,7 +281,8 @@ export function transition(
     reasonDetail: detail,
     updatedAt: at,
     lease: ACTIVE_STATES.includes(to) ? job.lease : null,
-    cancelRequested: ACTIVE_STATES.includes(to) ? job.cancelRequested : false,
+    // A cancel request survives into uncertain: recovery must honour it, never drop it.
+    cancelRequested: ACTIVE_STATES.includes(to) || to === "uncertain" ? job.cancelRequested : false,
   };
   const lastAt = job.events.at(-1)?.at;
   return withEvent(next, at, {
@@ -356,7 +362,18 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
 
   const get = async (jobId: string): Promise<JobRecord | null> => {
     if (!JOB_ID.test(jobId)) return null;
-    return (await ledger.get(jobId)) as JobRecord | null;
+    const job = (await ledger.get(jobId)) as JobRecord | null;
+    // A state this version does not know (a newer dispatcher's) is refused, never guessed at.
+    if (job && !(JOB_STATES as readonly string[]).includes(job.state))
+      throw new StoreConflict("unknown-state", `${jobId} is in a state this version does not know`);
+    return job;
+  };
+
+  /** Makes sure the index names a job (idempotent). */
+  const indexJob = async (id: string): Promise<void> => {
+    await cas("control", control, (cur) =>
+      cur.jobs.includes(id) ? null : { ...cur, jobs: [...cur.jobs, id] },
+    );
   };
 
   const list = async (): Promise<JobRecord[]> => {
@@ -388,10 +405,15 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
     return s?.holdings ?? [];
   };
 
-  /** A holding is live while its job is active and claimed by the same holder. */
+  /**
+   * A holding is live while its job is active under the same holder, or uncertain: an uncertain
+   * job's agent may still run, so its slot is kept until recovery resolves the job.
+   */
   const live = async (h: SlotsRecord["holdings"][number]) => {
     const job = await get(h.jobId);
-    return !!job && ACTIVE_STATES.includes(job.state) && job.lease?.holder === h.holder;
+    if (!job) return false;
+    if (job.state === "uncertain") return true;
+    return ACTIVE_STATES.includes(job.state) && job.lease?.holder === h.holder;
   };
 
   const release = async (jobId: string): Promise<void> => {
@@ -412,11 +434,16 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
     list,
     update,
     activeHoldings,
+    index: indexJob,
 
     async record(candidate, o) {
       const id = jobIdFor(candidate);
       const existing = await get(id);
-      if (existing) return { job: existing, created: false };
+      if (existing) {
+        // A crash between an earlier create and its indexing left it unindexed: repair that.
+        await indexJob(id);
+        return { job: existing, created: false };
+      }
       const at = now();
       const c = (await ledger.get("control")) as ControlRecord | null;
       let open = 0;
@@ -468,11 +495,9 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
           },
         },
       );
+      // Indexed before it exists (the index skips missing ids), so no crash leaves it unindexed.
+      await indexJob(id);
       const created = await ledger.create(job);
-      // Whoever created it, or lost that race to another creator, makes sure the index names it.
-      await cas("control", control, (cur) =>
-        cur.jobs.includes(id) ? null : { ...cur, jobs: [...cur.jobs, id] },
-      );
       const stored = await get(id);
       if (!stored) throw new StoreConflict("not-found", `${id} vanished`);
       return { job: stored, created };
@@ -493,9 +518,7 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
         // younger one may be another dispatcher's claim in flight.
         const fresh = (h: SlotsRecord["holdings"][number]) =>
           options.clock() - Date.parse(h.at) < limits.leaseSeconds * 1000;
-        const kept = cur.holdings.filter(
-          (h) => liveIds.has(`${h.jobId}\n${h.holder}`) || h.holder === holder || fresh(h),
-        );
+        const kept = cur.holdings.filter((h) => liveIds.has(`${h.jobId}\n${h.holder}`) || fresh(h));
         if (kept.some((h) => h.jobId === jobId)) return null;
         if (kept.length >= limits.global) return null;
         if (kept.filter((h) => h.repositoryId === repositoryId).length >= limits.repository)
@@ -531,12 +554,21 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
 
     async useNonce(nonce, detail) {
       if (!/^[0-9a-f]{32}$/.test(nonce)) return false;
-      return ledger.create({
+      const fresh = await ledger.create({
         schema: "comforge-dispatch-marker/v1",
         operationId: `nonce-${nonce}`,
         version: 1,
         value: { ...detail, at: now() },
       });
+      if (fresh) return true;
+      // The same authorization for the same job again (a crash or lost race after spending it):
+      // not a replay. Any other use of the nonce is.
+      const used = (await ledger.get(`nonce-${nonce}`)) as MarkerRecord | null;
+      return (
+        !!used &&
+        Object.entries(detail).every(([k, v]) => used.value[k] === v) &&
+        Object.keys(detail).length > 0
+      );
     },
 
     async paused() {
@@ -573,7 +605,8 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
       const finished: string[] = [];
       const expired: string[] = [];
       for (const job of await list()) {
-        if (!TERMINAL_STATES.includes(job.state) && job.state !== "failed") continue;
+        // Only terminal states: a failed job may still be retried, so it stays indexed.
+        if (!TERMINAL_STATES.includes(job.state)) continue;
         finished.push(job.operationId);
         if (Date.parse(job.updatedAt) < cutoff) expired.push(job.operationId);
       }

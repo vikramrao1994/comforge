@@ -16,6 +16,7 @@ import { ARTIFACT_ACTIONS, type ArtifactAction, artifacts } from "./commands/art
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
 import {
+  DISPATCH_ACTION_FLAGS,
   DISPATCH_ACTIONS,
   type DispatchAction,
   dispatch,
@@ -323,6 +324,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--since",
     "--limit",
     "--terminate",
+    "--confirm",
     "--offline",
     "--request",
   ],
@@ -658,6 +660,11 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         p.positional.length > 2
       )
         fail("usage", `dispatch <${DISPATCH_ACTIONS.join("|")}> [JOB]`);
+      // A flag that does not apply to the action is refused, never silently ignored.
+      const allowed = ["--config", ...DISPATCH_ACTION_FLAGS[action as DispatchAction]];
+      for (const flag of p.flags.keys())
+        if (!GLOBAL_FLAGS.includes(flag) && !allowed.includes(flag))
+          fail("usage", `${flag} is not an option of dispatch ${action}`, { flag, action });
       const int = (flag: string) =>
         p.flags.has(flag) ? intArg(str(p, flag) as string, flag) : undefined;
       return dispatch(rt, {
@@ -687,6 +694,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         ...(str(p, "--since") !== undefined ? { since: str(p, "--since") } : {}),
         ...(int("--limit") !== undefined ? { limit: int("--limit") } : {}),
         terminate: p.flags.has("--terminate"),
+        confirm: p.flags.has("--confirm"),
         offline: p.flags.has("--offline"),
         ...(str(p, "--request") !== undefined
           ? { request: path.resolve(rt.cwd, str(p, "--request") as string) }

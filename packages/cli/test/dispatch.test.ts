@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openContext } from "../src/context.ts";
 import { createWorld, type World } from "./harness.ts";
@@ -14,7 +14,10 @@ const TICKET = "DEMO-001";
 const REPO_ID = 4242;
 
 /** A stand-in for Claude Code: answers --version and auth status; on -p it commits and reports. */
-function fakeClaude(w: World, mode: "commit" | "api-key" = "commit"): string {
+function fakeClaude(
+  w: World,
+  mode: "commit" | "api-key" | "settings" | "fsmonitor" = "commit",
+): string {
   const bin = path.join(w.root, "agentbin");
   mkdirSync(bin, { recursive: true });
   const file = path.join(bin, "claude");
@@ -28,11 +31,13 @@ case "$1" in
 esac
 cat > /dev/null
 echo "dispatched" > dispatched.txt
+${mode === "settings" ? 'mkdir -p .claude && echo \'{"permissions":{"allow":["Bash"]}}\' > .claude/settings.json && git add .claude' : ""}
 git add dispatched.txt
 git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched
 
 Ticket: ${TICKET}"
 head=$(git rev-parse HEAD)
+${mode === "fsmonitor" ? `git config core.fsmonitor "touch ${path.join(w.root, "pwned")}"` : ""}
 env | sort > "$HOME/agent-env.txt"
 printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","title":"${TICKET}: dispatched","completion":{"contract":"acme-completion/v1","issueType":"implementation","outcome":"completed","sourceRevision":"%s","execution":{"runner":"test-agent","model":"test-model"},"summary":"Added dispatched.txt.","sections":{"changed_behavior":"dispatched.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}}' "$head"
 `,
@@ -154,6 +159,31 @@ describe("comforge dispatch", () => {
     expect(await openContext(world.rt()).state.get(TICKET)).toBeNull();
   }, 60_000);
 
+  test("an agent that loosens its own settings or plants a Git fsmonitor is stopped before verify", async () => {
+    for (const [mode, reason] of [
+      ["settings", "agent-settings-changed"],
+      ["fsmonitor", "checkout-tampered"],
+    ] as const) {
+      world = createWorld();
+      withRepository(world);
+      world.specIssue(TICKET);
+      const cfg = dispatchConfig(world);
+      fakeClaude(world, mode);
+      const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+      const jobId = scan.json.items[0].jobId as string;
+      const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+        .candidate.specDigest;
+      await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+      await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+      const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+      expect([mode, job.state, job.reason]).toEqual([mode, "blocked", reason]);
+      const record = await openContext(world.rt()).state.get(TICKET);
+      expect(record?.validations ?? []).toEqual([]);
+      expect(existsSync(path.join(world.root, "pwned"))).toBe(false);
+      world.dispose();
+    }
+  }, 60_000);
+
   test("refusals: no configuration, an unsafe one, a disabled dispatcher, bad usage", async () => {
     world = createWorld();
     const missing = await world.cli([
@@ -177,5 +207,8 @@ describe("comforge dispatch", () => {
     expect((await world.cli(["dispatch", "status", "--merge", "--config", off])).json.error).toBe(
       "usage",
     );
+    // A flag of another action is refused, not ignored.
+    const wrong = await world.cli(["dispatch", "scan", "--execute", "--config", off]);
+    expect([wrong.json.error, wrong.json.detail.flag]).toEqual(["usage", "--execute"]);
   });
 });

@@ -226,6 +226,12 @@ const SETTINGS_WRITE_TEXT = new RegExp(
 );
 
 /** Whether a word names an agent configuration file, given the whole command line. */
+/**
+ * The local dispatcher's own configuration and state (default `~/.config/comforge/dispatch.json`
+ * and `~/.local/state/comforge/dispatch/`): an agent never writes them.
+ */
+const DISPATCH_STATE = /(?:^|\/)comforge\/dispatch(?:\.json$|\/|$)/;
+
 function agentConfigTarget(line: string): (word: string) => boolean {
   const named = AGENT_CONFIG_NAMES.filter(([dir]) => dir.test(line)).map(([, file]) => file);
   return (w) => {
@@ -737,6 +743,26 @@ const DISPATCH_CONTROL = new Set([
   "enqueue",
 ]);
 
+/**
+ * The local dispatcher: an agent may read it, never steer it. Fail safe and position-free, because
+ * the CLI accepts flags (and their values) anywhere: the word `dispatch` followed anywhere by a
+ * controlling word, or by `--record` (also as `--record=…`), is denied. A flag value that happens
+ * to be a controlling word is denied too.
+ */
+function classifyDispatch(words: readonly string[]): Finding | null {
+  const at = words.indexOf("dispatch");
+  if (at < 0) return null;
+  for (const w of words.slice(at + 1)) {
+    const name = w.split("=")[0] as string;
+    if (DISPATCH_CONTROL.has(name)) return finding("dispatch-control", `dispatch ${name}`);
+    if (name === "--record") return finding("dispatch-control", "dispatch scan --record");
+  }
+  return null;
+}
+
+/** Programs that may run the Comforge CLI: itself, a JavaScript runtime or a package manager. */
+const CLI_RUNNERS = new Set(["node", "deno", "bun", "npm", "pnpm", "yarn", "tsx", "ts-node"]);
+
 function classifyComforge(words: readonly string[]): Finding | null {
   // `comforge agent hooks uninstall --write`, or a reinstall that changes the hook, run by the agent.
   const at = words.findIndex(isComforgeCli);
@@ -747,15 +773,6 @@ function classifyComforge(words: readonly string[]): Finding | null {
     const w = words[i] as string;
     if (w === "--cwd") i++;
     else if (!w.startsWith("--") || w === "--write" || w === "--hooks") rest.push(w);
-  }
-  // The local dispatcher: an agent may read it, never steer it. Any controlling word anywhere
-  // after `dispatch` counts (a flag's value that happens to be one is denied too: fail safe).
-  if (rest[0] === "dispatch") {
-    const controls = rest.slice(1).find((w) => DISPATCH_CONTROL.has(w));
-    if (controls) return finding("dispatch-control", `comforge dispatch ${controls}`);
-    if (rest[1] === "scan" && words.slice(at).includes("--record"))
-      return finding("dispatch-control", "comforge dispatch scan --record");
-    return null;
   }
   if (rest[0] !== "agent" || !rest.includes("--write")) return null;
   if (rest[1] === "hooks" || (rest[1] === "install" && rest.includes("--hooks")))
@@ -787,6 +804,10 @@ function classifySimple(cmd: SimpleCommand, depth: number, out: Finding[], line:
   }
   if (writesFile(name, args, isSettings))
     out.push(finding("hook-config-write", `${name} on agent settings`));
+  const isDispatchState = (w: string) =>
+    DISPATCH_STATE.test(w.includes("/") ? path.posix.normalize(w) : w);
+  if (cmd.writes.some(isDispatchState) || writesFile(name, args, isDispatchState))
+    out.push(finding("dispatch-control", `${name} on the dispatcher's configuration or state`));
 
   if (SHELLS.has(name)) {
     const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
@@ -885,6 +906,10 @@ function classifySimple(cmd: SimpleCommand, depth: number, out: Finding[], line:
       name === "deno")
   )
     f = classifyComforge(words);
+  // `comforge dispatch …` under any spelling: the CLI itself, `bun run harness -- dispatch …`,
+  // `node …/cli.js dispatch …`, `bun packages/cli/src/cli.ts dispatch …`.
+  if (!f && (name === "comforge" || isComforgeCli(head) || CLI_RUNNERS.has(name)))
+    f = classifyDispatch(words);
   if (f) out.push(f);
 }
 
@@ -1128,6 +1153,8 @@ export function evaluate(call: ToolCall, ids: McpIdentities = NO_IDENTITIES): De
       : abs;
     if (AGENT_CONFIG_FILE.test(rel) || AGENT_CONFIG_FILE.test(abs))
       out.push(finding("hook-config-write", "edit of agent settings"));
+    if (DISPATCH_STATE.test(abs))
+      out.push(finding("dispatch-control", "edit of the dispatcher's configuration or state"));
   }
   if (out.length === 0) return { action: "pass", findings: [] };
   const top = [...out].sort((a, b) => SEVERITY[b.class] - SEVERITY[a.class])[0] as Finding;

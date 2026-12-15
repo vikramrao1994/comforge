@@ -1,5 +1,13 @@
-import { randomBytes, randomUUID } from "node:crypto";
-import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import {
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -26,6 +34,7 @@ import {
   type DispatchConfig,
   type RepositoryEntry,
   repositoryEntry,
+  SECRET_ENV,
 } from "./config.ts";
 import {
   ACTIVE_STATES,
@@ -140,6 +149,40 @@ type Resolved =
   | { skip: Reason; detail?: Record<string, string | number> };
 
 const SUMMARY_TAIL = 1500;
+
+/**
+ * A digest of what makes Git run code in a checkout: each Git directory's config, worktree links
+ * and hooks. Compared before and after the agent ran; a change stops the job before any further
+ * Git command runs there (a hostile `core.fsmonitor` or hook would run as the dispatcher).
+ */
+export function gitFingerprint(dirs: readonly string[] | undefined): string {
+  const h = createHash("sha256");
+  for (const dir of dirs ?? []) {
+    h.update(`dir\0${dir}\0`);
+    for (const name of ["config", "config.worktree", "commondir", "gitdir"]) {
+      try {
+        h.update(`${name}\0`).update(readFileSync(path.join(dir, name)));
+      } catch {
+        h.update(`${name}\0-`);
+      }
+    }
+    let hooks: string[] = [];
+    try {
+      hooks = readdirSync(path.join(dir, "hooks")).sort();
+    } catch {
+      hooks = [];
+    }
+    for (const hook of hooks) {
+      h.update(`hook\0${hook}\0`);
+      try {
+        h.update(readFileSync(path.join(dir, "hooks", hook)));
+      } catch {
+        h.update("-");
+      }
+    }
+  }
+  return h.digest("hex");
+}
 
 export function createDispatcher(options: DispatcherOptions) {
   const { config, store, clock } = options;
@@ -390,6 +433,12 @@ export function createDispatcher(options: DispatcherOptions) {
         state: job.state,
       });
     const a = accepted.authorization;
+    if ((job.authorizationHistory ?? []).includes(a.authorizationId))
+      throw new AuthorizationRefusal(
+        "authorization-replayed",
+        "this job already carried this authorization",
+        { authorizationId: a.authorizationId },
+      );
     if (
       !(await store.useNonce(a.nonce, {
         jobId: job.operationId,
@@ -405,16 +454,26 @@ export function createDispatcher(options: DispatcherOptions) {
       );
     return write(job.operationId, (j) => {
       if (!open.includes(j.state)) return null;
-      let next: JobRecord = withEvent({ ...j, authorization: accepted, updatedAt: now() }, now(), {
-        type: "authorized",
-        detail: {
-          authorizationId: a.authorizationId,
-          source: accepted.source.kind,
-          delivery: a.delivery,
-          maxLaunches: a.maxLaunches,
-          expiresAt: a.expiresAt,
+      if ((j.authorizationHistory ?? []).includes(a.authorizationId)) return null;
+      let next: JobRecord = withEvent(
+        {
+          ...j,
+          authorization: accepted,
+          authorizationHistory: [...(j.authorizationHistory ?? []), a.authorizationId].slice(-50),
+          updatedAt: now(),
         },
-      });
+        now(),
+        {
+          type: "authorized",
+          detail: {
+            authorizationId: a.authorizationId,
+            source: accepted.source.kind,
+            delivery: a.delivery,
+            maxLaunches: a.maxLaunches,
+            expiresAt: a.expiresAt,
+          },
+        },
+      );
       if (j.state === "discovered" || j.state === "awaiting_authorization")
         next = transition(next, "ready", now());
       return next;
@@ -440,9 +499,12 @@ export function createDispatcher(options: DispatcherOptions) {
             Date.parse(j.lease.expiresAt) > clock()
           )
             return null;
-          return j.state === "claimed"
-            ? transition(j, "ready", now(), "lease-lost")
-            : transition(j, "uncertain", now(), "lease-lost", { was: j.state });
+          // Nothing had happened yet in `claimed`: back to ready, or cancelled if the owner asked.
+          if (j.state === "claimed")
+            return j.cancelRequested
+              ? transition(j, "cancelled", now(), "cancelled-by-owner")
+              : transition(j, "ready", now(), "lease-lost");
+          return transition(j, "uncertain", now(), "lease-lost", { was: j.state });
         });
         changed += 1;
         continue;
@@ -675,6 +737,7 @@ export function createDispatcher(options: DispatcherOptions) {
           now: new Date(clock()),
           hours: input.hours ?? 24,
         });
+        await store.index(job.operationId);
         job = await attach(job, {
           authorization,
           source: { kind: "local", approvedAt: now() },
@@ -697,6 +760,10 @@ export function createDispatcher(options: DispatcherOptions) {
   // --- running --------------------------------------------------------------------------
 
   async function pickNext(): Promise<JobRecord | null> {
+    return (await readyInOrder())[0] ?? null;
+  }
+
+  async function readyInOrder(): Promise<JobRecord[]> {
     const jobs = await store.list();
     const active = new Map<number, number>();
     for (const j of jobs)
@@ -711,7 +778,7 @@ export function createDispatcher(options: DispatcherOptions) {
         a.createdAt.localeCompare(b.createdAt) ||
         a.operationId.localeCompare(b.operationId),
     );
-    return ready[0] ?? null;
+    return ready;
   }
 
   /** Claims the next ready job under the limits, or says why none. */
@@ -722,17 +789,21 @@ export function createDispatcher(options: DispatcherOptions) {
     if (!config.enabled) return { reason: "disabled", job: null };
     if (await store.paused()) return { reason: "paused", job: null };
     await reconcile();
-    const next = await pickNext();
-    if (!next) return { reason: "empty", job: null };
-    const found = entryOf(next.candidate.repository);
-    const claimed = await store.claim(next.operationId, {
-      global: config.limits.globalConcurrent,
-      repository: config.limits.perRepositoryConcurrent,
-      leaseSeconds: config.limits.leaseSeconds,
-    });
-    if (!claimed) return { reason: "limits", job: next };
-    await publish(claimed, claimed.seq - 1);
-    return { claimed, key: found.key, entry: found.entry };
+    const ready = await readyInOrder();
+    if (ready.length === 0) return { reason: "empty", job: null };
+    // One job held back (its repository at its limit, or a lost race) does not stall the rest.
+    for (const next of ready) {
+      const found = entryOf(next.candidate.repository);
+      const claimed = await store.claim(next.operationId, {
+        global: config.limits.globalConcurrent,
+        repository: config.limits.perRepositoryConcurrent,
+        leaseSeconds: config.limits.leaseSeconds,
+      });
+      if (!claimed) continue;
+      await publish(claimed, claimed.seq - 1);
+      return { claimed, key: found.key, entry: found.entry };
+    }
+    return { reason: "limits", job: ready[0] ?? null };
   }
 
   async function runOnce(opts: { execute: boolean; signal?: AbortSignal }) {
@@ -990,6 +1061,13 @@ export function createDispatcher(options: DispatcherOptions) {
           SUPERSEDING.includes(again.reason) ? "superseded" : "blocked",
           again.reason,
         );
+      if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "launch" });
+      // The agent client reads its settings from the checkout: they must be the base's own.
+      const settingsBefore =
+        (await ports.lifecycle.agentSettingsChanged?.(prepared.initiative)) ?? [];
+      if (settingsBefore.length > 0)
+        return await move("blocked", "agent-settings-changed", { files: settingsBefore.length });
+      const gitBefore = gitFingerprint(before.gitDirs);
       const executable = resolveExecutable(pre.adapter, pre.client, {
         pathVariable: options.env.PATH ?? "",
         forbiddenRoots: [entry.checkout, prepared.checkout],
@@ -1054,6 +1132,10 @@ export function createDispatcher(options: DispatcherOptions) {
         ...(launch.stdin !== undefined ? { stdin: launch.stdin } : {}),
         timeoutMs: config.limits.attemptTimeoutSeconds * 1000,
         maxOutputBytes: pre.client.maxOutputBytes,
+        // The dispatcher's own credentials never reach the agent; masked anyway if echoed.
+        redact: Object.entries(options.env)
+          .filter(([k, v]) => SECRET_ENV.test(k) && typeof v === "string" && v.length >= 8)
+          .map(([, v]) => v as string),
         signal: abort.signal,
         onSpawn: async (identity) => {
           await guarded((j) => ({
@@ -1118,16 +1200,23 @@ export function createDispatcher(options: DispatcherOptions) {
         return await move("blocked", "agent-unavailable", { problem: "spawn" });
       if (result.cancelled) {
         const current = await store.get(id);
-        return await move(
-          "cancelled",
-          current?.cancelRequested ? "cancelled-by-owner" : "agent-cancelled",
-        );
+        // The owner's cancel is final; a shutdown of the dispatcher is not: the job can be retried.
+        return current?.cancelRequested
+          ? await move("cancelled", "cancelled-by-owner")
+          : await move("failed", "agent-cancelled");
       }
       if (result.timedOut) return await move("failed", "agent-timeout");
       if (result.code !== 0) return await move("failed", "agent-exit", { code: result.code });
       if (outcome?.status === "blocked") return await move("blocked", "agent-blocked");
 
-      // 5. Independent verification at the exact head.
+      // 5. Independent verification at the exact head. First: did the agent change what makes
+      // Git or its client run code (Git config, hooks, the worktree links, agent settings)?
+      if (gitFingerprint(before.gitDirs) !== gitBefore)
+        return await move("blocked", "checkout-tampered", { problem: "git-config" });
+      const settingsAfter =
+        (await ports.lifecycle.agentSettingsChanged?.(prepared.initiative)) ?? [];
+      if (settingsAfter.length > 0)
+        return await move("blocked", "agent-settings-changed", { files: settingsAfter.length });
       await move("verifying");
       const after = await ports.lifecycle.head(prepared.checkout);
       if (!after.clean) return await move("blocked", "verify-failed", { problem: "dirty" });
@@ -1159,6 +1248,7 @@ export function createDispatcher(options: DispatcherOptions) {
       const final = await precheck(job, ports, entry, undefined, "delivery");
       if (final) return await move("blocked", final.reason);
       if (await stopIfCancelled()) return job;
+      if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "delivery" });
       await move("delivering");
       const draft = mode === "draft" || config.delivery.draft;
       const deliverInput = {
@@ -1215,7 +1305,9 @@ export function createDispatcher(options: DispatcherOptions) {
       clearInterval(cancelPoll);
       outer?.removeEventListener("abort", onOuter);
       if (scratch) rmSync(scratch, { recursive: true, force: true });
-      await store.release(id).catch(() => {});
+      // An uncertain job keeps its slot: its agent may still run until recovery says otherwise.
+      const final = await store.get(id).catch(() => null);
+      if (final?.state !== "uncertain") await store.release(id).catch(() => {});
     }
   }
 
@@ -1259,26 +1351,33 @@ export function createDispatcher(options: DispatcherOptions) {
 
   async function cancel(jobId: string) {
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
-    if (TERMINAL_STATES.includes(job.state))
-      fail("conflict", `${jobId} is already ${job.state}`, { state: job.state });
-    if (ACTIVE_STATES.includes(job.state)) {
-      // A request: the holder ends the process tree and moves the job once it has exited.
-      const j = await write(jobId, (cur) =>
-        ACTIVE_STATES.includes(cur.state) && !cur.cancelRequested
-          ? withEvent({ ...cur, cancelRequested: true }, now(), {
+    if (job.state === "uncertain")
+      fail("conflict", `${jobId} is uncertain: dispatch recover reconciles its process first`, {
+        state: job.state,
+      });
+    let outcome = "none" as "requested" | "cancelled" | "none";
+    // Decided inside one compare-and-swap: a claim or a transition in between cannot slip past.
+    const j = await write(jobId, (cur) => {
+      if (ACTIVE_STATES.includes(cur.state)) {
+        outcome = "requested";
+        // A request: the holder ends the process tree and moves the job once it has exited.
+        return cur.cancelRequested
+          ? null
+          : withEvent({ ...cur, cancelRequested: true }, now(), {
               type: "note",
               reasonCode: "cancelled-by-owner",
-            })
-          : null,
-      );
-      return { jobId, state: j.state, cancelRequested: true };
-    }
-    const j = await write(jobId, (cur) =>
-      TERMINAL_STATES.includes(cur.state) || ACTIVE_STATES.includes(cur.state)
-        ? null
-        : transition(cur, "cancelled", now(), "cancelled-by-owner"),
-    );
-    return { jobId, state: j.state, cancelRequested: false };
+            });
+      }
+      if (TERMINAL_STATES.includes(cur.state) || cur.state === "uncertain") {
+        outcome = "none";
+        return null;
+      }
+      outcome = "cancelled";
+      return transition(cur, "cancelled", now(), "cancelled-by-owner");
+    });
+    if (outcome === "none")
+      fail("conflict", `${jobId} is ${j.state}: nothing to cancel`, { state: j.state });
+    return { jobId, state: j.state, cancelRequested: outcome === "requested" };
   }
 
   async function retry(jobId: string, opts: { execute: boolean }) {
@@ -1303,6 +1402,7 @@ export function createDispatcher(options: DispatcherOptions) {
     if (job.attempts.length >= config.limits.maxAttempts)
       fail("policy-denied", "no attempts left (limits.maxAttempts)", checks);
     if (!opts.execute) return { jobId, executed: false, checks };
+    await store.index(jobId);
     const j = await write(jobId, (cur) =>
       cur.state === "blocked" || cur.state === "failed"
         ? transition(cur, "ready", now(), "retried")
@@ -1316,7 +1416,10 @@ export function createDispatcher(options: DispatcherOptions) {
    * time) and the lifecycle's own record. It never reruns anything. A live process must be ended
    * first (`terminate`); a delivery the lifecycle cannot confirm needs `comforge recover` there.
    */
-  async function recover(jobId: string, opts: { execute: boolean; terminate: boolean }) {
+  async function recover(
+    jobId: string,
+    opts: { execute: boolean; terminate: boolean; confirm?: boolean },
+  ) {
     await reconcile();
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
     if (job.state !== "uncertain")
@@ -1340,16 +1443,33 @@ export function createDispatcher(options: DispatcherOptions) {
       attemptPhase: last?.phase ?? null,
       lifecycleStage: stage?.stage ?? null,
     };
-    let resolution: "terminate-first" | "completed" | "blocked";
+    // What cannot be observed is not assumed ended: a launch without a recorded process, or a
+    // delivery the lifecycle does not show as published, needs the owner's confirmation.
+    const delivered = stage && (stage.stage === "published" || stage.stage === "completed");
+    const reachedDelivery = job.events.some((e) => e.to === "delivering");
+    const unobservable =
+      (last !== undefined && last.phase !== "exited" && !last.process) ||
+      (reachedDelivery && !delivered);
+    let resolution: "terminate-first" | "completed" | "confirm-required" | "blocked";
     if (alive) resolution = "terminate-first";
-    else if (stage && (stage.stage === "published" || stage.stage === "completed"))
-      resolution = "completed";
+    else if (delivered) resolution = "completed";
+    else if (unobservable && !opts.confirm) resolution = "confirm-required";
     else resolution = "blocked";
     if (!opts.execute) return { jobId, executed: false, evidence, resolution };
+    if (resolution === "confirm-required")
+      fail(
+        "conflict",
+        reachedDelivery
+          ? "the delivery's outcome is unknown: run comforge recover for the initiative, then recover this job again (or --confirm that it ended)"
+          : "the agent's process was never recorded: make sure no agent runs for this job (its environment carries COMFORGE_DISPATCH_JOB), then --confirm",
+        evidence,
+      );
     if (resolution === "terminate-first") {
       if (!opts.terminate)
         fail("conflict", "the agent process still runs: end it first (--terminate)", evidence);
-      if (last?.process) options.processes.terminate(last.process.pid);
+      // Only the recorded process, still the same one (pid and start time), is ended.
+      if (last?.process && options.processes.alive(last.process))
+        options.processes.terminate(last.process.pid);
       return {
         jobId,
         executed: true,
@@ -1581,6 +1701,8 @@ export function createDispatcher(options: DispatcherOptions) {
       opts.drain.addEventListener("abort", wake, { once: true });
       opts.abort.addEventListener("abort", wake, { once: true });
       await sleep(Math.min(base + jitter, 3_600_000), stop.signal);
+      opts.drain.removeEventListener("abort", wake);
+      opts.abort.removeEventListener("abort", wake);
     }
     await Promise.allSettled([...running]);
     return { cycles: n };

@@ -223,6 +223,8 @@ export const REASONS = [
   "queue-full",
   "bootstrap-preview",
   "known",
+  "checkout-tampered",
+  "agent-settings-changed",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

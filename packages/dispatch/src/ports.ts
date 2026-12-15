@@ -127,7 +127,18 @@ export interface LifecyclePort {
    * Git directory and the shared object, ref and log directories (a linked worktree's live in
    * the primary clone). A sandboxed client is given exactly these, never the primary checkout.
    */
-  head(checkout: string): Promise<{ sha: string; clean: boolean; gitWritable?: string[] }>;
+  head(checkout: string): Promise<{
+    sha: string;
+    clean: boolean;
+    gitWritable?: string[];
+    /** The checkout's Git directory and common directory, whose config and hooks are watched. */
+    gitDirs?: string[];
+  }>;
+  /**
+   * Agent client settings in the checkout that differ from the initiative's trusted base
+   * (`.claude/`, `.codex/`, `.opencode/`, `opencode.json`): the client would run under them.
+   */
+  agentSettingsChanged?(initiative: string): Promise<string[]>;
   verify(initiative: string): Promise<{ status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string }>;
   deliver(input: {
     initiative: string;
