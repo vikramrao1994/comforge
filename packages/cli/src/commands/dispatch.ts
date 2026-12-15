@@ -9,7 +9,6 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  writeFileSync,
   writeSync,
 } from "node:fs";
 import path from "node:path";
@@ -491,7 +490,9 @@ function ports(
       const record = await ctx.state.get(input.initiative);
       if (!record) throw new d.LifecycleError("refused", "not-found", "no such initiative");
       const t = trusted();
-      const verified = record.validations.at(-1)?.commit;
+      // The head being delivered: what the checkout holds now (deliver refuses any other).
+      const headNow = safeGit(record.checkout, ["rev-parse", "HEAD"]);
+      const verified = headNow.status === 0 ? headNow.stdout.trim() : undefined;
       // Identity is the lifecycle's to state, never the agent's: the contract, the issue, the
       // ticket, the specification digest, the verified head and the runner come from the record
       // and the trusted configuration. The agent's result keeps only what it alone can say.
@@ -526,7 +527,9 @@ function ports(
         execute: input.execute,
       });
       // A completion result that fails its contract: the work stands; the result needs redoing.
-      if (!r.ok && /^the completion result/.test(r.error.message)) {
+      // Only a result that does not parse against the contract: the agent can redo its shape. A
+      // result refused as inconsistent or unsafe stays a refusal, never relaunched for.
+      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message)) {
         const issues = Array.isArray(r.error.detail.issues) ? r.error.detail.issues : [];
         const fields = issues
           .map((i) => String(i).split(":")[0]?.trim() ?? "")
@@ -666,9 +669,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         }
       },
       write(at: string) {
-        const tmp = `${heartbeatFile}.${process.pid}.tmp`;
-        writeFileSync(tmp, `${JSON.stringify({ at })}\n`, { mode: 0o600 });
-        renameSync(tmp, heartbeatFile);
+        d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ at })}\n`);
       },
     },
   };
@@ -721,7 +722,11 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
               id: t.id,
               url: new URL(t.url).origin,
               repositories: t.repositories,
-              secret: rt.env[t.secretEnv] ? "present" : `missing: set ${t.secretEnv}`,
+              secret: !rt.env[t.secretEnv]
+                ? `missing: set ${t.secretEnv}`
+                : d.webhookKey(rt.env[t.secretEnv] as string).length < d.MIN_WEBHOOK_KEY_BYTES
+                  ? `too short: ${t.secretEnv} needs at least ${d.MIN_WEBHOOK_KEY_BYTES} bytes`
+                  : "present",
               pending,
               cursor: st.cursor,
               failures: st.failures,

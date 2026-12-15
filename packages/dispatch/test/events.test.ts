@@ -429,8 +429,88 @@ describe("heartbeat and polling", () => {
         saved = c;
       },
     });
-    expect(handled).toEqual(events.map((e) => e.eventId));
-    expect(resumed.delivered).toBe(2);
+    // At least once: the restart re-reads the lookback window, so event 1 may come again; a
+    // consumer deduplicates by id. Event 2, which failed, is delivered; nothing is skipped.
+    expect([...new Set(handled)]).toEqual(events.map((e) => e.eventId));
+    expect(handled.filter((id) => id === events[1]?.eventId)).toHaveLength(1);
+    expect(resumed.delivered).toBeGreaterThanOrEqual(2);
+  });
+
+  test("an event committed late, behind the cursor, is still delivered once (the lookback)", async () => {
+    const rx = receiver(() => Date.parse("2026-12-15T11:00:00Z"));
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-hooks-"));
+    const now = Date.parse("2026-12-15T11:00:00Z");
+    // Job B's event is visible first; job A's, stamped earlier, commits after the first pass.
+    const late = {
+      ...event(2, REPO),
+      jobId: "job-a",
+      eventId: "job-a:1",
+      sequence: 1,
+      at: "2026-12-15T10:00:01.000Z",
+    };
+    const early = {
+      ...event(1, REPO),
+      jobId: "job-b",
+      eventId: "job-b:1",
+      at: "2026-12-15T10:00:05.000Z",
+    };
+    const visible: DispatchEvent[] = [early];
+    const pass = () =>
+      deliverWebhooks({
+        targets: [target(rx.url)],
+        source: journal(visible),
+        state: fileWebhookState(dir),
+        env,
+        fetch,
+        now: () => now,
+      });
+    await pass();
+    visible.push(late);
+    await pass();
+    await pass();
+    expect(rx.state.accepted.map((e) => e.id).sort()).toEqual(["job-a:1", "job-b:1"]);
+    expect(rx.state.requests).toBe(2);
+  });
+
+  test("Standard Webhooks secrets (whsec_) sign with their decoded key; a short secret sends nothing", async () => {
+    const { webhookKey } = await import("../src/events.ts");
+    const raw = randomBytes(24);
+    expect(webhookKey(`whsec_${raw.toString("base64")}`).equals(raw)).toBe(true);
+    const rx = receiver();
+    const [r] = await deliverWebhooks({
+      targets: [target(rx.url)],
+      source: journal([event(1)]),
+      state: fileWebhookState(mkdtempSync(path.join(tmpdir(), "comforge-hooks-"))),
+      env: { HOOK_SECRET: "short" },
+      fetch,
+      now: Date.now,
+    });
+    expect(r?.status).toBe("secret-missing");
+    expect(rx.state.requests).toBe(0);
+  });
+
+  test("a damaged or planted state file cannot skip events or suspend a target", async () => {
+    const { writeFileSync } = await import("node:fs");
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-hooks-"));
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(path.join(dir, "webhooks"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "webhooks", "hooks.json"),
+      JSON.stringify({ cursor: "~", nextAttemptAt: "never" }),
+    );
+    expect(fileWebhookState(dir).read("hooks")).toMatchObject({
+      cursor: null,
+      nextAttemptAt: null,
+    });
+  });
+
+  test("a header Node gives as an array gets a verdict, not an exception", () => {
+    const v = verifyWebhook({
+      body: "{}",
+      headers: { "webhook-id": ["a", "b"] as unknown as string },
+      secret: SECRET,
+    });
+    expect(v.ok).toBe(false);
   });
 
   test("a filter narrows the subscription by type and repository", async () => {

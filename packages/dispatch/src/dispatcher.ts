@@ -142,9 +142,9 @@ export function withOutcomeDefaults(
   outcome: { status: "completed" | "blocked"; summary: string },
 ): Record<string, unknown> {
   const c = { ...(completion ?? {}) };
-  c.outcome ??= outcome.status;
-  c.summary ??= outcome.summary;
-  c.issueType ??= "implementation";
+  if (!("outcome" in c)) c.outcome = outcome.status;
+  if (!("summary" in c)) c.summary = outcome.summary;
+  if (!("issueType" in c)) c.issueType = "implementation";
   return c;
 }
 
@@ -161,7 +161,12 @@ export function writeInput(dir: string, name: string, text: string): string {
     }
   })();
   if (st && !st.isDirectory()) rmSync(dir, { force: true });
+  // The Git directory itself, and the input directory once made, must be real directories: a
+  // link anywhere on the way would put the files, or a removal, somewhere else.
+  if (!lstatSync(path.dirname(dir)).isDirectory())
+    throw new Error("the checkout's Git directory is not a directory");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!lstatSync(dir).isDirectory()) throw new Error("the input directory is not a directory");
   const file = path.join(dir, name);
   rmSync(file, { force: true, recursive: true });
   const fd = openSync(
@@ -1413,8 +1418,11 @@ export function createDispatcher(options: DispatcherOptions) {
         : { ran: false, reason: "empty" as const, job: null };
     }
     const c = await claimNext();
-    if (!("claimed" in c))
+    if (!("claimed" in c)) {
+      // Alive even with nothing to run: the heartbeat, and anything still owed to a webhook.
+      await afterCycle();
       return { ran: false, reason: c.reason, job: c.job ? summarize(c.job) : null };
+    }
     const final = await runJob(c.claimed, c.key, c.entry, opts.signal);
     await afterCycle();
     return { ran: true, reason: "ran" as const, job: summarize(final) };
@@ -2487,7 +2495,8 @@ export function createDispatcher(options: DispatcherOptions) {
     for (const j of await store.list()) all.push(...j.events);
     // Time, then job, then the job's own sequence (zero-padded so it sorts as a number).
     const key = (e: DispatchEvent) => `${e.at}|${e.jobId}|${String(e.sequence).padStart(10, "0")}`;
-    all.sort((a, b) => key(a).localeCompare(key(b)));
+    // Code-unit order, the same order `since` compares in.
+    all.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
     const after = opts.since ? all.filter((e) => key(e) > (opts.since as string)) : all;
     const limit = Math.min(Math.max(opts.limit ?? 100, 1), 1000);
     const page = after.slice(0, limit);

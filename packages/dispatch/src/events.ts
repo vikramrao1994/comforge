@@ -13,8 +13,16 @@
  *   target's cursor advances only on a 2xx answer, and a failing target backs off, bounded.
  * - Scope: a target receives only the repositories it lists (by `owner/name`), never another's.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  closeSync,
+  constants as fsConstants,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { JobState } from "./model.ts";
@@ -139,6 +147,60 @@ export function heartbeatEvent(at: string, detail: { cycle?: number } = {}): Dis
 export const eventKey = (e: DispatchEvent): string =>
   `${e.at}|${e.jobId}|${String(e.sequence).padStart(10, "0")}`;
 
+/**
+ * How far behind its cursor a reader looks again. An event's time is set when its job is updated,
+ * just before the write commits, so another job's later event can be visible first; and a clock
+ * can step back. Re-reading this window, and skipping ids already handled, delivers such a late
+ * event instead of passing over it.
+ */
+export const LOOKBACK_MS = 15 * 60_000;
+
+/** The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. */
+export function lookbackKey(cursor: string): string {
+  const at = Date.parse(cursor.split("|")[0] ?? "");
+  return Number.isNaN(at) ? cursor : new Date(at - LOOKBACK_MS).toISOString();
+}
+
+/**
+ * Ids handled recently, with their time, kept for twice the lookback after the cursor's time:
+ * what lets a reader re-read the window without repeating itself.
+ */
+export function pruneSeen(
+  seen: Record<string, string>,
+  cursor: string | null,
+): Record<string, string> {
+  if (!cursor) return seen;
+  const at = Date.parse(cursor.split("|")[0] ?? "");
+  if (Number.isNaN(at)) return seen;
+  const keep: Record<string, string> = {};
+  for (const [id, t] of Object.entries(seen))
+    if (Date.parse(t) >= at - 2 * LOOKBACK_MS) keep[id] = t;
+  return keep;
+}
+
+/**
+ * The journal after a cursor, oldest first, with the lookback: calls `visit` for each event not
+ * in `seen`, page by page, until `visit` returns false or the journal is exhausted.
+ */
+async function scan(
+  source: EventSource,
+  cursor: string | null,
+  seen: Readonly<Record<string, string>>,
+  visit: (e: DispatchEvent) => Promise<boolean>,
+): Promise<void> {
+  let since: string | null = cursor ? lookbackKey(cursor) : null;
+  for (;;) {
+    const page = await source.events(since ? { since, limit: 100 } : { limit: 100 });
+    for (const e of page.events) {
+      if (seen[e.eventId]) continue;
+      if (!(await visit(e))) return;
+    }
+    const last = page.events.at(-1);
+    if (!page.more || !last) return;
+    since = eventKey(last);
+  }
+}
+
 // --- Filters ------------------------------------------------------------------------------------
 
 export interface EventFilter {
@@ -208,21 +270,26 @@ export async function subscribe(
 ): Promise<{ cursor: string | null; delivered: number }> {
   let cursor = options.cursor ?? null;
   let delivered = 0;
+  // Within one subscription nothing repeats; after a restart from a checkpoint, events in the
+  // lookback window may arrive again (at least once: deduplicate by id).
+  let seen: Record<string, string> = {};
   const sleep = options.sleep ?? abortableSleep;
   for (;;) {
     if (options.signal?.aborted) break;
-    const page = await source.events(cursor ? { since: cursor, limit: 100 } : { limit: 100 });
-    for (const e of page.events) {
-      if (options.signal?.aborted) return { cursor, delivered };
+    await scan(source, cursor, seen, async (e) => {
+      if (options.signal?.aborted) return false;
       if (matches(e, options.filter ?? {})) {
         await handler(toCloudEvent(e));
         delivered++;
       }
-      cursor = eventKey(e);
+      seen[e.eventId] = e.at;
+      const key = eventKey(e);
+      if (!cursor || key > cursor) cursor = key;
       await options.checkpoint?.(cursor);
-    }
-    if (page.more) continue;
-    if (options.once) break;
+      return true;
+    });
+    seen = pruneSeen(seen, cursor);
+    if (options.signal?.aborted || options.once) break;
     await sleep(options.pollMs ?? 5000, options.signal);
   }
   return { cursor, delivered };
@@ -266,8 +333,24 @@ export const WebhookTargetSchema = z
 export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;
 
 /** Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. */
+/**
+ * The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded
+ * bytes, so those libraries verify these deliveries; any other secret is its UTF-8 bytes.
+ */
+export function webhookKey(secret: string): Buffer {
+  return secret.startsWith("whsec_")
+    ? Buffer.from(secret.slice("whsec_".length), "base64")
+    : Buffer.from(secret, "utf8");
+}
+
+/** The shortest signing key delivery accepts, in bytes. */
+export const MIN_WEBHOOK_KEY_BYTES = 16;
+
+/** Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. */
 export function signWebhook(secret: string, id: string, timestamp: number, body: string): string {
-  const mac = createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("base64");
+  const mac = createHmac("sha256", webhookKey(secret))
+    .update(`${id}.${timestamp}.${body}`)
+    .digest("base64");
   return `v1,${mac}`;
 }
 
@@ -287,10 +370,12 @@ export function verifyWebhook(input: {
   nowMs?: number;
   toleranceSeconds?: number;
 }): WebhookVerdict {
-  const get = (name: string) =>
-    input.headers instanceof Headers
-      ? (input.headers.get(name) ?? undefined)
-      : (input.headers[name] ?? input.headers[name.toLowerCase()]);
+  const get = (name: string): string | undefined => {
+    if (input.headers instanceof Headers) return input.headers.get(name) ?? undefined;
+    const v: unknown = input.headers[name] ?? input.headers[name.toLowerCase()];
+    // A header repeated (Node gives an array): its values, as one space-separated list.
+    return Array.isArray(v) ? v.join(" ") : typeof v === "string" ? v : undefined;
+  };
   const id = get("webhook-id");
   const ts = get("webhook-timestamp");
   const sig = get("webhook-signature");
@@ -318,6 +403,8 @@ export interface WebhookState {
   lastStatus: number | null;
   lastError: string | null;
   lastHeartbeatAt: string | null;
+  /** Ids sent within the lookback window, with their time: never sent twice by re-reading. */
+  seen: Record<string, string>;
 }
 
 const EMPTY: WebhookState = {
@@ -328,6 +415,7 @@ const EMPTY: WebhookState = {
   lastStatus: null,
   lastError: null,
   lastHeartbeatAt: null,
+  seen: {},
 };
 
 export interface WebhookStateStore {
@@ -335,23 +423,56 @@ export interface WebhookStateStore {
   write(id: string, state: WebhookState): void;
 }
 
+const Iso = z.string().datetime({ offset: true });
+const CursorKey = z.string().regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z\|[a-z0-9-]{1,80}\|\d{10}$/);
+const WebhookStateFile = z.object({
+  cursor: CursorKey.nullable().default(null),
+  delivered: z.number().int().min(0).default(0),
+  failures: z.number().int().min(0).max(1000).default(0),
+  nextAttemptAt: Iso.nullable().default(null),
+  lastStatus: z.number().int().nullable().default(null),
+  lastError: z.string().max(80).nullable().default(null),
+  lastHeartbeatAt: Iso.nullable().default(null),
+  seen: z.record(z.string().max(120), Iso).default({}),
+});
+
+/**
+ * Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a
+ * rename. The directory is created private.
+ */
+export function writeAtomic(dir: string, name: string, text: string): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const tmp = path.join(dir, `.${name}.${randomBytes(8).toString("hex")}.tmp`);
+  const fd = openSync(
+    tmp,
+    fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
+    0o600,
+  );
+  try {
+    writeFileSync(fd, text);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(tmp, path.join(dir, name));
+}
+
 /** One JSON file per target (mode 600), replaced atomically. */
 export function fileWebhookState(directory: string): WebhookStateStore {
   const dir = path.join(directory, "webhooks");
   return {
     read(id) {
+      let raw: unknown;
       try {
-        return { ...EMPTY, ...JSON.parse(readFileSync(path.join(dir, `${id}.json`), "utf8")) };
+        raw = JSON.parse(readFileSync(path.join(dir, `${id}.json`), "utf8"));
       } catch {
-        return { ...EMPTY };
+        return { ...EMPTY, seen: {} };
       }
+      // Only well-formed values are taken: a damaged or planted file cannot skip or suspend.
+      const r = WebhookStateFile.safeParse(raw);
+      return r.success ? { ...EMPTY, ...r.data, seen: { ...r.data.seen } } : { ...EMPTY, seen: {} };
     },
     write(id, state) {
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const file = path.join(dir, `${id}.json`);
-      const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-      renameSync(tmp, file);
+      writeAtomic(dir, `${id}.json`, `${JSON.stringify(state, null, 2)}\n`);
     },
   };
 }
@@ -360,7 +481,9 @@ export interface DeliveryReport {
   target: string;
   delivered: number;
   skipped: number;
-  status: "ok" | "caught-up" | "failed" | "waiting" | "secret-missing";
+  status: "ok" | "caught-up" | "failed" | "waiting" | "secret-missing" | "deferred" | "error";
+  /** For `error`: the kind of failure (a name, never a message or a path). */
+  error?: string;
   nextAttemptAt: string | null;
   lastStatus: number | null;
   heartbeat: boolean;
@@ -385,9 +508,27 @@ export async function deliverWebhooks(input: {
   /** At most this many events per target per pass. Default 200. */
   maxPerPass?: number;
   timeoutMs?: number;
+  /** A whole pass over every target stops after this long; the rest waits for the next. Default 30 s. */
+  passMs?: number;
 }): Promise<DeliveryReport[]> {
   const reports: DeliveryReport[] = [];
+  const started = input.now();
+  const overTime = () => input.now() - started >= (input.passMs ?? 30_000);
   for (const target of input.targets) {
+    try {
+      await deliverOne(target);
+    } catch (e) {
+      // One target's own failure (its state file, the journal read) never starves the others.
+      const r = reports.find((x) => x.target === target.id);
+      if (r) {
+        r.status = "error";
+        r.error = e instanceof Error ? e.name : "error";
+      }
+    }
+  }
+  return reports;
+
+  async function deliverOne(target: WebhookTarget): Promise<void> {
     const state = input.state.read(target.id);
     const report: DeliveryReport = {
       target: target.id,
@@ -400,13 +541,17 @@ export async function deliverWebhooks(input: {
     };
     reports.push(report);
     const secret = input.env[target.secretEnv];
-    if (!secret) {
+    if (!secret || webhookKey(secret).length < MIN_WEBHOOK_KEY_BYTES) {
       report.status = "secret-missing";
-      continue;
+      return;
     }
     if (state.nextAttemptAt && Date.parse(state.nextAttemptAt) > input.now()) {
       report.status = "waiting";
-      continue;
+      return;
+    }
+    if (overTime()) {
+      report.status = "deferred";
+      return;
     }
     const send = async (event: DispatchCloudEvent): Promise<boolean> => {
       const body = JSON.stringify(event);
@@ -453,25 +598,23 @@ export async function deliverWebhooks(input: {
     };
     let budget = input.maxPerPass ?? 200;
     let failed = false;
-    outer: for (;;) {
-      const page = await input.source.events(
-        state.cursor ? { since: state.cursor, limit: 100 } : { limit: 100 },
-      );
-      for (const e of page.events) {
-        if (budget-- <= 0) break outer;
-        if (matches(e, filter)) {
-          if (!(await send(toCloudEvent(e)))) {
-            failed = true;
-            break outer;
-          }
-          state.delivered++;
-          report.delivered++;
-        } else report.skipped++;
-        state.cursor = eventKey(e);
-        input.state.write(target.id, state);
-      }
-      if (!page.more) break;
-    }
+    await scan(input.source, state.cursor, state.seen, async (e) => {
+      if (budget-- <= 0 || overTime()) return false;
+      if (matches(e, filter)) {
+        if (!(await send(toCloudEvent(e)))) {
+          failed = true;
+          return false;
+        }
+        state.delivered++;
+        report.delivered++;
+      } else report.skipped++;
+      state.seen[e.eventId] = e.at;
+      const key = eventKey(e);
+      if (!state.cursor || key > state.cursor) state.cursor = key;
+      input.state.write(target.id, state);
+      return true;
+    });
+    state.seen = pruneSeen(state.seen, state.cursor);
     if (!failed && report.delivered > 0) report.status = "ok";
     const hb = target.heartbeatSeconds;
     if (
@@ -488,5 +631,4 @@ export async function deliverWebhooks(input: {
     report.lastStatus = state.lastStatus;
     input.state.write(target.id, state);
   }
-  return reports;
 }

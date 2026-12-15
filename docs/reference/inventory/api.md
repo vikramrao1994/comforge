@@ -652,10 +652,12 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `FAILURE_CLASSES` | constant | Bounded recovery: what kind of failure a reason is, what the dispatcher may do about it by itself, and when. |
 | `HELD_STATES` | constant | States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover` for uncertain). |
 | `JOB_STATES` | constant | — |
+| `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
 | `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
 | `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
 | `MAX_AUTHORIZATION_LIFETIME_MS` | constant | Dispatch authorization: the owner's decision that one exact unit of work may be run by a local agent. |
 | `MAX_LAUNCHES` | constant | — |
+| `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
 | `OutcomeSchema` | schema | What the agent reports at the end. |
@@ -695,6 +697,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `isolationReport` | function | — |
 | `jobIdFor` | function | — |
 | `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
+| `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
 | `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
 | `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
@@ -716,7 +719,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `verifyWebhook` | function | For a consumer: checks a delivery's signature over the exact raw body, in constant time, and refuses a timestamp more than `toleranceSeconds` (default 300) f… |
 | `versionAtLeast` | function | `1.2.3` comparison; anything unparsable compares as older (fail closed). |
 | `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
+| `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
 | `withOutcomeDefaults` | function | The completion result as delivered: the agent's, with what it left out filled from its own outcome (`outcome`, `summary`) and the usual type. |
+| `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
 
 ### `@comforge/dispatch/sign`
 
@@ -733,17 +738,23 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CLOUD_EVENTS_SPEC` | constant | — |
 | `CLOUD_EVENT_TYPES` | constant | The CloudEvents `type` of each journal event; a type is never renamed or reused. |
 | `EVENT_DATA_VERSION` | constant | The `data.schemaVersion` of every Comforge dispatch CloudEvent. |
+| `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
+| `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `WebhookTargetSchema` | schema | — |
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
 | `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
 | `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
 | `heartbeatEvent` | function | A dispatcher heartbeat: not a journal event; its id is unique per instant. |
+| `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
 | `matches` | function | — |
+| `pruneSeen` | function | Ids handled recently, with their time, kept for twice the lookback after the cursor's time: what lets a reader re-read the window without repeating itself. |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
 | `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
 | `toCloudEvent` | function | The CloudEvents form of one journal event. |
 | `verifyWebhook` | function | For a consumer: checks a delivery's signature over the exact raw body, in constant time, and refuses a timestamp more than `toleranceSeconds` (default 300) f… |
 | `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
+| `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
+| `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
 
 <a id="comforgecli-0182"></a>
 

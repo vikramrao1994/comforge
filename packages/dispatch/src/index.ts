@@ -108,6 +108,9 @@ export {
   eventKey,
   fileWebhookState,
   heartbeatEvent,
+  LOOKBACK_MS,
+  lookbackKey,
+  MIN_WEBHOOK_KEY_BYTES,
   matches as eventMatches,
   type Severity,
   type SubscribeOptions,
@@ -121,6 +124,8 @@ export {
   WebhookTargetSchema,
   type WebhookVerdict,
   webhookBackoffMs,
+  webhookKey,
+  writeAtomic,
 } from "./events.ts";
 export {
   type HostFacts,

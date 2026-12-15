@@ -377,15 +377,19 @@ authorizes or starts anything.
   request). Identifiers only: never a prompt, output or path.
 - **Webhooks.** `events.webhooks[]`: `{ id, url, secretEnv, repositories: ["owner/name"], types?,
   heartbeatSeconds? }`. `url` is HTTPS without credentials, or plain HTTP to `localhost` only.
-  `secretEnv` names the environment variable holding the signing secret; the file never holds it,
-  and no agent may be passed that variable. Each request is one CloudEvent
+  `secretEnv` names the environment variable holding the signing secret (at least 16 bytes; a
+  Standard Webhooks `whsec_` secret is used as its decoded key, so those libraries verify it); the
+  file never holds it, and no agent may be passed that variable. Each request is one CloudEvent
   (`application/cloudevents+json`) signed in the Standard Webhooks form: `webhook-id`,
   `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">`.
   A target receives only the repositories it lists.
-- **Delivery.** At least once, from a per-target cursor that moves only on a 2xx answer.
+- **Delivery.** At least once, from a per-target cursor that moves only on a 2xx answer, re-reading
+  15 minutes behind it and skipping ids already sent, so an event committed late is still sent.
   Redirects are not followed. A failing target stops at that event and waits 30 seconds, doubling
-  up to an hour; a restarted dispatcher resumes at the same event. Events older than the jobs'
-  retained journal are not replayed.
+  up to an hour; a restarted dispatcher resumes at the same event. A pass over all targets stops
+  after 30 seconds and continues in the next cycle; one target's own error (`status: "error"`)
+  never stops the others. A job keeps its newest 100 events, and the journal its retained jobs:
+  older events are not replayed.
 - **Heartbeat.** Each `run` and `watch` cycle records one; `status` shows its age and calls the
   dispatcher `stale` past `events.staleAfterSeconds`, with each webhook's delivered count,
   failures and next attempt.
