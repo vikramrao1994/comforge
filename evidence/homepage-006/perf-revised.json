@@ -1,0 +1,225 @@
+{
+  "root": "<generated site: revised head>",
+  "summary": {
+    "390": {
+      "runs": 5,
+      "lcpMedianMs": 92,
+      "clsMax": 0,
+      "dom": 803,
+      "height": 13707,
+      "htmlBytes": 127979,
+      "jsBytes": 845543,
+      "cssBytes": 263095,
+      "idleLongTasks": 0,
+      "idleLayoutShifts": 0,
+      "runningAnimationsAfterSettle": 0,
+      "thirdPartyRequests": 0
+    },
+    "1440": {
+      "runs": 5,
+      "lcpMedianMs": 96,
+      "clsMax": 0,
+      "dom": 818,
+      "height": 9452,
+      "htmlBytes": 127979,
+      "jsBytes": 1129113,
+      "cssBytes": 269011,
+      "idleLongTasks": 0,
+      "idleLayoutShifts": 0,
+      "runningAnimationsAfterSettle": 0,
+      "thirdPartyRequests": 0
+    }
+  },
+  "results": [
+    {
+      "width": 1440,
+      "run": 1,
+      "lcp": 100,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 818,
+      "height": 9452,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 1129113,
+        "css": 269011,
+        "other": 29077
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 1440,
+      "run": 2,
+      "lcp": 96,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 818,
+      "height": 9452,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 1129113,
+        "css": 269011,
+        "other": 29077
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 1440,
+      "run": 3,
+      "lcp": 96,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 818,
+      "height": 9452,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 1129113,
+        "css": 269011,
+        "other": 29077
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 1440,
+      "run": 4,
+      "lcp": 96,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 818,
+      "height": 9452,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 1129113,
+        "css": 269011,
+        "other": 29077
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 1440,
+      "run": 5,
+      "lcp": 96,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 818,
+      "height": 9452,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 1129113,
+        "css": 269011,
+        "other": 29077
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 390,
+      "run": 1,
+      "lcp": 68,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 803,
+      "height": 13707,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 845543,
+        "css": 263095,
+        "other": 480
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 390,
+      "run": 2,
+      "lcp": 92,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 803,
+      "height": 13707,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 845543,
+        "css": 263095,
+        "other": 480
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 390,
+      "run": 3,
+      "lcp": 96,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 803,
+      "height": 13707,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 845543,
+        "css": 263095,
+        "other": 480
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 390,
+      "run": 4,
+      "lcp": 92,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 803,
+      "height": 13707,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 845543,
+        "css": 263095,
+        "other": 480
+      },
+      "thirdParty": []
+    },
+    {
+      "width": 390,
+      "run": 5,
+      "lcp": 92,
+      "cls": 0,
+      "longTasks": 0,
+      "idleShifts": 0,
+      "idle": true,
+      "dom": 803,
+      "height": 13707,
+      "runningAnimations": 0,
+      "transfer": {
+        "html": 127979,
+        "js": 845543,
+        "css": 263095,
+        "other": 480
+      },
+      "thirdParty": []
+    }
+  ]
+}

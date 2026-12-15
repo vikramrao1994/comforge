@@ -25,6 +25,11 @@
  *   opacity and transform; it has its own reduced-motion rule; it has no timer or frame loop; and
  *   it draws with CSS only: no canvas, image, filter, blend mode or random number.
  *
+ * - signal: the visual grammar's one accent (`--site-signal`, `--site-code-signal`) means a live
+ *   path or a binding and nothing else, so only the grammar's owners use it (SIGNAL_OWNERS), and
+ *   every such file also changes weight, a border or a label for the same state (colour is never
+ *   the only cue): it names `data-on`, `data-bound`, `data-reached` or `:checked` beside it.
+ *
  * - scoped-global: a scoped style never writes `:global(…)` followed by more selector. Vue keeps
  *   only the `:global` part, so `:global(.dark) .x { display: none }` becomes `.dark { display:
  *   none }` and hides the whole page; an ancestor class needs no `:global` (`.dark .x`).
@@ -149,12 +154,40 @@ export function checkDesign(
         );
     });
   problems.push(...checkAmbient(sources));
+  problems.push(...checkSignal(sources));
   problems.push(...checkIcons(sources));
 
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   for (const name of Object.keys(deps))
     if (/^(react|react-dom|preact|@types\/react)$/.test(name) || name.includes("kern"))
       problems.push(`no-react: ${name} is a dependency`);
+  return problems;
+}
+
+/** The files that draw the visual grammar's live paths and bindings (website-frontend.md#visual-grammar). */
+export const SIGNAL_OWNERS = [
+  "app/assets/css/main.css",
+  "app/components/Constellation.vue",
+  "app/components/ClientPaths.vue",
+  "app/components/AgentRelay.vue",
+  "app/components/AgentSetup.vue",
+];
+/** The signal accent keeps one meaning: a live path or a binding, always with a non-colour cue. */
+export function checkSignal(sources: SourceFile[]): string[] {
+  const problems: string[] = [];
+  for (const f of sources) {
+    if (!/--site(?:-code)?-signal\b/.test(f.text)) continue;
+    if (!SIGNAL_OWNERS.includes(f.path)) {
+      problems.push(
+        `signal: ${f.path} uses the signal accent; only the visual grammar's owners may (a live path or a binding)`,
+      );
+      continue;
+    }
+    if (f.path.endsWith(".vue") && !/data-on|data-bound|data-reached|:checked/.test(f.text))
+      problems.push(
+        `signal: ${f.path} colours a state with the signal but names no state (data-on, data-bound, data-reached, :checked) that also changes weight, border or label`,
+      );
+  }
   return problems;
 }
 
@@ -281,6 +314,6 @@ if (import.meta.main) {
   for (const p of problems) console.error(`check-design: ${p}`);
   if (problems.length > 0) process.exit(1);
   console.log(
-    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the icon grammar, no orphan global rules, no React, no selector after :global",
+    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the signal accent, the icon grammar, no orphan global rules, no React, no selector after :global",
   );
 }

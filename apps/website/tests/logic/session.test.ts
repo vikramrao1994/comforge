@@ -133,4 +133,14 @@ describe("the recorded session from the demos' transcripts", () => {
       ),
     ).toThrow(/3 blocking but 2 BLOCK lines/);
   });
+  it("reads the committed change from the recorded command that appended it", () => {
+    const { delivery } = buildSession(read);
+    expect(delivery.change).toEqual({
+      file: "Makefile",
+      added: ["widget:", "\t@echo widget"],
+      subject: "feat: widget command",
+    });
+    const other = withDemo("first-workflow", (md) => md.replace(">> Makefile", "> Makefile"));
+    expect(() => buildSession(other)).toThrow(/no longer appends/);
+  });
 });

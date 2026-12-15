@@ -1,0 +1,561 @@
+{
+  "words": 1204,
+  "metrics": {
+    "light": {
+      "360": {
+        "height": 14047,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "39.36px",
+            "y": 169
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "36px",
+            "y": 1103
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "36px",
+            "y": 3712
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "36px",
+            "y": 4937
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "36px",
+            "y": 6274
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "36px",
+            "y": 8663
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "36px",
+            "y": 10270
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "36px",
+            "y": 11857
+          }
+        ]
+      },
+      "390": {
+        "height": 13707,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "41.04px",
+            "y": 169
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "36px",
+            "y": 1132
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "36px",
+            "y": 3549
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "36px",
+            "y": 4736
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "36px",
+            "y": 6007
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "36px",
+            "y": 8377
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "36px",
+            "y": 9984
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "36px",
+            "y": 11589
+          }
+        ]
+      },
+      "768": {
+        "height": 11532,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "62.208px",
+            "y": 153
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "47.04px",
+            "y": 1289
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "47.04px",
+            "y": 3292
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "47.04px",
+            "y": 4401
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "47.04px",
+            "y": 5481
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "47.04px",
+            "y": 7650
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "47.04px",
+            "y": 8807
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "47.04px",
+            "y": 9908
+          }
+        ]
+      },
+      "1024": {
+        "height": 10302,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "76.544px",
+            "y": 177
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "54.72px",
+            "y": 1058
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "54.72px",
+            "y": 2823
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "54.72px",
+            "y": 3981
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "54.72px",
+            "y": 4957
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "54.72px",
+            "y": 6531
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "54.72px",
+            "y": 7766
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "54.72px",
+            "y": 8873
+          }
+        ]
+      },
+      "1440": {
+        "height": 9452,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "99.84px",
+            "y": 177
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "67.2px",
+            "y": 1198
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "67.2px",
+            "y": 2783
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "67.2px",
+            "y": 3894
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "67.2px",
+            "y": 4663
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "67.2px",
+            "y": 6138
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "67.2px",
+            "y": 7126
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "67.2px",
+            "y": 8289
+          }
+        ]
+      },
+      "1920": {
+        "height": 9566,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "112px",
+            "y": 177
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "72px",
+            "y": 1274
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "72px",
+            "y": 2845
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "72px",
+            "y": 3966
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "72px",
+            "y": 4755
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "72px",
+            "y": 6228
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "72px",
+            "y": 7231
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "72px",
+            "y": 8394
+          }
+        ]
+      }
+    },
+    "dark": {
+      "360": {
+        "height": 14047,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "39.36px",
+            "y": 169
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "36px",
+            "y": 1103
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "36px",
+            "y": 3712
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "36px",
+            "y": 4937
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "36px",
+            "y": 6274
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "36px",
+            "y": 8663
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "36px",
+            "y": 10270
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "36px",
+            "y": 11857
+          }
+        ]
+      },
+      "390": {
+        "height": 13707,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "41.04px",
+            "y": 169
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "36px",
+            "y": 1132
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "36px",
+            "y": 3549
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "36px",
+            "y": 4736
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "36px",
+            "y": 6007
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "36px",
+            "y": 8377
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "36px",
+            "y": 9984
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "36px",
+            "y": 11589
+          }
+        ]
+      },
+      "768": {
+        "height": 11532,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "62.208px",
+            "y": 153
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "47.04px",
+            "y": 1289
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "47.04px",
+            "y": 3292
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "47.04px",
+            "y": 4401
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "47.04px",
+            "y": 5481
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "47.04px",
+            "y": 7650
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "47.04px",
+            "y": 8807
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "47.04px",
+            "y": 9908
+          }
+        ]
+      },
+      "1024": {
+        "height": 10302,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "76.544px",
+            "y": 177
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "54.72px",
+            "y": 1058
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "54.72px",
+            "y": 2823
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "54.72px",
+            "y": 3981
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "54.72px",
+            "y": 4957
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "54.72px",
+            "y": 6531
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "54.72px",
+            "y": 7766
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "54.72px",
+            "y": 8873
+          }
+        ]
+      },
+      "1440": {
+        "height": 9452,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "99.84px",
+            "y": 177
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "67.2px",
+            "y": 1198
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "67.2px",
+            "y": 2783
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "67.2px",
+            "y": 3894
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "67.2px",
+            "y": 4663
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "67.2px",
+            "y": 6138
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "67.2px",
+            "y": 7126
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "67.2px",
+            "y": 8289
+          }
+        ]
+      },
+      "1920": {
+        "height": 9566,
+        "overflowX": false,
+        "headings": [
+          {
+            "text": "Your agents write code.Comforge makes the work hold together.",
+            "size": "112px",
+            "y": 177
+          },
+          {
+            "text": "Different agents. One engineering context.",
+            "size": "72px",
+            "y": 1274
+          },
+          {
+            "text": "Don't take our word for it. Watch the work.",
+            "size": "72px",
+            "y": 2845
+          },
+          {
+            "text": "Every session starts with what your team decided.",
+            "size": "72px",
+            "y": 3966
+          },
+          {
+            "text": "Rules your agents can't talk their way past.",
+            "size": "72px",
+            "y": 4755
+          },
+          {
+            "text": "From a specification to a pull request you can trust.",
+            "size": "72px",
+            "y": 6228
+          },
+          {
+            "text": "Evidence over promises.",
+            "size": "72px",
+            "y": 7231
+          },
+          {
+            "text": "Your repository. Your agents. Your rules.",
+            "size": "72px",
+            "y": 8394
+          }
+        ]
+      }
+    }
+  }
+}

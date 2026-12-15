@@ -96,7 +96,8 @@ Per-package references are the package READMEs: [cli](../packages/cli/README.md)
   [evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
   [parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
   [security regression blocked](demos/security-blocked-regression.md) ·
-  [accidental push stopped](demos/tool-call-hook.md) · [artifact exchange](demos/artifact-exchange.md)
+  [accidental push stopped](demos/tool-call-hook.md) · [artifact exchange](demos/artifact-exchange.md) ·
+  [connected agents](demos/connected-agents.md)
 - **Benchmarks**: every measurement with its unit, versions and limits
   ([index](benchmarks/README.md), [methodology](benchmarks/methodology.md),
   [generated summary](benchmarks/summary.md)): the
@@ -166,7 +167,8 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [mcp-modernization-001](reports/mcp-modernization-001.md),
 [self-adoption-002](reports/self-adoption-002.md),
 [mcp-followup-001](reports/mcp-followup-001.md),
-[homepage-005](reports/homepage-005.md)
+[homepage-005](reports/homepage-005.md),
+[homepage-006](reports/homepage-006.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on
 `main`, not yet released), **experimental** (validated only in synthetic or rehearsal runs),

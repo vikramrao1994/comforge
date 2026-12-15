@@ -135,7 +135,8 @@ onMounted(() => {
           <p class="flex items-center gap-3 text-4xl font-semibold tracking-tight sm:text-5xl" :class="VERDICT[op.verdict].cls" data-testid="gate-verdict">
             <UIcon :name="VERDICT[op.verdict].icon" aria-hidden="true" />{{ VERDICT[op.verdict].label }}
           </p>
-          <p class="mt-3 font-mono text-sm text-highlighted">{{ op.result }}</p>
+          <!-- The recorded decision as an evidence packet (the visual grammar, #165). -->
+          <p class="mt-3"><span class="packet"><b>{{ op.result }}</b></span></p>
           <dl class="mt-6 space-y-4 border-t border-default pt-4 text-sm">
             <div><dt class="font-semibold text-highlighted">Decided by</dt><dd class="mt-0.5 text-muted">{{ op.decidedBy }}</dd></div>
             <div><dt class="font-semibold text-highlighted">Where it holds</dt><dd class="mt-0.5 text-muted">{{ op.boundary }}</dd></div>

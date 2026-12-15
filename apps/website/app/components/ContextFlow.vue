@@ -59,9 +59,10 @@ watch(reduced, (r) => {
         </p>
         <p class="mt-3 font-semibold text-highlighted">{{ k.section.heading }}</p>
         <pre class="mt-2 whitespace-pre-wrap font-sans text-sm leading-relaxed text-default">{{ k.section.text }}</pre>
-        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-default pt-3 text-xs" data-testid="context-provenance">
-          <div><dt class="text-muted">Source</dt><dd class="font-mono text-highlighted [overflow-wrap:anywhere]">{{ k.result.path }}:{{ k.section.lines[0] }}–{{ k.section.lines[1] }}</dd></div>
-          <div><dt class="text-muted">Index</dt><dd class="font-mono text-highlighted">{{ k.freshness.status }} at {{ k.freshness.head }}</dd></div>
+        <!-- Provenance as evidence packets (the visual grammar, #165): where the section came from. -->
+        <dl class="mt-4 flex flex-wrap gap-2 border-t border-default pt-3" data-testid="context-provenance">
+          <div class="packet" data-bound><dt>Source</dt><dd><b>{{ k.result.path }}:{{ k.section.lines[0] }}–{{ k.section.lines[1] }}</b></dd></div>
+          <div class="packet" data-bound><dt>Index</dt><dd><b>{{ k.freshness.status }} at {{ k.freshness.head }}</b></dd></div>
         </dl>
       </div>
     </div>
