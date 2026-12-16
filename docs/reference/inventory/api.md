@@ -772,6 +772,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ReceiverSourceSchema` | schema | — |
 | `STORE_SCHEMA` | constant | — |
 | `createDispatchReceiver` | function | A webhook receiver over a store. |
+| `createFeedReader` | function | A reader over any store's read side: each repository's status, job summaries, one job and its events, and its event pages with retention gaps and replaced-st… |
 | `nodeListener` | function | The receiver as a `node:http` request listener. |
 | `openEventStore` | function | Opens a store directory for writing (mode 700, files 600). |
 | `openStoreReader` | function | Opens a store directory for reading. |
