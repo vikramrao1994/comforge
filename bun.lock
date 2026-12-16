@@ -123,10 +123,12 @@
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
+        "@comforge/dispatch": "0.0.0",
         "@comforge/knowledge": "0.1.2",
       },
       "optionalPeers": [
         "@comforge/artifacts",
+        "@comforge/dispatch",
         "@comforge/knowledge",
       ],
     },

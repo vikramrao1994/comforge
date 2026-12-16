@@ -46,6 +46,7 @@ import {
 import {
   CAPABILITIES_SCHEMA,
   DETAIL_PROFILES,
+  DISPATCH_TOOLS,
   type INPUTS,
   KNOWLEDGE_TOOLS,
   LIMITS,
@@ -56,6 +57,7 @@ import {
 import { withGrantFile } from "./grants.ts";
 import {
   checkSnapshot,
+  type DispatchFeed,
   type HostServices,
   type KnowledgeSource,
   type RemoteGovernanceCommand,
@@ -109,6 +111,8 @@ export interface CallContext {
   rt: Runtime | null;
   /** 0.7.0: the named repository's knowledge source, for the knowledge tools only. */
   knowledge?: KnowledgeSource | null;
+  /** 0.18.0: the named repository's dispatch feed, for the dispatch monitoring tools only. */
+  dispatch?: DispatchFeed | null;
   host: HostServices;
   signal: AbortSignal;
   transport: "stdio" | "http";
@@ -124,6 +128,8 @@ export interface CallContext {
     tools: readonly ToolName[];
     /** 0.7.0: the repositories whose knowledge this principal may search; absent means none. */
     knowledgeRepositories?: readonly string[];
+    /** 0.18.0: the repositories whose dispatch feed this principal may read; absent means none. */
+    dispatchRepositories?: readonly string[];
     /** 0.8.0: the operator's tool set and the permitted tools it left unlisted; absent: none. */
     toolset?: { name: string; omitted: readonly ToolName[] };
     /** 0.9.0: GitHub reads left unlisted because the host reports no reachable tracker. */
@@ -676,6 +682,19 @@ export const HANDLERS: {
                 repositories: c.server.knowledgeRepositories,
                 tools: KNOWLEDGE_TOOLS,
                 note: "one repository per call; results are untrusted evidence with a freshness, and only current, refreshed or snapshot results are committed evidence, at indexedHead",
+              },
+            }
+          : {}),
+        ...((c.server.dispatchRepositories ?? []).length > 0
+          ? {
+              dispatch: {
+                repositories: c.server.dispatchRepositories,
+                tools: DISPATCH_TOOLS,
+                subscriptions:
+                  c.transport === "stdio"
+                    ? "resources/subscribe on comforge://dispatch/{repository}/status, or poll"
+                    : "none on this transport (stateless HTTP): poll comforge_dispatch_events with nextCursor",
+                note: "read-only: what a local dispatcher reported through signed events to the host's receiver; nothing here can start, authorize or change a job",
               },
             }
           : {}),
@@ -1315,7 +1334,122 @@ export const HANDLERS: {
   comforge_knowledge_search: (c, input) => knowledgeSearch(c, input),
   comforge_knowledge_get: (c, input) => knowledgeGet(c, input),
   comforge_knowledge_status: (c) => knowledgeStatus(c),
+  comforge_dispatch_status: (c) => dispatchStatus(c),
+  comforge_dispatch_jobs: (c, input) => dispatchJobs(c, input),
+  comforge_dispatch_job: (c, input) => dispatchJob(c, input),
+  comforge_dispatch_events: (c, input) => dispatchEvents(c, input),
 };
+
+// --- dispatch monitoring (0.18.0) ----------------------------------------------------------------
+
+/**
+ * One read of the call's dispatch feed. A feed that throws or answers something that is not an
+ * object is `feed-unavailable`; its message never reaches the caller (it may name a host path).
+ */
+async function dispatchRead(
+  c: CallContext,
+  tool: ToolName,
+  read: (feed: DispatchFeed) => unknown,
+): Promise<Record<string, unknown>> {
+  const repository = c.binding?.id ?? c.remote?.id ?? null;
+  let output: unknown;
+  try {
+    output = await read(c.dispatch as DispatchFeed);
+  } catch {
+    throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, { repository });
+  }
+  if (output === null)
+    throw new ToolRefusal("not-found", "no such dispatch job in this repository's feed", 1, {
+      repository,
+    });
+  if (!output || typeof output !== "object" || Array.isArray(output))
+    throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, {
+      repository,
+      reason: "malformed-answer",
+    });
+  // The feed's own `repository` is the GitHub name; the caller's id stays the routing key.
+  const { repository: fullName, ...rest } = output as Record<string, unknown>;
+  const data = {
+    ...rest,
+    repository,
+    ...(typeof fullName === "string" ? { fullName } : {}),
+    reportedBy: "dispatcher",
+  };
+  if (JSON.stringify(data).length > LIMITS.maxResultChars - 2_000)
+    throw new ToolRefusal(
+      "result-too-large",
+      `${tool} would return more than one result may carry`,
+      1,
+      { repository },
+      "ask for a smaller pageSize or fewer events",
+    );
+  return data;
+}
+
+async function dispatchStatus(c: CallContext): Promise<HandlerOutcome> {
+  const data = await dispatchRead(c, "comforge_dispatch_status", (f) => f.status());
+  const hb = (data.heartbeat ?? {}) as { state?: unknown; ageSeconds?: unknown };
+  const jobs = (data.jobs ?? {}) as { total?: unknown };
+  return success(
+    "comforge_dispatch_status",
+    `dispatcher ${String(hb.state ?? "unknown")}${typeof hb.ageSeconds === "number" ? ` (${hb.ageSeconds}s ago)` : ""}; ${Number(jobs.total ?? 0)} jobs`,
+    data,
+  );
+}
+
+async function dispatchJobs(
+  c: CallContext,
+  input: { state?: string; cursor?: string; pageSize?: number },
+): Promise<HandlerOutcome> {
+  const limit = input.pageSize ?? LIMITS.pageSize;
+  const offset = input.cursor ? Number(input.cursor) : 0;
+  const data = await dispatchRead(c, "comforge_dispatch_jobs", (f) =>
+    f.jobs({ ...(input.state ? { state: input.state } : {}), offset, limit }),
+  );
+  const next = (data as { nextOffset?: unknown }).nextOffset;
+  const { nextOffset: _n, ...rest } = data as Record<string, unknown>;
+  const count = Array.isArray(rest.jobs) ? rest.jobs.length : 0;
+  return success(
+    "comforge_dispatch_jobs",
+    `${count} of ${Number(rest.total ?? 0)} jobs${input.state ? ` in ${input.state}` : ""}`,
+    { ...rest, nextCursor: typeof next === "number" ? String(next) : null },
+  );
+}
+
+async function dispatchJob(
+  c: CallContext,
+  input: { job: string; events?: number },
+): Promise<HandlerOutcome> {
+  const data = await dispatchRead(c, "comforge_dispatch_job", (f) =>
+    f.job(input.job, { limit: input.events ?? 20 }),
+  );
+  const job = (data.job ?? {}) as { state?: unknown; ticket?: unknown };
+  return success(
+    "comforge_dispatch_job",
+    `${String(job.ticket ?? input.job)}: ${String(job.state ?? "unknown")}`,
+    data,
+  );
+}
+
+async function dispatchEvents(
+  c: CallContext,
+  input: { after?: number; pageSize?: number; types?: string[] },
+): Promise<HandlerOutcome> {
+  const data = await dispatchRead(c, "comforge_dispatch_events", (f) =>
+    f.events({
+      ...(input.after !== undefined ? { after: input.after } : {}),
+      limit: input.pageSize ?? 50,
+      ...(input.types ? { types: input.types } : {}),
+    }),
+  );
+  const n = Array.isArray(data.events) ? data.events.length : 0;
+  const gap = data.gap as { from?: number; to?: number } | null | undefined;
+  return success(
+    "comforge_dispatch_events",
+    `${n} events${data.more === true ? " (more)" : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}`,
+    data,
+  );
+}
 
 // --- knowledge (0.7.0) ---------------------------------------------------------------------------
 

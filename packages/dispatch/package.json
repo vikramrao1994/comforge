@@ -19,6 +19,7 @@
     ".": "./src/index.ts",
     "./sign": "./src/sign.ts",
     "./events": "./src/events.ts",
+    "./receiver": "./src/receiver.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

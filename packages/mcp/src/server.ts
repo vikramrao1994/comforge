@@ -16,6 +16,7 @@ import {
   REVIEW_DASHBOARD_TOOL_META,
 } from "./apps.ts";
 import {
+  DISPATCH_TOOLS,
   INPUTS,
   KNOWLEDGE_TOOLS,
   type Principal,
@@ -28,9 +29,12 @@ import {
   type Toolset,
   TRACKER_READS,
 } from "./contracts.ts";
+import { registerDispatchResources } from "./dispatchResources.ts";
 import {
   assertBindings,
   assertRemoteBindings,
+  type DispatchFeed,
+  type DispatchHost,
   type HostServices,
   type IsolationProvider,
   type KnowledgeHost,
@@ -83,6 +87,12 @@ export interface ComforgeMcpOptions {
    * neither listed nor callable. Works for checkout-backed and checkout-free repositories alike.
    */
   knowledge?: KnowledgeHost;
+  /**
+   * 0.18.0: the host's dispatch feeds, one per repository: what a developer-owned receiver
+   * stored from a local dispatcher's signed events. Without it the dispatch monitoring tools are
+   * neither listed nor callable. Read-only; nothing here reaches a dispatcher.
+   */
+  dispatch?: DispatchHost;
   principal: Principal;
   transport: "stdio" | "http";
   /** Required for executing tools over HTTP. Ignored on stdio, where the local user runs them. */
@@ -205,7 +215,12 @@ export function discoverableTools(
   principal: Principal,
   transport: "stdio" | "http",
   isolation?: IsolationProvider,
-  options: { checkouts?: boolean; remoteGovernance?: boolean; knowledge?: boolean } = {},
+  options: {
+    checkouts?: boolean;
+    remoteGovernance?: boolean;
+    knowledge?: boolean;
+    dispatch?: boolean;
+  } = {},
 ): ToolName[] {
   const execution = transport === "stdio" || isolation !== undefined;
   return TOOL_NAMES.filter(
@@ -214,11 +229,14 @@ export function discoverableTools(
       (!TOOLS[n].executes || execution) &&
       // Knowledge is listed only where the host serves a source to this principal.
       (KNOWLEDGE_TOOLS.includes(n) ? options.knowledge === true : true) &&
+      // So are the dispatch reads, where the host serves a feed to this principal.
+      (DISPATCH_TOOLS.includes(n) ? options.dispatch === true : true) &&
       // With no checkout-backed repository, only the checkout-free reads exist, and the governed
       // publications where the host supplies governance (0.4.0).
       (options.checkouts !== false ||
         REMOTE_READ_TOOLS.includes(n) ||
         KNOWLEDGE_TOOLS.includes(n) ||
+        DISPATCH_TOOLS.includes(n) ||
         (options.remoteGovernance === true && REMOTE_GOVERNANCE_TOOLS.includes(n))),
   );
 }
@@ -303,6 +321,10 @@ const INTENT_GUIDE: readonly { needs: ToolName; text: string }[] = [
     needs: "comforge_recover",
     text: "An uncertain write: comforge_recover; a merged pull request: comforge_cleanup.",
   },
+  {
+    needs: "comforge_dispatch_status",
+    text: "Is a repository's local dispatcher alive, and what are its jobs doing: comforge_dispatch_status, then comforge_dispatch_jobs or comforge_dispatch_job; follow changes with comforge_dispatch_events and its nextCursor. Read-only reports: a published pull request, passed verification and passing CI are separate facts.",
+  },
 ];
 const NOT_FOR =
   "Not for finding or reading code: your own search, read and git are faster and always current.";
@@ -382,6 +404,11 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
   const offerTasks = options.tasks !== undefined && (nativeTasks || hostTools.size > 0);
   const views = viewsOf(options.apps, planned.tools);
   const offerApps = views.reviewDashboard || views.knowledgeExplorer;
+  // 0.18.0: the dispatcher status resource, where the dispatch reads are listed; subscribable
+  // only on stdio (stateless HTTP has no connection to notify on).
+  const offerDispatch =
+    planned.dispatchRepositories.length > 0 && planned.tools.includes("comforge_dispatch_status");
+  const subscribe = offerDispatch && options.transport === "stdio";
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
@@ -398,7 +425,9 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
       // The same for the View resource: its list never changes either.
       capabilities: {
         tools: { listChanged: false },
-        ...(offerApps ? { resources: { listChanged: false } } : {}),
+        ...(offerApps || offerDispatch
+          ? { resources: { listChanged: false, ...(subscribe ? { subscribe: true } : {}) } }
+          : {}),
       },
       ...(offerTasks || offerApps
         ? {
@@ -465,6 +494,17 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
     },
   );
   registerComforgeTools(server, options);
+  if (offerDispatch)
+    registerDispatchResources(server, {
+      repositories: planned.dispatchRepositories,
+      subscribe,
+      feedOf: (id) => {
+        const binding =
+          options.repositories.find((b) => b.id === id) ??
+          (options.remoteRepositories ?? []).find((b) => b.id === id);
+        return binding ? dispatchFeed(options.dispatch, binding, planned.principal) : null;
+      },
+    });
   return server;
 }
 
@@ -530,10 +570,16 @@ function planTools(options: ComforgeMcpOptions) {
   const knowledgeRepositories = [...options.repositories, ...remoteBindings]
     .filter((b) => knowledgeSource(options.knowledge, b, principal) !== null)
     .map((b) => b.id);
+  if (options.dispatch !== undefined && typeof options.dispatch?.feed !== "function")
+    throw new Error("dispatch must be a DispatchHost: { feed(repository, principal) }");
+  const dispatchRepositories = [...options.repositories, ...remoteBindings]
+    .filter((b) => dispatchFeed(options.dispatch, b, principal) !== null)
+    .map((b) => b.id);
   const permittedTools = discoverableTools(principal, options.transport, isolation, {
     checkouts: options.repositories.length > 0 || remoteBindings.length === 0,
     remoteGovernance,
     knowledge: knowledgeRepositories.length > 0,
+    dispatch: dispatchRepositories.length > 0,
   });
   if (options.toolset !== undefined && !Object.hasOwn(TOOLSETS, options.toolset))
     throw new Error(`unknown toolset ${String(options.toolset)}`);
@@ -549,6 +595,7 @@ function planTools(options: ComforgeMcpOptions) {
     executionAvailable,
     remoteBindings,
     knowledgeRepositories,
+    dispatchRepositories,
     permittedTools,
     tools: listed,
     omittedTracker,
@@ -565,6 +612,7 @@ export function registerComforgeTools(
     executionAvailable,
     remoteBindings,
     knowledgeRepositories,
+    dispatchRepositories,
     permittedTools,
     tools,
     omittedTracker,
@@ -656,7 +704,9 @@ export function registerComforgeTools(
           let binding: RepositoryBinding | null = null;
           let remote: RemoteRepositoryBinding | null = null;
           let knowledge: KnowledgeSource | null = null;
+          let feed: DispatchFeed | null = null;
           const forKnowledge = KNOWLEDGE_TOOLS.includes(name);
+          const forDispatch = DISPATCH_TOOLS.includes(name);
           let outcome: ToolSuccess | McpError;
           try {
             if (!permitted(principal, name))
@@ -692,6 +742,28 @@ export function registerComforgeTools(
                 principal,
               );
               if (!knowledge) throw notServed();
+            } else if (forDispatch) {
+              // As for knowledge: one refusal for every reason a feed is not there.
+              const id = String(input.repository);
+              const notServed = () =>
+                new ToolRefusal(
+                  "repository-not-served",
+                  "no dispatch events are served for this repository id",
+                  1,
+                  { repository: id },
+                );
+              remote = resolveRemoteBinding(remoteBindings, principal, id);
+              try {
+                binding = remote ? null : resolveBinding(options.repositories, principal, id);
+              } catch {
+                throw notServed();
+              }
+              feed = dispatchFeed(
+                options.dispatch,
+                (remote ?? binding) as RepositoryBinding,
+                principal,
+              );
+              if (!feed) throw notServed();
             } else if (typeof input.repository === "string") {
               remote = resolveRemoteBinding(remoteBindings, principal, input.repository);
               binding = remote
@@ -701,6 +773,7 @@ export function registerComforgeTools(
             if (
               remote &&
               !forKnowledge &&
+              !forDispatch &&
               !REMOTE_READ_TOOLS.includes(name) &&
               !(
                 REMOTE_GOVERNANCE_TOOLS.includes(name) &&
@@ -713,13 +786,14 @@ export function registerComforgeTools(
                 1,
                 { repository: remote.id },
               );
-            const rt = forKnowledge
-              ? null
-              : binding
-                ? contract.executes && isolation
-                  ? isolatedRuntime(isolation, binding, principal)
-                  : options.host.runtime(binding)
-                : null;
+            const rt =
+              forKnowledge || forDispatch
+                ? null
+                : binding
+                  ? contract.executes && isolation
+                    ? isolatedRuntime(isolation, binding, principal)
+                    : options.host.runtime(binding)
+                  : null;
             const ctx: CallContext = {
               principal,
               binding,
@@ -727,6 +801,7 @@ export function registerComforgeTools(
               remoteHost: options.remote ?? null,
               rt,
               knowledge,
+              dispatch: feed,
               host: options.host,
               signal: signalOf(extra),
               transport: options.transport,
@@ -738,6 +813,7 @@ export function registerComforgeTools(
                 isolation: isolation?.id ?? null,
                 tools,
                 knowledgeRepositories,
+                dispatchRepositories,
                 ...(options.toolset
                   ? {
                       toolset: {
@@ -821,6 +897,31 @@ export function registerComforgeTools(
       omittedTracker,
     ),
   };
+}
+
+/**
+ * The host's dispatch feed for one repository and principal, or null. As for knowledge: a
+ * principal outside the allowlist never reaches the host, and a throwing host is "no feed".
+ */
+export function dispatchFeed(
+  host: DispatchHost | undefined,
+  binding: { id: string; owner: string; name: string },
+  principal: Principal,
+): DispatchFeed | null {
+  if (!host) return null;
+  if (principal.repositories !== "*" && !principal.repositories.includes(binding.id)) return null;
+  try {
+    const feed = host.feed({ id: binding.id, owner: binding.owner, name: binding.name }, principal);
+    return feed &&
+      typeof feed.status === "function" &&
+      typeof feed.jobs === "function" &&
+      typeof feed.job === "function" &&
+      typeof feed.events === "function"
+      ? feed
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

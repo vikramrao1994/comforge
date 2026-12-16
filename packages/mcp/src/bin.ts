@@ -16,10 +16,14 @@
  * Knowledge: when the optional `@comforge/knowledge` package is installed, each repository's
  * committed Markdown is searchable (`comforge_knowledge_*`), lexically, from an index kept in
  * that repository's checkout. `--no-knowledge` leaves the tools out.
+ *
+ * Dispatch (0.18.0): `--dispatch-store DIR --dispatch-receiver FILE` serves the read-only
+ * dispatch tools from a dispatch receiver's store (needs the optional `@comforge/dispatch`).
  */
 import path from "node:path";
 import { defaultRuntime, parseConfig } from "@comforge/cli";
 import { PROFILES, type Profile, TOOLSET_NAMES, type Toolset } from "./contracts.ts";
+import { createStoreDispatch } from "./dispatchStore.ts";
 import type { RepositoryBinding } from "./host.ts";
 import { createCheckoutKnowledge } from "./knowledge.ts";
 import { serveStdio } from "./stdio.ts";
@@ -27,7 +31,7 @@ import { createFileTaskStore, createThreadTaskWorker } from "./tasks.ts";
 
 function usage(message: string): never {
   process.stderr.write(
-    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline] [--tasks DIR] [--apps]\n`,
+    `comforge-mcp: ${message}\nusage: comforge-mcp [--repository DIR]... [--profile ${PROFILES.join("|")}]... [--compact-discovery] [--summary-text] [--no-knowledge] [--toolset ${TOOLSET_NAMES.join("|")}] [--offline] [--tasks DIR] [--apps] [--dispatch-store DIR --dispatch-receiver FILE]\n`,
   );
   process.exit(2);
 }
@@ -51,6 +55,8 @@ const dirs: string[] = [];
 const profiles: Profile[] = [];
 let toolset: Toolset | undefined;
 let tasksDir: string | undefined;
+let dispatchStore: string | undefined;
+let dispatchReceiver: string | undefined;
 for (let i = 0; i < args.length; i += 2) {
   const [flag, value] = [args[i], args[i + 1]];
   if (!value) usage(`${flag} needs a value`);
@@ -62,6 +68,8 @@ for (let i = 0; i < args.length; i += 2) {
     if (!(TOOLSET_NAMES as readonly string[]).includes(value)) usage(`unknown toolset ${value}`);
     toolset = value as Toolset;
   } else if (flag === "--tasks") tasksDir = path.resolve(value);
+  else if (flag === "--dispatch-store") dispatchStore = path.resolve(value);
+  else if (flag === "--dispatch-receiver") dispatchReceiver = path.resolve(value);
   else usage(`unknown option ${flag}`);
 }
 
@@ -122,9 +130,18 @@ const knowledge = noKnowledge
   ? null
   : await createCheckoutKnowledge({ repositories: bindings, runtime });
 
+if ((dispatchStore === undefined) !== (dispatchReceiver === undefined))
+  usage("--dispatch-store and --dispatch-receiver go together");
+const dispatch =
+  dispatchStore && dispatchReceiver
+    ? await createStoreDispatch({ directory: dispatchStore, configFile: dispatchReceiver })
+    : null;
+if (dispatchStore && !dispatch) usage("--dispatch-store needs @comforge/dispatch installed");
+
 const serving = await serveStdio({
   repositories: bindings,
   ...(knowledge ? { knowledge } : {}),
+  ...(dispatch ? { dispatch } : {}),
   principal: {
     id: "local",
     profiles: profiles.length > 0 ? profiles : ["read-only"],
