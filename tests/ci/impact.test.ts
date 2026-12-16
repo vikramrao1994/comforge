@@ -128,7 +128,7 @@ describe("dependency graph", () => {
     expect(GRAPH.github).toEqual(["core"]);
     expect([...GRAPH.cli].sort()).toEqual(["artifacts", "core", "dispatch", "github", "knowledge", "ledger", "validation"]);
     expect([...GRAPH.dispatch].sort()).toEqual(["core", "ledger"]);
-    expect([...GRAPH.mcp].sort()).toEqual(["artifacts", "cli", "core", "github", "knowledge", "ledger"]);
+    expect([...GRAPH.mcp].sort()).toEqual(["artifacts", "cli", "core", "dispatch", "github", "knowledge", "ledger"]);
   });
   test("covers every @comforge import in package source", () => {
     for (const id of PACKAGE_IDS) {

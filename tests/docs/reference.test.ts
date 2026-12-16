@@ -33,11 +33,13 @@ describe("contracts", () => {
   });
   test("MCP tools, profiles and launch flags are read from the server's own sources", async () => {
     const mcp = await mcpContracts();
-    expect(mcp.tools.length).toBe(26);
+    expect(mcp.tools.length).toBe(30);
     expect(mcp.profiles).toEqual(["read-only", "reviewer", "executor", "publisher"]);
     expect(mcp.binFlags).toEqual([
       "--apps",
       "--compact-discovery",
+      "--dispatch-receiver",
+      "--dispatch-store",
       "--no-knowledge",
       "--offline",
       "--profile",
