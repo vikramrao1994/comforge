@@ -613,6 +613,25 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
         // The owner's own tools still decide.
         const recover = await world.cli(["recover", TICKET]);
         expect(recover.json.unresolved.length).toBe(1);
+        // The owner's documented path, as run on a real repository: give the write up, confirm
+        // the attempt ended, retry. The delivery resumes; the agent is not launched again.
+        expect((await world.cli(["recover", TICKET, "--execute", "--abandon"])).code).toBe(0);
+        const confirmed = await world.cli([
+          "dispatch",
+          "recover",
+          jobId,
+          "--execute",
+          "--confirm",
+          "--config",
+          cfg,
+        ]);
+        expect(confirmed.code).toBe(0);
+        expect(
+          (await world.cli(["dispatch", "retry", jobId, "--execute", "--config", cfg])).code,
+        ).toBe(0);
+        await runOnce(world, cfg);
+        job = await jobOf(world, cfg, jobId);
+        expect([job.state, job.attempts.length, world.gh.pulls.size]).toEqual(["completed", 1, 1]);
         return;
       }
       expect(job.state).toBe("completed");

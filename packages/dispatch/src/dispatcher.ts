@@ -2271,9 +2271,20 @@ export function createDispatcher(options: DispatcherOptions) {
         ? {
             ...transition(cur, "ready", now(), "retried"),
             notBefore: null,
-            // The owner's retry restarts the recovery budget; the step that remained is kept.
+            // The owner's retry restarts the recovery budget; the step that remained is kept. Work
+            // recovered at its verified head needs only its delivery, never another agent launch
+            // (the delivery step reads the head again and refuses any other).
             recovery: cur.recovery
-              ? { ...cur.recovery, automatic: 0, since: now(), nextRetryAt: null, stopped: null }
+              ? {
+                  ...cur.recovery,
+                  automatic: 0,
+                  since: now(),
+                  nextRetryAt: null,
+                  stopped: null,
+                  ...(cur.reason === "recovered" && cur.verifiedHead && cur.checkout
+                    ? { action: "deliver" as const }
+                    : {}),
+                }
               : null,
           }
         : null,
