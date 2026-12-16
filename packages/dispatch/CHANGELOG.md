@@ -1,1 +1,17 @@
 # Changelog
+
+## 0.1.0
+
+- First release: an optional local dispatcher. Owner-authorized issues and revisions queue in a compare-and-swap job ledger; Claude Code, Codex and OpenCode run headless without permission bypasses; verify and delivery go through lifecycle ports; ambiguous steps are reconciled, never rerun.
+- Opt-in bounded recovery: failure classes, backoff and budgets, continuation launches, deliveries resumed only after the remote is read back, provider cooldown and agent switching, declared adapters, and an isolation gate for unattended watch.
+- The agent receives its verified specification, review and completion template as files in the checkout Git directory (it holds no credential to read GitHub); a commit whose ticket is not a trailer gets one corrective launch.
+- Events for chosen consumers: the journal as CloudEvents 1.0, cursor subscription, signed webhooks delivered at least once, and a heartbeat in status. From the real-repository run: GitHub ids past 1e9, the lifecycle states a completion's identity, completion-invalid is repairable.
+- README: events for chosen consumers (CloudEvents, subscribe, signed webhooks, verifyWebhook, the heartbeat).
+- One event contract (parseDispatchEvent) and a producer interface (CloudEventProducer); senders pass over permanent refusals; the receiver store is keyed by name, repairs torn writes, refuses damaged state and enforces age retention.
+- @comforge/dispatch/receiver: a webhook receiver and bounded store for the dispatcher's signed events, with declared senders per repository, contract checks, dedupe, retention gaps and job projections (verification, publication and CI apart).
+- A receiver's RepositoryFeed is assignable to @comforge/mcp's DispatchFeed: jobs takes any state string.
+- A completion an agent nested inside its outcome is unwrapped before the contract judges it; a top-level contract issue is named root in the corrective launch.
+- The receiver's job projection counts a completion reached through recovery as published.
+- A delivery completed by recovery records its pull request in the completed event, as a direct delivery does.
+- An owner retry of a job recovered at its verified head resumes its delivery instead of launching the agent again.
+- Review fixes: event cursors with a lookback and seen ids, bounded webhook passes, exclusive state writes, whsec_ keys, the checkout head as sourceRevision, and stricter completion-invalid.
