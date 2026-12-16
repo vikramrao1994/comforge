@@ -1,0 +1,64 @@
+{
+  "N": 200,
+  "platform": "darwin arm64",
+  "runtime": "bun 1.4.1",
+  "scanFirstMs": 2074,
+  "queued": 200,
+  "callsFirstScan": {
+    "discover": 1,
+    "identity": 200,
+    "specification": 200
+  },
+  "scanSteadyMs": 0,
+  "callsSteadyScan": {
+    "discover": 1,
+    "cursorUsed": true
+  },
+  "authorizeMs": {
+    "p50": 1.06,
+    "p95": 1.37
+  },
+  "diskAfterQueue": {
+    "bytes": 2011239,
+    "files": 1001
+  },
+  "runOnceMs": {
+    "p50": 33.68,
+    "p95": 38.38,
+    "max": 65.18
+  },
+  "directMs": {
+    "p50": 0.045
+  },
+  "completed": 200,
+  "duplicateLaunches": 0,
+  "diskAfterRuns": {
+    "bytes": 14203387,
+    "files": 3801
+  },
+  "eventsRead": {
+    "events": 2400,
+    "ms": 41
+  },
+  "retention": {
+    "compacted": 3398,
+    "dropped": 200
+  },
+  "diskAfterRetention": {
+    "bytes": 1732348,
+    "files": 3802
+  },
+  "contention": {
+    "processes": 8,
+    "jobs": 64,
+    "claims": 64,
+    "duplicates": 0,
+    "unclaimed": 0,
+    "ms": 463
+  },
+  "idle": {
+    "windowMs": 10010,
+    "cpuMs": 90,
+    "rssMB": 142
+  }
+}

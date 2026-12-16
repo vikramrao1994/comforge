@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "A receiver's RepositoryFeed is assignable to @comforge/mcp's DispatchFeed: jobs takes any state string.",
+  "breaking": null,
+  "covers": ["2073b664a1058e3d1a5b991ba2e21808d05c9722"]
+}

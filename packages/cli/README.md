@@ -65,6 +65,7 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `grant` | Print and sign owner grants (`grant template`, `grant sign`) |
 | `spec publish`, `spec adopt`, `review publish`, `review list`, `review get` | Publish a specification issue, or adopt an existing hand-written issue as one in place; publish an advisory review; list a pull request's advisory reviews, or get the newest one a caller may act on as evidence |
 | `comments`, `prs`, `artifact` | Read comments, pull requests and a file at an exact commit, as bounded untrusted text |
+| `dispatch` | The optional local dispatcher (`@comforge/dispatch`; in the repository, not yet released): `scan` for eligible work, `authorize` one job, `run --once` or `watch` to start the signed-in agent in the governed checkout, `verify` and `deliver` through this lifecycle; `status`, `inspect`, `events`, `pause`, `cancel`, `recover`, `retry`, `enqueue`, `doctor`. Off until its local configuration enables it; never merges |
 | `artifacts` | `attach` files to an issue or pull request (native GitHub storage first, a verified manifest per file, one idempotent comment), `list` them without downloading, `pull`, `get` and `verify` them byte-exact, `revoke` and `prune` them, and `inspect` an archive without extracting it (optional `@comforge/artifacts`; cli 0.16.0+) |
 
 Programmatic entry points:

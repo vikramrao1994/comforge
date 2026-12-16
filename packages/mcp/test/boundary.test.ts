@@ -49,6 +49,7 @@ describe("@comforge/mcp dependency boundary", () => {
     const loaders: Record<string, string> = {
       "knowledge.ts": "knowledge",
       "artifactTools.ts": "artifacts",
+      "dispatchStore.ts": "dispatch",
       // Not an optional package: its own View bundles, each loaded only when its resource is
       // read, through the package's public entry point for it (the bundling contract).
       "apps.ts": "@comforge/mcp/views/*",
@@ -67,13 +68,14 @@ describe("@comforge/mcp dependency boundary", () => {
     for (const f of files) {
       const source = readFileSync(path.join(SRC, f), "utf8");
       expect(`${f}:${/from\s+"@comforge\/knowledge/.test(source)}`).toBe(`${f}:false`);
+      expect(`${f}:${/from\s+"@comforge\/dispatch/.test(source)}`).toBe(`${f}:false`);
       expect(`${f}:${/^import\s+(?!type\b)[^;]*from\s+"@comforge\/artifacts/m.test(source)}`).toBe(
         `${f}:false`,
       );
       expect(`${f}:${/\bimport\(/.test(code(f))}`).toBe(`${f}:${f in loaders}`);
     }
     const manifest = JSON.parse(readFileSync(path.join(SRC, "..", "package.json"), "utf8"));
-    for (const pkg of ["@comforge/knowledge", "@comforge/artifacts"]) {
+    for (const pkg of ["@comforge/knowledge", "@comforge/artifacts", "@comforge/dispatch"]) {
       expect(Object.keys(manifest.dependencies)).not.toContain(pkg);
       expect(manifest.peerDependenciesMeta[pkg]).toEqual({ optional: true });
     }

@@ -1,0 +1,761 @@
+{
+  "schema": "comforge-dispatch-001/remote/v1",
+  "what": "The remote path run for real on one machine, as separate processes over loopback: the eleven real-GitHub ledgers of e2e-r6 delivered by the candidate CLI (dispatch events --deliver --execute) to a receiver on Node, its store read by a remote MCP server over Streamable HTTP with a bearer token per tenant, and queried by Claude Code (Haiku) as an MCP client. Secrets and tokens were generated per run and never recorded.",
+  "candidate": "11dfb2d",
+  "ledgers": "written by candidate cd3a2c7 during e2e-r6, before d7e1b2e: the job completed by recovery (lost PR response) has no pullRequest in its events, which is why the client counted 8 published pull requests where there were 9. That count exposed the defect fixed in d7e1b2e.",
+  "startedAt": "2026-12-16T08:15:59.008Z",
+  "endedAt": "2026-12-16T08:17:55.613Z",
+  "processes": {
+    "receiver": "node v26.3.0",
+    "mcp": "bun 1.4.1"
+  },
+  "delivery": [
+    {
+      "state": "dispatch-state-after-push-before-pr",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 22,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-ci-failure",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 13,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-expired-authorization",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 14,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-fail-before-push",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 19,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-handoff",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 19,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-lost-pr-response",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 13,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-read-back-failure",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 19,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-remote-divergence",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 14,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-restart-after-pr",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 19,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-restart-after-push",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 19,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    },
+    {
+      "state": "dispatch-state-success",
+      "exit": 0,
+      "delivery": [
+        {
+          "delivered": 12,
+          "heartbeat": true,
+          "lastStatus": 200,
+          "nextAttemptAt": null,
+          "rejected": 0,
+          "skipped": 0,
+          "status": "ok",
+          "target": "demo-bcad4659"
+        }
+      ]
+    }
+  ],
+  "sdk": {
+    "capabilitiesResources": {
+      "listChanged": false
+    },
+    "tools": [
+      "comforge_dispatch_status",
+      "comforge_dispatch_jobs",
+      "comforge_dispatch_job",
+      "comforge_dispatch_events"
+    ],
+    "status": {
+      "isError": false,
+      "data": {
+        "schema": "comforge-dispatch-feed/v1",
+        "repositoryId": "1498458467",
+        "events": {
+          "retained": 183,
+          "oldestSeq": 1,
+          "newestSeq": 183
+        },
+        "lastEventReceivedAt": "2026-12-16T08:16:01.624Z",
+        "heartbeat": {
+          "at": "2026-12-16T08:16:01.633Z",
+          "ageSeconds": 0,
+          "staleAfterSeconds": 60,
+          "state": "fresh"
+        },
+        "jobs": {
+          "total": 11,
+          "byState": {
+            "completed": 9,
+            "uncertain": 2
+          }
+        },
+        "repository": "fixture",
+        "fullName": "vikramrao1994/comforge-dispatch-e2e",
+        "reportedBy": "dispatcher"
+      }
+    },
+    "jobs": {
+      "isError": false,
+      "data": {
+        "jobs": [
+          {
+            "jobId": "job-0f82d38f451d5e5d7ac9a2f0ef94f0c3",
+            "ticket": "E2E-12160734-S11-HANDOFF",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "4fbf9aced81ab184429c0d40393eee54bb25f77f",
+            "pullRequest": 113,
+            "attempts": 4,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 19,
+            "updatedAt": "2026-12-16T13:06:07.369Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-ca7c2550e16fd1ccd03ae2b321865ecf",
+            "ticket": "E2E-12160734-S10-CIFAILURE",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "70ff2e5bd25ce2c5aa982579cedb219c78dd94e5",
+            "pullRequest": 111,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": "failing",
+            "sequence": 13,
+            "updatedAt": "2026-12-16T13:03:14.264Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-9e0763264d7660e15e91c965b0ab92f2",
+            "ticket": "E2E-12160734-S09-EXPIREDAUTHO",
+            "kind": "initial",
+            "state": "uncertain",
+            "reason": "lease-lost",
+            "severity": "warning",
+            "head": "6b6e7e7d6a44dbfd14cc1618d34e7bd2c44bf271",
+            "pullRequest": null,
+            "attempts": 2,
+            "verification": "passed",
+            "published": false,
+            "ci": null,
+            "sequence": 14,
+            "updatedAt": "2026-12-16T13:00:07.034Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-c096baead895bd734a68caf1ba950475",
+            "ticket": "E2E-12160734-S08-REMOTEDIVERG",
+            "kind": "initial",
+            "state": "uncertain",
+            "reason": "delivery-incomplete",
+            "severity": "warning",
+            "head": "c3bb9f67365595eb187948da21c5e69e10c052ee",
+            "pullRequest": null,
+            "attempts": 2,
+            "verification": "passed",
+            "published": false,
+            "ci": null,
+            "sequence": 14,
+            "updatedAt": "2026-12-16T10:28:11.428Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-6795a6fc9cbfe6ee4ae1ed557ef430c0",
+            "ticket": "E2E-12160734-S07-RESTARTAFTER",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "284c97dc262bc2fd8297b2ae1bc9a4634b4be24f",
+            "pullRequest": 107,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 19,
+            "updatedAt": "2026-12-16T10:11:18.842Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-eebb125ca28b1e7e8aafb7c90f8fed00",
+            "ticket": "E2E-12160734-S06-RESTARTAFTER",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "bed22cac92bd18ddef36faa0af1c69c33564c167",
+            "pullRequest": 105,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 19,
+            "updatedAt": "2026-12-16T09:38:00.403Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-ab90b4860990f64a80b886019ce6286d",
+            "ticket": "E2E-12160734-S05-READBACKFAIL",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "2939dd52cdc23b34ba03fe300fe72582c492e684",
+            "pullRequest": 103,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 19,
+            "updatedAt": "2026-12-16T09:04:50.952Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-940c0ee20c34484f9b4d1f04715459cb",
+            "ticket": "E2E-12160734-S04-LOSTPRRESPON",
+            "kind": "initial",
+            "state": "completed",
+            "reason": "recovered",
+            "severity": "info",
+            "head": "d26083ea366d6524c5d1acccb55f09289c790f07",
+            "pullRequest": null,
+            "attempts": 2,
+            "verification": "passed",
+            "published": false,
+            "ci": null,
+            "sequence": 13,
+            "updatedAt": "2026-12-16T08:46:28.190Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-573f73dc1c861c9b3bb6aba4fa10d7bc",
+            "ticket": "E2E-12160734-S03-AFTERPUSHBEF",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "a676636735d25793ceca02d14ceed2f67fd8ebde",
+            "pullRequest": 99,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 22,
+            "updatedAt": "2026-12-16T08:29:34.455Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-23ab2436f0edc3ad237d8f5adeb916ad",
+            "ticket": "E2E-12160734-S02-FAILBEFOREPU",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "78e8062000785d223c0556edb5a923d5b098acf4",
+            "pullRequest": 95,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 19,
+            "updatedAt": "2026-12-16T07:53:22.688Z",
+            "partial": false
+          },
+          {
+            "jobId": "job-8673d2ddd75b1b438139698cfb058df5",
+            "ticket": "E2E-12160734-S01-SUCCESS",
+            "kind": "initial",
+            "state": "completed",
+            "reason": null,
+            "severity": "info",
+            "head": "0eac7ca3512f741247ebf8483738bdeade705775",
+            "pullRequest": 93,
+            "attempts": 2,
+            "verification": "passed",
+            "published": true,
+            "ci": null,
+            "sequence": 12,
+            "updatedAt": "2026-12-16T07:35:13.866Z",
+            "partial": false
+          }
+        ],
+        "total": 11,
+        "repository": "fixture",
+        "reportedBy": "dispatcher",
+        "nextCursor": null
+      }
+    }
+  },
+  "cursorAndReplay": {
+    "pages": 4,
+    "events": 183,
+    "retainedBefore": 183,
+    "retainedAfterReplay": 183,
+    "replayDeliveries": [
+      {
+        "state": "dispatch-state-after-push-before-pr",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-ci-failure",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-expired-authorization",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-fail-before-push",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-handoff",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-lost-pr-response",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-read-back-failure",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-remote-divergence",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-restart-after-pr",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-restart-after-push",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      },
+      {
+        "state": "dispatch-state-success",
+        "exit": 0,
+        "delivery": [
+          {
+            "delivered": 0,
+            "heartbeat": false,
+            "lastStatus": 200,
+            "nextAttemptAt": null,
+            "rejected": 0,
+            "skipped": 0,
+            "status": "caught-up",
+            "target": "demo-bcad4659"
+          }
+        ]
+      }
+    ]
+  },
+  "tenancy": {
+    "otherSenderIntoFixture": 403,
+    "otherSenderOwn": 200,
+    "otherReadsOwn": {
+      "isError": false,
+      "data": {
+        "jobs": [
+          {
+            "jobId": "job-ffffffffffffffffffffffffffffffff",
+            "ticket": "OTHER-1",
+            "kind": "initial",
+            "state": null,
+            "reason": null,
+            "severity": "info",
+            "head": null,
+            "pullRequest": null,
+            "attempts": 0,
+            "verification": null,
+            "published": false,
+            "ci": null,
+            "sequence": 1,
+            "updatedAt": "2026-12-16T08:16:02.469Z",
+            "partial": false
+          }
+        ],
+        "total": 1,
+        "repository": "other",
+        "reportedBy": "dispatcher",
+        "nextCursor": null
+      }
+    },
+    "otherReadsFixture": {
+      "isError": true,
+      "data": null,
+      "text": "{\"schema\":\"comforge-mcp-error/v1\",\"code\":\"repository-not-served\",\"message\":\"no dispatch events are served for this repository id\",\"exit\":1,\"retryable\":false,\"hint\":\"comforge_capabilities lists the repositories with knowledge and with a dispatch feed\",\"detail\":{\"repository\":\"fixture\"}}"
+    }
+  },
+  "claudeFixture": {
+    "exit": 0,
+    "seconds": 13,
+    "isError": false,
+    "numTurns": 4,
+    "result": "```json\n{\n  \"heartbeat\": \"fresh\",\n  \"totalJobs\": 11,\n  \"completed\": 9,\n  \"published\": 8,\n  \"ciFailing\": 1\n}\n```",
+    "version": "2.1.276 (Claude Code)"
+  },
+  "claudeCrossTenant": {
+    "exit": 0,
+    "seconds": 5,
+    "isError": false,
+    "numTurns": 3,
+    "result": "repository-not-served",
+    "version": "2.1.276 (Claude Code)"
+  },
+  "audit": [
+    {
+      "tool": "comforge_dispatch_status",
+      "principal": "fixture-owner",
+      "repository": "fixture",
+      "outcome": "ok",
+      "code": null
+    },
+    {
+      "tool": "comforge_dispatch_jobs",
+      "principal": "fixture-owner",
+      "repository": "fixture",
+      "outcome": "ok",
+      "code": null
+    },
+    {
+      "tool": "comforge_dispatch_jobs",
+      "principal": "other-tenant",
+      "repository": null,
+      "outcome": "refused",
+      "code": "repository-not-served"
+    }
+  ],
+  "revokedCredential": {
+    "status": 401
+  },
+  "staleHeartbeat": {
+    "isError": false,
+    "data": {
+      "schema": "comforge-dispatch-feed/v1",
+      "repositoryId": "1498458467",
+      "events": {
+        "retained": 183,
+        "oldestSeq": 1,
+        "newestSeq": 183
+      },
+      "lastEventReceivedAt": "2026-12-16T08:16:01.624Z",
+      "heartbeat": {
+        "at": "2026-12-16T08:16:01.633Z",
+        "ageSeconds": 114,
+        "staleAfterSeconds": 60,
+        "state": "stale"
+      },
+      "jobs": {
+        "total": 11,
+        "byState": {
+          "completed": 9,
+          "uncertain": 2
+        }
+      },
+      "repository": "fixture",
+      "fullName": "vikramrao1994/comforge-dispatch-e2e",
+      "reportedBy": "dispatcher"
+    }
+  },
+  "offlineReceiver": {
+    "note": "not meaningful here: every ledger was already caught up, so nothing was pending while the receiver was down. The offline and recovering behaviour is measured in benchmark-events.json.",
+    "raw": {
+      "whileDown": [
+        {
+          "state": "dispatch-state-after-push-before-pr",
+          "exit": 0,
+          "delivery": [
+            {
+              "delivered": 0,
+              "heartbeat": false,
+              "lastStatus": 200,
+              "nextAttemptAt": null,
+              "rejected": 0,
+              "skipped": 0,
+              "status": "caught-up",
+              "target": "demo-bcad4659"
+            }
+          ]
+        }
+      ],
+      "afterBackoff": [
+        {
+          "state": "dispatch-state-after-push-before-pr",
+          "exit": 0,
+          "delivery": [
+            {
+              "delivered": 0,
+              "heartbeat": false,
+              "lastStatus": 200,
+              "nextAttemptAt": null,
+              "rejected": 0,
+              "skipped": 0,
+              "status": "caught-up",
+              "target": "demo-bcad4659"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

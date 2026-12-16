@@ -1,0 +1,78 @@
+{
+  "schema": "comforge-dispatch-001/handoff/v1",
+  "setup": "A local Git fixture (bare remote, primary clone, operator mode), the in-process fake GitHub of the CLI tests, a specification asking for two committed files, authorize --client claude-code,codex --delivery none --launches 2, recovery.enabled and recovery.switchAgents. Launch 1 is the real Claude Code (haiku) behind a shim that lets it finish and then replaces its result with an injected usage-limit error: the provider failure is simulated, the work and the second client are real. A stand-in for the comforge CLI was on the agents' PATH. No real remote, no pull request, no paid API.",
+  "host": {
+    "platform": "darwin arm64",
+    "runtime": "bun 1.4.1"
+  },
+  "steps": [
+    {
+      "step": "doctor",
+      "ok": true,
+      "agents": [
+        "agent:claude-code pass",
+        "agent:codex pass"
+      ]
+    },
+    {
+      "step": "launch 1 (real Claude Code, result replaced by an injected usage limit)",
+      "seconds": 43,
+      "state": "failed",
+      "reason": "agent-usage-limit",
+      "recovery": {
+        "class": "provider-unavailable",
+        "action": "launch"
+      },
+      "commitsSinceBase": "1",
+      "dirty": false,
+      "files": [
+        "alpha.txt",
+        "beta.txt",
+        "check.sh",
+        "comforge.config.json"
+      ]
+    },
+    {
+      "step": "launch 2 (real Codex CLI, continuation prompt)",
+      "seconds": 27,
+      "state": "completed",
+      "reason": "delivery-not-authorized",
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "exit": {
+            "cancelled": false,
+            "code": 1,
+            "signal": null,
+            "timedOut": false
+          }
+        },
+        {
+          "agent": "codex",
+          "continuation": true,
+          "exit": {
+            "cancelled": false,
+            "code": 0,
+            "signal": null,
+            "timedOut": false
+          }
+        }
+      ],
+      "outcome": {
+        "status": "completed",
+        "summary": "Reviewed the existing implementation; both required files are correct, validation passed, and the checkout is clean."
+      },
+      "verifiedHead": "7051b6f7779330bd56113ddea271e0eecb7fdc28",
+      "head": "7051b6f7779330bd56113ddea271e0eecb7fdc28",
+      "commitsSinceBase": "1",
+      "authors": [
+        "Create alpha and beta files"
+      ],
+      "dirty": false,
+      "alpha": "alpha\n",
+      "beta": "beta\n",
+      "launchesUsed": 2
+    }
+  ]
+}

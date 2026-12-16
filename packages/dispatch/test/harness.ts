@@ -1,0 +1,652 @@
+import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { keyIdFor } from "@comforge/core";
+import { createMemoryLedger, type Ledger } from "@comforge/ledger";
+import {
+  AgentRegistry,
+  type Authorization,
+  BUILT_IN_AGENTS,
+  type CandidateRef,
+  type ChecksState,
+  createDispatcher,
+  createDispatchStore,
+  type DispatchConfig,
+  type DispatcherOptions,
+  type DispatchStore,
+  type HostFacts,
+  LifecycleError,
+  type LifecyclePort,
+  type ProcessPort,
+  type ProcessResult,
+  type ProcessSpec,
+  parseDispatchConfig,
+  type RemoteState,
+  SCHEMAS,
+  type StoredRecord,
+  signingBytes,
+  type TrackerPort,
+  type TrustedKey,
+} from "../src/index.ts";
+
+/**
+ * A deterministic world for the dispatcher: a fake GitHub (issues, pull requests, reviews,
+ * comments, keys), a fake lifecycle with real checkout directories, a fake agent process with a
+ * scripted behaviour, and a clock the test moves. No network, no credential, no model.
+ */
+
+export const REPO = "acme/widgets";
+export const REPO_ID = 4242;
+export const DIGEST = "a".repeat(64);
+export const DIGEST_2 = "b".repeat(64);
+export const HEAD = "1".repeat(40);
+export const HEAD_2 = "2".repeat(40);
+export const HEAD_3 = "3".repeat(40);
+export const OTHER_HEAD = "9".repeat(40);
+
+export type Behaviour =
+  | "commit"
+  | "no-commit"
+  | "exit-1"
+  | "timeout"
+  | "blocked"
+  | "dirty"
+  | "hang-until-abort"
+  | "no-outcome"
+  | "usage-limit"
+  | "auth-lost"
+  | "outage"
+  | "fake-limit-text";
+export type DeliverStep =
+  | "complete"
+  | "incomplete"
+  | "refused"
+  | "throws"
+  | "throws-after-push"
+  | "throws-after-pr"
+  | "lost-response"
+  | "incomplete-after-pr";
+export const REVIEW_DIGEST = "c".repeat(64);
+
+export interface World {
+  issues: Map<number, { open: boolean; digestMatches: boolean; ticket: string; digest: string }>;
+  prs: Map<
+    number,
+    {
+      open: boolean;
+      merged: boolean;
+      headSha: string;
+      baseBranch: string;
+      sameRepository: boolean;
+      initiative: { ticket: string; issue: number; digest: string } | null;
+    }
+  >;
+  reviews: Map<
+    number,
+    {
+      commentId: number;
+      reviewedHead: string;
+      digest: string;
+      verdict: "no_blocking_findings" | "revision_recommended" | "insufficient_evidence";
+      trusted: boolean;
+      stale: boolean;
+    }
+  >;
+  comments: Map<number, { commentId: number; body: string }[]>;
+  keys: TrustedKey[];
+  identity: { repository: string; repositoryId: number; defaultBranch: string };
+  /** Refs `discover` returns. */
+  discoverable: CandidateRef[];
+  /** Checkout heads by checkout path; the fake agent advances them. */
+  heads: Map<string, { sha: string; clean: boolean }>;
+  initiatives: Map<string, { checkout: string; stage: string; pullRequest: number | null }>;
+  calls: string[];
+  /** What the fake agent does on launch. */
+  agent: {
+    behaviour: Behaviour;
+    /** Behaviours of successive launches (then `behaviour`), and per agent id when set. */
+    script?: Behaviour[];
+    scripts?: Record<string, Behaviour[]>;
+    /** Whether the sign-in status command reports a sign-in. */
+    loggedIn?: boolean;
+    authMethod: string;
+    version: string;
+    beforeExit?: () => Promise<void> | void;
+  };
+  lifecycle: {
+    prepare?: () => never;
+    verify: "PASS" | "FAIL" | "UNAVAILABLE";
+    deliver: DeliverStep;
+    /** Results of successive executed deliveries (then `deliver`) and verifications (then `verify`). */
+    deliverScript?: DeliverStep[];
+    verifyScript?: ("PASS" | "FAIL" | "UNAVAILABLE" | "throws")[];
+    stageAfterDeliver: string;
+  };
+  /**
+   * The remote as the lifecycle would read it back; null = the port has no `remote` (an older
+   * embedder). `remoteReads` scripts failures of the read itself.
+   */
+  remote: RemoteState | null;
+  remoteReads: ("ok" | "throws")[];
+  /** Writes still unknown after each reconciliation (then 0). */
+  unresolvedWrites: number[];
+  /** The unknown writes are ones a complete search finds no copy of (abandonable). */
+  unfoundWrites?: boolean;
+  /** What a delivery really did: pushes of the branch and pull requests opened. */
+  pushes: number;
+  pullRequestsOpened: number;
+  checks: ChecksState | null;
+  /** Makes tracker reads fail (offline, rate limit) while true. */
+  offline: boolean;
+  /** Prompts given to launched agents, in order. */
+  prompts: string[];
+  launchedAgents: string[];
+  commits: number;
+  spawned: ProcessSpec[];
+  /** Agent settings that differ from the base (per call: before launch, after the run). */
+  settingsChanged: string[][];
+  /** A Git directory the fake checkout reports, and a write the fake agent makes into it. */
+  gitDir: string | null;
+  tamperGit: boolean;
+  alive: Set<number>;
+  root: string;
+}
+
+export function newWorld(): World {
+  const root = mkdtempSync(path.join(tmpdir(), "dispatch-world-"));
+  return {
+    issues: new Map([
+      [12, { open: true, digestMatches: true, ticket: "ACME-101", digest: DIGEST }],
+    ]),
+    prs: new Map(),
+    reviews: new Map(),
+    comments: new Map(),
+    keys: [],
+    identity: { repository: REPO, repositoryId: REPO_ID, defaultBranch: "main" },
+    discoverable: [{ repositoryId: REPO_ID, kind: "initial", issue: 12 }],
+    heads: new Map(),
+    initiatives: new Map(),
+    calls: [],
+    agent: { behaviour: "commit", authMethod: "claude.ai", version: "2.1.276" },
+    lifecycle: { verify: "PASS", deliver: "complete", stageAfterDeliver: "published" },
+    spawned: [],
+    settingsChanged: [],
+    gitDir: null,
+    tamperGit: false,
+    alive: new Set(),
+    root,
+    remote: { head: null, relation: "absent", pullRequest: null },
+    remoteReads: [],
+    unresolvedWrites: [],
+    pushes: 0,
+    pullRequestsOpened: 0,
+    checks: null,
+    offline: false,
+    prompts: [],
+    launchedAgents: [],
+    commits: 0,
+  };
+}
+
+export function tracker(world: World): TrackerPort {
+  return {
+    async identity() {
+      if (world.offline) throw new Error("offline");
+      return world.identity;
+    },
+    async checks() {
+      if (!world.checks) throw new Error("no checks");
+      return world.checks;
+    },
+    async discover() {
+      world.calls.push("discover");
+      return world.discoverable;
+    },
+    async specification(issue) {
+      const i = world.issues.get(issue);
+      return i
+        ? {
+            issue,
+            open: i.open,
+            digestMatches: i.digestMatches,
+            ticket: i.ticket,
+            digest: i.digest,
+            isPullRequest: false,
+          }
+        : {
+            issue,
+            open: false,
+            digestMatches: false,
+            ticket: null,
+            digest: null,
+            isPullRequest: false,
+          };
+    },
+    async pullRequest(pr) {
+      const p = world.prs.get(pr);
+      if (!p) throw new Error("no such pull request");
+      return { number: pr, ...p };
+    },
+    async latestReview(pr) {
+      return world.reviews.get(pr) ?? null;
+    },
+    async comments(issue) {
+      return world.comments.get(issue) ?? [];
+    },
+    async trustedKeys() {
+      return world.keys;
+    },
+  };
+}
+
+export function lifecycle(world: World): LifecyclePort {
+  return {
+    async prepare(input) {
+      world.calls.push(
+        `prepare:${input.kind}:${input.ticket}${input.reviewedHead ? `@${input.reviewedHead.slice(0, 4)}` : ""}`,
+      );
+      world.lifecycle.prepare?.();
+      const initiative = input.ticket;
+      const checkout = path.join(world.root, "agents", initiative.toLowerCase());
+      mkdirSync(checkout, { recursive: true });
+      // Like `start` and `revise` on an existing initiative: the checkout's work is left as it is.
+      if (!world.heads.has(checkout))
+        world.heads.set(checkout, { sha: input.reviewedHead ?? HEAD, clean: true });
+      world.initiatives.set(initiative, {
+        checkout,
+        stage: "started",
+        pullRequest: input.pullRequest ?? null,
+      });
+      return { initiative, checkout };
+    },
+    async status(initiative) {
+      const i = world.initiatives.get(initiative);
+      return i
+        ? { stage: i.stage, checkout: i.checkout, pullRequest: i.pullRequest }
+        : { stage: "missing", checkout: null, pullRequest: null };
+    },
+    async agentSettingsChanged() {
+      return world.settingsChanged.shift() ?? [];
+    },
+    async head(checkout) {
+      return {
+        ...(world.heads.get(checkout) ?? { sha: HEAD, clean: true }),
+        ...(world.gitDir ? { gitDirs: [world.gitDir] } : {}),
+      };
+    },
+    async verify(initiative) {
+      world.calls.push(`verify:${initiative}`);
+      const i = world.initiatives.get(initiative);
+      const head = i ? world.heads.get(i.checkout) : undefined;
+      const status = world.lifecycle.verifyScript?.shift() ?? world.lifecycle.verify;
+      if (status === "throws") throw new LifecycleError("failed", "runner-failed", "no runner");
+      return { status, commit: head?.sha ?? HEAD };
+    },
+    ...(world.remote
+      ? {
+          async remote() {
+            world.calls.push("remote");
+            if ((world.remoteReads.shift() ?? "ok") === "throws") throw new Error("rate limited");
+            return world.remote as RemoteState;
+          },
+          async reconcileWrites(_initiative: string, options?: { abandonUnfound?: boolean }) {
+            world.calls.push(`reconcile-writes${options?.abandonUnfound ? ":abandon" : ""}`);
+            // A write no search finds is given up only on request.
+            if (options?.abandonUnfound && world.unfoundWrites) {
+              world.unresolvedWrites = [];
+              return { unresolved: 0 };
+            }
+            return { unresolved: world.unresolvedWrites.shift() ?? 0 };
+          },
+        }
+      : {}),
+    async deliver(input) {
+      world.calls.push(
+        `deliver:${input.execute ? "execute" : "plan"}:${input.draft ? "draft" : "ready"}`,
+      );
+      if (!input.execute) return { delivery: "planned", pullRequest: null };
+      const step = world.lifecycle.deliverScript?.shift() ?? world.lifecycle.deliver;
+      if (step === "refused")
+        throw new LifecycleError("refused", "authorization-required", "no authorization");
+      if (step === "throws") throw new LifecycleError("failed", "github-failed", "network");
+      if (step === "incomplete") return { delivery: "incomplete", pullRequest: null };
+      const i = world.initiatives.get(input.initiative);
+      const head = (i ? world.heads.get(i.checkout)?.sha : undefined) ?? HEAD;
+      // Like the lifecycle: a branch already at the head is not pushed again, an open pull
+      // request of the branch is reused, never opened twice.
+      const push = () => {
+        if (!world.remote || world.remote.head === head) return;
+        world.pushes += 1;
+        // An open pull request of the branch follows the branch.
+        world.remote = {
+          ...world.remote,
+          head,
+          relation: "at-head",
+          pullRequest: world.remote.pullRequest
+            ? { ...world.remote.pullRequest, headSha: head }
+            : null,
+        };
+      };
+      const open = () => {
+        if (!world.remote) return;
+        if (!world.remote.pullRequest) world.pullRequestsOpened += 1;
+        world.remote = {
+          ...world.remote,
+          pullRequest: { number: world.remote.pullRequest?.number ?? 77, headSha: head },
+        };
+      };
+      // Never forced: a branch that moved away rejects the update.
+      if (world.remote?.relation === "diverged")
+        throw new LifecycleError("failed", "git-failed", "the branch update was rejected");
+      push();
+      if (step === "throws-after-push") throw new LifecycleError("failed", "github-failed", "net");
+      open();
+      if (step === "throws-after-pr") throw new LifecycleError("failed", "github-failed", "net");
+      if (step === "incomplete-after-pr") return { delivery: "incomplete", pullRequest: null };
+      if (i) {
+        i.stage = world.lifecycle.stageAfterDeliver;
+        i.pullRequest = i.pullRequest ?? 77;
+      }
+      if (step === "lost-response") throw new Error("socket hang up");
+      return { delivery: "complete", pullRequest: i?.pullRequest ?? 77 };
+    },
+  };
+}
+
+const outcomeJson = (status: "completed" | "blocked") =>
+  JSON.stringify({
+    type: "result",
+    structured_output: {
+      schema: SCHEMAS.outcome,
+      status,
+      summary: "did the work",
+      title: "ACME-101: widgets",
+      completion: { issueType: "feature", outcome: "completed" },
+    },
+  });
+
+export function processes(world: World): ProcessPort {
+  let nextPid = 50_000;
+  const result = (over: Partial<ProcessResult>): ProcessResult => ({
+    code: 0,
+    signal: null,
+    timedOut: false,
+    cancelled: false,
+    spawnError: null,
+    stdout: "",
+    stderr: "",
+    truncated: false,
+    outputDigest: "0".repeat(64),
+    ...over,
+  });
+  return {
+    async run(spec) {
+      world.spawned.push(spec);
+      if (spec.args[0] === "--version")
+        return result({ stdout: `${world.agent.version} (Claude Code)\n` });
+      if (spec.args[0] === "login") return result({ stdout: "Logged in using ChatGPT\n" });
+      if (spec.args[0] === "auth")
+        return result({
+          stdout: JSON.stringify({
+            loggedIn: world.agent.loggedIn !== false,
+            authMethod: world.agent.authMethod,
+            email: "someone@example.com",
+          }),
+        });
+      const pid = nextPid++;
+      world.alive.add(pid);
+      await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
+      const agentId = path.basename(spec.executable) === "codex" ? "codex" : "claude-code";
+      const b =
+        world.agent.scripts?.[agentId]?.shift() ??
+        world.agent.script?.shift() ??
+        world.agent.behaviour;
+      world.launchedAgents.push(agentId);
+      world.prompts.push(spec.stdin ?? spec.args.at(-1) ?? "");
+      // Codex has no structured output: its outcome is the line in its output.
+      const done = (status: "completed" | "blocked") =>
+        agentId === "codex"
+          ? `COMFORGE-OUTCOME ${JSON.stringify(JSON.parse(outcomeJson(status)).structured_output)}`
+          : outcomeJson(status);
+      try {
+        await world.agent.beforeExit?.();
+        if (b === "hang-until-abort")
+          await new Promise<void>((resolve) => {
+            if (spec.signal?.aborted) resolve();
+            spec.signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+        if (spec.signal?.aborted) return result({ code: null, signal: "SIGTERM", cancelled: true });
+        if (b === "timeout") return result({ code: null, signal: "SIGTERM", timedOut: true });
+        if (b === "exit-1") return result({ code: 1, stderr: "segmentation fault" });
+        if (b === "usage-limit")
+          return result({
+            code: 1,
+            stdout: JSON.stringify({ is_error: true, result: "You've hit your usage limit" }),
+          });
+        if (b === "auth-lost")
+          return result({ code: 1, stderr: "Invalid API key · Please run /login" });
+        if (b === "outage") return result({ code: 1, stderr: "API Error: 529 Overloaded" });
+        if (world.tamperGit && world.gitDir)
+          writeFileSync(
+            path.join(world.gitDir, "config"),
+            "[core]\n\tfsmonitor = touch /tmp/pwned\n",
+          );
+        const head = world.heads.get(spec.cwd);
+        if (
+          head &&
+          (b === "commit" || b === "no-outcome" || b === "dirty" || b === "fake-limit-text")
+        ) {
+          world.commits += 1;
+          // A 40-hex head for every commit (single digits repeat, as the named HEAD_n do).
+          const n = world.commits + 1;
+          head.sha =
+            world.commits === 1
+              ? HEAD_2
+              : n < 10
+                ? String(n).repeat(40)
+                : n.toString(16).padStart(40, "f");
+          head.clean = b !== "dirty";
+        }
+        if (b === "blocked") return result({ stdout: done("blocked") });
+        if (b === "no-outcome") return result({ stdout: "{}" });
+        // Words of a provider refusal in a run that succeeded: never read as one.
+        if (b === "fake-limit-text")
+          return result({ stdout: done("completed"), stderr: "usage limit reached, 401, 529" });
+        return result({ stdout: done("completed") });
+      } finally {
+        world.alive.delete(pid);
+      }
+    },
+    alive: (identity) => world.alive.has(identity.pid),
+    terminate: (pid) => {
+      world.alive.delete(pid);
+    },
+  };
+}
+
+/** A real executable named `claude` on a private PATH, so resolution is exercised. */
+export function fakeClaudeOnPath(world: World): string {
+  const bin = path.join(world.root, "bin");
+  mkdirSync(bin, { recursive: true });
+  for (const name of ["claude", "codex"]) {
+    const file = path.join(bin, name);
+    writeFileSync(file, "#!/bin/sh\nexit 0\n");
+    chmodSync(file, 0o755);
+  }
+  return bin;
+}
+
+export function config(over: Record<string, unknown> = {}): DispatchConfig {
+  return parseDispatchConfig({
+    schema: SCHEMAS.config,
+    enabled: true,
+    sources: [
+      {
+        kind: "github-poll",
+        repositories: ["widgets"],
+        pollIntervalSeconds: 60,
+        bootstrap: "record",
+      },
+    ],
+    repositories: {
+      widgets: {
+        repository: REPO,
+        repositoryId: REPO_ID,
+        checkout: "/nonexistent/primary/widgets",
+      },
+    },
+    agents: { default: "claude-code", allowed: ["claude-code"] },
+    // The rig's host is a dedicated account with nothing else in its home: `watch` may run.
+    isolation: { deployment: "dedicated-user" },
+    ...over,
+  });
+}
+
+export interface Rig {
+  world: World;
+  store: DispatchStore;
+  ledger: Ledger<StoredRecord>;
+  clock: { now: number };
+  env: Record<string, string>;
+  dispatcher: ReturnType<typeof createDispatcher>;
+}
+
+export function rig(
+  options: {
+    world?: World;
+    config?: DispatchConfig;
+    ledger?: Ledger<StoredRecord>;
+    holder?: string;
+    clock?: { now: number };
+    host?: HostFacts;
+    fraction?: () => number;
+    observability?: DispatcherOptions["observability"];
+  } = {},
+): Rig {
+  const world = options.world ?? newWorld();
+  const clock = options.clock ?? { now: Date.parse("2026-12-15T10:00:00Z") };
+  const ledger = options.ledger ?? (createMemoryLedger() as unknown as Ledger<StoredRecord>);
+  const store = createDispatchStore({
+    ledger,
+    clock: () => clock.now,
+    holder: options.holder ?? "test-holder",
+  });
+  const env = {
+    PATH: fakeClaudeOnPath(world),
+    HOME: world.root,
+    GH_TOKEN: `ghp_${"canaryCANARY".repeat(3)}`,
+    ANTHROPIC_API_KEY: `sk-ant-${"canary-".repeat(3)}`,
+    COMFORGE_GRANT_KEY: "canary-signing-key",
+  };
+  const dispatcher = createDispatcher({
+    config: options.config ?? config(),
+    store,
+    agents: new AgentRegistry(BUILT_IN_AGENTS),
+    repositories: () => ({ tracker: tracker(world), lifecycle: lifecycle(world) }),
+    processes: processes(world),
+    clock: () => clock.now,
+    env,
+    scratchParent: world.root,
+    ...(options.observability ? { observability: options.observability } : {}),
+    host: options.host ?? cleanHost(world.root),
+    random: {
+      uuid: () => randomUUID(),
+      nonce: () => randomBytes(16).toString("hex"),
+      // Mid-range: no jitter, so a test can name the exact retry time.
+      fraction: options.fraction ?? (() => 0.5),
+    },
+  });
+  return { world, store, ledger, clock, env, dispatcher };
+}
+
+/** A dedicated account on Linux with an empty home. */
+export function cleanHost(home: string, over: Partial<HostFacts> = {}): HostFacts {
+  return { platform: "linux", uid: 1001, home, exists: () => false, list: () => [], ...over };
+}
+
+/**
+ * A ledger that dies: after the first write `when` matches, every later write throws, as if the
+ * dispatcher process had been killed right after that write reached the disk.
+ */
+export function crashingLedger(
+  inner: Ledger<StoredRecord>,
+  when: (record: StoredRecord) => boolean,
+): Ledger<StoredRecord> & { dead: boolean } {
+  const wrapped = {
+    ...inner,
+    dead: false,
+    get: (id: string) => inner.get(id),
+    async create(record: StoredRecord) {
+      if (wrapped.dead) throw new Error("killed");
+      const ok = await inner.create(record);
+      if (ok && when(record)) wrapped.dead = true;
+      return ok;
+    },
+    async replace(id: string, version: number, record: StoredRecord) {
+      if (wrapped.dead) throw new Error("killed");
+      const ok = await inner.replace(id, version, record);
+      if (ok && when(record)) wrapped.dead = true;
+      return ok;
+    },
+  };
+  return wrapped as unknown as Ledger<StoredRecord> & { dead: boolean };
+}
+
+/** An owner key, trusted by the fake repository's committed configuration. */
+export function ownerKey(world: World) {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  const key = { keyId: keyIdFor(publicKeyPem), publicKeyPem };
+  world.keys.push(key);
+  return { key, privateKey };
+}
+
+export function signedAuthorization(
+  signer: ReturnType<typeof ownerKey>,
+  over: Partial<Authorization> = {},
+  at = Date.parse("2026-12-15T10:00:00Z"),
+) {
+  const authorization: Authorization = {
+    schema: SCHEMAS.authorization,
+    authorizationId: randomUUID(),
+    nonce: randomBytes(16).toString("hex"),
+    repository: REPO,
+    repositoryId: REPO_ID,
+    ticket: "ACME-101",
+    issue: 12,
+    specDigest: DIGEST,
+    kind: "initial",
+    agents: ["claude-code"],
+    maxLaunches: 2,
+    delivery: "draft",
+    issuedAt: new Date(at).toISOString(),
+    expiresAt: new Date(at + 24 * 3_600_000).toISOString(),
+    ...over,
+  };
+  const signature = sign(null, signingBytes(authorization), signer.privateKey).toString(
+    "base64url",
+  );
+  return { authorization, keyId: signer.key.keyId, signature };
+}
+
+/** A revision world: PR 30 of initiative ACME-101 with a trusted review asking for changes at HEAD. */
+export function withRevision(world: World): void {
+  world.prs.set(30, {
+    open: true,
+    merged: false,
+    headSha: HEAD,
+    baseBranch: "main",
+    sameRepository: true,
+    initiative: { ticket: "ACME-101", issue: 12, digest: DIGEST },
+  });
+  world.reviews.set(30, {
+    commentId: 900,
+    reviewedHead: HEAD,
+    digest: REVIEW_DIGEST,
+    verdict: "revision_recommended",
+    trusted: true,
+    stale: false,
+  });
+  world.discoverable = [{ repositoryId: REPO_ID, kind: "revision", pullRequest: 30 }];
+}

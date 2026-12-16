@@ -76,10 +76,10 @@ describe("the package registry", () => {
     expect(() => assertRegistry(crossWorkflow)).toThrow(/ships @comforge\/core's npm workflow/);
   });
 
-  test("dependencies run one way: github on core, the cli on all three, the mcp on the cli, nothing on the mcp", () => {
-    expect(dependentsOf("@comforge/core")).toEqual(["@comforge/github", "@comforge/cli", "@comforge/mcp"]);
+  test("dependencies run one way: github on core, dispatch on core and ledger, the cli on them, the mcp on the cli, nothing on the mcp", () => {
+    expect(dependentsOf("@comforge/core")).toEqual(["@comforge/github", "@comforge/cli", "@comforge/mcp", "@comforge/dispatch"]);
     expect(dependentsOf("@comforge/github")).toEqual(["@comforge/cli", "@comforge/mcp"]);
-    expect(dependentsOf("@comforge/ledger")).toEqual(["@comforge/cli", "@comforge/mcp"]);
+    expect(dependentsOf("@comforge/ledger")).toEqual(["@comforge/dispatch", "@comforge/cli", "@comforge/mcp"]);
     expect(dependentsOf("@comforge/cli")).toEqual(["@comforge/mcp"]);
     expect(dependentsOf("@comforge/mcp")).toEqual([]);
     expect(() => profileOf("@comforge/agents")).toThrow(/not a releasable Comforge package/);

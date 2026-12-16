@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The completion template handed to a dispatched agent shows each list element type (a path for changedArtifacts, a note for limitations and nextSteps).",
+  "breaking": null,
+  "covers": ["7f7854e522889705f92686b0301257837d43b843"]
+}

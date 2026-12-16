@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Dispatch monitoring: a job's events shrink to fit one result, a resource read hides a feed's error, the events summary names a cursor past a replaced store, and a broken @comforge/dispatch install is reported.",
+  "breaking": null,
+  "covers": ["5c2ae4a75c9ad0c81a4a73b4254a422dfb8dd1ac"]
+}

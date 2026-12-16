@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "The agent receives its verified specification, review and completion template as files in the checkout Git directory (it holds no credential to read GitHub); a commit whose ticket is not a trailer gets one corrective launch.",
+  "breaking": null,
+  "covers": ["06a643c073b1292f78fe196e8b18ef0e25029158"]
+}

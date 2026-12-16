@@ -31,7 +31,7 @@ Every call gets one of two answers:
 | Class | Codes | What the agent is told |
 |---|---|---|
 | redirect | `git-push`, `github-pr-write`, `github-comment`, `github-issue-create`, `github-api-write` | the Comforge command (`publish`, `deliver`, `complete`, `spec publish`, `review publish`), plan first |
-| prohibited | `git-force-push`, `remote-ref-delete`, `github-merge`, `github-review`, `github-close`, `github-release`, `github-admin`, `github-write`, `package-publish`, `credential-exposure`, `hook-config-write` | an owner action; ask the owner (no Comforge command is invented for it) |
+| prohibited | `git-force-push`, `remote-ref-delete`, `github-merge`, `github-review`, `github-close`, `github-release`, `github-admin`, `github-write`, `package-publish`, `credential-exposure`, `hook-config-write`, `dispatch-control` (steering `comforge dispatch`: `authorize`, `run`, `watch`, `resume`, `pause`, `cancel`, `retry`, `recover`, `enqueue`, `scan --record`) | an owner action; ask the owner (no Comforge command is invented for it) |
 | opaque | `opaque-governed` | the command hides a Git or GitHub operation from the check; run it plainly or use Comforge |
 | test-driven ([TDD policy](test-driven-development.md#where-it-is-enforced)) | `tdd-implementation-before-red`, `tdd-protected-test-write`, `tdd-phase-transition-denied` (redirect); `tdd-policy-write` (prohibited); `tdd-state-unavailable` (opaque) | the cycle's next step (`comforge tdd red`, `tdd reset`); applies only in a checkout whose initiative runs a TDD policy |
 

@@ -64,15 +64,15 @@ ${body.join("\n")}
 }
 
 function architecture(): string {
-  const W = 1020;
-  const three = (i: number) => 24 + i * 328;
+  const W = 1184;
+  const three = (i: number) => 24 + i * 384;
   const six = (i: number) => 24 + i * 163;
   const body = [
     `<text x="24" y="30" class="label">WHO CALLS IT</text>`,
     box({
       x: three(0),
       y: 40,
-      w: 300,
+      w: 368,
       h: 46,
       title: "People, scripts, CI, agents with a shell",
       kind: "people",
@@ -80,7 +80,7 @@ function architecture(): string {
     box({
       x: three(1),
       y: 40,
-      w: 300,
+      w: 368,
       h: 46,
       title: "MCP clients",
       lines: ["Claude Code · Codex · other MCP clients"],
@@ -89,19 +89,19 @@ function architecture(): string {
     box({
       x: three(2),
       y: 40,
-      w: 300,
+      w: 368,
       h: 46,
       title: "Your own server or platform",
       kind: "people",
     }),
-    arrow(three(0) + 150, 86, three(0) + 150, 112),
-    arrow(three(1) + 150, 86, three(1) + 150, 112),
-    arrow(three(2) + 150, 86, three(2) + 150, 112),
+    arrow(three(0) + 184, 86, three(0) + 184, 112),
+    arrow(three(1) + 184, 86, three(1) + 184, 112),
+    arrow(three(2) + 184, 86, three(2) + 184, 112),
     `<text x="24" y="108" class="label">INTERFACES</text>`,
     box({
       x: three(0),
       y: 114,
-      w: 300,
+      w: 368,
       h: 52,
       title: "comforge",
       lines: ["@comforge/cli"],
@@ -111,7 +111,7 @@ function architecture(): string {
     box({
       x: three(1),
       y: 114,
-      w: 300,
+      w: 368,
       h: 52,
       title: "comforge-mcp",
       lines: ["@comforge/mcp · stdio, Streamable HTTP"],
@@ -121,15 +121,15 @@ function architecture(): string {
     box({
       x: three(2),
       y: 114,
-      w: 300,
+      w: 368,
       h: 52,
       title: "TypeScript SDK",
       lines: ["lifecycle services · MCP host services"],
       kind: "accent",
     }),
-    arrow(three(0) + 150, 166, three(0) + 150, 196),
-    arrow(three(1) + 150, 166, three(1) + 150, 196),
-    arrow(three(2) + 150, 166, three(2) + 150, 196),
+    arrow(three(0) + 184, 166, three(0) + 184, 196),
+    arrow(three(1) + 184, 166, three(1) + 184, 196),
+    arrow(three(2) + 184, 166, three(2) + 184, 196),
     box({
       x: 24,
       y: 198,
@@ -137,7 +137,7 @@ function architecture(): string {
       h: 52,
       title: "One set of services behind every interface",
       lines: [
-        "lifecycle: specification · start · adopt · verify · deliver · recover · cleanup   |   knowledge · repository and security policy · artifacts",
+        "lifecycle: specification · start · adopt · verify · deliver · recover · cleanup   |   knowledge · repository and security policy · artifacts · local dispatch",
       ],
     }),
     `<text x="24" y="278" class="label">LIBRARIES (BUILT ON)</text>`,
@@ -195,6 +195,15 @@ function architecture(): string {
       lines: ["optional: verified files", "on issues and PRs"],
       mono: true,
     }),
+    box({
+      x: six(6),
+      y: 288,
+      w: 155,
+      h: 62,
+      title: "@comforge/dispatch",
+      lines: ["optional: authorized", "jobs, local agents"],
+      mono: true,
+    }),
     `<text x="24" y="380" class="label">WHAT IT TOUCHES</text>`,
     box({
       x: six(0),
@@ -250,13 +259,22 @@ function architecture(): string {
       lines: ["issue and release assets"],
       kind: "outer",
     }),
+    box({
+      x: six(6),
+      y: 386,
+      w: 155,
+      h: 46,
+      title: "Local agents",
+      lines: ["your signed-in clients"],
+      kind: "outer",
+    }),
     `<text x="24" y="458" class="t-sub">Never merges, approves, deploys or closes an issue: every approval stays with people.</text>`,
   ];
   return frame(
     W,
     476,
-    "Comforge architecture: eight packages",
-    "Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, and artifacts. They are built on six libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript, Rust and Go analyzers) and the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests). They act on Git checkouts, GitHub, local state, committed documents, source and GitHub file storage. Comforge never merges, approves, deploys or closes an issue.",
+    "Comforge architecture: nine packages",
+    "Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, artifacts and local dispatch. They are built on seven libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript, Rust and Go analyzers), the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests) and the optional @comforge/dispatch (owner-authorized jobs run by locally signed-in coding agents). They act on Git checkouts, GitHub, local state, committed documents, source, GitHub file storage and the person's own agent clients. Comforge never merges, approves, deploys or closes an issue.",
     body,
   );
 }

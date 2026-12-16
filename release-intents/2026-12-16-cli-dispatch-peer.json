@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The optional @comforge/dispatch peer pins 0.1.0, the version released in the same round.",
+  "breaking": null,
+  "covers": ["6b2a2882b84c20f9e69f837e5666a39b68f842dc"]
+}

@@ -1,6 +1,6 @@
 # Architecture
 
-![Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services, built on six libraries: core, github, ledger, and the optional knowledge, validation and artifacts packages; they act on Git, GitHub, local state, committed documents, source and GitHub file storage](../assets/diagrams/architecture.svg)
+![Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services, built on seven libraries: core, github, ledger, and the optional knowledge, validation, artifacts and dispatch packages; they act on Git, GitHub, local state, committed documents, source, GitHub file storage and the person's own agent clients](../assets/diagrams/architecture.svg)
 
 ## Packages
 
@@ -12,7 +12,8 @@
 | `@comforge/knowledge` | Optional. A derived index over a repository's committed Markdown: policy-driven discovery, FTS5 retrieval on a caller-opened SQLite connection, explicit freshness, exact-revision bundles, injected embedder | zod | published 0.1.2 |
 | `@comforge/validation` | Optional. Repository hygiene, architecture and agent-security policy engines over a language-independent dependency graph; TypeScript, Rust and Go analyzers and external scanners as optional peers | none | published 0.7.0 |
 | `@comforge/artifacts` | Optional. Files exchanged on issues and pull requests: a verified manifest per file, native GitHub storage first, discovery without download, byte-exact retrieval, revocation | zod | published 0.2.1 |
-| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, validation and artifacts, optional) | published 0.21.0 |
+| `@comforge/dispatch` | Optional. A local dispatcher: owner-authorized jobs in a compare-and-swap ledger, agent adapters (Claude Code, Codex, OpenCode), a process supervisor, and typed ports to GitHub reads and the lifecycle | core, ledger | in the repository, not yet published |
+| `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, validation, artifacts and dispatch, optional) | published 0.21.0 |
 | `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge and artifacts, optional) | published 0.15.0 |
 
 ### Package dependencies
@@ -20,7 +21,7 @@
 ```mermaid
 flowchart TD
   accTitle: Package dependencies
-  accDescr: The MCP server depends on the CLI, core, github and ledger packages; the CLI depends on core, github and ledger; github depends on core. Knowledge, validation and artifacts are optional peers that the CLI or the MCP server load when installed.
+  accDescr: The MCP server depends on the CLI, core, github and ledger packages; the CLI depends on core, github and ledger; github depends on core. Knowledge, validation, artifacts and dispatch are optional peers that the CLI or the MCP server load when installed; dispatch depends on core and ledger.
   mcp["@comforge/mcp"] --> cli["@comforge/cli"]
   mcp --> core["@comforge/core"]
   mcp --> github["@comforge/github"]
@@ -34,12 +35,18 @@ flowchart TD
   cli -. optional peer .-> validation["@comforge/validation"]
   cli -. optional peer .-> artifacts["@comforge/artifacts"]
   mcp -. optional peer .-> artifacts
+  cli -. optional peer .-> dispatch["@comforge/dispatch"]
+  dispatch --> core
+  dispatch --> ledger
 ```
 
 `@comforge/knowledge` depends on no sibling. The CLI and the MCP server load it when it is
 installed and work without it. `@comforge/validation` depends on no sibling either; the CLI
 loads it for `hygiene`, `architecture` and `security` only. `@comforge/artifacts` depends on no
 sibling; the CLI loads it for `artifacts`, and the MCP server for its three artifact tools.
+`@comforge/dispatch` depends on core and ledger only and reaches GitHub and the lifecycle through
+ports the CLI implements with its own services; the CLI loads it for `dispatch`, and the MCP
+server never does ([decision 0014](../decisions/0014-local-dispatch.md)).
 
 ### Knowledge investigation
 

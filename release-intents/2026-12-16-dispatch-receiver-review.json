@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "One event contract (parseDispatchEvent) and a producer interface (CloudEventProducer); senders pass over permanent refusals; the receiver store is keyed by name, repairs torn writes, refuses damaged state and enforces age retention.",
+  "breaking": null,
+  "covers": ["5c2ae4a75c9ad0c81a4a73b4254a422dfb8dd1ac"]
+}

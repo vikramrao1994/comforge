@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-dispatch-001/container/v1",
+  "what": "The isolation gate of `dispatch watch` with `isolation.deployment: \"container\"`, run by the candidate CLI inside a real Linux container (Docker 29.4.0, image oven/bun:1.4, no network, the candidate checkout mounted read-only), and once on the macOS host for contrast. `doctor --offline` and `watch --execute --max-cycles 1` were run in each case.",
+  "candidate": "1b69099",
+  "cases": [
+    { "case": "clean container, non-root user", "isolationCheck": "pass", "watch": "ran one cycle (exit 0)" },
+    { "case": "container with an SSH key in the home directory", "isolationCheck": "fail", "watch": "refused: policy-denied, isolation-unsupported, credential-store:ssh-keys" },
+    { "case": "container with the Docker socket mounted", "isolationCheck": "fail", "watch": "refused: policy-denied, isolation-unsupported, docker-socket" },
+    { "case": "macOS host declaring container", "isolationCheck": "fail", "watch": "refused: container-not-detected, credential-store:ssh-keys, credential-store:gh, credential-store:npm, credential-store:docker" }
+  ],
+  "notRun": "An agent inside the container: the container had no network and no agent sign-in, so only the gate was exercised, not an unattended job."
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "The receiver's job projection counts a completion reached through recovery as published.",
+  "breaking": null,
+  "covers": ["efd0b0490c5a0d1a3f5e49a7b365f49356a2660b"]
+}

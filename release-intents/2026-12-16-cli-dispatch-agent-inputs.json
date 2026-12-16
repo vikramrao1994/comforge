@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "The dispatcher ports return the verified specification text, the review content and a completion template without identity fields, and report a missing ticket trailer as trailer-missing.",
+  "breaking": null,
+  "covers": ["06a643c073b1292f78fe196e8b18ef0e25029158"]
+}

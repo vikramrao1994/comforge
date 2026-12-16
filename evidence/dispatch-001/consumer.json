@@ -1,0 +1,14 @@
+{
+  "schema": "comforge-dispatch-001/consumer/v1",
+  "what": "The release round as the version PR would ship it, installed from packed tarballs into a clean external npm project (not workspace links), on Node v26.3.0. The tarballs came from `release:rehearse --keep` on a throwaway merge of this branch with main; the CLI's optional @comforge/dispatch peer was raised to 0.1.0 there, as the version round does. Nothing was published.",
+  "tarballs": ["@comforge/dispatch@0.1.0", "@comforge/cli@0.22.0"],
+  "fromRegistry": ["@comforge/core@0.4.0", "@comforge/github@0.7.1", "@comforge/ledger@0.1.1", "zod", "typescript", "@types/node"],
+  "results": {
+    "install": "npm install exit 0; one @comforge/dispatch@0.1.0, deduplicated under the CLI",
+    "exports": "createDispatcher, parseDispatchConfig, subscribe, toCloudEvent, verifyWebhook present from the main and ./events entry points (dist)",
+    "webhooks": "the installed deliverWebhooks sent 2 signed CloudEvents to a node:http receiver, which verified both (0 rejected); the other repository's event was skipped",
+    "typescript": "a consumer importing both entry points type-checks (tsc, NodeNext, strict, skipLibCheck false): exit 0",
+    "cli": "comforge --version 0.22.0; dispatch doctor --offline ok; dispatch events --format cloudevents and dispatch status (heartbeat, webhooks) run from the installed packages"
+  },
+  "rehearsal": "release:rehearse PASS for all nine packages on the merged tree: dispatch 0.1.0 and cli 0.22.0 versioned, staged, packed, read back from a fake registry with integrity and provenance, a substituted tarball refused; the other seven have nothing to release"
+}

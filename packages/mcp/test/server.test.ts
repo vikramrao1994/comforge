@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { KNOWLEDGE_TOOLS, TOOL_NAMES } from "../src/contracts.ts";
+import { DISPATCH_TOOLS, KNOWLEDGE_TOOLS, TOOL_NAMES } from "../src/contracts.ts";
 import { discoverableTools } from "../src/server.ts";
 import { connect, createWorld, principal, TOKEN, type World } from "./harness.ts";
 
@@ -55,9 +55,13 @@ describe("discovery is filtered by profile and transport", () => {
         "comforge_artifacts_attach",
       ].sort(),
     );
-    // Knowledge tools exist only where the host supplies a source (knowledge.test.ts).
+    // Knowledge and dispatch tools exist only where the host supplies a source or a feed
+    // (knowledge.test.ts, dispatch.test.ts).
     const allButReview = TOOL_NAMES.filter(
-      (n) => n !== "comforge_publish_review" && !KNOWLEDGE_TOOLS.includes(n),
+      (n) =>
+        n !== "comforge_publish_review" &&
+        !KNOWLEDGE_TOOLS.includes(n) &&
+        !DISPATCH_TOOLS.includes(n),
     );
     expect(await listed(["executor", "publisher"])).toEqual([...allButReview].sort());
     // Remote publication is not remote execution: without isolation HTTP keeps the publication

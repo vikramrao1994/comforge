@@ -43,6 +43,7 @@
       "id": "package-readmes",
       "paths": [
         "packages/artifacts/README.md",
+        "packages/dispatch/README.md",
         "packages/cli/README.md",
         "packages/core/README.md",
         "packages/github/README.md",

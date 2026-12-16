@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Opt-in bounded recovery: failure classes, backoff and budgets, continuation launches, deliveries resumed only after the remote is read back, provider cooldown and agent switching, declared adapters, and an isolation gate for unattended watch.",
+  "breaking": null,
+  "covers": [
+    "7f8227144f8fefd893ee6a8d413991b55bcc62da",
+    "6a9da2bd84a4894b722c172693d71ce1e4bbe9eb"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "README: events for chosen consumers (CloudEvents, subscribe, signed webhooks, verifyWebhook, the heartbeat).",
+  "breaking": null,
+  "covers": ["61a6a4c0097678f12c30b5ce89cd0ccd470dc580"]
+}

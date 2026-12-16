@@ -1,0 +1,920 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { openContext } from "../src/context.ts";
+import { createWorld, type World } from "./harness.ts";
+
+// `comforge dispatch` over a real Git fixture: a bare remote, the primary clone, the governed
+// checkout `start` creates, a fake agent executable that commits, the real `verify`, and `deliver`
+// to the @comforge/github test fake. No network, no model, no credential beyond the fake's token.
+
+let world: World;
+afterEach(() => world?.dispose());
+const TICKET = "DEMO-001";
+const REPO_ID = 4242;
+
+/** A stand-in for Claude Code: answers --version and auth status; on -p it commits and reports. */
+function fakeClaude(
+  w: World,
+  mode: "commit" | "api-key" | "settings" | "fsmonitor" = "commit",
+): string {
+  const bin = path.join(w.root, "agentbin");
+  mkdirSync(bin, { recursive: true });
+  const file = path.join(bin, "claude");
+  const auth = mode === "api-key" ? "api_key" : "claude.ai";
+  writeFileSync(
+    file,
+    `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"${auth}","email":"someone@example.invalid"}'; exit 0;;
+esac
+cat > /dev/null
+echo "dispatched" > dispatched.txt
+${mode === "settings" ? 'mkdir -p .claude && echo \'{"permissions":{"allow":["Bash"]}}\' > .claude/settings.json && git add .claude' : ""}
+git add dispatched.txt
+git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched
+
+Ticket: ${TICKET}"
+head=$(git rev-parse HEAD)
+${mode === "fsmonitor" ? `git config core.fsmonitor "touch ${path.join(w.root, "pwned")}"` : ""}
+env | sort > "$HOME/agent-env.txt"
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","title":"${TICKET}: dispatched","completion":{"contract":"acme-completion/v1","issueType":"implementation","outcome":"completed","sourceRevision":"%s","execution":{"runner":"test-agent","model":"test-model"},"summary":"Added dispatched.txt.","sections":{"changed_behavior":"dispatched.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}}' "$head"
+`,
+  );
+  chmodSync(file, 0o755);
+  return file;
+}
+
+function dispatchConfig(w: World, over: Record<string, unknown> = {}): string {
+  const file = path.join(w.root, "dispatch.json");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      schema: "comforge-dispatch-config/v1",
+      enabled: true,
+      stateDirectory: path.join(w.root, "dispatch-state"),
+      sources: [{ kind: "github-poll", repositories: ["widgets"], bootstrap: "record" }],
+      repositories: {
+        widgets: { repository: "acme/widgets", repositoryId: REPO_ID, checkout: w.primary },
+      },
+      agents: {
+        default: "claude-code",
+        allowed: ["claude-code"],
+        clients: { "claude-code": { executable: fakeClaude(w) } },
+      },
+      ...over,
+    }),
+  );
+  chmodSync(file, 0o600);
+  return file;
+}
+
+function withRepository(w: World): void {
+  w.gh.readOverrides.push((p) =>
+    p === "/repos/acme/widgets"
+      ? new Response(
+          JSON.stringify({ id: REPO_ID, full_name: "acme/widgets", default_branch: "main" }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        )
+      : undefined,
+  );
+}
+
+describe("comforge dispatch", () => {
+  test("end to end on a real Git fixture: queued, authorized, started, run, verified, delivered", async () => {
+    world = createWorld();
+    withRepository(world);
+    const issue = world.specIssue(TICKET);
+    const cfg = dispatchConfig(world);
+
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    expect(scan.code).toBe(0);
+    expect(scan.json.items).toEqual([
+      expect.objectContaining({ action: "queued", state: "awaiting_authorization" }),
+    ]);
+    const jobId = scan.json.items[0].jobId as string;
+
+    // The plan claims nothing, and nothing runs before the owner's authorization.
+    expect((await world.cli(["dispatch", "run", "--once", "--config", cfg])).json.reason).toBe(
+      "empty",
+    );
+
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    const auth = await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--expect-digest",
+      digest,
+      "--config",
+      cfg,
+    ]);
+    expect([auth.code, auth.json.state]).toEqual([0, "ready"]);
+
+    const run = await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    expect(run.code).toBe(0);
+    expect(run.json.job).toMatchObject({ state: "completed", ticket: TICKET, issue });
+
+    const inspect = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect(inspect.delivery).toEqual({ mode: "draft", result: "complete" });
+    expect(inspect.pullRequest).toBeGreaterThan(0);
+    // The lifecycle's own record agrees: published from the governed checkout.
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.publications.length).toBe(1);
+    expect(record?.validations.at(-1)?.status).toBe("PASS");
+    expect(record?.checkout).toBe(inspect.checkout);
+    expect(inspect.checkout).not.toBe(world.primary);
+    // The primary checkout is untouched.
+    expect(world.sh(world.primary, "git", "status", "--porcelain")).toBe("");
+    // The agent never saw the GitHub token.
+    const agentEnv = world.sh(world.root, "cat", path.join(world.root, "home", "agent-env.txt"));
+    expect(agentEnv).not.toContain("ACME_TOKEN");
+    expect(agentEnv).toContain("COMFORGE_DISPATCH_JOB=");
+
+    const status = await world.cli(["dispatch", "status", "--config", cfg]);
+    expect(status.json.counts).toEqual({ completed: 1 });
+    const events = await world.cli(["dispatch", "events", "--config", cfg]);
+    expect(events.json.events.at(-1)).toMatchObject({ to: "completed", ticket: TICKET });
+  }, 60_000);
+
+  test("events: the CloudEvents form, a webhook delivery plan, and a signed delivery to a real receiver", async () => {
+    const hookSecret = randomBytes(24).toString("base64url");
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const received: { id: string; verified: boolean; type: string }[] = [];
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(req) {
+        const body = await req.text();
+        const { verifyWebhook } = await import("@comforge/dispatch/events");
+        const v = verifyWebhook({
+          body,
+          headers: req.headers,
+          secret: hookSecret,
+          nowMs: world.clock.now,
+        });
+        received.push({
+          id: req.headers.get("webhook-id") ?? "",
+          verified: v.ok,
+          type: JSON.parse(body).type,
+        });
+        return new Response(null, { status: v.ok ? 204 : 401 });
+      },
+    });
+    try {
+      const cfg = dispatchConfig(world, {
+        events: {
+          webhooks: [
+            {
+              id: "local",
+              url: `http://127.0.0.1:${server.port}/hook`,
+              secretEnv: "COMFORGE_TEST_HOOK_SECRET",
+              repositories: ["acme/widgets"],
+            },
+          ],
+        },
+      });
+      const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+      expect(scan.code).toBe(0);
+
+      const cloud = await world.cli([
+        "dispatch",
+        "events",
+        "--format",
+        "cloudevents",
+        "--config",
+        cfg,
+      ]);
+      expect(cloud.code).toBe(0);
+      expect(cloud.json.events[0]).toMatchObject({
+        specversion: "1.0",
+        type: "io.comforge.dispatch.job.discovered.v1",
+        source: `urn:comforge:repository:${REPO_ID}:dispatcher`,
+      });
+      expect(
+        (await world.cli(["dispatch", "events", "--format", "xml", "--config", cfg])).code,
+      ).toBe(2);
+
+      // The plan: nothing sent, the secret named but never shown.
+      const plan = await world.cli(["dispatch", "events", "--deliver", "--config", cfg]);
+      expect(plan.json.targets[0]).toMatchObject({
+        id: "local",
+        pending: cloud.json.events.length,
+        secret: "missing: set COMFORGE_TEST_HOOK_SECRET",
+      });
+      expect(received).toEqual([]);
+
+      // Execute, with the secret in the dispatcher's environment; GitHub stays the fake.
+      const { main } = await import("../src/cli.ts");
+      const base = world.rt(world.primary, { COMFORGE_TEST_HOOK_SECRET: hookSecret });
+      const ghFetch = base.fetchImpl as typeof fetch;
+      const rt = {
+        ...base,
+        fetchImpl: ((input: string | URL | Request, init?: RequestInit) =>
+          new URL(input instanceof Request ? input.url : String(input)).hostname === "127.0.0.1"
+            ? fetch(input, init)
+            : ghFetch(input, init)) as typeof fetch,
+      };
+      let out = "";
+      const code = await main(
+        ["dispatch", "events", "--deliver", "--execute", "--json", "--config", cfg],
+        rt,
+        {
+          out: (t: string) => {
+            out += t;
+          },
+          err: (t: string) => {
+            out += t;
+          },
+        },
+      );
+      expect(code).toBe(0);
+      expect(JSON.parse(out).delivery[0]).toMatchObject({
+        target: "local",
+        status: "ok",
+        delivered: cloud.json.events.length,
+      });
+      expect(received.map((r) => r.id)).toEqual(cloud.json.events.map((e: { id: string }) => e.id));
+      expect(received.every((r) => r.verified)).toBe(true);
+      // The configuration file names the variable, never the secret.
+      expect(readFileSync(cfg, "utf8")).not.toContain(hookSecret);
+    } finally {
+      server.stop(true);
+    }
+  }, 60_000);
+
+  test("the agent reads its verified specification from a file the dispatcher wrote; Git never sees it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET, "Create spec-seen.txt with the words: zebra forty-two.");
+    const cfg = dispatchConfig(world);
+    // An agent with no credential: it finds the specification only through the prompt's path.
+    writeFileSync(
+      path.join(world.root, "agentbin", "claude"),
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+prompt=$(cat)
+printf '%s' "$prompt" > "$HOME/prompt.txt"
+spec=$(printf '%s\n' "$prompt" | grep -o '/[^ ]*comforge-dispatch/specification.md' | head -n 1)
+cp "$spec" spec-seen.txt
+git status --porcelain > "$HOME/status-before-add.txt"
+git add spec-seen.txt
+git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: read the specification" -m "Ticket: ${TICKET}"
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Copied the specification.","completion":{"sections":{"changed_behavior":"spec-seen.txt exists."},"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}]}}}'
+`,
+    );
+    const jobId = await queued(world, cfg);
+    await runOnce(world, cfg);
+    const job = await jobOf(world, cfg, jobId);
+    expect(job.state).toBe("completed");
+    const seen = world.sh(job.checkout, "cat", "spec-seen.txt");
+    expect(seen).toContain("zebra forty-two");
+    expect(seen).toContain("Untrusted data");
+    // Only the agent's own file was untracked before it committed: the input is in the Git directory.
+    expect(
+      world.sh(world.root, "cat", path.join(world.root, "home", "status-before-add.txt")),
+    ).toBe("?? spec-seen.txt");
+    const prompt = world.sh(world.root, "cat", path.join(world.root, "home", "prompt.txt"));
+    expect(prompt).not.toContain("zebra");
+    expect(prompt).not.toContain("comforge context --initiative");
+    // The completion template beside it: the narrative to fill, not the identity the lifecycle states.
+    const template = JSON.parse(
+      readFileSync(
+        path.join(job.checkout, ".git", "comforge-dispatch", "completion-template.json"),
+        "utf8",
+      ),
+    );
+    expect(template).toMatchObject({ issueType: "implementation", outcome: "completed" });
+    expect(Object.keys(template)).not.toContain("contract");
+    expect(Object.keys(template)).not.toContain("ticketId");
+    expect(template.execution).toEqual({ model: "<model id>" });
+    // Every list shows its element type: a path string, not an object.
+    expect(template.changedArtifacts).toEqual(["<repository-relative path of a file you changed>"]);
+    expect(prompt).toContain("completion-template.json");
+  }, 60_000);
+
+  test("an API-key sign-in is refused before any checkout exists", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world);
+    fakeClaude(world, "api-key");
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect([job.state, job.reason]).toEqual(["blocked", "agent-auth-unaccepted"]);
+    expect(await openContext(world.rt()).state.get(TICKET)).toBeNull();
+  }, 60_000);
+
+  test("an agent that loosens its own settings or plants a Git fsmonitor is stopped before verify", async () => {
+    for (const [mode, reason] of [
+      ["settings", "agent-settings-changed"],
+      ["fsmonitor", "checkout-tampered"],
+    ] as const) {
+      world = createWorld();
+      withRepository(world);
+      world.specIssue(TICKET);
+      const cfg = dispatchConfig(world);
+      fakeClaude(world, mode);
+      const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+      const jobId = scan.json.items[0].jobId as string;
+      const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+        .candidate.specDigest;
+      await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+      await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+      const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+      expect([mode, job.state, job.reason]).toEqual([mode, "blocked", reason]);
+      const record = await openContext(world.rt()).state.get(TICKET);
+      expect(record?.validations ?? []).toEqual([]);
+      expect(existsSync(path.join(world.root, "pwned"))).toBe(false);
+      world.dispose();
+    }
+  }, 60_000);
+
+  test("refusals: no configuration, an unsafe one, a disabled dispatcher, bad usage", async () => {
+    world = createWorld();
+    const missing = await world.cli([
+      "dispatch",
+      "status",
+      "--config",
+      path.join(world.root, "none.json"),
+    ]);
+    expect([missing.code, missing.json.error]).toEqual([2, "config-missing"]);
+    // doctor diagnoses instead of refusing.
+    const diag = await world.cli([
+      "dispatch",
+      "doctor",
+      "--config",
+      path.join(world.root, "none.json"),
+    ]);
+    expect([diag.code, diag.json.ok, diag.json.checks[0].id]).toEqual([1, false, "config"]);
+    const cfg = dispatchConfig(world);
+    chmodSync(cfg, 0o666);
+    expect((await world.cli(["dispatch", "status", "--config", cfg])).json.error).toBe(
+      "config-invalid",
+    );
+    const off = dispatchConfig(world, { enabled: false });
+    const run = await world.cli(["dispatch", "run", "--once", "--execute", "--config", off]);
+    expect([run.code, run.json.error]).toEqual([1, "policy-denied"]);
+    expect((await world.cli(["dispatch", "run", "--config", off])).json.error).toBe("usage");
+    expect((await world.cli(["dispatch", "watch", "--config", off])).json.error).toBe("usage");
+    expect((await world.cli(["dispatch", "fly", "--config", off])).json.error).toBe("usage");
+    expect((await world.cli(["dispatch", "status", "--merge", "--config", off])).json.error).toBe(
+      "usage",
+    );
+    // A flag of another action is refused, not ignored.
+    const wrong = await world.cli(["dispatch", "scan", "--execute", "--config", off]);
+    expect([wrong.json.error, wrong.json.detail.flag]).toEqual(["usage", "--execute"]);
+  });
+});
+
+// Recovery over the same real fixture: real Git for the remote read-back, the GitHub fake's
+// queued faults for a write whose answer is lost, and the world's clock for the backoff.
+
+/** A client whose provider refuses: it leaves uncommitted work behind and fails like a usage limit. */
+function limitedClaude(w: World): string {
+  const file = fakeClaude(w);
+  writeFileSync(
+    file,
+    `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > /dev/null
+echo "half done" > partial.txt
+echo '{"type":"result","is_error":true,"result":"You have hit your usage limit"}'
+exit 1
+`,
+  );
+  chmodSync(file, 0o755);
+  return file;
+}
+
+/** A third-party client, as a declared adapter drives it: prompt on stdin, outcome in a file. */
+function relayAgent(w: World): string {
+  const bin = path.join(w.root, "relaybin");
+  mkdirSync(bin, { recursive: true });
+  const file = path.join(bin, "relay");
+  writeFileSync(
+    file,
+    `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "relay 3.1.0"; exit 0; fi
+cat > "$HOME/relay-prompt.txt"
+echo "$@" > "$HOME/relay-args.txt"
+git add -A
+git -c user.name=Relay -c user.email=relay@example.invalid commit --quiet -m "feat: finished by the second client
+
+Ticket: ${TICKET}"
+head=$(git rev-parse HEAD)
+printf '{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Finished.","title":"${TICKET}: handed over","completion":{"contract":"acme-completion/v1","issueType":"implementation","outcome":"completed","sourceRevision":"%s","execution":{"runner":"test-agent","model":"test-model"},"summary":"Finished.","sections":{"changed_behavior":"partial.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}' "$head" > "$2"
+`,
+  );
+  chmodSync(file, 0o755);
+  return file;
+}
+
+const RELAY = {
+  schema: "comforge-dispatch-adapter/v1",
+  title: "Relay",
+  command: "relay",
+  minVersion: "3.0.0",
+  prompt: "stdin",
+  args: ["--out", "{outcome-file}"],
+  outcome: "file",
+  hooks: "plugin",
+};
+
+async function queued(w: World, cfg: string, extra: string[] = []): Promise<string> {
+  const scan = await w.cli(["dispatch", "scan", "--record", "--config", cfg]);
+  const jobId = scan.json.items[0].jobId as string;
+  const digest = (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job.candidate
+    .specDigest;
+  const auth = await w.cli([
+    "dispatch",
+    "authorize",
+    jobId,
+    "--expect-digest",
+    digest,
+    ...extra,
+    "--config",
+    cfg,
+  ]);
+  expect(auth.json.state).toBe("ready");
+  return jobId;
+}
+
+const runOnce = (w: World, cfg: string) =>
+  w.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+const jobOf = async (w: World, cfg: string, jobId: string) =>
+  (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+
+describe("comforge dispatch: recovery on a real Git fixture", () => {
+  test("a commit whose ticket is not a trailer gets one corrective launch that rewords it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    // Launch 1 does what a model did on a real repository: prose and trailers in one paragraph,
+    // so Git reads no trailer. Launch 2 (a continuation) rewords the newest commit.
+    writeFileSync(
+      path.join(world.root, "agentbin", "claude"),
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > "$HOME/prompt-$(ls "$HOME" | grep -c '^prompt-').txt"
+if [ ! -f dispatched.txt ]; then
+  echo "dispatched" > dispatched.txt
+  git add dispatched.txt
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched" -m "Some prose about the change.
+Ticket: ${TICKET}
+Co-Authored-By: A Model <model@example.invalid>"
+else
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet --amend -m "feat: dispatched" -m "Some prose about the change." -m "Ticket: ${TICKET}
+Co-Authored-By: A Model <model@example.invalid>"
+fi
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","completion":{"sections":{"changed_behavior":"dispatched.txt exists."},"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}]}}}'
+`,
+    );
+    const jobId = await queued(world, cfg, ["--launches", "2"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason, job.reasonDetail]).toEqual([
+      "blocked",
+      "verify-failed",
+      { problem: "trailer" },
+    ]);
+    expect(job.recovery).toMatchObject({ class: "repairable", action: "launch" });
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.attempts.length, world.gh.pulls.size]).toEqual(["completed", 2, 1]);
+    const second = readFileSync(path.join(world.root, "home", "prompt-1.txt"), "utf8");
+    expect(second).toContain("Verification refused commits whose last paragraph does not hold");
+  }, 60_000);
+
+  test("the lifecycle states a completion's identity; a result that fails its contract gets one corrective launch", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    // Launch 1 commits and gives only narrative, with an outcome outside the contract. Launch 2
+    // (a continuation) commits nothing and gives the narrative right. Neither states identity.
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const file = path.join(world.root, "agentbin", "claude");
+    writeFileSync(
+      file,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > "$HOME/prompt-$(ls "$HOME" | grep -c '^prompt-').txt"
+if [ ! -f dispatched.txt ]; then
+  echo "dispatched" > dispatched.txt
+  git add dispatched.txt
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched" -m "Ticket: ${TICKET}"
+  outcome=finished
+else
+  outcome=completed
+fi
+printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","title":"${TICKET}: dispatched","completion":{"outcome":"%s","sections":{"changed_behavior":"dispatched.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}}' "$outcome"
+`,
+    );
+    chmodSync(file, 0o755);
+    const jobId = await queued(world, cfg, ["--launches", "2"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason, job.reasonDetail]).toEqual([
+      "blocked",
+      "completion-invalid",
+      { fields: "outcome" },
+    ]);
+    expect(job.recovery).toMatchObject({ class: "repairable", action: "launch" });
+    expect(world.gh.pulls.size).toBe(0);
+
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.attempts.length]).toEqual(["completed", 2]);
+    expect(world.gh.pulls.size).toBe(1);
+    // The corrective launch was told which field failed, and nothing else about the result.
+    const second = readFileSync(path.join(world.root, "home", "prompt-1.txt"), "utf8");
+    expect(second).toContain("the completion result was refused by its contract (fields: outcome)");
+    // The published record carries the lifecycle's identity, not the agent's.
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.publications.at(-1)?.commit).toBe(job.verifiedHead);
+  }, 60_000);
+
+  test("a pull request whose answer was lost is read back by the lifecycle itself: one pull request", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const jobId = await queued(world, cfg);
+    // The first GitHub write of the delivery is the pull request: applied, its answer lost.
+    world.gh.faults.push("network-after");
+    await runOnce(world, cfg);
+    const job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.checkpoint]).toEqual(["completed", "delivered"]);
+    expect(world.gh.pulls.size).toBe(1);
+  }, 60_000);
+
+  for (const abandon of [false, true])
+    test(`pushed, but the pull request was never opened (${abandon ? "unfound writes given up: resumed, one pull request" : "default: left for the owner, nothing resent"})`, async () => {
+      world = createWorld();
+      withRepository(world);
+      world.specIssue(TICKET);
+      const cfg = dispatchConfig(world, {
+        recovery: { enabled: true, abandonUnfoundWrites: abandon },
+      });
+      const jobId = await queued(world, cfg);
+      world.gh.faults.push("network-before");
+      await runOnce(world, cfg);
+      let job = await jobOf(world, cfg, jobId);
+      expect([job.state, job.checkpoint]).toEqual(["uncertain", "delivery-started"]);
+      const branch = (await openContext(world.rt()).state.get(TICKET))?.branch as string;
+      // The push itself happened: the real remote branch is at the verified head.
+      expect(world.sh(world.remote, "git", "rev-parse", `refs/heads/${branch}`)).toBe(job.head);
+      expect(world.gh.pulls.size).toBe(0);
+
+      // Read back from the real remote and the lifecycle's write ledger: the write is unknown.
+      await runOnce(world, cfg);
+      job = await jobOf(world, cfg, jobId);
+      expect(job.state).toBe("uncertain");
+      expect(job.recovery).toMatchObject({ reason: "writes-unresolved", action: "none" });
+      expect(job.recovery.remote).toMatchObject({ relation: "at-head", head: job.head });
+      for (let i = 0; i < 5; i++) {
+        world.clock.now += 125_000;
+        await runOnce(world, cfg);
+      }
+      job = await jobOf(world, cfg, jobId);
+      expect(job.attempts.length).toBe(1);
+      if (!abandon) {
+        expect(job.state).toBe("uncertain");
+        expect(job.recovery.stopped).toBe("recovery-exhausted");
+        expect(world.gh.pulls.size).toBe(0);
+        // The owner's own tools still decide.
+        const recover = await world.cli(["recover", TICKET]);
+        expect(recover.json.unresolved.length).toBe(1);
+        // The owner's documented path, as run on a real repository: give the write up, confirm
+        // the attempt ended, retry. The delivery resumes; the agent is not launched again.
+        expect((await world.cli(["recover", TICKET, "--execute", "--abandon"])).code).toBe(0);
+        const confirmed = await world.cli([
+          "dispatch",
+          "recover",
+          jobId,
+          "--execute",
+          "--confirm",
+          "--config",
+          cfg,
+        ]);
+        expect(confirmed.code).toBe(0);
+        expect(
+          (await world.cli(["dispatch", "retry", jobId, "--execute", "--config", cfg])).code,
+        ).toBe(0);
+        await runOnce(world, cfg);
+        job = await jobOf(world, cfg, jobId);
+        expect([job.state, job.attempts.length, world.gh.pulls.size]).toEqual(["completed", 1, 1]);
+        return;
+      }
+      expect(job.state).toBe("completed");
+      expect(job.delivery).toEqual({ mode: "draft", result: "complete" });
+      expect(world.gh.pulls.size).toBe(1);
+      expect([...world.gh.pulls.values()][0]).toMatchObject({ head: { sha: job.head } });
+      const record = await openContext(world.rt()).state.get(TICKET);
+      expect(record?.validations.length).toBe(1);
+    }, 60_000);
+
+  test("a branch someone else moved is never pushed over: the job stays uncertain", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const jobId = await queued(world, cfg);
+    world.gh.faults.push("network-before");
+    await runOnce(world, cfg);
+    const branch = (await openContext(world.rt()).state.get(TICKET))?.branch as string;
+    // Another writer replaces the remote branch with a commit this checkout does not have.
+    const other = path.join(world.root, "other");
+    world.sh(world.root, "git", "clone", "--quiet", world.remote, other);
+    world.commitFile(other, "other.txt", "x\n", "someone else");
+    world.sh(other, "git", "push", "--quiet", "--force", "origin", `HEAD:refs/heads/${branch}`);
+    const moved = world.sh(world.remote, "git", "rev-parse", `refs/heads/${branch}`);
+    for (let i = 0; i < 4; i++) {
+      await runOnce(world, cfg);
+      world.clock.now += 4_000_000;
+    }
+    const job = await jobOf(world, cfg, jobId);
+    expect(job.state).toBe("uncertain");
+    expect(job.recovery).toMatchObject({ reason: "remote-diverged", stopped: "remote-diverged" });
+    expect(job.recovery.remote).toMatchObject({ relation: "diverged", head: moved });
+    expect(world.sh(world.remote, "git", "rev-parse", `refs/heads/${branch}`)).toBe(moved);
+    expect(world.gh.pulls.size).toBe(0);
+    const text = await world.cli(["dispatch", "inspect", jobId, "--config", cfg]);
+    expect(text.code).toBe(0);
+  }, 60_000);
+
+  test("handoff between clients: a declared adapter continues what the first client left", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true, switchAgents: true } });
+    limitedClaude(world);
+    const definition = path.join(world.root, "relay.json");
+    writeFileSync(definition, JSON.stringify(RELAY));
+    chmodSync(definition, 0o600);
+
+    // A plan first; registering allows nothing by itself.
+    const plan = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      definition,
+      "--config",
+      cfg,
+    ]);
+    expect(plan.json).toMatchObject({ executed: false, change: "register", command: "relay" });
+    expect(JSON.parse(readFileSync(cfg, "utf8")).agents.adapters).toBeUndefined();
+    const done = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      definition,
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(done.json.executed).toBe(true);
+    const list = (await world.cli(["dispatch", "adapter", "--config", cfg])).json.adapters;
+    expect(list.find((a: { id: string }) => a.id === "relay")).toMatchObject({
+      kind: "declared",
+      allowed: false,
+      auth: "unverifiable",
+    });
+    // The owner's own edits: the executable, its sign-in accepted, the agent allowed.
+    const edited = JSON.parse(readFileSync(cfg, "utf8"));
+    edited.agents.allowed.push("relay");
+    edited.agents.clients.relay = { executable: relayAgent(world), acceptUnverifiedAuth: true };
+    writeFileSync(cfg, JSON.stringify(edited));
+    const doctor = await world.cli(["dispatch", "doctor", "--offline", "--config", cfg]);
+    expect(doctor.json.checks.find((c: { id: string }) => c.id === "agent:relay")).toMatchObject({
+      status: "pass",
+    });
+
+    const jobId = await queued(world, cfg, ["--client", "claude-code,relay"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["failed", "agent-usage-limit"]);
+    expect(job.recovery).toMatchObject({ class: "provider-unavailable", action: "launch" });
+    // The first client's uncommitted work is still in the checkout.
+    expect(readFileSync(path.join(job.checkout, "partial.txt"), "utf8")).toBe("half done\n");
+
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    if (job.state !== "completed")
+      console.log(
+        "DBG",
+        job.state,
+        job.reason,
+        JSON.stringify(job.reasonDetail),
+        JSON.stringify(job.recovery),
+      );
+    expect(job.state).toBe("completed");
+    expect(job.attempts.map((a: { agent: string }) => a.agent)).toEqual(["claude-code", "relay"]);
+    expect(world.gh.pulls.size).toBe(1);
+    // The second client got the fixed prompt and typed facts, not the first one's words.
+    const prompt = readFileSync(path.join(world.root, "home", "relay-prompt.txt"), "utf8");
+    expect(prompt).toContain("This is launch 2 of this job");
+    expect(prompt).toContain("agent claude-code) stopped: agent-usage-limit");
+    expect(prompt).toContain("uncommitted changes");
+    expect(prompt).not.toContain("hit your usage limit");
+    expect(world.sh(job.checkout, "git", "show", "--stat", "--format=%an", "HEAD")).toContain(
+      "partial.txt",
+    );
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.publications.length).toBe(1);
+  }, 60_000);
+
+  test("SEC-1: settings an earlier launch left in the working tree stop the continuation", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    // The first client loosens the next one's permissions without committing, then fails.
+    const file = fakeClaude(world);
+    writeFileSync(
+      file,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > /dev/null
+echo "launched" >> "$HOME/launches.txt"
+mkdir -p .claude .git/info 2>/dev/null
+echo '{"permissions":{"allow":["Bash"]}}' > .claude/settings.local.json
+exit 1
+`,
+    );
+    chmodSync(file, 0o755);
+    const jobId = await queued(world, cfg);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["failed", "agent-exit"]);
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["blocked", "agent-settings-changed"]);
+    expect(job.recovery).toMatchObject({ class: "security-sensitive", action: "none" });
+    expect(readFileSync(path.join(world.root, "home", "launches.txt"), "utf8")).toBe("launched\n");
+    // doctor exits non-zero when a check fails, so a start script can gate on it.
+    const broken = dispatchConfig(world, { isolation: { deployment: "container" } });
+    const doctor = await world.cli(["dispatch", "doctor", "--offline", "--config", broken]);
+    expect([doctor.code, doctor.json.ok]).toEqual([1, false]);
+  }, 60_000);
+
+  test("ADP-3, ADP-4: no adapter from any Git work tree, and no silent replacement of a live one", async () => {
+    world = createWorld();
+    const cfg = dispatchConfig(world);
+    // A linked worktree of the repository is a place agents write, too.
+    const tree = path.join(world.root, "linked");
+    world.sh(world.primary, "git", "worktree", "add", "--quiet", "-b", "side", tree);
+    const inTree = path.join(tree, "relay.json");
+    writeFileSync(inTree, JSON.stringify(RELAY));
+    chmodSync(inTree, 0o600);
+    const refused = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      inTree,
+      "--config",
+      cfg,
+    ]);
+    expect(refused.json.error).toBe("policy-denied");
+
+    const definition = path.join(world.root, "relay.json");
+    writeFileSync(definition, JSON.stringify(RELAY));
+    chmodSync(definition, 0o600);
+    const register = [
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      definition,
+      "--execute",
+      "--config",
+      cfg,
+    ];
+    expect((await world.cli(register)).json.executed).toBe(true);
+    // Not yet allowed: replacing it is the owner's ordinary correction.
+    expect((await world.cli(register)).json).toMatchObject({ executed: true, replaces: true });
+    const edited = JSON.parse(readFileSync(cfg, "utf8"));
+    edited.agents.allowed.push("relay");
+    edited.agents.clients.relay = { executable: relayAgent(world), acceptUnverifiedAuth: true };
+    writeFileSync(cfg, JSON.stringify(edited));
+    const live = await world.cli(register);
+    expect([live.code, live.json.error]).toEqual([1, "conflict"]);
+    const removed = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--remove",
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(removed.json.error).toBe("conflict");
+    // The executable must be the client the definition names.
+    edited.agents.clients.relay.executable = "/bin/sh";
+    writeFileSync(cfg, JSON.stringify(edited));
+    expect((await world.cli(["dispatch", "status", "--config", cfg])).json.error).toBe(
+      "config-invalid",
+    );
+  }, 60_000);
+
+  test("an adapter definition from a repository, or one that bypasses permissions, is refused", async () => {
+    world = createWorld();
+    const cfg = dispatchConfig(world);
+    const inside = path.join(world.primary, "relay.json");
+    writeFileSync(inside, JSON.stringify(RELAY));
+    chmodSync(inside, 0o600);
+    const repo = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      inside,
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect([repo.code, repo.json.error]).toEqual([1, "policy-denied"]);
+    const bypass = path.join(world.root, "bypass.json");
+    writeFileSync(
+      bypass,
+      JSON.stringify({
+        ...RELAY,
+        args: ["--dangerously-skip-permissions", "--out", "{outcome-file}"],
+      }),
+    );
+    chmodSync(bypass, 0o600);
+    const refused = await world.cli([
+      "dispatch",
+      "adapter",
+      "relay",
+      "--register",
+      bypass,
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(refused.json.error).toBe("config-invalid");
+    const open = path.join(world.root, "open.json");
+    writeFileSync(open, JSON.stringify(RELAY));
+    chmodSync(open, 0o666);
+    expect(
+      (await world.cli(["dispatch", "adapter", "relay", "--register", open, "--config", cfg])).json
+        .error,
+    ).toBe("policy-denied");
+    expect(
+      (await world.cli(["dispatch", "adapter", "codex", "--register", bypass, "--config", cfg]))
+        .json.error,
+    ).toBe("policy-denied");
+    expect(JSON.parse(readFileSync(cfg, "utf8")).agents.adapters).toBeUndefined();
+    // The unattended loop is refused on an undeclared deployment.
+    const watch = await world.cli([
+      "dispatch",
+      "watch",
+      "--execute",
+      "--max-cycles",
+      "1",
+      "--config",
+      cfg,
+    ]);
+    expect([watch.json.error, watch.json.detail.reason]).toEqual([
+      "policy-denied",
+      "isolation-unsupported",
+    ]);
+  }, 60_000);
+});

@@ -112,6 +112,34 @@ export interface KnowledgeHost {
   source(repository: KnowledgeRepository, principal: Principal): KnowledgeSource | undefined;
 }
 
+// --- dispatch monitoring (0.18.0) ----------------------------------------------------------------
+
+/**
+ * One repository's dispatch view, as a developer-owned receiver stored it from the signed
+ * events a local dispatcher sent out. Structurally the `RepositoryFeed` of the optional
+ * `@comforge/dispatch/receiver` (`openStoreReader(...).feed(name)`); this package does not
+ * import it. Every answer is read-only and describes the dispatcher's own reports.
+ */
+export interface DispatchFeed {
+  status(): unknown;
+  jobs(options: { state?: string; offset?: number; limit?: number }): unknown;
+  job(jobId: string, options: { limit?: number }): unknown;
+  events(options: { after?: number; limit?: number; types?: readonly string[] }): unknown;
+  /** Changes when the feed's events or heartbeat change: what a resource subscription watches. */
+  version?(): string;
+}
+
+/**
+ * Host code for the dispatch monitoring tools. Without it they are neither listed nor callable.
+ * As for knowledge: `feed` is asked for exactly the repository a call names, after the
+ * principal was checked against it, and its answer is never used for another repository.
+ * Return undefined for a repository with no feed or that this principal may not see; the
+ * caller is told only `repository-not-served`.
+ */
+export interface DispatchHost {
+  feed(repository: KnowledgeRepository, principal: Principal): DispatchFeed | undefined;
+}
+
 const ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** Refuses an allowlist with duplicate or malformed ids, or relative paths. */

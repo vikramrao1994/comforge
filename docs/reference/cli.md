@@ -268,6 +268,156 @@ Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` 
 | `artifacts prune --issue N --execute` | revokes every trusted artifact whose retention has run out | as `revoke` |
 | `artifacts inspect FILE` | local: classification, SHA-256 and, for an archive, a preliminary metadata inspection (never inflated; `extractionSafe: false`, `coverage`, `limitations`) with traversal, link, special-entry, header and size findings | nothing |
 
+## Local dispatch
+
+Runs work the owner authorized without a person starting each step: it finds published
+specification issues and pull requests whose latest trusted advisory review asks for a revision,
+queues them in a local job ledger, and, for an authorized job, runs `start` or `revise`, launches a
+locally signed-in coding agent (Claude Code, Codex or OpenCode) in the governed checkout, then
+runs `verify` at the new head and `deliver`. Needs the optional `@comforge/dispatch` package and a
+local configuration file (default `~/.config/comforge/dispatch.json`, mode 0600) that sets
+`enabled: true`; without one, every action refuses. A published specification, a label, a comment
+or an advisory review never authorizes a job: only `dispatch authorize` on this machine or an
+owner-signed authorization does. `deliver` keeps its own authorization (operator mode, or an
+owner grant the dispatcher does not hold). The dispatcher never merges, approves, deploys or
+publishes. See [local dispatch](../guides/local-dispatch.md). Status: in this repository, not yet
+published.
+
+| Command and flags | Does | Writes |
+|---|---|---|
+| `dispatch doctor [--offline]` | the configuration, the pause switch, each allowed agent (executable, version, sign-in method, never an account), the isolation deployment and whether `watch` may run, the recovery budget, and each repository's identity on GitHub; `--offline` skips GitHub. Exits 1 when a check fails | nothing |
+| `dispatch scan [--record]` | discovers eligible work and says what would be queued; `--record` queues it (`awaiting_authorization`). With `bootstrap: "preview"` the first recording scan of a repository queues nothing | the job ledger, with `--record` |
+| `dispatch authorize JOB --expect-digest HEX` / `--expect-head SHA` | the owner's local approval of exactly this job: the specification digest (initial) or reviewed head (revision) the owner read. `--repository OWNER/NAME --issue N` or `--pr N` names the work instead of a job | the job ledger |
+| `dispatch authorize ... --grant FILE` | accepts an owner-signed authorization (`comforge-dispatch-authorization/v1`) instead, verified against the repository's committed owner keys; its nonce is spent | the job ledger |
+| `dispatch authorize ... --client ID[,ID] --delivery none\|draft\|ready --hours N --launches N` | local approval options: the agents allowed (default the repository's), what delivery may do (default `draft`), the lifetime (default 24, at most 168 hours) and agent launches (at most 3) | — |
+| `dispatch run --once [--execute]` | plans the next ready job; `--execute` claims it and runs it to a final state | the ledger, the checkout, the agent's commits, a pull request |
+| `dispatch watch --execute [--max-cycles N]` | the foreground loop: scans when due, runs ready jobs within the limits, sleeps with jitter. First SIGINT or SIGTERM drains; a second cancels running jobs. Refused (`policy-denied`, `isolation-unsupported`) unless `isolation.deployment` declares a deployment whose checks hold | as `run` |
+| `dispatch status` | the queue: every job with its state and reason, what recovery will do with it and when, agents resting after a provider refusal, and how many jobs wait for you | nothing |
+| `dispatch inspect JOB` | one job: candidate, authorization, attempts (exit, outcome, output digest), lifecycle state, checkpoint, recovery plan, the remote as last read, the delivered head's checks, next step | nothing |
+| `dispatch events [--since CURSOR] [--limit N] [--format journal\|cloudevents]` | the event stream (`comforge-dispatch-event/v1`), oldest first, identifiers only; `nextCursor` continues it. `--format cloudevents` gives each as a CloudEvents 1.0 envelope (see [dispatch events](#dispatch-events)) | nothing |
+| `dispatch events --deliver [--execute]` | one delivery pass to the configured webhooks (`events.webhooks`): the plan lists each target, whether its secret is set, its cursor and how many events are pending; `--execute` sends them, signed. `run` and `watch` also deliver after each cycle | the webhook targets and their delivery state, with `--execute` |
+| `dispatch pause` / `dispatch resume` | stops or restarts new work; running jobs finish | the ledger |
+| `dispatch cancel JOB` | cancels a queued or waiting job; for a running one, asks its dispatcher to end the agent's process tree; for an uncertain one, records the request, which its reconciliation honours. A cancel always wins over a recovery | the ledger |
+| `dispatch retry JOB [--execute]` | a blocked or failed job back to ready, after its authorization, attempts and work are checked again. Restarts the job's automatic budget and asks a resting agent again | the ledger, with `--execute` |
+| `dispatch recover JOB [--execute] [--terminate] [--confirm]` | reconciles an uncertain job with its agent process (pid and start time) and the lifecycle record; never reruns. `--terminate` ends a process that still runs; `--confirm` is the owner's word that a process that was never recorded, or a delivery the lifecycle cannot show, has ended (otherwise refused) | the ledger, with `--execute` |
+| `dispatch enqueue [--request FILE]` | queues one item from a typed request (`comforge-dispatch-enqueue/v1`: repository, kind, issue or pull request) on stdin or in `FILE`; it is verified like a scan and authorizes nothing | the ledger |
+| `dispatch adapter` | lists the clients this dispatcher can launch: built-in and declared, allowed or not | nothing |
+| `dispatch adapter ID --register FILE [--execute]` | validates a declared adapter definition (`comforge-dispatch-adapter/v1`) and, with `--execute`, copies it into the dispatch configuration under `agents.adapters.ID`. Refused for a file in any Git work tree, a file others could write, a built-in id, or an id that is already allowed. It allows nothing: `agents.allowed` and the client's executable stay your own edits | the dispatch configuration, with `--execute` |
+| `dispatch adapter ID --remove [--execute]` | removes a declared adapter that is no longer in `agents.allowed` | the dispatch configuration, with `--execute` |
+| `dispatch ... --config FILE` | another configuration file than the default | — |
+
+A flag that belongs to another action is refused (`usage`), never ignored.
+
+### Dispatch configuration
+
+`comforge-dispatch-config/v1`, a local file (default `$XDG_CONFIG_HOME/comforge/dispatch.json`,
+else `~/.config/comforge/dispatch.json`). It must be a regular file that you own; neither it nor its
+directory may be writable by others. Unknown keys are refused.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | nothing but a preview scan, `status` and `doctor` works until it is `true` |
+| `stateDirectory` | `$XDG_STATE_HOME/comforge/dispatch` | the job ledger (private, local POSIX filesystem) |
+| `sources[]` | none | `{ kind: "github-poll", repositories: [KEY], pollIntervalSeconds: 300, bootstrap: "preview" \| "record" }` |
+| `repositories.KEY` | none | `{ repository: "owner/name", repositoryId, checkout, baseBranches: [], priority: 0, revisions: true, agent }`: the trusted map every identity comes from |
+| `authorization` | local and signed on, comments off | `mode: "verified-owner"`, `requireExactIdentity: true` (both fixed), `local`, `signed`, `issueComments`, `revoked: [authorization ids]` |
+| `agents.default`, `agents.allowed` | `claude-code`, `["claude-code"]` | which adapters may run |
+| `agents.adapters.ID` | none | a declared adapter: `title`, `command` (a name, never a path, a shell or an interpreter), `minVersion`, `versionArgs`, `prompt: "stdin" \| "argument"`, `args` (fixed, with the whole-argument placeholders `{prompt}`, `{cwd}`, `{outcome-file}`, `{model-args}`), `modelArgs` (with `{model}`), `outcome: "stdout" \| "file"`, `hooks`, `failures` (plain substrings of standard error that mark a usage limit, a lost sign-in or an outage). Used only when allowed, with `agents.clients.ID.executable` (absolute, named as `command`) and `acceptUnverifiedAuth: true` |
+| `agents.clients.ID` | — | `executable` (absolute), `model`, `allowedTools` (Claude Code; default: file tools and the Git and Comforge commands a job needs), `acceptedAuthMethods` (default: the client's subscription sign-in), `acceptUnverifiedAuth` (OpenCode), `path` (extra PATH directories), `passEnv` (non-secret variable names), `maxOutputBytes`, `options` (a registered adapter's own settings) |
+| `limits` | 1, 1, 50, 7200, 2, 900, 72, 10 | `globalConcurrent`, `perRepositoryConcurrent`, `maxQueued`, `attemptTimeoutSeconds`, `maxAttempts`, `leaseSeconds`, `deadlineHours`, `maxPages` |
+| `delivery` | `draft: true`, `autoMerge: false` | a ready pull request needs `draft: false` here and `ready` in the authorization; `autoMerge` can only be `false` |
+| `events` | `mode: "none"`, no webhooks, `staleAfterSeconds: 900` | `local-jsonl` with an absolute `path` appends each event; `includePrompts` can only be `false`; `webhooks` (at most 8) and `staleAfterSeconds`, see [dispatch events](#dispatch-events) |
+| `retention.days` | 30 | finished jobs older than this leave the index (their records stay) |
+| `recovery` | `enabled: false` | automatic recovery, see [recovery](#dispatch-recovery): `enabled`, `maxAutomatic` (3), `baseSeconds` (60), `capSeconds` (1800), `jitter` (0.2), `giveUpAfterHours` (12), `providerCooldownSeconds` (1800), `switchAgents` (false), `maxLaunchesPerAgent` (2, with `switchAgents`), `abandonUnfoundWrites` (false), `ciWatchHours` (0), `ciPollSeconds` (300) |
+| `isolation.deployment` | `attended` | `attended`: a person starts each run, `watch` is refused. `dedicated-user`: checked for not being root and for no other credential stores in the home directory. `container`: a Linux container marker, no other credential stores, no Docker socket. Not checked: that nothing else uses the account or container, and how narrow the delivering credential is |
+
+### Dispatch recovery
+
+Off unless `recovery.enabled`. Without it, a failed, blocked or uncertain job waits for `dispatch
+retry` or `dispatch recover`. With it, the dispatcher acts by itself only on what it can observe
+completely and only inside what the job's authorization already allows. Every failure has one class:
+
+| Class | Examples | What happens automatically |
+|---|---|---|
+| `transient` | `agent-timeout`, `agent-exit`, `verify-unavailable`, a GitHub read that failed | the same step again after the backoff |
+| `repairable` | `no-change`, `verify-failed`, a dirty tree, `agent-no-outcome`, `completion-invalid`, a commit whose ticket is not a trailer | one more agent launch in the same checkout, told only typed facts about what is there (for `completion-invalid`, the failing field paths) |
+| `provider-unavailable` | `agent-usage-limit`, `agent-auth-lost`, `agent-provider-outage`, `agent-auth-missing` | the job waits out `providerCooldownSeconds`; with `switchAgents`, it continues on the next agent its authorization names |
+| `permanent` | a changed specification, an expired authorization, `agent-blocked`, a refused delivery | nothing |
+| `security-sensitive` | `checkout-tampered`, `agent-settings-changed`, `checkout-invalid` | nothing |
+| `ambiguous` | `delivery-incomplete`, `lease-lost`, `process-unknown`, `prepare-failed` | reconciled by reading: the process, the lifecycle record, the remote branch and pull request at the exact verified head, and the lifecycle's write ledger. Resumed only when all of it is the job's own; otherwise it stays `uncertain` for you |
+
+The bounds, all checked again before every step: the job's authorization (agents, expiry,
+revocation, at most 3 launches), `limits.maxAttempts`, `recovery.maxAutomatic` steps per job,
+`recovery.giveUpAfterHours` from the first failure, and a backoff of `baseSeconds * 2^(n-1)` up to
+`capSeconds`, spread by `jitter`. A pause, a disabled dispatcher or a cancel stops it at once, also
+after a restart. It never resets, discards or commits work, never pushes over a branch that moved,
+never opens a second pull request, never ends a process and never merges.
+
+- **Provider failures** are read from the client's own error envelope or standard error, never
+  from what the agent printed. Only the envelope rests an agent for other jobs.
+- **`abandonUnfoundWrites`.** A write whose answer was lost and of which two complete searches, a
+  backoff apart, find no copy is given up through the lifecycle's own `recover --abandon`, so the
+  delivery can resume. Off by default: such a job then stays `uncertain` until you run `comforge
+  recover TICKET --execute --abandon` and `dispatch recover JOB`.
+- **`ciWatchHours`.** The checks of a delivered pull request are read every `ciPollSeconds` and
+  reported in `status`, `inspect` and one event (`ci-passing` or `ci-failing`). They start nothing:
+  a correction is a revision job with its own authorization.
+
+### Dispatch events
+
+Events are the jobs' own journal, already durable in the ledger; nothing a consumer sends back
+authorizes or starts anything.
+
+- **CloudEvents.** Each event as CloudEvents 1.0: `id` (`<jobId>:<sequence>`, stable: deduplicate
+  by it), `source` (`urn:comforge:repository:<repositoryId>:dispatcher`), `type`
+  (`io.comforge.dispatch.job.discovered.v1`, `.job.authorized.v1`, `.job.transitioned.v1`,
+  `.agent.attempt.v1`, `.job.noted.v1`, and `.dispatcher.heartbeat.v1` for webhooks), `subject`
+  (`jobs/<jobId>`), `time`, and `data` (`schemaVersion: 1`, `repositoryId` as a string, the
+  repository, job, ticket, sequence, `severity`, `correlationId`, the states, reason, head and pull
+  request). Identifiers only: never a prompt, output or path.
+- **Webhooks.** `events.webhooks[]`: `{ id, url, secretEnv, repositories: ["owner/name"], types?,
+  heartbeatSeconds? }`. `url` is HTTPS without credentials, or plain HTTP to `localhost` only.
+  `secretEnv` names the environment variable holding the signing secret (at least 16 bytes; a
+  Standard Webhooks `whsec_` secret is used as its decoded key, so those libraries verify it); the
+  file never holds it, and no agent may be passed that variable. Each request is one CloudEvent
+  (`application/cloudevents+json`) signed in the Standard Webhooks form: `webhook-id`,
+  `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA256 of "id.timestamp.body">`.
+  A target receives only the repositories it lists.
+- **Delivery.** At least once, from a per-target cursor that moves only on a 2xx answer, re-reading
+  15 minutes behind it and skipping ids already sent, so an event committed late is still sent.
+  Redirects are not followed. A failing target stops at that event and waits 30 seconds, doubling
+  up to an hour; a restarted dispatcher resumes at the same event. A pass over all targets stops
+  after 30 seconds and continues in the next cycle; one target's own error (`status: "error"`)
+  never stops the others. A job keeps its newest 100 events, and the journal its retained jobs:
+  older events are not replayed.
+- **Heartbeat.** Each `run` and `watch` cycle records one; `status` shows its age and calls the
+  dispatcher `stale` past `events.staleAfterSeconds`, with each webhook's delivered count,
+  failures and next attempt.
+- **Consumers.** `@comforge/dispatch/events` exports `verifyWebhook` (constant-time, refuses a
+  timestamp more than 300 seconds off), `subscribe` (cursor polling that checkpoints only after the
+  handler returns) and `toCloudEvent`.
+
+### Job reasons
+
+A job's `reason` (and an event's `reasonCode`) is a stable code. The ones an owner acts on:
+
+| Reason | Means |
+|---|---|
+| `authorization-missing`, `-expired`, `-revoked`, `-mismatch`, `-exhausted`, `-replayed` | no usable owner authorization for exactly this work |
+| `specification-changed`, `head-moved`, `review-changed`, `superseded` | the work changed after it was queued or authorized; a newer job replaces it |
+| `agent-unavailable`, `agent-unsupported-version`, `agent-auth-missing`, `agent-auth-unaccepted` | the agent could not be started as configured |
+| `agent-usage-limit`, `agent-auth-lost`, `agent-provider-outage`, `agent-cooldown` | the agent's provider refused or was unreachable; `agent-cooldown` is a job waiting for a resting agent |
+| `agent-exit`, `agent-timeout`, `agent-cancelled`, `agent-blocked`, `agent-no-outcome`, `no-change` | what the agent's process did |
+| `agent-settings-changed`, `checkout-tampered`, `checkout-invalid` | the checkout is not one an agent may run in, or the agent changed what makes Git or its client run code |
+| `prepare-refused`, `prepare-failed`, `verify-failed`, `verify-unavailable` | the lifecycle's `start`, `revise` or `verify` said no, or could not run |
+| `delivery-not-authorized`, `delivery-refused`, `delivery-incomplete`, `delivery-unverified` | delivery was left to the owner, refused, or its outcome is unknown |
+| `completion-invalid` | the agent's completion result failed the repository's completion contract; the work itself passed `verify`. `reasonDetail.fields` names the failing fields |
+| `remote-diverged`, `remote-unreadable`, `writes-unresolved` | reading back a delivery: the branch or pull request is not the job's own at its verified head, the remote could not be read, or a write is still unknown |
+| `auto-retry`, `recovery-exhausted`, `recovery-deadline` | an automatic step started, or automatic recovery ended at `maxAutomatic` or `giveUpAfterHours` |
+| `isolation-unsupported` | `watch` was refused on this deployment |
+| `ci-passing`, `ci-failing` | the delivered head's checks, as read (events only) |
+| `lease-lost`, `process-unknown`, `recovered`, `retried`, `cancelled-by-owner`, `deadline-passed`, `max-attempts` | the dispatcher's own bookkeeping; `max-attempts` with `scope: agent` is one agent's own launch budget |
+
 ## Security policy
 
 Checks a change against a declarative security policy (`comforge.security.json`): agent

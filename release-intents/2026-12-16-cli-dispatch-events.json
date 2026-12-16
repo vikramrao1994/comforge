@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge dispatch events: --format cloudevents and --deliver (plan, or --execute) to signed webhooks; status shows the heartbeat and webhook delivery. The lifecycle port states a completion's identity and reports completion-invalid.",
+  "breaking": null,
+  "covers": [
+    "5104aa7dcb5ebe900822b7296c32c377f3567576"
+  ]
+}

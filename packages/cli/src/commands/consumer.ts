@@ -72,6 +72,11 @@ export const RELEASE_IDENTITY: Readonly<
     workflow: ".github/workflows/npm-publish-knowledge.yml",
     branch: "releases/knowledge",
   },
+  "@comforge/dispatch": {
+    tagPrefix: "dispatch/v",
+    workflow: ".github/workflows/npm-publish-dispatch.yml",
+    branch: "releases/dispatch",
+  },
   "@comforge/validation": {
     tagPrefix: "validation/v",
     workflow: ".github/workflows/npm-publish-validation.yml",

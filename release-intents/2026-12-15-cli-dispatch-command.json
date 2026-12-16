@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge dispatch over the optional @comforge/dispatch peer, with GitHub and lifecycle ports built on the existing services; the tool-call policy's new prohibited rule dispatch-control keeps agents from steering the dispatcher or writing its state.",
+  "breaking": null,
+  "covers": [
+    "7a8af03bb73f11645eb6742928551525774ba626",
+    "6b6177ebb8dbc062086c889930e10d8e36bfacf0",
+    "a65ed2313dba8434625b6d5f3ebc1baecbef1f3b",
+    "c26fe60146e1c7ed42544fbdea4a8301f0fbec58"
+  ]
+}

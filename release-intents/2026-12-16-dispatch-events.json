@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Events for chosen consumers: the journal as CloudEvents 1.0, cursor subscription, signed webhooks delivered at least once, and a heartbeat in status. From the real-repository run: GitHub ids past 1e9, the lifecycle states a completion's identity, completion-invalid is repairable.",
+  "breaking": null,
+  "covers": [
+    "2752c1ab1b9198ad34535531e2926dacf946672a",
+    "1b690995971679ad503e1c928ca9bfc61997d381",
+    "5104aa7dcb5ebe900822b7296c32c377f3567576"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "A completion an agent nested inside its outcome is unwrapped before the contract judges it; a top-level contract issue is named root in the corrective launch.",
+  "breaking": null,
+  "covers": ["269a838f86dcccc875c41d24d3c5797f5f8536d9"]
+}

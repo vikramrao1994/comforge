@@ -615,9 +615,173 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
+## `@comforge/dispatch` 0.1.0
+
+### `@comforge/dispatch`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `ACTIVE_STATES` | constant | States in which a dispatcher holds the job's lease and may be doing something. |
+| `ADAPTER_PLACEHOLDERS` | constant | — |
+| `ADAPTER_SCHEMA` | constant | A declared adapter: a third-party coding-agent client described as data, in the dispatcher's own trusted local configuration. |
+| `AdapterDefinitionError` | class | — |
+| `AdapterDefinitionSchema` | schema | — |
+| `AgentEntrySchema` | schema | — |
+| `AgentRegistry` | class | — |
+| `AuthorizationRefusal` | class | — |
+| `AuthorizationSchema` | schema | — |
+| `BUILT_IN_AGENTS` | constant | — |
+| `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
+| `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
+| `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
+| `CLOUD_EVENTS_SPEC` | constant | — |
+| `CLOUD_EVENT_TYPES` | constant | The CloudEvents `type` of each journal event; a type is never renamed or reused. |
+| `COMMENT_MARKER` | constant | The marker of a signed authorization posted as an issue comment. |
+| `COMMON_PROVIDER_PATTERNS` | constant | Wording of the built-in clients' own provider errors. |
+| `CandidateSchema` | schema | One unit of work the dispatcher may run, exactly as it was verified at discovery. |
+| `ConfigError` | class | — |
+| `ContinuationSchema` | schema | What a later launch is told about the earlier ones: typed identifiers only, validated here again. |
+| `DELIVERY_MODES` | constant | — |
+| `DISPATCH_ERROR_CODES` | constant | The dispatcher: discovery, authorization, the durable queue and the supervised run of one job through the published lifecycle. |
+| `DISPATCH_VERSION` | constant | — |
+| `DispatchConfigSchema` | schema | — |
+| `DispatchError` | class | — |
+| `EVENT_DATA_VERSION` | constant | The `data.schemaVersion` of every Comforge dispatch CloudEvent. |
+| `EnqueueSchema` | schema | The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers only. |
+| `ExecutableRefusal` | class | — |
+| `FAILURE_CLASSES` | constant | Bounded recovery: what kind of failure a reason is, what the dispatcher may do about it by itself, and when. |
+| `HELD_STATES` | constant | States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover` for uncertain). |
+| `JOB_STATES` | constant | — |
+| `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
+| `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
+| `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
+| `MAX_AUTHORIZATION_LIFETIME_MS` | constant | Dispatch authorization: the owner's decision that one exact unit of work may be run by a local agent. |
+| `MAX_LAUNCHES` | constant | — |
+| `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
+| `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
+| `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
+| `OutcomeSchema` | schema | What the agent reports at the end. |
+| `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
+| `PROVIDER_FAILURES` | constant | Why a provider refused a run, when the client's failure says so. |
+| `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
+| `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
+| `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
+| `SECRET_ENV` | constant | Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. |
+| `StoreConflict` | class | — |
+| `TERMINAL_STATES` | constant | States nothing leaves. |
+| `WebhookTargetSchema` | schema | — |
+| `agentEnvironment` | function | The agent's whole environment: a short allowlist, a PATH of the client's own directory, the configured directories and the system ones, and nothing secret. |
+| `agentPrompt` | function | The one prompt every agent receives: a fixed template filled with typed identifiers that were validated again here (repository name, ticket id, numbers, SHAs). |
+| `agentRegistryFor` | function | The registry a configuration describes: the built-in clients, plus the adapters it declares (`agents.adapters`). |
+| `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
+| `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
+| `canTransition` | function | — |
+| `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
+| `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
+| `createDispatchStore` | function | — |
+| `createDispatcher` | function | — |
+| `declaredAdapter` | function | The adapter a definition describes. |
+| `defaultPaths` | function | Default locations, following the XDG base directories on every POSIX platform. |
+| `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
+| `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
+| `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
+| `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
+| `eventMatches` | function | — |
+| `failureClassOf` | function | The class of a job's reason. |
+| `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
+| `firstSemver` | function | — |
+| `fixtureSource` | function | A deterministic source for tests and demonstrations: it returns its references once. |
+| `githubPollSource` | function | Polls one repository's tracker. |
+| `heartbeatEvent` | function | A dispatcher heartbeat: not a journal event; its id is unique per instant. |
+| `isolationProblem` | function | One sentence per problem code, for a person. |
+| `isolationReport` | function | — |
+| `jobIdFor` | function | — |
+| `journalProducer` | function | The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. |
+| `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
+| `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
+| `opencode` | constant | OpenCode, headless (`opencode run`). |
+| `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
+| `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
+| `parseDispatchConfig` | function | — |
+| `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `planRecovery` | function | The plan after a failure. |
+| `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
+| `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
+| `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
+| `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
+| `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
+| `signingBytes` | function | — |
+| `stateDirectoryOf` | function | — |
+| `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
+| `systemHost` | function | — |
+| `systemProcesses` | constant | The default process port: real processes, process groups, pid and start-time identity. |
+| `toCloudEvent` | function | The CloudEvents form of one journal event. |
+| `validOutcome` | function | — |
+| `verifyEnvelope` | function | Verifies an envelope's form, key and signature, and its lifetime at `now`. |
+| `verifyWebhook` | function | For a consumer: checks a delivery's signature over the exact raw body, in constant time, and refuses a timestamp more than `toleranceSeconds` (default 300) f… |
+| `versionAtLeast` | function | `1.2.3` comparison; anything unparsable compares as older (fail closed). |
+| `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
+| `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
+| `withOutcomeDefaults` | function | The completion result as delivered: the agent's, with what it left out filled from its own outcome (`outcome`, `summary`) and the usual type. |
+| `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
+
+### `@comforge/dispatch/sign`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `AuthorizationSchema` | schema | — |
+| `signAuthorization` | function | Signs an authorization with the owner's Ed25519 private key: run by the owner, on the owner's machine. |
+| `signingBytes` | function | — |
+
+### `@comforge/dispatch/events`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `CLOUD_EVENTS_SPEC` | constant | — |
+| `CLOUD_EVENT_TYPES` | constant | The CloudEvents `type` of each journal event; a type is never renamed or reused. |
+| `EVENT_DATA_VERSION` | constant | The `data.schemaVersion` of every Comforge dispatch CloudEvent. |
+| `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
+| `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
+| `WebhookTargetSchema` | schema | — |
+| `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
+| `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
+| `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
+| `heartbeatEvent` | function | A dispatcher heartbeat: not a journal event; its id is unique per instant. |
+| `journalProducer` | function | The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. |
+| `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
+| `matches` | function | — |
+| `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `pruneSeen` | function | Ids handled recently, with their time, kept for twice the lookback after the cursor's time: what lets a reader re-read the window without repeating itself. |
+| `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
+| `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
+| `syncDirectory` | function | Flushes a directory's entries (a rename, a new file); a platform that refuses it is skipped. |
+| `toCloudEvent` | function | The CloudEvents form of one journal event. |
+| `verifyWebhook` | function | For a consumer: checks a delivery's signature over the exact raw body, in constant time, and refuses a timestamp more than `toleranceSeconds` (default 300) f… |
+| `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
+| `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
+| `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
+
+### `@comforge/dispatch/receiver`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `FEED_SCHEMA` | constant | — |
+| `MAX_DELIVERY_BYTES` | constant | The largest delivery body accepted, in bytes. |
+| `RECEIVER_CONFIG_SCHEMA` | constant | — |
+| `ReceiverConfigSchema` | schema | — |
+| `ReceiverSourceSchema` | schema | — |
+| `STORE_SCHEMA` | constant | — |
+| `createDispatchReceiver` | function | A webhook receiver over a store. |
+| `nodeListener` | function | The receiver as a `node:http` request listener. |
+| `openEventStore` | function | Opens a store directory for writing (mode 700, files 600). |
+| `openStoreReader` | function | Opens a store directory for reading. |
+| `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
+| `repositoryKey` | function | A repository's file: keyed by its name, so no sender can claim another tenant's file by id. |
+
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.21.0
+## `@comforge/cli` 0.22.0
 
 ### `@comforge/cli`
 
@@ -782,6 +946,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CAPABILITIES_SCHEMA` | constant | — |
 | `DEFAULT_HTTP_LIMITS` | constant | — |
 | `DEFAULT_TASK_LIMITS` | constant | — |
+| `DISPATCH_JOB_STATES` | constant | — |
+| `DISPATCH_STATUS_SCHEMA` | constant | — |
+| `DISPATCH_STATUS_TEMPLATE` | constant | — |
+| `DISPATCH_TOOLS` | constant | 0.18.0: the dispatch monitoring reads: listed only where the host serves a dispatch feed. |
 | `ERROR_SCHEMA` | constant | — |
 | `GrantEnvelope` | schema | An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. |
 | `INPUTS` | constant | — |
@@ -818,14 +986,18 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createHttpHandler` | function | — |
 | `createMemoryTaskStore` | function | A store in memory, for one process (tests, a single-instance host without restarts). |
 | `createPrincipalServing` | function | — |
+| `createStoreDispatch` | function | A dispatch host reading a receiver's store, or null when `@comforge/dispatch` is not installed. |
 | `createThreadTaskWorker` | function | The reference worker: the call on a Node worker thread, with the CLI's default runtime and the configuration's own credential source, as the `comforge-mcp` e… |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
+| `dispatchFeed` | function | The host's dispatch feed for one repository and principal, or null. |
+| `dispatchStatusUri` | function | — |
 | `hostTasksExtension` | function | 0.17.0: the Tasks extension for a host's own server offering only its own tools as tasks, for a host composing with `registerComforgeTools`: new McpServer(in… |
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `isLocalTaskWorker` | function | Whether `worker` is local: labelled so, or the reference worker relabelled `isolated`. |
 | `permitted` | function | — |
 | `reconcileHostTaskCharges` | function | 0.17.0: gives back host-quota charges for tasks whose handler never started: ended (refused or cancelled at claim, or lost before its claim, `worker-lost`) a… |
 | `registerComforgeTools` | function | — |
+| `registerDispatchResources` | function | Registers the resource, and the subscription handlers when asked. |
 | `serveStdio` | function | Serves comforge on stdio. |
 | `stopTasks` | function | Stops every run this process holds for `host` (shutdown): their tasks become `failed` with `task-stopped`. |
 | `taskEligible` | function | The calls that may run as a task: a long validation or a test run, nothing that writes to GitHub. |

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Tests: the owner recovery path for an unfound pull request write resumes delivery with one agent launch and one pull request.",
+  "breaking": null,
+  "covers": ["da01b4e00add0a34e37deb8de1b27f304e10ebe5"]
+}

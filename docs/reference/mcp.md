@@ -22,11 +22,13 @@ is authoritative for tools, profiles, launch flags and the remote read set. The
 | `--profile read-only\|reviewer\|executor\|publisher` | grant this profile (repeatable); default `read-only` |
 | `--compact-discovery` | leave output schemas out of `tools/list` (smaller discovery; results unchanged) |
 | `--summary-text` | each result's text content is one summary line; `structuredContent` unchanged |
-| `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `artifacts`, `execution` or `maintenance`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
+| `--toolset NAME` | list one task kind's tools only: `knowledge`, `investigation`, `review`, `artifacts`, `execution`, `maintenance` or `monitoring`. It narrows what the profiles permit and never widens it; `comforge_capabilities` names the tools left out |
 | `--offline` | GitHub reads (`comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`) are not listed, and `comforge_capabilities` says why. Without the flag the server leaves them out by itself when no configured credential resolves at launch |
 | `--no-knowledge` | leave the knowledge tools out even when `@comforge/knowledge` is installed |
 | `--tasks DIR` | offer the [Tasks](#tasks) extension for `comforge_verify` and `comforge_tdd` red/green, with tasks kept in DIR |
 | `--apps` | the read-only [MCP Apps](#mcp-apps) review dashboard on `comforge_pr` |
+| `--dispatch-store DIR` | serve the read-only [dispatch monitoring](#dispatch-monitoring) tools from the dispatch receiver store in DIR; needs `--dispatch-receiver` and the optional `@comforge/dispatch` |
+| `--dispatch-receiver FILE` | the receiver configuration (FILE) whose senders decide which heartbeats count for which repository; goes with `--dispatch-store` |
 
 The repository id a tool takes is the configured `repository.name`, lowercased.
 
@@ -296,7 +298,8 @@ out that way fails its resource read; it is never served by mistake.
 | `publisher` | `comforge_deliver`, `comforge_recover`, `comforge_cleanup`, `comforge_publish_specification`, `comforge_publish_comment` |
 
 Every profile also gets the three [knowledge reads](#knowledge) for the repositories where the
-host serves a knowledge source; without one they are not listed.
+host serves a knowledge source, and the four [dispatch monitoring reads](#dispatch-monitoring)
+where it serves a dispatch feed; without one they are not listed.
 
 A principal can hold several. It discovers only the tools its profiles permit, and every call
 checks the profile again.
@@ -321,6 +324,10 @@ checks the profile again.
 | `comforge_knowledge_search` | all, where served | `knowledge search` | nothing (a local index file may be refreshed) |
 | `comforge_knowledge_get` | all, where served | `knowledge get` | nothing |
 | `comforge_knowledge_status` | all, where served | `knowledge status` | nothing |
+| `comforge_dispatch_status` | all, where served | — (the receiver's view of `dispatch status`) | nothing |
+| `comforge_dispatch_jobs` | all, where served | — | nothing |
+| `comforge_dispatch_job` | all, where served | — (the receiver's view of `dispatch inspect`) | nothing |
+| `comforge_dispatch_events` | all, where served | — (the receiver's view of `dispatch events`) | nothing |
 | `comforge_start` | executor | `start` | checkout, state |
 | `comforge_revise` | executor | `revise` | state |
 | `comforge_verify` | executor | `verify` | state |
@@ -640,6 +647,75 @@ createHttpHandler({ /* … */ knowledge: { source: (repository) => (repository.i
   never returned.
 - `createCheckoutKnowledge` is lexical: it configures no embedder and contacts no provider. A
   host that wants hybrid retrieval builds its own source with its own embedder.
+
+## Dispatch monitoring
+
+Since 0.18.0 a server can show what a developer's [local dispatcher](../guides/local-dispatch.md)
+is doing, read-only, from anywhere the server runs, without the server ever reaching the
+developer's machine:
+
+```text
+local dispatcher ──signed CloudEvents (HTTPS, outbound)──▶ your receiver ──▶ store ◀── this server ◀── MCP client
+```
+
+The dispatcher sends its [events](../guides/local-dispatch.md#send-events-to-your-own-tools) out.
+A receiver you run (`@comforge/dispatch/receiver`) verifies them and keeps a bounded store. This
+server reads that store. Nothing goes the other way: no tool starts, authorizes, cancels or
+changes a job, and the server holds no route, credential or address for any dispatcher.
+
+| Tool | Answers |
+|---|---|
+| `comforge_dispatch_status` | the dispatcher's last sign of life (`heartbeat.state`: `fresh`, `stale` or `never`, with its age), job counts by state, retained events (`comforge-dispatch-feed/v1`) |
+| `comforge_dispatch_jobs` | jobs, most recently updated first, optionally in one `state`; paged by `cursor` and `pageSize` (an offset: a job updated meanwhile may move between pages) |
+| `comforge_dispatch_job` | one job and its newest `events` (20; fewer when they would not fit one result) |
+| `comforge_dispatch_events` | CloudEvents after `after` (the receiver's sequence), oldest first, `pageSize` at a time (fewer when they would not fit one result, and `pageSize` then says how many); `nextCursor`, `more`, `gap` when retention dropped events after your cursor, `ahead` when your cursor is past everything this store assigned |
+
+A job reports three facts apart, never folded into one: `verification` (`passed`, `failed` or
+null), `published` (a pull request at the verified head) and `ci` (`passing`, `failing` or null,
+as the dispatcher last read it). A published pull request says nothing about CI.
+
+The tools exist only where the host passes `dispatch`, a `DispatchHost`, and only for the
+repositories it serves a feed for: with `createStoreDispatch`, every repository a receiver
+source declares, from before its first event (an idle dispatcher shows its heartbeat). As for knowledge: one repository per call, the principal is
+checked first, and an unknown id, another principal's repository, a repository without a feed
+and a host that fails are the same refusal, `repository-not-served`. A feed that cannot be read
+is `feed-unavailable`; its message (which may name a host path) is never returned.
+
+```ts
+import { createHttpHandler, createStoreDispatch } from "@comforge/mcp";
+
+// null when @comforge/dispatch is not installed.
+const dispatch = await createStoreDispatch({ directory: "/srv/comforge/store", configFile: "/srv/comforge/receiver.json" });
+if (!dispatch) throw new Error("install @comforge/dispatch beside @comforge/mcp");
+const principals = new Map([[process.env.MONITOR_TOKEN, { id: "me", profiles: ["read-only"], repositories: ["widgets"] }]]);
+const mcp = createHttpHandler({
+  repositories: [], // no checkout here
+  remoteRepositories: [{ id: "widgets", owner: "acme", name: "widgets" }],
+  // Monitoring reads no configuration and no credential; refuse anything that asks.
+  remote: { trustedConfig: () => { throw new Error("not served"); }, credentials: () => undefined },
+  host: { runtime: () => { throw new Error("no repository commands here"); } },
+  dispatch,
+  authenticate: (req) => principals.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null,
+  allowedHosts: ["monitor.example.com"],
+  allowedOrigins: [],
+});
+// Bun.serve({ fetch: (req) => mcp.handle(req) }), behind HTTPS
+```
+
+The repository id a tool takes is the binding's `id` (here `widgets`), never `owner/name`; the
+result's `fullName` is the GitHub name.
+
+`createStoreDispatch` serves each repository binding its own `owner/name` feed. `comforge-mcp`
+does the same with `--dispatch-store DIR --dispatch-receiver FILE`. The tool set `monitoring`
+lists exactly these four reads and `comforge_capabilities`.
+
+**Resource and subscriptions.** `comforge://dispatch/{repository}/status` is the status as a
+resource (`comforge-dispatch-status/v1`). Over stdio it is subscribable: a 2025-era client that
+sends `resources/subscribe` receives `notifications/resources/updated` when the stored events or
+the heartbeat change. Over this server's stateless Streamable HTTP there is no connection to
+notify on, so the capability is not advertised and a client polls `comforge_dispatch_events`
+with `nextCursor`. A 2026-07-28 client polls too: this release does not route resource updates
+to `subscriptions/listen`.
 
 ## Host services (`@comforge/mcp/host`)
 

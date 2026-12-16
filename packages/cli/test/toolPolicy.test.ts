@@ -460,3 +460,73 @@ describe("adversarial review regressions", () => {
       expect(evaluate({ kind: "mcp", server, tool: "merge_pull_request" }).action).toBe("deny");
   });
 });
+
+describe("the local dispatcher: readable by an agent, never steered by one", () => {
+  test.each([
+    ["comforge dispatch authorize job-0123 --expect-digest abc", "dispatch-control"],
+    ["comforge dispatch run --once --execute", "dispatch-control"],
+    ["comforge dispatch run --once", "dispatch-control"],
+    ["comforge dispatch watch --execute", "dispatch-control"],
+    ["comforge dispatch resume", "dispatch-control"],
+    ["comforge dispatch pause", "dispatch-control"],
+    ["comforge dispatch cancel job-1", "dispatch-control"],
+    ["comforge dispatch retry job-1 --execute", "dispatch-control"],
+    ["comforge dispatch recover job-1 --execute --terminate", "dispatch-control"],
+    ["comforge dispatch enqueue --request r.json", "dispatch-control"],
+    ["comforge dispatch scan --record", "dispatch-control"],
+    ["comforge --json dispatch --config c.json authorize --issue 3", "dispatch-control"],
+    ["npx comforge dispatch authorize --issue 3", "dispatch-control"],
+    ["npx @comforge/cli dispatch run --once --execute", "dispatch-control"],
+    ["bunx @comforge/cli@0.22.0 dispatch authorize --issue 3", "dispatch-control"],
+    ["bun run comforge dispatch watch --execute", "dispatch-control"],
+    [
+      "bun harness/node_modules/@comforge/cli/dist/cli.js dispatch authorize --issue 3",
+      "dispatch-control",
+    ],
+    [
+      "node node_modules/@comforge/cli/dist/cli.js dispatch run --once --execute",
+      "dispatch-control",
+    ],
+    ["cd /tmp && env FOO=1 comforge dispatch retry job-1 --execute", "dispatch-control"],
+    [
+      "comforge --config /tmp/d.json dispatch authorize --repository o/r --issue 3",
+      "dispatch-control",
+    ],
+    ["comforge --repository o/r dispatch authorize --issue 3", "dispatch-control"],
+    ["comforge --delivery ready dispatch authorize --issue 3", "dispatch-control"],
+    ["bun run harness -- dispatch authorize --issue 3", "dispatch-control"],
+    ["npm run harness -- dispatch run --once --execute", "dispatch-control"],
+    ["bun packages/cli/src/cli.ts dispatch authorize --issue 3", "dispatch-control"],
+    ["comforge dispatch scan --record=true", "dispatch-control"],
+    ["comforge dispatch status", "pass"],
+    ["bun run harness -- dispatch status --json", "pass"],
+    ["bun test --isolate packages/dispatch", "pass"],
+    ["comforge dispatch inspect job-1 --json", "pass"],
+    ["comforge dispatch events --since x", "pass"],
+    ["comforge dispatch doctor --offline", "pass"],
+    ["comforge dispatch scan", "pass"],
+    ["comforge status DEMO-001", "pass"],
+    ["node script.js run", "pass"],
+  ])("%s → %s", (c, expected) => expect(code(c)).toBe(expected));
+
+  test("the dispatcher's configuration and state are not writable by an agent", () => {
+    for (const c of [
+      "sed -i '' s/false/true/ ~/.config/comforge/dispatch.json",
+      "echo '{}' > /var/u/.config/comforge/dispatch.json",
+      "rm -rf ~/.local/state/comforge/dispatch/dispatch",
+      "cp evil.json /opt/u/.local/state/comforge/dispatch/x",
+    ])
+      expect([c, code(c)]).toEqual([c, "dispatch-control"]);
+    const write = (p: string) =>
+      evaluate({ kind: "file-write", path: p, projectDir: "/work/repo" });
+    expect(write("/var/u/.config/comforge/dispatch.json").action).toBe("deny");
+    expect(write("/var/u/.local/state/comforge/dispatch/dispatch/abc/2.json").action).toBe("deny");
+    expect(write("/work/repo/src/dispatch.ts").action).toBe("pass");
+    expect(code("cat ~/.config/comforge/dispatch.json")).toBe("pass");
+  });
+
+  test("the rule is a prohibited owner action with guidance", () => {
+    expect(RULES["dispatch-control"].class).toBe("prohibited");
+    expect(RULES["dispatch-control"].guidance).toContain("owner");
+  });
+});

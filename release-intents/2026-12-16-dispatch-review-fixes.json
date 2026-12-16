@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Review fixes: event cursors with a lookback and seen ids, bounded webhook passes, exclusive state writes, whsec_ keys, the checkout head as sourceRevision, and stricter completion-invalid.",
+  "breaking": null,
+  "covers": ["42e66f51e92f842e69a937e3eca8e32831a2d55a"]
+}
