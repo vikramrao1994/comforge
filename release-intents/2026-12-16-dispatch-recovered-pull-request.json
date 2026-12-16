@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "A delivery completed by recovery records its pull request in the completed event, as a direct delivery does.",
+  "breaking": null,
+  "covers": ["d7e1b2e3cb1e12344d0add946df99d46497b5856"]
+}
