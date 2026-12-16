@@ -741,7 +741,8 @@ export interface EventsPage {
 /** Read-only access to one repository's view: what an MCP server or a dashboard is given. */
 export interface RepositoryFeed {
   status(): FeedStatus;
-  jobs(options?: { state?: JobState; offset?: number; limit?: number }): {
+  /** `state` is a job state; any other value matches nothing (it is the MCP tool's input). */
+  jobs(options?: { state?: string; offset?: number; limit?: number }): {
     jobs: JobSummary[];
     total: number;
     nextOffset: number | null;

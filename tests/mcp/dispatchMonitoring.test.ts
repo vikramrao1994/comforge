@@ -11,13 +11,14 @@ import {
   createDispatchReceiver,
   type DispatchReceiver,
   openEventStore,
+  type openStoreReader,
   RECEIVER_CONFIG_SCHEMA,
   ReceiverConfigSchema,
 } from "../../packages/dispatch/src/receiver.ts";
 import { config, DIGEST, REPO, rig } from "../../packages/dispatch/test/harness.ts";
 import { DISPATCH_JOB_STATES, INPUTS, type Principal } from "../../packages/mcp/src/contracts.ts";
 import { createStoreDispatch } from "../../packages/mcp/src/dispatchStore.ts";
-import type { RemoteHost } from "../../packages/mcp/src/host.ts";
+import type { DispatchHost, RemoteHost } from "../../packages/mcp/src/host.ts";
 import { createHttpHandler } from "../../packages/mcp/src/http.ts";
 
 // The remote path end to end, in one process: a real dispatcher's journal → signed webhooks →
@@ -44,6 +45,13 @@ const REMOTE: RemoteHost = {
 };
 
 describe("the MCP contract restates the dispatcher's own", () => {
+  test("a receiver's feed is a DispatchHost's feed, as the docs show it (checked by the type-check)", () => {
+    const host = (reader: ReturnType<typeof openStoreReader>): DispatchHost => ({
+      feed: (r) => reader.feed(`${r.owner}/${r.name}`) ?? undefined,
+    });
+    expect(typeof host).toBe("function");
+  });
+
   test("job states are the dispatch package's, in order", () => {
     expect([...DISPATCH_JOB_STATES]).toEqual([...JOB_STATES]);
   });
