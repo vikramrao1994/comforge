@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "@comforge/dispatch/receiver: a webhook receiver and bounded store for the dispatcher's signed events, with declared senders per repository, contract checks, dedupe, retention gaps and job projections (verification, publication and CI apart).",
+  "breaking": null,
+  "covers": [
+    "cd3a2c716ad60ee7443783cb9eba135b4b210c30",
+    "577e338a65b3df20cf28d7e4889a6d6b83e018a0"
+  ]
+}
