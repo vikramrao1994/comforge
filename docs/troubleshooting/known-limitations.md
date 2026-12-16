@@ -74,9 +74,10 @@
   head, and a GitHub write that stays unknown all stay `uncertain` for the owner. A usage limit,
   lost sign-in or outage is recognised from the client's wording, a heuristic: an unrecognised one
   is an ordinary failed exit. The isolation checks cannot see whether an account is really
-  dedicated or how narrow the delivering credential is. Unattended dispatch was not run on
-  Windows (refused) or against a real GitHub repository in this release
-  ([report](../reports/dispatch-001.md#revision-2-evidence)).
+  dedicated or how narrow the delivering credential is. It was run end to end against a real,
+  disposable GitHub repository with real agents, but not on Windows (refused), not with real
+  provider errors (simulated), and not with an agent inside a container
+  ([report](../reports/dispatch-001.md#real-end-to-end-delivery)).
 - **Dispatch events are a projection of a bounded journal.** Delivery is at least once (consumers
   deduplicate by `id`); events a job no longer retains are not replayed to a target that was down
   longer than that. There are no MCP resources for events: poll by cursor (`dispatch events

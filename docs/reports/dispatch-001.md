@@ -375,7 +375,138 @@ tests), before the documentation's last edits:
    searches find no copy. The safer default was chosen; unattended reliability argues for on.
 2. **The isolation gate changes `dispatch watch`.** It was allowed in the first delivery and is
    now refused until a deployment is declared. Nothing was released with the old behaviour.
-3. **A real GitHub delivery test** needs a disposable repository the owner names.
+3. **A real GitHub delivery test** needed a disposable repository: done in revision 3 (see
+   [real end-to-end delivery](#real-end-to-end-delivery)).
+
+## Revisions 3 to 5: real GitHub, events and the release round
+
+Revision 3 asked for real end-to-end delivery on a disposable GitHub repository, revision 4 for
+events that the owner's own tools can consume, and revision 5 for the coordinated release of every
+affected package in this pull request. All three were done on this branch, 2026-12-15 to 16.
+
+### What the real repository found
+
+The fakes had passed every scenario below. The real repository, the real CLI and real agents found
+six defects, each fixed here with a regression test (most of them on the real Git fixture):
+
+| Found | Effect | Fix |
+|---|---|---|
+| GitHub ids past `1e9` | every real repository refused as `config-invalid` (the fixture's id is 1,498,458,467; comment ids are several billion) | `GitHubId`, bounded by `Number.MAX_SAFE_INTEGER` |
+| the agent could not read its specification | `comforge context` and `comforge artifacts` read GitHub, and a dispatched agent holds no credential; in its checkout the lifecycle state is not there either | the dispatcher writes the verified specification, a revision's verified review and the completion shape as files in the checkout's Git directory and names them in the prompt |
+| the agent stated the completion's identity | a model invented the shape, and delivery was refused | the lifecycle port sets contract, issue, ticket, digest, head and runner; the agent gives only the narrative |
+| the ticket was not a trailer | Claude Code appended its co-author paragraph after `Ticket:`, or a model wrote prose and trailers in one paragraph; `verify` refused | the prompt names the one final trailer block; a missing trailer is `verify-failed` with `problem: trailer`, repairable by one launch that rewords its own commits |
+| a completion that failed its contract | permanent `delivery-refused` | `completion-invalid`, repairable, the launch told only the field paths; a nested outcome is unwrapped; the template shows each list's element type |
+| an owner's retry after a confirmed recovery | the agent was launched again for work already verified | the retry resumes at the delivery |
+
+### Real end-to-end delivery
+
+On `vikramrao1994/comforge-dispatch-e2e` (private, created for this, retained), with the candidate
+CLI at `fc1fedd`, Claude Code 2.1.276 on Sonnet and Codex CLI 0.175.0, on macOS: eleven scenarios
+in 839 seconds of wall time, each with its own dispatcher ledger
+([e2e.json](../../evidence/dispatch-001/e2e.json)). Faults were injected only at the CLI's own
+boundaries: its git child processes and its `fetch`. GitHub was not disrupted. Every dispatcher
+cycle was its own process, so an injected crash was a real process death.
+
+| Scenario | Result | Agent launches | Pull request | Owner commands besides `authorize` |
+|---|---|---|---|---|
+| success | delivered | 1 | #71 | none |
+| push fails before it runs | retried, delivered | 1 | #73 | none |
+| pull request write fails after the push | `uncertain`; owner gives the write up, confirms, retries; delivered | 1 (at `c68f893`; 2 at `fc1fedd`, which led to the retry fix) | #90 (#75) | 3 |
+| pull request created, answer lost | read back, delivered | 1 | #77 | none |
+| read-back fails (502) | retried, delivered | 1 | #79 | none |
+| crash right after the push | not delivered: the agent could not run the repository's validation and said so, and the completion was refused | 1 | none | cancel |
+| crash right after the pull request was created | restarted, reconciled, delivered | 1 | #82 | none |
+| branch moved by someone else first | push rejected, never forced; `uncertain`, recovery stopped `remote-diverged` | 1 | none | left to the owner, by design |
+| authorization expires after a crash | (at `c68f893`) recovery stopped `authorization-expired`; nothing written after it | 1 | none | left to the owner |
+| a delivered head whose CI fails | delivered; the check read back as `failing`; nothing started | 1 | #86 | none |
+| handoff: Claude Code (usage limit simulated), then Codex | delivered by Codex in the same checkout | 2 | #88 | none |
+
+Across all of them: at most one pull request per job, every pull request at the job's verified
+head, no force push, and no write after an expired authorization. The crash after the push was
+delivered in the previous full run; here it shows the other edge: an agent that could not run
+`sh check.sh` (its client denied the command despite the fixture's allowlist) reported the
+validation as skipped, and the contract refused a `completed` result without validation, while the
+dispatcher's own `verify` had passed. That is the right refusal, and the reason to allowlist the
+repository's validation in a form the client honours.
+
+**Events, on the same run.** A local receiver verified every webhook delivery: 202 requests, 202
+verified, 0 rejected, every one of the 177 journal events received (with 25 heartbeats).
+
+**Earlier runs**, summarized in the same file. Haiku at `b0ed405` failed on its own commit trailers
+and completion shapes and then stalled the shared ledger; Sonnet at `b0ed405` and `0dd4080`
+delivered most scenarios and exposed the nested completion, the list element type, and the
+handoff's dependence on the cooldown outlasting the backoff (with `providerCooldownSeconds` at its
+minimum the original agent was rested no longer and was chosen again; the default 1,800 seconds
+switches as designed). No productivity claim follows from these runs: they measure whether the
+dispatcher recovers, not how much it saves.
+
+**The container.** The `watch` gate ran in a real Linux container (Docker 29.4, no network): clean,
+it allows `watch`; with an SSH key in the home directory or the Docker socket mounted, it refuses;
+on the macOS host, declaring `container` is refused
+([container.json](../../evidence/dispatch-001/container.json)). No agent ran inside it.
+
+**Not done.** Windows (refused by design). Real provider errors (the handoff's usage limit is
+simulated). An agent inside the container. A corrective revision after a CI failure: the dispatcher
+reports CI and starts nothing, by design; a correction is a revision job with its own
+authorization.
+
+### Events for chosen consumers
+
+The jobs' journal as CloudEvents 1.0, delivered to webhooks the owner configures, signed in the
+Standard Webhooks form, at least once from a per-target cursor with a 15-minute lookback; `subscribe`
+for cursor polling; `verifyWebhook` for receivers; a heartbeat in `status`
+([reference](../reference/cli.md#dispatch-events),
+[guide](../guides/local-dispatch.md#send-events-to-your-own-tools)). Decided in
+[decision 0014](../decisions/0014-local-dispatch.md#amendment-events-for-chosen-consumers-and-what-an-agent-is-given):
+inside `@comforge/dispatch` rather than a new events package (no extra first publish for one
+package's journal), outbound only, nothing a consumer answers read as a command. MCP resources for
+events were not built: polling by cursor is what an MCP client without subscriptions falls back to,
+and the CLI and `subscribe` already give it. The proposed events-watch command is
+`comforge dispatch events --since CURSOR --format cloudevents`.
+
+### Revisions 3 to 5 review
+
+Two independent reviews of the changes since the last delivered head (`fda8c2f`), each given the
+code and the threat model, not conclusions: correctness and recovery (13 findings) and security (7
+findings, none high). Both found the same most serious issue: a cursor ordered by event time could
+pass an event committed late by a concurrent job, so a consumer could miss a `blocked` or `failed`
+transition. Fixed with the lookback and seen ids, with a test of a late commit. Also fixed: a slow
+receiver could stall `watch` (a pass is now bounded), one target's error starved the others, the
+state and heartbeat files were written through predictable temporary names (now exclusive and
+validated on read), `whsec_` secrets did not interoperate with Standard Webhooks libraries, short
+secrets were accepted, an array header threw, links above the input file were followed,
+`sourceRevision` could name another head, a refusal as unsafe was relaunched for, a revision
+without its review file was told to run a command it cannot, and the input-path check refused
+ordinary paths. Recorded, not changed: the per-job journal cap (100 events) can drop events a
+target was too long down for (documented), two simultaneous delivery passes on one target can send
+duplicates (at least once holds), and the two lifecycle messages the CLI port classifies by wording
+are pinned by the real-fixture tests, not by a contract.
+
+### Release round (revision 5)
+
+| Package | npm today | This branch | Planned | Why |
+|---|---|---|---|---|
+| `@comforge/dispatch` | not published | new package, 7 intents | 0.1.0 (minor) | first release |
+| `@comforge/cli` | 0.21.0 | `comforge dispatch`, its ports, the hook rule; 8 intents | 0.22.0 (minor) | new commands; its optional peer is raised to the planned `@comforge/dispatch` 0.1.0 in the round |
+| `@comforge/mcp` | 0.17.0 | unchanged | a patch is recommended | it pins `@comforge/cli` 0.21.0 exactly; raising that pin avoids two CLI versions in a consumer using both |
+| core, github, ledger, knowledge, validation, artifacts | as published | unchanged | none | nothing shipped changes |
+
+- **Rehearsal.** On a throwaway merge of this branch with `main`: `release:plan` exit 0 and
+  `release:rehearse` PASS for all nine packages (dispatch 0.1.0 and cli 0.22.0 versioned, staged,
+  packed, read back with integrity and provenance from a fake registry, a substituted tarball
+  refused).
+- **Clean consumer.** The packed dispatch 0.1.0 and cli 0.22.0 (with the raised peer pin, as the
+  round ships it) installed into an empty npm project with their other dependencies from the
+  registry, on Node 26.3.0: one copy of dispatch, both entry points present, a TypeScript consumer
+  type-checks, signed webhooks delivered and verified by a `node:http` receiver, and the installed
+  CLI's `dispatch doctor`, `events --format cloudevents` and `status` run
+  ([consumer.json](../../evidence/dispatch-001/consumer.json)).
+- **Publication is not done, and cannot be from this pull request.** The process publishes from
+  `main` after the owner merges: one version PR for the round (dispatch, then cli with the pin, then
+  mcp if chosen), the owner's approval of the release runs, CI's publication, and a records PR
+  after read-back. `@comforge/dispatch` also needs, first, what only the owner can create (listed
+  under [owner actions](#owner-actions)). Nothing here is published, and no package is described
+  as released.
 
 ## Release and adoption
 
@@ -402,16 +533,21 @@ tests), before the documentation's last edits:
 ## Owner actions
 
 1. Review and merge this pull request (the dispatcher never merges).
-2. Create the `npm-dispatch` environment and the rulesets above, then release `@comforge/dispatch`
-   and `@comforge/cli` in one round with the CLI's peer pin raised. `@comforge/dispatch` does not
-   exist on npm yet, so Trusted Publishing cannot be configured for it before a first version
-   exists: the owner bootstraps that first version by the documented first-release path
-   ([release governance](../contributing/release-governance.md)) and then adds the trusted
-   publisher (this repository, `release.yml`, environment `npm-dispatch`). No ruleset protects
-   `releases/dispatch` or `dispatch/v*` today (read on 2026-12-15); nothing is published by this
-   pull request.
-3. Decide whether and where to enable it: a host you isolate, operator mode for unattended
-   delivery, and which agents and repositories the configuration allows.
+2. Before the first `@comforge/dispatch` release, create what only the owner can (read on
+   2026-12-16: none of it exists): the environment `npm-dispatch` limited to tags `dispatch/v*` with
+   no reviewer, and rulesets protecting `releases/dispatch` (deletion, force push) and `dispatch/v*`
+   tags (deletion, update), like the other packages' `protect-*` rulesets.
+3. Bootstrap npm: `@comforge/dispatch` does not exist on npm, so Trusted Publishing cannot be
+   configured for it until a first version exists. Publish that first version by the documented
+   first-release path ([release governance](../contributing/release-governance.md)), then add the
+   trusted publisher (this repository, `release.yml`, environment `npm-dispatch`).
+4. Approve the release round: one version PR (dispatch 0.1.0, cli 0.22.0 with its peer pin raised,
+   and the recommended mcp patch raising its CLI pin), then the `comforge-release` runs, then the
+   records PR after read-back. Until then no version is released and none is claimed.
+5. Decide whether and where to enable the dispatcher: a host you isolate, operator mode for
+   unattended delivery, the agents and repositories it may use, and any webhook targets.
+6. The fixture `vikramrao1994/comforge-dispatch-e2e` is kept for reproducibility; its test pull
+   requests are closed, not merged. Delete it whenever you no longer want it.
 
 ## Validation
 
@@ -428,6 +564,10 @@ tests), before the documentation's last edits:
   `@comforge/dispatch` does not exist yet. The example ran against the workspace source
   instead, and completes its synthetic run.
 - `comforge verify` runs at the delivered head (the pull request's evidence).
+- Revisions 3 to 5, on a throwaway merge of this branch with `main`: lint, typecheck and validate
+  pass; `bun run test` 971, 364, 364, 1,444 and 7 package tests and 703 and 71 repository tests,
+  all passing; `release:plan` and `release:rehearse` pass; the website's `sync:check` passes. The
+  dispatch package (201 tests with the CLI's dispatch tests) passed after each change since.
 
 ## Limits
 
@@ -439,5 +579,7 @@ tests), before the documentation's last edits:
   real-client runs were on macOS only.
 - At most one active attempt per job on one machine; exactly-once is not claimed. Several machines
   sharing one state directory are not supported.
-- No webhook ingress, no remote start and no MCP view in this release. Ingress needs its own HMAC
-  and replay design first.
+- Events leave by outbound webhooks and polling only: no ingress, no remote start and no MCP
+  resources. Ingress needs its own HMAC and replay design first.
+- A dispatched agent holds no GitHub credential: it is given the specification, a revision's review
+  and the completion shape, and cannot pull issue artifacts.
