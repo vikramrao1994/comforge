@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "An owner retry of a job recovered at its verified head resumes its delivery instead of launching the agent again.",
+  "breaking": null,
+  "covers": ["da01b4e00add0a34e37deb8de1b27f304e10ebe5"]
+}
