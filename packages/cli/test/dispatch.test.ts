@@ -299,6 +299,8 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     expect(Object.keys(template)).not.toContain("contract");
     expect(Object.keys(template)).not.toContain("ticketId");
     expect(template.execution).toEqual({ model: "<model id>" });
+    // Every list shows its element type: a path string, not an object.
+    expect(template.changedArtifacts).toEqual(["<repository-relative path of a file you changed>"]);
     expect(prompt).toContain("completion-template.json");
   }, 60_000);
 

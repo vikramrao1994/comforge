@@ -471,6 +471,11 @@ function ports(
         delete t[k];
       const execution = t.execution as Record<string, unknown> | undefined;
       if (execution) delete execution.runner;
+      // One placeholder per list, so an agent sees the element type (a model wrote objects where
+      // the contract takes paths); empty lists showed none. Replace or remove each.
+      t.changedArtifacts = ["<repository-relative path of a file you changed>"];
+      t.limitations = ["<a limitation, or remove this entry>"];
+      t.nextSteps = ["<a next step, or remove this entry>"];
       return t;
     },
     async verify(initiative) {
