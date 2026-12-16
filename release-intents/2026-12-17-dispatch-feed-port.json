@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "@comforge/dispatch/receiver: createFeedReader serves a receiver's feed over any store's read side (FeedStorePort), so a consumer keeping events in its own database reuses the package's projection; a reader no longer calls the newest cursor ahead after an append.",
+  "breaking": null,
+  "covers": ["729ff38dd125922acc19aa850e3c1c732d48159e"]
+}
