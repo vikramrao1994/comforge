@@ -1,0 +1,21 @@
+{
+  "name": "acme-dispatch-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Independent example consumer of @comforge/dispatch: a synthetic repository with fixture tracker, lifecycle and agent ports, queued, authorized by a signed owner authorization, run, verified and delivered, with no network, no agent and no credential.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:bun": "bun src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/core": "0.4.0",
+    "@comforge/dispatch": "0.1.0",
+    "@comforge/ledger": "0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "typescript": "*"
+  }
+}

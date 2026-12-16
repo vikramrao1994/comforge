@@ -1,0 +1,40 @@
+/**
+ * @comforge/dispatch: an optional local dispatcher for Comforge. It discovers owner-authorized
+ * specification issues and revision requests, queues them in a durable job ledger, launches a
+ * locally signed-in coding agent in the governed checkout, and verifies and delivers through the
+ * published Comforge lifecycle. No daemon, no network listener, no hosted service.
+ */
+import { AgentRegistry as AgentRegistryClass } from "./agents/adapter.js";
+import { BUILT_IN_AGENTS as BUILT_INS } from "./agents/clients.js";
+import { declaredAdapter as makeDeclared } from "./agents/declared.js";
+import { processAlive as alive, runSupervised as run, terminateGroup as terminate, } from "./supervisor.js";
+export { AgentRegistry, agentEnvironment, COMMON_PROVIDER_PATTERNS, ExecutableRefusal, firstSemver, OUTCOME_LINE, outcomeFromText, PROVIDER_FAILURES, providerFailureIn, resolveExecutable, validOutcome, versionAtLeast, } from "./agents/adapter.js";
+export { BUILT_IN_AGENTS, CLAUDE_DEFAULT_TOOLS, claudeCode, codex, opencode, } from "./agents/clients.js";
+export { ADAPTER_PLACEHOLDERS, ADAPTER_SCHEMA, AdapterDefinitionError, AdapterDefinitionSchema, BUILT_IN_AGENT_IDS, declaredAdapter, parseAdapterDefinition, } from "./agents/declared.js";
+export { AuthorizationRefusal, AuthorizationSchema, bindAuthorization, COMMENT_MARKER, DELIVERY_MODES, envelopeDigestOf, envelopesInComment, MAX_AUTHORIZATION_LIFETIME_MS, MAX_LAUNCHES, signingBytes, verifyEnvelope, } from "./authorization.js";
+export { AgentEntrySchema, ConfigError, DispatchConfigSchema, defaultPaths, loadDispatchConfig, parseDispatchConfig, repositoryEntry, SECRET_ENV, stateDirectoryOf, } from "./config.js";
+export { createDispatcher, DISPATCH_ERROR_CODES, DispatchError, readRegular, withOutcomeDefaults, } from "./dispatcher.js";
+export { CLOUD_EVENT_TYPES, CLOUD_EVENTS_SPEC, deliverWebhooks, EVENT_DATA_VERSION, eventKey, fileWebhookState, heartbeatEvent, journalProducer, LOOKBACK_MS, lookbackKey, MIN_WEBHOOK_KEY_BYTES, matches as eventMatches, parseDispatchEvent, signWebhook, subscribe, toCloudEvent, verifyWebhook, WebhookTargetSchema, webhookBackoffMs, webhookKey, writeAtomic, } from "./events.js";
+export { isolationProblem, isolationReport, systemHost, } from "./isolation.js";
+export { ACTIVE_STATES, CandidateSchema, canTransition, EnqueueSchema, HELD_STATES, JOB_STATES, jobIdFor, OUTCOME_JSON_SCHEMA, OutcomeSchema, REASONS, SCHEMAS, TERMINAL_STATES, } from "./model.js";
+export { fixtureSource, githubPollSource, LifecycleError, PORTS_VERSION, } from "./ports.js";
+export { agentPrompt, ContinuationSchema } from "./prompt.js";
+export { backoffMs, CHECKPOINTS, FAILURE_CLASSES, failureClassOf, planRecovery, RECOVERY_ACTIONS, } from "./recovery.js";
+export { createDispatchStore, LeaseLost, StoreConflict, } from "./store.js";
+/** The default process port: real processes, process groups, pid and start-time identity. */
+export const systemProcesses = {
+    run,
+    alive,
+    terminate: (pid) => terminate(pid),
+};
+export const DISPATCH_VERSION = "0.1.0";
+/**
+ * The registry a configuration describes: the built-in clients, plus the adapters it declares
+ * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
+ */
+export function agentRegistryFor(config) {
+    const registry = new AgentRegistryClass(BUILT_INS);
+    for (const [id, definition] of Object.entries(config.agents.adapters))
+        registry.register(makeDeclared(id, definition));
+    return registry;
+}

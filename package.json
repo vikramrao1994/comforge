@@ -1,0 +1,52 @@
+{
+  "name": "@comforge/dispatch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Optional local dispatcher for Comforge: discovers owner-authorized specification issues and revision requests, queues them in a durable compare-and-swap job ledger, launches a locally signed-in coding agent (Claude Code, Codex, OpenCode) in the governed checkout, and verifies and delivers through the Comforge lifecycle. No daemon, no network listener, no hosted service.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vikramrao1994/comforge.git",
+    "directory": "packages/dispatch"
+  },
+  "homepage": "https://github.com/vikramrao1994/comforge/tree/main/packages/dispatch#readme",
+  "bugs": {
+    "url": "https://github.com/vikramrao1994/comforge/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./sign": {
+      "types": "./dist/sign.d.ts",
+      "default": "./dist/sign.js"
+    },
+    "./events": {
+      "types": "./dist/events.d.ts",
+      "default": "./dist/events.js"
+    },
+    "./receiver": {
+      "types": "./dist/receiver.d.ts",
+      "default": "./dist/receiver.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@comforge/core": "0.4.0",
+    "@comforge/ledger": "0.1.1",
+    "zod": "^4.6.6"
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "llms.txt"
+  ]
+}

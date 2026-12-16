@@ -1,0 +1,265 @@
+import type { TrustedKey } from "./authorization.ts";
+import type { WorkKind } from "./model.ts";
+import type { DispatchEvent } from "./store.ts";
+import type { ProcessResult, ProcessSpec } from "./supervisor.ts";
+
+/**
+ * The dispatcher's seams, versioned with the package. The dispatcher depends on these and nothing
+ * else: an embedder (the `comforge` CLI, a test, a future host) supplies them. Every value that
+ * crosses one is a typed identifier; a port never hands the dispatcher a command, a path to run,
+ * an environment or a prompt.
+ */
+
+export const PORTS_VERSION = 1;
+
+/** A reference to possible work, as a source sees it. Never trusted: the tracker resolves it. */
+export interface CandidateRef {
+  repositoryId: number;
+  kind: WorkKind;
+  issue?: number;
+  pullRequest?: number;
+  /** The head and review the source saw; the tracker reads them again. */
+  reviewedHead?: string;
+  reviewCommentId?: number;
+}
+
+/**
+ * A trigger source: polling today (`githubPollSource`), a fixture in tests; a webhook, n8n or CI
+ * adapter later. `cursor` is opaque to the dispatcher and stored per repository.
+ */
+export interface TriggerSource {
+  readonly kind: string;
+  scan(cursor: string | null): Promise<{ candidates: CandidateRef[]; nextCursor: string | null }>;
+}
+
+export interface SpecificationState {
+  issue: number;
+  open: boolean;
+  /** Whether the issue body still matches the digest its published marker records. */
+  digestMatches: boolean;
+  ticket: string | null;
+  digest: string | null;
+  isPullRequest: boolean;
+  /**
+   * Optional: the published specification's title and body, only when its digest verified. The
+   * dispatcher hands it to the agent as a file of untrusted data: an agent holds no credential,
+   * so it cannot read the issue itself.
+   */
+  text?: { title: string; body: string } | null;
+}
+
+export interface PullRequestState {
+  number: number;
+  open: boolean;
+  merged: boolean;
+  headSha: string;
+  baseBranch: string;
+  /** False for a pull request from a fork. */
+  sameRepository: boolean;
+  /** The initiative this pull request belongs to (from local lifecycle state), if any. */
+  initiative: { ticket: string; issue: number; digest: string } | null;
+}
+
+export interface ReviewState {
+  commentId: number;
+  reviewedHead: string;
+  /** SHA-256 of the review payload as verified. */
+  digest: string;
+  verdict: "no_blocking_findings" | "revision_recommended" | "insufficient_evidence";
+  /** Verified integrity, from a configured trusted reviewer. */
+  trusted: boolean;
+  /** The pull request's head has moved since the review. */
+  stale: boolean;
+  /** Optional: the verified review's findings as JSON text, handed to the agent as data. */
+  content?: string | null;
+}
+
+/**
+ * GitHub reads for one repository, through the caller's own authorized transport. Reads only:
+ * the dispatcher never writes to GitHub except through the lifecycle's `deliver`.
+ */
+export interface TrackerPort {
+  identity(): Promise<{ repository: string; repositoryId: number; defaultBranch: string }>;
+  /** Issues and pull requests changed since `since` (ISO time, null = all open), bounded. */
+  discover(since: string | null, maxPages: number): Promise<CandidateRef[]>;
+  specification(issue: number): Promise<SpecificationState>;
+  pullRequest(pr: number): Promise<PullRequestState>;
+  /** The latest trusted, verified advisory review of a pull request; null when none. */
+  latestReview(pr: number): Promise<ReviewState | null>;
+  /** Bodies of the issue's comments, for signed authorizations (only when enabled). */
+  comments(issue: number): Promise<{ commentId: number; body: string }[]>;
+  /** The owner-signing keys of the repository's committed configuration (base revision). */
+  trustedKeys(): Promise<TrustedKey[]>;
+  /**
+   * Optional: the checks GitHub recorded for a pull request's current head. A read, used only to
+   * report a delivered pull request's checks; it starts nothing.
+   */
+  checks?(pr: number): Promise<ChecksState>;
+}
+
+/** A pull request's checks at its current head, summarized. */
+export interface ChecksState {
+  headSha: string;
+  open: boolean;
+  /** `none`: no check has reported; `pending`: some still run; otherwise the settled result. */
+  state: "none" | "pending" | "passing" | "failing";
+  total: number;
+  failing: number;
+}
+
+/**
+ * The initiative's branch on the remote and its pull request, as they are now: read back before
+ * a delivery is resumed, so a retry starts from what actually happened, not from what was sent.
+ */
+export interface RemoteState {
+  /** The remote branch's head; null when the branch does not exist there. */
+  head: string | null;
+  /**
+   * How the remote branch relates to the checkout's head: `absent` (not pushed), `at-head`
+   * (pushed), `behind` (an ancestor of the head: an earlier publication) or `diverged` (anything
+   * else: someone else's commits, or a head this checkout does not know).
+   */
+  relation: "absent" | "at-head" | "behind" | "diverged";
+  /** The open pull request of the branch, when one exists. */
+  pullRequest: { number: number; headSha: string } | null;
+}
+
+/** A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. */
+export class LifecycleError extends Error {
+  readonly code: string;
+  /** `refused`: a governance check said no; `failed`: the environment failed; `incomplete`: stopped part-way. */
+  readonly kind: "refused" | "failed" | "incomplete";
+  readonly detail: Record<string, unknown>;
+  constructor(
+    kind: LifecycleError["kind"],
+    code: string,
+    message: string,
+    detail: Record<string, unknown> = {},
+  ) {
+    super(message);
+    this.name = "LifecycleError";
+    this.kind = kind;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+/**
+ * The published Comforge lifecycle for one repository. The dispatcher reimplements none of it:
+ * `prepare` is `start --issue --expect-digest` or `revise --reviewed-head`, then `verify` at the
+ * exact head, then `deliver` with the lifecycle's own authorization.
+ */
+export interface LifecyclePort {
+  prepare(input: {
+    kind: WorkKind;
+    ticket: string;
+    issue: number;
+    specDigest: string;
+    pullRequest?: number;
+    reviewedHead?: string;
+  }): Promise<{ initiative: string; checkout: string }>;
+  /** The governed checkout and stage the lifecycle records for an initiative. */
+  status(
+    initiative: string,
+  ): Promise<{ stage: string; checkout: string | null; pullRequest: number | null }>;
+  /**
+   * The checkout's head and cleanliness, and where a commit in it writes Git metadata: its own
+   * Git directory and the shared object, ref and log directories (a linked worktree's live in
+   * the primary clone). A sandboxed client is given exactly these, never the primary checkout.
+   */
+  head(checkout: string): Promise<{
+    sha: string;
+    clean: boolean;
+    gitWritable?: string[];
+    /** The checkout's Git directory and common directory, whose config and hooks are watched. */
+    gitDirs?: string[];
+  }>;
+  /**
+   * Agent client settings in the checkout that differ from the initiative's trusted base
+   * (`.claude/`, `.codex/`, `.opencode/`, `opencode.json`): the client would run under them.
+   */
+  agentSettingsChanged?(initiative: string): Promise<string[]>;
+  /**
+   * Optional: the completion result's shape for this repository, without the identity fields the
+   * lifecycle states itself. Handed to the agent as a file, so it need not discover the contract.
+   */
+  completionTemplate?(initiative: string): Promise<Record<string, unknown>>;
+  verify(initiative: string): Promise<{ status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string }>;
+  deliver(input: {
+    initiative: string;
+    title: string;
+    result: Record<string, unknown>;
+    draft: boolean;
+    execute: boolean;
+  }): Promise<{ delivery: "planned" | "complete" | "incomplete"; pullRequest: number | null }>;
+  /**
+   * Optional: the remote branch and pull request as they are now (reads only). Without it the
+   * dispatcher never resumes a delivery by itself.
+   */
+  remote?(initiative: string): Promise<RemoteState>;
+  /**
+   * Optional: the lifecycle's own reconciliation of writes whose answer was lost (`comforge
+   * recover`, without abandoning anything): it reads GitHub and settles its write ledger, and
+   * sends nothing. `unresolved` is how many writes are still unknown afterwards.
+   */
+  reconcileWrites?(
+    initiative: string,
+    options?: {
+      /**
+       * Also give up a write of which a complete search found no copy (`recover --abandon`).
+       * The lifecycle decides which writes qualify; nothing else is ever abandoned.
+       */
+      abandonUnfound?: boolean;
+    },
+  ): Promise<{ unresolved: number }>;
+}
+
+/** A destination for events: local JSON Lines, a notifier. Failures never stop dispatching. */
+export interface EventSink {
+  publish(event: DispatchEvent): Promise<void>;
+}
+
+/** Process control, replaceable in tests with a deterministic fake. */
+export interface ProcessPort {
+  run(spec: ProcessSpec): Promise<ProcessResult>;
+  alive(identity: { pid: number; startToken: string | null }): boolean;
+  terminate(pid: number): void;
+}
+
+/** The pieces one allowlisted repository needs. */
+export interface RepositoryPorts {
+  tracker: TrackerPort;
+  lifecycle: LifecyclePort;
+}
+
+/**
+ * Polls one repository's tracker. The cursor is the ISO time the previous scan started (minus a
+ * minute of overlap, so an item changed during a scan is seen again rather than missed);
+ * duplicates are harmless because job identity deduplicates.
+ */
+export function githubPollSource(
+  tracker: TrackerPort,
+  options: { maxPages: number; clock: () => number },
+): TriggerSource {
+  return {
+    kind: "github-poll",
+    async scan(cursor) {
+      const started = options.clock();
+      const candidates = await tracker.discover(cursor, options.maxPages);
+      return { candidates, nextCursor: new Date(started - 60_000).toISOString() };
+    },
+  };
+}
+
+/** A deterministic source for tests and demonstrations: it returns its references once. */
+export function fixtureSource(refs: readonly CandidateRef[]): TriggerSource {
+  let done = false;
+  return {
+    kind: "fixture",
+    async scan(cursor) {
+      if (done) return { candidates: [], nextCursor: cursor };
+      done = true;
+      return { candidates: [...refs], nextCursor: "fixture-done" };
+    },
+  };
+}

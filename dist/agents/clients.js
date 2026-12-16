@@ -1,0 +1,282 @@
+import { OUTCOME_JSON_SCHEMA } from "../model.js";
+import { COMMON_PROVIDER_PATTERNS, firstSemver, outcomeFromText, providerFailureIn, validOutcome, } from "./adapter.js";
+/**
+ * A failed run's own error text: stderr only. Standard output carries the agent's words and the
+ * output of the commands it ran, which are never read for a provider failure.
+ */
+const fromStderr = (result) => {
+    const kind = providerFailureIn(result.stderr.slice(-8192), COMMON_PROVIDER_PATTERNS);
+    return kind ? { kind, evidence: "text" } : null;
+};
+/**
+ * The three clients' headless contracts, as their installed command-line help documents them.
+ * Verified against Claude Code 2.1.276, Codex CLI 0.175.0 and OpenCode 2.4.5; an older client is
+ * refused (`agent-unsupported-version`), never driven with flags it may not honour.
+ */
+/**
+ * Tools Claude Code may use without asking when the configuration lists none: file tools, and
+ * only the Git and Comforge commands a job needs. Not unrestricted `Bash`: a repository adds its
+ * own build and test commands (`"Bash(bun test:*)"`) to `agents.clients.claude-code.allowedTools`.
+ */
+export const CLAUDE_DEFAULT_TOOLS = [
+    "Read",
+    "Glob",
+    "Grep",
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "TodoWrite",
+    "Bash(git status:*)",
+    "Bash(git diff:*)",
+    "Bash(git log:*)",
+    "Bash(git show:*)",
+    "Bash(git add:*)",
+    "Bash(git commit:*)",
+    "Bash(comforge context:*)",
+    "Bash(comforge status:*)",
+    "Bash(comforge artifacts list:*)",
+    "Bash(comforge artifacts pull:*)",
+    "Bash(comforge review get:*)",
+    "Bash(comforge complete --template:*)",
+];
+/**
+ * Claude Code, headless (`-p`), signed in with the person's own Claude subscription.
+ *
+ * - `--permission-mode dontAsk` with `--permission-prompts none`: a tool the allowlist and the
+ *   repository's settings do not allow is denied, never asked; the repository's hooks (installed
+ *   by `comforge agent install`) still run on every call and deny pushes, merges and publication.
+ * - `--json-schema`: the final answer is validated against the outcome schema.
+ * - The prompt arrives on stdin, not in the argument list.
+ * - The sign-in is the client's own: `ANTHROPIC_API_KEY` and similar are never in the agent's
+ *   environment, and `auth status` must report a subscription method (`claude.ai`).
+ */
+export const claudeCode = {
+    id: "claude-code",
+    title: "Claude Code",
+    command: "claude",
+    minVersion: "2.1.276",
+    capabilities: {
+        auth: "inspectable",
+        structuredOutput: true,
+        prompt: "stdin",
+        hooks: "always",
+        cancellation: "process-group",
+        interactive: false,
+    },
+    versionArgs: ["--version"],
+    parseVersion: firstSemver,
+    authArgs: ["auth", "status", "--json"],
+    defaultAuthMethods: ["claude.ai"],
+    judgeAuth(result, accepted) {
+        if (result.code !== 0)
+            return { ok: false, method: null, reason: "agent-auth-missing" };
+        let status;
+        try {
+            status = JSON.parse(result.stdout);
+        }
+        catch {
+            return { ok: false, method: null, reason: "agent-auth-missing" };
+        }
+        // Only these two fields are read; the rest (account, organization) is never kept.
+        const method = typeof status.authMethod === "string" ? status.authMethod : null;
+        if (status.loggedIn !== true)
+            return { ok: false, method, reason: "agent-auth-missing" };
+        if (!method || !accepted.includes(method))
+            return { ok: false, method, reason: "agent-auth-unaccepted" };
+        return { ok: true, method };
+    },
+    launch(input) {
+        const tools = input.entry.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS];
+        return {
+            args: [
+                "-p",
+                "--output-format",
+                "json",
+                "--permission-mode",
+                "dontAsk",
+                "--permission-prompts",
+                "none",
+                "--no-session-persistence",
+                "--json-schema",
+                JSON.stringify(OUTCOME_JSON_SCHEMA),
+                ...(input.entry.model ? ["--model", input.entry.model] : []),
+                // Variadic: last, so it consumes only the rules.
+                "--allowedTools",
+                ...tools,
+            ],
+            stdin: input.prompt,
+        };
+    },
+    readOutcome(result) {
+        try {
+            const parsed = JSON.parse(result.stdout);
+            const structured = validOutcome(parsed.structured_output);
+            if (structured)
+                return structured;
+            if (typeof parsed.result === "string")
+                return outcomeFromText(parsed.result);
+        }
+        catch {
+            // Not the JSON result (truncated, or the client failed): look for the outcome line.
+        }
+        return outcomeFromText(result.stdout);
+    },
+    classifyFailure(result) {
+        // The client's own error envelope (`is_error`) is structured evidence; otherwise stderr.
+        try {
+            const parsed = JSON.parse(result.stdout);
+            if (parsed.is_error === true && typeof parsed.result === "string") {
+                const kind = providerFailureIn(parsed.result.slice(0, 2048), COMMON_PROVIDER_PATTERNS);
+                if (kind)
+                    return { kind, evidence: "structured" };
+            }
+        }
+        catch {
+            // Not the JSON result.
+        }
+        return fromStderr(result);
+    },
+};
+/**
+ * Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account.
+ *
+ * - `--sandbox workspace-write`: commands may write only in the checkout (and temp); no
+ *   `--dangerously-bypass-approvals-and-sandbox`, no `--dangerously-bypass-hook-trust`: hooks run
+ *   only when the person trusted them in this project, as Codex requires.
+ * - `--output-last-message`: the final message is kept in a private file, and the outcome is
+ *   read from its `COMFORGE-OUTCOME` line. No `--output-schema`: the outcome has optional fields,
+ *   which a strict structured-output schema cannot express.
+ * - The prompt arrives on stdin (`-`).
+ */
+export const codex = {
+    id: "codex",
+    title: "Codex CLI",
+    command: "codex",
+    minVersion: "0.175.0",
+    capabilities: {
+        auth: "inspectable",
+        structuredOutput: false,
+        prompt: "stdin",
+        hooks: "trusted-only",
+        cancellation: "process-group",
+        interactive: false,
+    },
+    versionArgs: ["--version"],
+    parseVersion: firstSemver,
+    authArgs: ["login", "status"],
+    defaultAuthMethods: ["chatgpt"],
+    judgeAuth(result, accepted) {
+        const text = `${result.stdout}\n${result.stderr}`;
+        if (result.code !== 0 || !/logged in/i.test(text))
+            return { ok: false, method: null, reason: "agent-auth-missing" };
+        const method = /chatgpt/i.test(text)
+            ? "chatgpt"
+            : /api key/i.test(text)
+                ? "api-key"
+                : "unknown";
+        if (!accepted.includes(method))
+            return { ok: false, method, reason: "agent-auth-unaccepted" };
+        return { ok: true, method };
+    },
+    launch(input) {
+        return {
+            args: [
+                "exec",
+                "--sandbox",
+                "workspace-write",
+                "--cd",
+                input.cwd,
+                "--output-last-message",
+                `${input.scratch}/last-message.json`,
+                "--json",
+                "--color",
+                "never",
+                // A linked worktree's index, objects and refs live outside it: writable for commits only.
+                ...(input.gitWritable ?? []).flatMap((dir) => ["--add-dir", dir]),
+                ...(input.entry.model ? ["--model", input.entry.model] : []),
+                "-",
+            ],
+            stdin: input.prompt,
+        };
+    },
+    readOutcome(result, readScratch) {
+        const last = readScratch("last-message.json");
+        if (last) {
+            try {
+                const structured = validOutcome(JSON.parse(last));
+                if (structured)
+                    return structured;
+            }
+            catch {
+                // Fall through to the outcome line.
+            }
+            const line = outcomeFromText(last);
+            if (line)
+                return line;
+        }
+        return outcomeFromText(result.stdout);
+    },
+    classifyFailure: fromStderr,
+};
+/**
+ * OpenCode, headless (`opencode run`). Its sign-in can only be listed by a command that also
+ * lists credentials, so the dispatcher does not run it: an OpenCode agent is refused unless the
+ * configuration accepts its sign-in explicitly (`acceptUnverifiedAuth`). Permissions are
+ * OpenCode's own configuration; `--auto` (approve everything not denied) is never passed, so an
+ * action that would ask is not approved, and the dispatcher's timeout ends a run that waits.
+ * The prompt is an argument (OpenCode reads no prompt on stdin); it is the fixed template.
+ */
+export const opencode = {
+    id: "opencode",
+    title: "OpenCode",
+    command: "opencode",
+    minVersion: "2.4.5",
+    capabilities: {
+        auth: "unverifiable",
+        structuredOutput: false,
+        prompt: "argument",
+        hooks: "plugin",
+        cancellation: "process-group",
+        interactive: false,
+    },
+    versionArgs: ["--version"],
+    parseVersion: firstSemver,
+    authArgs: null,
+    defaultAuthMethods: [],
+    judgeAuth() {
+        return { ok: false, method: null, reason: "agent-auth-unaccepted" };
+    },
+    launch(input) {
+        return {
+            args: [
+                "run",
+                "--format",
+                "json",
+                ...(input.entry.model ? ["--model", input.entry.model] : []),
+                "--",
+                input.prompt,
+            ],
+        };
+    },
+    readOutcome(result) {
+        // JSON events: the outcome line is inside a text part.
+        for (const line of result.stdout.split(/\r?\n/).reverse()) {
+            try {
+                const event = JSON.parse(line);
+                const text = typeof event.part?.text === "string" ? event.part.text : event.text;
+                if (typeof text === "string") {
+                    const found = outcomeFromText(text);
+                    if (found)
+                        return found;
+                }
+            }
+            catch {
+                // Not an event line.
+            }
+        }
+        return outcomeFromText(result.stdout);
+    },
+    classifyFailure: fromStderr,
+};
+export const BUILT_IN_AGENTS = [claudeCode, codex, opencode];

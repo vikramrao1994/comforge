@@ -1,0 +1,155 @@
+import { z } from "zod";
+/**
+ * The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the
+ * job state machine. Pure: no I/O, no clock, no environment.
+ *
+ * A schema name is a compatibility contract. A field is only ever added as optional; a change in
+ * meaning is a new `/vN` schema, and the old one keeps being read.
+ */
+export declare const SCHEMAS: {
+    readonly candidate: "comforge-dispatch-candidate/v1";
+    readonly authorization: "comforge-dispatch-authorization/v1";
+    readonly job: "comforge-dispatch-job/v1";
+    readonly event: "comforge-dispatch-event/v1";
+    readonly enqueue: "comforge-dispatch-enqueue/v1";
+    readonly outcome: "comforge-dispatch-outcome/v1";
+    readonly config: "comforge-dispatch-config/v1";
+    readonly control: "comforge-dispatch-control/v1";
+    readonly slots: "comforge-dispatch-slots/v1";
+    readonly result: "comforge-dispatch-result/v1";
+};
+export declare const Sha40: z.ZodString;
+export declare const Sha64: z.ZodString;
+export declare const IsoTime: z.ZodString;
+export declare const Positive: z.ZodNumber;
+/**
+ * A GitHub database id (repository, comment). Already past a billion (repositories) and several
+ * billion (comments), so bounded only by what a JavaScript number holds exactly.
+ */
+export declare const GitHubId: z.ZodNumber;
+/** `owner/name`, as GitHub spells it. */
+export declare const RepositoryName: z.ZodString;
+/** A ticket id: the lifecycle's own pattern is checked again by `start`. */
+export declare const TicketId: z.ZodString;
+/** An agent adapter id: lowercase, no path, no flag. */
+export declare const AgentId: z.ZodString;
+/** Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. */
+export declare const SECRET_ENV: RegExp;
+export declare const WORK_KINDS: readonly ["initial", "revision"];
+export type WorkKind = (typeof WORK_KINDS)[number];
+/**
+ * One unit of work the dispatcher may run, exactly as it was verified at discovery. Everything in
+ * it is a typed identifier read from GitHub by the tracker and checked there: an issue whose
+ * published specification marker matches its body, or an open, same-repository pull request
+ * whose latest trusted advisory review is at its current head. Nothing in it is prose.
+ */
+export declare const CandidateSchema: z.ZodObject<{
+    schema: z.ZodLiteral<"comforge-dispatch-candidate/v1">;
+    kind: z.ZodEnum<{
+        initial: "initial";
+        revision: "revision";
+    }>;
+    repository: z.ZodString;
+    repositoryId: z.ZodNumber;
+    ticket: z.ZodString;
+    issue: z.ZodNumber;
+    specDigest: z.ZodString;
+    baseBranch: z.ZodString;
+    revision: z.ZodOptional<z.ZodObject<{
+        pullRequest: z.ZodNumber;
+        reviewedHead: z.ZodString;
+        reviewDigest: z.ZodString;
+        reviewCommentId: z.ZodNumber;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type Candidate = z.infer<typeof CandidateSchema>;
+/**
+ * The deduplication key. An initial job is one per specification revision (a changed body is new
+ * work and needs a new authorization); a revision job is one per reviewed head and review.
+ */
+export declare function candidateKey(c: Candidate): string;
+/** What a newer candidate of the same stream supersedes: one issue, or one pull request. */
+export declare function streamKey(c: Candidate): string;
+export declare const jobIdFor: (c: Candidate) => string;
+export declare const JOB_ID: RegExp;
+export declare const JOB_STATES: readonly ["discovered", "awaiting_authorization", "ready", "claimed", "preparing", "running", "verifying", "delivering", "completed", "blocked", "failed", "cancelled", "uncertain", "superseded"];
+export type JobState = (typeof JOB_STATES)[number];
+/** States in which a dispatcher holds the job's lease and may be doing something. */
+export declare const ACTIVE_STATES: readonly JobState[];
+/** States nothing leaves. */
+export declare const TERMINAL_STATES: readonly JobState[];
+/**
+ * States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover`
+ * for uncertain). The dispatcher leaves them by itself only with `recovery.enabled`, and then
+ * only for what `recovery.ts` allows.
+ */
+export declare const HELD_STATES: readonly JobState[];
+export declare const canTransition: (from: JobState, to: JobState) => boolean;
+export declare function transitionTable(): Readonly<Record<JobState, readonly JobState[]>>;
+/**
+ * Stable reason codes on a job, an event or a refusal. A code is never renamed or reused for
+ * another meaning; `detail` carries sanitized, bounded identifiers only, never output text.
+ */
+export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "completion-invalid"];
+export type Reason = (typeof REASONS)[number];
+/**
+ * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.
+ * Completion is the lifecycle's verification at the checkout's head, then its delivery.
+ */
+export declare const OutcomeSchema: z.ZodObject<{
+    schema: z.ZodLiteral<"comforge-dispatch-outcome/v1">;
+    status: z.ZodEnum<{
+        blocked: "blocked";
+        completed: "completed";
+    }>;
+    summary: z.ZodString;
+    title: z.ZodOptional<z.ZodString>;
+    completion: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+}, z.core.$strict>;
+export type AgentOutcome = z.infer<typeof OutcomeSchema>;
+/** The JSON Schema an agent client validates its final answer against. */
+export declare const OUTCOME_JSON_SCHEMA: {
+    readonly type: "object";
+    readonly additionalProperties: false;
+    readonly required: readonly ["schema", "status", "summary"];
+    readonly properties: {
+        readonly schema: {
+            readonly type: "string";
+            readonly const: "comforge-dispatch-outcome/v1";
+        };
+        readonly status: {
+            readonly type: "string";
+            readonly enum: readonly ["completed", "blocked"];
+        };
+        readonly summary: {
+            readonly type: "string";
+            readonly minLength: 1;
+            readonly maxLength: 2000;
+        };
+        readonly title: {
+            readonly type: "string";
+            readonly minLength: 1;
+            readonly maxLength: 120;
+        };
+        readonly completion: {
+            readonly type: "object";
+        };
+    };
+};
+/**
+ * The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers
+ * only. No command, path, environment, URL or prompt can be expressed. The dispatcher resolves
+ * the repository through its own allowlist and verifies everything on GitHub again; an enqueue
+ * never authorizes anything.
+ */
+export declare const EnqueueSchema: z.ZodObject<{
+    schema: z.ZodLiteral<"comforge-dispatch-enqueue/v1">;
+    repository: z.ZodString;
+    kind: z.ZodEnum<{
+        initial: "initial";
+        revision: "revision";
+    }>;
+    issue: z.ZodOptional<z.ZodNumber>;
+    pullRequest: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+export type EnqueueRequest = z.infer<typeof EnqueueSchema>;

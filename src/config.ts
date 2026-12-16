@@ -1,0 +1,460 @@
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
+import { WebhookTargetSchema } from "./events.ts";
+import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
+
+/**
+ * The dispatcher's configuration: a local file on the machine that runs it, owned by the person
+ * who runs it and writable by nobody else. Never committed: it names local paths and local
+ * agents, and holds no secret (agents keep their own sign-in; trusted keys come from each
+ * repository's committed configuration, never from here).
+ *
+ * Opt-in: `enabled` is false unless set. Unknown keys are refused, not ignored. Every limit has
+ * a safe default and a hard ceiling.
+ */
+
+const AbsolutePath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((p) => path.isAbsolute(p) && !p.includes("\0"), "an absolute path");
+const EnvName = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/, "an environment variable name");
+/** A model alias or id: letters, digits, dots, dashes; never a flag. */
+const ModelName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/, "a model name");
+/** A Claude Code permission rule such as `Edit` or `Bash(bun test:*)`. */
+const ToolRule = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}(?:\([^\n()]{1,200}\))?$/, "a tool permission rule");
+
+export { SECRET_ENV };
+
+/**
+ * The trusted local repository map: a source names repositories by these keys, and every identity
+ * (GitHub repository and its numeric id, the primary checkout) comes from here, never from an
+ * event, an enqueue request or an issue.
+ */
+export const RepositoryEntrySchema = z
+  .object({
+    repository: RepositoryName,
+    repositoryId: GitHubId,
+    /** The primary checkout the lifecycle runs from (never the agent's working directory). */
+    checkout: AbsolutePath,
+    /** Base branches whose specifications and pull requests are eligible; empty = the configured base. */
+    baseBranches: z.array(z.string().min(1).max(255)).max(16).default([]),
+    priority: z.number().int().min(-100).max(100).default(0),
+    /** Whether open pull requests with a trusted revision review are discovered. */
+    revisions: z.boolean().default(true),
+    /** This repository's agent, when not `agents.default`. */
+    agent: AgentId.optional(),
+  })
+  .strict();
+export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
+
+export const AgentEntrySchema = z
+  .object({
+    /** Absolute path of the client executable; resolved on PATH (and reported by `doctor`) when absent. */
+    executable: AbsolutePath.optional(),
+    model: ModelName.optional(),
+    /** Claude Code: the tools allowed without a prompt (anything else is denied, never asked). */
+    allowedTools: z.array(ToolRule).max(64).optional(),
+    /** Sign-in methods accepted; the default accepts only the client's own subscription sign-in. */
+    acceptedAuthMethods: z
+      .array(z.string().regex(/^[a-z0-9._-]{1,40}$/))
+      .max(8)
+      .optional(),
+    /** A client whose sign-in cannot be inspected (OpenCode, any declared adapter): accept it explicitly. */
+    acceptUnverifiedAuth: z.boolean().default(false),
+    /** Extra directories for the agent's PATH (bun, node, git), absolute. */
+    path: z.array(AbsolutePath).max(16).default([]),
+    /** Further variable names passed through; secret-looking names are refused. */
+    passEnv: z
+      .array(EnvName)
+      .max(32)
+      .default([])
+      .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    /** Settings of an adapter the embedding program registered; that adapter validates them. */
+    options: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/), z.unknown()).optional(),
+    maxOutputBytes: z
+      .number()
+      .int()
+      .min(4096)
+      .max(16 * 1024 * 1024)
+      .default(1024 * 1024),
+  })
+  .strict();
+export type AgentEntry = z.infer<typeof AgentEntrySchema>;
+
+export const SourceSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("github-poll"),
+      /** Keys of `repositories`. */
+      repositories: z
+        .array(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/))
+        .min(1)
+        .max(64),
+      pollIntervalSeconds: z.number().int().min(60).max(86_400).default(300),
+      /**
+       * `preview`: the first scan of a repository records nothing and only sets its cursor, so a
+       * backlog that predates enablement is never queued by discovery (an owner can still
+       * `authorize` one item explicitly). `record`: the first scan queues what it finds.
+       */
+      bootstrap: z.enum(["preview", "record"]).default("preview"),
+    })
+    .strict(),
+]);
+export type SourceConfig = z.infer<typeof SourceSchema>;
+
+export const LimitsSchema = z
+  .object({
+    globalConcurrent: z.number().int().min(1).max(8).default(1),
+    perRepositoryConcurrent: z.number().int().min(1).max(4).default(1),
+    maxQueued: z.number().int().min(1).max(1000).default(50),
+    attemptTimeoutSeconds: z.number().int().min(60).max(43_200).default(7200),
+    /** Agent launches per job, across explicit retries (an authorization may allow fewer). */
+    maxAttempts: z.number().int().min(1).max(5).default(2),
+    leaseSeconds: z.number().int().min(60).max(86_400).default(900),
+    /** A queued job not started within this many hours is blocked (`deadline-passed`). */
+    deadlineHours: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 30)
+      .default(72),
+    /** Upper bound on GitHub pages read per repository and scan. */
+    maxPages: z.number().int().min(1).max(50).default(10),
+  })
+  .strict();
+
+/**
+ * Bounded automatic recovery. Off unless enabled: without it a failed, blocked or uncertain job
+ * waits for the owner's `retry` or `recover`, exactly as before. With it the dispatcher repairs
+ * what it can observe completely, inside the job's own authorization and attempt limit, and
+ * stops at every budget here. Nothing in it widens what an authorization allows.
+ */
+export const RecoverySchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** Automatic recoveries per job, of every kind (launches, verifications, deliveries, reads). */
+    maxAutomatic: z.number().int().min(1).max(10).default(3),
+    /** Backoff: `baseSeconds * 2^(n-1)`, at most `capSeconds`, spread by `±jitter`. */
+    baseSeconds: z.number().int().min(5).max(3600).default(60),
+    capSeconds: z.number().int().min(60).max(21_600).default(1800),
+    jitter: z.number().min(0).max(0.5).default(0.2),
+    /** Automatic recovery of a job stops this many hours after its first failure. */
+    giveUpAfterHours: z.number().int().min(1).max(168).default(12),
+    /** How long an agent whose provider refused (usage limit, sign-in, outage) is left alone. */
+    providerCooldownSeconds: z.number().int().min(60).max(86_400).default(1800),
+    /**
+     * Whether a job may continue on another agent when its own is unavailable. Only ever an
+     * agent the job's authorization names and `agents.allowed` lists; false = wait for the same.
+     */
+    switchAgents: z.boolean().default(false),
+    /** Launches of one job on one agent, when agents may be switched. */
+    maxLaunchesPerAgent: z.number().int().min(1).max(3).default(2),
+    /**
+     * A write whose answer was lost and of which two complete searches, a backoff apart, found
+     * no copy is given up (the lifecycle's `recover --abandon`, which itself refuses anything
+     * else), so the delivery can be resumed. False: such a job stays uncertain for the owner.
+     */
+    abandonUnfoundWrites: z.boolean().default(false),
+    /** Watch a delivered pull request's checks for this many hours (0 = do not). Read-only. */
+    ciWatchHours: z.number().int().min(0).max(72).default(0),
+    ciPollSeconds: z.number().int().min(60).max(3600).default(300),
+  })
+  .strict()
+  .refine((r) => r.capSeconds >= r.baseSeconds, "capSeconds is at least baseSeconds");
+export type RecoveryConfig = z.infer<typeof RecoverySchema>;
+
+/**
+ * Where the dispatcher runs. An agent with a shell runs as the dispatcher's own operating-system
+ * user and can read what that user can: the hooks are a check, never a sandbox. `attended` (the
+ * default) is a person at the machine starting each run; the unattended loop (`dispatch watch`)
+ * is refused unless a deployment that bounds that exposure is declared here and its checks pass.
+ */
+export const IsolationSchema = z
+  .object({ deployment: z.enum(["attended", "dedicated-user", "container"]).default("attended") })
+  .strict();
+
+export const DispatchConfigSchema = z
+  .object({
+    schema: z.literal(SCHEMAS.config),
+    enabled: z.boolean().default(false),
+    /** Where the job ledger lives; default under the user's state directory. */
+    stateDirectory: AbsolutePath.optional(),
+    sources: z.array(SourceSchema).max(8).default([]),
+    repositories: z
+      .record(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/), RepositoryEntrySchema)
+      .default({}),
+    authorization: z
+      .object({
+        /** v1 has one mode: an owner decision, verified, bound to the exact identity. */
+        mode: z.literal("verified-owner").default("verified-owner"),
+        requireExactIdentity: z.literal(true).default(true),
+        /** `dispatch authorize` on this machine (policy, like the lifecycle's operator mode). */
+        local: z.boolean().default(true),
+        /** Owner-signed authorizations, verified against each repository's committed keys. */
+        signed: z.boolean().default(true),
+        /** Look for signed authorizations in specification issue comments (unattended approval). */
+        issueComments: z.boolean().default(false),
+        /** Authorization ids refused from now on (revocation only narrows). */
+        revoked: z.array(z.string().uuid()).max(1000).default([]),
+      })
+      .strict()
+      .default({
+        mode: "verified-owner",
+        requireExactIdentity: true,
+        local: true,
+        signed: true,
+        issueComments: false,
+        revoked: [],
+      }),
+    agents: z
+      .object({
+        default: AgentId.default("claude-code"),
+        allowed: z.array(AgentId).min(1).max(8).default(["claude-code"]),
+        clients: z.record(AgentId, AgentEntrySchema).default({}),
+        /**
+         * Third-party clients, declared here (never in a repository): a validated launch
+         * contract, not code. One is used only when `allowed` lists it, `clients` names its
+         * executable by absolute path and accepts its unverifiable sign-in.
+         */
+        adapters: z.record(AgentId, AdapterDefinitionSchema).default({}),
+      })
+      .strict()
+      .default({ default: "claude-code", allowed: ["claude-code"], clients: {}, adapters: {} }),
+    limits: LimitsSchema.default(LimitsSchema.parse({})),
+    delivery: z
+      .object({
+        /** Pull requests are opened as drafts unless an authorization and this both allow ready. */
+        draft: z.boolean().default(true),
+        /** Never true: the dispatcher never merges. Present so the intent is explicit. */
+        autoMerge: z.literal(false).default(false),
+      })
+      .strict()
+      .default({ draft: true, autoMerge: false }),
+    events: z
+      .object({
+        /** `local-jsonl`: also append each event as a JSON line to `path` (metadata only). */
+        mode: z.enum(["none", "local-jsonl"]).default("none"),
+        path: AbsolutePath.optional(),
+        /** Never true: prompts, output and host paths never enter an event. */
+        includePrompts: z.literal(false).default(false),
+        /** Signed CloudEvents webhooks, delivered at least once from the journal (see events.ts). */
+        webhooks: z.array(WebhookTargetSchema).max(8).default([]),
+        /** `status` calls the dispatcher stale when its last cycle is older than this. */
+        staleAfterSeconds: z.number().int().min(60).max(86_400).default(900),
+      })
+      .strict()
+      .default({ mode: "none", includePrompts: false, webhooks: [], staleAfterSeconds: 900 }),
+    retention: z
+      .object({ days: z.number().int().min(1).max(3650).default(30) })
+      .strict()
+      .default({ days: 30 }),
+    recovery: RecoverySchema.default(RecoverySchema.parse({})),
+    isolation: IsolationSchema.default({ deployment: "attended" }),
+  })
+  .strict()
+  .superRefine((c, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    const seen = new Set<string>();
+    for (const [key, r] of Object.entries(c.repositories)) {
+      const name = r.repository.toLowerCase();
+      if (seen.has(name)) issue(`${r.repository} is listed twice`);
+      seen.add(name);
+      if (r.agent && !c.agents.allowed.includes(r.agent))
+        issue(`repositories.${key}.agent is not in agents.allowed`);
+    }
+    for (const source of c.sources)
+      for (const key of source.repositories)
+        if (!c.repositories[key]) issue(`source repository ${key} is not in repositories`);
+    if (!c.agents.allowed.includes(c.agents.default))
+      issue("agents.default is not in agents.allowed");
+    if (c.events.mode === "local-jsonl" && !c.events.path)
+      issue("events.path is required for local-jsonl");
+    const served = new Set(Object.values(c.repositories).map((r) => r.repository.toLowerCase()));
+    const hookIds = new Set<string>();
+    for (const t of c.events.webhooks) {
+      if (hookIds.has(t.id)) issue(`events.webhooks: ${t.id} is listed twice`);
+      hookIds.add(t.id);
+      for (const r of t.repositories)
+        if (!served.has(r.toLowerCase()))
+          issue(`events.webhooks.${t.id}: ${r} is not a configured repository`);
+      // The signing secret is the dispatcher's: an agent never receives it.
+      for (const [id, client] of Object.entries(c.agents.clients))
+        if (client.passEnv?.includes(t.secretEnv))
+          issue(
+            `agents.clients.${id}.passEnv would give an agent the webhook secret ${t.secretEnv}`,
+          );
+    }
+    for (const id of Object.keys(c.agents.adapters)) {
+      if ((BUILT_IN_AGENT_IDS as readonly string[]).includes(id))
+        issue(`agents.adapters.${id} would replace a built-in client`);
+      if (!c.agents.allowed.includes(id)) continue;
+      const client = c.agents.clients[id];
+      if (!client?.executable)
+        issue(
+          `agents.clients.${id}.executable (an absolute path) is required for a declared adapter`,
+        );
+      if (!client?.acceptUnverifiedAuth)
+        issue(`agents.clients.${id}.acceptUnverifiedAuth is required for a declared adapter`);
+      // The program that runs is the client the definition names, not something that runs others.
+      const definition = c.agents.adapters[id];
+      if (
+        client?.executable &&
+        definition &&
+        path.basename(client.executable) !== definition.command
+      )
+        issue(
+          `agents.clients.${id}.executable must be named ${definition.command}, as its definition says`,
+        );
+    }
+  });
+export type DispatchConfig = z.infer<typeof DispatchConfigSchema>;
+
+/** The agent a repository's work runs on. */
+export const agentFor = (config: DispatchConfig, entry: RepositoryEntry): string =>
+  entry.agent ?? config.agents.default;
+
+/** The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. */
+export function repositoryEntry(
+  config: DispatchConfig,
+  repository: string,
+): { key: string; entry: RepositoryEntry } | null {
+  for (const [key, entry] of Object.entries(config.repositories))
+    if (entry.repository.toLowerCase() === repository.toLowerCase()) return { key, entry };
+  return null;
+}
+
+export class ConfigError extends Error {
+  readonly code: "config-missing" | "config-invalid" | "config-unsafe";
+  readonly detail: Record<string, unknown>;
+  constructor(code: ConfigError["code"], message: string, detail: Record<string, unknown> = {}) {
+    super(message);
+    this.name = "ConfigError";
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+export function parseDispatchConfig(value: unknown): DispatchConfig {
+  const parsed = DispatchConfigSchema.safeParse(value);
+  if (!parsed.success)
+    throw new ConfigError("config-invalid", "the dispatch configuration is invalid", {
+      issues: parsed.error.issues
+        .slice(0, 10)
+        .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`),
+    });
+  return parsed.data;
+}
+
+/** Default locations, following the XDG base directories on every POSIX platform. */
+export function defaultPaths(env: Readonly<Record<string, string | undefined>>): {
+  config: string;
+  state: string;
+} {
+  const home = env.HOME ?? "";
+  const configHome =
+    env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME)
+      ? env.XDG_CONFIG_HOME
+      : path.join(home, ".config");
+  const stateHome =
+    env.XDG_STATE_HOME && path.isAbsolute(env.XDG_STATE_HOME)
+      ? env.XDG_STATE_HOME
+      : path.join(home, ".local", "state");
+  return {
+    config: path.join(configHome, "comforge", "dispatch.json"),
+    state: path.join(stateHome, "comforge", "dispatch"),
+  };
+}
+
+/**
+ * Reads the configuration file, refusing one that another user could have written: a symbolic
+ * link, a non-file, a file owned by someone else, or one writable by group or others.
+ */
+export function loadDispatchConfig(file: string, options: { uid?: number } = {}): DispatchConfig {
+  // The directory too: one others can write lets them swap the file between check and read.
+  const uid = options.uid ?? (typeof process.getuid === "function" ? process.getuid() : undefined);
+  try {
+    const dir = lstatSync(path.dirname(file));
+    if ((uid !== undefined && dir.uid !== uid && dir.uid !== 0) || (dir.mode & 0o022) !== 0)
+      throw new ConfigError(
+        "config-unsafe",
+        "the dispatch configuration's directory is writable by others or owned by another user",
+        { file },
+      );
+  } catch (error) {
+    if (error instanceof ConfigError) throw error;
+  }
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(file);
+  } catch {
+    throw new ConfigError(
+      "config-missing",
+      `no dispatch configuration at ${file}; the dispatcher is off until one exists`,
+      { file },
+    );
+  }
+  if (stat.isSymbolicLink() || !stat.isFile())
+    throw new ConfigError("config-unsafe", "the dispatch configuration is not a regular file", {
+      file,
+    });
+  if (uid !== undefined && stat.uid !== uid)
+    throw new ConfigError("config-unsafe", "the dispatch configuration is owned by another user", {
+      file,
+    });
+  if ((stat.mode & 0o022) !== 0)
+    throw new ConfigError(
+      "config-unsafe",
+      "the dispatch configuration is writable by group or others (chmod 600)",
+      { file },
+    );
+  // Read from the descriptor that was checked again (no link followed), not by path once more.
+  let fd: number;
+  try {
+    fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  } catch {
+    throw new ConfigError(
+      "config-unsafe",
+      "the dispatch configuration could not be opened safely",
+      {
+        file,
+      },
+    );
+  }
+  let value: unknown;
+  try {
+    const opened = fstatSync(fd);
+    if (
+      !opened.isFile() ||
+      opened.ino !== stat.ino ||
+      (uid !== undefined && opened.uid !== uid) ||
+      (opened.mode & 0o022) !== 0
+    )
+      throw new ConfigError(
+        "config-unsafe",
+        "the dispatch configuration changed while it was read",
+        {
+          file,
+        },
+      );
+    try {
+      value = JSON.parse(readFileSync(fd, "utf8"));
+    } catch {
+      throw new ConfigError("config-invalid", "the dispatch configuration is not JSON", { file });
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return parseDispatchConfig(value);
+}
+
+export function stateDirectoryOf(
+  config: DispatchConfig,
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  return config.stateDirectory ?? defaultPaths(env).state;
+}

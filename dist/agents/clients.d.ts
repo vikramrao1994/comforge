@@ -1,0 +1,46 @@
+import { type AgentAdapter } from "./adapter.ts";
+/**
+ * The three clients' headless contracts, as their installed command-line help documents them.
+ * Verified against Claude Code 2.1.276, Codex CLI 0.175.0 and OpenCode 2.4.5; an older client is
+ * refused (`agent-unsupported-version`), never driven with flags it may not honour.
+ */
+/**
+ * Tools Claude Code may use without asking when the configuration lists none: file tools, and
+ * only the Git and Comforge commands a job needs. Not unrestricted `Bash`: a repository adds its
+ * own build and test commands (`"Bash(bun test:*)"`) to `agents.clients.claude-code.allowedTools`.
+ */
+export declare const CLAUDE_DEFAULT_TOOLS: readonly ["Read", "Glob", "Grep", "Edit", "Write", "MultiEdit", "NotebookEdit", "TodoWrite", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(comforge context:*)", "Bash(comforge status:*)", "Bash(comforge artifacts list:*)", "Bash(comforge artifacts pull:*)", "Bash(comforge review get:*)", "Bash(comforge complete --template:*)"];
+/**
+ * Claude Code, headless (`-p`), signed in with the person's own Claude subscription.
+ *
+ * - `--permission-mode dontAsk` with `--permission-prompts none`: a tool the allowlist and the
+ *   repository's settings do not allow is denied, never asked; the repository's hooks (installed
+ *   by `comforge agent install`) still run on every call and deny pushes, merges and publication.
+ * - `--json-schema`: the final answer is validated against the outcome schema.
+ * - The prompt arrives on stdin, not in the argument list.
+ * - The sign-in is the client's own: `ANTHROPIC_API_KEY` and similar are never in the agent's
+ *   environment, and `auth status` must report a subscription method (`claude.ai`).
+ */
+export declare const claudeCode: AgentAdapter;
+/**
+ * Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account.
+ *
+ * - `--sandbox workspace-write`: commands may write only in the checkout (and temp); no
+ *   `--dangerously-bypass-approvals-and-sandbox`, no `--dangerously-bypass-hook-trust`: hooks run
+ *   only when the person trusted them in this project, as Codex requires.
+ * - `--output-last-message`: the final message is kept in a private file, and the outcome is
+ *   read from its `COMFORGE-OUTCOME` line. No `--output-schema`: the outcome has optional fields,
+ *   which a strict structured-output schema cannot express.
+ * - The prompt arrives on stdin (`-`).
+ */
+export declare const codex: AgentAdapter;
+/**
+ * OpenCode, headless (`opencode run`). Its sign-in can only be listed by a command that also
+ * lists credentials, so the dispatcher does not run it: an OpenCode agent is refused unless the
+ * configuration accepts its sign-in explicitly (`acceptUnverifiedAuth`). Permissions are
+ * OpenCode's own configuration; `--auto` (approve everything not denied) is never passed, so an
+ * action that would ask is not approved, and the dispatcher's timeout ends a run that waits.
+ * The prompt is an argument (OpenCode reads no prompt on stdin); it is the fixed template.
+ */
+export declare const opencode: AgentAdapter;
+export declare const BUILT_IN_AGENTS: readonly [AgentAdapter, AgentAdapter, AgentAdapter];

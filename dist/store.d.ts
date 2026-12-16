@@ -1,0 +1,247 @@
+import type { Ledger, LedgerRecord } from "@comforge/ledger";
+import type { ProviderFailure } from "./agents/adapter.ts";
+import type { AcceptedAuthorization } from "./authorization.ts";
+import { type AgentOutcome, type Candidate, type JobState, type Reason, SCHEMAS } from "./model.ts";
+import type { Checkpoint, RecoveryState } from "./recovery.ts";
+/**
+ * The dispatcher's durable state, on a `@comforge/ledger` ledger (files by default): one record per
+ * job plus three control records. Every write is a compare-and-swap on the record's version, so
+ * any number of dispatcher processes on one machine agree without a lock server:
+ *
+ * - **Claim and fencing.** A claim moves a ready job to `claimed` and records a lease whose token
+ *   is the version that claim created. Every later write by the holder checks that the job still
+ *   carries its token; a holder whose lease was taken (expired and reconciled) gets `LeaseLost`
+ *   and stops. At most one attempt of a job is active under these assumptions: one machine, a
+ *   local POSIX filesystem with hard links (the ledger's requirement), and clocks that do not
+ *   jump forward past a lease (a jump only expires a lease early, which makes the job `uncertain`,
+ *   never runs it twice).
+ * - **Concurrency.** The `slots` record holds one entry per active job. A claim first adds its
+ *   entry under the global and per-repository limits (CAS), then claims the job (CAS); a lost job
+ *   race removes the entry again. Entries of jobs that are no longer active are dropped lazily.
+ * - **Replay.** Every accepted authorization nonce is a record created once: a second acceptance
+ *   of the same nonce is refused.
+ *
+ * The ledger never deletes an identity: a job id, once used, stays used. Retention compacts
+ * finished jobs' superseded versions and drops them from the index, nothing more.
+ */
+/**
+ * The versioned event envelope (`comforge-dispatch-event/v1`): identifiers only. No prompt, no
+ * output, no host path, no credential ever enters an event, so events may leave the machine.
+ */
+export interface DispatchEvent {
+    schema: typeof SCHEMAS.event;
+    /** `<jobId>:<sequence>`: unique and stable. */
+    eventId: string;
+    jobId: string;
+    /** Per job, from 1, without gaps. */
+    sequence: number;
+    at: string;
+    type: "discovered" | "authorized" | "transition" | "attempt" | "note";
+    repositoryId: number;
+    repository: string;
+    ticket: string;
+    kind: "initial" | "revision";
+    attemptId?: string;
+    from?: JobState;
+    to?: JobState;
+    reasonCode?: Reason;
+    durationMs?: number;
+    head?: string;
+    pullRequest?: number;
+    /** Identifiers only (numbers, SHAs, ids, short codes): never output text or paths. */
+    detail?: Record<string, string | number | boolean | null>;
+}
+export interface Attempt {
+    n: number;
+    agent: string;
+    agentVersion: string | null;
+    startedAt: string;
+    endedAt: string | null;
+    /** `launching` is recorded before the spawn: a crash after it leaves the attempt uncertain. */
+    phase: "launching" | "running" | "exited";
+    process: {
+        pid: number;
+        startToken: string | null;
+    } | null;
+    exit: {
+        code: number | null;
+        signal: string | null;
+        timedOut: boolean;
+        cancelled: boolean;
+    } | null;
+    outcome: AgentOutcome | null;
+    /** SHA-256 of the captured (redacted, bounded) output, and its last lines for inspection. */
+    outputDigest: string | null;
+    outputTail: string | null;
+    /** The provider refusal the client's failure named, when it did (additive, optional). */
+    failure?: ProviderFailure | null;
+    /** Whether this launch continued earlier work in the same checkout. */
+    continuation?: boolean;
+}
+export interface JobRecord extends LedgerRecord {
+    schema: typeof SCHEMAS.job;
+    operationId: string;
+    version: number;
+    candidate: Candidate;
+    key: string;
+    stream: string;
+    state: JobState;
+    reason: Reason | null;
+    reasonDetail: Record<string, string | number | boolean | null> | null;
+    priority: number;
+    createdAt: string;
+    updatedAt: string;
+    /** A ready job not started by then is blocked (`deadline-passed`). */
+    deadline: string | null;
+    authorization: AcceptedAuthorization | null;
+    agent: string | null;
+    lease: {
+        holder: string;
+        token: number;
+        expiresAt: string;
+    } | null;
+    /** Set by an owner's `cancel` while the job is active; the holder stops at its next check. */
+    cancelRequested: boolean;
+    attempts: Attempt[];
+    initiative: string | null;
+    checkout: string | null;
+    head: string | null;
+    pullRequest: number | null;
+    delivery: {
+        mode: string;
+        result: "complete" | "incomplete" | "left-to-owner";
+    } | null;
+    supersededBy: string | null;
+    /** Every authorization this job has carried: none is ever accepted twice (its launches reset). */
+    authorizationHistory?: string[];
+    /**
+     * Recovery (all optional and additive: a record written before them has none).
+     * `checkpoint`: the last step durably reached. `recovery`: the failure's class and the next
+     * automatic step, if any. `notBefore`: a ready job is not claimed before then. `baseHead`: the
+     * checkout's head when the job first started. `verifiedHead`: the head verification passed at.
+     * `ci`: a delivered pull request's checks, as last read.
+     */
+    checkpoint?: Checkpoint | null;
+    recovery?: RecoveryState | null;
+    notBefore?: string | null;
+    baseHead?: string | null;
+    verifiedHead?: string | null;
+    /** What made Git run code in the checkout when the first agent started (a digest). */
+    gitFingerprint?: string | null;
+    /** The Git directories that digest covers: read again before any Git command on a resume. */
+    gitDirs?: string[] | null;
+    ci?: {
+        state: "none" | "pending" | "passing" | "failing" | "stale";
+        head: string;
+        since: string;
+        checkedAt: string;
+        total: number;
+        failing: number;
+    } | null;
+    seq: number;
+    events: DispatchEvent[];
+}
+interface ControlRecord extends LedgerRecord {
+    schema: typeof SCHEMAS.control;
+    operationId: "control";
+    version: number;
+    paused: boolean;
+    pausedAt: string | null;
+    jobs: string[];
+}
+interface SlotsRecord extends LedgerRecord {
+    schema: typeof SCHEMAS.slots;
+    operationId: "slots";
+    version: number;
+    holdings: {
+        jobId: string;
+        repositoryId: number;
+        holder: string;
+        at: string;
+    }[];
+}
+interface MarkerRecord extends LedgerRecord {
+    schema: "comforge-dispatch-marker/v1";
+    operationId: string;
+    version: number;
+    value: Record<string, string | number | boolean | null>;
+}
+/** Every record the dispatch store keeps (for an injected ledger). */
+export type StoredRecord = JobRecord | ControlRecord | SlotsRecord | MarkerRecord;
+/** Thrown to a holder whose lease is gone: it must stop, and touches nothing more. */
+export declare class LeaseLost extends Error {
+    readonly jobId: string;
+    constructor(jobId: string);
+}
+export declare class StoreConflict extends Error {
+    readonly reason: string;
+    constructor(reason: string, message: string);
+}
+export interface StoreOptions {
+    /** A ledger directory (private, local POSIX filesystem) or an injected ledger (tests). */
+    directory?: string;
+    ledger?: Ledger<StoredRecord>;
+    clock: () => number;
+    /** This dispatcher process's identity in leases. */
+    holder?: string;
+}
+export interface DispatchStore {
+    readonly holder: string;
+    get(jobId: string): Promise<JobRecord | null>;
+    list(): Promise<JobRecord[]>;
+    /** Creates the job for a candidate, or returns the existing one (same identity: no duplicate). */
+    record(candidate: Candidate, options: {
+        priority: number;
+        deadlineHours: number;
+        maxQueue: number;
+    }): Promise<{
+        job: JobRecord;
+        created: boolean;
+    }>;
+    /**
+     * Read-modify-CAS. With `lease`, refuses (`LeaseLost`) unless the job still carries that token.
+     * `mutate` returns the next job, or `null` to write nothing.
+     */
+    update(jobId: string, mutate: (job: JobRecord) => JobRecord | null, options?: {
+        lease?: number;
+    }): Promise<JobRecord>;
+    /** ready → claimed under the limits; null when the limits or a race say no. */
+    claim(jobId: string, limits: {
+        global: number;
+        repository: number;
+        leaseSeconds: number;
+    }): Promise<JobRecord | null>;
+    /** Makes sure the index names a job (repairs a crash between create and index). */
+    index(jobId: string): Promise<void>;
+    /**
+     * Drops the job's concurrency entry (after it left the active states). `stale`: also an entry
+     * another dispatcher process left for it (a job resolved out of `uncertain` after a restart),
+     * and only while the job is neither active nor uncertain.
+     */
+    release(jobId: string, options?: {
+        stale?: boolean;
+    }): Promise<void>;
+    /** Records a nonce as used; false when it already was. */
+    useNonce(nonce: string, detail: Record<string, string>): Promise<boolean>;
+    paused(): Promise<boolean>;
+    setPaused(paused: boolean): Promise<void>;
+    marker(name: string): Promise<Record<string, string | number | boolean | null> | null>;
+    setMarker(name: string, value: Record<string, string | number | boolean | null>): Promise<void>;
+    activeHoldings(): Promise<SlotsRecord["holdings"]>;
+    /** Stubs superseded versions of finished jobs and of the control records; drops finished jobs older than `retainDays` from the index. */
+    retain(retainDays: number): Promise<{
+        compacted: number;
+        dropped: number;
+    }>;
+}
+export declare function newHolder(pid: number): string;
+export declare const isoAt: (ms: number) => string;
+/** Appends an event to a job (bounded), returning the updated job. */
+export declare function withEvent(job: JobRecord, at: string, event: Pick<DispatchEvent, "type"> & Partial<Pick<DispatchEvent, "attemptId" | "from" | "to" | "reasonCode" | "durationMs" | "head" | "pullRequest" | "detail">>): JobRecord;
+/**
+ * A state transition, checked against the state machine. A refused transition is a programming
+ * error or a lost race, never silently written.
+ */
+export declare function transition(job: JobRecord, to: JobState, at: string, reason?: Reason | null, detail?: Record<string, string | number | boolean | null> | null): JobRecord;
+export declare function createDispatchStore(options: StoreOptions): DispatchStore;
+export {};
