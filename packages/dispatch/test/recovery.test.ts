@@ -786,6 +786,8 @@ describe("delivery: the remote is read back before anything is sent again", () =
     expect(job.state).toBe("completed");
     expect(job.reason).toBe("recovered");
     expect(job.pullRequest).toBe(77);
+    // The completed event carries the pull request, as a delivery's does (event consumers count it).
+    expect(job.events.find((e) => e.to === "completed")?.pullRequest).toBe(77);
     expect(job.delivery?.result).toBe("complete");
     expect(executed(r)).toBe(1);
     expect(r.world.pullRequestsOpened).toBe(1);

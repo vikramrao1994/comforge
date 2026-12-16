@@ -974,8 +974,16 @@ export function createDispatcher(options: DispatcherOptions) {
       await write(id, (j) =>
         j.state === "uncertain"
           ? planned({
-              ...transition(j, "completed", now(), "recovered"),
-              pullRequest: remote.pullRequest?.number ?? stage?.pullRequest ?? j.pullRequest,
+              // The pull request first, so the completed event carries it as a delivery's does.
+              ...transition(
+                {
+                  ...j,
+                  pullRequest: remote.pullRequest?.number ?? stage?.pullRequest ?? j.pullRequest,
+                },
+                "completed",
+                now(),
+                "recovered",
+              ),
               delivery: { mode: j.delivery?.mode ?? "draft", result: "complete" },
               checkpoint: "delivered",
             })
@@ -2364,10 +2372,14 @@ export function createDispatcher(options: DispatcherOptions) {
     const j = await write(jobId, (cur) => {
       if (cur.state !== "uncertain") return null;
       if (resolution === "completed")
-        return planned({
-          ...transition(cur, "completed", now(), "recovered"),
-          pullRequest: stage?.pullRequest ?? cur.pullRequest,
-        });
+        return planned(
+          transition(
+            { ...cur, pullRequest: stage?.pullRequest ?? cur.pullRequest },
+            "completed",
+            now(),
+            "recovered",
+          ),
+        );
       // A cancel the owner asked for while the job ran is honoured once its process is gone.
       if (cur.cancelRequested) return transition(cur, "cancelled", now(), "cancelled-by-owner");
       return planned(
