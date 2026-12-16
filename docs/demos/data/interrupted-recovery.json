@@ -5,8 +5,8 @@
   "transcript": "docs/demos/interrupted-recovery.md",
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
-    "@comforge/cli": "0.21.0",
-    "@comforge/mcp": "0.17.0"
+    "@comforge/cli": "0.22.0",
+    "@comforge/mcp": "0.18.0"
   },
   "records": {
     "interrupted": {
