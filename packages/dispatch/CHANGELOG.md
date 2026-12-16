@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- @comforge/dispatch/receiver: createFeedReader serves a receiver's feed over any store's read side (FeedStorePort), so a consumer keeping events in its own database reuses the package's projection; a reader no longer calls the newest cursor ahead after an append.
+
 ## 0.1.0
 
 - First release: an optional local dispatcher. Owner-authorized issues and revisions queue in a compare-and-swap job ledger; Claude Code, Codex and OpenCode run headless without permission bypasses; verify and delivery go through lifecycle ports; ambiguous steps are reconciled, never rerun.
