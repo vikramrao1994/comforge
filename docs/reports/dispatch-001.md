@@ -546,8 +546,10 @@ are pinned by the real-fixture tests, not by a contract.
    records PR after read-back. Until then no version is released and none is claimed.
 5. Decide whether and where to enable the dispatcher: a host you isolate, operator mode for
    unattended delivery, the agents and repositories it may use, and any webhook targets.
-6. The fixture `vikramrao1994/comforge-dispatch-e2e` is kept for reproducibility; its test pull
-   requests are closed, not merged. Delete it whenever you no longer want it.
+6. The fixture `vikramrao1994/comforge-dispatch-e2e` is kept for reproducibility, with the driver
+   that produced the evidence on its `main` at `dff47ca` (`e2e/run.ts`, `e2e/receiver.ts`). Its 21
+   test pull requests are closed, none merged; its 70 specification issues stay open. Delete it
+   whenever you no longer want it.
 
 ## Validation
 
