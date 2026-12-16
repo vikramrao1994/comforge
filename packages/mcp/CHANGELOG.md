@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+
+- Read-only dispatch monitoring: comforge_dispatch_status, _jobs, _job and _events over a receiver's store (createStoreDispatch, --dispatch-store), the monitoring tool set, a status resource subscribable on stdio, and the feed-unavailable error code.
+- Dispatch monitoring: a job's events shrink to fit one result, a resource read hides a feed's error, the events summary names a cursor past a replaced store, and a broken @comforge/dispatch install is reported.
+- Depends on the released @comforge/cli 0.22.0; the optional @comforge/dispatch peer pins 0.1.0.
+
 ## 0.17.0
 
 - Hardening after review: bounded, cancellable reads of a rebuilt request; host task refunds that cannot stall a task; explorer evidence shared as one JSON value per section. TaskRecord.tool is now string (host tasks), which narrows nothing a JavaScript caller sees.
