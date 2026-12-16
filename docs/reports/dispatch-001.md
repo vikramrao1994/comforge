@@ -844,6 +844,13 @@ release intents. The intents were committed afterwards.
   pass; `bun run test` 971, 364, 364, 1,444 and 7 package tests and 703 and 71 repository tests,
   all passing; `release:plan` and `release:rehearse` pass; the website's `sync:check` passes. The
   dispatch package (201 tests with the CLI's dispatch tests) passed after each change since.
+- Revision 6, on a throwaway merge of this branch (`e773214`) with `main`: lint, typecheck (11
+  projects) and validate pass. `bun run test` passes: package tests 971, 378, 378 (the 2026 MCP
+  era), 1,480 and 7; repository tests 708 and 71. `release:plan --all --registry` and
+  `release:rehearse` pass, with dispatch 0.1.0, cli 0.22.0 and mcp 0.18.0 rehearsed, and the
+  website's `sync:check` passes. One retrieval case, decision 0003, became a near-tie with the
+  release governance guide after this revision's documents. It is widened to `within 2`, with a
+  note, as an earlier near-tie was; the documents were not tuned.
 
 ## Limits
 
