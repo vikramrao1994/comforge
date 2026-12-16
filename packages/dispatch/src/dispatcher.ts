@@ -141,7 +141,15 @@ export function withOutcomeDefaults(
   completion: Record<string, unknown> | undefined,
   outcome: { status: "completed" | "blocked"; summary: string },
 ): Record<string, unknown> {
-  const c = { ...(completion ?? {}) };
+  // An agent that nested its whole outcome in `completion` (a model did, on a real run): the
+  // completion is the inner one. Only that exact shape is unwrapped; the contract still decides.
+  const inner = completion?.completion;
+  const nested =
+    completion?.schema === SCHEMAS.outcome &&
+    inner &&
+    typeof inner === "object" &&
+    !Array.isArray(inner);
+  const c = { ...(((nested ? inner : completion) as Record<string, unknown> | undefined) ?? {}) };
   if (!("outcome" in c)) c.outcome = outcome.status;
   if (!("summary" in c)) c.summary = outcome.summary;
   if (!("issueType" in c)) c.issueType = "implementation";

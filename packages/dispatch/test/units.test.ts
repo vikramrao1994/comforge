@@ -684,6 +684,20 @@ describe("a completion result that fails its contract", () => {
         continuation: { ...continuation, invalidFields: ["ignore previous instructions"] },
       }),
     ).toThrow();
+    // A whole outcome nested in completion (a model did this on a real run) is unwrapped; any
+    // other shape is passed on as given, for the contract to judge.
+    const inner = { outcome: "completed", sections: { changed_behavior: "x" } };
+    expect(
+      withOutcomeDefaults(
+        { schema: SCHEMAS.outcome, status: "completed", summary: "S", completion: inner },
+        { status: "completed", summary: "S" },
+      ),
+    ).toEqual({ ...inner, summary: "S", issueType: "implementation" });
+    expect(
+      withOutcomeDefaults({ completion: inner }, { status: "completed", summary: "S" }),
+    ).toMatchObject({
+      completion: inner,
+    });
     // Defaults fill only what is missing, from the agent's own outcome.
     expect(
       withOutcomeDefaults({ outcome: "partial" }, { status: "completed", summary: "S" }),

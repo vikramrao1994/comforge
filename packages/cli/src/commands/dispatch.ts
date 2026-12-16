@@ -532,7 +532,9 @@ function ports(
       if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message)) {
         const issues = Array.isArray(r.error.detail.issues) ? r.error.detail.issues : [];
         const fields = issues
+          // A top-level issue (an unknown or missing key at the root) is named `root`.
           .map((i) => String(i).split(":")[0]?.trim() ?? "")
+          .map((f) => (f === "(root)" ? "root" : f))
           .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
           .slice(0, 10);
         throw new d.LifecycleError("refused", "completion-invalid", r.error.message, { fields });
