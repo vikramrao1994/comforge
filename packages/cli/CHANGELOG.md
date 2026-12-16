@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.22.0
+
+- comforge dispatch over the optional @comforge/dispatch peer, with GitHub and lifecycle ports built on the existing services; the tool-call policy's new prohibited rule dispatch-control keeps agents from steering the dispatcher or writing its state.
+- comforge dispatch: recovery state in status and inspect, dispatch adapter to register declared clients, doctor exits 1 on a failed check and reports isolation and the recovery budget, remote read-back and write reconciliation ports.
+- The dispatcher ports return the verified specification text, the review content and a completion template without identity fields, and report a missing ticket trailer as trailer-missing.
+- comforge dispatch events: --format cloudevents and --deliver (plan, or --execute) to signed webhooks; status shows the heartbeat and webhook delivery. The lifecycle port states a completion's identity and reports completion-invalid.
+- comforge consumer knows the release identity of @comforge/dispatch (tag prefix, npm workflow, release branch), so verify and readback accept it once it is published.
+- The optional @comforge/dispatch peer pins 0.1.0, the version released in the same round.
+- A completion an agent nested inside its outcome is unwrapped before the contract judges it; a top-level contract issue is named root in the corrective launch.
+- Tests: the owner recovery path for an unfound pull request write resumes delivery with one agent launch and one pull request.
+- Review fixes: event cursors with a lookback and seen ids, bounded webhook passes, exclusive state writes, whsec_ keys, the checkout head as sourceRevision, and stricter completion-invalid.
+- The completion template handed to a dispatched agent shows each list element type (a path for changedArtifacts, a note for limitations and nextSteps).
+
 ## 0.21.0
 
 - tdd recommend: advisory, read-only TDD mode advice from trusted workflow.tddRecommendation rules (off by default); never lowers a trusted or pinned mode. tdd begin/reset --expect-test (repeatable) keeps a test title with commas whole; --expect A,B is unchanged; a refused RED hints at split titles.
