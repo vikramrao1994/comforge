@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CONNECTIONS,
   DEFAULT_OPTIONS,
   INSTALL_GUIDE,
   ONBOARDING_GUIDE,
@@ -324,5 +325,36 @@ describe("URL state", () => {
     expect(unavailableReason(archAll, { agent: "codex", language: "python" }, ALL)).toBe(
       "not available for Python",
     );
+  });
+});
+
+describe("the connection choice (#165)", () => {
+  const opts = (connection: PromptOptions["connection"]): PromptOptions => ({
+    ...DEFAULT_OPTIONS,
+    capabilities: [],
+    connection,
+  });
+  it("is local by default and offers exactly local and remote", () => {
+    expect(DEFAULT_OPTIONS.connection).toBe("local");
+    expect(CONNECTIONS.map((c) => c.id)).toEqual(["local", "remote"]);
+    expect(renderPrompt(opts("local"), ALL)).not.toContain("Remote MCP host");
+  });
+  it("adds the host's prerequisites, keeps execution local and asks for no credential", () => {
+    const p = renderPrompt(opts("remote"), ALL);
+    expect(p).toContain("do not deploy, expose or connect it");
+    expect(p).toContain("their own authentication");
+    expect(p).toContain("never pasted into a prompt, a chat or the repository");
+    expect(p).toContain("Start every principal read-only");
+    expect(p).toContain("start, verify and deliver stay local");
+    expect(p).toContain("Other clients are untested there");
+    // The general rules still close the prompt: no credential is ever requested.
+    expect(p).toContain("Never create, request, paste or store a credential");
+    expect(p).not.toMatch(/paste (your|the) (token|key|secret)/i);
+  });
+  it("travels in the URL only as a known value", () => {
+    expect(toQuery(opts("remote"))).toMatchObject({ connection: "remote" });
+    expect(toQuery(opts("local"))).not.toHaveProperty("connection");
+    expect(parseOptions({ connection: "remote" }, ALL).connection).toBe("remote");
+    expect(parseOptions({ connection: "https://evil.example" }, ALL).connection).toBe("local");
   });
 });

@@ -28,6 +28,8 @@ const SVG_DIR = path.join(REPO, "docs/assets/demos");
  */
 type Step =
   | { comment: string }
+  /** From here on the synthetic GitHub answers `GET /user` with this login (a second identity). */
+  | { login: string }
   | { run: string; hidden?: true; fault?: string[]; exit?: number; evidence?: string };
 /**
  * `setup` is the page (relative to docs/) whose steps the hidden setup follows. `packages` names
@@ -202,6 +204,97 @@ jobs:
 const artifactsProgram = () =>
   parseRecipe("20", readFileSync(path.join(RECIPES_DIR, "20-artifact-exchange.md"), "utf8"))
     .blocks[0]?.code as string;
+
+/**
+ * connected-agents: one MCP host over Streamable HTTP, three principals with different profiles.
+ * The host maps each credential to a principal; a client never names its own profiles.
+ */
+const CONNECTED_HOST = `cat > "$WORK/host.mjs" <<'EOF'
+import { createServer } from "node:http";
+import { writeFileSync } from "node:fs";
+import { Readable } from "node:stream";
+import { defaultRuntime } from "@comforge/cli";
+import { createHttpHandler } from "@comforge/mcp";
+
+const root = process.cwd();
+// The host's identity layer: each credential is one principal. In production: your OAuth or session check.
+const PRINCIPALS = {
+  "Bearer planner-token": { id: "planner", profiles: ["read-only", "publisher"], repositories: ["widgets"] },
+  "Bearer reviewer-token": { id: "reviewer", profiles: ["read-only", "reviewer"], repositories: ["widgets"] },
+  "Bearer reader-token": { id: "reader", profiles: ["read-only"], repositories: ["widgets"] },
+};
+const server = createServer();
+server.listen(0, "127.0.0.1", () => {
+  const port = server.address().port;
+  const handler = createHttpHandler({
+    repositories: [{ id: "widgets", root, owner: "acme", name: "widgets" }],
+    host: { runtime: () => ({ ...defaultRuntime(), cwd: root }) },
+    authenticate: (request) => PRINCIPALS[request.headers.get("authorization") ?? ""] ?? null,
+    allowedHosts: [\`127.0.0.1:\${port}\`],
+    allowedOrigins: [],
+  });
+  server.on("request", async (req, res) => {
+    const body = req.method === "GET" || req.method === "HEAD" ? undefined : Readable.toWeb(req);
+    const response = await handler.handle(new Request(\`http://\${req.headers.host}\${req.url}\`, {
+      method: req.method, headers: req.headers, body, duplex: "half" }));
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    if (response.body) for await (const chunk of response.body) res.write(chunk);
+    res.end();
+  });
+  writeFileSync(\`\${process.env.WORK}/host.json\`, JSON.stringify({ url: \`http://127.0.0.1:\${port}/mcp\` }));
+});
+EOF
+node "$WORK/host.mjs" > "$WORK/host.out" 2> "$WORK/host.err" &
+for i in $(seq 1 50); do [ -s "$WORK/host.json" ] && break; sleep 0.2; done
+test -s "$WORK/host.json"`;
+
+/**
+ * A remote MCP client (the official TypeScript SDK) standing in for a planning or review
+ * assistant: \`mcp-client <principal> <tool> [json]\` prints the tool's summary and the fields
+ * that bind the step (an issue, a digest, a commit).
+ */
+const CONNECTED_CLIENT = `cat > "$WORK/mcp-client" <<'EOF'
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from "node:fs";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+
+const [who, tool, args = "{}"] = process.argv.slice(2);
+const { url } = JSON.parse(readFileSync(\`\${process.env.WORK}/host.json\`, "utf8"));
+const client = new Client({ name: who, version: "1.0.0" });
+await client.connect(new StreamableHTTPClientTransport(new URL(url), {
+  requestInit: { headers: { authorization: \`Bearer \${who}-token\` } } }));
+const tools = (await client.listTools()).tools;
+const PICK = {
+  comforge_publish_specification: (d) => ({ issue: d.issueNumber, digest: d.digest }),
+  comforge_issue: (d) => ({ digestMatches: d.specification?.digestMatches }),
+  comforge_pr: (d) => ({ head: d.pullRequest.head.sha }),
+  comforge_evidence: (d) => ({ status: d.items[0]?.status, commit: d.items[0]?.commit }),
+  comforge_publish_review: (d) => ({ reviewedHead: d.reviewedHead, digest: d.digest }),
+};
+if (tool === "--tools") {
+  const writes = tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name);
+  console.log(\`\${who}: \${tools.length} tools; writes: \${writes.join(", ") || "none"}\`);
+} else if (!tools.some((t) => t.name === tool)) {
+  console.log(\`\${who} → \${tool}: refused, not a tool of this principal\`);
+  process.exitCode = 1;
+} else {
+  const r = await client.callTool({ name: tool, arguments: { repository: "widgets", ...JSON.parse(args) } });
+  const s = r.structuredContent;
+  writeFileSync(\`\${process.env.WORK}/last.json\`, JSON.stringify(s));
+  console.log(\`\${who} → \${tool}: \${s.ok ? s.summary : \`refused (\${s.error?.code})\`}\`);
+  for (const [k, v] of Object.entries(s.ok ? (PICK[tool]?.(s.data) ?? {}) : {})) console.log(\`  \${k}: \${v}\`);
+  if (!s.ok) process.exitCode = 1;
+}
+await client.close();
+EOF
+chmod +x "$WORK/mcp-client" && export PATH="$WORK:$PATH"`;
+
+/** recipe 6's configuration: a specification protocol and an advisory-review protocol. */
+const configureReview = () =>
+  parseRecipe(
+    "06",
+    readFileSync(path.join(RECIPES_DIR, "06-specification-review-revision.md"), "utf8"),
+  ).blocks[0]?.code as string;
 
 export const DEMOS: Demo[] = [
   {
@@ -688,6 +781,104 @@ fetch-level GitHub stand-in, because the exchange calls api.github.com directly.
 [artifact guide](../guides/exchange-artifacts.md).
 `,
   },
+  {
+    name: "connected-agents",
+    title: "Different agents, one engineering context",
+    intro:
+      "A planning client publishes a specification over MCP; a coding agent builds it through the CLI, verifying the digest and the exact commit; a review client reads the pull request and its evidence over MCP and records an advisory review bound to that head. A read-only client is refused the write. Each step names its principal and its transport.",
+    setup: "recipes/17-remote-http-mcp.md",
+    steps: [
+      { run: configureReview(), hidden: true },
+      { run: CONNECTED_HOST, hidden: true },
+      { run: CONNECTED_CLIENT, hidden: true },
+      {
+        comment:
+          "One MCP host (Streamable HTTP). Each credential is a principal with its own profiles",
+      },
+      { run: `sed -n '/^const PRINCIPALS/,/^};/p' "$WORK/host.mjs"` },
+      { run: "for p in planner reviewer reader; do mcp-client $p --tools; done" },
+      {
+        run: `printf 'Add an exporter.\\n' > spec.md
+SPEC=$(node -p 'JSON.stringify({ ticket: "ACME-301", title: "ACME-301 — exporter", body: require("fs").readFileSync("spec.md", "utf8"), execute: true })')`,
+        hidden: true,
+      },
+      { comment: "1. Plan · planning client · MCP · principal planner: publish the specification" },
+      { run: `mcp-client planner comforge_publish_specification "$SPEC"` },
+      // The complete structured result the planner received, from the same run.
+      { run: `cat "$WORK/last.json"`, hidden: true, evidence: "plan" },
+      {
+        run: `DIGEST=$(node -p 'require(process.env.WORK + "/last.json").data.digest')`,
+        hidden: true,
+      },
+      {
+        comment: "2. Build · coding agent · CLI, local checkout: start only if the digest matches",
+      },
+      {
+        run: "comforge start ACME-301 --issue 100 --expect-digest \"$DIGEST\" --json | jq -c '{ branch, digest: .specification.digest }'",
+      },
+      {
+        run: "( cd ../widgets-agents/acme-301 && echo exporter > exporter.txt && git add . && git commit -qm $'feat: exporter\\n\\nTicket: ACME-301' )",
+      },
+      { comment: "3. Verify · coding agent · CLI: the repository's checks on the exact commit" },
+      { run: "comforge verify ACME-301 --json --summary | grep -E '^  \"(commit|status)\"'" },
+      { run: result("ACME-301", "../widgets-agents/acme-301"), hidden: true },
+      {
+        comment: "4. Deliver · coding agent · CLI: push and open the pull request for that commit",
+      },
+      {
+        run: `comforge deliver ACME-301 --title "Exporter" --result result.json --execute ${NO_STAGES}`,
+      },
+      { login: "acme-reviewer[bot]" },
+      {
+        comment:
+          "5. Review · review client · MCP · principal reviewer: read the specification, the pull request and its evidence",
+      },
+      { run: `mcp-client reviewer comforge_issue '{"number":100}'` },
+      { run: `mcp-client reviewer comforge_pr '{"number":101}'` },
+      {
+        run: `mcp-client reviewer comforge_evidence '{"initiative":"ACME-301","section":"validations"}'`,
+      },
+      {
+        run: `REVIEW=$(node -p 'JSON.stringify({ execute: true, review: { prNumber: 101, expectedHeadSha: process.argv[1], ticketId: "ACME-301", specificationIssueNumber: 100, verdict: "revision_recommended", summary: "The exporter has no input validation.", findings: [{ id: "M1", severity: "medium", title: "Validate input", evidence: "exporter.txt accepts anything.", requiredCorrection: "Reject empty input." }], idempotencyKey: "acme-301-review-0001" } })' "$(git -C ../widgets-agents/acme-301 rev-parse HEAD)")`,
+        hidden: true,
+      },
+      { comment: "   The reviewer records an advisory review bound to the head it read" },
+      { run: `mcp-client reviewer comforge_publish_review "$REVIEW"` },
+      { run: `cat "$WORK/last.json"`, hidden: true, evidence: "review" },
+      { comment: "A read-only principal on the same host cannot write" },
+      { run: `mcp-client reader comforge_publish_review "$REVIEW"`, exit: 1 },
+      { comment: "Back in the CLI: the review's digest and the head it is bound to" },
+      {
+        run: `comforge review list 101 --json | jq -r '.reviews[] | "\\(.verdict)  integrity \\(.integrity)  head \\(.reviewedHeadSha[0:12])  stale \\(.stale)"'`,
+      },
+      // The initiative as recorded: the verified commit and the pull request it was published as.
+      { run: "comforge status ACME-301 --json", hidden: true, evidence: "status" },
+      { run: `kill $(pgrep -f "$WORK/host.mjs")`, hidden: true },
+    ],
+    notes: `## What it shows
+
+- **One context, not agent-to-agent messaging.** The clients never talk to each other. Each
+  reads and writes the same repository records: the specification issue and its digest, the
+  initiative's validation evidence, the pull request and the review bound to its head.
+- **Permissions belong to the principal, not to the client.** The host maps each credential to
+  profiles; the planner may publish specifications, the reviewer only advisory reviews, the reader
+  nothing. A tool outside a principal's profiles is not even listed. With no isolation provider,
+  no principal of this host can run \`start\`, \`verify\` or \`deliver\`: those ran in the
+  coding agent's own checkout, through the CLI.
+- **Bound to exact values.** The coding agent starts only if the issue's digest is the one the
+  planner published; the pull request is opened for the commit that passed; the review names the
+  head it read, so a later commit makes it stale.
+- **An advisory review authorizes nothing.** A revision, a merge or a deployment stays a person's
+  decision.
+
+The clients are the official MCP TypeScript SDK standing in for a planning assistant and a
+review assistant, not hosted models. The synthetic GitHub attributes every comment to one writer
+login, so the fixture's \`review.trustedAuthors\` also lists it (as in
+[recipe 6](../recipes/06-specification-review-revision.md)); on github.com, list only your
+reviewer. Files exchanged between agents are recorded in [their own demo](artifact-exchange.md).
+Which real clients were verified, and how far: [integrations](../integrations/README.md#what-was-verified).
+`,
+  },
 ];
 
 /** Replace the values that change between runs; everything else is printed as produced. */
@@ -723,6 +914,10 @@ export async function record(demo: Demo): Promise<Transcript> {
     for (const step of demo.steps) {
       if ("comment" in step) {
         lines.push({ kind: "comment", text: `# ${step.comment}` });
+        continue;
+      }
+      if ("login" in step) {
+        world.hook({ login: step.login });
         continue;
       }
       for (const f of step.fault ?? []) world.gh.faults.push(f as never);

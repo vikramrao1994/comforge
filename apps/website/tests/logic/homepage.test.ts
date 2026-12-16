@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { CONNECTED_CLIENTS, CONSTELLATION, LANES } from "../../app/utils/connected";
 import {
+  CHAPTERS,
   CLIENTS,
+  campaignMethod,
   DEEPER,
-  firstCommand,
+  HEADLINES,
   HERO,
-  LIFECYCLE,
-  LIFECYCLE_LINKS,
-  LIFECYCLE_SCOPE,
-  MCP,
   measuredFigures,
-  VALIDATION_FLOW,
+  TITLE,
 } from "../../app/utils/homepage";
-import {
-  LANGUAGE_STATE_LABEL,
-  languageRows,
-  publishedLanguageList,
-} from "../../app/utils/validation";
 
 // Fixtures in the shape scripts/sync.ts generates: these tests run before the site is synced.
 const values = {
@@ -31,12 +25,36 @@ const conditions = {
   "guided.cost.C": "hypothetical cache-neutral cost, guided vs vanilla",
   "guided.quality.A": "mean blind quality, vanilla",
 };
+const campaign = {
+  setup: {
+    client: "Claude Code 2.1.276",
+    model: "claude-sonnet-5-5",
+    arms: {
+      A: "vanilla: the repository and the client's own tools, no Comforge",
+      C: "guided: B plus skills",
+    },
+  },
+  tasks: { G1: {}, G2: {}, G3: {} },
+  status: "exploratory: one repetition per task and configuration",
+  date: "2026-11-30",
+  execution: { completed: 18 },
+};
+
+/** Every word of the page's own copy (the visuals' words are recorded evidence, not copy). */
+const copy = [
+  HERO.kicker,
+  ...HERO.headline,
+  HERO.promise,
+  HERO.summary,
+  HERO.qualifier,
+  ...Object.values(CHAPTERS).flatMap((c) => [
+    "kicker" in c ? c.kicker : "",
+    c.heading,
+    "lead" in c ? c.lead : "",
+  ]),
+].join(" ");
 
 describe("homepage content (utils/homepage.ts)", () => {
-  it("takes the hero's command from the quickstart's first line, without its comment", () => {
-    expect(firstCommand("npm i a b   # or: bun add\nnpx comforge x")).toBe("npm i a b");
-    expect(firstCommand("")).toBe("");
-  });
   it("keeps all four figures, each under its claim-register condition", () => {
     const figures = measuredFigures(values, conditions);
     expect(figures.map((f) => f.label)).toEqual([
@@ -52,7 +70,18 @@ describe("homepage content (utils/homepage.ts)", () => {
     }
     expect(figures[3]?.note).toMatch(/→ guided$/);
   });
-  it("links every client and every way further in", () => {
+  it("states the proof's comparator, sample and status from the campaign's record", () => {
+    const [compared, sample, status] = campaignMethod(campaign);
+    expect(compared?.detail).toBe(
+      "guided against vanilla: the repository and the client's own tools, no Comforge.",
+    );
+    expect(sample?.detail).toBe(
+      "18 accepted Claude Code 2.1.276 sessions on claude-sonnet-5-5, 3 tasks, 2026-11-30.",
+    );
+    expect(status?.detail).toMatch(/^exploratory: one repetition/);
+    expect(status?.detail).toMatch(/No significance is claimed/);
+  });
+  it("links every client, every chapter's guide and every way further in", () => {
     expect(CLIENTS.map((c) => c.name)).toEqual([
       "Claude Code",
       "Codex",
@@ -61,122 +90,95 @@ describe("homepage content (utils/homepage.ts)", () => {
       "Cursor",
       "Any MCP client",
     ]);
-    for (const l of [...CLIENTS, ...DEEPER]) expect(l.to).toMatch(/^\//);
+    const chapterLinks = Object.values(CHAPTERS).flatMap((c) =>
+      "link" in c ? [c.link, ...("negative" in c ? [c.negative] : [])] : [],
+    );
+    for (const l of [...CLIENTS, ...DEEPER, ...chapterLinks]) expect(l.to).toMatch(/^\//);
+    // The negative result is linked beside the positive one, never left out.
+    expect(CHAPTERS.proof.negative.to).toBe("/docs/benchmarks/e2e-001-diagnosis");
   });
-  it("uses the brand headline and says what kind of thing Comforge is", () => {
-    // The brand headline is shared with the README and the social card
-    // (docs/contributing/visual-identity.md#identity).
-    expect(HERO.headline).toBe("Give your coding agents more than a codebase.");
+  it("leads with one of the two compared headlines and says what kind of thing Comforge is", () => {
+    expect(HEADLINES.brand).toEqual([
+      "Your agents write code.",
+      "Comforge makes the work hold together.",
+    ]);
+    expect(HEADLINES.independence).toEqual(["Your tools. Your agents.", "No lock-in."]);
+    // The blind comparison kept the brand headline; the positioning line stands under it.
+    expect(HERO.headline).toEqual(HEADLINES.brand);
+    expect(HERO.promise).toBe("Your tools. Your agents. No lock-in.");
+    expect(TITLE).toBe(HERO.headline.join(" "));
     expect(HERO.kicker).toMatch(/engineering harness/i);
-    expect(HERO.summary).toMatch(/coding agents you already use/);
-    expect(HERO.summary).toMatch(/optional/); // test-first is never presented as mandatory
-    for (const word of ["AI-native", "enterprise", "reliable", "guarantee"])
-      expect(HERO.summary.toLowerCase()).not.toContain(word.toLowerCase());
-  });
-  it("draws the lifecycle in order, with its boundaries beside it", () => {
-    expect(LIFECYCLE.steps.map((s) => s.label)).toEqual([
-      "Understand",
-      "Specify",
-      "Implement",
-      "Verify",
-      "Deliver",
-      "Review",
-      "Preserve",
-    ]);
-    const step = (label: string) => LIFECYCLE.steps.find((s) => s.label === label)?.detail ?? "";
-    expect(step("Implement")).toMatch(/if you opt in/);
-    expect(step("Verify")).toMatch(/exact commit/);
-    expect(step("Review")).toMatch(/person .*merges; Comforge never merges/);
-    expect(step("Preserve")).toMatch(/reconciled, not resent/);
-    expect(LIFECYCLE.note).toMatch(/hooks recognize/);
-    expect(LIFECYCLE.note).toMatch(/isolation/);
-    expect(LIFECYCLE_SCOPE.isNot).toMatch(/Not a coding agent, a sandbox or a hosted platform/);
-    expect(LIFECYCLE_LINKS.map((l) => l.to)).toContain("/docs/guides/run-test-first");
-    for (const l of LIFECYCLE_LINKS) expect(l.to).toMatch(/^\/docs\//);
-  });
-  it("says what the MCP server adds, with what is opt-in, untried and not offered beside it", () => {
-    expect(MCP.heading).toBe("Your engineering workflow, wherever your agents work.");
-    // What ships leads; the two opt-in extensions share one item that carries their caveat.
-    expect(MCP.uses.map((u) => u.title)).toEqual([
-      "Connect your agents",
-      "Review with evidence",
-      "Build it into your own server",
-      "Opt in: Review Dashboard and Tasks",
-    ]);
-    // Each use links the reference section that qualifies it; nothing is a fabricated route.
-    expect(MCP.uses.map((u) => u.link.to)).toEqual([
-      "/docs/getting-started/quickstart-mcp",
-      "/docs/api/mcp#tools",
-      "/docs/api/mcp#programmatic-entry-points",
-      "/docs/api/mcp#protocol-eras",
-    ]);
-    const use = (title: string) => MCP.uses.find((u) => u.title === title)?.detail ?? "";
-    const optIn = use("Opt in: Review Dashboard and Tasks");
-    expect(optIn).toMatch(/Review Dashboard \(--apps\)/);
-    expect(optIn).toMatch(/Tasks \(--tasks\)/);
-    expect(optIn).toMatch(
-      /Each needs a client that supports it, and Tasks a host allowed to run checks/,
+    expect(HERO.summary).toBe(
+      "Connect your existing engineering tools, carry context across agents and ship with confidence.",
     );
-    expect(optIn).toMatch(/off by default/);
-    expect(optIn).toMatch(/no client we tried does yet/);
-    expect(use("Build it into your own server")).toMatch(
-      /a write still needs the repository's own authorization/,
+  });
+  it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
+    expect(HERO.qualifier).toMatch(/one agent or provider/);
+    expect(HERO.qualifier).toMatch(/your context lives in your repository/);
+    expect(HERO.qualifier).toMatch(
+      /Not a promise of zero migration cost or universal compatibility/,
     );
-    expect(MCP.boundary).toMatch(/It is not a sandbox/);
-    expect(MCP.boundary).toMatch(/No tool takes a command from the caller/);
-    expect(MCP.links.map((l) => l.to)).toEqual([
-      "/docs/troubleshooting/known-limitations",
-      "/docs/reports/mcp-modernization-001#m3-interoperability-and-the-cost-of-the-extensions",
-    ]);
-    // Facts come from the generator: no version, protocol date or figure typed into the copy, and
-    // no promise the evidence does not carry.
-    const copy = JSON.stringify(MCP);
-    expect(copy).not.toMatch(/\d+\.\d+\.\d+|20\d\d-\d\d-\d\d|%/);
-    for (const word of [
-      "every client",
-      "any client",
-      "all clients",
-      "revolutionary",
-      "seamless",
-      "AI-native",
-    ])
+  });
+  it("ties the proof to continuity without a universal claim, and adoption to portability", () => {
+    expect(CHAPTERS.proof.lead).toMatch(/less repeated context and rework/);
+    expect(CHAPTERS.proof.lead).toMatch(/another found no saving/);
+    expect(CHAPTERS.start.portable).toMatch(/Markdown in your repository/);
+    expect(CHAPTERS.start.adopt.to).toBe("/docs/demos/adopt-existing-work");
+  });
+  it("keeps the copy short and free of claims the evidence cannot carry", () => {
+    // The page's own words, apart from the recorded evidence its visuals show (#162: 50–65%
+    // fewer words than the 2,040 measured on the base).
+    expect(copy.split(/\s+/).filter(Boolean).length).toBeLessThan(330);
+    for (const lead of Object.values(CHAPTERS).map((c) => ("lead" in c ? c.lead : "")))
+      expect(lead.split(/\s+/).length).toBeLessThanOrEqual(30);
+    for (const word of ["AI-native", "enterprise", "guarantee", "sandbox", "secure by", "100%"])
       expect(copy.toLowerCase()).not.toContain(word.toLowerCase());
-  });
-  it("draws the validation schematic from source through normalized facts to the rules, with security apart", () => {
-    expect(VALIDATION_FLOW.steps.map((s) => s.label)).toEqual([
-      "Source",
-      "Normalized facts",
-      "Architecture and hygiene rules",
-    ]);
-    expect(VALIDATION_FLOW.note).toMatch(/Security does not read the graph/);
+    // What Comforge does not do is said where it matters.
+    expect(CHAPTERS.delivery.lead).toMatch(/never merges/);
+    expect(CHAPTERS.governance.lead).toMatch(/never authorize/);
   });
 });
 
-describe("language states (utils/validation.ts)", () => {
-  const langs = [
-    { label: "TypeScript / JavaScript", status: "published", analysis: "a" },
-    { label: "Rust (bounded)", status: "published", analysis: "b" },
-    { label: "Go", status: "published", analysis: "c" },
-    { label: "Python", status: "planned", analysis: "d" },
-  ];
-  it("words each state once, and ends with the supplied-graph path", () => {
-    const rows = languageRows(langs);
-    expect(rows.map((r) => r.state)).toEqual([
-      "published",
-      "published",
-      "published",
-      "planned",
-      "your graph",
-    ]);
-    expect(rows.at(-1)?.note).toMatch(/comforge-dependency-graph\/v1/);
-    expect(rows.filter((r) => r.published)).toHaveLength(3);
-    expect(languageRows([{ label: "X", status: "experimental", analysis: "" }])[0]?.state).toBe(
-      "experimental",
+describe("connected agents (#165)", () => {
+  it("labels each client with CLIENTS' verification, never a stronger one", () => {
+    for (const c of CONNECTED_CLIENTS) {
+      const own = CLIENTS.find((x) => c.verified.startsWith(x.verified));
+      expect(own, c.name).toBeTruthy();
+    }
+    expect(CONNECTED_CLIENTS.find((c) => c.id === "chatgpt")?.verified).toMatch(
+      /images dropped, links not fetched/,
     );
-    expect(LANGUAGE_STATE_LABEL.implemented).toBe("implemented, not released");
   });
-  it("names only published languages in the fallback, in prose", () => {
-    expect(publishedLanguageList(langs)).toBe("TypeScript, Rust (bounded) and Go");
-    expect(publishedLanguageList(langs.slice(0, 1))).toBe("TypeScript");
+  it("keeps the three paths apart: a remote chat client never takes the local CLI", () => {
+    expect(LANES.map((l) => l.id)).toEqual(["local", "read", "write"]);
+    const chatgpt = CONNECTED_CLIENTS.find((c) => c.id === "chatgpt");
+    expect(chatgpt?.lanes).not.toContain("local");
+    for (const c of CONNECTED_CLIENTS.filter((x) =>
+      ["claude-code", "codex", "opencode"].includes(x.id),
+    ))
+      expect(c.lanes).toContain("local");
+    expect(LANES.find((l) => l.id === "write")?.label).toMatch(/if granted/);
+    // An untested client is listed as untested, on the read path only.
+    expect(CONNECTED_CLIENTS.find((c) => c.id === "cursor")).toMatchObject({
+      verified: "untested",
+      lanes: ["read"],
+    });
+  });
+  it("maps every constellation node to a chapter anchor", () => {
+    for (const n of [...CONSTELLATION.records, ...CONSTELLATION.tools])
+      expect(n.to).toMatch(/^#[a-z-]+$/);
+    // The tools on the outer orbit are ones the integrations table covers, plus GitHub itself.
+    const names = CLIENTS.map((c) => c.name as string);
+    for (const n of CONSTELLATION.tools.filter((t) => t.label !== "GitHub")) {
+      expect(names).toContain(n.label);
+      expect(n.to).toBe("#connected-agents");
+    }
+  });
+  it("says MCP in the chapter's kicker and keeps its lead within the limit", () => {
+    expect(CHAPTERS.connected.kicker).toMatch(/MCP/);
+    expect(CHAPTERS.connected.heading).toBe("Different agents. One engineering context.");
+    expect(CHAPTERS.connected.lead).toMatch(
+      /^Plan in one application\. Build in another\. Review from anywhere, without re-entering context/,
+    );
   });
 });

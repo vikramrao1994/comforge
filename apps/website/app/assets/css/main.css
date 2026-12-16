@@ -40,6 +40,19 @@
   --site-code-fg: #e2e8f0;
   --site-code-muted: #94a3b8;
   --site-code-border: #1e293b;
+  /* Denial and success on a code panel: the dark theme's state colours, AA on --site-code-bg in
+     both themes (the homepage's recorded session). */
+  --site-code-error: var(--color-red-400);
+  --site-code-success: var(--color-green-400);
+  /* The visual grammar (#165; docs/contributing/website-frontend.md#visual-grammar). Connectors and
+     nodes are slate hairlines; the one accent, the signal, means a live path or a binding (the
+     client's route, the stage an evidence packet has reached) and nothing else, and it always
+     comes with a change of weight or label. AA on the canvas and on code panels, both themes. */
+  --site-connector: #cbd5e1;
+  --site-node: #475569;
+  --site-signal: #0e7490;
+  --site-code-signal: #a5d8e8;
+  --site-grid: #eef2f6;
 }
 
 .dark {
@@ -62,6 +75,10 @@
   --ui-error: var(--color-red-400);
   --site-code-bg: #020617;
   --site-code-border: #1e293b;
+  --site-connector: #475569;
+  --site-node: #cbd5e1;
+  --site-signal: #67e8f9;
+  --site-grid: #1e293b;
 }
 
 .code-surface { background: var(--site-code-bg); color: var(--site-code-fg); }
@@ -76,6 +93,39 @@
   letter-spacing: 0.2em;
   color: var(--ui-primary);
 }
+
+/* The visual grammar's shared parts (#165), each used by several chapters.
+   A precision grid: hairlines on a 48 px module behind a full-width band, fading at its edges. */
+.grid-band {
+  background-image:
+    linear-gradient(to right, var(--site-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--site-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: center top;
+}
+.code-surface.grid-band { --site-grid: var(--site-code-border); }
+/* An evidence packet: a recorded value (a digest, a commit, a file) with what it is, notched at
+   one corner like a tag; mono, so a hash reads as one. Dark-panel variant inside .code-surface. */
+.packet {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  border: 1px solid var(--site-connector);
+  border-left: 3px solid var(--site-node);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  padding: 0.3rem 0.75rem 0.3rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--ui-text-muted);
+}
+.packet b { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.code-surface .packet { border-color: var(--site-code-border); border-left-color: var(--site-code-muted); color: var(--site-code-muted); }
+.code-surface .packet b { color: var(--site-code-fg); }
+.packet[data-bound] { border-left-color: var(--site-signal); }
+.code-surface .packet[data-bound] { border-left-color: var(--site-code-signal); }
 
 /* Motion: a closed vocabulary (docs/contributing/website-frontend.md#motion). Every transition
    uses these tokens; reduced motion collapses them here, once, for the whole site. */

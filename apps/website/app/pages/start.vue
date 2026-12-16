@@ -8,6 +8,7 @@ import {
   DEFAULT_OPTIONS,
   parseOptions,
   PROFILES,
+  CONNECTIONS,
   type PromptOptions,
   renderPrompt,
   REPO_KINDS,
@@ -36,6 +37,7 @@ const languageItems = [
 ];
 const agentItems = catalog.agents.map((a) => ({ label: a.label, value: a.id }));
 const repoItems = REPO_KINDS.map((r) => ({ label: r.label, value: r.id }));
+const connectionItems = CONNECTIONS.map((c) => ({ label: c.label, value: c.id, description: c.description }));
 const profileItems = PROFILES.map((p) => ({ label: p.label, value: p.id, description: p.description }));
 const agentNote = computed(() => catalog.agents.find((a) => a.id === options.agent)?.note ?? "");
 const rows = computed(() =>
@@ -136,6 +138,7 @@ onBeforeUnmount(() => {
           <USelect v-model="options.agent" :items="agentItems" class="w-full" :disabled="!mounted" aria-label="Coding agent" data-testid="opt-agent" />
         </UFormField>
         <URadioGroup v-model="options.profile" legend="Setup" :items="profileItems" :disabled="!mounted" data-testid="opt-profile" />
+        <URadioGroup v-model="options.connection" legend="Connection" :items="connectionItems" :disabled="!mounted" data-testid="opt-connection" />
 
         <fieldset v-if="options.profile === 'custom'" class="border-t border-default pt-6" data-testid="opt-capabilities">
           <legend class="text-sm font-medium text-highlighted">Capabilities</legend>

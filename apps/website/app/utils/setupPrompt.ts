@@ -9,6 +9,8 @@ import type { AdoptionCapabilityData, AdoptionData } from "../../lib/adoptionTyp
 
 export type RepoKind = "new" | "existing";
 export type Profile = "recommended" | "minimal" | "custom";
+/** Where the agent reaches Comforge: on this machine, or also through a remote MCP host (#165). */
+export type Connection = "local" | "remote";
 
 export interface PromptOptions {
   repo: RepoKind;
@@ -19,6 +21,7 @@ export interface PromptOptions {
   profile: Profile;
   /** Custom only: capability ids, in catalog order. */
   capabilities: string[];
+  connection: Connection;
 }
 
 export const DEFAULT_OPTIONS: Readonly<PromptOptions> = Object.freeze({
@@ -27,6 +30,7 @@ export const DEFAULT_OPTIONS: Readonly<PromptOptions> = Object.freeze({
   agent: "claude-code",
   profile: "recommended",
   capabilities: [],
+  connection: "local",
 });
 
 export const REPO_KINDS: readonly { id: RepoKind; label: string }[] = [
@@ -47,9 +51,26 @@ export const PROFILES: readonly { id: Profile; label: string; description: strin
   { id: "custom", label: "Custom", description: "Exactly the capabilities you select." },
 ];
 
+/**
+ * Local is the CLI, its hook and a stdio MCP server on the agent's machine. Remote adds a host the
+ * owner runs for clients that are not on that machine (chat assistants, cloud agents): the prompt
+ * then lists the host's prerequisites and leaves deploying and connecting it to the owner. A host
+ * is supported only as docs/recipes/17-remote-http-mcp.md describes it; no credential is asked for.
+ */
+export const CONNECTIONS: readonly { id: Connection; label: string; description: string }[] = [
+  { id: "local", label: "On this machine", description: "The CLI, its hook and a local MCP server." },
+  {
+    id: "remote",
+    label: "Also a remote MCP host",
+    description: "For clients elsewhere, such as a chat assistant. You run and authenticate the host.",
+  },
+];
+
 export const DOCS_ORIGIN = "https://comforge.dev";
 export const ONBOARDING_GUIDE = `${DOCS_ORIGIN}/docs/getting-started/onboarding`;
 export const INSTALL_GUIDE = `${DOCS_ORIGIN}/docs/getting-started/quickstart-cli`;
+export const REMOTE_HOST_RECIPE = `${DOCS_ORIGIN}/docs/recipes/17-remote-http-mcp`;
+export const MCP_REFERENCE = `${DOCS_ORIGIN}/docs/api/mcp`;
 
 /** The minimal profile: the smallest useful setup. */
 const MINIMAL = ["validation", "agent-skills"];
@@ -94,6 +115,7 @@ export function parseOptions(query: Query, catalog: AdoptionData): PromptOptions
   const language = pick(one(query, "language"), ["auto", ...catalog.languages.map((l) => l.id)], "auto");
   const agent = pick(one(query, "agent"), catalog.agents.map((a) => a.id), DEFAULT_OPTIONS.agent);
   const profile = pick(one(query, "profile"), PROFILES.map((p) => p.id), DEFAULT_OPTIONS.profile);
+  const connection = pick(one(query, "connection"), CONNECTIONS.map((c) => c.id), DEFAULT_OPTIONS.connection);
   const wanted = new Set((one(query, "capabilities") ?? "").split(",").filter(Boolean));
   const capabilities =
     profile === "custom"
@@ -101,7 +123,7 @@ export function parseOptions(query: Query, catalog: AdoptionData): PromptOptions
           .map((c) => c.id)
           .filter((id) => wanted.has(id))
       : [];
-  return { repo, language, agent, profile, capabilities };
+  return { repo, language, agent, profile, capabilities, connection };
 }
 
 /** The query for a shareable URL: defaults omitted, values from enums only. */
@@ -113,6 +135,7 @@ export function toQuery(options: PromptOptions): Record<string, string> {
   if (options.profile !== DEFAULT_OPTIONS.profile) q.profile = options.profile;
   if (options.profile === "custom" && options.capabilities.length > 0)
     q.capabilities = options.capabilities.join(",");
+  if (options.connection !== DEFAULT_OPTIONS.connection) q.connection = options.connection;
   return q;
 }
 
@@ -146,6 +169,21 @@ function tddSection(catalog: AdoptionData, onboardingCli: boolean): string[] {
     released("tdd-focused-runs")
       ? `   - Focused runs: ${focused}.`
       : `   - Focused runs, ${candidate}: ${focused}.`,
+  ];
+}
+
+/**
+ * The remote MCP host step, chosen by the owner: prepare, never deploy or connect. The host's
+ * prerequisites and authorization are the owner's; the prompt never asks for a credential.
+ */
+function remoteSection(): string[] {
+  return [
+    "Remote MCP host (chosen by the owner): prepare it, but do not deploy, expose or connect it; those are owner actions.",
+    `   - Follow ${REMOTE_HOST_RECIPE} and ${MCP_REFERENCE}: the host is the owner's own server, which mounts the published handler.`,
+    "   - Prerequisites the owner provides: their own authentication (OAuth or a session) that maps each caller to a principal with profiles and repositories; the host's GitHub credential, read by the host's code and never pasted into a prompt, a chat or the repository; comforge.config.json merged to the base branch.",
+    "   - Start every principal read-only. Publishing specifications, files or advisory reviews needs the publisher or reviewer profile and host governance, granted by the owner.",
+    "   - start, verify and deliver stay local, through the CLI in a checkout; a remote host runs them only with an isolation provider the owner supplies.",
+    "   - Clients verified against a remote host: ChatGPT on a deployed host (files as embedded resources; images dropped, links not fetched) and the MCP SDK client in CI. Other clients are untested there.",
   ];
 }
 
@@ -227,6 +265,7 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
   }
   if (optIn.some((c) => c.id === "tdd"))
     lines.push(`${step++}. ${tddSection(catalog, onboardingCli).join("\n")}`);
+  if (options.connection === "remote") lines.push(`${step++}. ${remoteSection().join("\n")}`);
   lines.push(
     `${step}. Verify: run \`comforge doctor\` again and run the validation commands.`,
     "",

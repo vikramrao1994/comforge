@@ -1,0 +1,144 @@
+{
+  "lighthouse": "12.8.2",
+  "conditions": "local static server with gzip on 127.0.0.1; mobile = Lighthouse default (simulated throttling: 150 ms RTT, 1.6 Mbps, 4x CPU); desktop = --preset=desktop",
+  "results": {
+    "mobile": {
+      "runs": [
+        {
+          "performance": 95,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2529,
+          "fcpMs": 2304,
+          "tbtMs": 19,
+          "cls": 0,
+          "lcpElement": "<p class=\"mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl\">"
+        },
+        {
+          "performance": 94,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2555,
+          "fcpMs": 2405,
+          "tbtMs": 7,
+          "cls": 0,
+          "lcpElement": "<p class=\"mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2631,
+          "fcpMs": 2556,
+          "tbtMs": 11,
+          "cls": 0,
+          "lcpElement": "<p class=\"mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2655,
+          "fcpMs": 2580,
+          "tbtMs": 22,
+          "cls": 0,
+          "lcpElement": "<p class=\"mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl\">"
+        },
+        {
+          "performance": 93,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 2632,
+          "fcpMs": 2557,
+          "tbtMs": 13,
+          "cls": 0,
+          "lcpElement": "<p class=\"mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl\">"
+        }
+      ],
+      "median": {
+        "performance": 93,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100,
+        "lcpMs": 2631,
+        "fcpMs": 2556,
+        "tbtMs": 13,
+        "cls": 0
+      }
+    },
+    "desktop": {
+      "runs": [
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 574,
+          "fcpMs": 569,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 class=\"mt-5 text-balance text-4xl font-semibold leading-[1.04] tracking-tight tex…\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 633,
+          "fcpMs": 604,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 class=\"mt-5 text-balance text-4xl font-semibold leading-[1.04] tracking-tight tex…\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 617,
+          "fcpMs": 591,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 class=\"mt-5 text-balance text-4xl font-semibold leading-[1.04] tracking-tight tex…\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 569,
+          "fcpMs": 565,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 class=\"mt-5 text-balance text-4xl font-semibold leading-[1.04] tracking-tight tex…\">"
+        },
+        {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 100,
+          "lcpMs": 568,
+          "fcpMs": 564,
+          "tbtMs": 0,
+          "cls": 0,
+          "lcpElement": "<h1 class=\"mt-5 text-balance text-4xl font-semibold leading-[1.04] tracking-tight tex…\">"
+        }
+      ],
+      "median": {
+        "performance": 100,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100,
+        "lcpMs": 574,
+        "fcpMs": 569,
+        "tbtMs": 0,
+        "cls": 0
+      }
+    }
+  }
+}

@@ -16,7 +16,7 @@
  *   a line marked `motion-exception:`;
  * - icon-owner: a capability's glyph (`CAPABILITY_ICONS` in app/utils/capabilities.ts) is named
  *   only there, so one glyph keeps one meaning; another use needs `icon-role: <reason>` on its line;
- * - icon-hidden: on the homepage composition (index.vue, CapabilityList, MechanismFlow, CapabilityGlyph, FlagshipWorkflow) every
+ * - icon-hidden: on the homepage composition (index.vue, MechanismFlow, FlagshipWorkflow, OperationGate, DeliveryTrail) every
  *   UIcon is decorative and aria-hidden: a link or heading carries the name;
  * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
  *   (AmbientField.vue) uses `--motion-ambient` or declares `ambient-` keyframes, and only the
@@ -24,6 +24,11 @@
  *   animations runs once, on `--motion-ambient` or `--motion-slow`; its keyframes change only
  *   opacity and transform; it has its own reduced-motion rule; it has no timer or frame loop; and
  *   it draws with CSS only: no canvas, image, filter, blend mode or random number.
+ *
+ * - signal: the visual grammar's one accent (`--site-signal`, `--site-code-signal`) means a live
+ *   path or a binding and nothing else, so only the grammar's owners use it (SIGNAL_OWNERS), and
+ *   every such file also changes weight, a border or a label for the same state (colour is never
+ *   the only cue): it names `data-on`, `data-bound`, `data-reached` or `:checked` beside it.
  *
  * - scoped-global: a scoped style never writes `:global(…)` followed by more selector. Vue keeps
  *   only the `:global` part, so `:global(.dark) .x { display: none }` becomes `.dark { display:
@@ -149,6 +154,7 @@ export function checkDesign(
         );
     });
   problems.push(...checkAmbient(sources));
+  problems.push(...checkSignal(sources));
   problems.push(...checkIcons(sources));
 
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
@@ -158,13 +164,40 @@ export function checkDesign(
   return problems;
 }
 
+/** The files that draw the visual grammar's live paths and bindings (website-frontend.md#visual-grammar). */
+export const SIGNAL_OWNERS = [
+  "app/assets/css/main.css",
+  "app/components/Constellation.vue",
+  "app/components/ClientPaths.vue",
+  "app/components/AgentRelay.vue",
+  "app/components/AgentSetup.vue",
+];
+/** The signal accent keeps one meaning: a live path or a binding, always with a non-colour cue. */
+export function checkSignal(sources: SourceFile[]): string[] {
+  const problems: string[] = [];
+  for (const f of sources) {
+    if (!/--site(?:-code)?-signal\b/.test(f.text)) continue;
+    if (!SIGNAL_OWNERS.includes(f.path)) {
+      problems.push(
+        `signal: ${f.path} uses the signal accent; only the visual grammar's owners may (a live path or a binding)`,
+      );
+      continue;
+    }
+    if (f.path.endsWith(".vue") && !/data-on|data-bound|data-reached|:checked/.test(f.text))
+      problems.push(
+        `signal: ${f.path} colours a state with the signal but names no state (data-on, data-bound, data-reached, :checked) that also changes weight, border or label`,
+      );
+  }
+  return problems;
+}
+
 export const ICON_REGISTRY = "app/utils/capabilities.ts";
 const ICON_HIDDEN_FILES = [
   "app/pages/index.vue",
-  "app/components/CapabilityList.vue",
   "app/components/MechanismFlow.vue",
-  "app/components/CapabilityGlyph.vue",
   "app/components/FlagshipWorkflow.vue",
+  "app/components/OperationGate.vue",
+  "app/components/DeliveryTrail.vue",
 ];
 
 /** The icon grammar (docs/contributing/website-frontend.md#icons). */
@@ -281,6 +314,6 @@ if (import.meta.main) {
   for (const p of problems) console.error(`check-design: ${p}`);
   if (problems.length > 0) process.exit(1);
   console.log(
-    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the icon grammar, no orphan global rules, no React, no selector after :global",
+    "check-design passed: motion tokens, reduced-motion pairs, timers, no loops, the ambient scene, the signal accent, the icon grammar, no orphan global rules, no React, no selector after :global",
   );
 }

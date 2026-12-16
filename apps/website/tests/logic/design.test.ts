@@ -5,6 +5,7 @@ import {
   checkAmbient,
   checkDesign,
   checkIcons,
+  checkSignal,
   loadSources,
 } from "../../scripts/check-design";
 
@@ -248,5 +249,19 @@ describe("icon grammar (#123)", () => {
         vue('<UIcon name="i-lucide-play" />', "app/components/FlagshipWorkflow.vue"),
       ])[0],
     ).toMatch(/^icon-hidden/);
+  });
+  it("keeps the signal accent to the visual grammar's owners, each with a non-colour cue", () => {
+    const signal = ".x { border-color: var(--site-signal); }";
+    expect(checkSignal([vue(signal, "app/components/OperationGate.vue")]).join()).toMatch(
+      /only the visual grammar's owners/,
+    );
+    expect(checkSignal([vue(signal, "app/components/ClientPaths.vue")]).join()).toMatch(
+      /names no state/,
+    );
+    expect(
+      checkSignal([
+        vue(`.lane[data-on] { border-width: 2px; } ${signal}`, "app/components/ClientPaths.vue"),
+      ]),
+    ).toEqual([]);
   });
 });
