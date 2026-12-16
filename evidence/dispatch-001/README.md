@@ -16,3 +16,15 @@ Raw results for [the dispatch-001 report](../../docs/reports/dispatch-001.md):
 - `container.json`: the `watch` isolation gate in a real Linux container (revision 3).
 - `consumer.json`: the release round installed from packed tarballs into a clean npm project
   (revision 5); nothing published.
+- `e2e-r6.json`: revision 6, the eleven scenarios again on the final dispatcher (candidate
+  `cd3a2c7`), with the first process's remote state read from GitHub before any restart, owner
+  commands counted after the initial grant, writes attempted against writes that succeeded, the
+  handoff's requirements read at the delivered head, and a whole job run inside a locked-down
+  container with a scripted stand-in agent (`container`).
+- `remote.json`: revision 6, the remote path run for real: the e2e run's ledgers delivered by the
+  CLI to a receiver on Node, read by a remote MCP server over Streamable HTTP with bearer tokens
+  per tenant, and queried by Claude Code; tenancy, replay, a revoked token and a stale heartbeat.
+- `benchmark-events.json`: revision 6, events off, healthy, offline and recovering on a matched
+  50-job workload of the test rig (real wall time; the dispatcher's own cost, not an agent's).
+- `consumer-r6.json`: revision 6, the round (dispatch 0.1.0, cli 0.22.0, mcp 0.18.0) installed from
+  packed tarballs into a clean npm project, the remote path run from it, and its types checked.

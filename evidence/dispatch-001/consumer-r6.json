@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-dispatch-001/consumer/v2",
+  "what": "Revision 6's release round installed from packed tarballs into a clean external npm project on Node v26.3.0. The tarballs came from `release:rehearse --keep` on a throwaway merge of this branch (e092acd) with main (merge 19d8263); npm overrides stand in for the version PR's pin raises (cli's optional dispatch peer to 0.1.0, mcp's cli dependency to 0.22.0). Nothing was published.",
+  "tarballs": ["@comforge/dispatch@0.1.0", "@comforge/cli@0.22.0", "@comforge/mcp@0.18.0"],
+  "fromRegistry": ["@comforge/core@0.4.0", "@comforge/github@0.7.1", "@comforge/ledger@0.1.1", "@modelcontextprotocol/server@2.5.0", "@modelcontextprotocol/client@2.5.0", "zod", "typescript@5", "@types/node@22"],
+  "results": {
+    "install": "npm install exit 0; one copy each of @comforge/dispatch 0.1.0, @comforge/cli 0.22.0 and @comforge/mcp 0.18.0 (deduplicated)",
+    "remotePath": "from the installed packages: journalProducer paged 2 events; signed with signWebhook, both answered 200 by createDispatchReceiver over openEventStore; createStoreDispatch served the store to createHttpHandler (Streamable HTTP, bearer principal); the official SDK client listed comforge_dispatch_status, _jobs, _job and _events and read the job back completed, published, pull request 7; serverInfo version 0.18.0",
+    "typescript": "a consumer of the new public types (CloudEventProducer, ParsedEvent, FeedStatus, JobSummary, RepositoryFeed, DispatchHost, DISPATCH_TOOLS, createStoreDispatch) type-checks: tsc strict, NodeNext, skipLibCheck false, exit 0. The first attempt (before 2073b66) failed: RepositoryFeed was not assignable to DispatchFeed."
+  },
+  "rehearsal": "release:rehearse PASS for all nine packages on the merged tree: dispatch 0.1.0, cli 0.22.0 and mcp 0.18.0 versioned, staged, packed, read back from a fake registry with integrity and provenance, a substituted tarball refused; the other six have nothing to release",
+  "plan": "release:plan --all --registry exit 0: dispatch 0.0.0 -> 0.1.0, cli 0.21.0 -> 0.22.0, mcp 0.17.0 -> 0.18.0, each version-pr-due; core, github, ledger, knowledge, validation and artifacts no-release"
+}

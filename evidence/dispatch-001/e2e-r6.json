@@ -1,0 +1,1498 @@
+{
+  "schema": "comforge-dispatch-001/e2e-r6/v1",
+  "repository": "vikramrao1994/comforge-dispatch-e2e",
+  "repositoryId": 1498458467,
+  "fixtureHead": "dff47cacc14b6b82901341958eca2ae3897d5c91",
+  "candidate": "cd3a2c7",
+  "credential": "gh auth token (the operator's gh login: broader than this repository; no repository-scoped token was available)",
+  "host": {
+    "platform": "darwin arm64",
+    "runtime": "bun 1.4.1",
+    "claude": "2.1.276 (Claude Code)",
+    "codex": "codex-cli 0.175.0"
+  },
+  "model": "claude-code sonnet; codex default",
+  "startedAt": "2026-12-16T07:34:16.736Z",
+  "wallSeconds": 810,
+  "clock": "real wall time; recovery cycles move the dispatcher's clock forward past retry and lease times (simulated time, recorded per step only as seconds of real time)",
+  "providerFailure": "the handoff's usage limit is SIMULATED by a shim around the real Claude Code",
+  "webhooks": {
+    "journalEvents": 183,
+    "receivedUnique": 211,
+    "allJournalEventsReceived": true,
+    "requests": 211,
+    "verified": 211,
+    "rejected": 0,
+    "types": {
+      "io.comforge.dispatch.job.discovered.v1": 11,
+      "io.comforge.dispatch.job.transitioned.v1": 129,
+      "io.comforge.dispatch.job.authorized.v1": 11,
+      "io.comforge.dispatch.agent.attempt.v1": 24,
+      "io.comforge.dispatch.dispatcher.heartbeat.v1": 28,
+      "io.comforge.dispatch.job.noted.v1": 8
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "success",
+      "ticket": "E2E-12160734-S01-SUCCESS",
+      "issue": 92,
+      "fault": "none",
+      "wallSeconds": 59,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "0eac7ca3512f741247ebf8483738bdeade705775",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 93,
+          "state": "open",
+          "draft": true,
+          "head": "0eac7ca3512f741247ebf8483738bdeade705775"
+        }
+      ],
+      "remoteBranchHead": "0eac7ca3512f741247ebf8483738bdeade705775",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": "0eac7ca3512f741247ebf8483738bdeade705775",
+        "pullRequests": [
+          93
+        ]
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 18,
+        "writesSucceeded": 18,
+        "writesInjectedFailures": 0,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/92/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/93",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 3,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: none)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 51,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "fail-before-push",
+      "ticket": "E2E-12160734-S02-FAILBEFOREPU",
+      "issue": 94,
+      "fault": "push-fail-before",
+      "wallSeconds": 65,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "78e8062000785d223c0556edb5a923d5b098acf4",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 95,
+          "state": "open",
+          "draft": true,
+          "head": "78e8062000785d223c0556edb5a923d5b098acf4"
+        }
+      ],
+      "remoteBranchHead": "78e8062000785d223c0556edb5a923d5b098acf4",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": null,
+        "pullRequests": []
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 2,
+        "pullRequestCreates": 1,
+        "writesAttempted": 28,
+        "writesSucceeded": 27,
+        "writesInjectedFailures": 1,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": null,
+          "forced": false,
+          "injected": "failed before the push ran"
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/94/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/95",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 3,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: push-fail-before)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 38,
+          "state": "uncertain"
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 2)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 18,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "after-push-before-pr",
+      "ticket": "E2E-12160734-S03-AFTERPUSHBEF",
+      "issue": 97,
+      "fault": "pr-create-fail-before",
+      "wallSeconds": 79,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "a676636735d25793ceca02d14ceed2f67fd8ebde",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 99,
+          "state": "open",
+          "draft": true,
+          "head": "a676636735d25793ceca02d14ceed2f67fd8ebde"
+        }
+      ],
+      "remoteBranchHead": "a676636735d25793ceca02d14ceed2f67fd8ebde",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": "a676636735d25793ceca02d14ceed2f67fd8ebde",
+        "pullRequests": []
+      },
+      "ownerCommandsAfterGrant": [
+        "comforge recover --abandon (owner)",
+        "dispatch recover --confirm (owner)",
+        "dispatch retry (owner)"
+      ],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 2,
+        "writesAttempted": 33,
+        "writesSucceeded": 32,
+        "writesInjectedFailures": 1,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": null,
+          "exit": null,
+          "forced": false,
+          "injected": "network failure before the request was sent"
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/97/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/99",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 3,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: pr-create-fail-before)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 45,
+          "state": "uncertain"
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 3,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 2)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 3,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 3)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        },
+        {
+          "what": "comforge recover --abandon (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 1,
+          "state": null
+        },
+        {
+          "what": "dispatch recover --confirm (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": "blocked"
+        },
+        {
+          "what": "dispatch retry (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (after owner recovery 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 17,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "lost-pr-response",
+      "ticket": "E2E-12160734-S04-LOSTPRRESPON",
+      "issue": 100,
+      "fault": "pr-create-lose-response",
+      "wallSeconds": 54,
+      "state": "completed",
+      "reason": "recovered",
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "d26083ea366d6524c5d1acccb55f09289c790f07",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 101,
+          "state": "open",
+          "draft": true,
+          "head": "d26083ea366d6524c5d1acccb55f09289c790f07"
+        }
+      ],
+      "remoteBranchHead": "d26083ea366d6524c5d1acccb55f09289c790f07",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": "d26083ea366d6524c5d1acccb55f09289c790f07",
+        "pullRequests": [
+          101
+        ]
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 18,
+        "writesSucceeded": 18,
+        "writesInjectedFailures": 1,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": "the response was lost after GitHub created the pull request"
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 3,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: pr-create-lose-response)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 44,
+          "state": "uncertain"
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        }
+      ]
+    },
+    {
+      "scenario": "read-back-failure",
+      "ticket": "E2E-12160734-S05-READBACKFAIL",
+      "issue": 102,
+      "fault": "readback-fail",
+      "wallSeconds": 72,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "2939dd52cdc23b34ba03fe300fe72582c492e684",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 103,
+          "state": "open",
+          "draft": true,
+          "head": "2939dd52cdc23b34ba03fe300fe72582c492e684"
+        }
+      ],
+      "remoteBranchHead": "2939dd52cdc23b34ba03fe300fe72582c492e684",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": "2939dd52cdc23b34ba03fe300fe72582c492e684",
+        "pullRequests": [
+          103
+        ]
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 28,
+        "writesSucceeded": 27,
+        "writesInjectedFailures": 1,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "undefined",
+          "status": null,
+          "exit": null,
+          "forced": false,
+          "injected": "502 on the read-back"
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/102/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/103",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: readback-fail)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 46,
+          "state": "uncertain"
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 2)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 16,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "restart-after-push",
+      "ticket": "E2E-12160734-S06-RESTARTAFTER",
+      "issue": 104,
+      "fault": "push-then-crash",
+      "wallSeconds": 70,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "bed22cac92bd18ddef36faa0af1c69c33564c167",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 105,
+          "state": "open",
+          "draft": true,
+          "head": "bed22cac92bd18ddef36faa0af1c69c33564c167"
+        }
+      ],
+      "remoteBranchHead": "bed22cac92bd18ddef36faa0af1c69c33564c167",
+      "afterFirstProcess": {
+        "exit": 137,
+        "killed": true,
+        "processDiedAtBoundary": true,
+        "pushExit": 0,
+        "remoteHead": "bed22cac92bd18ddef36faa0af1c69c33564c167",
+        "pullRequests": []
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 27,
+        "writesSucceeded": 27,
+        "writesInjectedFailures": 1,
+        "crashes": 1
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": "the dispatcher process died right after the push"
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/104/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/105",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: push-then-crash)",
+          "exit": 137,
+          "killed": true,
+          "seconds": 42,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 2)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 3)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 17,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "restart-after-pr",
+      "ticket": "E2E-12160734-S07-RESTARTAFTER",
+      "issue": 106,
+      "fault": "pr-create-then-crash",
+      "wallSeconds": 74,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "284c97dc262bc2fd8297b2ae1bc9a4634b4be24f",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 107,
+          "state": "open",
+          "draft": true,
+          "head": "284c97dc262bc2fd8297b2ae1bc9a4634b4be24f"
+        }
+      ],
+      "remoteBranchHead": "284c97dc262bc2fd8297b2ae1bc9a4634b4be24f",
+      "afterFirstProcess": {
+        "exit": 137,
+        "killed": true,
+        "processDiedAtBoundary": true,
+        "pushExit": 0,
+        "remoteHead": "284c97dc262bc2fd8297b2ae1bc9a4634b4be24f",
+        "pullRequests": [
+          107
+        ]
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 27,
+        "writesSucceeded": 27,
+        "writesInjectedFailures": 1,
+        "crashes": 1
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": "the dispatcher process died right after GitHub created the pull request"
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/106/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/107",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: pr-create-then-crash)",
+          "exit": 137,
+          "killed": true,
+          "seconds": 46,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 2)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 3)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 15,
+          "state": "completed"
+        }
+      ]
+    },
+    {
+      "scenario": "remote-divergence",
+      "ticket": "E2E-12160734-S08-REMOTEDIVERG",
+      "issue": 108,
+      "fault": "diverge-before-push",
+      "wallSeconds": 52,
+      "state": "uncertain",
+      "reason": "delivery-incomplete",
+      "recovery": {
+        "class": "ambiguous",
+        "action": "none",
+        "stopped": "remote-diverged",
+        "reason": "remote-diverged"
+      },
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "c3bb9f67365595eb187948da21c5e69e10c052ee",
+      "ci": null,
+      "pullRequests": [],
+      "remoteBranchHead": "ef5cbba5791636fed54843849497f06a0ac999d8",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": "ef5cbba5791636fed54843849497f06a0ac999d8",
+        "pullRequests": []
+      },
+      "ownerCommandsAfterGrant": [
+        "dispatch cancel (owner, end of scenario)"
+      ],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 0,
+        "writesAttempted": 17,
+        "writesSucceeded": 16,
+        "writesInjectedFailures": 1,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 1,
+          "forced": false,
+          "injected": "another clone pushed ef5cbba5791636fed54843849497f06a0ac999d8 to agent/e2e-12160734-s08-remotediverg first (exit 0)"
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: diverge-before-push)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 41,
+          "state": "uncertain"
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        },
+        {
+          "what": "dispatch cancel (owner, end of scenario)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": "uncertain"
+        }
+      ]
+    },
+    {
+      "scenario": "expired-authorization",
+      "ticket": "E2E-12160734-S09-EXPIREDAUTHO",
+      "issue": 109,
+      "fault": "push-then-crash",
+      "wallSeconds": 51,
+      "state": "uncertain",
+      "reason": "lease-lost",
+      "recovery": {
+        "class": "ambiguous",
+        "action": "none",
+        "stopped": "authorization-expired",
+        "reason": "authorization-expired"
+      },
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "6b6e7e7d6a44dbfd14cc1618d34e7bd2c44bf271",
+      "ci": null,
+      "pullRequests": [],
+      "remoteBranchHead": "6b6e7e7d6a44dbfd14cc1618d34e7bd2c44bf271",
+      "afterFirstProcess": {
+        "exit": 137,
+        "killed": true,
+        "processDiedAtBoundary": true,
+        "pushExit": 0,
+        "remoteHead": "6b6e7e7d6a44dbfd14cc1618d34e7bd2c44bf271",
+        "pullRequests": []
+      },
+      "ownerCommandsAfterGrant": [
+        "dispatch cancel (owner, end of scenario)"
+      ],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 0,
+        "writesAttempted": 17,
+        "writesSucceeded": 17,
+        "writesInjectedFailures": 1,
+        "crashes": 1
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": "the dispatcher process died right after the push"
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: push-then-crash)",
+          "exit": 137,
+          "killed": true,
+          "seconds": 42,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": null
+        },
+        {
+          "what": "dispatch run (restart 2)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": null
+        },
+        {
+          "what": "dispatch cancel (owner, end of scenario)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 0,
+          "state": "uncertain"
+        }
+      ]
+    },
+    {
+      "scenario": "ci-failure",
+      "ticket": "E2E-12160734-S10-CIFAILURE",
+      "issue": 110,
+      "fault": "none",
+      "wallSeconds": 126,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 1,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "70ff2e5bd25ce2c5aa982579cedb219c78dd94e5",
+      "ci": {
+        "state": "failing",
+        "total": 1,
+        "failing": 1,
+        "head": "70ff2e5bd25ce2c5aa982579cedb219c78dd94e5"
+      },
+      "pullRequests": [
+        {
+          "number": 111,
+          "state": "open",
+          "draft": true,
+          "head": "70ff2e5bd25ce2c5aa982579cedb219c78dd94e5"
+        }
+      ],
+      "remoteBranchHead": "70ff2e5bd25ce2c5aa982579cedb219c78dd94e5",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": "70ff2e5bd25ce2c5aa982579cedb219c78dd94e5",
+        "pullRequests": [
+          111
+        ]
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 20,
+        "writesSucceeded": 20,
+        "writesInjectedFailures": 0,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/110/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/111",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: none)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 56,
+          "state": "completed"
+        },
+        {
+          "what": "dispatch run (CI watch)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": null
+        }
+      ]
+    },
+    {
+      "scenario": "handoff",
+      "ticket": "E2E-12160734-S11-HANDOFF",
+      "issue": 112,
+      "fault": "none",
+      "wallSeconds": 107,
+      "state": "completed",
+      "reason": null,
+      "recovery": null,
+      "agentLaunches": 2,
+      "agents": [
+        {
+          "agent": "claude-code",
+          "continuation": false,
+          "failure": "usage-limit",
+          "exitCode": 1
+        },
+        {
+          "agent": "codex",
+          "continuation": true,
+          "failure": null,
+          "exitCode": 0
+        }
+      ],
+      "verifiedHead": "4fbf9aced81ab184429c0d40393eee54bb25f77f",
+      "ci": null,
+      "pullRequests": [
+        {
+          "number": 113,
+          "state": "open",
+          "draft": true,
+          "head": "4fbf9aced81ab184429c0d40393eee54bb25f77f"
+        }
+      ],
+      "remoteBranchHead": "4fbf9aced81ab184429c0d40393eee54bb25f77f",
+      "afterFirstProcess": {
+        "exit": 0,
+        "killed": false,
+        "processDiedAtBoundary": null,
+        "pushExit": null,
+        "remoteHead": null,
+        "pullRequests": [],
+        "checkoutFiles": [
+          "h-index.txt",
+          "h1.txt",
+          "h2.txt",
+          "h3.txt",
+          "h4.txt",
+          "h5.txt",
+          "h6.txt",
+          "h7.txt",
+          "h8.txt"
+        ],
+        "commitsAhead": 0
+      },
+      "requirements": {
+        "atVerifiedHead": "4fbf9aced81ab184429c0d40393eee54bb25f77f",
+        "files": {
+          "work/h1.txt": true,
+          "work/h2.txt": true,
+          "work/h3.txt": true,
+          "work/h4.txt": true,
+          "work/h5.txt": true,
+          "work/h6.txt": true,
+          "work/h7.txt": true,
+          "work/h8.txt": true,
+          "work/h-index.txt": true
+        },
+        "allMet": true,
+        "unfinishedAfterFirstLaunch": true
+      },
+      "ownerCommandsAfterGrant": [],
+      "checks": {
+        "onePullRequestAtMost": true,
+        "prHeadIsVerifiedHead": true,
+        "noForcePush": true,
+        "pushes": 1,
+        "pullRequestCreates": 1,
+        "writesAttempted": 26,
+        "writesSucceeded": 26,
+        "writesInjectedFailures": 0,
+        "crashes": 0
+      },
+      "githubWrites": [
+        {
+          "write": "POST /repos/{fixture}/issues",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "git push",
+          "status": null,
+          "exit": 0,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/pulls",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "POST /repos/{fixture}/issues/112/comments",
+          "status": 201,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        },
+        {
+          "write": "PATCH /repos/{fixture}/pulls/113",
+          "status": 200,
+          "exit": null,
+          "forced": false,
+          "injected": null
+        }
+      ],
+      "steps": [
+        {
+          "what": "spec publish (operator)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 4,
+          "state": null
+        },
+        {
+          "what": "dispatch authorize (owner)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 2,
+          "state": "ready"
+        },
+        {
+          "what": "dispatch run (fault: none)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 23,
+          "state": "failed"
+        },
+        {
+          "what": "dispatch run (restart 1)",
+          "exit": 0,
+          "killed": false,
+          "seconds": 74,
+          "state": "completed"
+        }
+      ]
+    }
+  ],
+  "container": {
+    "image": "oven/bun:1.4 + git (Debian 13), built locally",
+    "run": [
+      "--user 1000:1000",
+      "--read-only",
+      "--tmpfs home and /tmp",
+      "--cap-drop ALL",
+      "--security-opt no-new-privileges",
+      "--pids-limit 512",
+      "--memory 2g",
+      "read-only mounts: the candidate checkout, the stand-in agent, the job script",
+      "no Docker socket, no host home"
+    ],
+    "facts": {
+      "uid": 1000,
+      "dockerenv": true,
+      "dockerSocket": false,
+      "sshDir": false,
+      "rootReadOnly": true,
+      "workMounts": "/work/comforge:ro,relatime /work/agent:ro,relatime /work/job.sh:ro,relatime ",
+      "ticket": "E2E-12160736-CONTAINER",
+      "issue": "96",
+      "jobId": "job-aa671a29ae73ed6dc259e92478a13949",
+      "wallSeconds": 26
+    },
+    "isolationCheck": {
+      "detail": "container: the unattended loop (watch) may run. Checked: a Linux container marker, no other credential stores in the home directory, no Docker socket. Not checked: that nothing else uses this account or container, how narrow the delivering GitHub credential is",
+      "id": "isolation",
+      "status": "pass"
+    },
+    "agent": {
+      "kind": "scripted stand-in (not a model)",
+      "reason": "no provider credential could be given to the container by a supported mechanism in this session"
+    },
+    "agentObserved": {
+      "envNames": [
+        "COMFORGE_DISPATCH_ATTEMPT",
+        "COMFORGE_DISPATCH_JOB",
+        "HOME",
+        "NO_COLOR",
+        "PATH",
+        "PWD",
+        "TERM"
+      ],
+      "githubCredentialVisible": false,
+      "remoteReadWithoutCredential": false,
+      "checkExit": 0
+    },
+    "job": {
+      "state": "completed",
+      "reason": null,
+      "checkpoint": "delivered",
+      "verifiedHead": "628294ac2b0756043415d4cfdb8722c547776b49",
+      "pullRequest": 98,
+      "launches": 1
+    },
+    "candidate": "cd3a2c7 (the dispatcher and CLI are unchanged since, except event delivery and status fields)"
+  }
+}

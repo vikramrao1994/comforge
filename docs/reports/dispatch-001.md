@@ -508,6 +508,271 @@ are pinned by the real-fixture tests, not by a contract.
   under [owner actions](#owner-actions)). Nothing here is published, and no package is described
   as released.
 
+## Revision 6: remote status, final validation and overhead
+
+Revision 6 (2026-12-16) asked for four things before release:
+
+- a read-only remote status and event surface over MCP;
+- a final real-GitHub validation on the final implementation;
+- a whole job run inside a container;
+- measured event overhead and reliability, with blind reviews.
+
+It also asked for the release round to cover any package that changes. Three phrases are kept
+apart throughout this section:
+
+- **pull request published**: the dispatcher reported a pull request at the verified head;
+- **local verification passed**: `comforge verify` passed on that head;
+- **CI passing**: GitHub's checks on that head, as the dispatcher last read them.
+
+### Remote status without reaching the machine
+
+```text
+local dispatcher ──signed CloudEvents (outbound)──▶ developer-owned receiver ──▶ store ◀── MCP server ◀── client
+```
+
+- **`@comforge/dispatch/receiver`** (new). It receives deliveries from declared senders. Each
+  sender has its own secret and the repositories it may report. The receiver:
+  - checks every field against the one contract (`parseDispatchEvent`, beside `toCloudEvent`);
+  - pins a repository's id to its name, and keeps one file per name;
+  - deduplicates, and answers 2xx only after an fsync;
+  - retains a bounded history by count and age;
+  - answers a reader whose cursor fell behind with a `gap`, and a cursor from a replaced store
+    with `ahead`.
+
+  Each job is projected with `verification`, `published` and `ci` as separate facts.
+- **`@comforge/mcp`** (minor):
+  - the reads `comforge_dispatch_status`, `comforge_dispatch_jobs`, `comforge_dispatch_job` and
+    `comforge_dispatch_events`, for every profile;
+  - the `monitoring` tool set;
+  - the resource `comforge://dispatch/{repository}/status`;
+  - `createStoreDispatch`, and `--dispatch-store` with `--dispatch-receiver` on the stdio
+    server.
+
+  The resource is subscribable on stdio for 2025-era clients. Over the stateless Streamable HTTP
+  transport, and for 2026-07-28 clients, a client polls `comforge_dispatch_events` by cursor.
+  Nothing in it writes, starts, authorizes or reaches a dispatcher. Every reason a feed is
+  missing gets the same refusal, `repository-not-served`.
+- **Producers.** `CloudEventProducer` is the producer interface, and `journalProducer` its one
+  implementation. The existing `EventSink` stays the in-process seam for the journal. Lifecycle,
+  validation, security and artifact producers are documented as future work in
+  [decision 0014](../decisions/0014-local-dispatch.md#amendment-seeing-a-dispatcher-from-elsewhere-without-reaching-it).
+  None is built.
+- **Copy-paste recipe**: [See it from somewhere else](../guides/local-dispatch.md#see-it-from-somewhere-else),
+  and the [MCP reference](../reference/mcp.md#dispatch-monitoring) with a complete HTTP handler.
+
+**The remote path, run for real** (`evidence/dispatch-001/remote.json`, candidate `11dfb2d`):
+the eleven real-GitHub ledgers of the e2e run below, delivered by the CLI
+(`dispatch events --deliver --execute`) to a receiver on Node 26.3.0; its store read by an MCP
+server over Streamable HTTP (Bun 1.4.1), with a bearer token per tenant; queried by Claude Code
+2.1.276 as the MCP client.
+
+- **The real client.** Claude Code called `comforge_dispatch_status` and `comforge_dispatch_jobs`
+  with the fixture tenant's token and answered: dispatcher `fresh`, 11 jobs, 9 completed, 1 with
+  CI failing. All of that matches the run. With the other tenant's token, asked for the fixture's
+  jobs, it got `repository-not-served`. The server's audit log shows exactly those three calls,
+  for the right principals.
+- **A defect the client found.** Claude Code counted 8 published pull requests where there were 9.
+  The job completed by recovery (the lost-response scenario) had no pull request in its events,
+  because both recovery paths set it after building the `completed` transition. The receiver's
+  projection was too strict about it as well. Both are fixed (`efd0b04`, `d7e1b2e`), with
+  regression tests. The ledgers used here were written before the fix.
+- **Cursor and replay.** 183 events paged in 4 pages by `nextCursor`. Delivering every ledger
+  again stored nothing new (183 before, 183 after).
+- **Tenancy.** The other tenant's sender, writing the fixture's repository, was refused 403. Its
+  own repository was accepted. Its principal read its own jobs and was refused the fixture's.
+- **A revoked token** (one the server does not hold) got 401 on its next request: there is no
+  session.
+- **Stale heartbeat.** With `staleAfterSeconds` at 60, the status said `stale` 114 s after the
+  last sign of life.
+- **Subscriptions.** Over HTTP the server advertises resources without `subscribe`: the polling
+  fallback. Stdio subscriptions are covered by tests.
+- **Offline receiver.** Not meaningful here, because every ledger was already caught up; it is
+  measured below.
+
+**Deployment blocker.** Here, "remote" means separate processes on one machine, connected over
+loopback. A public deployment needs three things the owner has not chosen: a host, a TLS
+endpoint, and the principals' tokens. The recipe covers the code; the hosting is the
+developer's.
+
+### Real GitHub, on the final dispatcher
+
+**Setup.** All 11 scenarios ran again against the owner-authorized private fixture
+`vikramrao1994/comforge-dispatch-e2e`:
+
+- candidate `cd3a2c7`, with Claude Code 2.1.276 (Sonnet) and Codex CLI 0.175.0;
+- 810 s of wall time, on 2026-12-16 (`evidence/dispatch-001/e2e-r6.json`).
+
+**Changes after the candidate.** The later commits change the receiver, the MCP server and
+documentation. In the dispatcher's own path they touch only event delivery, which now passes
+over a permanent refusal, plus two status fields and the durability of state files. No delivery
+or recovery code changed.
+
+**Credential.** The operator's `gh` login. It reaches more than this repository. A fine-grained
+token for the fixture alone (Contents, Pull requests and Issues: read and write) is the owner's
+to create; none existed.
+
+| Scenario | Result | PR (head) | Agent launches | Owner commands after the grant | Proof |
+|---|---|---|---|---|---|
+| success | completed | #93 at the verified head | 1 | 0 | one push, one PR create |
+| failure before the push | completed | #95 | 1 | 0 | injected failure, then one real push |
+| after push, before the PR | completed | #99 | 1 | 3 (`recover --abandon`, `dispatch recover --confirm`, `dispatch retry`) | no second agent launch; `abandonUnfoundWrites` stays `false`, so the unknown PR write is the owner's |
+| lost PR response | completed (`recovered`) | #101 | 1 | 0 | GitHub created #101 and the answer was lost; read back, never created twice |
+| read-back failure | completed | #103 | 1 | 0 | a 502 on the read-back, then reconciled |
+| restart after push | completed | #105 | 1 | 0 | the process died with exit 137 right after a push that exited 0; the remote branch was already at the verified head `bed22ca`, with no PR; the restart opened exactly one PR there |
+| restart after the PR | completed | #107 | 1 | 0 | died after GitHub created #107; the restart reused it |
+| remote divergence | `uncertain`, recovery stopped `remote-diverged` | none | 1 | 1 (cancel at the end) | another clone moved the branch; no force push |
+| expired authorization | `uncertain`, recovery stopped `authorization-expired` | none | 1 | 1 (cancel at the end) | no write after the expiry |
+| CI failure | completed, CI `failing` | #111 | 1 | 0 | the fixture's CI failed on the published head and the dispatcher read that; it started nothing |
+| handoff | completed | #113 | 2 (Claude Code, then Codex) | 0 | below |
+
+**Across every scenario:**
+
+- at most one PR per job, always at the verified head;
+- no force push;
+- every injected failure counted apart from the writes that succeeded;
+- webhooks: all 183 journal events arrived (211 requests, all verified, 0 rejected).
+
+**Automatic and manual recovery.** Nine scenarios ended without an owner command. One, the
+failure after the push and before the PR, needed the documented owner steps: its write is
+genuinely unknown, and recovery is deliberately conservative. Two stopped by design.
+
+**The handoff, made genuinely unfinished.** The task was eight files and an index, committed
+together. Claude Code had three turns and then a simulated usage limit. It wrote all nine files
+but committed nothing, validated nothing and reported no completion. Codex continued from the
+recorded state: it committed, validated and completed. At the delivered head, every file and
+the index have the required content. The provider failure is simulated; no outage was
+provoked.
+
+**CI correction is read-only here.** The dispatcher detects failing CI and starts nothing. A
+correction is a revision job, and a revision is queued only by a verified review from a trusted
+reviewer at the pull request's head. The fixture has one identity, which also authored the
+pull requests. `review publish` refuses to review one's own pull request, so no head-bound
+correction could be authorized. The safe recipe for the operator:
+
+1. Read the failing check.
+2. A reviewer other than the pull request's author publishes an advisory review asking for the
+   fix at that head.
+3. The owner runs `dispatch authorize --pr N --expect-head SHA`.
+
+### A whole job inside a container
+
+A job ran end to end inside a Linux container, from publication to delivery, and delivered
+fixture PR #98 in 26 s (`e2e-r6.json`, `container`):
+
+- the specification was published; the job was authorized, run, verified and delivered;
+- uid 1000, read-only root, tmpfs home, all capabilities dropped, `no-new-privileges`;
+- no Docker socket, no `.ssh`, and read-only mounts only;
+- the doctor's isolation check passed;
+- the dispatcher held its GitHub credential by environment variable;
+- the agent saw seven environment variables, none a credential, and could not read the remote;
+- the container and its checkout were removed with it.
+
+The agent was a scripted stand-in, not a model. No provider sign-in could be given to the
+container by a supported mechanism in this session: `ANTHROPIC_API_KEY`,
+`CLAUDE_CODE_OAUTH_TOKEN` and `OPENAI_API_KEY` were unset, and copying a credential file was
+ruled out. To run a real agent there, the owner provides one of:
+
+- `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`;
+- `codex login` inside the container.
+
+Production unattended use is therefore not claimed.
+
+### Event overhead and reliability
+
+On the dispatcher's test rig: a scripted agent and lifecycle, so the numbers are the
+dispatcher's own cost, never an agent's. The rig ran on real wall time, with a real receiver
+process on loopback, 50 jobs and 600 journal events per run. Each figure is the median of 3
+runs on candidate `c1e39d8`, on an Apple-silicon Mac; the benchmark shared the machine with other
+work (`evidence/dispatch-001/benchmark-events.json`).
+
+| Mode | Wall | Cycle p50 / p95 | CPU | Peak RSS | Delivery |
+|---|---|---|---|---|---|
+| events off | 93 ms | 1.3 / 2.5 ms | 143 ms | 90 MB | none |
+| receiver healthy | 768 ms | 11.9 / 18 ms | 662 ms | 118 MB | latency p50 10 ms, p95 about 110 ms (265 ms in one run); 0 events missed, 0 duplicates; store 429 KB |
+| receiver offline | 94 ms | 1.3 / 2.5 ms | 143 ms | 95 MB | backlog of 600, nothing lost; jobs unaffected |
+| offline, back halfway | 125 ms | 1.3 / 2.5 ms | 147 ms | 95 MB | caught up 30.7 s after the receiver returned (the first backoff); 0 missed, 0 duplicates |
+
+- **The regression is real.** With a healthy receiver, each cycle costs about 10 ms more, and the
+  same run takes about 8 times the wall time and 4.6 times the CPU. Delivery runs inline after
+  each cycle: one loopback POST, the receiver's fsync, and the target's state file written
+  durably. A real job's cycle takes minutes of agent time, so the per-cycle cost is negligible
+  there. It does sit on the dispatcher's path: a slow receiver can hold a cycle for up to the
+  pass bound (30 s), never longer.
+- **A down receiver costs nothing.** The target waits out its backoff without trying, so an
+  offline receiver costs about what having no events does.
+- **Recovery is bounded by the backoff, not by the backlog.** The first retry comes 30 s after
+  the first failure; a longer outage waits up to an hour between tries.
+- **Duplicates and replay.** Across every run none was stored twice. A captured delivery
+  replayed after the tolerance is refused, and one replayed just after a trim is still a
+  duplicate (tests).
+- **Covered by tests.** Crash windows (a torn tail, a damaged state, recovery without a state),
+  lookback, retention gaps, an `ahead` cursor, signature replay, scoped access and the HTTPS-only
+  target rule are each covered in `packages/dispatch/test/receiver.test.ts` and `events.test.ts`.
+- **What was not measured:** many targets at once, a receiver on another host, and a journal
+  larger than one run. The lookback re-reads up to 15 minutes of the journal on each pass.
+
+### Revision 6 review
+
+Four blind subagent reviews ran on `577e338`: architecture, security, reliability and developer
+experience. Each had the code and the diff, and none was given my conclusions. They found:
+
+| Finding | Severity | Status |
+|---|---|---|
+| a torn last line after a crash merged with the next event, so an acknowledged event became unreadable | high | fixed: the tail is cut off on open, and a failed append is truncated back |
+| an unreadable `state.json` restarted sequences and lost dedupe and identities | high | fixed: the writer refuses to start; identities, sequences and dedupe are recovered from the files |
+| a second copy of the contract in the receiver: any disagreement stalled the sender for good | high | fixed: one contract beside `toCloudEvent`, using the dispatcher's own definitions; a test runs every outcome's journal through it |
+| a permanent refusal blocked every later event to that target | medium | fixed: 409, 410, 413 and 422 are passed over and counted (`rejected`, `lastRejected`); 401 and 403 are retried |
+| a sender claiming another tenant's repository id first locked the real owner out | medium | fixed: files are keyed by repository name; the id is pinned per name |
+| age retention never applied below the count bound | medium | fixed: applied on open, on each event and on each heartbeat |
+| no reusable producer interface | high (against the request) | `CloudEventProducer` and `journalProducer`; other producers documented as future |
+| an idle dispatcher was invisible, and stdio never listed the tools | medium | fixed: a declared repository has a feed from the start |
+| a subscription was never told that the dispatcher went stale | medium | fixed: the version includes the freshness |
+| writes not fsynced before rename; a lock takeover race; an empty lock left forever | low | fixed |
+| a replay right after a trim was stored again | low | fixed: recently dropped ids stay duplicates for 20 minutes |
+| an unbounded body without `Content-Length`; heartbeats ordered across two clocks; a cursor past a replaced store; a job's events too large for one result | low | fixed |
+| the guide's retention, ordering, repository-id, secret, HTTPS, `types` and stdio-clone gaps; an incomplete HTTP snippet | docs | fixed |
+| per-source heartbeats count for every repository the source lists; jobs paging is an offset over a changing order; cursor formats differ between the CLI and MCP | low | recorded, not changed |
+| `registerDispatchResources` takes over `resources/subscribe` on a host's own server; the subscribe capability is not gated by protocol era | medium | documented; not changed |
+| one producer only: the receiver refuses types it does not know | design | recorded |
+| (real client) a delivery completed by recovery had no pull request in its event | medium | fixed (`d7e1b2e`), with the receiver's stricter `published` (`efd0b04`) |
+| (clean consumer) the documented host one-liner did not type-check | low | fixed (`2073b66`) |
+
+Two findings were the reviewers' reading of the tree before the intents were committed: missing
+release intents. The intents were committed afterwards.
+
+### Release round (revision 6)
+
+- **The changed package graph.** Three packages change; the other six have nothing to release
+  (`release:plan --all --registry` on a throwaway merge of this branch with `main`):
+  - `@comforge/dispatch` 0.0.0 → 0.1.0, its first release; this revision adds `/receiver`, the
+    producer interface and the event contract, plus five fixes;
+  - `@comforge/cli` 0.21.0 → 0.22.0, unchanged in this revision;
+  - `@comforge/mcp` 0.17.0 → 0.18.0, a minor for dispatch monitoring. It depends on the CLI, and
+    the version PR raises its CLI pin to 0.22.0 and its optional dispatch peer to 0.1.0.
+- **Intents.** Each new commit to a shipped package has its own intent: six for dispatch and two
+  for mcp in this revision.
+- **Rehearsal.** `release:rehearse` passes for all nine packages on the merged tree. Dispatch
+  0.1.0, CLI 0.22.0 and MCP 0.18.0 are each versioned, staged and packed, then read back from a
+  fake registry with integrity and provenance; a substituted tarball is refused.
+- **Clean external consumer** (`evidence/dispatch-001/consumer-r6.json`, packages at `e092acd`).
+  The three packed tarballs were installed into an empty npm project on Node 26.3.0; npm
+  `overrides` stand in for the version PR's pin raises.
+  - The install holds one copy of each package.
+  - From the installed packages, the remote path ran end to end: the journal producer, the signed
+    deliveries (both 200), the receiver's store, `createStoreDispatch`, the MCP server over
+    Streamable HTTP with a bearer token, and the official SDK client. The four tools were listed;
+    the job read back `completed`, published, PR 7.
+  - A strict TypeScript consumer of the new public types type-checks.
+  - The first attempt found that the documented host one-liner did not type-check:
+    `RepositoryFeed` was not assignable to `DispatchFeed`. It is fixed (`2073b66`) and pinned by a
+    test.
+- **What publishes, and when.** Nothing is published here. After the owner merges, one version
+  PR covers the round, then the owner approves the release runs, CI publishes, and a records PR
+  follows read-back. Registry versions, integrity, provenance and installed interoperability are
+  verified then, from npm, by the release workflow's read-back. None of that has happened, and
+  no package is described as released. The owner setup that only the owner can do is unchanged
+  and listed under [owner actions](#owner-actions).
+
 ## Release and adoption
 
 - **Intents.** `@comforge/dispatch` minor (first release, 0.0.0 to 0.1.0) and `@comforge/cli`
@@ -541,15 +806,24 @@ are pinned by the real-fixture tests, not by a contract.
    configured for it until a first version exists. Publish that first version by the documented
    first-release path ([release governance](../contributing/release-governance.md)), then add the
    trusted publisher (this repository, `release.yml`, environment `npm-dispatch`).
-4. Approve the release round: one version PR (dispatch 0.1.0, cli 0.22.0 with its peer pin raised,
-   and the recommended mcp patch raising its CLI pin), then the `comforge-release` runs, then the
+4. Approve the release round: one version PR (dispatch 0.1.0; cli 0.22.0 with its peer pin raised
+   to dispatch 0.1.0; mcp 0.18.0, now a minor for dispatch monitoring, with its CLI pin raised to
+   0.22.0 and its optional dispatch peer to 0.1.0), then the `comforge-release` runs, then the
    records PR after read-back. Until then no version is released and none is claimed.
 5. Decide whether and where to enable the dispatcher: a host you isolate, operator mode for
    unattended delivery, the agents and repositories it may use, and any webhook targets.
-6. The fixture `vikramrao1994/comforge-dispatch-e2e` is kept for reproducibility, with the driver
-   that produced the evidence on its `main` at `dff47ca` (`e2e/run.ts`, `e2e/receiver.ts`). Its 21
-   test pull requests are closed, none merged; its 70 specification issues stay open. Delete it
-   whenever you no longer want it.
+6. Review the architecture policy's new edge, `mcp` may import `dispatch` (an optional peer loaded
+   dynamically, as knowledge and artifacts are): the policy says a new edge is the owner's to
+   accept.
+7. For a least-privilege rerun, create a fine-grained token for the fixture alone (Contents, Pull
+   requests and Issues: read and write) and export it as `FIXTURE_GITHUB_TOKEN`; this run used the
+   operator's `gh` login. For a real agent in a container, provide its sign-in by a supported
+   mechanism (`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, or `codex login` inside it).
+8. The fixture `vikramrao1994/comforge-dispatch-e2e` is kept for reproducibility, with the driver
+   that produced the revision 6 evidence on its `main` at `f60ecdb` (`e2e/run.ts`,
+   `e2e/receiver.ts`). All 31 of its test pull requests (21 from revision 3, 10 from revision 6)
+   are closed, none merged; its 82 specification issues stay open. Delete it whenever you no
+   longer want it.
 
 ## Validation
 
@@ -581,7 +855,13 @@ are pinned by the real-fixture tests, not by a contract.
   real-client runs were on macOS only.
 - At most one active attempt per job on one machine; exactly-once is not claimed. Several machines
   sharing one state directory are not supported.
-- Events leave by outbound webhooks and polling only: no ingress, no remote start and no MCP
-  resources. Ingress needs its own HMAC and replay design first.
+- Events leave by outbound webhooks and polling only: no ingress to the dispatcher and no remote
+  start. Remote reads go through a receiver the developer runs and an MCP server over its store;
+  the status resource is subscribable on stdio only (2025-era clients), and everywhere else a
+  client polls by cursor. Ingress to the dispatcher would need its own design first.
+- Only the dispatcher's journal produces events; lifecycle, validation, security and artifact
+  producers are future work (`CloudEventProducer` is the interface they would implement).
+- A real agent inside a container was not run: a scripted stand-in did the container job, for
+  want of a supported provider sign-in there. Production unattended use is not claimed.
 - A dispatched agent holds no GitHub credential: it is given the specification, a revision's review
   and the completion shape, and cannot pull issue artifacts.
