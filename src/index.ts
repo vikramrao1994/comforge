@@ -18,6 +18,8 @@ export {
 } from "./apps.ts";
 export {
   CAPABILITIES_SCHEMA,
+  DISPATCH_JOB_STATES,
+  DISPATCH_TOOLS,
   ERROR_SCHEMA,
   GrantEnvelope,
   INPUTS,
@@ -38,8 +40,18 @@ export {
   type Toolset,
 } from "./contracts.ts";
 export {
+  DISPATCH_STATUS_SCHEMA,
+  DISPATCH_STATUS_TEMPLATE,
+  type DispatchResourceOptions,
+  registerDispatchResources,
+  statusUri as dispatchStatusUri,
+} from "./dispatchResources.ts";
+export { createStoreDispatch, type StoreDispatchOptions } from "./dispatchStore.ts";
+export {
   type AuditEvent,
   assertBindings,
+  type DispatchFeed,
+  type DispatchHost,
   type HostServices,
   type IsolationProvider,
   type KnowledgeHost,
@@ -78,6 +90,7 @@ export {
   type ComforgeMcpOptions,
   createComforgeMcpServer,
   discoverableTools,
+  dispatchFeed,
   instructionsFor,
   permitted,
   type RegisteredComforgeTools,

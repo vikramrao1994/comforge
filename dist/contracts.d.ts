@@ -35,6 +35,7 @@ export declare const KNOWLEDGE_LIMITS: {
     /** Lower than the knowledge package's own 60,000: one tool result is bounded by `LIMITS`. */
     readonly maxGetBytes: 40000;
 };
+export declare const DISPATCH_JOB_STATES: readonly ["discovered", "awaiting_authorization", "ready", "claimed", "preparing", "running", "verifying", "delivering", "completed", "blocked", "failed", "cancelled", "uncertain", "superseded"];
 /** An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. */
 export declare const GrantEnvelope: z.ZodObject<{
     grant: z.ZodRecord<z.ZodString, z.ZodUnknown>;
@@ -364,6 +365,41 @@ export declare const INPUTS: {
     readonly comforge_knowledge_status: z.ZodObject<{
         repository: z.ZodString;
     }, z.core.$strict>;
+    readonly comforge_dispatch_status: z.ZodObject<{
+        repository: z.ZodString;
+    }, z.core.$strict>;
+    readonly comforge_dispatch_jobs: z.ZodObject<{
+        repository: z.ZodString;
+        state: z.ZodOptional<z.ZodEnum<{
+            awaiting_authorization: "awaiting_authorization";
+            blocked: "blocked";
+            cancelled: "cancelled";
+            claimed: "claimed";
+            completed: "completed";
+            delivering: "delivering";
+            discovered: "discovered";
+            failed: "failed";
+            preparing: "preparing";
+            ready: "ready";
+            running: "running";
+            superseded: "superseded";
+            uncertain: "uncertain";
+            verifying: "verifying";
+        }>>;
+        cursor: z.ZodOptional<z.ZodString>;
+        pageSize: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>;
+    readonly comforge_dispatch_job: z.ZodObject<{
+        repository: z.ZodString;
+        job: z.ZodString;
+        events: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>;
+    readonly comforge_dispatch_events: z.ZodObject<{
+        repository: z.ZodString;
+        after: z.ZodOptional<z.ZodNumber>;
+        pageSize: z.ZodOptional<z.ZodNumber>;
+        types: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>;
 };
 export type ToolName = keyof typeof INPUTS;
 export declare const TOOL_NAMES: ToolName[];
@@ -393,6 +429,7 @@ export declare const TOOLSETS: {
     readonly review: readonly ["comforge_capabilities", "comforge_issue", "comforge_pr", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_artifacts", "comforge_artifact_content", "comforge_publish_review", "comforge_knowledge_search", "comforge_knowledge_get"];
     readonly execution: readonly ["comforge_capabilities", "comforge_context", "comforge_issue", "comforge_start", "comforge_revise", "comforge_verify", "comforge_tdd", "comforge_deliver", "comforge_recover"];
     readonly artifacts: readonly ["comforge_capabilities", "comforge_artifacts", "comforge_artifact_content", "comforge_artifacts_attach"];
+    readonly monitoring: readonly ["comforge_capabilities", "comforge_dispatch_status", "comforge_dispatch_jobs", "comforge_dispatch_job", "comforge_dispatch_events"];
     readonly maintenance: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_pr", "comforge_prs", "comforge_recover", "comforge_cleanup"];
 };
 export type Toolset = keyof typeof TOOLSETS;
@@ -401,6 +438,8 @@ export declare const TOOLSET_NAMES: Toolset[];
 export declare const TRACKER_READS: readonly ToolName[];
 /** The knowledge reads: listed only where the host supplies a knowledge source. */
 export declare const KNOWLEDGE_TOOLS: readonly ToolName[];
+/** 0.18.0: the dispatch monitoring reads: listed only where the host serves a dispatch feed. */
+export declare const DISPATCH_TOOLS: readonly ToolName[];
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */
 export declare const DETAIL_PROFILES: readonly Profile[];
 export interface Principal {

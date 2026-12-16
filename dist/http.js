@@ -111,6 +111,7 @@ export function createHttpHandler(options) {
             ...(options.remote ? { remote: options.remote } : {}),
             ...(options.isolation ? { isolation: options.isolation } : {}),
             ...(options.knowledge ? { knowledge: options.knowledge } : {}),
+            ...(options.dispatch ? { dispatch: options.dispatch } : {}),
             ...(options.compactDiscovery ? { compactDiscovery: true } : {}),
             ...(options.textContent ? { textContent: options.textContent } : {}),
             ...(options.discoveryCacheTtlMs !== undefined

@@ -93,6 +93,27 @@ const KnowledgePath = z
     message: "expected a repository-relative path",
   });
 
+// --- dispatch monitoring (0.18.0) ----------------------------------------------------------------
+// The job states of @comforge/dispatch, restated so this package needs neither that optional
+// package nor an asynchronous load to list its tools; tests/mcp fails when they differ.
+export const DISPATCH_JOB_STATES = [
+  "discovered",
+  "awaiting_authorization",
+  "ready",
+  "claimed",
+  "preparing",
+  "running",
+  "verifying",
+  "delivering",
+  "completed",
+  "blocked",
+  "failed",
+  "cancelled",
+  "uncertain",
+  "superseded",
+] as const;
+const DispatchJobId = z.string().regex(/^job-[0-9a-f]{32}$/, "a dispatch job id");
+
 /** An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. */
 export const GrantEnvelope = z
   .object({
@@ -522,6 +543,39 @@ export const INPUTS = {
     })
     .strict(),
   comforge_knowledge_status: z.object({ repository: RepositoryId }).strict(),
+  comforge_dispatch_status: z.object({ repository: RepositoryId }).strict(),
+  comforge_dispatch_jobs: z
+    .object({
+      repository: RepositoryId,
+      state: z.enum(DISPATCH_JOB_STATES).optional().describe("Only jobs in this state"),
+      cursor: Cursor,
+      pageSize: PageSize,
+    })
+    .strict(),
+  comforge_dispatch_job: z
+    .object({
+      repository: RepositoryId,
+      job: DispatchJobId,
+      events: z.number().int().min(1).max(100).optional().describe("Newest events to include (20)"),
+    })
+    .strict(),
+  comforge_dispatch_events: z
+    .object({
+      repository: RepositoryId,
+      after: z
+        .number()
+        .int()
+        .min(0)
+        .max(Number.MAX_SAFE_INTEGER)
+        .optional()
+        .describe("nextCursor of the previous page; omit for the oldest retained"),
+      pageSize: z.number().int().min(1).max(100).optional(),
+      types: z
+        .array(z.string().regex(/^io\.comforge\.dispatch\.[a-z.]+\.v\d+$/))
+        .max(8)
+        .optional(),
+    })
+    .strict(),
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
@@ -799,6 +853,45 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     writes: false,
     destructive: false,
   },
+  comforge_dispatch_status: {
+    name: "comforge_dispatch_status",
+    title: "Dispatcher status",
+    description:
+      "Use to see whether a repository's local dispatcher is alive and what its jobs are doing: last heartbeat and its freshness, job counts by state, retained events. Read-only, as reported by the dispatcher.",
+    profiles: READ,
+    executes: false,
+    writes: false,
+    destructive: false,
+  },
+  comforge_dispatch_jobs: {
+    name: "comforge_dispatch_jobs",
+    title: "Dispatch jobs",
+    description:
+      "Dispatch jobs of one repository, most recently updated first, optionally in one state.",
+    profiles: READ,
+    executes: false,
+    writes: false,
+    destructive: false,
+  },
+  comforge_dispatch_job: {
+    name: "comforge_dispatch_job",
+    title: "Dispatch job",
+    description: "One dispatch job: its state, reason, head, pull request and newest events.",
+    profiles: READ,
+    executes: false,
+    writes: false,
+    destructive: false,
+  },
+  comforge_dispatch_events: {
+    name: "comforge_dispatch_events",
+    title: "Dispatch events",
+    description:
+      "Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor.",
+    profiles: READ,
+    executes: false,
+    writes: false,
+    destructive: false,
+  },
 };
 
 /**
@@ -858,6 +951,13 @@ export const TOOLSETS = {
     "comforge_artifact_content",
     "comforge_artifacts_attach",
   ],
+  monitoring: [
+    "comforge_capabilities",
+    "comforge_dispatch_status",
+    "comforge_dispatch_jobs",
+    "comforge_dispatch_job",
+    "comforge_dispatch_events",
+  ],
   maintenance: [
     "comforge_capabilities",
     "comforge_context",
@@ -889,6 +989,14 @@ export const KNOWLEDGE_TOOLS: readonly ToolName[] = [
   "comforge_knowledge_search",
   "comforge_knowledge_get",
   "comforge_knowledge_status",
+];
+
+/** 0.18.0: the dispatch monitoring reads: listed only where the host serves a dispatch feed. */
+export const DISPATCH_TOOLS: readonly ToolName[] = [
+  "comforge_dispatch_status",
+  "comforge_dispatch_jobs",
+  "comforge_dispatch_job",
+  "comforge_dispatch_events",
 ];
 
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */

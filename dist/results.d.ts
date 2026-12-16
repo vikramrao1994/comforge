@@ -40,9 +40,10 @@ export declare const MCP_CODES: {
     readonly "credential-rejected": "GitHub did not accept the server's read credential (401)";
     readonly "credential-forbidden": "GitHub refused this read for the server's credential (403): it lacks the permission or repository access";
     readonly "operation-not-served": "the host does not serve this governed publication for this repository";
-    readonly "repository-not-served": "no knowledge is served for this repository id: unknown, not this principal's, or without a knowledge source";
+    readonly "repository-not-served": "no knowledge (for the dispatch tools: no dispatch feed) is served for this repository id: unknown, not this principal's, or without a source";
     readonly "index-unavailable": "the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable";
     readonly "index-busy": "another process is writing the knowledge index";
+    readonly "feed-unavailable": "the host's dispatch feed for this repository could not be read; no other repository's is used";
     readonly "index-stale": "the knowledge index could not be brought up to date, and the host does not serve stale answers";
     readonly "task-limit": "too many tasks are working for this principal or this server";
     readonly "worker-lost": "the task's worker stopped renewing its claim before the task finished";

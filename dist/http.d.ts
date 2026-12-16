@@ -21,7 +21,7 @@
  */
 import type { AppsOptions } from "./apps.ts";
 import { type Principal } from "./contracts.ts";
-import type { HostServices, IsolationProvider, KnowledgeHost, RemoteHost, RemoteRepositoryBinding, RepositoryBinding } from "./host.ts";
+import type { DispatchHost, HostServices, IsolationProvider, KnowledgeHost, RemoteHost, RemoteRepositoryBinding, RepositoryBinding } from "./host.ts";
 import { type TaskHost } from "./tasks.ts";
 export interface HttpLimits {
     maxBodyBytes: number;
@@ -45,6 +45,8 @@ export interface HttpOptions {
     remote?: RemoteHost;
     /** See ComforgeMcpOptions.knowledge. */
     knowledge?: KnowledgeHost;
+    /** See ComforgeMcpOptions.dispatch: read-only dispatch feeds (stateless: no subscriptions). */
+    dispatch?: DispatchHost;
     /** The host's authentication: a principal for this request, or null for 401. */
     authenticate(request: Request): Promise<Principal | null> | Principal | null;
     /** Exact `Host` header values served; required, never empty. */

@@ -1,7 +1,7 @@
 import { type CacheHint, McpServer } from "@modelcontextprotocol/server";
 import { type AppsOptions } from "./apps.ts";
 import { type Principal, type ToolName, type Toolset } from "./contracts.ts";
-import { type HostServices, type IsolationProvider, type KnowledgeHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
+import { type DispatchFeed, type DispatchHost, type HostServices, type IsolationProvider, type KnowledgeHost, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
 import { type TaskHost, type TaskToolDescriptor } from "./tasks.ts";
 export interface ComforgeMcpOptions {
     repositories: readonly RepositoryBinding[];
@@ -19,6 +19,12 @@ export interface ComforgeMcpOptions {
      * neither listed nor callable. Works for checkout-backed and checkout-free repositories alike.
      */
     knowledge?: KnowledgeHost;
+    /**
+     * 0.18.0: the host's dispatch feeds, one per repository: what a developer-owned receiver
+     * stored from a local dispatcher's signed events. Without it the dispatch monitoring tools are
+     * neither listed nor callable. Read-only; nothing here reaches a dispatcher.
+     */
+    dispatch?: DispatchHost;
     principal: Principal;
     transport: "stdio" | "http";
     /** Required for executing tools over HTTP. Ignored on stdio, where the local user runs them. */
@@ -101,6 +107,7 @@ export declare function discoverableTools(principal: Principal, transport: "stdi
     checkouts?: boolean;
     remoteGovernance?: boolean;
     knowledge?: boolean;
+    dispatch?: boolean;
 }): ToolName[];
 /** A provider is code the host wires in; anything else is a configuration error. */
 export declare function assertIsolation(isolation: IsolationProvider): void;
@@ -126,3 +133,12 @@ export interface RegisteredComforgeTools {
     instructions: string;
 }
 export declare function registerComforgeTools(server: McpServer | ToolRegistrar, options: ComforgeMcpOptions): RegisteredComforgeTools;
+/**
+ * The host's dispatch feed for one repository and principal, or null. As for knowledge: a
+ * principal outside the allowlist never reaches the host, and a throwing host is "no feed".
+ */
+export declare function dispatchFeed(host: DispatchHost | undefined, binding: {
+    id: string;
+    owner: string;
+    name: string;
+}, principal: Principal): DispatchFeed | null;

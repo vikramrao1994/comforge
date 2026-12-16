@@ -62,13 +62,15 @@ Artifacts (0.10.0 and later): with the optional `@comforge/artifacts` package, `
 
 Knowledge (0.7.0 and later): where the host passes `knowledge`, every profile also gets `comforge_knowledge_search`, `comforge_knowledge_get` and `comforge_knowledge_status` over one repository's committed Markdown, through the optional `@comforge/knowledge` package. `comforge-mcp` serves them automatically when that package is installed (`--no-knowledge` leaves them out). One repository per call; an unserved repository is refused as `repository-not-served` whatever the reason.
 
+Dispatch monitoring (0.18.0 and later): where the host passes `dispatch`, every profile also gets `comforge_dispatch_status`, `comforge_dispatch_jobs`, `comforge_dispatch_job` and `comforge_dispatch_events`, read-only, over what a developer-owned receiver stored from a local dispatcher's signed events (the optional `@comforge/dispatch`; `createStoreDispatch`, or `--dispatch-store DIR --dispatch-receiver FILE`). The server never reaches the dispatcher. Verification, pull request publication and CI are reported apart. The status is also the resource `comforge://dispatch/{repository}/status`, subscribable on stdio; over stateless HTTP a client polls by cursor.
+
 Results are versioned and bounded (about 48,000 characters), paginated with `cursor` and `pageSize`, and redacted. Untrusted issue, comment and pull request text is excerpted. `--compact-discovery` leaves output schemas out of `tools/list`, and `--summary-text` reduces each result's text content to one line.
 
 Since 0.8.0:
 
 - **Resume brief.** `comforge_context` with `initiative` returns one initiative's stage, checkout head, validation freshness, blockers, required literals and next step in one read, instead of a status read followed by one refusal per unmet precondition. It reports and decides nothing: `comforge_verify` and `comforge_deliver` run their own checks.
 - **Unchanged answers.** The brief and `comforge_knowledge_get` return a `digest`; passing it back as `known` returns only a marker while the answer is identical. Nothing is cached: the server computes the answer again each time, so a changed record, head or index always comes back in full.
-- **Tool sets.** `--toolset knowledge|investigation|review|execution|maintenance` (option `toolset`) lists one task kind's tools. A set narrows what the principal's profiles permit and never widens it; it is the operator's choice at launch, fixed for the session, and `comforge_capabilities` names the tools it left out.
+- **Tool sets.** `--toolset knowledge|investigation|review|execution|maintenance|monitoring` (option `toolset`) lists one task kind's tools. A set narrows what the principal's profiles permit and never widens it; it is the operator's choice at launch, fixed for the session, and `comforge_capabilities` names the tools it left out.
 
 Measured sizes and their limits: [efficiency-001](https://github.com/vikramrao1994/comforge/blob/main/docs/benchmarks/efficiency-001.md).
 
@@ -79,6 +81,7 @@ Measured sizes and their limits: [efficiency-001](https://github.com/vikramrao19
 | `createHttpHandler` | `@comforge/mcp` | stateless Streamable HTTP for both protocol eras, with authentication on every request, `Host` and `Origin` allowlists and limits |
 | `registerComforgeTools` | `@comforge/mcp` | The native tools on an application's existing `McpServer`, next to its own tools |
 | `createCheckoutKnowledge` | `@comforge/mcp` | A knowledge host over checkouts, or `null` when `@comforge/knowledge` is not installed |
+| `createStoreDispatch` | `@comforge/mcp` | A dispatch host over a receiver's store, or `null` when `@comforge/dispatch` is not installed |
 | `createEngineeringHost`, `sqliteOperationStore`, `fetchTransport` | `@comforge/mcp/host` | The same engineering services for an application's own server |
 
 Composition: `registerComforgeTools(server, options)` registers exactly the tools `createComforgeMcpServer` would, with the same schemas and handlers, onto a server you already have. A name the server already holds is refused before anything is registered; comforge never renames a tool. Checkout-free repositories (`remoteRepositories`) serve evidence reads, and with `remote.governance` also `comforge_publish_specification`, `comforge_publish_review` and `comforge_publish_comment`, under the host's per-command write credential, durable operation store and authorization (operator-mode repositories only; owner-grant repositories need a checkout). A host can limit a repository's publications with `governance(...).commands`; a command outside it is refused as `operation-not-served`, and `comforge_capabilities` lists only those per repository.

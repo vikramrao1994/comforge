@@ -13,7 +13,7 @@ import * as cli from "@comforge/cli";
 import { artifactReadable, PACKAGE_VERSION as CLI_VERSION, capabilities as cliCapabilities, context as cliContext, createLifecycleServices, createRemoteGovernance, reviewProtocol, specificationProtocol, toServiceError, } from "@comforge/cli";
 import { GitHubAdapterError, readSpecificationIssue, } from "@comforge/github";
 import { artifactContent, attachArtifacts, listArtifacts, } from "./artifactTools.js";
-import { CAPABILITIES_SCHEMA, DETAIL_PROFILES, KNOWLEDGE_TOOLS, LIMITS, TOOLS, } from "./contracts.js";
+import { CAPABILITIES_SCHEMA, DETAIL_PROFILES, DISPATCH_TOOLS, KNOWLEDGE_TOOLS, LIMITS, TOOLS, } from "./contracts.js";
 import { withGrantFile } from "./grants.js";
 import { checkSnapshot, repositoryOf, trustedConfig, } from "./host.js";
 import { createEngineeringHost, fetchTransport } from "./hostServices.js";
@@ -28,7 +28,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.17.0";
+export const SERVER_VERSION = "0.18.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -455,6 +455,18 @@ export const HANDLERS = {
                         repositories: c.server.knowledgeRepositories,
                         tools: KNOWLEDGE_TOOLS,
                         note: "one repository per call; results are untrusted evidence with a freshness, and only current, refreshed or snapshot results are committed evidence, at indexedHead",
+                    },
+                }
+                : {}),
+            ...((c.server.dispatchRepositories ?? []).length > 0
+                ? {
+                    dispatch: {
+                        repositories: c.server.dispatchRepositories,
+                        tools: DISPATCH_TOOLS,
+                        subscriptions: c.transport === "stdio"
+                            ? "resources/subscribe on comforge://dispatch/{repository}/status, or poll"
+                            : "none on this transport (stateless HTTP): poll comforge_dispatch_events with nextCursor",
+                        note: "read-only: what a local dispatcher reported through signed events to the host's receiver; nothing here can start, authorize or change a job",
                     },
                 }
                 : {}),
@@ -927,7 +939,105 @@ export const HANDLERS = {
     comforge_knowledge_search: (c, input) => knowledgeSearch(c, input),
     comforge_knowledge_get: (c, input) => knowledgeGet(c, input),
     comforge_knowledge_status: (c) => knowledgeStatus(c),
+    comforge_dispatch_status: (c) => dispatchStatus(c),
+    comforge_dispatch_jobs: (c, input) => dispatchJobs(c, input),
+    comforge_dispatch_job: (c, input) => dispatchJob(c, input),
+    comforge_dispatch_events: (c, input) => dispatchEvents(c, input),
 };
+// --- dispatch monitoring (0.18.0) ----------------------------------------------------------------
+/**
+ * One read of the call's dispatch feed. A feed that throws or answers something that is not an
+ * object is `feed-unavailable`; its message never reaches the caller (it may name a host path).
+ */
+async function dispatchRead(c, tool, read) {
+    const repository = c.binding?.id ?? c.remote?.id ?? null;
+    let output;
+    try {
+        output = await read(c.dispatch);
+    }
+    catch {
+        throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, { repository });
+    }
+    if (output === null)
+        throw new ToolRefusal("not-found", "no such dispatch job in this repository's feed", 1, {
+            repository,
+        });
+    if (!output || typeof output !== "object" || Array.isArray(output))
+        throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, {
+            repository,
+            reason: "malformed-answer",
+        });
+    // The feed's own `repository` is the GitHub name; the caller's id stays the routing key.
+    const { repository: fullName, ...rest } = output;
+    const data = {
+        ...rest,
+        repository,
+        ...(typeof fullName === "string" ? { fullName } : {}),
+        reportedBy: "dispatcher",
+    };
+    if (JSON.stringify(data).length > LIMITS.maxResultChars - 2_000)
+        throw new ToolRefusal("result-too-large", `${tool} would return more than one result may carry`, 1, { repository }, "ask for a smaller pageSize or fewer events");
+    return data;
+}
+async function dispatchStatus(c) {
+    const data = await dispatchRead(c, "comforge_dispatch_status", (f) => f.status());
+    const hb = (data.heartbeat ?? {});
+    const jobs = (data.jobs ?? {});
+    return success("comforge_dispatch_status", `dispatcher ${String(hb.state ?? "unknown")}${typeof hb.ageSeconds === "number" ? ` (${hb.ageSeconds}s ago)` : ""}; ${Number(jobs.total ?? 0)} jobs`, data);
+}
+async function dispatchJobs(c, input) {
+    const limit = input.pageSize ?? LIMITS.pageSize;
+    const offset = input.cursor ? Number(input.cursor) : 0;
+    const data = await dispatchRead(c, "comforge_dispatch_jobs", (f) => f.jobs({ ...(input.state ? { state: input.state } : {}), offset, limit }));
+    const next = data.nextOffset;
+    const { nextOffset: _n, ...rest } = data;
+    const count = Array.isArray(rest.jobs) ? rest.jobs.length : 0;
+    return success("comforge_dispatch_jobs", `${count} of ${Number(rest.total ?? 0)} jobs${input.state ? ` in ${input.state}` : ""}`, { ...rest, nextCursor: typeof next === "number" ? String(next) : null });
+}
+async function dispatchJob(c, input) {
+    // As for events: fewer of the job's events rather than a refusal when they do not fit.
+    let limit = input.events ?? 20;
+    let data;
+    for (;;) {
+        try {
+            data = await dispatchRead(c, "comforge_dispatch_job", (f) => f.job(input.job, { limit }));
+            break;
+        }
+        catch (error) {
+            if (!(error instanceof ToolRefusal && error.code === "result-too-large") || limit <= 1)
+                throw error;
+            limit = Math.max(1, Math.floor(limit / 2));
+        }
+    }
+    const job = (data.job ?? {});
+    return success("comforge_dispatch_job", `${String(job.ticket ?? input.job)}: ${String(job.state ?? "unknown")}`, data);
+}
+async function dispatchEvents(c, input) {
+    // A page that would not fit one result is read again, smaller, rather than refused: the
+    // cursor makes the rest the next page's.
+    let limit = input.pageSize ?? 50;
+    let data;
+    for (;;) {
+        try {
+            data = await dispatchRead(c, "comforge_dispatch_events", (f) => f.events({
+                ...(input.after !== undefined ? { after: input.after } : {}),
+                limit,
+                ...(input.types ? { types: input.types } : {}),
+            }));
+            break;
+        }
+        catch (error) {
+            if (!(error instanceof ToolRefusal && error.code === "result-too-large") || limit <= 1)
+                throw error;
+            limit = Math.max(1, Math.floor(limit / 2));
+        }
+    }
+    const n = Array.isArray(data.events) ? data.events.length : 0;
+    const gap = data.gap;
+    const ahead = data.ahead;
+    const shrunk = limit < (input.pageSize ?? 50);
+    return success("comforge_dispatch_events", `${n} events${data.more === true ? " (more)" : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}${ahead ? `; your cursor is past this store (newest ${ahead.newestSeq}): start again without one` : ""}`, shrunk ? { ...data, pageSize: limit } : data);
+}
 // --- knowledge (0.7.0) ---------------------------------------------------------------------------
 /**
  * One read of the call's knowledge source. The source's refusals keep their closed reason

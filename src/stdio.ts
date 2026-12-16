@@ -15,7 +15,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 import type { AppsOptions } from "./apps.ts";
 import type { Principal, Toolset } from "./contracts.ts";
-import type { HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
+import type { DispatchHost, HostServices, KnowledgeHost, RepositoryBinding } from "./host.ts";
 import { createComforgeMcpServer } from "./server.ts";
 import { stopTasks, type TaskHost } from "./tasks.ts";
 
@@ -24,6 +24,8 @@ export interface StdioOptions {
   host: HostServices;
   /** See ComforgeMcpOptions.knowledge. */
   knowledge?: KnowledgeHost;
+  /** See ComforgeMcpOptions.dispatch. */
+  dispatch?: DispatchHost;
   principal: Principal;
   compactDiscovery?: boolean;
   textContent?: "full" | "summary";

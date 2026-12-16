@@ -1,14 +1,14 @@
 import { type Runtime } from "@comforge/cli";
 import type { z } from "zod";
 import { type INPUTS, type Principal, type ToolName } from "./contracts.ts";
-import { type HostServices, type KnowledgeSource, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
+import { type DispatchFeed, type HostServices, type KnowledgeSource, type RemoteHost, type RemoteRepositoryBinding, type RepositoryBinding } from "./host.ts";
 import { type McpError, type ToolSuccess } from "./results.ts";
 export declare const SERVER_NAME = "comforge-mcp";
 /**
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export declare const SERVER_VERSION = "0.17.0";
+export declare const SERVER_VERSION = "0.18.0";
 export interface CallContext {
     principal: Principal;
     binding: RepositoryBinding | null;
@@ -19,6 +19,8 @@ export interface CallContext {
     rt: Runtime | null;
     /** 0.7.0: the named repository's knowledge source, for the knowledge tools only. */
     knowledge?: KnowledgeSource | null;
+    /** 0.18.0: the named repository's dispatch feed, for the dispatch monitoring tools only. */
+    dispatch?: DispatchFeed | null;
     host: HostServices;
     signal: AbortSignal;
     transport: "stdio" | "http";
@@ -34,6 +36,8 @@ export interface CallContext {
         tools: readonly ToolName[];
         /** 0.7.0: the repositories whose knowledge this principal may search; absent means none. */
         knowledgeRepositories?: readonly string[];
+        /** 0.18.0: the repositories whose dispatch feed this principal may read; absent means none. */
+        dispatchRepositories?: readonly string[];
         /** 0.8.0: the operator's tool set and the permitted tools it left unlisted; absent: none. */
         toolset?: {
             name: string;
