@@ -766,12 +766,34 @@ release intents. The intents were committed afterwards.
   - The first attempt found that the documented host one-liner did not type-check:
     `RepositoryFeed` was not assignable to `DispatchFeed`. It is fixed (`2073b66`) and pinned by a
     test.
-- **What publishes, and when.** Nothing is published here. After the owner merges, one version
-  PR covers the round, then the owner approves the release runs, CI publishes, and a records PR
-  follows read-back. Registry versions, integrity, provenance and installed interoperability are
-  verified then, from npm, by the release workflow's read-back. None of that has happened, and
-  no package is described as released. The owner setup that only the owner can do is unchanged
-  and listed under [owner actions](#owner-actions).
+- **Versioned in this pull request, at the owner's request.** At the owner's request, the round
+  is versioned here rather than in a separate version PR. The commits are the release tooling's
+  own version step (`release:version-pr`, run on a throwaway merge with `main` so that it
+  reads `main`'s release records), carried onto this branch unchanged, with the `Ticket:` trailer
+  added to the same trailer block:
+  - `@comforge/dispatch` 0.0.0 → 0.1.0 (`Release-Plan: sha256:95ae6982…`);
+  - `@comforge/cli` 0.21.0 → 0.22.0 (`Release-Plan: sha256:ac0a2426…`), after a covered change
+    that raises its optional `@comforge/dispatch` peer to 0.1.0.
+
+  On `main`'s view after the merge, the planner reports both `release-ready`.
+- **MCP waits one round.** The planner refuses `@comforge/mcp` (`dependency-drifted`): it pins
+  CLI 0.21.0, whose source changed after that release. A dependent is released only after its
+  sibling is released and recorded. So MCP 0.18.0 (dispatch monitoring) follows in the next
+  round: raise its CLI pin to 0.22.0 and its dispatch peer to 0.1.0 once CLI 0.22.0 is recorded,
+  then version it. Its intents are already committed. Until then it builds against the published
+  CLI 0.21.0, as its pin says. The release workflow does not select a refused package, so
+  nothing here blocks the other two.
+- **What merging does, and what it does not.** Merging starts `release.yml` once CI is green on
+  `main`. It selects dispatch and CLI and builds their candidates. Each then waits in the
+  `comforge-release` environment for the owner's approval of that run: an approval cannot be
+  given ahead of time, by design, because the workflow reads that run's approval back from
+  GitHub. Only after it does a package's release branch and tag get pushed, and the tag start its
+  npm workflow. A records PR follows read-back. Nothing is published by this pull request, and no
+  package is described as released.
+- **Dispatch's first publish.** Trusted Publishing cannot be configured for a package that does
+  not exist on npm yet. Unless the owner has published a first `@comforge/dispatch` and added its
+  trusted publisher, the dispatch npm job fails at publication. The CLI does not wait for it: it
+  only names dispatch as an optional peer.
 
 ## Release and adoption
 
@@ -798,18 +820,17 @@ release intents. The intents were committed afterwards.
 ## Owner actions
 
 1. Review and merge this pull request (the dispatcher never merges).
-2. Before the first `@comforge/dispatch` release, create what only the owner can (read on
-   2026-12-16: none of it exists): the environment `npm-dispatch` limited to tags `dispatch/v*` with
-   no reviewer, and rulesets protecting `releases/dispatch` (deletion, force push) and `dispatch/v*`
-   tags (deletion, update), like the other packages' `protect-*` rulesets.
+2. Done 2026-12-16, at the owner's request: the environment `npm-dispatch` (deployable only from
+   tags `dispatch/v*`, no reviewer) and the rulesets `protect-dispatch-releases` (deletion, force
+   push) and `protect-dispatch-version-tags` (deletion, update), mirroring the other packages.
 3. Bootstrap npm: `@comforge/dispatch` does not exist on npm, so Trusted Publishing cannot be
    configured for it until a first version exists. Publish that first version by the documented
    first-release path ([release governance](../contributing/release-governance.md)), then add the
    trusted publisher (this repository, `release.yml`, environment `npm-dispatch`).
-4. Approve the release round: one version PR (dispatch 0.1.0; cli 0.22.0 with its peer pin raised
-   to dispatch 0.1.0; mcp 0.18.0, now a minor for dispatch monitoring, with its CLI pin raised to
-   0.22.0 and its optional dispatch peer to 0.1.0), then the `comforge-release` runs, then the
-   records PR after read-back. Until then no version is released and none is claimed.
+4. After merging, approve each `comforge-release` run: dispatch 0.1.0 and CLI 0.22.0, which are
+   versioned in this pull request. Then a records PR follows read-back. Next round: MCP 0.18.0,
+   with its CLI pin raised to 0.22.0 and its dispatch peer to 0.1.0. Until a run is approved and
+   published, no version is released and none is claimed.
 5. Decide whether and where to enable the dispatcher: a host you isolate, operator mode for
    unattended delivery, the agents and repositories it may use, and any webhook targets.
 6. Review the architecture policy's new edge, `mcp` may import `dispatch` (an optional peer loaded
@@ -848,7 +869,9 @@ release intents. The intents were committed afterwards.
   projects) and validate pass. `bun run test` passes: package tests 971, 378, 378 (the 2026 MCP
   era), 1,480 and 7; repository tests 708 and 71. `release:plan --all --registry` and
   `release:rehearse` pass, with dispatch 0.1.0, cli 0.22.0 and mcp 0.18.0 rehearsed, and the
-  website's `sync:check` passes. One retrieval case, decision 0003, became a near-tie with the
+  website's `sync:check` passes. (Before the version commits: since then `release:plan --all`
+  stops at MCP's `dependency-drifted` refusal by design, and reports dispatch and CLI
+  `release-ready`.) One retrieval case, decision 0003, became a near-tie with the
   release governance guide after this revision's documents. It is widened to `within 2`, with a
   note, as an earlier near-tie was; the documents were not tuned.
 
