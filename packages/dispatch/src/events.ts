@@ -17,6 +17,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   closeSync,
   constants as fsConstants,
+  fsyncSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -25,7 +26,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import type { JobState } from "./model.ts";
+import { JOB_ID, JOB_STATES, type JobState, TicketId } from "./model.ts";
 import type { DispatchEvent } from "./store.ts";
 
 export const CLOUD_EVENTS_SPEC = "1.0";
@@ -405,6 +406,9 @@ export interface WebhookState {
   lastHeartbeatAt: string | null;
   /** Ids sent within the lookback window, with their time: never sent twice by re-reading. */
   seen: Record<string, string>;
+  /** Events the target refused permanently (409, 410, 413, 422) and that were passed over. */
+  rejected: number;
+  lastRejected: { id: string; status: number; at: string } | null;
 }
 
 const EMPTY: WebhookState = {
@@ -416,6 +420,8 @@ const EMPTY: WebhookState = {
   lastError: null,
   lastHeartbeatAt: null,
   seen: {},
+  rejected: 0,
+  lastRejected: null,
 };
 
 export interface WebhookStateStore {
@@ -434,6 +440,11 @@ const WebhookStateFile = z.object({
   lastError: z.string().max(80).nullable().default(null),
   lastHeartbeatAt: Iso.nullable().default(null),
   seen: z.record(z.string().max(120), Iso).default({}),
+  rejected: z.number().int().min(0).default(0),
+  lastRejected: z
+    .object({ id: z.string().max(120), status: z.number().int(), at: Iso })
+    .nullable()
+    .default(null),
 });
 
 /**
@@ -450,10 +461,26 @@ export function writeAtomic(dir: string, name: string, text: string): void {
   );
   try {
     writeFileSync(fd, text);
+    // Durable before it replaces anything: the file, then the directory entry.
+    fsyncSync(fd);
   } finally {
     closeSync(fd);
   }
   renameSync(tmp, path.join(dir, name));
+  syncDirectory(dir);
+}
+
+/** Flushes a directory's entries (a rename, a new file); a platform that refuses it is skipped. */
+export function syncDirectory(dir: string): void {
+  let fd: number | null = null;
+  try {
+    fd = openSync(dir, fsConstants.O_RDONLY);
+    fsyncSync(fd);
+  } catch {
+    // not supported here (some filesystems refuse fsync on a directory)
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
 }
 
 /** One JSON file per target (mode 600), replaced atomically. */
@@ -481,6 +508,8 @@ export interface DeliveryReport {
   target: string;
   delivered: number;
   skipped: number;
+  /** Events the target refused permanently this pass; passed over, recorded in the state. */
+  rejected: number;
   status: "ok" | "caught-up" | "failed" | "waiting" | "secret-missing" | "deferred" | "error";
   /** For `error`: the kind of failure (a name, never a message or a path). */
   error?: string;
@@ -534,6 +563,7 @@ export async function deliverWebhooks(input: {
       target: target.id,
       delivered: 0,
       skipped: 0,
+      rejected: 0,
       status: "caught-up",
       nextAttemptAt: state.nextAttemptAt,
       lastStatus: state.lastStatus,
@@ -553,7 +583,11 @@ export async function deliverWebhooks(input: {
       report.status = "deferred";
       return;
     }
-    const send = async (event: DispatchCloudEvent): Promise<boolean> => {
+    // An answer that says this event will never be accepted (a contract or identity refusal):
+    // retrying it would block every later event behind it, so it is recorded and passed over.
+    // 401 and 403 are not here: they say the configuration is wrong, and that is retried.
+    const PERMANENT = new Set([409, 410, 413, 422]);
+    const send = async (event: DispatchCloudEvent): Promise<boolean | "rejected"> => {
       const body = JSON.stringify(event);
       const timestamp = Math.floor(input.now() / 1000);
       let status: number | null = null;
@@ -578,6 +612,12 @@ export async function deliverWebhooks(input: {
         error = e instanceof Error ? e.name : "error";
       }
       state.lastStatus = status;
+      if (status !== null && PERMANENT.has(status)) {
+        state.rejected++;
+        state.lastRejected = { id: event.id, status, at: new Date(input.now()).toISOString() };
+        report.rejected++;
+        return "rejected";
+      }
       if (status !== null && status >= 200 && status < 300) {
         state.failures = 0;
         state.nextAttemptAt = null;
@@ -601,12 +641,15 @@ export async function deliverWebhooks(input: {
     await scan(input.source, state.cursor, state.seen, async (e) => {
       if (budget-- <= 0 || overTime()) return false;
       if (matches(e, filter)) {
-        if (!(await send(toCloudEvent(e)))) {
+        const sent = await send(toCloudEvent(e));
+        if (sent === false) {
           failed = true;
           return false;
         }
-        state.delivered++;
-        report.delivered++;
+        if (sent === true) {
+          state.delivered++;
+          report.delivered++;
+        }
       } else report.skipped++;
       state.seen[e.eventId] = e.at;
       const key = eventKey(e);
@@ -623,7 +666,7 @@ export async function deliverWebhooks(input: {
       (!state.lastHeartbeatAt || input.now() - Date.parse(state.lastHeartbeatAt) >= hb * 1000)
     ) {
       const at = new Date(input.now()).toISOString();
-      if (await send(heartbeatEvent(at))) {
+      if ((await send(heartbeatEvent(at))) === true) {
         state.lastHeartbeatAt = at;
         report.heartbeat = true;
       }
@@ -631,4 +674,162 @@ export async function deliverWebhooks(input: {
     report.lastStatus = state.lastStatus;
     input.state.write(target.id, state);
   }
+}
+
+// --- Producers ----------------------------------------------------------------------------------
+
+/**
+ * Anything that produces Comforge CloudEvents for consumers: a page of envelopes after an opaque
+ * cursor, oldest first, at least once (a consumer deduplicates by `id`). The dispatcher's journal
+ * is the one producer today (`journalProducer`); a lifecycle, validation, security or artifact
+ * producer would implement the same interface, with its own `io.comforge.<area>.*.v1` types.
+ */
+export interface CloudEventProducer {
+  /** The CloudEvents types this producer emits; a consumer may refuse any other. */
+  readonly types: readonly string[];
+  page(
+    cursor: string | null,
+    limit: number,
+  ): Promise<{ events: DispatchCloudEvent[]; nextCursor: string | null; more: boolean }>;
+}
+
+/** The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. */
+export function journalProducer(source: EventSource): CloudEventProducer {
+  return {
+    types: Object.values(CLOUD_EVENT_TYPES).filter((t) => t !== CLOUD_EVENT_TYPES.heartbeat),
+    async page(cursor, limit) {
+      const p = await source.events(cursor ? { since: cursor, limit } : { limit });
+      return { events: p.events.map(toCloudEvent), nextCursor: p.nextCursor, more: p.more };
+    },
+  };
+}
+
+// --- The contract, as a consumer checks it -----------------------------------------------
+
+// The producer's own definitions, so the two cannot drift: job ids, tickets, states, reasons.
+const JobId = z.string().regex(JOB_ID);
+const ContractRepositoryName = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
+const Ident = z.string().max(200);
+const DetailValue = z.union([
+  z
+    .string()
+    .max(200)
+    .regex(/^[\w.:/@#+=,-]*$/, "an identifier"),
+  z.number().finite(),
+  z.boolean(),
+  z.null(),
+]);
+
+const JobData = z
+  .object({
+    schemaVersion: z.literal(EVENT_DATA_VERSION),
+    repositoryId: z.string().regex(/^[1-9]\d{0,15}$/),
+    repository: ContractRepositoryName,
+    jobId: JobId,
+    ticket: TicketId,
+    kind: z.enum(["initial", "revision"]),
+    sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    severity: z.enum(["info", "warning", "error"]),
+    correlationId: JobId,
+    from: z.enum(JOB_STATES).optional(),
+    to: z.enum(JOB_STATES).optional(),
+    reason: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,63}$/)
+      .optional(),
+    attemptId: Ident.regex(/^[\w.:-]+$/).optional(),
+    head: z
+      .string()
+      .regex(/^[0-9a-f]{40}$/)
+      .optional(),
+    pullRequest: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+    durationMs: z.number().int().min(0).max(1e12).optional(),
+    detail: z
+      .record(z.string().regex(/^[A-Za-z][\w.-]{0,63}$/), DetailValue)
+      .refine((d) => Object.keys(d).length <= 32, "at most 32 detail fields")
+      .optional(),
+  })
+  .strict();
+
+const HeartbeatData = z
+  .object({
+    schemaVersion: z.literal(EVENT_DATA_VERSION),
+    repositoryId: z.literal(""),
+    repository: z.literal(""),
+    jobId: z.literal(""),
+    ticket: z.literal(""),
+    kind: z.literal("initial"),
+    sequence: z.literal(0),
+    severity: z.literal("info"),
+    correlationId: z.literal("dispatcher"),
+    detail: z
+      .object({ cycle: z.number().int().min(0) })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+const JOB_TYPES = Object.entries(CLOUD_EVENT_TYPES)
+  .filter(([k]) => k !== "heartbeat")
+  .map(([, v]) => v) as [string, ...string[]];
+
+const Envelope = z
+  .object({
+    specversion: z.literal(CLOUD_EVENTS_SPEC),
+    id: z.string().max(120),
+    source: z.string().max(120),
+    type: z.string().max(80),
+    subject: z.string().max(80),
+    time: Iso,
+    datacontenttype: z.literal("application/json"),
+    data: z.unknown(),
+  })
+  .strict();
+
+export type ParsedEvent =
+  | { kind: "job"; event: DispatchCloudEvent }
+  | { kind: "heartbeat"; event: DispatchCloudEvent };
+
+/**
+ * A delivery body as the published contract allows it, or a refusal naming the first field
+ * that is not. Pure: the same text always gives the same answer.
+ */
+export function parseDispatchEvent(
+  text: string,
+): { ok: true; value: ParsedEvent } | { ok: false; field: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, field: "body" };
+  }
+  const env = Envelope.safeParse(raw);
+  if (!env.success) return { ok: false, field: String(env.error.issues[0]?.path[0] ?? "envelope") };
+  const e = env.data;
+  if (e.type === CLOUD_EVENT_TYPES.heartbeat) {
+    const d = HeartbeatData.safeParse(e.data);
+    if (
+      !d.success ||
+      e.source !== "urn:comforge:dispatcher" ||
+      e.subject !== "dispatcher" ||
+      e.id !== `heartbeat:${e.time}`
+    )
+      return {
+        ok: false,
+        field: d.success ? "heartbeat" : `data.${String(d.error.issues[0]?.path[0] ?? "")}`,
+      };
+    return { ok: true, value: { kind: "heartbeat", event: e as DispatchCloudEvent } };
+  }
+  if (!JOB_TYPES.includes(e.type)) return { ok: false, field: "type" };
+  const d = JobData.safeParse(e.data);
+  if (!d.success) return { ok: false, field: `data.${String(d.error.issues[0]?.path[0] ?? "")}` };
+  const data = d.data;
+  if (e.id !== `${data.jobId}:${data.sequence}`) return { ok: false, field: "id" };
+  if (data.correlationId !== data.jobId) return { ok: false, field: "data.correlationId" };
+  if (e.source !== `urn:comforge:repository:${data.repositoryId}:dispatcher`)
+    return { ok: false, field: "source" };
+  if (e.subject !== `jobs/${data.jobId}`) return { ok: false, field: "subject" };
+  const transition = e.type === CLOUD_EVENT_TYPES.transition;
+  if (transition !== (data.to !== undefined)) return { ok: false, field: "data.to" };
+  return { ok: true, value: { kind: "job", event: e as DispatchCloudEvent } };
 }

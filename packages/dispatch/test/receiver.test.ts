@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -23,6 +33,7 @@ import {
   RECEIVER_CONFIG_SCHEMA,
   type ReceiverConfig,
   ReceiverConfigSchema,
+  repositoryKey,
 } from "../src/receiver.ts";
 import { config, DIGEST, REPO, REPO_ID, rig } from "./harness.ts";
 
@@ -141,7 +152,7 @@ describe("receiver: what it accepts", () => {
     expect(feed?.jobs().jobs[0]).toMatchObject({ jobId: JOB, state: "running", partial: false });
     expect(feed?.job(JOB)?.events.map((e) => e.seq)).toEqual([1, 2]);
     // Files are private to the receiver's user.
-    const file = path.join(s.dir, "repositories", `${REPO_ID}.jsonl`);
+    const file = path.join(s.dir, "repositories", `${repositoryKey(REPO)}.jsonl`);
     expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
@@ -165,7 +176,7 @@ describe("receiver: what it accepts", () => {
     s.clock.now += 301_000;
     expect((await send(s.receiver, captured)).status).toBe(401);
     expect(s.receiver.stats().rejected).toEqual({ stale: 1 });
-    expect(s.reader.feed(REPO)).toBeNull();
+    expect(s.reader.feed(REPO)?.status().events.retained).toBe(0);
   });
 
   test("a restarted receiver keeps deduplicating and never reuses a sequence", async () => {
@@ -194,7 +205,7 @@ describe("receiver: tenancy and credentials", () => {
     const foreign = journalEvent(1, { repository: OTHER, repositoryId: OTHER_ID });
     // Signed by A, who may report only acme/widgets.
     expect((await send(s.receiver, delivery(foreign, SECRET_A, s.clock.now))).status).toBe(403);
-    expect(s.reader.feed(OTHER)).toBeNull();
+    expect(s.reader.feed(OTHER)?.status().events.retained).toBe(0);
     // B may report globex/tools, and only that.
     expect((await send(s.receiver, delivery(foreign, SECRET_B, s.clock.now))).status).toBe(200);
     expect((await send(s.receiver, delivery(journalEvent(2), SECRET_B, s.clock.now))).status).toBe(
@@ -223,21 +234,52 @@ describe("receiver: tenancy and credentials", () => {
     );
   });
 
-  test("a repository's id and name are pinned: a second identity for either is refused", async () => {
-    const s = setup({
-      config: cfg({
-        sources: [{ id: "alice-laptop", secretEnv: "SOURCE_A", repositories: [REPO, OTHER] }],
-      }),
-    });
+  test("a repository's id is pinned to its name: a second id for the same name is refused", async () => {
+    const s = setup();
     await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
     const sameNameOtherId = journalEvent(2, { repositoryId: 999 });
     expect((await send(s.receiver, delivery(sameNameOtherId, SECRET_A, s.clock.now))).status).toBe(
       409,
     );
-    const sameIdOtherName = journalEvent(1, { repository: OTHER }, JOB_2);
-    expect((await send(s.receiver, delivery(sameIdOtherName, SECRET_A, s.clock.now))).status).toBe(
-      409,
+  });
+
+  test("a sender claiming another tenant's repository id first locks nobody out", async () => {
+    const s = setup();
+    // A reports its own repository under the id that belongs to globex/tools.
+    const claim = journalEvent(1, { repositoryId: OTHER_ID });
+    expect((await send(s.receiver, delivery(claim, SECRET_A, s.clock.now))).status).toBe(200);
+    // The real owner of that id still reports its own repository.
+    const real = journalEvent(1, { repository: OTHER, repositoryId: OTHER_ID }, JOB_2);
+    expect((await send(s.receiver, delivery(real, SECRET_B, s.clock.now))).status).toBe(200);
+    expect(
+      s.reader
+        .feed(OTHER)
+        ?.jobs()
+        .jobs.map((j) => j.jobId),
+    ).toEqual([JOB_2]);
+    expect(
+      s.reader
+        .feed(REPO)
+        ?.jobs()
+        .jobs.map((j) => j.jobId),
+    ).toEqual([JOB]);
+  });
+
+  test("a declared repository has a feed before its first event: idle is seen by heartbeat", async () => {
+    const s = setup();
+    const feed = s.reader.feed(REPO);
+    expect(feed?.status()).toMatchObject({
+      schema: "comforge-dispatch-feed/v1",
+      repositoryId: null,
+      events: { retained: 0 },
+      heartbeat: { state: "never" },
+    });
+    await send(
+      s.receiver,
+      delivery(heartbeatEvent(new Date(s.clock.now).toISOString()), SECRET_A, s.clock.now),
     );
+    expect(feed?.status().heartbeat.state).toBe("fresh");
+    expect(s.reader.feed("nobody/declared")).toBeNull();
   });
 
   test("a reader's heartbeat counts only the sources allowed that repository", async () => {
@@ -284,7 +326,7 @@ describe("receiver: the contract it enforces", () => {
       const out = await send(s.receiver, delivery(event, SECRET_A, s.clock.now, { id, body }));
       expect({ name, status: out.status }).toEqual({ name, status: 422 });
     }
-    expect(s.reader.feed(REPO)).toBeNull();
+    expect(s.reader.feed(REPO)?.status().events.retained).toBe(0);
   });
 
   test("a webhook-id that is not the event's id is refused", async () => {
@@ -428,7 +470,7 @@ describe("receiver: end to end from a real dispatcher journal", () => {
       });
     // Offline: nothing stored, the dispatcher's cursor stays put, and the job is unaffected.
     expect((await pass())[0]?.status).toBe("failed");
-    expect(s.reader.feed(REPO)).toBeNull();
+    expect(s.reader.feed(REPO)?.status().events.retained).toBe(0);
     // Back: everything arrives, once, in the job's final state.
     down = false;
     clock.now += 31_000;
@@ -450,5 +492,270 @@ describe("receiver: end to end from a real dispatcher journal", () => {
       .join("");
     expect(stored).not.toContain(SECRET_A);
     expect(stored).not.toContain(tmpdir());
+  });
+});
+
+describe("receiver: crash windows and retention (from the revision 6 reviews)", () => {
+  test("a torn last line left by a crash is cut off on open, so the next event is readable", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    s.receiver.close();
+    open.splice(0);
+    const file = path.join(s.dir, "repositories", `${repositoryKey(REPO)}.jsonl`);
+    appendFileSync(file, '{"seq":2,"receivedAt":"2026-12-16T10:0');
+    const again = setup({ dir: s.dir, clock: s.clock });
+    expect(
+      (await send(again.receiver, delivery(journalEvent(3), SECRET_A, s.clock.now))).body,
+    ).toEqual({ accepted: "stored", seq: 2 });
+    expect(
+      again.reader
+        .feed(REPO)
+        ?.events({ after: 0 })
+        .events.map((e) => e.event.id),
+    ).toEqual([`${JOB}:1`, `${JOB}:3`]);
+  });
+
+  test("a damaged state file stops the writer instead of reusing sequences", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    s.receiver.close();
+    open.splice(0);
+    writeFileSync(path.join(s.dir, "state.json"), "");
+    expect(() => openEventStore(s.dir, s.config.retention)).toThrow(/damaged/);
+  });
+
+  test("without a state file, identities, sequences and dedupe are recovered from the files", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(journalEvent(2), SECRET_A, s.clock.now));
+    s.receiver.close();
+    open.splice(0);
+    rmSync(path.join(s.dir, "state.json"));
+    const again = setup({ dir: s.dir, clock: s.clock });
+    expect(
+      (await send(again.receiver, delivery(journalEvent(2), SECRET_A, s.clock.now))).body,
+    ).toEqual({ accepted: "duplicate" });
+    expect(
+      (await send(again.receiver, delivery(journalEvent(3), SECRET_A, s.clock.now))).body,
+    ).toEqual({ accepted: "stored", seq: 3 });
+    const other = journalEvent(4, { repositoryId: 999 });
+    expect((await send(again.receiver, delivery(other, SECRET_A, s.clock.now))).status).toBe(409);
+  });
+
+  test("age retention applies below the count bound", async () => {
+    const s = setup({
+      config: cfg({ retention: { maxEventsPerRepository: 5000, maxAgeDays: 1 } }),
+    });
+    for (let n = 1; n <= 5; n++)
+      await send(s.receiver, delivery(journalEvent(n), SECRET_A, s.clock.now));
+    s.clock.now += 10 * 86_400_000;
+    await send(s.receiver, delivery(journalEvent(6), SECRET_A, s.clock.now));
+    expect(s.reader.feed(REPO)?.status().events).toEqual({
+      retained: 1,
+      oldestSeq: 6,
+      newestSeq: 6,
+    });
+  });
+
+  test("an event dropped by retention moments ago is still a duplicate when replayed", async () => {
+    const s = setup({
+      config: cfg({ retention: { maxEventsPerRepository: 100, maxAgeDays: 30 } }),
+    });
+    const first = delivery(journalEvent(1), SECRET_A, s.clock.now);
+    const replay = first.clone();
+    await send(s.receiver, first);
+    for (let n = 2; n <= 112; n++)
+      await send(s.receiver, delivery(journalEvent(n), SECRET_A, s.clock.now));
+    expect(s.reader.feed(REPO)?.status().events.oldestSeq).toBeGreaterThan(1);
+    expect((await send(s.receiver, replay)).body).toEqual({ accepted: "duplicate" });
+  });
+
+  test("an empty lock left by a crash is taken over once it is old", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-receiver-"));
+    mkdirSync(dir, { recursive: true });
+    const lock = path.join(dir, "writer.lock");
+    writeFileSync(lock, "");
+    utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    const w = openEventStore(dir, cfg().retention);
+    expect(readFileSync(lock, "utf8")).toBe(String(process.pid));
+    w.close();
+  });
+
+  test("a cursor past everything this store assigned says so, instead of waiting forever", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const p = s.reader.feed(REPO)?.events({ after: 500 });
+    expect(p).toMatchObject({ events: [], gap: null, ahead: { newestSeq: 1 } });
+  });
+
+  test("the subscription version changes when the dispatcher goes quiet past stale", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const feed = s.reader.feed(REPO);
+    const v = feed?.version();
+    s.clock.now += (s.config.staleAfterSeconds + 1) * 1000;
+    expect(feed?.version()).not.toBe(v as string);
+  });
+
+  test("a heartbeat counts by this receiver's clock, whatever the sender's says", async () => {
+    const s = setup({ config: cfg({ staleAfterSeconds: 60 }) });
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    s.clock.now += 120_000;
+    // The sender's clock is four minutes slow (inside the tolerance).
+    const slow = new Date(s.clock.now - 240_000).toISOString();
+    await send(s.receiver, delivery(heartbeatEvent(slow), SECRET_A, s.clock.now));
+    expect(s.reader.feed(REPO)?.status().heartbeat.state).toBe("fresh");
+  });
+
+  test("a declared sender with no usable secret is named, so the operator sees it", () => {
+    const s = setup({ env: { SOURCE_B: SECRET_B } });
+    expect(s.receiver.unusableSources).toEqual(["alice-laptop"]);
+  });
+
+  test("a body without a length is still read only up to the bound", async () => {
+    const s = setup();
+    const huge = new ReadableStream({
+      pull(c) {
+        c.enqueue(new Uint8Array(8192));
+      },
+    });
+    const req = new Request("https://receiver.example/hooks", {
+      method: "POST",
+      body: huge,
+      // @ts-expect-error: Bun and Node need this for a streamed request body
+      duplex: "half",
+    });
+    expect((await send(s.receiver, req)).status).toBe(413);
+  });
+});
+
+describe("sender: a permanent refusal does not block what follows", () => {
+  test("a 422 is passed over and recorded; later events and the heartbeat still arrive", async () => {
+    const s = setup();
+    const state = fileWebhookState(mkdtempSync(path.join(tmpdir(), "comforge-hooks-")));
+    const events: DispatchEvent[] = [1, 2, 3].map((n) => ({
+      schema: SCHEMAS.event,
+      eventId: `${JOB}:${n}`,
+      jobId: JOB,
+      sequence: n,
+      at: new Date(s.clock.now - 1000 + n).toISOString(),
+      type: n === 1 ? "discovered" : "transition",
+      repositoryId: REPO_ID,
+      repository: REPO,
+      ticket: "ACME-101",
+      kind: "initial",
+      ...(n === 1 ? {} : { from: "ready" as const, to: "running" as const }),
+      // Event 2 carries a detail value the contract refuses.
+      ...(n === 2 ? { detail: { note: "free text is not an identifier" } } : {}),
+    }));
+    const target = {
+      id: "remote",
+      url: "https://receiver.example/hooks",
+      secretEnv: "SOURCE_A",
+      repositories: [REPO],
+      heartbeatSeconds: 60,
+    };
+    const report = await deliverWebhooks({
+      targets: [target],
+      source: {
+        async events() {
+          return { events, nextCursor: null, more: false };
+        },
+      },
+      state,
+      env: { SOURCE_A: SECRET_A },
+      fetch: ((_u: string, init: RequestInit) =>
+        s.receiver.handle(
+          new Request("https://receiver.example/hooks", init),
+        )) as unknown as typeof fetch,
+      now: () => s.clock.now,
+    });
+    expect(report[0]).toMatchObject({ status: "ok", delivered: 2, rejected: 1, heartbeat: true });
+    expect(state.read("remote")).toMatchObject({
+      rejected: 1,
+      lastRejected: { id: `${JOB}:2`, status: 422 },
+    });
+    expect(
+      s.reader
+        .feed(REPO)
+        ?.events({ after: 0 })
+        .events.map((e) => e.event.id),
+    ).toEqual([`${JOB}:1`, `${JOB}:3`]);
+  });
+
+  test("a 403 (configuration) is retried, never passed over", async () => {
+    const s = setup();
+    const state = fileWebhookState(mkdtempSync(path.join(tmpdir(), "comforge-hooks-")));
+    const foreign = {
+      schema: SCHEMAS.event,
+      eventId: `${JOB}:1`,
+      jobId: JOB,
+      sequence: 1,
+      at: new Date(s.clock.now).toISOString(),
+      type: "discovered" as const,
+      repositoryId: 31337,
+      repository: "someone/else",
+      ticket: "ACME-101",
+      kind: "initial" as const,
+    };
+    const report = await deliverWebhooks({
+      targets: [
+        {
+          id: "remote",
+          url: "https://receiver.example/hooks",
+          secretEnv: "SOURCE_A",
+          repositories: ["someone/else"],
+        },
+      ],
+      source: {
+        async events() {
+          return { events: [foreign], nextCursor: null, more: false };
+        },
+      },
+      state,
+      env: { SOURCE_A: SECRET_A },
+      fetch: ((_u: string, init: RequestInit) =>
+        s.receiver.handle(
+          new Request("https://receiver.example/hooks", init),
+        )) as unknown as typeof fetch,
+      now: () => s.clock.now,
+    });
+    expect(report[0]).toMatchObject({ status: "failed", rejected: 0, lastStatus: 403 });
+    expect(state.read("remote").cursor).toBeNull();
+  });
+});
+
+describe("one contract: what the dispatcher emits is what a receiver accepts", () => {
+  test("every journal event of every outcome parses, CloudEvents form and all", async () => {
+    const behaviours = [
+      "commit",
+      "exit-1",
+      "usage-limit",
+      "timeout",
+      "blocked",
+      "no-outcome",
+      "dirty",
+      "outage",
+    ];
+    for (const behaviour of behaviours) {
+      const r = rig({ config: config({ recovery: { enabled: true } }) });
+      r.world.agent.behaviour = behaviour as never;
+      if (behaviour === "commit") r.world.lifecycle.verify = "FAIL";
+      await r.dispatcher.scan({ record: true });
+      const job = (await r.store.list())[0] as JobRecord;
+      await r.dispatcher.authorize({ jobId: job.operationId, expectDigest: DIGEST });
+      for (let i = 0; i < 3; i++) {
+        await r.dispatcher.runOnce({ execute: true });
+        r.clock.now += 3_600_000;
+      }
+      for (const e of (await r.dispatcher.events({})).events) {
+        const parsed = parseDispatchEvent(JSON.stringify(toCloudEvent(e)));
+        expect({ behaviour, id: e.eventId, ok: parsed.ok }).toEqual({
+          behaviour,
+          id: e.eventId,
+          ok: true,
+        });
+      }
+    }
   });
 });

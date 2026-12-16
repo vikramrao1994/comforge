@@ -446,7 +446,7 @@ its events out to a receiver you run, and point an MCP server at the receiver's 
 connects to your machine: the dispatcher only sends, and the MCP server only reads the store.
 
 1. Describe who may send what, in the receiver's configuration. Each sender has its own secret
-   (from the environment) and the repositories it may report:
+   and the repositories it may report:
 
    ```json [receiver.json]
    {
@@ -457,40 +457,75 @@ connects to your machine: the dispatcher only sends, and the MCP server only rea
    }
    ```
 
-2. Run the receiver where your MCP server can read its store, behind HTTPS:
+   The secret is a random value of at least 16 bytes (for example
+   `openssl rand -base64 32`). The receiver reads it from `LAPTOP_WEBHOOK_SECRET`, the
+   dispatcher from the variable its target names: the names may differ, the value may not.
 
-   ```ts [receiver.mjs]
+2. Run the receiver where your MCP server can read its store. It speaks plain HTTP on this
+   machine only; put an HTTPS proxy in front of it (the dispatcher sends to `https` URLs, and
+   to `http` only on the same machine):
+
+   ```js [receiver.mjs]
    import { createServer } from "node:http";
    import { createDispatchReceiver, nodeListener, openEventStore, readReceiverConfig } from "@comforge/dispatch/receiver";
 
    const config = readReceiverConfig("receiver.json");
    const receiver = createDispatchReceiver({ config, store: openEventStore("store", config.retention), env: process.env });
-   createServer(nodeListener(receiver)).listen(8787);
+   if (receiver.unusableSources.length > 0) console.error("no usable secret for:", receiver.unusableSources);
+   createServer(nodeListener(receiver)).listen(8787, "127.0.0.1", () => console.log("receiver on 8787"));
    ```
 
-3. Send the events there: a webhook target with the same secret, as in
-   [Send events to your own tools](#send-events-to-your-own-tools), with
-   `"url": "https://hooks.example.com/comforge"` and `"heartbeatSeconds": 300`. A target's
-   cursor is its own: a new receiver gets a new target `id`, or it starts where the old one
+   `receiver.stats()` counts what it stored and refused, by reason.
+
+3. Send the events there, in the dispatcher's configuration:
+
+   ```json [~/.config/comforge/dispatch.json (excerpt)]
+   {
+     "events": {
+       "webhooks": [
+         {
+           "id": "monitor",
+           "url": "https://hooks.example.com/comforge",
+           "secretEnv": "COMFORGE_MONITOR_SECRET",
+           "repositories": ["acme/widgets"],
+           "heartbeatSeconds": 300
+         }
+       ]
+     }
+   }
+   ```
+
+   Leave `types` out: a job's attempts and CI results are their own event types. A target's
+   cursor is its own, so a new receiver gets a new target `id`, or it starts where the old one
    stopped and never receives the history.
 
-4. Serve the store over MCP, read-only. Locally:
-   `comforge-mcp --dispatch-store store --dispatch-receiver receiver.json`. Remotely, mount
-   `createHttpHandler` with your own authentication and `dispatch: await createStoreDispatch({
-   directory: "store", configFile: "receiver.json" })`
-   ([MCP reference](../reference/mcp.md#dispatch-monitoring)).
+4. Serve the store over MCP, read-only. With the stdio server, in a clone of the repository (or
+   with `--repository DIR`): `comforge-mcp --dispatch-store store --dispatch-receiver
+   receiver.json`. Remotely, mount `createHttpHandler` with your own authentication and
+   `dispatch: await createStoreDispatch({ directory: "store", configFile: "receiver.json" })`
+   ([a complete handler](../reference/mcp.md#dispatch-monitoring)).
 
-Then ask your MCP client: `comforge_dispatch_status` says whether the dispatcher is alive
-(`fresh`, `stale` or `never`) and what its jobs are doing; `comforge_dispatch_events` pages what
-happened since your last `nextCursor`. A job's `verification`, `published` and `ci` are separate:
-a published pull request is not a passing one.
+Then ask your MCP client. The repository is named by its id, the lowercased repository name:
+`comforge_dispatch_status` with `{ "repository": "widgets" }` says whether the dispatcher is
+alive (`fresh`, `stale` or `never`) and what its jobs are doing; `comforge_dispatch_events` pages
+what happened since your last `nextCursor`. A job's `verification`, `published` and `ci` are
+separate: a published pull request is not a passing one. A declared repository is served from
+the start, so an idle dispatcher shows up by its heartbeat alone.
 
 - **Tenants** are kept apart twice: the receiver refuses an event for a repository its sender was
   not given, and the MCP server answers a principal only for the repositories it may use.
-- **Retention** is bounded (5,000 events and 30 days per repository by default). A cursor that
-  fell behind is answered with `gap`, never a silently shorter history.
+- **Retention** is bounded per repository: 5,000 events by default (up to a tenth more between
+  trims) and 30 days, applied whenever an event or heartbeat arrives and when the receiver
+  starts. A cursor that fell behind is answered with `gap`; one past everything the store
+  holds (a replaced store) with `ahead`.
 - **Offline receiver**: the dispatcher keeps working and retries with a growing wait (30 seconds,
-  doubling, at most an hour); once the receiver is back, the events arrive in order, each once.
+  doubling, at most an hour). Once the receiver is back, everything still in the dispatcher's
+  journal arrives, at least once and stored once; events a long outage outlived (a job keeps its
+  last 100) do not.
+- **A refused event**: one the receiver will never accept (409, 413 or 422: a contract or
+  identity refusal) is passed over and counted in `dispatch status` (`rejected`, `lastRejected`),
+  so it cannot block the rest. A 401 or 403 says the configuration is wrong (secret, repositories)
+  and is retried until you fix it.
 
 ## Next steps
 

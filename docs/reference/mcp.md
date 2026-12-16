@@ -665,17 +665,18 @@ changes a job, and the server holds no route, credential or address for any disp
 
 | Tool | Answers |
 |---|---|
-| `comforge_dispatch_status` | the dispatcher's last sign of life (`heartbeat.state`: `fresh`, `stale` or `never`, with its age), job counts by state, retained events |
-| `comforge_dispatch_jobs` | jobs, most recently updated first, optionally in one `state`; paged by `cursor` |
-| `comforge_dispatch_job` | one job and its newest events |
-| `comforge_dispatch_events` | CloudEvents after `after` (the receiver's sequence), oldest first; `nextCursor`, `more`, and `gap` when retention dropped events after your cursor |
+| `comforge_dispatch_status` | the dispatcher's last sign of life (`heartbeat.state`: `fresh`, `stale` or `never`, with its age), job counts by state, retained events (`comforge-dispatch-feed/v1`) |
+| `comforge_dispatch_jobs` | jobs, most recently updated first, optionally in one `state`; paged by `cursor` and `pageSize` (an offset: a job updated meanwhile may move between pages) |
+| `comforge_dispatch_job` | one job and its newest `events` (20; fewer when they would not fit one result) |
+| `comforge_dispatch_events` | CloudEvents after `after` (the receiver's sequence), oldest first, `pageSize` at a time (fewer when they would not fit one result, and `pageSize` then says how many); `nextCursor`, `more`, `gap` when retention dropped events after your cursor, `ahead` when your cursor is past everything this store assigned |
 
 A job reports three facts apart, never folded into one: `verification` (`passed`, `failed` or
 null), `published` (a pull request at the verified head) and `ci` (`passing`, `failing` or null,
 as the dispatcher last read it). A published pull request says nothing about CI.
 
 The tools exist only where the host passes `dispatch`, a `DispatchHost`, and only for the
-repositories it serves a feed for. As for knowledge: one repository per call, the principal is
+repositories it serves a feed for: with `createStoreDispatch`, every repository a receiver
+source declares, from before its first event (an idle dispatcher shows its heartbeat). As for knowledge: one repository per call, the principal is
 checked first, and an unknown id, another principal's repository, a repository without a feed
 and a host that fails are the same refusal, `repository-not-served`. A feed that cannot be read
 is `feed-unavailable`; its message (which may name a host path) is never returned.
@@ -685,8 +686,24 @@ import { createHttpHandler, createStoreDispatch } from "@comforge/mcp";
 
 // null when @comforge/dispatch is not installed.
 const dispatch = await createStoreDispatch({ directory: "/srv/comforge/store", configFile: "/srv/comforge/receiver.json" });
-createHttpHandler({ /* repositories, remoteRepositories, authenticate, … */ ...(dispatch ? { dispatch } : {}) });
+if (!dispatch) throw new Error("install @comforge/dispatch beside @comforge/mcp");
+const principals = new Map([[process.env.MONITOR_TOKEN, { id: "me", profiles: ["read-only"], repositories: ["widgets"] }]]);
+const mcp = createHttpHandler({
+  repositories: [], // no checkout here
+  remoteRepositories: [{ id: "widgets", owner: "acme", name: "widgets" }],
+  // Monitoring reads no configuration and no credential; refuse anything that asks.
+  remote: { trustedConfig: () => { throw new Error("not served"); }, credentials: () => undefined },
+  host: { runtime: () => { throw new Error("no repository commands here"); } },
+  dispatch,
+  authenticate: (req) => principals.get((req.headers.get("authorization") ?? "").replace(/^Bearer /, "")) ?? null,
+  allowedHosts: ["monitor.example.com"],
+  allowedOrigins: [],
+});
+// Bun.serve({ fetch: (req) => mcp.handle(req) }), behind HTTPS
 ```
+
+The repository id a tool takes is the binding's `id` (here `widgets`), never `owner/name`; the
+result's `fullName` is the GitHub name.
 
 `createStoreDispatch` serves each repository binding its own `owner/name` feed. `comforge-mcp`
 does the same with `--dispatch-store DIR --dispatch-receiver FILE`. The tool set `monitoring`

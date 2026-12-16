@@ -41,7 +41,10 @@ export async function createStoreDispatch(
     mod = (await import(PACKAGE)) as ReceiverModule;
   } catch (error) {
     const code = (error as { code?: string }).code ?? "";
-    if (/MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code) || !code)
+    // Only "not installed" is null; a broken install is an error the operator should see.
+    if (/MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code))
+      return null;
+    if (!code && /Cannot find (package|module)/.test(String((error as Error)?.message)))
       return null;
     throw error;
   }

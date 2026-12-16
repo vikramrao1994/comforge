@@ -1420,9 +1420,19 @@ async function dispatchJob(
   c: CallContext,
   input: { job: string; events?: number },
 ): Promise<HandlerOutcome> {
-  const data = await dispatchRead(c, "comforge_dispatch_job", (f) =>
-    f.job(input.job, { limit: input.events ?? 20 }),
-  );
+  // As for events: fewer of the job's events rather than a refusal when they do not fit.
+  let limit = input.events ?? 20;
+  let data: Record<string, unknown>;
+  for (;;) {
+    try {
+      data = await dispatchRead(c, "comforge_dispatch_job", (f) => f.job(input.job, { limit }));
+      break;
+    } catch (error) {
+      if (!(error instanceof ToolRefusal && error.code === "result-too-large") || limit <= 1)
+        throw error;
+      limit = Math.max(1, Math.floor(limit / 2));
+    }
+  }
   const job = (data.job ?? {}) as { state?: unknown; ticket?: unknown };
   return success(
     "comforge_dispatch_job",
@@ -1457,10 +1467,11 @@ async function dispatchEvents(
   }
   const n = Array.isArray(data.events) ? data.events.length : 0;
   const gap = data.gap as { from?: number; to?: number } | null | undefined;
+  const ahead = data.ahead as { newestSeq?: number } | null | undefined;
   const shrunk = limit < (input.pageSize ?? 50);
   return success(
     "comforge_dispatch_events",
-    `${n} events${data.more === true ? " (more)" : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}`,
+    `${n} events${data.more === true ? " (more)" : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}${ahead ? `; your cursor is past this store (newest ${ahead.newestSeq}): start again without one` : ""}`,
     shrunk ? { ...data, pageSize: limit } : data,
   );
 }

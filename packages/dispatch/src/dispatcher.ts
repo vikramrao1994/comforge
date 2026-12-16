@@ -2456,6 +2456,9 @@ export function createDispatcher(options: DispatcherOptions) {
           failures: st?.failures ?? 0,
           nextAttemptAt: st?.nextAttemptAt ?? null,
           lastStatus: st?.lastStatus ?? null,
+          // Events the target refused for good, passed over so they cannot block the rest.
+          rejected: st?.rejected ?? 0,
+          lastRejected: st?.lastRejected ?? null,
         };
       }),
       active: (await store.list()).filter((j) => ACTIVE_STATES.includes(j.state)).length,

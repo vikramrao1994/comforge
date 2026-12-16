@@ -19,14 +19,21 @@
  *   what is retained is told so explicitly (`gap`), never silently given a partial history.
  * - One writer process per store directory (a lock file); any number of reader processes.
  */
+import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
   constants as fsConstants,
+  fstatSync,
   fsyncSync,
+  ftruncateSync,
+  linkSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   statSync,
+  truncateSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
@@ -34,20 +41,21 @@ import path from "node:path";
 import { z } from "zod";
 import {
   CLOUD_EVENT_TYPES,
-  CLOUD_EVENTS_SPEC,
   type DispatchCloudEvent,
-  EVENT_DATA_VERSION,
   MIN_WEBHOOK_KEY_BYTES,
+  parseDispatchEvent,
+  syncDirectory,
   verifyWebhook,
   webhookKey,
   writeAtomic,
 } from "./events.ts";
-import { JOB_STATES, type JobState } from "./model.ts";
+import type { JobState } from "./model.ts";
 
 export const RECEIVER_CONFIG_SCHEMA = "comforge-dispatch-receiver/v1";
 
 // --- Configuration ------------------------------------------------------------------------------
 
+const Iso = z.string().datetime({ offset: true });
 const RepositoryName = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
 
 export const ReceiverSourceSchema = z
@@ -102,136 +110,11 @@ export type ReceiverConfig = z.infer<typeof ReceiverConfigSchema>;
 /** The largest delivery body accepted, in bytes. */
 export const MAX_DELIVERY_BYTES = 16_384;
 
-// --- The event contract, as a receiver checks it -----------------------------------------------
-
-const JobId = z.string().regex(/^job-[0-9a-f]{32}$/);
-const Iso = z.string().datetime({ offset: true });
-const Ident = z.string().max(200);
-const DetailValue = z.union([
-  z
-    .string()
-    .max(200)
-    .regex(/^[\w.:/@#+=,-]*$/, "an identifier"),
-  z.number().finite(),
-  z.boolean(),
-  z.null(),
-]);
-
-const JobData = z
-  .object({
-    schemaVersion: z.literal(EVENT_DATA_VERSION),
-    repositoryId: z.string().regex(/^[1-9]\d{0,15}$/),
-    repository: RepositoryName,
-    jobId: JobId,
-    ticket: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/),
-    kind: z.enum(["initial", "revision"]),
-    sequence: z.number().int().min(1).max(1_000_000),
-    severity: z.enum(["info", "warning", "error"]),
-    correlationId: JobId,
-    from: z.enum(JOB_STATES).optional(),
-    to: z.enum(JOB_STATES).optional(),
-    reason: z
-      .string()
-      .regex(/^[a-z][a-z0-9-]{0,63}$/)
-      .optional(),
-    attemptId: Ident.regex(/^[\w.:-]+$/).optional(),
-    head: z
-      .string()
-      .regex(/^[0-9a-f]{40}$/)
-      .optional(),
-    pullRequest: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
-    durationMs: z.number().int().min(0).max(1e12).optional(),
-    detail: z
-      .record(z.string().regex(/^[A-Za-z][\w.-]{0,63}$/), DetailValue)
-      .refine((d) => Object.keys(d).length <= 32, "at most 32 detail fields")
-      .optional(),
-  })
-  .strict();
-
-const HeartbeatData = z
-  .object({
-    schemaVersion: z.literal(EVENT_DATA_VERSION),
-    repositoryId: z.literal(""),
-    repository: z.literal(""),
-    jobId: z.literal(""),
-    ticket: z.literal(""),
-    kind: z.literal("initial"),
-    sequence: z.literal(0),
-    severity: z.literal("info"),
-    correlationId: z.literal("dispatcher"),
-    detail: z
-      .object({ cycle: z.number().int().min(0) })
-      .strict()
-      .optional(),
-  })
-  .strict();
-
-const JOB_TYPES = Object.entries(CLOUD_EVENT_TYPES)
-  .filter(([k]) => k !== "heartbeat")
-  .map(([, v]) => v) as [string, ...string[]];
-
-const Envelope = z
-  .object({
-    specversion: z.literal(CLOUD_EVENTS_SPEC),
-    id: z.string().max(120),
-    source: z.string().max(120),
-    type: z.string().max(80),
-    subject: z.string().max(80),
-    time: Iso,
-    datacontenttype: z.literal("application/json"),
-    data: z.unknown(),
-  })
-  .strict();
-
-export type ParsedEvent =
-  | { kind: "job"; event: DispatchCloudEvent }
-  | { kind: "heartbeat"; event: DispatchCloudEvent };
-
-/**
- * A delivery body as the published contract allows it, or a refusal naming the first field
- * that is not. Pure: the same text always gives the same answer.
- */
-export function parseDispatchEvent(
-  text: string,
-): { ok: true; value: ParsedEvent } | { ok: false; field: string } {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return { ok: false, field: "body" };
-  }
-  const env = Envelope.safeParse(raw);
-  if (!env.success) return { ok: false, field: String(env.error.issues[0]?.path[0] ?? "envelope") };
-  const e = env.data;
-  if (e.type === CLOUD_EVENT_TYPES.heartbeat) {
-    const d = HeartbeatData.safeParse(e.data);
-    if (
-      !d.success ||
-      e.source !== "urn:comforge:dispatcher" ||
-      e.subject !== "dispatcher" ||
-      e.id !== `heartbeat:${e.time}`
-    )
-      return {
-        ok: false,
-        field: d.success ? "heartbeat" : `data.${String(d.error.issues[0]?.path[0] ?? "")}`,
-      };
-    return { ok: true, value: { kind: "heartbeat", event: e as DispatchCloudEvent } };
-  }
-  if (!JOB_TYPES.includes(e.type)) return { ok: false, field: "type" };
-  const d = JobData.safeParse(e.data);
-  if (!d.success) return { ok: false, field: `data.${String(d.error.issues[0]?.path[0] ?? "")}` };
-  const data = d.data;
-  if (e.id !== `${data.jobId}:${data.sequence}`) return { ok: false, field: "id" };
-  if (data.correlationId !== data.jobId) return { ok: false, field: "data.correlationId" };
-  if (e.source !== `urn:comforge:repository:${data.repositoryId}:dispatcher`)
-    return { ok: false, field: "source" };
-  if (e.subject !== `jobs/${data.jobId}`) return { ok: false, field: "subject" };
-  const transition = e.type === CLOUD_EVENT_TYPES.transition;
-  if (transition !== (data.to !== undefined)) return { ok: false, field: "data.to" };
-  return { ok: true, value: { kind: "job", event: e as DispatchCloudEvent } };
-}
+export { type ParsedEvent, parseDispatchEvent } from "./events.ts";
 
 // --- The store ---------------------------------------------------------------------------------
+
+export const STORE_SCHEMA = "comforge-dispatch-store/v1";
 
 /** One stored event: the receiver's own order (`seq`, per repository), when and from whom. */
 export interface StoredEvent {
@@ -243,42 +126,69 @@ export interface StoredEvent {
 
 interface RepositoryEntry {
   name: string;
+  /** Pinned on first sight: a later event naming this repository with another id is refused. */
+  repositoryId: string;
   /** The next `seq` to assign: never reused, even after retention dropped everything. */
   nextSeq: number;
 }
 
 interface StoreState {
+  schema: typeof STORE_SCHEMA;
+  /** By repository key (a digest of the lowercased `owner/name`): never by GitHub id. */
   repositories: Record<string, RepositoryEntry>;
+  /** Per sender: the dispatcher's time of its last sign of life, and when it arrived here. */
   heartbeats: Record<string, { at: string; receivedAt: string }>;
 }
 
-const StoreStateFile = z.object({
-  repositories: z
-    .record(
-      z.string().regex(/^[1-9]\d{0,15}$/),
-      z.object({ name: RepositoryName, nextSeq: z.number().int().min(1) }),
-    )
-    .default({}),
-  heartbeats: z
-    .record(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/), z.object({ at: Iso, receivedAt: Iso }))
-    .default({}),
-});
+const Key = z.string().regex(/^[0-9a-f]{32}$/);
+const StoreStateFile = z
+  .object({
+    schema: z.literal(STORE_SCHEMA),
+    repositories: z.record(
+      Key,
+      z.object({
+        name: RepositoryName,
+        repositoryId: z.string().regex(/^[1-9]\d{0,15}$/),
+        nextSeq: z.number().int().min(1),
+      }),
+    ),
+    heartbeats: z.record(
+      z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+      z.object({ at: Iso, receivedAt: Iso }),
+    ),
+  })
+  .strict();
 
 const STATE_FILE = "state.json";
 const LOCK_FILE = "writer.lock";
-const fileOf = (dir: string, repositoryId: string) =>
-  path.join(dir, "repositories", `${repositoryId}.jsonl`);
+/** A repository's file: keyed by its name, so no sender can claim another tenant's file by id. */
+export const repositoryKey = (name: string) =>
+  createHash("sha256").update(name.toLowerCase()).digest("hex").slice(0, 32);
+const fileOf = (dir: string, key: string) => path.join(dir, "repositories", `${key}.jsonl`);
+const empty = (): StoreState => ({ schema: STORE_SCHEMA, repositories: {}, heartbeats: {} });
 
-function readState(dir: string): StoreState {
+/**
+ * The store's state. Absent: empty. Present but unreadable: the writer refuses to start (it would
+ * reuse sequence numbers and forget identities); a reader treats it as empty.
+ */
+function readState(dir: string, strict: boolean): StoreState {
+  let text: string;
   try {
-    const r = StoreStateFile.safeParse(
-      JSON.parse(readFileSync(path.join(dir, STATE_FILE), "utf8")),
-    );
-    if (r.success) return r.data;
+    text = readFileSync(path.join(dir, STATE_FILE), "utf8");
   } catch {
-    // absent or unreadable: empty
+    return empty();
   }
-  return { repositories: {}, heartbeats: {} };
+  try {
+    const r = StoreStateFile.safeParse(JSON.parse(text));
+    if (r.success) return r.data as StoreState;
+  } catch {
+    // not JSON
+  }
+  if (strict)
+    throw new Error(
+      `the store's ${STATE_FILE} in ${dir} is damaged; restore it from a backup or move the store aside`,
+    );
+  return empty();
 }
 
 /** A repository's stored events, oldest first; a torn last line (a write in progress) is skipped. */
@@ -302,6 +212,21 @@ function readLines(file: string): StoredEvent[] {
   return out;
 }
 
+/** Cuts a file back to its last complete line: what a crash mid-append leaves is removed. */
+function repairTail(file: string): void {
+  let size: number;
+  try {
+    size = statSync(file).size;
+  } catch {
+    return;
+  }
+  if (size === 0) return;
+  const text = readFileSync(file);
+  const end = text.lastIndexOf(0x0a) + 1;
+  if (end === size) return;
+  truncateSync(file, end);
+}
+
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);
@@ -311,10 +236,30 @@ const alive = (pid: number): boolean => {
   }
 };
 
-/** Takes the store's single-writer lock, or throws when a live process holds it. */
+/**
+ * Takes the store's single-writer lock, or throws when a live process holds it. A stale lock
+ * (its process is gone, or it is empty and older than 30 s) is moved aside under a unique name
+ * and checked again there, so two starters cannot both take it over.
+ */
 function lockWriter(dir: string): () => void {
   const file = path.join(dir, LOCK_FILE);
-  for (let i = 0; i < 2; i++) {
+  const holderOf = (f: string): number => {
+    try {
+      return Number(readFileSync(f, "utf8"));
+    } catch {
+      return Number.NaN;
+    }
+  };
+  const stale = (f: string): boolean => {
+    const holder = holderOf(f);
+    if (Number.isInteger(holder) && holder > 0) return !alive(holder);
+    try {
+      return Date.now() - statSync(f).mtimeMs > 30_000;
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 3; i++) {
     try {
       const fd = openSync(
         file,
@@ -322,27 +267,36 @@ function lockWriter(dir: string): () => void {
         0o600,
       );
       writeSync(fd, String(process.pid));
+      fsyncSync(fd);
       closeSync(fd);
       return () => {
         try {
-          unlinkSync(file);
+          if (holderOf(file) === process.pid) unlinkSync(file);
         } catch {
           // already gone
         }
       };
     } catch (e) {
       if ((e as { code?: string }).code !== "EEXIST") throw e;
-      let holder = Number.NaN;
+      if (!stale(file))
+        throw new Error(`the store ${dir} has a writer already (process ${holderOf(file)})`);
+      const aside = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.stale`;
       try {
-        holder = Number(readFileSync(file, "utf8"));
+        renameSync(file, aside);
       } catch {
-        // unreadable: treat as held
+        continue; // someone else moved it first
       }
-      if (Number.isInteger(holder) && holder > 0 && !alive(holder)) {
-        unlinkSync(file);
-        continue;
+      // What was moved may be a lock another starter took meanwhile: then it is theirs.
+      if (!stale(aside)) {
+        try {
+          linkSync(aside, file);
+        } catch {
+          // a third lock exists now; ours is lost either way
+        }
+        unlinkSync(aside);
+        throw new Error(`the store ${dir} has a writer already (process ${holderOf(file)})`);
       }
-      throw new Error(`the store ${dir} has a writer already (process ${holder})`);
+      unlinkSync(aside);
     }
   }
   throw new Error(`could not lock the store ${dir}`);
@@ -367,88 +321,152 @@ export interface RetentionPolicy {
 
 /**
  * Opens a store directory for writing (mode 700, files 600). Each event is appended and synced
- * to disk before `append` returns; ids already stored (within retention) are not stored again.
+ * to disk before `append` returns; a failed write is cut back out. Ids are deduplicated within
+ * retention, and for `replayWindowMs` (default 20 minutes, longer than a delivery's timestamp
+ * tolerance) after retention dropped them, so a captured delivery cannot be stored twice.
+ * Retention is applied when the store opens, when an event or heartbeat arrives, and in
+ * batches: a repository holds at most a tenth more than `maxEventsPerRepository` between trims.
  */
-export function openEventStore(directory: string, retention: RetentionPolicy): EventStoreWriter {
+export function openEventStore(
+  directory: string,
+  retention: RetentionPolicy,
+  options: { replayWindowMs?: number; now?: () => number } = {},
+): EventStoreWriter {
   mkdirSync(path.join(directory, "repositories"), { recursive: true, mode: 0o700 });
   const unlock = lockWriter(directory);
-  const state = readState(directory);
+  const now = options.now ?? (() => Date.now());
+  const replayWindowMs = options.replayWindowMs ?? 20 * 60_000;
+  let state: StoreState;
+  try {
+    state = readState(directory, true);
+  } catch (e) {
+    unlock();
+    throw e;
+  }
   const ids = new Map<string, Set<string>>();
   const counts = new Map<string, number>();
-  for (const id of Object.keys(state.repositories)) {
-    const lines = readLines(fileOf(directory, id));
-    ids.set(id, new Set(lines.map((l) => l.event.id)));
-    counts.set(id, lines.length);
-    const last = lines.at(-1);
-    const entry = state.repositories[id] as RepositoryEntry;
-    if (last && last.seq >= entry.nextSeq) entry.nextSeq = last.seq + 1;
-  }
+  const oldest = new Map<string, number>();
+  /** Ids retention dropped recently, with their receipt time. */
+  const dropped = new Map<string, Map<string, number>>();
   const saveState = () => writeAtomic(directory, STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 
-  const trim = (id: string, nowMs: number) => {
-    const file = fileOf(directory, id);
+  // Recover from the files themselves: the state may lag them (a crash after an append).
+  for (const f of readdirSync(path.join(directory, "repositories"))) {
+    const m = /^([0-9a-f]{32})\.jsonl$/.exec(f);
+    if (!m) continue;
+    const key = m[1] as string;
+    const file = fileOf(directory, key);
+    repairTail(file);
+    const lines = readLines(file);
+    const last = lines.at(-1);
+    let entry = state.repositories[key];
+    if (!entry && last)
+      entry = state.repositories[key] = {
+        name: last.event.data.repository,
+        repositoryId: last.event.data.repositoryId,
+        nextSeq: last.seq + 1,
+      };
+    if (!entry) continue;
+    if (last && last.seq >= entry.nextSeq) entry.nextSeq = last.seq + 1;
+    ids.set(key, new Set(lines.map((l) => l.event.id)));
+    counts.set(key, lines.length);
+    if (lines[0]) oldest.set(key, Date.parse(lines[0].receivedAt));
+  }
+  saveState();
+
+  const trim = (key: string, nowMs: number) => {
+    const file = fileOf(directory, key);
     const cutoff = nowMs - retention.maxAgeDays * 86_400_000;
     const lines = readLines(file);
     const kept = lines
       .filter((l) => Date.parse(l.receivedAt) >= cutoff)
       .slice(-retention.maxEventsPerRepository);
+    const keptIds = new Set(kept.map((l) => l.event.id));
+    const recent = dropped.get(key) ?? new Map<string, number>();
+    for (const l of lines) {
+      const at = Date.parse(l.receivedAt);
+      if (!keptIds.has(l.event.id) && at >= nowMs - replayWindowMs) recent.set(l.event.id, at);
+    }
+    for (const [id, at] of recent) if (at < nowMs - replayWindowMs) recent.delete(id);
+    dropped.set(key, recent);
     writeAtomic(
       path.dirname(file),
       path.basename(file),
       kept.map((l) => `${JSON.stringify(l)}\n`).join(""),
     );
-    ids.set(id, new Set(kept.map((l) => l.event.id)));
-    counts.set(id, kept.length);
+    ids.set(key, keptIds);
+    counts.set(key, kept.length);
+    if (kept[0]) oldest.set(key, Date.parse(kept[0].receivedAt));
+    else oldest.delete(key);
     saveState();
   };
+  const ageDue = (nowMs: number) => {
+    const cutoff = nowMs - retention.maxAgeDays * 86_400_000;
+    for (const [key, at] of oldest) if (at < cutoff) trim(key, nowMs);
+  };
+  ageDue(now());
 
   return {
     append(source, event, receivedAt) {
-      const id = event.data.repositoryId;
       const name = event.data.repository;
-      const byName = Object.entries(state.repositories).find(
-        ([, r]) => r.name.toLowerCase() === name.toLowerCase(),
-      );
-      const entry = state.repositories[id];
-      if (
-        (entry && entry.name.toLowerCase() !== name.toLowerCase()) ||
-        (byName && byName[0] !== id)
-      )
-        return { outcome: "identity-mismatch" };
+      const id = event.data.repositoryId;
+      const key = repositoryKey(name);
+      const entry = state.repositories[key];
+      if (entry && entry.repositoryId !== id) return { outcome: "identity-mismatch" };
       if (!entry) {
-        state.repositories[id] = { name, nextSeq: 1 };
-        ids.set(id, new Set());
-        counts.set(id, 0);
+        state.repositories[key] = { name, repositoryId: id, nextSeq: 1 };
+        ids.set(key, new Set());
+        counts.set(key, 0);
         saveState();
       }
-      const seen = ids.get(id) as Set<string>;
-      if (seen.has(event.id)) return { outcome: "duplicate" };
-      const repo = state.repositories[id] as RepositoryEntry;
-      const seq = repo.nextSeq++;
-      const line = `${JSON.stringify({ seq, receivedAt, source, event } satisfies StoredEvent)}\n`;
+      const seen = ids.get(key) as Set<string>;
+      if (seen.has(event.id) || dropped.get(key)?.has(event.id)) return { outcome: "duplicate" };
+      const repo = state.repositories[key] as RepositoryEntry;
+      const seq = repo.nextSeq;
+      const file = fileOf(directory, key);
+      const line = Buffer.from(
+        `${JSON.stringify({ seq, receivedAt, source, event } satisfies StoredEvent)}\n`,
+      );
       const fd = openSync(
-        fileOf(directory, id),
+        file,
         fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_APPEND | fsConstants.O_NOFOLLOW,
         0o600,
       );
+      const before = fstatSync(fd).size;
       try {
-        writeSync(fd, line);
+        const written = writeSync(fd, line);
+        if (written !== line.length) throw new Error("short write");
         fsyncSync(fd);
+      } catch (e) {
+        // Nothing half-written stays behind to swallow the next line.
+        try {
+          ftruncateSync(fd, before);
+        } catch {
+          // the tail is repaired when the store next opens
+        }
+        throw e;
       } finally {
         closeSync(fd);
       }
+      if (before === 0) syncDirectory(path.dirname(file));
+      repo.nextSeq = seq + 1;
       seen.add(event.id);
-      const count = (counts.get(id) ?? 0) + 1;
-      counts.set(id, count);
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      if (!oldest.has(key)) oldest.set(key, Date.parse(receivedAt));
+      const nowMs = Date.parse(receivedAt);
       // Trim in batches (a tenth over the bound), so a busy repository is not rewritten per event.
-      if (count > retention.maxEventsPerRepository * 1.1) trim(id, Date.parse(receivedAt));
+      if (count > retention.maxEventsPerRepository * 1.1) trim(key, nowMs);
+      else ageDue(nowMs);
       return { outcome: "stored", seq };
     },
     heartbeat(source, at, receivedAt) {
+      // Ordered by this receiver's clock only: a sender's clock may differ from ours.
       const prev = state.heartbeats[source];
-      if (prev && prev.at >= at) return;
+      if (prev && prev.receivedAt >= receivedAt) return;
       state.heartbeats[source] = { at, receivedAt };
       saveState();
+      ageDue(Date.parse(receivedAt));
     },
     close() {
       unlock();
@@ -470,6 +488,8 @@ export interface ReceiverStats {
 export interface DispatchReceiver {
   /** Answers one delivery. Never throws: an internal failure is a 500, so the sender retries. */
   handle(request: Request): Promise<Response>;
+  /** Declared senders that can verify nothing: their secret is missing or under 16 bytes. */
+  readonly unusableSources: readonly string[];
   stats(): ReceiverStats;
   close(): void;
 }
@@ -493,9 +513,11 @@ export function createDispatchReceiver(input: {
     heartbeats: 0,
     rejected: {},
   };
-  const sources = config.sources
-    .map((s) => ({ ...s, secret: input.env[s.secretEnv] ?? "" }))
-    .filter((s) => s.secret && webhookKey(s.secret).length >= MIN_WEBHOOK_KEY_BYTES);
+  const declared = config.sources.map((s) => ({ ...s, secret: input.env[s.secretEnv] ?? "" }));
+  const usable = (s: { secret: string }) =>
+    s.secret !== "" && webhookKey(s.secret).length >= MIN_WEBHOOK_KEY_BYTES;
+  const sources = declared.filter(usable);
+  const unusableSources = declared.filter((s) => !usable(s)).map((s) => s.id);
   const refuse = (status: number, reason: string) => {
     stats.rejected[reason] = (stats.rejected[reason] ?? 0) + 1;
     return new Response(JSON.stringify({ error: reason }), {
@@ -516,8 +538,8 @@ export function createDispatchReceiver(input: {
         if (request.method !== "POST") return refuse(405, "method");
         const declared = Number(request.headers.get("content-length") ?? "0");
         if (declared > MAX_DELIVERY_BYTES) return refuse(413, "too-large");
-        const bytes = new Uint8Array(await request.arrayBuffer());
-        if (bytes.byteLength > MAX_DELIVERY_BYTES) return refuse(413, "too-large");
+        const bytes = await readBounded(request, MAX_DELIVERY_BYTES);
+        if (!bytes) return refuse(413, "too-large");
         const body = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
         // The sender is whichever declared source's secret verifies the signature.
         let sender: (typeof sources)[number] | null = null;
@@ -565,9 +587,35 @@ export function createDispatchReceiver(input: {
         return refuse(500, e instanceof Error ? `internal:${e.name}` : "internal");
       }
     },
+    unusableSources,
     stats: () => ({ ...stats, rejected: { ...stats.rejected } }),
     close: () => input.store.close(),
   };
+}
+
+/** A request body up to `max` bytes, or null past it: never more than that is read. */
+async function readBounded(request: Request, max: number): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }
 
 /**
@@ -654,8 +702,12 @@ export interface JobSummary {
   partial: boolean;
 }
 
+export const FEED_SCHEMA = "comforge-dispatch-feed/v1";
+
 export interface FeedStatus {
+  schema: typeof FEED_SCHEMA;
   repository: string;
+  /** Null until the first event for it arrived (a declared repository with only heartbeats). */
   repositoryId: string | null;
   events: { retained: number; oldestSeq: number | null; newestSeq: number | null };
   lastEventReceivedAt: string | null;
@@ -679,6 +731,11 @@ export interface EventsPage {
    * `from` to `to` (receiver seqs) is gone. The page starts after the gap.
    */
   gap: { from: number; to: number } | null;
+  /**
+   * Set when `after` is past every sequence this store assigned (the store was replaced): start
+   * again without a cursor, or from `newestSeq`.
+   */
+  ahead: { newestSeq: number } | null;
 }
 
 /** Read-only access to one repository's view: what an MCP server or a dashboard is given. */
@@ -791,27 +848,44 @@ export function openStoreReader(
 
   return {
     feed(repository) {
-      const state = readState(directory);
       const want = repository.toLowerCase();
-      const found = Object.entries(state.repositories).find(
-        ([, r]) => r.name.toLowerCase() === want,
-      );
-      if (!found) return null;
-      const [repositoryId, entry] = found;
+      const key = repositoryKey(want);
       const allowedSources = options.sources
         .filter((s) => s.repositories.some((r) => r.toLowerCase() === want))
         .map((s) => s.id);
-      const lines = () => linesOf(repositoryId);
-
-      const status = (): FeedStatus => {
-        const all = lines();
-        const beats = readState(directory).heartbeats;
+      // A repository a sender is declared for has a feed from the start, events or not: an
+      // idle dispatcher is seen by its heartbeat, never mistaken for one not configured.
+      const declared = options.sources
+        .flatMap((s) => s.repositories)
+        .find((r) => r.toLowerCase() === want);
+      const known = () => readState(directory, false).repositories[key];
+      if (!known() && !declared) return null;
+      const entryNow = () =>
+        known() ?? { name: declared as string, repositoryId: null, nextSeq: 1 };
+      const lines = () => linesOf(key);
+      const freshness = (): {
+        last: string | null;
+        age: number | null;
+        state: FeedStatus["heartbeat"]["state"];
+      } => {
+        const beats = readState(directory, false).heartbeats;
         let last: string | null = null;
         for (const id of allowedSources) {
           const b = beats[id];
           if (b && (!last || b.receivedAt > last)) last = b.receivedAt;
         }
         const age = last ? Math.max(0, Math.round((now() - Date.parse(last)) / 1000)) : null;
+        return {
+          last,
+          age,
+          state: age === null ? "never" : age > options.staleAfterSeconds ? "stale" : "fresh",
+        };
+      };
+
+      const status = (): FeedStatus => {
+        const all = lines();
+        const entry = entryNow();
+        const { last, age, state } = freshness();
         const jobs = summarize(all);
         const byState: Record<string, number> = {};
         for (const j of jobs.values()) {
@@ -819,8 +893,9 @@ export function openStoreReader(
           byState[k] = (byState[k] ?? 0) + 1;
         }
         return {
+          schema: FEED_SCHEMA,
           repository: entry.name,
-          repositoryId,
+          repositoryId: entry.repositoryId,
           events: {
             retained: all.length,
             oldestSeq: all[0]?.seq ?? null,
@@ -831,7 +906,7 @@ export function openStoreReader(
             at: last,
             ageSeconds: age,
             staleAfterSeconds: options.staleAfterSeconds,
-            state: age === null ? "never" : age > options.staleAfterSeconds ? "stale" : "fresh",
+            state,
           },
           jobs: { total: jobs.size, byState },
         };
@@ -879,13 +954,23 @@ export function openStoreReader(
           const limit = Math.min(Math.max(o.limit ?? 50, 1), 200);
           const after = Math.max(o.after ?? 0, 0);
           const oldest = all[0]?.seq ?? null;
+          const newest = entryNow().nextSeq - 1;
           const gap =
             o.after !== undefined && oldest !== null && oldest > after + 1
               ? { from: after + 1, to: oldest - 1 }
               : // Everything after the cursor was dropped and nothing newer kept.
-                o.after !== undefined && oldest === null && entry.nextSeq - 1 > after
-                ? { from: after + 1, to: entry.nextSeq - 1 }
+                o.after !== undefined && oldest === null && newest > after
+                ? { from: after + 1, to: newest }
                 : null;
+          // A cursor past anything this store ever assigned: not this store's (it was replaced).
+          if (o.after !== undefined && after > newest)
+            return {
+              events: [],
+              nextCursor: newest > 0 ? newest : null,
+              more: false,
+              gap: null,
+              ahead: { newestSeq: newest },
+            };
           const types = o.types?.length ? new Set(o.types) : null;
           const out: EventsPage["events"] = [];
           let cursor: number | null = after > 0 ? after : null;
@@ -900,15 +985,12 @@ export function openStoreReader(
             if (types && !types.has(l.event.type)) continue;
             out.push({ seq: l.seq, receivedAt: l.receivedAt, event: l.event });
           }
-          return { events: out, nextCursor: cursor, more, gap };
+          return { events: out, nextCursor: cursor, more, gap, ahead: null };
         },
         version() {
-          const beats = readState(directory).heartbeats;
-          const latest = allowedSources
-            .map((id) => beats[id]?.receivedAt ?? "")
-            .sort()
-            .at(-1);
-          return `${stamp(fileOf(directory, repositoryId))}|${latest ?? ""}`;
+          // The freshness is part of it: a dispatcher going quiet changes the status by itself.
+          const f = freshness();
+          return `${stamp(fileOf(directory, key))}|${f.last ?? ""}|${f.state}`;
         },
       };
     },

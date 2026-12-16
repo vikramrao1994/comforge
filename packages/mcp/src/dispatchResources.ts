@@ -36,7 +36,13 @@ export interface DispatchResourceOptions {
 }
 
 function body(repository: string, feed: DispatchFeed): string {
-  const status = feed.status();
+  let status: unknown;
+  try {
+    status = feed.status();
+  } catch {
+    // As for the tools: a feed's own error (it may name a host path) never reaches the client.
+    throw new ProtocolError(ProtocolErrorCode.InternalError, "feed-unavailable");
+  }
   const { repository: fullName, ...rest } =
     status && typeof status === "object" ? (status as Record<string, unknown>) : {};
   return JSON.stringify({
@@ -54,7 +60,12 @@ function versionOf(feed: DispatchFeed): string {
   return JSON.stringify(feed.status());
 }
 
-/** Registers the resource, and the subscription handlers when asked. Returns a stop function. */
+/**
+ * Registers the resource, and the subscription handlers when asked. Returns a stop function.
+ * With `subscribe`, it installs the server's `resources/subscribe` and `resources/unsubscribe`
+ * handlers: on a host's own `McpServer` that already serves subscriptions, pass `subscribe:
+ * false` and route this resource's URIs from the host's own handlers.
+ */
 export function registerDispatchResources(
   server: McpServer,
   options: DispatchResourceOptions,

@@ -696,12 +696,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `isolationProblem` | function | One sentence per problem code, for a person. |
 | `isolationReport` | function | — |
 | `jobIdFor` | function | — |
+| `journalProducer` | function | The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. |
 | `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
 | `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
 | `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
 | `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
 | `parseDispatchConfig` | function | — |
+| `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
 | `planRecovery` | function | The plan after a failure. |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
@@ -745,11 +747,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
 | `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
 | `heartbeatEvent` | function | A dispatcher heartbeat: not a journal event; its id is unique per instant. |
+| `journalProducer` | function | The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. |
 | `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
 | `matches` | function | — |
+| `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
 | `pruneSeen` | function | Ids handled recently, with their time, kept for twice the lookback after the cursor's time: what lets a reader re-read the window without repeating itself. |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
 | `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
+| `syncDirectory` | function | Flushes a directory's entries (a rename, a new file); a platform that refuses it is skipped. |
 | `toCloudEvent` | function | The CloudEvents form of one journal event. |
 | `verifyWebhook` | function | For a consumer: checks a delivery's signature over the exact raw body, in constant time, and refuses a timestamp more than `toleranceSeconds` (default 300) f… |
 | `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
@@ -760,16 +765,19 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `FEED_SCHEMA` | constant | — |
 | `MAX_DELIVERY_BYTES` | constant | The largest delivery body accepted, in bytes. |
 | `RECEIVER_CONFIG_SCHEMA` | constant | — |
 | `ReceiverConfigSchema` | schema | — |
 | `ReceiverSourceSchema` | schema | — |
+| `STORE_SCHEMA` | constant | — |
 | `createDispatchReceiver` | function | A webhook receiver over a store. |
 | `nodeListener` | function | The receiver as a `node:http` request listener. |
 | `openEventStore` | function | Opens a store directory for writing (mode 700, files 600). |
 | `openStoreReader` | function | Opens a store directory for reading. |
 | `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
 | `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
+| `repositoryKey` | function | A repository's file: keyed by its name, so no sender can claim another tenant's file by id. |
 
 <a id="comforgecli-0182"></a>
 

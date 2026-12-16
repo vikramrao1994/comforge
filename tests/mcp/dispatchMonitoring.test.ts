@@ -169,12 +169,14 @@ describe("a real dispatcher run, seen remotely", () => {
     }
     expect(seen).toBe((await r.dispatcher.events({})).events.length);
 
-    // The other tenant has no feed yet: it is not even offered the dispatch tools, and calling
-    // one by name is refused before any feed is read.
+    // The other tenant's repository is declared: it has an idle feed (no events, heartbeat
+    // "never") from the start, and nothing of acme's.
     const globex = await d.client("globex-token");
-    const names = (await globex.listTools()).tools.map((t) => t.name);
-    expect(names.filter((n) => n.startsWith("comforge_dispatch_"))).toEqual([]);
-    await expect(globex.callTool({ name: "comforge_dispatch_status", arguments: { repository: "widgets" } })).rejects.toThrow(/not found/);
+    const idle = await globex.callTool({ name: "comforge_dispatch_status", arguments: { repository: "tools" } });
+    expect(data(idle)).toMatchObject({ repositoryId: null, events: { retained: 0 }, heartbeat: { state: "never" } });
+    const denied = await globex.callTool({ name: "comforge_dispatch_status", arguments: { repository: "widgets" } });
+    expect(JSON.stringify(denied.content)).toContain("repository-not-served");
+    await globex.close();
     // Once its own dispatcher reports, it sees its repository and still never acme's.
     const event = toCloudEvent({
       ...((await r.dispatcher.events({})).events[0] as DispatchEvent),

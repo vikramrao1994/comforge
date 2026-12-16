@@ -163,6 +163,9 @@ nothing it sends back authorizes or starts anything.
 - A heartbeat each cycle: `status().heartbeat` says when the dispatcher last ran and whether that is
   stale.
 
+`CloudEventProducer` is the producer interface (`journalProducer(source)` over the journal), and
+`parseDispatchEvent` is the one contract a consumer checks a delivery against.
+
 `@comforge/dispatch/receiver` is the other end, for a receiver you run (for example to read the
 dispatcher's state from a remote MCP server, `@comforge/mcp` `createStoreDispatch`):
 
@@ -171,7 +174,8 @@ dispatcher's state from a remote MCP server, `@comforge/mcp` `createStoreDispatc
   published contract, replays are stale or deduplicated, and 2xx follows an fsync.
 - `openEventStore(dir, retention)` (one writer) and `openStoreReader(dir, …)` (any reader): per
   repository, bounded by count and age; jobs are projected with verification, publication and CI
-  kept apart, and a reader behind retention is told the `gap`.
+  kept apart, and a reader behind retention is told the `gap`. A crash mid-write is repaired on
+  open, and a damaged state file stops the writer rather than reuse sequence numbers.
 
 ## Limits
 

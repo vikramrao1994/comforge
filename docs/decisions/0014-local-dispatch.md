@@ -205,7 +205,21 @@ Added with revision 6 of pull request #161 (2026-12-16), before any release.
   resource; over the stateless Streamable HTTP this server uses, there is no connection to notify
   on, so clients poll by cursor. Pushing resource updates through a 2026-07-28
   `subscriptions/listen` stream is left for later.
-- **One producer today.** The journal is the only producer of these events. Lifecycle, validation,
-  security and artifact records are durable records, not event streams; projecting them is future
-  work, and the contract (`io.comforge.<area>.<noun>.<verb>.v1` types, a stable `id`, identifiers
-  only) is what such a producer would follow.
+- **One contract, one producer today.** The contract a receiver checks is defined once, beside
+  `toCloudEvent`, from the dispatcher's own definitions (job ids, tickets, states), and a test
+  runs every outcome's journal through it. A refusal the receiver will never reverse (409, 413,
+  422) is recorded and passed over by the sender, so one event cannot block the stream; 401 and
+  403 (a configuration fault) are retried. `CloudEventProducer` is the producer interface:
+  `journalProducer` is its one implementation. The existing `EventSink` stays the in-process seam
+  for the journal's own events. Lifecycle, validation, security and artifact records are durable
+  records, not event streams, and none is projected yet:
+
+  | Producer | Events | Status |
+  |---|---|---|
+  | dispatcher journal | `io.comforge.dispatch.job.discovered/authorized/transitioned/noted.v1`, `agent.attempt.v1`, `dispatcher.heartbeat.v1` | supported |
+  | lifecycle (start, verify, deliver, recover) | none | future: a producer over the initiative ledger |
+  | validation, security, hygiene | none | future: reports are records today |
+  | artifacts | none | future: attachments are records today |
+
+  A new producer follows the same rules (`io.comforge.<area>.<noun>.<verb>.v1`, a stable `id`,
+  identifiers only); a receiver refuses types it does not know until it is upgraded.
