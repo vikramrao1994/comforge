@@ -89,6 +89,10 @@ export declare const RULES: {
         readonly class: "prohibited";
         readonly guidance: "The agent settings that hold this policy are the owner's to change (`comforge agent hooks uninstall` is an owner command). Ask the owner.";
     };
+    readonly "dispatch-control": {
+        readonly class: "prohibited";
+        readonly guidance: "Authorizing, starting, resuming, retrying, recovering, cancelling or feeding the local dispatcher is the owner's decision, made outside an agent session (`comforge dispatch status` and `inspect` stay readable). Ask the owner.";
+    };
     readonly "mcp-unidentified-write": {
         readonly class: "opaque";
         readonly guidance: "This MCP tool looks like a pull request write on a server the policy does not know. If the server is GitHub, use the Comforge command for the write; the owner declares the server's identity in the hook configuration (`--github-server NAME`, or `--other-server NAME` for a server that is not GitHub).";

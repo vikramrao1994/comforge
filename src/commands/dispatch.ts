@@ -1,0 +1,1314 @@
+import {
+  closeSync,
+  constants as fsConstants,
+  fstatSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from "node:fs";
+import path from "node:path";
+import type * as DispatchModule from "@comforge/dispatch";
+import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
+import { openContext } from "../context.ts";
+import { CliError, ERROR_CODES, type ErrorCode, EXIT, fail } from "../errors.ts";
+import { specificationProtocol } from "../protocols.ts";
+import { locateRepository, trustedBase } from "../repository.ts";
+import { gitRun, type Runtime } from "../runtime.ts";
+import { createLifecycleServices, type ServiceResult } from "../services.ts";
+import { completionTemplate } from "./delivery.ts";
+import type { CommandResult } from "./lifecycle.ts";
+
+/**
+ * `comforge dispatch`: the optional local dispatcher (`@comforge/dispatch`). It finds work the
+ * owner authorized, runs a locally signed-in coding agent in the governed checkout, and verifies
+ * and delivers through this CLI's own lifecycle services; it adds no write path of its own.
+ *
+ * The package is optional and loaded on first use, like `knowledge`. Its configuration is a local
+ * file (`~/.config/comforge/dispatch.json`, or `--config`), off until it says `enabled: true`.
+ * Every command that starts work or changes a job's course is a plan without `--execute` (run,
+ * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
+ * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
+ */
+
+export const DISPATCH_ACTIONS = [
+  "doctor",
+  "scan",
+  "authorize",
+  "run",
+  "watch",
+  "status",
+  "inspect",
+  "events",
+  "pause",
+  "resume",
+  "cancel",
+  "recover",
+  "retry",
+  "enqueue",
+  "adapter",
+] as const;
+export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
+
+/** The flags each action takes (besides `--config` and the global ones). */
+export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>> = {
+  doctor: ["--offline"],
+  scan: ["--record"],
+  authorize: [
+    "--repository",
+    "--issue",
+    "--pr",
+    "--expect-digest",
+    "--expect-head",
+    "--grant",
+    "--client",
+    "--delivery",
+    "--hours",
+    "--launches",
+  ],
+  run: ["--once", "--execute"],
+  watch: ["--execute", "--max-cycles"],
+  status: [],
+  inspect: [],
+  events: ["--since", "--limit", "--format", "--deliver", "--execute"],
+  pause: [],
+  resume: [],
+  cancel: [],
+  recover: ["--execute", "--terminate", "--confirm"],
+  retry: ["--execute"],
+  enqueue: ["--request"],
+  adapter: ["--register", "--remove", "--execute"],
+};
+
+const PACKAGE = "@comforge/dispatch";
+
+/** Where the agent clients read project settings (permissions, hooks, environment). */
+const AGENT_SETTINGS_PATHS = [
+  ".claude",
+  ".codex",
+  ".opencode",
+  "opencode.json",
+  "opencode.jsonc",
+  ".mcp.json",
+];
+
+async function load(): Promise<typeof DispatchModule> {
+  const specifier = PACKAGE;
+  try {
+    return (await import(specifier)) as typeof DispatchModule;
+  } catch (error) {
+    const code = (error as { code?: string }).code ?? "";
+    if (/MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code) || !code)
+      return fail(
+        "usage",
+        `${PACKAGE} is not installed. It is optional: npm install --save-exact ${PACKAGE} (or: bun add --exact ${PACKAGE})`,
+        { reason: "dispatch-not-installed", package: PACKAGE },
+      );
+    throw error;
+  }
+}
+
+export interface DispatchOptions {
+  action: DispatchAction;
+  job?: string;
+  config?: string;
+  record?: boolean;
+  repository?: string;
+  issue?: number;
+  pr?: number;
+  expectDigest?: string;
+  expectHead?: string;
+  grant?: string;
+  client?: string;
+  delivery?: string;
+  hours?: number;
+  launches?: number;
+  once?: boolean;
+  execute?: boolean;
+  maxCycles?: number;
+  since?: string;
+  limit?: number;
+  /** events: `journal` (default) or `cloudevents`, the CloudEvents 1.0 envelope. */
+  format?: string;
+  /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
+  deliver?: boolean;
+  terminate?: boolean;
+  /** recover: the owner confirms that no agent process of the job remains. */
+  confirm?: boolean;
+  offline?: boolean;
+  request?: string;
+  /** adapter: a definition file to register under the id, or the removal of that id. */
+  register?: string;
+  remove?: boolean;
+  /** For `enqueue` without `--request`: the request read from standard input. */
+  stdin?: () => string;
+}
+
+const CODE_MAP: Record<string, ErrorCode> = {
+  usage: "usage",
+  "config-invalid": "config-invalid",
+  "config-missing": "config-missing",
+  "config-unsafe": "config-invalid",
+  "not-found": "not-found",
+  conflict: "conflict",
+  stale: "stale",
+  "policy-denied": "policy-denied",
+  unauthorized: "unauthorized",
+  "authorization-required": "authorization-required",
+  io: "io",
+};
+
+/** A lifecycle service result as the dispatcher's typed port error. */
+function unwrap<T>(d: typeof DispatchModule, r: ServiceResult<T>): T {
+  if (r.ok) return r.value;
+  const kind =
+    r.error.exit === EXIT.incomplete
+      ? "incomplete"
+      : r.error.exit === EXIT.failed
+        ? "failed"
+        : "refused";
+  throw new d.LifecycleError(kind, r.error.code, r.error.message, r.error.detail);
+}
+
+function ports(
+  d: typeof DispatchModule,
+  rt: Runtime,
+  entry: DispatchModule.RepositoryEntry,
+): DispatchModule.RepositoryPorts {
+  const repoRt: Runtime = { ...rt, cwd: entry.checkout };
+  const repository = locateRepository(repoRt);
+  const ctx = openContext(repoRt, { repository });
+  const services = createLifecycleServices({ runtime: repoRt, repository });
+  let trustedCache: ReturnType<typeof trustedBase>["config"] | null = null;
+  const trusted = () => {
+    trustedCache ??= trustedBase(repoRt, repository.root, ctx.working()).config;
+    return trustedCache;
+  };
+  const gh = () => ctx.github(trusted());
+  const gate = async <T>(read: () => Promise<T>): Promise<T> => {
+    try {
+      return await read();
+    } catch (error) {
+      if (error instanceof GitHubAdapterError)
+        throw new d.LifecycleError("failed", "github-failed", error.message);
+      throw error;
+    }
+  };
+  const initiativeFor = async (branch: string) => {
+    const records = await ctx.state.list();
+    const r = records.find((x) => x.branch === branch && !x.cleanedAt && x.specification);
+    return r?.specification
+      ? { ticket: r.ticket, issue: r.specification.issueNumber, digest: r.specification.digest }
+      : null;
+  };
+
+  let identityCache: {
+    at: number;
+    value: { repository: string; repositoryId: number; defaultBranch: string };
+  } | null = null;
+  const safeGit = (cwd: string, args: readonly string[]) =>
+    gitRun(rt, cwd, ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args]);
+  const tracker: DispatchModule.TrackerPort = {
+    async identity() {
+      // Read once per five minutes, not once per candidate.
+      if (identityCache && rt.now() - identityCache.at < 300_000) return identityCache.value;
+      const t = trusted();
+      const body = (await gate(() =>
+        gh().transport.get(`/repos/${t.repository.owner}/${t.repository.name}`),
+      )) as {
+        id?: unknown;
+        full_name?: unknown;
+        default_branch?: unknown;
+      };
+      if (typeof body.id !== "number" || typeof body.full_name !== "string")
+        throw new d.LifecycleError("failed", "github-failed", "the repository could not be read");
+      const value = {
+        repository: body.full_name,
+        repositoryId: body.id,
+        defaultBranch:
+          typeof body.default_branch === "string" ? body.default_branch : t.repository.baseBranch,
+      };
+      identityCache = { at: rt.now(), value };
+      return value;
+    },
+    async discover(since) {
+      const evidence = gh().evidence;
+      // The published marker in this repository's own namespace; the tracker verifies it again.
+      const marker = `<!-- ${trusted().specification?.markerNamespace ?? "comforge-spec"}:engineering-spec v1 ticket=`;
+      const refs: DispatchModule.CandidateRef[] = [];
+      const id = await tracker.identity();
+      const after = (at: string | null) => since === null || (at !== null && at >= since);
+      for (const issue of await gate(() => evidence.listIssues({ state: "open" })))
+        if (!issue.isPullRequest && issue.body.text.includes(marker) && after(issue.updatedAt))
+          refs.push({ repositoryId: id.repositoryId, kind: "initial", issue: issue.number });
+      for (const pr of await gate(() => evidence.listPullRequests({ state: "open" })))
+        if (after(pr.updatedAt) && (await initiativeFor(pr.headRef)))
+          refs.push({
+            repositoryId: id.repositoryId,
+            kind: "revision",
+            pullRequest: pr.number,
+            reviewedHead: pr.headSha,
+          });
+      return refs;
+    },
+    async specification(issue) {
+      const spec = specificationProtocol(trusted());
+      if (!spec)
+        throw new d.LifecycleError("refused", "config-invalid", "no specification section");
+      try {
+        const r = await readSpecificationIssue(gh().evidence, spec, issue);
+        return {
+          issue,
+          open: r.issue.state === "open",
+          digestMatches: r.verified,
+          ticket: r.verification?.ticketId ?? null,
+          digest: r.verification?.digest ?? null,
+          isPullRequest: false,
+          // Only verified text: the agent reads it as data, never an unverified edit.
+          text:
+            r.verified && typeof r.specification === "string"
+              ? { title: r.issue.title.text, body: r.specification }
+              : null,
+        };
+      } catch (error) {
+        if (error instanceof GitHubAdapterError && error.code === "wrong-target")
+          return {
+            issue,
+            open: false,
+            digestMatches: false,
+            ticket: null,
+            digest: null,
+            isPullRequest: true,
+          };
+        if (error instanceof GitHubAdapterError)
+          throw new d.LifecycleError("failed", "github-failed", error.message);
+        throw error;
+      }
+    },
+    async pullRequest(number) {
+      const t = trusted();
+      const pr = await gate(() => gh().evidence.getPullRequest(number));
+      const full = `${t.repository.owner}/${t.repository.name}`.toLowerCase();
+      return {
+        number,
+        open: pr.state === "open",
+        merged: pr.merged,
+        headSha: pr.head.sha,
+        baseBranch: pr.base.ref,
+        sameRepository: (pr.head.repository ?? "").toLowerCase() === full,
+        initiative: await initiativeFor(pr.head.ref),
+      };
+    },
+    async latestReview(number) {
+      const r = await services.advisoryReviews({ pr: number, select: "latest" });
+      if (!r.ok) {
+        if (r.error.code === "not-found") return null;
+        throw new d.LifecycleError("failed", r.error.code, r.error.message);
+      }
+      const review = (r.value as { review?: Record<string, unknown> }).review;
+      if (
+        !review ||
+        typeof review.reviewedHeadSha !== "string" ||
+        typeof review.reviewDigest !== "string"
+      )
+        return null;
+      return {
+        commentId: review.commentId as number,
+        reviewedHead: review.reviewedHeadSha,
+        digest: review.reviewDigest,
+        verdict: review.verdict as DispatchModule.ReviewState["verdict"],
+        trusted: review.integrity === "verified" && review.provenance === "trusted_author",
+        stale: review.stale === true,
+        // The review as the agent needs it: its findings and summary, bounded; no metadata.
+        content: (() => {
+          const { integrity: _i, provenance: _p, ...rest } = review;
+          const text = JSON.stringify(rest, null, 2);
+          return text.length <= 65_536 ? text : null;
+        })(),
+      };
+    },
+    async comments(issue) {
+      const list = await gate(() => gh().evidence.listIssueComments(issue));
+      return list.map((c) => ({ commentId: c.id, body: c.body.text }));
+    },
+    async trustedKeys() {
+      const a = trusted().security.authorization;
+      return a?.mode === "owner-grant"
+        ? a.trustedKeys.map((k) => ({ keyId: k.keyId, publicKeyPem: k.publicKeyPem }))
+        : [];
+    },
+    async checks(number) {
+      const pr = await gate(() => gh().evidence.getPullRequest(number));
+      const evidence = await gate(() => gh().evidence.getChecks(pr.head.sha));
+      const done = evidence.checks.filter((c) => c.status === "completed");
+      const failing = done.filter(
+        (c) => !["success", "neutral", "skipped"].includes(c.conclusion ?? ""),
+      ).length;
+      return {
+        headSha: pr.head.sha,
+        open: pr.state === "open",
+        state:
+          evidence.checks.length === 0
+            ? "none"
+            : failing > 0
+              ? "failing"
+              : done.length < evidence.checks.length
+                ? "pending"
+                : "passing",
+        total: evidence.checks.length,
+        failing,
+      };
+    },
+  };
+
+  const lifecycle: DispatchModule.LifecyclePort = {
+    async prepare(input) {
+      if (input.kind === "revision") {
+        const v = unwrap(
+          d,
+          await services.revise({
+            pr: input.pullRequest as number,
+            ...(input.reviewedHead ? { reviewedHead: input.reviewedHead } : {}),
+          }),
+        );
+        return { initiative: v.initiative, checkout: v.checkout };
+      }
+      const started = await services.start({
+        id: input.ticket,
+        issue: input.issue,
+        expectDigest: input.specDigest,
+      });
+      if (started.ok)
+        return { initiative: started.value.initiative, checkout: started.value.checkout };
+      // An explicit retry finds its own initiative started: reuse it only if it is the same work.
+      const existing = await ctx.state.get(input.ticket);
+      if (
+        started.error.code === "conflict" &&
+        existing &&
+        !existing.cleanedAt &&
+        existing.specification?.issueNumber === input.issue &&
+        existing.specification.digest === input.specDigest &&
+        existing.publications.length === 0
+      )
+        return { initiative: existing.operationId, checkout: existing.checkout };
+      return unwrap(d, started);
+    },
+    async status(initiative) {
+      const v = unwrap(d, await services.status({ id: initiative })) as {
+        stage?: unknown;
+        checkout?: unknown;
+        lastPublication?: { prNumber?: unknown } | null;
+      };
+      return {
+        stage: typeof v.stage === "string" ? v.stage : "unknown",
+        checkout: typeof v.checkout === "string" ? v.checkout : null,
+        pullRequest:
+          typeof v.lastPublication?.prNumber === "number" ? v.lastPublication.prNumber : null,
+      };
+    },
+    async head(checkout) {
+      // Git in a checkout an agent wrote: no credential in the environment, and nothing the
+      // checkout's own config could make Git run (fsmonitor, hooks).
+      const sha = safeGit(checkout, ["rev-parse", "HEAD"]);
+      const porcelain = safeGit(checkout, ["status", "--porcelain", "--untracked-files=normal"]);
+      const dirs = safeGit(checkout, [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-dir",
+        "--git-common-dir",
+      ]);
+      if (sha.status !== 0 || porcelain.status !== 0 || dirs.status !== 0)
+        throw new d.LifecycleError("failed", "git-failed", "the checkout's head could not be read");
+      const [gitDir, commonDir] = dirs.stdout.trim().split("\n") as [string, string];
+      return {
+        sha: sha.stdout.trim(),
+        clean: porcelain.stdout.trim() === "",
+        // A commit writes its worktree's own Git directory and the shared objects, refs and logs.
+        gitWritable: [gitDir, ...["objects", "refs", "logs"].map((d) => `${commonDir}/${d}`)],
+        gitDirs: gitDir === commonDir ? [gitDir] : [gitDir, commonDir],
+      };
+    },
+    async agentSettingsChanged(initiative) {
+      const record = await ctx.state.get(initiative);
+      if (!record) throw new d.LifecycleError("refused", "not-found", "no such initiative");
+      // The agent clients' own settings must be the base's: a pull request head (or an earlier
+      // run) cannot loosen the permissions or remove the hooks the next agent runs under. The
+      // working tree counts, not only commits: a client reads the files that are there, so a
+      // settings file an earlier launch left uncommitted, untracked or ignored is a change too.
+      const tracked = safeGit(record.checkout, [
+        "diff",
+        "--name-only",
+        record.base.sha,
+        "--",
+        ...AGENT_SETTINGS_PATHS,
+      ]);
+      const untracked = safeGit(record.checkout, [
+        "ls-files",
+        "--others",
+        "--",
+        ...AGENT_SETTINGS_PATHS,
+      ]);
+      if (tracked.status !== 0 || untracked.status !== 0)
+        throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
+      return [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean))];
+    },
+    async completionTemplate() {
+      const t = completionTemplate(ctx, { issueType: "implementation", outcome: "completed" })
+        .result as Record<string, unknown>;
+      // The identity the lifecycle states itself (see deliver below) is not the agent's to fill.
+      for (const k of [
+        "contract",
+        "issueNumber",
+        "ticketId",
+        "specificationDigest",
+        "sourceRevision",
+        "pullRequest",
+      ])
+        delete t[k];
+      const execution = t.execution as Record<string, unknown> | undefined;
+      if (execution) delete execution.runner;
+      // One placeholder per list, so an agent sees the element type (a model wrote objects where
+      // the contract takes paths); empty lists showed none. Replace or remove each.
+      t.changedArtifacts = ["<repository-relative path of a file you changed>"];
+      t.limitations = ["<a limitation, or remove this entry>"];
+      t.nextSteps = ["<a next step, or remove this entry>"];
+      return t;
+    },
+    async verify(initiative) {
+      const r = await services.verify({ id: initiative });
+      // The lifecycle's trailer rule, as its own code: the agent can reword its unpublished commits.
+      if (!r.ok && r.error.code === "policy-denied" && /^commits without /.test(r.error.message))
+        throw new d.LifecycleError("refused", "trailer-missing", r.error.message, {
+          commits: Array.isArray(r.error.detail.commits) ? r.error.detail.commits.length : 0,
+        });
+      // A failing validation is a result, not an error.
+      if (!r.ok && r.error.code === "validation-failed")
+        return { status: "FAIL", commit: String(r.error.detail.commit ?? "") };
+      const v = unwrap(d, r);
+      return { status: v.status, commit: v.commit };
+    },
+    async deliver(input) {
+      const record = await ctx.state.get(input.initiative);
+      if (!record) throw new d.LifecycleError("refused", "not-found", "no such initiative");
+      const t = trusted();
+      // The head being delivered: what the checkout holds now (deliver refuses any other).
+      const headNow = safeGit(record.checkout, ["rev-parse", "HEAD"]);
+      const verified = headNow.status === 0 ? headNow.stdout.trim() : undefined;
+      // Identity is the lifecycle's to state, never the agent's: the contract, the issue, the
+      // ticket, the specification digest, the verified head and the runner come from the record
+      // and the trusted configuration. The agent's result keeps only what it alone can say.
+      const given = input.result as Record<string, unknown>;
+      const execution = (given.execution ?? {}) as Record<string, unknown>;
+      const result: Record<string, unknown> = {
+        ...given,
+        ...(t.completion ? { contract: t.completion.scheme } : {}),
+        ...(record.specification
+          ? {
+              issueNumber: record.specification.issueNumber,
+              specificationDigest: record.specification.digest,
+            }
+          : {}),
+        ticketId: record.ticket,
+        ...(verified ? { sourceRevision: verified } : {}),
+        execution: {
+          ...execution,
+          ...(t.completion ? { runner: t.completion.runner.id } : {}),
+          model:
+            typeof execution.model === "string" && execution.model
+              ? execution.model
+              : "unspecified",
+        },
+      };
+      delete result.pullRequest;
+      const r = await services.deliver({
+        id: input.initiative,
+        title: input.title,
+        raw: result,
+        draft: input.draft,
+        execute: input.execute,
+      });
+      // A completion result that fails its contract: the work stands; the result needs redoing.
+      // Only a result that does not parse against the contract: the agent can redo its shape. A
+      // result refused as inconsistent or unsafe stays a refusal, never relaunched for.
+      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message)) {
+        const issues = Array.isArray(r.error.detail.issues) ? r.error.detail.issues : [];
+        const fields = issues
+          // A top-level issue (an unknown or missing key at the root) is named `root`.
+          .map((i) => String(i).split(":")[0]?.trim() ?? "")
+          .map((f) => (f === "(root)" ? "root" : f))
+          .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
+          .slice(0, 10);
+        throw new d.LifecycleError("refused", "completion-invalid", r.error.message, { fields });
+      }
+      const v = unwrap(d, r);
+      return { delivery: v.delivery, pullRequest: v.pullRequest ?? null };
+    },
+    async remote(initiative) {
+      const record = await ctx.state.get(initiative);
+      if (!record || record.cleanedAt)
+        throw new d.LifecycleError("refused", "not-found", "no such initiative");
+      const t = trusted();
+      const head = safeGit(record.checkout, ["rev-parse", "HEAD"]);
+      const line = safeGit(record.checkout, [
+        "ls-remote",
+        t.repository.remote,
+        `refs/heads/${record.branch}`,
+      ]);
+      if (head.status !== 0 || line.status !== 0)
+        throw new d.LifecycleError("failed", "git-failed", "the remote branch could not be read");
+      const local = head.stdout.trim();
+      const remoteHead = line.stdout.trim().split(/\s/)[0] || null;
+      let relation: DispatchModule.RemoteState["relation"] = "absent";
+      if (remoteHead === local) relation = "at-head";
+      else if (remoteHead) {
+        // An ancestor of the head this checkout already has is an earlier publication of this
+        // branch. A commit the checkout does not know, or one that is not an ancestor, is not.
+        const known = safeGit(record.checkout, ["cat-file", "-e", `${remoteHead}^{commit}`]);
+        const ancestor =
+          known.status === 0 &&
+          safeGit(record.checkout, ["merge-base", "--is-ancestor", remoteHead, local]).status === 0;
+        relation = ancestor ? "behind" : "diverged";
+      }
+      const open = await gate(() => gh().evidence.listPullRequests({ state: "open" }));
+      const full = `${t.repository.owner}/${t.repository.name}`.toLowerCase();
+      const mine = [];
+      for (const p of open.filter((x) => x.headRef === record.branch)) {
+        // A fork's branch of the same name is someone else's pull request.
+        const pull = await gate(() => gh().evidence.getPullRequest(p.number));
+        if ((pull.head.repository ?? "").toLowerCase() === full) mine.push(p);
+      }
+      // Two open pull requests of one branch is not a state the lifecycle makes: not ours to guess.
+      if (mine.length > 1) relation = "diverged";
+      const pr = mine[0];
+      return {
+        head: remoteHead,
+        relation,
+        pullRequest: pr ? { number: pr.number, headSha: pr.headSha } : null,
+      };
+    },
+    async reconcileWrites(initiative, options) {
+      // `comforge recover`: it reads GitHub and settles the write ledger. With `abandon`, the
+      // lifecycle gives up only a write of which a complete search found no copy.
+      const r = await services.recover({
+        id: initiative,
+        execute: true,
+        ...(options?.abandonUnfound ? { abandon: true } : {}),
+      });
+      if (!r.ok) throw new d.LifecycleError("failed", r.error.code, r.error.message);
+      const reconciled = (r.value as { reconciled?: { status?: unknown }[] }).reconciled ?? [];
+      return {
+        unresolved: reconciled.filter((o) => o.status !== "verified" && o.status !== "abandoned")
+          .length,
+      };
+    },
+  };
+  return { tracker, lifecycle };
+}
+
+function uid(): number | undefined {
+  return typeof process.getuid === "function" ? process.getuid() : undefined;
+}
+
+export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<CommandResult> {
+  const d = await load();
+  const file = options.config ?? d.defaultPaths(rt.env).config;
+  let config: DispatchModule.DispatchConfig;
+  try {
+    config = d.loadDispatchConfig(file, { uid: uid() });
+  } catch (error) {
+    // `doctor` diagnoses: a missing or unsafe configuration is its first failed check.
+    if (error instanceof d.ConfigError && options.action === "doctor")
+      return {
+        result: {
+          action: "doctor",
+          schema: d.SCHEMAS.result,
+          ok: false,
+          checks: [
+            {
+              id: "config",
+              status: "fail",
+              detail: `${error.message} (${error.code})${
+                Array.isArray(error.detail.issues) ? `: ${error.detail.issues.join("; ")}` : ""
+              }`,
+            },
+          ],
+          next:
+            error.code === "config-missing"
+              ? `write ${file} (mode 600): see docs/guides/local-dispatch.md`
+              : `fix ${file} (yours alone, mode 600, the keys above)`,
+        },
+        exit: EXIT.refused,
+      };
+    if (error instanceof d.ConfigError)
+      return fail(CODE_MAP[error.code] ?? "config-invalid", error.message, error.detail);
+    throw error;
+  }
+  const store = d.createDispatchStore({
+    directory: d.stateDirectoryOf(config, rt.env),
+    clock: () => rt.now(),
+  });
+  const sinks: DispatchModule.EventSink[] = [];
+  if (config.events.mode === "local-jsonl" && config.events.path) {
+    const target = config.events.path;
+    const { appendFileSync } = await import("node:fs");
+    sinks.push({
+      async publish(event) {
+        appendFileSync(target, `${JSON.stringify(event)}\n`, { mode: 0o600 });
+      },
+    });
+  }
+  const stateDir = d.stateDirectoryOf(config, rt.env);
+  const heartbeatFile = path.join(stateDir, "heartbeat.json");
+  const observability = {
+    webhookState: d.fileWebhookState(stateDir),
+    fetch: rt.fetchImpl ?? fetch,
+    heartbeat: {
+      read(): string | null {
+        try {
+          const at = (JSON.parse(readFileSync(heartbeatFile, "utf8")) as { at?: unknown }).at;
+          return typeof at === "string" ? at : null;
+        } catch {
+          return null;
+        }
+      },
+      write(at: string) {
+        d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ at })}\n`);
+      },
+    },
+  };
+  const dispatcher = d.createDispatcher({
+    config,
+    store,
+    observability,
+    agents: d.agentRegistryFor(config),
+    repositories: (_key, entry) => ports(d, rt, entry),
+    processes: d.systemProcesses,
+    clock: () => rt.now(),
+    env: rt.env,
+    sinks,
+  });
+  const needJob = () => options.job ?? fail("usage", `dispatch ${options.action} needs a job id`);
+  const run = async (): Promise<Record<string, unknown>> => {
+    switch (options.action) {
+      case "doctor":
+        return dispatcher.doctor({ offline: options.offline === true });
+      case "scan":
+        return dispatcher.scan({ record: options.record === true });
+      case "status":
+        return dispatcher.status();
+      case "inspect":
+        return dispatcher.inspect(needJob());
+      case "events": {
+        if (options.format && options.format !== "journal" && options.format !== "cloudevents")
+          return fail("usage", "--format is journal or cloudevents");
+        if (options.deliver) {
+          if (options.execute)
+            return { action: "events", delivery: await dispatcher.deliverEvents() };
+          // The plan: each target, where it stands, and how many events it would be sent now.
+          const targets = [];
+          for (const t of config.events.webhooks) {
+            const st = observability.webhookState.read(t.id);
+            let pending = 0;
+            let since = st.cursor ?? undefined;
+            for (;;) {
+              const page = await dispatcher.events({ ...(since ? { since } : {}), limit: 1000 });
+              pending += page.events.filter((e) =>
+                d.eventMatches(e, {
+                  repositories: t.repositories,
+                  ...(t.types ? { types: t.types } : {}),
+                }),
+              ).length;
+              if (!page.more || !page.nextCursor) break;
+              since = page.nextCursor;
+            }
+            targets.push({
+              id: t.id,
+              url: new URL(t.url).origin,
+              repositories: t.repositories,
+              secret: !rt.env[t.secretEnv]
+                ? `missing: set ${t.secretEnv}`
+                : d.webhookKey(rt.env[t.secretEnv] as string).length < d.MIN_WEBHOOK_KEY_BYTES
+                  ? `too short: ${t.secretEnv} needs at least ${d.MIN_WEBHOOK_KEY_BYTES} bytes`
+                  : "present",
+              pending,
+              cursor: st.cursor,
+              failures: st.failures,
+              nextAttemptAt: st.nextAttemptAt,
+            });
+          }
+          return {
+            action: "events",
+            executed: false,
+            targets,
+            next: "dispatch events --deliver --execute",
+          };
+        }
+        const page = await dispatcher.events({
+          ...(options.since ? { since: options.since } : {}),
+          ...(options.limit ? { limit: options.limit } : {}),
+        });
+        return options.format === "cloudevents"
+          ? { ...page, events: page.events.map((e) => d.toCloudEvent(e)) }
+          : page;
+      }
+      case "pause":
+        return dispatcher.pause();
+      case "resume":
+        return dispatcher.resume();
+      case "cancel":
+        return dispatcher.cancel(needJob());
+      case "retry":
+        return dispatcher.retry(needJob(), { execute: options.execute === true });
+      case "recover":
+        return dispatcher.recover(needJob(), {
+          execute: options.execute === true,
+          terminate: options.terminate === true,
+          confirm: options.confirm === true,
+        });
+      case "enqueue": {
+        let raw: string;
+        try {
+          raw = options.request ? readFileSync(options.request, "utf8") : (options.stdin?.() ?? "");
+        } catch {
+          return fail("usage", "the enqueue request could not be read");
+        }
+        let value: unknown;
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          return fail("usage", "the enqueue request is not JSON");
+        }
+        return dispatcher.enqueue(value);
+      }
+      case "authorize": {
+        let envelope: unknown;
+        if (options.grant) {
+          try {
+            envelope = JSON.parse(readFileSync(options.grant, "utf8"));
+          } catch {
+            return fail("usage", `${options.grant} is not a readable JSON authorization`);
+          }
+        }
+        if (options.delivery && !(d.DELIVERY_MODES as readonly string[]).includes(options.delivery))
+          fail("usage", `--delivery is one of ${d.DELIVERY_MODES.join(", ")}`);
+        return dispatcher.authorize({
+          ...(options.job ? { jobId: options.job } : {}),
+          ...(options.repository ? { repository: options.repository } : {}),
+          ...(options.issue !== undefined ? { issue: options.issue } : {}),
+          ...(options.pr !== undefined ? { pullRequest: options.pr } : {}),
+          ...(options.expectDigest ? { expectDigest: options.expectDigest } : {}),
+          ...(options.expectHead ? { expectHead: options.expectHead } : {}),
+          ...(envelope !== undefined ? { envelope } : {}),
+          ...(options.client ? { agents: options.client.split(",").filter(Boolean) } : {}),
+          ...(options.delivery
+            ? { delivery: options.delivery as DispatchModule.DeliveryMode }
+            : {}),
+          ...(options.hours !== undefined ? { hours: options.hours } : {}),
+          ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
+        });
+      }
+      case "adapter":
+        return adapters(d, file, config, options);
+      case "run": {
+        if (!options.once) fail("usage", "dispatch run takes --once (the loop is dispatch watch)");
+        return dispatcher.runOnce({ execute: options.execute === true });
+      }
+      case "watch": {
+        if (!options.execute)
+          fail("usage", "dispatch watch runs jobs: pass --execute (dispatch run --once plans one)");
+        const drain = new AbortController();
+        const abort = new AbortController();
+        // First signal: drain (no new job; running ones finish). Second: cancel running ones too.
+        const onSignal = () => (drain.signal.aborted ? abort.abort() : drain.abort());
+        process.on("SIGINT", onSignal);
+        process.on("SIGTERM", onSignal);
+        try {
+          await dispatcher.retain();
+          return await dispatcher.watch({
+            drain: drain.signal,
+            abort: abort.signal,
+            ...(options.maxCycles !== undefined ? { maxCycles: options.maxCycles } : {}),
+          });
+        } finally {
+          process.off("SIGINT", onSignal);
+          process.off("SIGTERM", onSignal);
+        }
+      }
+    }
+  };
+  try {
+    const result = await run();
+    // A doctor that found a failed check does not exit 0: a start script can gate on it.
+    if (options.action === "doctor" && result.ok === false)
+      return { result: { action: options.action, ...result }, exit: EXIT.refused };
+    return { result: { action: options.action, ...result } };
+  } catch (error) {
+    if (error instanceof d.DispatchError)
+      throw new CliError(CODE_MAP[error.code] ?? "policy-denied", error.message, error.detail);
+    if (error instanceof d.LifecycleError) {
+      // The lifecycle's own code and exit class pass through; anything else is classed by kind.
+      const code: ErrorCode = Object.hasOwn(ERROR_CODES, error.code)
+        ? (error.code as ErrorCode)
+        : error.kind === "refused"
+          ? "policy-denied"
+          : error.kind === "incomplete"
+            ? "incomplete"
+            : "io";
+      throw new CliError(code, error.message, error.detail);
+    }
+    if (error instanceof d.StoreConflict)
+      throw new CliError("conflict", error.message, { reason: error.reason });
+    throw error;
+  }
+}
+
+/**
+ * `dispatch adapter`: the clients this dispatcher can launch, and the registration of a declared
+ * one. A definition is data, validated as a contract and copied into the dispatcher's own local
+ * configuration; nothing is loaded or run from it. A file inside an allowlisted repository's
+ * checkout, or one another user could have written, is refused: a repository never supplies the
+ * program that runs it. Registering allows nothing: `agents.allowed` and the client's executable
+ * are the owner's own edits.
+ */
+async function adapters(
+  d: typeof DispatchModule,
+  file: string,
+  config: DispatchModule.DispatchConfig,
+  options: DispatchOptions,
+): Promise<Record<string, unknown>> {
+  const id = options.job;
+  const listed = () => {
+    const registry = d.agentRegistryFor(config);
+    return registry.ids().map((agent) => {
+      const a = registry.get(agent) as DispatchModule.AgentAdapter;
+      return {
+        id: agent,
+        title: a.title,
+        kind: (d.BUILT_IN_AGENT_IDS as readonly string[]).includes(agent) ? "built-in" : "declared",
+        command: a.command,
+        minVersion: a.minVersion,
+        allowed: config.agents.allowed.includes(agent),
+        hooks: a.capabilities.hooks,
+        auth: a.capabilities.auth,
+      };
+    });
+  };
+  if (!options.register && !options.remove) {
+    if (id) fail("usage", "dispatch adapter ID takes --register FILE or --remove");
+    return { adapters: listed() };
+  }
+  if (options.register && options.remove) fail("usage", "--register or --remove, not both");
+  if (!id || !/^[a-z][a-z0-9-]{0,39}$/.test(id))
+    return fail("usage", "dispatch adapter needs an id: lowercase letters, digits and dashes");
+  if ((d.BUILT_IN_AGENT_IDS as readonly string[]).includes(id))
+    fail("policy-denied", `${id} is a built-in client and cannot be replaced`, { id });
+  const raw = JSON.parse(readFileSync(file, "utf8")) as {
+    agents?: { adapters?: Record<string, unknown>; allowed?: string[] };
+  };
+  const agents = { ...(raw.agents ?? {}) };
+  const declared = { ...(agents.adapters ?? {}) };
+  let summary: Record<string, unknown> = {};
+  if (options.remove) {
+    if (!Object.hasOwn(declared, id)) fail("not-found", `no declared adapter ${id}`, { id });
+    if (config.agents.allowed.includes(id))
+      fail("conflict", `${id} is in agents.allowed: remove it there first`, { id });
+    delete declared[id];
+  } else {
+    const source = options.register as string;
+    let real: string;
+    try {
+      const stat = lstatSync(source);
+      const me = uid();
+      if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("not a regular file");
+      if ((me !== undefined && stat.uid !== me) || (stat.mode & 0o022) !== 0)
+        return fail(
+          "policy-denied",
+          "the definition file is owned by another user or writable by group or others",
+          { file: source },
+        );
+      real = realpathSync(source);
+    } catch (error) {
+      if (error instanceof CliError) throw error;
+      return fail("usage", `${source} is not a readable regular file`);
+    }
+    // Any Git work tree, not only the allowlisted primaries: governed checkouts, where agents
+    // write, are work trees too.
+    for (let dir = path.dirname(real); ; dir = path.dirname(dir)) {
+      let inTree = false;
+      try {
+        lstatSync(path.join(dir, ".git"));
+        inTree = true;
+      } catch {
+        inTree = false;
+      }
+      if (inTree)
+        fail(
+          "policy-denied",
+          "the definition file lies inside a Git work tree: a repository never supplies an adapter. Keep it beside the dispatch configuration",
+          { file: source },
+        );
+      if (dir === path.dirname(dir)) break;
+    }
+    for (const entry of Object.values(config.repositories)) {
+      let root = entry.checkout;
+      try {
+        root = realpathSync(entry.checkout);
+      } catch {
+        // Compared as written.
+      }
+      const rel = path.relative(root, real);
+      if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+        fail(
+          "policy-denied",
+          "the definition file lies inside a repository checkout: a repository never supplies an adapter",
+          { file: source, repository: entry.repository },
+        );
+    }
+    let definition: DispatchModule.AdapterDefinition;
+    try {
+      // Read from a descriptor of the very file that was checked, never by path again.
+      const fd = openSync(real, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+      let text: string;
+      try {
+        const opened = fstatSync(fd);
+        const checked = lstatSync(source);
+        if (!opened.isFile() || opened.ino !== checked.ino || opened.size > 65_536)
+          return fail("policy-denied", "the definition file changed while it was read", {
+            file: source,
+          });
+        text = readFileSync(fd, "utf8");
+      } finally {
+        closeSync(fd);
+      }
+      definition = d.parseAdapterDefinition(JSON.parse(text));
+    } catch (error) {
+      if (error instanceof CliError) throw error;
+      if (error instanceof d.AdapterDefinitionError)
+        return fail("config-invalid", error.message, { issues: error.issues });
+      return fail("usage", `${source} could not be read as JSON`);
+    }
+    if (Object.hasOwn(declared, id) && config.agents.allowed.includes(id))
+      fail(
+        "conflict",
+        `${id} is declared and in agents.allowed: a live agent's launch is not replaced in one step. Remove it from agents.allowed first`,
+        { id },
+      );
+    declared[id] = definition;
+    summary = {
+      title: definition.title,
+      command: definition.command,
+      minVersion: definition.minVersion,
+      prompt: definition.prompt,
+      outcome: definition.outcome,
+      hooks: definition.hooks,
+      args: definition.args,
+      replaces: Object.hasOwn(agents.adapters ?? {}, id),
+    };
+  }
+  const next = { ...raw, agents: { ...agents, adapters: declared } };
+  // The whole configuration must still be valid with the change, before anything is written.
+  try {
+    d.parseDispatchConfig(next);
+  } catch (error) {
+    if (error instanceof d.ConfigError) return fail("config-invalid", error.message, error.detail);
+    throw error;
+  }
+  const change = options.remove ? "remove" : "register";
+  const steps = options.remove
+    ? [`agents.clients.${id}: remove it too, if you no longer need it`]
+    : [
+        `agents.clients.${id}: { "executable": "/absolute/path", "acceptUnverifiedAuth": true }`,
+        `agents.allowed: add "${id}"`,
+        "comforge dispatch doctor",
+      ];
+  if (!options.execute) return { id, executed: false, change, ...summary, steps };
+  // Written beside the configuration and renamed over it: never a partly written file.
+  const temp = `${file}.${process.pid}.tmp`;
+  let fd: number;
+  try {
+    fd = openSync(temp, "wx", 0o600);
+  } catch {
+    return fail(
+      "conflict",
+      `${temp} exists: another registration is running, or one was cut short (remove the file)`,
+    );
+  }
+  try {
+    writeSync(fd, `${JSON.stringify(next, null, 2)}\n`);
+    fsyncSync(fd);
+    closeSync(fd);
+    renameSync(temp, file);
+  } catch (error) {
+    try {
+      closeSync(fd);
+    } catch {
+      // Already closed.
+    }
+    rmSync(temp, { force: true });
+    throw error;
+  }
+  return { id, executed: true, change, ...summary, steps };
+}
+
+/** The queue, a job, and each action's answer as people read them (`--json` keeps everything). */
+export function renderDispatch(result: Record<string, unknown>): string {
+  const action = result.action;
+  const lines: string[] = [];
+  const rows = (items: unknown) =>
+    Array.isArray(items) ? (items as Record<string, unknown>[]) : [];
+  if (action === "status") {
+    const limits = result.limits as { globalConcurrent?: number } | undefined;
+    const counts = Object.entries((result.counts as Record<string, number>) ?? {})
+      .map(([k, v]) => `${v} ${k}`)
+      .join(", ");
+    lines.push(
+      "comforge dispatch",
+      `  dispatcher: ${result.enabled ? "enabled" : "disabled"} · paused: ${result.paused ? "yes" : "no"} · active ${result.active} / ${limits?.globalConcurrent ?? "?"}${counts ? ` · ${counts}` : ""}`,
+    );
+    for (const src of rows(result.sources)) {
+      const last = Object.entries((src.lastScan as Record<string, string | null>) ?? {})
+        .map(([k, v]) => `${k} ${v ?? "never"}`)
+        .join(", ");
+      lines.push(`  source: ${src.kind} every ${src.pollIntervalSeconds} s · last scan: ${last}`);
+    }
+    const jobs = rows(result.jobs);
+    for (const c of rows(result.cooldowns))
+      lines.push(
+        `  cooldown: ${c.agent} rests until ${c.until}${c.reason ? ` (${c.reason})` : ""}`,
+      );
+    if (typeof result.needsOwner === "number" && result.needsOwner > 0)
+      lines.push(
+        `  needs you: ${result.needsOwner} job(s) wait for retry, recover or a new authorization`,
+      );
+    if (jobs.length === 0) lines.push("  no jobs");
+    for (const j of jobs) {
+      const where =
+        j.kind === "revision"
+          ? `PR ${j.pullRequest} · reviewed head ${String(j.reviewedHead ?? "").slice(0, 7)}`
+          : `issue ${j.issue}`;
+      const auth = j.authorization as { source: string; expiresAt: string } | null;
+      const detail =
+        j.state === "awaiting_authorization"
+          ? "authorization missing"
+          : j.state === "ready" && auth
+            ? `${auth.source} authorization until ${auth.expiresAt}`
+            : `${j.agent ?? "no agent yet"} · attempt ${j.attempts}`;
+      lines.push(
+        `  ${String(j.ticket).padEnd(22)} ${String(j.state).toUpperCase().padEnd(24)} ${j.repository} / ${where} · ${detail}${j.reason ? ` · ${j.reason}` : ""}`,
+        `    ${j.jobId}`,
+      );
+      const rec = recoveryLine(j as SummaryLike, recoveryOn(result));
+      if (rec) lines.push(`    ${rec}`);
+      if (j.checks) lines.push(`    checks of the delivered head: ${j.checks}`);
+    }
+    lines.push(
+      "  actions: inspect JOB · authorize JOB · pause · cancel JOB · recover JOB · retry JOB",
+    );
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "inspect") {
+    const j = result.job as Record<string, unknown> & {
+      candidate: Record<string, unknown> & { revision?: Record<string, unknown> };
+      authorization: {
+        authorization: Record<string, unknown>;
+        source: Record<string, unknown>;
+        launchesUsed: number;
+      } | null;
+      attempts: Record<string, unknown>[];
+      lease: { expiresAt: string } | null;
+      delivery: { result: string } | null;
+    };
+    const c = j.candidate;
+    const a = j.authorization;
+    const last = j.attempts.at(-1);
+    const where = c.kind === "revision" ? `PR ${c.revision?.pullRequest}` : `issue ${c.issue}`;
+    const at = Date.parse(String(result.at ?? ""));
+    const elapsed =
+      last && !last.endedAt && Number.isFinite(at)
+        ? ` · running ${Math.round((at - Date.parse(String(last.startedAt))) / 60000)} min`
+        : "";
+    lines.push(
+      `comforge dispatch · ${c.ticket} · ${String(j.state).toUpperCase()}${j.reason ? ` (${j.reason})` : ""}`,
+      `  job: ${j.operationId}`,
+      `  work: ${c.repository} / ${where} · ${c.kind}`,
+      c.kind === "revision"
+        ? `  reviewed head: ${c.revision?.reviewedHead} · review digest ${c.revision?.reviewDigest}`
+        : `  specification digest: ${c.specDigest}`,
+      `  authorization: ${a ? `${a.source.kind} · ${a.authorization.delivery} delivery · launches ${a.launchesUsed}/${a.authorization.maxLaunches} · expires ${a.authorization.expiresAt}` : "none"}`,
+      `  agent: ${j.agent ?? "-"}${last ? ` · attempt ${last.n} (${last.phase})${elapsed} · exit ${JSON.stringify(last.exit)}` : ""}${j.lease ? ` · lease until ${j.lease.expiresAt}` : ""}`,
+      `  lifecycle: ${j.initiative ?? "-"} · head ${j.head ? String(j.head).slice(0, 12) : "-"} · PR ${j.pullRequest ?? "-"}${j.checkpoint ? ` · checkpoint ${j.checkpoint}` : ""}`,
+    );
+    const rec = recoveryLine(j as SummaryLike, true);
+    if (rec) lines.push(`  ${rec}`);
+    const remote = (j.recovery as { remote?: Record<string, unknown> | null } | null)?.remote;
+    if (remote)
+      lines.push(
+        `  remote as last read: ${remote.relation} · branch ${remote.head ? String(remote.head).slice(0, 12) : "-"} · PR ${remote.pullRequest ?? "-"}`,
+      );
+    const ci = j.ci as { state: string; failing: number; total: number; checkedAt: string } | null;
+    if (ci)
+      lines.push(
+        `  checks of the delivered head: ${ci.state} (${ci.failing} failing of ${ci.total}, read ${ci.checkedAt})`,
+      );
+    lines.push(`  next: ${nextStep(j)}`);
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "adapter" && Array.isArray(result.adapters)) {
+    lines.push("comforge dispatch adapter");
+    for (const a of rows(result.adapters))
+      lines.push(
+        `  ${String(a.id).padEnd(16)} ${String(a.kind).padEnd(9)} ${a.allowed ? "allowed" : "not allowed"} · ${a.title} · ${a.command} >= ${a.minVersion} · hooks ${a.hooks} · sign-in ${a.auth}`,
+      );
+    lines.push("  register: comforge dispatch adapter ID --register FILE (plan), then --execute");
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "adapter") {
+    const id = String(result.id);
+    const steps = Array.isArray(result.steps) ? (result.steps as string[]) : [];
+    if (result.change === "remove")
+      lines.push(
+        result.executed
+          ? `comforge dispatch adapter: ${id} removed from the dispatch configuration`
+          : `comforge dispatch adapter: ${id} would be removed; nothing written. Rerun with --execute`,
+      );
+    else {
+      lines.push(
+        result.executed
+          ? `comforge dispatch adapter: ${id} written to the dispatch configuration${result.replaces ? " (REPLACED the earlier definition)" : ""}`
+          : `comforge dispatch adapter: ${id} is valid${result.replaces ? " and would REPLACE the definition registered now" : ""}; nothing written. Rerun with --execute`,
+        `  ${result.title} · ${result.command} >= ${result.minVersion} · prompt on ${result.prompt} · outcome from ${result.outcome} · hooks ${result.hooks}`,
+        `  launch: ${result.command} ${(result.args as string[]).join(" ")}`,
+        `  ${id} is declared only: not allowed, no executable. Your own edits make it usable:`,
+        ...steps.map((s, i) => `    ${i + 1}. ${s}`),
+      );
+    }
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "doctor") {
+    lines.push(`comforge dispatch doctor: ${result.ok ? "ok" : "problems found"}`);
+    for (const c of rows(result.checks))
+      lines.push(`  ${String(c.status).padEnd(5)} ${String(c.id).padEnd(24)} ${c.detail}`);
+    if (result.next) lines.push(`  next: ${result.next}`);
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "scan") {
+    const items = rows(result.items);
+    lines.push(`comforge dispatch scan: ${items.length} item(s)`);
+    for (const i of items) {
+      const c = (i.candidate as Record<string, unknown> | undefined) ?? {};
+      const what = c.ticket
+        ? `${c.ticket} ${c.kind === "revision" ? `PR ${c.pullRequest}` : `issue ${c.issue}`}`
+        : JSON.stringify(i.ref ?? {});
+      lines.push(
+        `  ${String(i.action).padEnd(18)} ${i.repository} · ${what}${i.state ? ` · ${i.state}` : ""}${i.reason ? ` · ${i.reason}` : ""}${i.jobId ? ` · ${i.jobId}` : ""}`,
+      );
+      if (c.reviewedHead) lines.push(`    reviewed head ${c.reviewedHead}`);
+      else if (c.specDigest) lines.push(`    digest ${c.specDigest}`);
+    }
+    return `${lines.join("\n")}\n`;
+  }
+  if (action === "run") {
+    const j = result.job as Record<string, unknown> | null;
+    lines.push(
+      `comforge dispatch run: ${result.ran ? "ran" : `nothing run (${result.reason})`}`,
+      ...(j ? [`  ${j.ticket} · ${j.state}${j.reason ? ` (${j.reason})` : ""} · ${j.jobId}`] : []),
+      ...(result.reason === "planned" ? ["  next: dispatch run --once --execute"] : []),
+    );
+    return `${lines.join("\n")}\n`;
+  }
+  lines.push(`comforge dispatch ${String(action)}`);
+  for (const [key, value] of Object.entries(result))
+    if (key !== "action" && value !== undefined)
+      lines.push(
+        `  ${key}: ${typeof value === "object" && value !== null ? JSON.stringify(value) : String(value)}`,
+      );
+  return `${lines.join("\n")}\n`;
+}
+
+interface RecoverySummary {
+  class: string;
+  action: string;
+  automatic: number;
+  nextRetryAt: string | null;
+  stopped: string | null;
+  agent?: string | null;
+}
+
+interface SummaryLike {
+  state?: unknown;
+  notBefore?: unknown;
+  recovery?: RecoverySummary | null;
+}
+
+const recoveryOn = (result: Record<string, unknown>): boolean =>
+  (result.recovery as { enabled?: boolean } | undefined)?.enabled === true;
+
+const AUTOMATIC: Readonly<Record<string, string>> = {
+  launch: "starts an agent again in the same checkout",
+  verify: "verifies the committed head",
+  deliver: "resumes the delivery",
+};
+
+/** What the dispatcher will do with a job by itself, and when; null when that is nothing to say. */
+function scheduled(j: SummaryLike): string | null {
+  const r = j.recovery;
+  if (j.state === "ready" && typeof j.notBefore === "string")
+    return `waits for its agent's cooldown until ${j.notBefore}`;
+  if (!r) return null;
+  if (j.state === "ready" || !["blocked", "failed", "uncertain"].includes(String(j.state)))
+    return r.action !== "none" ? `${AUTOMATIC[r.action] ?? r.action} next` : null;
+  if (r.action !== "none" && r.nextRetryAt)
+    return `${AUTOMATIC[r.action] ?? r.action} at ${r.nextRetryAt}`;
+  if (r.nextRetryAt) return `reads the remote again at ${r.nextRetryAt}`;
+  return null;
+}
+
+/** One line on what the dispatcher will or will not do by itself. */
+function recoveryLine(j: SummaryLike, enabled: boolean): string | null {
+  const r = j.recovery;
+  const plan = scheduled(j);
+  if (!r) return plan ? `recovery: ${plan}` : null;
+  if (plan) return `recovery: ${r.class} · ${plan} (${r.automatic} automatic step(s) so far)`;
+  if (!["blocked", "failed", "uncertain"].includes(String(j.state))) return null;
+  if (!enabled && !r.stopped) return `recovery: ${r.class} · automatic recovery is off`;
+  return `recovery: ${r.class} · nothing automatic${r.stopped ? `: stopped by ${r.stopped}` : ""}`;
+}
+
+function nextStep(
+  j: Record<string, unknown> & {
+    candidate: Record<string, unknown> & { revision?: Record<string, unknown> };
+    delivery: { result: string } | null;
+  },
+): string {
+  const id = String(j.operationId);
+  // USE: while something automatic is scheduled, the owner's part is to wait, or to stop it.
+  const plan = scheduled(j as SummaryLike);
+  if (plan && j.state !== "awaiting_authorization")
+    return `nothing: the dispatcher ${plan}. To stop it: comforge dispatch cancel ${id}`;
+  const stopped = (j as SummaryLike).recovery?.stopped;
+  if (stopped && (j.state === "blocked" || j.state === "failed"))
+    return `automatic recovery ended (${stopped}). Read the reason; comforge dispatch retry ${id} --execute needs attempts left (limits.maxAttempts) and a live authorization with launches left`;
+  switch (j.state) {
+    case "awaiting_authorization":
+      return j.candidate.kind === "revision"
+        ? `read the review, then: comforge dispatch authorize ${id} --expect-head ${j.candidate.revision?.reviewedHead}`
+        : `read issue #${j.candidate.issue}, then: comforge dispatch authorize ${id} --expect-digest ${j.candidate.specDigest}`;
+    case "ready":
+      return "comforge dispatch run --once --execute, or a running dispatch watch";
+    case "blocked":
+    case "failed":
+      return `read the reason; comforge dispatch retry ${id} --execute once the cause is fixed`;
+    case "uncertain":
+      return `comforge dispatch recover ${id} (plan), then --execute; for a delivery, comforge recover ${j.initiative ?? "TICKET"} first`;
+    case "completed":
+      return j.delivery?.result === "complete"
+        ? "people review the pull request; the dispatcher never merges"
+        : `verified, not delivered: comforge deliver ${j.initiative ?? "TICKET"} --title … --result … (plan first)`;
+    default:
+      return "none";
+  }
+}

@@ -85,6 +85,10 @@ export const RULES = {
         class: "prohibited",
         guidance: "The agent settings that hold this policy are the owner's to change (`comforge agent hooks uninstall` is an owner command). Ask the owner.",
     },
+    "dispatch-control": {
+        class: "prohibited",
+        guidance: "Authorizing, starting, resuming, retrying, recovering, cancelling or feeding the local dispatcher is the owner's decision, made outside an agent session (`comforge dispatch status` and `inspect` stay readable). Ask the owner.",
+    },
     "mcp-unidentified-write": {
         class: "opaque",
         guidance: "This MCP tool looks like a pull request write on a server the policy does not know. If the server is GitHub, use the Comforge command for the write; the owner declares the server's identity in the hook configuration (`--github-server NAME`, or `--other-server NAME` for a server that is not GitHub).",
@@ -151,6 +155,11 @@ const AGENT_CONFIG_TEXT = "(?:\\.claude\\/settings|\\.codex\\/(?:config\\.toml|h
 /** Inline code that names an agent configuration file and writes a file. */
 const SETTINGS_WRITE_TEXT = new RegExp(`${AGENT_CONFIG_TEXT}[\\s\\S]{0,200}?(?:writeFile|appendFile|\\bopen\\([^)]*['"][wa]|>|unlink|rm\\b|rename)|(?:writeFile|appendFile|\\bopen\\(|unlink|rename)[\\s\\S]{0,200}?${AGENT_CONFIG_TEXT}`, "i");
 /** Whether a word names an agent configuration file, given the whole command line. */
+/**
+ * The local dispatcher's own configuration and state (default `~/.config/comforge/dispatch.json`
+ * and `~/.local/state/comforge/dispatch/`): an agent never writes them.
+ */
+const DISPATCH_STATE = /(?:^|\/)comforge\/dispatch(?:\.json$|\/|$)/;
 function agentConfigTarget(line) {
     const named = AGENT_CONFIG_NAMES.filter(([dir]) => dir.test(line)).map(([, file]) => file);
     return (w) => {
@@ -626,9 +635,49 @@ function writesFile(name, args, isTarget) {
             return false;
     }
 }
+/**
+ * The Comforge CLI however it is spelled: `comforge`, a path ending in it, the package
+ * (`@comforge/cli`, `@comforge/cli@x.y.z` through npx or bunx) or its entry file run by a runtime
+ * (`node …/@comforge/cli/dist/cli.js`, the way a published harness is run).
+ */
+const COMFORGE_CLI = /(?:^|\/)@comforge\/cli(?:@[0-9A-Za-z.+-]+)?(?:\/(?:dist\/cli\.js|src\/cli\.ts))?$/;
+const isComforgeCli = (w) => w === "comforge" || basename(w) === "comforge" || COMFORGE_CLI.test(w);
+/** `comforge dispatch` actions that change what the dispatcher does: the owner's alone. */
+const DISPATCH_CONTROL = new Set([
+    "authorize",
+    "run",
+    "watch",
+    "resume",
+    "pause",
+    "cancel",
+    "retry",
+    "recover",
+    "enqueue",
+]);
+/**
+ * The local dispatcher: an agent may read it, never steer it. Fail safe and position-free, because
+ * the CLI accepts flags (and their values) anywhere: the word `dispatch` followed anywhere by a
+ * controlling word, or by `--record` (also as `--record=…`), is denied. A flag value that happens
+ * to be a controlling word is denied too.
+ */
+function classifyDispatch(words) {
+    const at = words.indexOf("dispatch");
+    if (at < 0)
+        return null;
+    for (const w of words.slice(at + 1)) {
+        const name = w.split("=")[0];
+        if (DISPATCH_CONTROL.has(name))
+            return finding("dispatch-control", `dispatch ${name}`);
+        if (name === "--record")
+            return finding("dispatch-control", "dispatch scan --record");
+    }
+    return null;
+}
+/** Programs that may run the Comforge CLI: itself, a JavaScript runtime or a package manager. */
+const CLI_RUNNERS = new Set(["node", "deno", "bun", "npm", "pnpm", "yarn", "tsx", "ts-node"]);
 function classifyComforge(words) {
     // `comforge agent hooks uninstall --write`, or a reinstall that changes the hook, run by the agent.
-    const at = words.findIndex((w) => basename(w) === "comforge" || w === "comforge");
+    const at = words.findIndex(isComforgeCli);
     if (at < 0)
         return null;
     // Global options (`--cwd DIR`, `--json`, `--agent`) may come before the command.
@@ -669,6 +718,9 @@ function classifySimple(cmd, depth, out, line) {
     }
     if (writesFile(name, args, isSettings))
         out.push(finding("hook-config-write", `${name} on agent settings`));
+    const isDispatchState = (w) => DISPATCH_STATE.test(w.includes("/") ? path.posix.normalize(w) : w);
+    if (cmd.writes.some(isDispatchState) || writesFile(name, args, isDispatchState))
+        out.push(finding("dispatch-control", `${name} on the dispatcher's configuration or state`));
     if (SHELLS.has(name)) {
         const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
         if (c >= 0 && args[c + 1] !== undefined)
@@ -753,8 +805,17 @@ function classifySimple(cmd, depth, out, line) {
         if (!f)
             f = classifyComforge(args);
     }
-    if (!f && (name === "comforge" || head.endsWith("/comforge")))
+    if (!f &&
+        (name === "comforge" ||
+            head.endsWith("/comforge") ||
+            isComforgeCli(head) ||
+            name === "node" ||
+            name === "deno"))
         f = classifyComforge(words);
+    // `comforge dispatch …` under any spelling: the CLI itself, `bun run harness -- dispatch …`,
+    // `node …/cli.js dispatch …`, `bun packages/cli/src/cli.ts dispatch …`.
+    if (!f && (name === "comforge" || isComforgeCli(head) || CLI_RUNNERS.has(name)))
+        f = classifyDispatch(words);
     if (f)
         out.push(f);
 }
@@ -993,6 +1054,8 @@ export function evaluate(call, ids = NO_IDENTITIES) {
             : abs;
         if (AGENT_CONFIG_FILE.test(rel) || AGENT_CONFIG_FILE.test(abs))
             out.push(finding("hook-config-write", "edit of agent settings"));
+        if (DISPATCH_STATE.test(abs))
+            out.push(finding("dispatch-control", "edit of the dispatcher's configuration or state"));
     }
     if (out.length === 0)
         return { action: "pass", findings: [] };

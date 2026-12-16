@@ -7,6 +7,7 @@ import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvaila
 import { ARTIFACT_ACTIONS, artifacts } from "./commands/artifacts.js";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.js";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.js";
+import { DISPATCH_ACTION_FLAGS, DISPATCH_ACTIONS, dispatch, renderDispatch, } from "./commands/dispatch.js";
 import { grantCommand } from "./commands/grant.js";
 import { INIT_LANGUAGES, init, POLICY_CHOICES } from "./commands/init.js";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.js";
@@ -33,6 +34,7 @@ import { TDD_MODES } from "./tdd/policy.js";
 const REPEATABLE_FLAGS = new Set(["--expect-test"]);
 const VALUE_FLAGS = new Set([
     "--grant",
+    "--format",
     "--base-branch",
     "--language",
     "--policies",
@@ -107,6 +109,14 @@ const VALUE_FLAGS = new Set([
     "--event",
     "--github-servers",
     "--other-servers",
+    "--config",
+    "--repository",
+    "--delivery",
+    "--launches",
+    "--max-cycles",
+    "--since",
+    "--request",
+    "--register",
 ]);
 export function parseArgs(argv) {
     const positional = [];
@@ -249,6 +259,33 @@ const KNOWN_FLAGS = {
         "--max-bytes",
         "--revision",
         "--out",
+    ],
+    dispatch: [
+        "--config",
+        "--record",
+        "--repository",
+        "--issue",
+        "--pr",
+        "--expect-digest",
+        "--expect-head",
+        "--grant",
+        "--client",
+        "--delivery",
+        "--hours",
+        "--launches",
+        "--once",
+        "--execute",
+        "--max-cycles",
+        "--since",
+        "--limit",
+        "--format",
+        "--deliver",
+        "--terminate",
+        "--confirm",
+        "--offline",
+        "--request",
+        "--register",
+        "--remove",
     ],
 };
 const GLOBAL_FLAGS = [
@@ -566,6 +603,58 @@ export async function runCommand(p, rt) {
                 ...(str(p, "--reason") !== undefined && { reason: str(p, "--reason") }),
                 sarif: str(p, "--sarif")?.split(",").filter(Boolean) ?? [],
                 requireTrustedPolicy: p.flags.has("--require-trusted-policy"),
+            });
+        }
+        case "dispatch": {
+            const action = p.positional[0];
+            if (!DISPATCH_ACTIONS.includes(action ?? "") ||
+                p.positional.length > 2)
+                fail("usage", `dispatch <${DISPATCH_ACTIONS.join("|")}> [JOB]`);
+            // A flag that does not apply to the action is refused, never silently ignored.
+            const allowed = ["--config", ...DISPATCH_ACTION_FLAGS[action]];
+            for (const flag of p.flags.keys())
+                if (!GLOBAL_FLAGS.includes(flag) && !allowed.includes(flag))
+                    fail("usage", `${flag} is not an option of dispatch ${action}`, { flag, action });
+            const int = (flag) => p.flags.has(flag) ? intArg(str(p, flag), flag) : undefined;
+            return dispatch(rt, {
+                action: action,
+                ...(p.positional[1] !== undefined ? { job: p.positional[1] } : {}),
+                ...(str(p, "--config") !== undefined
+                    ? { config: path.resolve(rt.cwd, str(p, "--config")) }
+                    : {}),
+                record: p.flags.has("--record"),
+                ...(str(p, "--repository") !== undefined ? { repository: str(p, "--repository") } : {}),
+                ...(int("--issue") !== undefined ? { issue: int("--issue") } : {}),
+                ...(int("--pr") !== undefined ? { pr: int("--pr") } : {}),
+                ...(str(p, "--expect-digest") !== undefined
+                    ? { expectDigest: str(p, "--expect-digest") }
+                    : {}),
+                ...(str(p, "--expect-head") !== undefined ? { expectHead: str(p, "--expect-head") } : {}),
+                ...(str(p, "--grant") !== undefined
+                    ? { grant: path.resolve(rt.cwd, str(p, "--grant")) }
+                    : {}),
+                ...(str(p, "--client") !== undefined ? { client: str(p, "--client") } : {}),
+                ...(str(p, "--delivery") !== undefined ? { delivery: str(p, "--delivery") } : {}),
+                ...(int("--hours") !== undefined ? { hours: int("--hours") } : {}),
+                ...(int("--launches") !== undefined ? { launches: int("--launches") } : {}),
+                once: p.flags.has("--once"),
+                execute: p.flags.has("--execute"),
+                ...(int("--max-cycles") !== undefined ? { maxCycles: int("--max-cycles") } : {}),
+                ...(str(p, "--since") !== undefined ? { since: str(p, "--since") } : {}),
+                ...(int("--limit") !== undefined ? { limit: int("--limit") } : {}),
+                ...(str(p, "--format") !== undefined ? { format: str(p, "--format") } : {}),
+                deliver: p.flags.has("--deliver"),
+                terminate: p.flags.has("--terminate"),
+                confirm: p.flags.has("--confirm"),
+                remove: p.flags.has("--remove"),
+                ...(str(p, "--register") !== undefined
+                    ? { register: path.resolve(rt.cwd, str(p, "--register")) }
+                    : {}),
+                offline: p.flags.has("--offline"),
+                ...(str(p, "--request") !== undefined
+                    ? { request: path.resolve(rt.cwd, str(p, "--request")) }
+                    : {}),
+                stdin: () => readFileSync(0, "utf8"),
             });
         }
         case "knowledge": {
@@ -896,6 +985,8 @@ export function renderHuman(command, result) {
         return renderValidation(command, result);
     if (command === "security")
         return renderSecurity(result);
+    if (command === "dispatch")
+        return renderDispatch(result);
     const lines = [`comforge ${command}`];
     for (const [key, value] of Object.entries(result)) {
         if (value === undefined)

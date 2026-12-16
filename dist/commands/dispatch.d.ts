@@ -1,0 +1,55 @@
+import { type Runtime } from "../runtime.ts";
+import type { CommandResult } from "./lifecycle.ts";
+/**
+ * `comforge dispatch`: the optional local dispatcher (`@comforge/dispatch`). It finds work the
+ * owner authorized, runs a locally signed-in coding agent in the governed checkout, and verifies
+ * and delivers through this CLI's own lifecycle services; it adds no write path of its own.
+ *
+ * The package is optional and loaded on first use, like `knowledge`. Its configuration is a local
+ * file (`~/.config/comforge/dispatch.json`, or `--config`), off until it says `enabled: true`.
+ * Every command that starts work or changes a job's course is a plan without `--execute` (run,
+ * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
+ * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
+ */
+export declare const DISPATCH_ACTIONS: readonly ["doctor", "scan", "authorize", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter"];
+export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
+/** The flags each action takes (besides `--config` and the global ones). */
+export declare const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>>;
+export interface DispatchOptions {
+    action: DispatchAction;
+    job?: string;
+    config?: string;
+    record?: boolean;
+    repository?: string;
+    issue?: number;
+    pr?: number;
+    expectDigest?: string;
+    expectHead?: string;
+    grant?: string;
+    client?: string;
+    delivery?: string;
+    hours?: number;
+    launches?: number;
+    once?: boolean;
+    execute?: boolean;
+    maxCycles?: number;
+    since?: string;
+    limit?: number;
+    /** events: `journal` (default) or `cloudevents`, the CloudEvents 1.0 envelope. */
+    format?: string;
+    /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
+    deliver?: boolean;
+    terminate?: boolean;
+    /** recover: the owner confirms that no agent process of the job remains. */
+    confirm?: boolean;
+    offline?: boolean;
+    request?: string;
+    /** adapter: a definition file to register under the id, or the removal of that id. */
+    register?: string;
+    remove?: boolean;
+    /** For `enqueue` without `--request`: the request read from standard input. */
+    stdin?: () => string;
+}
+export declare function dispatch(rt: Runtime, options: DispatchOptions): Promise<CommandResult>;
+/** The queue, a job, and each action's answer as people read them (`--json` keeps everything). */
+export declare function renderDispatch(result: Record<string, unknown>): string;
