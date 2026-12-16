@@ -756,6 +756,21 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
 | `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
 
+### `@comforge/dispatch/receiver`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `MAX_DELIVERY_BYTES` | constant | The largest delivery body accepted, in bytes. |
+| `RECEIVER_CONFIG_SCHEMA` | constant | — |
+| `ReceiverConfigSchema` | schema | — |
+| `ReceiverSourceSchema` | schema | — |
+| `createDispatchReceiver` | function | A webhook receiver over a store. |
+| `nodeListener` | function | The receiver as a `node:http` request listener. |
+| `openEventStore` | function | Opens a store directory for writing (mode 700, files 600). |
+| `openStoreReader` | function | Opens a store directory for reading. |
+| `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
+
 <a id="comforgecli-0182"></a>
 
 ## `@comforge/cli` 0.21.0
@@ -923,6 +938,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CAPABILITIES_SCHEMA` | constant | — |
 | `DEFAULT_HTTP_LIMITS` | constant | — |
 | `DEFAULT_TASK_LIMITS` | constant | — |
+| `DISPATCH_JOB_STATES` | constant | — |
+| `DISPATCH_STATUS_SCHEMA` | constant | — |
+| `DISPATCH_STATUS_TEMPLATE` | constant | — |
+| `DISPATCH_TOOLS` | constant | 0.18.0: the dispatch monitoring reads: listed only where the host serves a dispatch feed. |
 | `ERROR_SCHEMA` | constant | — |
 | `GrantEnvelope` | schema | An owner-signed grant envelope, verified by @comforge/cli against the trusted keys. |
 | `INPUTS` | constant | — |
@@ -959,14 +978,18 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createHttpHandler` | function | — |
 | `createMemoryTaskStore` | function | A store in memory, for one process (tests, a single-instance host without restarts). |
 | `createPrincipalServing` | function | — |
+| `createStoreDispatch` | function | A dispatch host reading a receiver's store, or null when `@comforge/dispatch` is not installed. |
 | `createThreadTaskWorker` | function | The reference worker: the call on a Node worker thread, with the CLI's default runtime and the configuration's own credential source, as the `comforge-mcp` e… |
 | `discoverableTools` | function | The tools a principal discovers on a transport. |
+| `dispatchFeed` | function | The host's dispatch feed for one repository and principal, or null. |
+| `dispatchStatusUri` | function | — |
 | `hostTasksExtension` | function | 0.17.0: the Tasks extension for a host's own server offering only its own tools as tasks, for a host composing with `registerComforgeTools`: new McpServer(in… |
 | `instructionsFor` | function | A server's initialization instructions: the intent lines its listed tools support, when not to use it, the repositories, and what it left out. |
 | `isLocalTaskWorker` | function | Whether `worker` is local: labelled so, or the reference worker relabelled `isolated`. |
 | `permitted` | function | — |
 | `reconcileHostTaskCharges` | function | 0.17.0: gives back host-quota charges for tasks whose handler never started: ended (refused or cancelled at claim, or lost before its claim, `worker-lost`) a… |
 | `registerComforgeTools` | function | — |
+| `registerDispatchResources` | function | Registers the resource, and the subscription handlers when asked. |
 | `serveStdio` | function | Serves comforge on stdio. |
 | `stopTasks` | function | Stops every run this process holds for `host` (shutdown): their tasks become `failed` with `task-stopped`. |
 | `taskEligible` | function | The calls that may run as a task: a long validation or a test run, nothing that writes to GitHub. |

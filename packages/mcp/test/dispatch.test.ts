@@ -209,6 +209,32 @@ describe("reads", () => {
     await s.close();
   });
 
+  test("a page too large for one result is read again smaller, never refused", async () => {
+    world = createWorld();
+    const limits: number[] = [];
+    const big: DispatchFeed = {
+      ...feed("gadgets"),
+      events: (o) => {
+        limits.push(o.limit ?? 0);
+        const n = o.limit ?? 50;
+        return {
+          events: Array.from({ length: n }, (_, i) => ({ seq: i + 1, pad: "x".repeat(900) })),
+          nextCursor: n,
+          more: true,
+          gap: null,
+        };
+      },
+    };
+    const s = await server(hostOf({ gadgets: big }));
+    const r = await s.call("comforge_dispatch_events", { repository: "gadgets", pageSize: 100 });
+    expect(r.isError).toBe(false);
+    expect(limits).toEqual([100, 50, 25]);
+    expect(r.body.data.pageSize).toBe(25);
+    expect(r.body.data.nextCursor).toBe(25);
+    expect(r.body.summary).toContain("page reduced to 25");
+    await s.close();
+  });
+
   test("a feed that throws is feed-unavailable, and its message never reaches the caller", async () => {
     world = createWorld();
     // A host path, built at run time: the error a store might raise.

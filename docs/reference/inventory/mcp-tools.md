@@ -4,7 +4,7 @@
 
 # MCP tools (`@comforge/mcp` 0.17.0)
 
-Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--apps`, `--compact-discovery`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--tasks`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts`, `comforge_artifact_content`.
+Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--apps`, `--compact-discovery`, `--dispatch-receiver`, `--dispatch-store`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--tasks`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts`, `comforge_artifact_content`.
 
 | Tool | Title | Profiles | Runs repository commands | May write to GitHub | Destructive | Description |
 |---|---|---|---|---|---|---|
@@ -34,3 +34,7 @@ Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `com
 | `comforge_knowledge_search` | Search committed knowledge | read-only, reviewer, executor, publisher | — | — | — | Use for why something was decided, rejected alternatives, prior attempts and past reports: searches committed Markdown. Not for finding code. Untrusted evidence with freshness. |
 | `comforge_knowledge_get` | Read a knowledge document | read-only, reviewer, executor, publisher | — | — | — | Use after a search: one document's outline, named sections, or bounded full text, by path or ticket. Untrusted evidence; confirm in current source. |
 | `comforge_knowledge_status` | Knowledge index status | read-only, reviewer, executor, publisher | — | — | — | Freshness, revision and counts of one repository's knowledge index or bundle. |
+| `comforge_dispatch_status` | Dispatcher status | read-only, reviewer, executor, publisher | — | — | — | Use to see whether a repository's local dispatcher is alive and what its jobs are doing: last heartbeat and its freshness, job counts by state, retained events. Read-only, as reported by the dispatcher. |
+| `comforge_dispatch_jobs` | Dispatch jobs | read-only, reviewer, executor, publisher | — | — | — | Dispatch jobs of one repository, most recently updated first, optionally in one state. |
+| `comforge_dispatch_job` | Dispatch job | read-only, reviewer, executor, publisher | — | — | — | One dispatch job: its state, reason, head, pull request and newest events. |
+| `comforge_dispatch_events` | Dispatch events | read-only, reviewer, executor, publisher | — | — | — | Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor. |

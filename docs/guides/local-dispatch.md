@@ -356,6 +356,23 @@ WantedBy=default.target
 On macOS, a `launchd` agent with the same program, `EnvironmentVariables` and `KeepAlive` does the
 same. `dispatch pause` stops new work, and `resume` restarts it.
 
+In a container, give the dispatcher its own GitHub credential by environment variable and mount
+nothing else of yours. These are the options a whole job was delivered with (uid 1000, read-only
+root, no Docker socket, no credential store in the home):
+
+```sh
+docker run --rm --user 1000:1000 --read-only \
+  --tmpfs /run/agent-home:rw,exec,uid=1000,gid=1000 --tmpfs /tmp:rw,exec \
+  --cap-drop ALL --security-opt no-new-privileges \
+  -e HOME=/run/agent-home -e WIDGETS_GITHUB_TOKEN \
+  your-image comforge dispatch watch --execute
+```
+
+The agent is not given the dispatcher's credential (only the variables in `passEnv` reach it), so
+it cannot push or read the remote itself. It still needs its own sign-in: a supported headless
+mechanism such as `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, or `codex login` inside the
+container. Never copy a credential file from your own home into the image.
+
 ## Feed it from another system
 
 Another tool, such as n8n or a CI job, can queue an item but never authorize one. It passes the CLI
@@ -421,6 +438,59 @@ if (!v.ok) return new Response(null, { status: 401 });
 - **Is it running?** `dispatch status` shows the last cycle's heartbeat and calls the dispatcher
   `stale` past `events.staleAfterSeconds` (15 minutes by default); with `heartbeatSeconds`, a
   webhook also receives a heartbeat event.
+
+## See it from somewhere else
+
+To check on the dispatcher from a phone, a dashboard or an agent on another machine, let it send
+its events out to a receiver you run, and point an MCP server at the receiver's store. Nothing
+connects to your machine: the dispatcher only sends, and the MCP server only reads the store.
+
+1. Describe who may send what, in the receiver's configuration. Each sender has its own secret
+   (from the environment) and the repositories it may report:
+
+   ```json [receiver.json]
+   {
+     "schema": "comforge-dispatch-receiver/v1",
+     "sources": [
+       { "id": "my-laptop", "secretEnv": "LAPTOP_WEBHOOK_SECRET", "repositories": ["acme/widgets"] }
+     ]
+   }
+   ```
+
+2. Run the receiver where your MCP server can read its store, behind HTTPS:
+
+   ```ts [receiver.mjs]
+   import { createServer } from "node:http";
+   import { createDispatchReceiver, nodeListener, openEventStore, readReceiverConfig } from "@comforge/dispatch/receiver";
+
+   const config = readReceiverConfig("receiver.json");
+   const receiver = createDispatchReceiver({ config, store: openEventStore("store", config.retention), env: process.env });
+   createServer(nodeListener(receiver)).listen(8787);
+   ```
+
+3. Send the events there: a webhook target with the same secret, as in
+   [Send events to your own tools](#send-events-to-your-own-tools), with
+   `"url": "https://hooks.example.com/comforge"` and `"heartbeatSeconds": 300`. A target's
+   cursor is its own: a new receiver gets a new target `id`, or it starts where the old one
+   stopped and never receives the history.
+
+4. Serve the store over MCP, read-only. Locally:
+   `comforge-mcp --dispatch-store store --dispatch-receiver receiver.json`. Remotely, mount
+   `createHttpHandler` with your own authentication and `dispatch: await createStoreDispatch({
+   directory: "store", configFile: "receiver.json" })`
+   ([MCP reference](../reference/mcp.md#dispatch-monitoring)).
+
+Then ask your MCP client: `comforge_dispatch_status` says whether the dispatcher is alive
+(`fresh`, `stale` or `never`) and what its jobs are doing; `comforge_dispatch_events` pages what
+happened since your last `nextCursor`. A job's `verification`, `published` and `ci` are separate:
+a published pull request is not a passing one.
+
+- **Tenants** are kept apart twice: the receiver refuses an event for a repository its sender was
+  not given, and the MCP server answers a principal only for the repositories it may use.
+- **Retention** is bounded (5,000 events and 30 days per repository by default). A cursor that
+  fell behind is answered with `gap`, never a silently shorter history.
+- **Offline receiver**: the dispatcher keeps working and retries with a growing wait (30 seconds,
+  doubling, at most an hour); once the receiver is back, the events arrive in order, each once.
 
 ## Next steps
 

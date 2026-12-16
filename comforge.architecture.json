@@ -51,8 +51,8 @@
     {
       "id": "mcp",
       "root": "packages/mcp/src",
-      "description": "MCP server and host services; knowledge and artifacts are optional peers.",
-      "mayImport": ["cli", "core", "github", "ledger", "knowledge", "artifacts"]
+      "description": "MCP server and host services; knowledge, artifacts and dispatch (the receiver's store, for read-only monitoring) are optional peers.",
+      "mayImport": ["cli", "core", "github", "ledger", "knowledge", "artifacts", "dispatch"]
     },
     {
       "id": "tooling",

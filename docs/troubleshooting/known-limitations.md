@@ -75,13 +75,16 @@
   lost sign-in or outage is recognised from the client's wording, a heuristic: an unrecognised one
   is an ordinary failed exit. The isolation checks cannot see whether an account is really
   dedicated or how narrow the delivering credential is. It was run end to end against a real,
-  disposable GitHub repository with real agents, but not on Windows (refused), not with real
-  provider errors (simulated), and not with an agent inside a container
-  ([report](../reports/dispatch-001.md#real-end-to-end-delivery)).
+  disposable GitHub repository with real agents, but not on Windows (refused) and not with real
+  provider errors (simulated). A whole job ran inside a locked-down container with a scripted
+  stand-in agent; a real agent inside one needs its own supported sign-in, which was not
+  available ([report](../reports/dispatch-001.md#real-end-to-end-delivery)).
 - **Dispatch events are a projection of a bounded journal.** Delivery is at least once (consumers
   deduplicate by `id`); events a job no longer retains are not replayed to a target that was down
-  longer than that. There are no MCP resources for events: poll by cursor (`dispatch events
-  --since`, or `subscribe`). A dispatched agent cannot pull issue artifacts: it holds no GitHub
+  longer than that. Remote reads go through a receiver you run and an MCP server over its store:
+  the status resource is subscribable only over stdio by a 2025-era client; over stateless HTTP,
+  and for 2026-07-28 clients, poll by cursor. A store has one writer process, and a reader sees
+  what the dispatcher last delivered, never more. A dispatched agent cannot pull issue artifacts: it holds no GitHub
   credential and is given only the specification, a revision's review and the completion shape
   ([decision 0014](../decisions/0014-local-dispatch.md#amendment-events-for-chosen-consumers-and-what-an-agent-is-given)).
 - **Releases are attended.** This repository's `release.yml` is the single publisher; every

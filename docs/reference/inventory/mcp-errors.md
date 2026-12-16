@@ -22,9 +22,10 @@ MCP results also carry every CLI error code (see [cli-errors.md](cli-errors.md))
 | `credential-rejected` | GitHub did not accept the server's read credential (401) |
 | `credential-forbidden` | GitHub refused this read for the server's credential (403): it lacks the permission or repository access |
 | `operation-not-served` | the host does not serve this governed publication for this repository |
-| `repository-not-served` | no knowledge is served for this repository id: unknown, not this principal's, or without a knowledge source |
+| `repository-not-served` | no knowledge (for the dispatch tools: no dispatch feed) is served for this repository id: unknown, not this principal's, or without a source |
 | `index-unavailable` | the repository's knowledge index or bundle cannot answer: missing, rejected or unreadable |
 | `index-busy` | another process is writing the knowledge index |
+| `feed-unavailable` | the host's dispatch feed for this repository could not be read; no other repository's is used |
 | `index-stale` | the knowledge index could not be brought up to date, and the host does not serve stale answers |
 | `task-limit` | too many tasks are working for this principal or this server |
 | `worker-lost` | the task's worker stopped renewing its claim before the task finished |

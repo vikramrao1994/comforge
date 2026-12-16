@@ -1435,19 +1435,33 @@ async function dispatchEvents(
   c: CallContext,
   input: { after?: number; pageSize?: number; types?: string[] },
 ): Promise<HandlerOutcome> {
-  const data = await dispatchRead(c, "comforge_dispatch_events", (f) =>
-    f.events({
-      ...(input.after !== undefined ? { after: input.after } : {}),
-      limit: input.pageSize ?? 50,
-      ...(input.types ? { types: input.types } : {}),
-    }),
-  );
+  // A page that would not fit one result is read again, smaller, rather than refused: the
+  // cursor makes the rest the next page's.
+  let limit = input.pageSize ?? 50;
+  let data: Record<string, unknown>;
+  for (;;) {
+    try {
+      data = await dispatchRead(c, "comforge_dispatch_events", (f) =>
+        f.events({
+          ...(input.after !== undefined ? { after: input.after } : {}),
+          limit,
+          ...(input.types ? { types: input.types } : {}),
+        }),
+      );
+      break;
+    } catch (error) {
+      if (!(error instanceof ToolRefusal && error.code === "result-too-large") || limit <= 1)
+        throw error;
+      limit = Math.max(1, Math.floor(limit / 2));
+    }
+  }
   const n = Array.isArray(data.events) ? data.events.length : 0;
   const gap = data.gap as { from?: number; to?: number } | null | undefined;
+  const shrunk = limit < (input.pageSize ?? 50);
   return success(
     "comforge_dispatch_events",
-    `${n} events${data.more === true ? " (more)" : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}`,
-    data,
+    `${n} events${data.more === true ? " (more)" : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}`,
+    shrunk ? { ...data, pageSize: limit } : data,
   );
 }
 

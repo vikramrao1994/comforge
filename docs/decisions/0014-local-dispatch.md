@@ -182,3 +182,30 @@ Added with revisions 3 and 4 of pull request #161 (2026-12-16), before any relea
 - **Identity is the lifecycle's to state.** A completion result's contract, issue, ticket,
   specification digest, verified head and runner are set from the lifecycle's record; the agent
   supplies only what it alone can say.
+
+## Amendment: seeing a dispatcher from elsewhere, without reaching it
+
+Added with revision 6 of pull request #161 (2026-12-16), before any release.
+
+- **Remote status is a projection pushed out, never a connection in.** The previous amendment left
+  MCP resources out; revision 6 asked for a remote, scoped read surface. It is built from what
+  already leaves the machine: the signed webhooks go to a receiver the developer runs
+  (`@comforge/dispatch/receiver`), which keeps a bounded store, and an MCP server reads that store
+  (`comforge_dispatch_status`, `comforge_dispatch_jobs`, `comforge_dispatch_job` and
+  `comforge_dispatch_events`, in the candidate `@comforge/mcp` 0.18.0). Refused: an MCP server or tunnel reaching the
+  dispatcher's machine, a relay service Comforge would operate, and any tool that starts,
+  authorizes or changes a job remotely. A remote reader learns what the dispatcher reported, as
+  late as its last delivery, and nothing it sends reaches the dispatcher.
+- **Tenancy is enforced where the data enters and where it leaves.** A receiver accepts an event
+  only from a declared sender, for a repository that sender was given, with every field matching
+  the published contract (identifiers only); a repository's GitHub id and name are pinned. The MCP
+  server answers a principal only for its own repositories, with one refusal for every reason a
+  feed is not there.
+- **Subscriptions where the transport has a connection.** Over stdio the status is a subscribable
+  resource; over the stateless Streamable HTTP this server uses, there is no connection to notify
+  on, so clients poll by cursor. Pushing resource updates through a 2026-07-28
+  `subscriptions/listen` stream is left for later.
+- **One producer today.** The journal is the only producer of these events. Lifecycle, validation,
+  security and artifact records are durable records, not event streams; projecting them is future
+  work, and the contract (`io.comforge.<area>.<noun>.<verb>.v1` types, a stable `id`, identifiers
+  only) is what such a producer would follow.

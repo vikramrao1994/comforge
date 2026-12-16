@@ -438,7 +438,14 @@ export function processes(world: World): ProcessPort {
           (b === "commit" || b === "no-outcome" || b === "dirty" || b === "fake-limit-text")
         ) {
           world.commits += 1;
-          head.sha = world.commits === 1 ? HEAD_2 : String(world.commits + 1).repeat(40);
+          // A 40-hex head for every commit (single digits repeat, as the named HEAD_n do).
+          const n = world.commits + 1;
+          head.sha =
+            world.commits === 1
+              ? HEAD_2
+              : n < 10
+                ? String(n).repeat(40)
+                : n.toString(16).padStart(40, "f");
           head.clean = b !== "dirty";
         }
         if (b === "blocked") return result({ stdout: done("blocked") });

@@ -163,6 +163,16 @@ nothing it sends back authorizes or starts anything.
 - A heartbeat each cycle: `status().heartbeat` says when the dispatcher last ran and whether that is
   stale.
 
+`@comforge/dispatch/receiver` is the other end, for a receiver you run (for example to read the
+dispatcher's state from a remote MCP server, `@comforge/mcp` `createStoreDispatch`):
+
+- `createDispatchReceiver({ config, store, env })` answers deliveries (`nodeListener` adapts it to
+  `node:http`): each sender has its own secret and repositories, every field is checked against the
+  published contract, replays are stale or deduplicated, and 2xx follows an fsync.
+- `openEventStore(dir, retention)` (one writer) and `openStoreReader(dir, …)` (any reader): per
+  repository, bounded by count and age; jobs are projected with verification, publication and CI
+  kept apart, and a reader behind retention is told the `gap`.
+
 ## Limits
 
 - macOS and Linux, on a local POSIX filesystem with hard links; Windows is refused.
