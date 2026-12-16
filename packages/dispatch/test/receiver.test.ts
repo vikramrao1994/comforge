@@ -759,3 +759,36 @@ describe("one contract: what the dispatcher emits is what a receiver accepts", (
     }
   });
 });
+
+describe("projection: what counts as published", () => {
+  test("a completion after a recovery is published; one that left delivery to the owner is not", async () => {
+    const s = setup();
+    const recovered = journalEvent(2, {
+      from: "uncertain",
+      to: "completed",
+      reasonCode: "recovered",
+      pullRequest: 101,
+    });
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(recovered, SECRET_A, s.clock.now));
+    const leftToOwner = journalEvent(
+      2,
+      { from: "verifying", to: "completed", reasonCode: "delivery-not-authorized" },
+      JOB_2,
+    );
+    await send(s.receiver, delivery(journalEvent(1, {}, JOB_2), SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(leftToOwner, SECRET_A, s.clock.now));
+    const jobs = new Map(
+      s.reader
+        .feed(REPO)
+        ?.jobs()
+        .jobs.map((j) => [j.jobId, j]),
+    );
+    expect(jobs.get(JOB)).toMatchObject({ state: "completed", published: true, pullRequest: 101 });
+    expect(jobs.get(JOB_2)).toMatchObject({
+      state: "completed",
+      published: false,
+      verification: "passed",
+    });
+  });
+});

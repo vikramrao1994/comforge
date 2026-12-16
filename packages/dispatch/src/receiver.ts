@@ -807,7 +807,14 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       j.severity = d.severity;
       if (d.from === "verifying")
         j.verification = d.to === "blocked" || d.to === "failed" ? "failed" : "passed";
-      if (d.to === "completed" && d.pullRequest !== undefined && !d.reason) j.published = true;
+      // Completed with a pull request: published, whether directly or after a recovery
+      // (`recovered`); a completion that left delivery to the owner has none.
+      if (
+        d.to === "completed" &&
+        d.pullRequest !== undefined &&
+        d.reason !== "delivery-not-authorized"
+      )
+        j.published = true;
     }
     jobs.set(jobId, j);
   }
