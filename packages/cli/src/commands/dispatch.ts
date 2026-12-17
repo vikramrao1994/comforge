@@ -388,6 +388,8 @@ function ports(
             repository: m.repository,
             association: { kind: m.association.kind, number: m.association.number },
             expiresAt: m.retention.expiresAt,
+            // What the bytes are, as the exchange sniffed them: checked against the name.
+            presentation: r.presentation,
           },
         };
       } catch (error) {

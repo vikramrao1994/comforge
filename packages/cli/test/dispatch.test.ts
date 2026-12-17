@@ -268,6 +268,7 @@ prompt=$(cat)
 printf '%s' "$prompt" > "$HOME/prompt.txt"
 spec=$(printf '%s\n' "$prompt" | grep -o '/[^ ]*comforge-dispatch/specification.md' | head -n 1)
 cp "$spec" spec-seen.txt
+cp "$(dirname "$spec")/completion-template.json" "$HOME/template.json"
 git status --porcelain > "$HOME/status-before-add.txt"
 git add spec-seen.txt
 git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: read the specification" -m "Ticket: ${TICKET}"
@@ -290,11 +291,12 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     expect(prompt).not.toContain("comforge context --initiative");
     // The completion template beside it: the narrative to fill, not the identity the lifecycle states.
     const template = JSON.parse(
-      readFileSync(
-        path.join(job.checkout, ".git", "comforge-dispatch", "completion-template.json"),
-        "utf8",
-      ),
+      readFileSync(path.join(world.root, "home", "template.json"), "utf8"),
     );
+    // What the dispatcher wrote for the attempt is gone once the attempt ended.
+    expect(
+      existsSync(path.join(job.checkout, ".git", "comforge-dispatch", "specification.md")),
+    ).toBe(false);
     expect(template).toMatchObject({ issueType: "implementation", outcome: "completed" });
     expect(Object.keys(template)).not.toContain("contract");
     expect(Object.keys(template)).not.toContain("ticketId");

@@ -7,8 +7,10 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  realpathSync,
   renameSync,
-  rmSync,
+  rmdirSync,
+  unlinkSync,
   writeSync,
 } from "node:fs";
 import path from "node:path";
@@ -47,41 +49,42 @@ export const InputFilename = z
   .string()
   .min(1)
   .max(128)
-  .refine((n) => safeInputName(n) === null, "a safe single file name");
+  .superRefine((n, ctx) => {
+    const why = safeInputName(n);
+    if (why)
+      ctx.addIssue({
+        code: "custom",
+        message: `not a safe input file name (${why}): letters, digits, '.', '_' and '-', starting with a letter or digit, at most 128, not a launchable type`,
+      });
+  });
 
-/** Types a desktop, shell or loader runs by name: never staged, whatever the manifest says. */
-const ACTIVE_EXTENSIONS = new Set([
-  "app",
-  "applescript",
-  "bash",
-  "bat",
-  "cmd",
-  "com",
-  "command",
-  "cpl",
-  "desktop",
-  "dll",
-  "dmg",
-  "dylib",
-  "exe",
-  "fish",
-  "hta",
-  "jar",
-  "lnk",
-  "msi",
-  "pkg",
-  "ps1",
-  "psm1",
-  "scpt",
-  "scr",
-  "sh",
-  "so",
-  "url",
-  "vbs",
-  "webloc",
-  "workflow",
-  "zsh",
-]);
+/**
+ * The only types an input may have: documents, data and images an agent reads. Anything else
+ * (a script, a program, an archive, an installer, a page with active content, a name without an
+ * extension) is refused, whatever the manifest says: never promoted to something that runs.
+ */
+export const INPUT_EXTENSIONS: Readonly<Record<string, "text" | "image" | "document">> = {
+  md: "text",
+  markdown: "text",
+  txt: "text",
+  text: "text",
+  json: "text",
+  jsonl: "text",
+  yaml: "text",
+  yml: "text",
+  toml: "text",
+  csv: "text",
+  tsv: "text",
+  log: "text",
+  diff: "text",
+  patch: "text",
+  png: "image",
+  jpg: "image",
+  jpeg: "image",
+  gif: "image",
+  webp: "image",
+  pdf: "document",
+};
 
 /** Why a name is unsafe, or null when it is one safe file name. */
 export function safeInputName(name: string): string | null {
@@ -90,8 +93,24 @@ export function safeInputName(name: string): string | null {
   if (name.includes("..")) return "a traversal";
   if (name.endsWith(".")) return "ends with a dot";
   const ext = name.includes(".") ? (name.split(".").at(-1) ?? "").toLowerCase() : "";
-  if (ACTIVE_EXTENSIONS.has(ext)) return "an executable or launchable type";
+  if (!(ext in INPUT_EXTENSIONS))
+    return `not an allowed type (${Object.keys(INPUT_EXTENSIONS).join(", ")})`;
   return null;
+}
+
+/**
+ * Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the
+ * extension: an image is an image, a text file is text. A disagreement is a disguise.
+ */
+export function presentationMatches(
+  filename: string,
+  presentation: "image" | "text" | "download" | undefined,
+): boolean {
+  if (presentation === undefined) return true;
+  const kind = INPUT_EXTENSIONS[(filename.split(".").at(-1) ?? "").toLowerCase()];
+  if (kind === "image") return presentation === "image";
+  if (kind === "text") return presentation === "text";
+  return presentation !== "image";
 }
 
 export const InputSchema = z
@@ -153,6 +172,33 @@ export function inputsBelongTo(inputs: readonly AuthorizedInput[], c: Candidate)
   );
 }
 
+/**
+ * The authorized input for a managed artifact, from its manifest (as `comforge artifacts list`
+ * or `@comforge/artifacts`' `list` reports it): what a host puts in an authorization's `inputs`.
+ * Refuses a manifest whose name or purpose an input cannot have.
+ */
+export function inputFromManifest(
+  manifest: {
+    id: string;
+    filename: string;
+    bytes: number;
+    sha256: string;
+    purpose: string;
+    association: { kind: "issue" | "pull-request"; number: number };
+  },
+  options: { required: boolean },
+): AuthorizedInput {
+  return InputSchema.parse({
+    id: manifest.id,
+    sha256: manifest.sha256,
+    bytes: manifest.bytes,
+    filename: manifest.filename,
+    purpose: manifest.purpose,
+    on: { kind: manifest.association.kind, number: manifest.association.number },
+    required: options.required,
+  });
+}
+
 /** What a tracker's verified artifact read returns (the CLI's: `@comforge/artifacts`). */
 export interface ArtifactFacts {
   id: string;
@@ -164,6 +210,8 @@ export interface ArtifactFacts {
   repository: string;
   association: { kind: "issue" | "pull-request"; number: number };
   expiresAt: string | null;
+  /** Optional: what the bytes are, as the exchange sniffed them (never the publisher's claim). */
+  presentation?: "image" | "text" | "download";
 }
 export type ArtifactRead =
   | { status: "ok"; manifest: ArtifactFacts; bytes: Uint8Array }
@@ -177,13 +225,35 @@ export interface ArtifactRequest {
   maxBytes: number;
 }
 
-/** Text an agent must never be handed: credentials of forges, clouds and model providers, and private keys. */
-const CREDENTIAL =
-  /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{40,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----)/;
+/**
+ * Credentials an agent must never be handed: tokens of forges, clouds, package registries,
+ * payment and model providers, chat apps, and private keys. A heuristic, not a guarantee: it
+ * reads the bytes as Latin-1 and as UTF-16, so a token embedded in a binary or a UTF-16 text is
+ * found; one inside compressed data (a PDF stream, an office document) or encoded (base64) is not.
+ */
+const CREDENTIAL = new RegExp(
+  [
+    "gh[pousr]_[A-Za-z0-9]{30,}",
+    "github_pat_[A-Za-z0-9_]{40,}",
+    "glpat-[A-Za-z0-9_-]{20,}",
+    "sk-ant-[A-Za-z0-9_-]{20,}",
+    "sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}",
+    "sk-[A-Za-z0-9]{40,}",
+    "(?:sk|rk)_live_[A-Za-z0-9]{20,}",
+    "(?:AKIA|ASIA)[0-9A-Z]{16}",
+    "aws_secret_access_key\\s*[=:]\\s*[A-Za-z0-9/+]{40}",
+    "AIza[0-9A-Za-z_-]{35}",
+    "npm_[A-Za-z0-9]{36}",
+    "xox[abeoprs]-[A-Za-z0-9-]{10,}",
+    "hf_[A-Za-z0-9]{30,}",
+    "-----BEGIN (?:[A-Z]+ )?PRIVATE KEY(?: BLOCK)?-----",
+    "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+  ].join("|"),
+);
 
 export function containsCredential(bytes: Uint8Array): boolean {
-  // Binary formats are scanned as Latin-1, so a token embedded in them is still found.
-  return CREDENTIAL.test(Buffer.from(bytes).toString("latin1"));
+  const b = Buffer.from(bytes);
+  return CREDENTIAL.test(b.toString("latin1")) || CREDENTIAL.test(b.toString("utf16le"));
 }
 
 export interface StagedInput {
@@ -220,30 +290,66 @@ const STATUS_REASON: Record<Exclude<ArtifactRead["status"], "ok">, Reason> = {
   unavailable: "input-unavailable",
 };
 
+/** Files the dispatcher writes for one launch, besides the staged inputs. */
+export const DISPATCH_INPUT_FILES = ["specification.md", "review.json", "completion-template.json"];
+
+/** Removes a tree without following a link anywhere: write permission restored dir by dir. */
+function removeTree(target: string): boolean {
+  let st: ReturnType<typeof lstatSync>;
+  try {
+    st = lstatSync(target);
+  } catch {
+    return true;
+  }
+  try {
+    if (st.isDirectory()) {
+      chmodSync(target, 0o700);
+      // Checked again: a directory swapped for a link in between is removed as a link.
+      if (!lstatSync(target).isDirectory()) {
+        unlinkSync(target);
+        return true;
+      }
+      let ok = true;
+      for (const name of readdirSync(target)) ok = removeTree(path.join(target, name)) && ok;
+      rmdirSync(target);
+      return ok;
+    }
+    unlinkSync(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Removes a staged input directory (and any half-staged one) under `parent`. Its files and the
- * directory are read-only by design, so write permission is restored first; nothing is followed
- * out of `parent`.
+ * Removes the staged input directories (and any half-staged one) under `parent`, and with
+ * `all` also the other files the dispatcher wrote there. Never follows a link, never throws:
+ * what it could not remove is counted, for the job's diagnostics.
  */
-export function clearStagedInputs(parent: string): void {
+export function clearStagedInputs(
+  parent: string,
+  options: { all?: boolean } = {},
+): {
+  removed: number;
+  failed: number;
+} {
+  const result = { removed: 0, failed: 0 };
   let names: string[];
   try {
-    if (!lstatSync(parent).isDirectory()) return;
+    if (!lstatSync(parent).isDirectory()) return result;
     names = readdirSync(parent);
   } catch {
-    return;
+    return result;
   }
   for (const name of names) {
-    if (!/^(?:inputs-[a-z0-9-]{1,80}|\.staging-[0-9a-f]{16})$/.test(name)) continue;
-    const dir = path.join(parent, name);
-    try {
-      const st = lstatSync(dir);
-      if (st.isDirectory()) chmodSync(dir, 0o700);
-    } catch {
-      continue;
-    }
-    rmSync(dir, { recursive: true, force: true });
+    const ours =
+      /^(?:inputs-[a-z0-9-]{1,80}|\.staging-[0-9a-f]{16})$/.test(name) ||
+      (options.all === true && DISPATCH_INPUT_FILES.includes(name));
+    if (!ours) continue;
+    if (removeTree(path.join(parent, name))) result.removed += 1;
+    else result.failed += 1;
   }
+  return result;
 }
 
 function writeExclusive(file: string, bytes: Uint8Array | string, mode: number): void {
@@ -370,6 +476,12 @@ export async function stageInputs(options: {
       fetched.push({ input, bytes: null, mime: null, problem: "expired" });
       continue;
     }
+    if (!presentationMatches(m.filename, m.presentation))
+      return {
+        ok: false,
+        reason: "input-unsafe",
+        detail: { artifact: input.id, problem: "type" },
+      };
     if (safeInputName(m.filename) !== null)
       return { ok: false, reason: "input-unsafe", detail: { artifact: input.id, problem: "name" } };
     if (containsCredential(r.bytes))
@@ -388,29 +500,47 @@ export async function stageInputs(options: {
     });
   }
 
-  // The parent must be a real directory: a link on the way would put the files somewhere else.
+  // The parent must be a real directory, and stay the same one: everything below is written
+  // under its resolved path, and its identity (device, inode) is checked again at the end. A link
+  // at the end of the path is refused; one swapped in on the way is caught by the identity check.
+  let parent: string;
+  let identity: { dev: number; ino: number };
   try {
     mkdirSync(options.parent, { recursive: true, mode: 0o700 });
     if (!lstatSync(options.parent).isDirectory()) return unavailable("parent");
+    parent = realpathSync(options.parent);
+    const st = lstatSync(parent);
+    if (!st.isDirectory()) return unavailable("parent");
+    identity = { dev: st.dev, ino: st.ino };
   } catch {
     return unavailable("parent");
   }
-  clearStagedInputs(options.parent);
+  const same = () => {
+    try {
+      const st = lstatSync(parent);
+      return st.isDirectory() && st.dev === identity.dev && st.ino === identity.ino;
+    } catch {
+      return false;
+    }
+  };
+  if (clearStagedInputs(parent).failed > 0) return unavailable("stale-inputs");
   if (!/^[a-z0-9-]{1,80}$/.test(options.label)) return unavailable("label");
-  const staging = path.join(options.parent, `.staging-${randomBytes(8).toString("hex")}`);
-  const final = path.join(options.parent, `inputs-${options.label}`);
+  const staging = path.join(parent, `.staging-${randomBytes(8).toString("hex")}`);
+  const final = path.join(parent, `inputs-${options.label}`);
   const staged: StagedInput[] = [];
   try {
     mkdirSync(staging, { mode: 0o700 });
     for (const f of fetched) {
       const name = `${f.input.id}-${f.input.filename}`;
       const file = path.join(staging, name);
-      if (path.dirname(file) !== staging || path.basename(file) !== name)
+      if (path.dirname(file) !== staging || path.basename(file) !== name) {
+        clearStagedInputs(parent);
         return {
           ok: false,
           reason: "input-unsafe",
           detail: { artifact: f.input.id, problem: "name" },
         };
+      }
       if (f.bytes) writeExclusive(file, f.bytes, 0o400);
       staged.push({
         id: f.input.id,
@@ -447,6 +577,13 @@ export async function stageInputs(options: {
     );
     chmodSync(staging, 0o500);
     renameSync(staging, final);
+    // The directory written into is still the one resolved at the start, and the staged
+    // directory is a real one inside it: otherwise nothing is handed over.
+    const st = lstatSync(final);
+    if (!same() || !st.isDirectory() || realpathSync(final) !== final) {
+      clearStagedInputs(parent);
+      return unavailable("parent-changed");
+    }
     return {
       ok: true,
       directory: final,
@@ -455,7 +592,7 @@ export async function stageInputs(options: {
       digest,
     };
   } catch {
-    clearStagedInputs(options.parent);
+    if (same()) clearStagedInputs(parent);
     return unavailable("write");
   }
 }

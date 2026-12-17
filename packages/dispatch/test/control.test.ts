@@ -403,7 +403,7 @@ describe("owner-signed commands", () => {
     expect(r.world.launchedAgents.length).toBe(2);
   });
 
-  test("a replayed, expired, misbound or forged command does nothing", async () => {
+  test("a forged, misbound, expired or unnamed command does nothing; an expired or unnamed retry is refused", async () => {
     const { r, owner, job, authorizationId } = await authorized();
     const stranger = pinnedKey();
     const other = randomUUID();
@@ -418,7 +418,7 @@ describe("owner-signed commands", () => {
       commandComment(
         command(
           owner,
-          { action: "cancel", jobId: job.operationId, authorizationId },
+          { action: "retry", jobId: job.operationId, authorizationId },
           T0 - 2 * 3_600_000,
         ),
       ),
@@ -426,7 +426,7 @@ describe("owner-signed commands", () => {
     post(
       r.world,
       commandComment(
-        command(owner, { action: "cancel", jobId: job.operationId, authorizationId: other }),
+        command(owner, { action: "retry", jobId: job.operationId, authorizationId: other }),
       ),
     );
     post(
@@ -448,11 +448,12 @@ describe("owner-signed commands", () => {
       ),
     );
     const scan = await r.dispatcher.scan({ record: true });
+    // Cancels and revokes first (the forged one and the misbound one), then the retries.
     expect(scan.controls.map((c) => [c.outcome, c.reason])).toEqual([
       ["refused", "authorization-mismatch"],
+      ["refused", "repository-mismatch"],
       ["refused", "authorization-expired"],
       ["refused", "authorization-mismatch"],
-      ["refused", "repository-mismatch"],
     ]);
     expect((await only(r)).state).toBe("ready");
   });
@@ -785,7 +786,7 @@ describe("host contracts", () => {
     const owner = pinnedKey();
     const unsigned = signedAuthorization(owner).authorization;
     const prepared = prepareAuthorization(unsigned);
-    expect(prepared.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(prepared.payloadDigest).toMatch(/^[0-9a-f]{64}$/);
     let signed = 0;
     const port = {
       keyId: owner.key.keyId,
@@ -796,7 +797,7 @@ describe("host contracts", () => {
     };
     const envelope = await signThrough(prepared.authorization, port, owner.key.publicKeyPem);
     expect(signed).toBe(1);
-    const { body, operationId } = controlComment(envelope, { note: "<!-- sneaky --> ```" });
+    const { body, operationId } = controlComment(envelope);
     expect(controlOperationOf(body)).toBe(operationId);
     expect(body).not.toContain("sneaky -->");
     expect(envelopesInComment(body)).toEqual([JSON.parse(JSON.stringify(envelope))]);

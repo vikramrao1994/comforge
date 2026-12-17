@@ -33,6 +33,7 @@ export {
   controlOperationId,
   controlOperationOf,
   MAX_COMMAND_LIFETIME_MS,
+  MAX_ENVELOPES_PER_COMMENT,
   prepareAuthorization,
   prepareCommand,
   resolveDispatchKeys,
@@ -42,12 +43,14 @@ export {
 } from "./control.ts";
 export {
   type AuthorizedInput,
+  INPUT_EXTENSIONS,
   InputSchema,
   InputSetSchema,
+  inputFromManifest,
   inputSetDigest,
   MAX_INPUT_FILE_BYTES,
   MAX_INPUT_FILES,
   MAX_INPUT_TOTAL_BYTES,
   safeInputName,
 } from "./inputs.ts";
-export { JOB_ID, jobIdFor, type Reason, SCHEMAS } from "./model.ts";
+export { JOB_ID, jobIdFor, jobIdOf, type Reason, SCHEMAS } from "./model.ts";

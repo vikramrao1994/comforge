@@ -14,7 +14,15 @@ import {
   type TrustedKey,
   verifyEnvelope,
 } from "./authorization.ts";
-import { GitHubId, IsoTime, JOB_ID, type Reason, RepositoryName, SCHEMAS } from "./model.ts";
+import {
+  GitHubId,
+  IsoTime,
+  JOB_ID,
+  Positive,
+  type Reason,
+  RepositoryName,
+  SCHEMAS,
+} from "./model.ts";
 
 /**
  * Remote dispatch control (0.3.0): the contracts an external host (a hosted control plane, an MCP
@@ -51,6 +59,11 @@ export const CommandSchema = z
     jobId: z.string().regex(JOB_ID),
     /** The authorization the command acts on: the job's current one (revoke: any it carried). */
     authorizationId: z.string().uuid(),
+    /**
+     * Optional: the job's specification issue, where the command is published. A dispatcher
+     * refuses a command whose issue is not its job's (`createDispatchControl` always sets it).
+     */
+    issue: Positive.optional(),
     issuedAt: IsoTime,
     expiresAt: IsoTime,
   })
@@ -101,6 +114,13 @@ export function verifyCommand(
   raw: unknown,
   trusted: readonly TrustedKey[],
   now: Date,
+  options: {
+    /**
+     * Cancel and revoke only narrow what may happen: verified (signature, key, form) whenever
+     * they are read, never refused for being late or early. A late revoke still revokes.
+     */
+    timelessNarrowing?: boolean;
+  } = {},
 ): { command: Command; keyId: string; envelopeDigest: string } {
   const envelope = CommandEnvelopeSchema.safeParse(raw);
   if (!envelope.success)
@@ -114,9 +134,10 @@ export function verifyCommand(
   if (!key) return refuse("authorization-mismatch", "signed by a key that is not trusted");
   if (!verifySignature(key, commandSigningBytes(parsed.data), envelope.data.signature))
     return refuse("authorization-mismatch", "the command signature is invalid");
-  if (Date.parse(parsed.data.issuedAt) > now.getTime() + CLOCK_SKEW_MS)
+  const timeless = options.timelessNarrowing === true && parsed.data.action !== "retry";
+  if (!timeless && Date.parse(parsed.data.issuedAt) > now.getTime() + CLOCK_SKEW_MS)
     refuse("authorization-mismatch", "the command is issued in the future");
-  if (Date.parse(parsed.data.expiresAt) <= now.getTime())
+  if (!timeless && Date.parse(parsed.data.expiresAt) <= now.getTime())
     refuse("authorization-expired", "the command has expired", {
       expiresAt: parsed.data.expiresAt,
     });
@@ -188,15 +209,19 @@ export function controlOperationId(envelope: unknown): string {
   return envelopeDigestOf(envelope).slice(0, 32);
 }
 
+/** Envelopes read from one comment, at most (a comment is 64 KiB, an envelope up to 8 KiB). */
+export const MAX_ENVELOPES_PER_COMMENT = 16;
+
 /**
- * The comment body that carries a signed authorization or command. The visible text is a
- * description for people; only the fenced JSON after the marker is read, and only as a claim to
- * verify. The body carries no private data: identifiers, a public key id and a signature.
+ * The comment body that carries a signed authorization or command: a fixed description, the one
+ * envelope, and the operation marker. Nothing else, and nothing a caller supplies: every word in
+ * it is either fixed text or part of what the owner signed. Only the fenced JSON after the marker
+ * is read, and only as a claim to verify. No private data: identifiers, a key id and a signature.
  */
-export function controlComment(
-  envelope: AuthorizationEnvelope | CommandEnvelope,
-  options: { note?: string } = {},
-): { body: string; operationId: string } {
+export function controlComment(envelope: AuthorizationEnvelope | CommandEnvelope): {
+  body: string;
+  operationId: string;
+} {
   const isCommand = "command" in envelope;
   const op = controlOperationId(envelope);
   const json = JSON.stringify(envelope);
@@ -204,14 +229,9 @@ export function controlComment(
   const summary = isCommand
     ? `Owner-signed dispatch command: **${(envelope as CommandEnvelope).command.action}** of job \`${(envelope as CommandEnvelope).command.jobId}\`.`
     : `Owner-signed dispatch authorization \`${String((envelope.authorization as { authorizationId?: unknown } | null)?.authorizationId ?? "?")}\`.`;
-  const note = (options.note ?? "")
-    .replace(/<!--|-->|```/g, "")
-    .slice(0, 500)
-    .trim();
   const body = [
     summary,
     "A local dispatcher verifies the signature against its owner's pinned keys before acting; posting or quoting this comment authorizes nothing.",
-    ...(note ? ["", note] : []),
     "",
     `<!-- ${isCommand ? COMMAND_MARKER : COMMENT_MARKER} -->`,
     "```json",
@@ -230,11 +250,13 @@ export function commandsInComment(body: string): unknown[] {
   const pattern = /<!--\s*comforge-dispatch-command:v1\s*-->\s*```json\s*\n([\s\S]{1,8192}?)\n```/g;
   for (const match of body.matchAll(pattern)) {
     try {
-      out.push(JSON.parse(match[1] as string));
+      const value: unknown = JSON.parse(match[1] as string);
+      // Only an object can be an envelope: anything else is skipped, never counted.
+      if (value && typeof value === "object" && !Array.isArray(value)) out.push(value);
     } catch {
       // Not JSON: not an envelope.
     }
-    if (out.length >= 4) break;
+    if (out.length >= MAX_ENVELOPES_PER_COMMENT) break;
   }
   return out;
 }
@@ -256,22 +278,30 @@ export interface SigningPort {
   sign(bytes: Uint8Array): Promise<Uint8Array>;
 }
 
-/** An unsigned authorization, validated: what a host shows the owner before asking to sign. */
+/** Schema issues as `path: message`, the root named `(root)`, at most eight. */
+const issuesOf = (error: z.ZodError): string[] =>
+  error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).slice(0, 8);
+
+/**
+ * An unsigned authorization, validated: what a host shows the owner before asking to sign.
+ * `payloadDigest` is the SHA-256 of the exact bytes that are signed: the digest the owner
+ * approves. (An envelope's `envelopeDigest`, the dispatcher's replay identity, is another hash.)
+ */
 export function prepareAuthorization(value: unknown): {
   authorization: Authorization;
   signingBytes: Uint8Array;
-  digest: string;
+  payloadDigest: string;
 } {
   const parsed = AuthorizationSchema.safeParse(value);
   if (!parsed.success)
-    return refuse("authorization-mismatch", "not a valid dispatch authorization", {
-      issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 8),
+    return refuse("authorization-invalid", "not a valid dispatch authorization", {
+      issues: issuesOf(parsed.error),
     });
   const bytes = signingBytes(parsed.data);
   return {
     authorization: parsed.data,
     signingBytes: bytes,
-    digest: createHash("sha256").update(bytes).digest("hex"),
+    payloadDigest: createHash("sha256").update(bytes).digest("hex"),
   };
 }
 
@@ -279,18 +309,18 @@ export function prepareAuthorization(value: unknown): {
 export function prepareCommand(value: unknown): {
   command: Command;
   signingBytes: Uint8Array;
-  digest: string;
+  payloadDigest: string;
 } {
   const parsed = CommandSchema.safeParse(value);
   if (!parsed.success)
-    return refuse("authorization-mismatch", "not a valid dispatch command", {
-      issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 8),
+    return refuse("command-invalid", "not a valid dispatch command", {
+      issues: issuesOf(parsed.error),
     });
   const bytes = commandSigningBytes(parsed.data);
   return {
     command: parsed.data,
     signingBytes: bytes,
-    digest: createHash("sha256").update(bytes).digest("hex"),
+    payloadDigest: createHash("sha256").update(bytes).digest("hex"),
   };
 }
 
@@ -335,7 +365,10 @@ export function validateEnvelope(
       type: "authorization" | "command";
       id: string;
       keyId: string;
+      /** The dispatcher's replay identity of the whole envelope. */
       envelopeDigest: string;
+      /** SHA-256 of the signed bytes: the digest an owner approved (`prepare*`'s `payloadDigest`). */
+      payloadDigest: string;
     }
   | { ok: false; reason: Reason; message: string } {
   try {
@@ -347,6 +380,7 @@ export function validateEnvelope(
         id: v.command.commandId,
         keyId: v.keyId,
         envelopeDigest: v.envelopeDigest,
+        payloadDigest: createHash("sha256").update(commandSigningBytes(v.command)).digest("hex"),
       };
     }
     const v = verifyEnvelope(raw, trusted, now);
@@ -356,6 +390,7 @@ export function validateEnvelope(
       id: v.authorization.authorizationId,
       keyId: v.keyId,
       envelopeDigest: v.envelopeDigest,
+      payloadDigest: createHash("sha256").update(signingBytes(v.authorization)).digest("hex"),
     };
   } catch (error) {
     if (error instanceof AuthorizationRefusal)

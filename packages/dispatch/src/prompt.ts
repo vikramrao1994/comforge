@@ -147,7 +147,9 @@ export function agentPrompt(
         ]
       : [
           `- \`comforge context --initiative ${options.initiative}\` (the initiative's brief);`,
-          `- \`comforge artifacts list --issue ${c.issue}\` and pull the inputs you need;`,
+          ...(inputs.artifacts
+            ? []
+            : [`- \`comforge artifacts list --issue ${c.issue}\` and pull the inputs you need;`]),
         ]),
     ...(inputs.artifacts
       ? [

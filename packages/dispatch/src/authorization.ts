@@ -29,7 +29,8 @@ import {
  * Two sources, and nothing else:
  *
  * - **signed**: canonical JSON signed with an owner Ed25519 key over
- *   `comforge-dispatch-authorization/v1\n<canonical JSON>`, verified against the trusted public
+ *   `comforge-dispatch-authorization/v1\n<canonical JSON>`, verified against the keys the
+ *   dispatcher's owner pinned for the repository (`signers`), or without pins the owner-grant
  *   keys of the repository's committed configuration (base revision). It may be handed to the
  *   dispatcher as a file or posted on the specification issue: the signature, not the place, is
  *   what makes it the owner's. Nonce, expiry (at most 7 days), launch budget and local
@@ -319,11 +320,13 @@ export function envelopesInComment(body: string): unknown[] {
     /<!--\s*comforge-dispatch-authorization:v1\s*-->\s*```json\s*\n([\s\S]{1,8192}?)\n```/g;
   for (const match of body.matchAll(pattern)) {
     try {
-      out.push(JSON.parse(match[1] as string));
+      const value: unknown = JSON.parse(match[1] as string);
+      // Only an object can be an envelope: anything else is skipped, never counted.
+      if (value && typeof value === "object" && !Array.isArray(value)) out.push(value);
     } catch {
       // Not JSON: not an envelope.
     }
-    if (out.length >= 4) break;
+    if (out.length >= 16) break;
   }
   return out;
 }

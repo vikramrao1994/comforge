@@ -50,7 +50,13 @@ export const PinnedKeySchema = z
       id = null;
     }
     if (id !== k.keyId)
-      ctx.addIssue({ code: "custom", message: "keyId is not the id of publicKeyPem" });
+      ctx.addIssue({
+        code: "custom",
+        message:
+          id === null
+            ? "publicKeyPem is not a PEM Ed25519 public key (a JSON string keeps its line breaks as \\n)"
+            : `keyId is not the id of publicKeyPem: its id is ${id}`,
+      });
   });
 
 /**
@@ -459,7 +465,9 @@ export function loadDispatchConfig(file: string, options: { uid?: number } = {})
     throw new ConfigError("config-unsafe", "the dispatch configuration is not a regular file", {
       file,
     });
-  if (uid !== undefined && stat.uid !== uid)
+  // The dispatcher's own user, or root: a root-owned file (not writable by group or others) is
+  // one an agent running as the dispatcher's user cannot change, so neither are its trust roots.
+  if (uid !== undefined && stat.uid !== uid && stat.uid !== 0)
     throw new ConfigError("config-unsafe", "the dispatch configuration is owned by another user", {
       file,
     });
@@ -488,7 +496,7 @@ export function loadDispatchConfig(file: string, options: { uid?: number } = {})
     if (
       !opened.isFile() ||
       opened.ino !== stat.ino ||
-      (uid !== undefined && opened.uid !== uid) ||
+      (uid !== undefined && opened.uid !== uid && opened.uid !== 0) ||
       (opened.mode & 0o022) !== 0
     )
       throw new ConfigError(

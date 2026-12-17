@@ -169,7 +169,8 @@ export interface JobRecord extends LedgerRecord {
   controlLog?: {
     commandId: string;
     action: string;
-    outcome: "applied" | "requested" | "refused" | "no-op";
+    /** `too-late`: a requested cancel the job outran (its delivery had already happened). */
+    outcome: "applied" | "requested" | "refused" | "no-op" | "too-late";
     reason: string | null;
     at: string;
   }[];
@@ -277,6 +278,13 @@ export interface DispatchStore {
   release(jobId: string, options?: { stale?: boolean }): Promise<void>;
   /** Records a nonce as used; false when it already was. */
   useNonce(nonce: string, detail: Record<string, string>): Promise<boolean>;
+  /**
+   * 0.3.0: marks a used nonce as settled: what it authorized (a grant attached, a command
+   * applied or refused) is done for good, however much later its job's bounded history forgets.
+   */
+  settleNonce(nonce: string): Promise<void>;
+  /** 0.3.0: whether a nonce is settled (see `settleNonce`). */
+  nonceSettled(nonce: string): Promise<boolean>;
   paused(): Promise<boolean>;
   setPaused(paused: boolean): Promise<void>;
   marker(name: string): Promise<Record<string, string | number | boolean | null> | null>;
@@ -627,6 +635,27 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
       }
     },
 
+    async settleNonce(nonce) {
+      if (!/^[0-9a-f]{32}$/.test(nonce)) return;
+      await cas<MarkerRecord>(
+        `nonce-${nonce}`,
+        () => ({
+          schema: "comforge-dispatch-marker/v1",
+          operationId: `nonce-${nonce}`,
+          version: 0,
+          value: { at: now() },
+        }),
+        (cur) =>
+          cur.value.settled === true ? null : { ...cur, value: { ...cur.value, settled: true } },
+      );
+    },
+
+    async nonceSettled(nonce) {
+      if (!/^[0-9a-f]{32}$/.test(nonce)) return false;
+      const r = (await ledger.get(`nonce-${nonce}`)) as MarkerRecord | null;
+      return r?.value.settled === true;
+    },
+
     async useNonce(nonce, detail) {
       if (!/^[0-9a-f]{32}$/.test(nonce)) return false;
       const fresh = await ledger.create({
@@ -641,6 +670,7 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
       const used = (await ledger.get(`nonce-${nonce}`)) as MarkerRecord | null;
       return (
         !!used &&
+        used.value.settled !== true &&
         Object.entries(detail).every(([k, v]) => used.value[k] === v) &&
         Object.keys(detail).length > 0
       );

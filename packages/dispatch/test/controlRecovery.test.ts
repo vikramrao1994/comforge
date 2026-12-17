@@ -306,7 +306,12 @@ describe("R1: a verified command survives process death at every boundary", () =
     // The pull request was already being opened: the job completes and says so.
     expect(run.job?.state).toBe("completed");
     const job = (await r.store.get(jobId)) as JobRecord;
-    expect(job.controlLog?.map((l) => [l.action, l.outcome])).toEqual([["cancel", "requested"]]);
+    // Requested while the delivery ran, then recorded as too late once it had happened.
+    expect(job.controlLog?.map((l) => [l.action, l.outcome])).toEqual([
+      ["cancel", "requested"],
+      ["cancel", "too-late"],
+    ]);
+    expect(job.events.some((e) => e.detail?.cancel === "too-late")).toBe(true);
   });
 });
 
@@ -438,5 +443,396 @@ describe("R2: fair, bounded control polling", () => {
     // The five issues the first poll did not reach come first.
     for (const issue of [26, 27, 28, 29, 30]) expect(next.has(issue)).toBe(true);
     expect(jobs.size).toBe(30);
+  });
+});
+
+// Regressions from the independent reviews (security SEC-n, recovery REC-n): each scenario a
+// reviewer confirmed with a test of its own, restated here against the fixed code.
+describe("review regressions", () => {
+  const grantBody = (owner: Signer, over: Parameters<typeof signedAuthorization>[1] = {}) => {
+    const g = signedAuthorization(owner, over);
+    return {
+      g,
+      body: `<!-- comforge-dispatch-authorization:v1 -->\n\`\`\`json\n${JSON.stringify(g)}\n\`\`\``,
+    };
+  };
+  const queued = async (owner: Signer, over: { authorization?: Record<string, unknown> } = {}) => {
+    const r = rig({ config: cfg(owner, over) });
+    await r.dispatcher.scan({ record: true });
+    const [job] = await r.store.list();
+    return { r, jobId: (job as JobRecord).operationId };
+  };
+
+  test("SEC-1, REC-1: a revoke posted after its grant, both unseen, wins: the grant never runs", async () => {
+    const owner = signer();
+    const { r, jobId } = await queued(owner);
+    const { g, body } = grantBody(owner);
+    post(r.world, 12, body);
+    post(r.world, 12, commentOf(command(owner, "revoke", jobId, g.authorization.authorizationId)));
+    post(r.world, 12, "a later comment");
+    await r.dispatcher.scan({ record: true });
+    await r.dispatcher.scan({ record: true });
+    const job = (await r.store.get(jobId)) as JobRecord;
+    expect(job.state).toBe("awaiting_authorization");
+    expect(job.revokedAuthorizations).toEqual([g.authorization.authorizationId]);
+    expect((await r.dispatcher.runOnce({ execute: true })).ran).toBe(false);
+  });
+
+  test("SEC-1: a grant and its cancel on a job discovered in this very scan: cancelled, never launched", async () => {
+    const owner = signer();
+    const r = rig({ config: cfg(owner) });
+    const { g, body } = grantBody(owner);
+    post(r.world, 12, body);
+    const jobId = `job-${"0".repeat(32)}`;
+    // The job id a host computes for this work: the dispatcher's own.
+    const { jobIdOf } = await import("../src/index.ts");
+    const id = jobIdOf({
+      repositoryId: REPO_ID,
+      ticket: "ACME-101",
+      issue: 12,
+      specDigest: DIGEST,
+    });
+    expect(id).not.toBe(jobId);
+    post(r.world, 12, commentOf(command(owner, "cancel", id, g.authorization.authorizationId)));
+    await r.dispatcher.scan({ record: true });
+    expect((await r.store.get(id))?.state).toBe("cancelled");
+    expect(r.world.launchedAgents).toEqual([]);
+  });
+
+  test("REC-2: a cancel for a job queued this scan, on an issue another open job shares, is not dropped", async () => {
+    const owner = signer();
+    const { r, jobId } = await queued(owner);
+    const first = signedAuthorization(owner);
+    post(
+      r.world,
+      12,
+      `<!-- comforge-dispatch-authorization:v1 -->\n\`\`\`json\n${JSON.stringify(first)}\n\`\`\``,
+    );
+    await r.dispatcher.scan({ record: true });
+    expect((await r.store.get(jobId))?.state).toBe("ready");
+    // A new specification revision: a second job on the same issue, with a grant and its cancel.
+    r.world.issues.set(12, {
+      open: true,
+      digestMatches: true,
+      ticket: "ACME-101",
+      digest: "d".repeat(64),
+    });
+    const { jobIdOf } = await import("../src/index.ts");
+    const second = jobIdOf({
+      repositoryId: REPO_ID,
+      ticket: "ACME-101",
+      issue: 12,
+      specDigest: "d".repeat(64),
+    });
+    const g2 = signedAuthorization(owner, { specDigest: "d".repeat(64) });
+    post(
+      r.world,
+      12,
+      `<!-- comforge-dispatch-authorization:v1 -->\n\`\`\`json\n${JSON.stringify(g2)}\n\`\`\``,
+    );
+    post(
+      r.world,
+      12,
+      commentOf(command(owner, "cancel", second, g2.authorization.authorizationId)),
+    );
+    post(r.world, 12, "later");
+    await r.dispatcher.scan({ record: true });
+    await r.dispatcher.scan({ record: true });
+    expect((await r.store.get(second))?.state).toBe("cancelled");
+  });
+
+  test("REC-3: a revoke written between the pre-launch recheck and the launch record stops the launch", async () => {
+    const owner = signer();
+    const inner = createMemoryLedger() as unknown as Ledger<StoredRecord>;
+    const r = rig({ config: cfg(owner), ledger: inner });
+    await r.dispatcher.scan({ record: true });
+    const [job] = await r.store.list();
+    const jobId = (job as JobRecord).operationId;
+    const a = await r.dispatcher.authorize({ jobId, expectDigest: DIGEST });
+    // The completion template is read after the recheck, right before the launch is recorded.
+    const other = rig({ world: r.world, config: cfg(owner), ledger: inner, clock: r.clock });
+    r.world.gitDir = `${r.world.root}/gitdir`;
+    (await import("node:fs")).mkdirSync(r.world.gitDir, { recursive: true });
+    let fired = false;
+    r.world.issues.set(12, { ...(r.world.issues.get(12) as never) });
+    const original = r.world.agent.beforeExit;
+    let reads = 0;
+    r.world.onSpecificationRead = async () => {
+      reads += 1;
+      // The third read: after the pre-launch recheck, while the inputs for the launch are written.
+      if (fired || reads < 3) return;
+      fired = true;
+      post(r.world, 12, commentOf(command(owner, "revoke", jobId, a.authorizationId as string)));
+      await other.dispatcher.scan({ record: true });
+    };
+    const run = await r.dispatcher.runOnce({ execute: true });
+    r.world.agent.beforeExit = original;
+    expect(fired).toBe(true);
+    expect([run.job?.state, (await r.store.get(jobId))?.reason]).toEqual([
+      "blocked",
+      "authorization-revoked",
+    ]);
+    expect(r.world.launchedAgents).toEqual([]);
+    expect((await r.store.get(jobId))?.authorization?.launchesUsed).toBe(0);
+  });
+
+  test("SEC-2: a revoke read after its own expiry still revokes", async () => {
+    const owner = signer();
+    const { r, jobId } = await queued(owner);
+    const { g, body } = grantBody(owner);
+    post(r.world, 12, body);
+    await r.dispatcher.scan({ record: true });
+    post(
+      r.world,
+      12,
+      commentOf(command(owner, "revoke", jobId, g.authorization.authorizationId, {})),
+    );
+    r.clock.now += 3 * 3_600_000; // the dispatcher was offline past the command's expiry
+    await r.dispatcher.scan({ record: true });
+    expect((await r.store.get(jobId))?.revokedAuthorizations).toEqual([
+      g.authorization.authorizationId,
+    ]);
+  });
+
+  test("SEC-4: turning signed authorization off stops jobs it already authorized", async () => {
+    const owner = signer();
+    const inner = createMemoryLedger() as unknown as Ledger<StoredRecord>;
+    const r = rig({ config: cfg(owner), ledger: inner });
+    await r.dispatcher.scan({ record: true });
+    post(r.world, 12, grantBody(owner).body);
+    await r.dispatcher.scan({ record: true });
+    const off = rig({
+      world: r.world,
+      ledger: inner,
+      clock: r.clock,
+      config: cfg(owner, {
+        authorization: { signed: false, issueComments: false, commands: false },
+      }),
+    });
+    const run = await off.dispatcher.runOnce({ execute: true });
+    expect(run.job?.state).toBe("blocked");
+    expect(r.world.launchedAgents).toEqual([]);
+  });
+
+  test("SEC-7: a reserved retry naming an authorization the job no longer carries is refused", async () => {
+    const owner = signer();
+    const inner = createMemoryLedger() as unknown as Ledger<StoredRecord>;
+    const { r, jobId, authorizationId } = await readyJob({ ledger: inner, owner });
+    r.world.agent.script = ["exit-1", "exit-1"];
+    await r.dispatcher.runOnce({ execute: true });
+    const crashing = crashingLedger(
+      inner,
+      (rec) => ((rec as JobRecord).controlPending ?? []).length > 0,
+    );
+    const dying = rig({ world: r.world, config: cfg(owner), ledger: crashing, clock: r.clock });
+    post(r.world, 12, commentOf(command(owner, "retry", jobId, authorizationId)));
+    await dying.dispatcher.scan({ record: true }).catch(() => {});
+    // Meanwhile the owner authorizes the failed job anew, locally.
+    const back = restart(r, owner, inner);
+    await back.dispatcher.authorize({ jobId, expectDigest: DIGEST });
+    const scan = await back.dispatcher.scan({ record: true });
+    expect(scan.controls).toEqual([
+      expect.objectContaining({
+        action: "retry",
+        outcome: "refused",
+        reason: "authorization-mismatch",
+      }),
+    ]);
+  });
+
+  test("REC-6: a retry never drops a cancel requested while the job was active", async () => {
+    const { r, owner, jobId, authorizationId } = await readyJob();
+    r.world.lifecycle.deliver = "refused";
+    r.world.onDeliver = async () => {
+      post(r.world, 12, commentOf(command(owner, "cancel", jobId, authorizationId)));
+      await r.dispatcher.scan({ record: true });
+    };
+    await r.dispatcher.runOnce({ execute: true });
+    const held = (await r.store.get(jobId)) as JobRecord;
+    expect([held.state, held.cancelRequested]).toEqual(["blocked", true]);
+    const e = await r.dispatcher.retry(jobId, { execute: true }).catch((x) => x);
+    expect(e.detail?.reason).toBe("cancel-requested");
+  });
+
+  test("REC-7: reserved cancels settle even after remote control was turned off", async () => {
+    const owner = signer();
+    const inner = createMemoryLedger() as unknown as Ledger<StoredRecord>;
+    const { r, jobId, authorizationId } = await readyJob({ ledger: inner, owner });
+    const crashing = crashingLedger(
+      inner,
+      (rec) => ((rec as JobRecord).controlPending ?? []).length > 0,
+    );
+    const dying = rig({ world: r.world, config: cfg(owner), ledger: crashing, clock: r.clock });
+    post(r.world, 12, commentOf(command(owner, "cancel", jobId, authorizationId)));
+    await dying.dispatcher.scan({ record: true }).catch(() => {});
+    const off = rig({
+      world: r.world,
+      ledger: inner,
+      clock: r.clock,
+      config: cfg(owner, { authorization: { issueComments: false, commands: false } }),
+    });
+    await off.dispatcher.scan({ record: true });
+    expect((await r.store.get(jobId))?.state).toBe("cancelled");
+  });
+
+  test("REC-4: a settled command is never applied again, even after its job's history forgot it", async () => {
+    const { r, owner, jobId, authorizationId } = await readyJob({ launches: 3 });
+    r.world.agent.script = ["exit-1", "exit-1", "exit-1"];
+    await r.dispatcher.runOnce({ execute: true });
+    post(r.world, 12, commentOf(command(owner, "retry", jobId, authorizationId)));
+    await r.dispatcher.scan({ record: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect((await r.store.get(jobId))?.state).toBe("failed");
+    // The bounded history forgets it (as after 100 later commands).
+    await r.store.update(jobId, (j) => ({ ...j, controlHistory: [], controlLog: [] }));
+    const scan = await r.dispatcher.scan({ record: true });
+    expect(scan.controls).toEqual([
+      expect.objectContaining({
+        action: "retry",
+        outcome: "refused",
+        reason: "authorization-replayed",
+      }),
+    ]);
+    expect((await r.store.get(jobId))?.state).toBe("failed");
+  });
+
+  test("REC-8: two pollers reading one grant: exactly one reports it applied", async () => {
+    const owner = signer();
+    const inner = createMemoryLedger() as unknown as Ledger<StoredRecord>;
+    const r = rig({ config: cfg(owner), ledger: inner });
+    await r.dispatcher.scan({ record: true });
+    post(r.world, 12, grantBody(owner).body);
+    const other = restart(r, owner, inner);
+    const [a, b] = await Promise.all([
+      r.dispatcher.scan({ record: true }),
+      other.dispatcher.scan({ record: true }),
+    ]);
+    const applied = [...a.controls, ...b.controls].filter(
+      (c) => c.type === "authorization" && c.outcome === "applied",
+    );
+    expect(applied.length).toBe(1);
+  });
+});
+
+describe("isolation regressions (ISO-n)", () => {
+  test("ISO-1: a job with input files never runs beside another job, in either order", async () => {
+    const owner = signer();
+    const world = newWorld();
+    world.issues.set(13, { open: true, digestMatches: true, ticket: "ACME-102", digest: DIGEST });
+    world.discoverable.push({ repositoryId: REPO_ID, kind: "initial", issue: 13 });
+    const r = rig({
+      world,
+      config: cfg(owner, { limits: { globalConcurrent: 4, perRepositoryConcurrent: 4 } }),
+    });
+    await r.dispatcher.scan({ record: true });
+    const jobs = await r.store.list();
+    const plain = jobs.find((j) => j.candidate.issue === 12) as JobRecord;
+    const withInputs = jobs.find((j) => j.candidate.issue === 13) as JobRecord;
+    await r.dispatcher.authorize({ jobId: plain.operationId, expectDigest: DIGEST });
+    const g = signedAuthorization(owner, {
+      ticket: "ACME-102",
+      issue: 13,
+      inputs: [
+        {
+          id: `art_${"a".repeat(24)}`,
+          sha256: "a".repeat(64),
+          bytes: 5,
+          filename: "brief.md",
+          purpose: "input",
+          on: { kind: "issue", number: 13 },
+          required: true,
+        },
+      ],
+    });
+    await r.dispatcher.authorize({ jobId: withInputs.operationId, envelope: g });
+    // The plain job is active: the job with inputs waits.
+    await r.store.update(plain.operationId, (j) => ({ ...j, state: "running" }));
+    const held = await r.dispatcher.runOnce({ execute: true });
+    expect([held.ran, held.reason]).toEqual([false, "limits"]);
+    // The job with inputs is active: nothing else starts.
+    await r.store.update(plain.operationId, (j) => ({ ...j, state: "ready" }));
+    await r.store.update(withInputs.operationId, (j) => ({ ...j, state: "running" }));
+    const none = await r.dispatcher.runOnce({ execute: true });
+    expect([none.ran, none.reason]).toEqual([false, "limits"]);
+  });
+
+  test("ISO-3, ISO-8: cleanup removes read-only nested directories and planted links, follows none, never throws", async () => {
+    const { clearStagedInputs } = await import("../src/index.ts");
+    const fs = await import("node:fs");
+    const root = newWorld().root;
+    const parent = `${root}/dispatch`;
+    const outside = `${root}/outside`;
+    fs.mkdirSync(`${parent}/inputs-a1/sub`, { recursive: true });
+    fs.mkdirSync(outside);
+    fs.writeFileSync(`${outside}/keep.txt`, "keep");
+    fs.writeFileSync(`${parent}/inputs-a1/sub/f.txt`, "x");
+    fs.symlinkSync(outside, `${parent}/inputs-a1/link`);
+    fs.symlinkSync(outside, `${parent}/inputs-a2`);
+    fs.writeFileSync(`${parent}/specification.md`, "spec");
+    fs.chmodSync(`${parent}/inputs-a1/sub`, 0o500);
+    fs.chmodSync(`${parent}/inputs-a1`, 0o500);
+    const r = clearStagedInputs(parent, { all: true });
+    expect(r).toEqual({ removed: 3, failed: 0 });
+    expect(fs.readdirSync(parent)).toEqual([]);
+    expect(fs.readFileSync(`${outside}/keep.txt`, "utf8")).toBe("keep");
+  });
+
+  test("ISO-4: the credential heuristic finds common tokens, also in UTF-16", async () => {
+    const { containsCredential } = await import("../src/index.ts");
+    const enc = (s: string) => new TextEncoder().encode(s);
+    for (const t of [
+      `ghp_${"a".repeat(36)}`,
+      `sk-proj-${"a".repeat(40)}`,
+      `ASIA${"A".repeat(16)}`,
+      `npm_${"a".repeat(36)}`,
+      `AIza${"a".repeat(35)}`,
+      `sk_live_${"a".repeat(24)}`,
+      "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+    ])
+      expect([t, containsCredential(enc(`token: ${t}\n`))]).toEqual([t, true]);
+    expect(
+      containsCredential(new Uint8Array(Buffer.from(`x ghp_${"b".repeat(36)} y`, "utf16le"))),
+    ).toBe(true);
+    expect(containsCredential(enc("# Brief\nThe label is zebra.\n"))).toBe(false);
+  });
+
+  test("ISO-5: only allowed types, and the sniffed type must agree with the name", async () => {
+    const { safeInputName, presentationMatches } = await import("../src/index.ts");
+    for (const bad of [
+      "run.py",
+      "page.html",
+      "icon.svg",
+      "setup.deb",
+      "binary",
+      "x.terminal",
+      "a.docm",
+    ])
+      expect([bad, safeInputName(bad)]).not.toEqual([bad, null]);
+    for (const good of ["brief.md", "mockup.png", "data.csv", "spec.pdf"])
+      expect(safeInputName(good)).toBeNull();
+    expect(presentationMatches("mockup.png", "text")).toBe(false);
+    expect(presentationMatches("notes.md", "image")).toBe(false);
+    expect(presentationMatches("spec.pdf", "download")).toBe(true);
+  });
+
+  test("ISO-6: with inputs handed over, the prompt never sends the agent to GitHub for them", async () => {
+    const { agentPrompt, SCHEMAS: S } = await import("../src/index.ts");
+    const c = {
+      schema: S.candidate,
+      kind: "initial" as const,
+      repository: REPO,
+      repositoryId: REPO_ID,
+      ticket: "ACME-101",
+      issue: 12,
+      specDigest: DIGEST,
+      baseBranch: "main",
+    };
+    const p = agentPrompt(c, {
+      initiative: "ACME-101",
+      structuredOutput: true,
+      inputs: { artifacts: "/x/inputs-a1/inputs.json" },
+    });
+    expect(p).not.toContain("comforge artifacts list");
+    expect(p).toContain("/x/inputs-a1/inputs.json");
   });
 });

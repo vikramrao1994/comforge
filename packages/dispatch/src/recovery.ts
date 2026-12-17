@@ -94,6 +94,8 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "isolation-unsupported": "security-sensitive",
   "ci-passing": "permanent",
   "ci-failing": "permanent",
+  "authorization-invalid": "permanent",
+  "command-invalid": "permanent",
   "input-missing": "permanent",
   // Other bytes than the authorized ones, or bytes no agent may be handed: a person looks.
   "input-changed": "security-sensitive",

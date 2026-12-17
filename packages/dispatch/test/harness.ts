@@ -100,6 +100,8 @@ export interface World {
   commentFailures: number;
   /** Called when an executed delivery starts (before anything is pushed). */
   onDeliver?: () => Promise<void> | void;
+  /** Called on every specification read (the dispatcher reads it again right before a launch). */
+  onSpecificationRead?: () => Promise<void> | void;
   keys: TrustedKey[];
   identity: { repository: string; repositoryId: number; defaultBranch: string };
   /** Refs `discover` returns. */
@@ -218,6 +220,7 @@ export function tracker(world: World): TrackerPort {
       return world.discoverable;
     },
     async specification(issue) {
+      await world.onSpecificationRead?.();
       const i = world.issues.get(issue);
       return i
         ? {

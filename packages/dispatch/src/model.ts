@@ -120,6 +120,33 @@ export const jobIdFor = (c: Candidate): string =>
 
 export const JOB_ID = /^job-[0-9a-f]{32}$/;
 
+/**
+ * The job id of a unit of work from the identifiers that make it, without a full candidate:
+ * what a host computes to name the job an owner approves (the dispatcher reports the same id).
+ */
+export function jobIdOf(
+  work:
+    | { repositoryId: number; ticket: string; issue: number; specDigest: string }
+    | {
+        repositoryId: number;
+        ticket: string;
+        revision: { pullRequest: number; reviewedHead: string; reviewDigest: string };
+      },
+): string {
+  const key =
+    "revision" in work
+      ? [
+          "revision",
+          work.repositoryId,
+          work.ticket,
+          work.revision.pullRequest,
+          work.revision.reviewedHead,
+          work.revision.reviewDigest,
+        ].join("\n")
+      : ["initial", work.repositoryId, work.ticket, work.issue, work.specDigest].join("\n");
+  return `job-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`;
+}
+
 // --- the state machine --------------------------------------------------------------------
 
 export const JOB_STATES = [
@@ -258,6 +285,9 @@ export const REASONS = [
   "ci-failing",
   // 0.1.0, delivery (added, never renamed): the agent's completion result failed its contract.
   "completion-invalid",
+  // 0.3.0, remote control (added, never renamed): a payload a host prepared does not match its schema.
+  "authorization-invalid",
+  "command-invalid",
   // 0.3.0, verified artifact handoff (added, never renamed):
   "input-missing",
   "input-changed",
