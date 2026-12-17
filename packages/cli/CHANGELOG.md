@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+
+- dispatch: authorize --replace, run --once --scan, watch --attended, doctor --repository, events --lifecycle, a repository fence, and the cleanup port; cleanup names stepIds; start records startedAt and cleanup mergeObservedAt; lifecycleFacts.
+- The dispatch tracker reports who GitHub authenticated as a specification issue's author, so a repository's pinned `publishers` policy has an identity to weigh. Identity only, read from the API; no command, flag or output changed.
+- cleanup takes allowSteps and expectInitiative (embedder options, refused before a step runs); every writing dispatch action is fenced; events --lifecycle refuses --deliver and --format journal; the delivery plan counts lifecycle events; lifecycle facts key settled writes anew.
+- Depends on @comforge/core 0.5.0 and @comforge/github 0.8.0, and peers @comforge/dispatch 0.4.0, whose hardening, cleanup port and lifecycle events the dispatch command uses.
+
 ## 0.23.0
 
 - dispatch: a job's authorized artifact inputs are read through a read-only, verified @comforge/artifacts exchange, and each scan reports the signed authorizations and commands it applied or refused. Takes effect with @comforge/dispatch 0.3.0.
