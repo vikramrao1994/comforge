@@ -823,6 +823,24 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
 }
 
 /**
+ * The read side of an event store, for any storage: what a feed reads. The file store's reader
+ * (`openStoreReader`) is one; a consumer that keeps the receiver's events elsewhere (a database it
+ * already operates, behind its own `EventStoreWriter`) implements this and passes it to
+ * `createFeedReader`, so the projection, paging, gap and freshness rules stay this package's.
+ * Every name is a lower-case `owner/name`. Implementations only read.
+ */
+export interface FeedStorePort {
+  /** The repository's pinned identity and next receiver sequence; null when nothing was stored. */
+  repository(name: string): { name: string; repositoryId: string | null; nextSeq: number } | null;
+  /** The repository's retained events, in receiver sequence order (oldest first). */
+  events(name: string): readonly StoredEvent[];
+  /** The newest receipt time (ISO 8601) of any of these sources' heartbeats; null when none. */
+  lastHeartbeat(sources: readonly string[]): string | null;
+  /** A value that changes whenever the repository's retained events change. */
+  stamp(name: string): string;
+}
+
+/**
  * Opens a store directory for reading. Files are re-read only when they changed; a reader never
  * writes, so it runs beside the receiver in any process with read access.
  */
@@ -834,7 +852,6 @@ export function openStoreReader(
     now?: () => number;
   },
 ): StoreReader {
-  const now = options.now ?? (() => Date.now());
   const cache = new Map<string, { key: string; lines: StoredEvent[] }>();
   const stamp = (file: string): string => {
     try {
@@ -853,11 +870,47 @@ export function openStoreReader(
     cache.set(id, { key, lines });
     return lines;
   };
+  return createFeedReader(
+    {
+      repository(name) {
+        const entry = readState(directory, false).repositories[repositoryKey(name)];
+        return entry
+          ? { name: entry.name, repositoryId: entry.repositoryId, nextSeq: entry.nextSeq }
+          : null;
+      },
+      events: (name) => linesOf(repositoryKey(name)),
+      lastHeartbeat(sources) {
+        const beats = readState(directory, false).heartbeats;
+        let last: string | null = null;
+        for (const id of sources) {
+          const b = beats[id];
+          if (b && (!last || b.receivedAt > last)) last = b.receivedAt;
+        }
+        return last;
+      },
+      stamp: (name) => stamp(fileOf(directory, repositoryKey(name))),
+    },
+    options,
+  );
+}
 
+/**
+ * A reader over any store's read side: each repository's status, job summaries, one job and its
+ * events, and its event pages with retention gaps and replaced-store cursors. The same answers
+ * `openStoreReader` gives over the file store, for the same events.
+ */
+export function createFeedReader(
+  port: FeedStorePort,
+  options: {
+    sources: readonly ReceiverSource[];
+    staleAfterSeconds: number;
+    now?: () => number;
+  },
+): StoreReader {
+  const now = options.now ?? (() => Date.now());
   return {
     feed(repository) {
       const want = repository.toLowerCase();
-      const key = repositoryKey(want);
       const allowedSources = options.sources
         .filter((s) => s.repositories.some((r) => r.toLowerCase() === want))
         .map((s) => s.id);
@@ -866,22 +919,17 @@ export function openStoreReader(
       const declared = options.sources
         .flatMap((s) => s.repositories)
         .find((r) => r.toLowerCase() === want);
-      const known = () => readState(directory, false).repositories[key];
+      const known = () => port.repository(want);
       if (!known() && !declared) return null;
       const entryNow = () =>
         known() ?? { name: declared as string, repositoryId: null, nextSeq: 1 };
-      const lines = () => linesOf(key);
+      const lines = () => port.events(want);
       const freshness = (): {
         last: string | null;
         age: number | null;
         state: FeedStatus["heartbeat"]["state"];
       } => {
-        const beats = readState(directory, false).heartbeats;
-        let last: string | null = null;
-        for (const id of allowedSources) {
-          const b = beats[id];
-          if (b && (!last || b.receivedAt > last)) last = b.receivedAt;
-        }
+        const last = port.lastHeartbeat(allowedSources);
         const age = last ? Math.max(0, Math.round((now() - Date.parse(last)) / 1000)) : null;
         return {
           last,
@@ -962,7 +1010,9 @@ export function openStoreReader(
           const limit = Math.min(Math.max(o.limit ?? 50, 1), 200);
           const after = Math.max(o.after ?? 0, 0);
           const oldest = all[0]?.seq ?? null;
-          const newest = entryNow().nextSeq - 1;
+          // The recorded next sequence may lag what was stored (the file store's state file is
+          // rewritten only on a new repository or a trim): the newest retained event bounds it.
+          const newest = Math.max(entryNow().nextSeq - 1, all.at(-1)?.seq ?? 0);
           const gap =
             o.after !== undefined && oldest !== null && oldest > after + 1
               ? { from: after + 1, to: oldest - 1 }
@@ -998,7 +1048,7 @@ export function openStoreReader(
         version() {
           // The freshness is part of it: a dispatcher going quiet changes the status by itself.
           const f = freshness();
-          return `${stamp(fileOf(directory, key))}|${f.last ?? ""}|${f.state}`;
+          return `${port.stamp(want)}|${f.last ?? ""}|${f.state}`;
         },
       };
     },

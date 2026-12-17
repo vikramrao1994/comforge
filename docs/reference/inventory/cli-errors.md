@@ -2,7 +2,7 @@
 
 <a id="cli-error-codes-and-exit-statuses-comforgecli-0182"></a>
 
-# CLI error codes and exit statuses (`@comforge/cli` 0.22.0)
+# CLI error codes and exit statuses (`@comforge/cli` 0.22.1)
 
 | Exit | Name |
 |---|---|

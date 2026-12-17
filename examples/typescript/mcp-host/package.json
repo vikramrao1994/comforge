@@ -12,7 +12,7 @@
   "dependencies": {
     "@comforge/cli": "0.22.0",
     "@comforge/knowledge": "0.1.2",
-    "@comforge/mcp": "0.17.0"
+    "@comforge/mcp": "0.18.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

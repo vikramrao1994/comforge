@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.22.1 and peers @comforge/dispatch 0.2.0 (the receiver's feed port).",
+  "breaking": null,
+  "covers": ["677ff7da741643b5e1dfbf9999ec492279076dee"]
+}

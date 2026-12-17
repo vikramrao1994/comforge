@@ -615,7 +615,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.1.0
+## `@comforge/dispatch` 0.2.0
 
 ### `@comforge/dispatch`
 
@@ -772,6 +772,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ReceiverSourceSchema` | schema | — |
 | `STORE_SCHEMA` | constant | — |
 | `createDispatchReceiver` | function | A webhook receiver over a store. |
+| `createFeedReader` | function | A reader over any store's read side: each repository's status, job summaries, one job and its events, and its event pages with retention gaps and replaced-st… |
 | `nodeListener` | function | The receiver as a `node:http` request listener. |
 | `openEventStore` | function | Opens a store directory for writing (mode 700, files 600). |
 | `openStoreReader` | function | Opens a store directory for reading. |
@@ -781,7 +782,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.22.0
+## `@comforge/cli` 0.22.1
 
 ### `@comforge/cli`
 
@@ -935,7 +936,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.18.0
+## `@comforge/mcp` 0.18.1
 
 ### `@comforge/mcp`
 
