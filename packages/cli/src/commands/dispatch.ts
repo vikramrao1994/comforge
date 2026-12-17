@@ -283,6 +283,10 @@ function ports(
           ticket: r.verification?.ticketId ?? null,
           digest: r.verification?.digest ?? null,
           isPullRequest: false,
+          // Who GitHub authenticated as the author, from the API's own representation of the
+          // issue. Identity only: the dispatcher weighs it against the repository's pinned
+          // `publishers` policy, and the issue's own text is never part of it.
+          publisher: r.publisher,
           // Only verified text: the agent reads it as data, never an unverified edit.
           text:
             r.verified && typeof r.specification === "string"

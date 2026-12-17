@@ -34,9 +34,28 @@ export const DEFAULT_LIMITS: EvidenceLimits = { perPage: 100, maxPages: 10, maxT
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 const SHA = /^[0-9a-f]{40}$/;
 
-const User = z.object({ login: z.string() }).nullable().optional();
+/**
+ * An account GitHub names. `id` and `type` are read where GitHub sends them: a login is
+ * renameable and, once released, reusable, so an immutable numeric id is what a trust decision
+ * should be pinned to (`@comforge/core`'s publisher provenance). Both stay optional, so an older
+ * or partial response still parses and simply states nothing.
+ */
+const User = z
+  .object({
+    login: z.string(),
+    id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+    type: z.string().optional(),
+  })
+  .nullable()
+  .optional();
 const Label = z.union([z.string(), z.object({ name: z.string() })]);
-const App = z.object({ slug: z.string() }).nullable().optional();
+const App = z
+  .object({
+    slug: z.string(),
+    id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  })
+  .nullable()
+  .optional();
 const IssueSchema = z.object({
   number: z.number().int().positive(),
   title: z.string(),
@@ -196,6 +215,10 @@ export interface IssueEvidence {
   body: UntrustedText;
   state: string;
   author: string | null;
+  /** GitHub's immutable numeric account id of the author, when it sent one. Prefer it to `author`. */
+  authorId: number | null;
+  /** GitHub's account type of the author (`User`, `Bot`, `Organization`), when it sent one. */
+  authorType: string | null;
   labels: string[];
   url: string;
   createdAt: string;
@@ -204,6 +227,8 @@ export interface IssueEvidence {
   authorAssociation: string;
   /** The GitHub App the issue was created through, when GitHub said. Attribution, not authority. */
   performedViaGitHubApp: string | null;
+  /** That app's immutable numeric id, when GitHub sent one. */
+  performedViaGitHubAppId: number | null;
   closedAt: string | null;
   /** GitHub's comment count, when it said. */
   commentCount: number | null;
@@ -652,12 +677,15 @@ export function createGitHubEvidence(options: {
     body: untrusted(i.body),
     state: i.state,
     author: i.user?.login ?? null,
+    authorId: i.user?.id ?? null,
+    authorType: i.user?.type ?? null,
     labels: (i.labels ?? []).map((l) => (typeof l === "string" ? l : l.name)),
     url: i.html_url,
     createdAt: i.created_at,
     updatedAt: i.updated_at,
     authorAssociation: i.author_association ?? "",
     performedViaGitHubApp: i.performed_via_github_app?.slug ?? null,
+    performedViaGitHubAppId: i.performed_via_github_app?.id ?? null,
     closedAt: i.closed_at ?? null,
     commentCount: i.comments ?? null,
   });

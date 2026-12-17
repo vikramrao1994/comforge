@@ -54,3 +54,23 @@ export {
   safeInputName,
 } from "./inputs.ts";
 export { JOB_ID, jobIdFor, jobIdOf, type Reason, SCHEMAS } from "./model.ts";
+export {
+  type ExportPreparedInput,
+  exportPrepared,
+  MAX_PREPARED_LIFETIME_MS,
+  PREPARED_ACTIONS,
+  PREPARED_REFUSALS,
+  PREPARED_SCHEMA,
+  PREPARED_VERSION,
+  type PreparedAction,
+  PreparedBindingSchema,
+  type PreparedRefusal,
+  type PreparedRequest,
+  PreparedRequesterSchema,
+  PreparedRequestSchema,
+  preparedBytes,
+  preparedDigestOf,
+  type RestoredPrepared,
+  type RestorePreparedOptions,
+  restorePrepared,
+} from "./prepared.ts";

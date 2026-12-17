@@ -531,6 +531,55 @@ the start, so an idle dispatcher shows up by its heartbeat alone.
   so it cannot block the rest. A 401 or 403 says the configuration is wrong (secret, repositories)
   and is retried until you fix it.
 
+## Pin who may publish a specification
+
+A specification digest is integrity, not provenance. It says the issue's title and body still hash
+to the digest its marker records — nothing about who wrote them. The digest is unkeyed, so anyone
+who can open an issue in the repository can publish a marker whose digest matches their own text,
+and the dispatcher would read it as a verified specification. From dispatch 0.4.0 you pin which
+accounts or apps a published specification is accepted from, per repository:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "repositories": {
+    "widgets": {
+      "repository": "acme/widgets",
+      "repositoryId": 4242,
+      "checkout": "/work/widgets",
+      "publishers": { "mode": "enforce", "accountIds": [1001], "appIds": [77] }
+    }
+  }
+}
+```
+
+- **Pin ids, not names.** `accountIds` is GitHub's immutable numeric account id
+  (`gh api users/alice --jq .id`); `appIds` is the numeric id of an app a specification is
+  published through (`performed_via_github_app`). A login is renameable and, once released,
+  reusable, so `logins` and `appSlugs` are weighed only with `"allowLogins": true` and are
+  reported as a weak match. Pinning a login beside ids refuses an account whose login matches and
+  whose id does not: a same-name, different-identity account never inherits the pinned one's trust.
+- **Apps and bots are separate.** A person publishing *through* an app is reported as
+  `delegated-app` and matches on whichever of the two you pinned. Pinning only the app does not
+  also trust everyone who can drive it, and pinning only the person does not trust the app.
+- **Nothing in the repository can add a publisher.** The policy is read here and nowhere else:
+  not from the base branch, a task branch, an issue, a comment, an artifact or an agent.
+- **Where it is enforced.** Every read of a specification: discovery, when a candidate is bound,
+  and at every recheck before a launch, a retry or a delivery. A publisher revoked after an
+  approval stops the launch. A refused candidate is `publisher-untrusted`, with the exact
+  provenance reason in its detail, and it is never retried automatically.
+- **Fail closed.** With `"mode": "enforce"` and no identity to weigh — a tracker that reports
+  none — the candidate is refused rather than accepted on the digest alone.
+- **Migration.** Without `publishers`, nothing changes: no publisher is weighed, exactly as before
+  0.4.0. Start with `"mode": "observe"`, which computes the same verdict, refuses nothing, and
+  reports each refusal's reason in `dispatch scan`, so you can see which ids to pin before you
+  enforce. `"mode": "disabled"` weighs nothing even with ids pinned. An enforcing policy that pins
+  nothing is refused by the configuration itself.
+- **Revocation.** `revokedAccountIds`, `revokedAppIds` and `revokedLogins` refuse an identity
+  wherever it is pinned; a revocation always wins.
+
+An accepted publisher is still not an authorization. The owner's signed authorization, the exact
+issue, head, review digest, artifact binding and launch budget are all still required.
+
 ## Control it from your own control plane
 
 An owner can approve one exact job, or cancel, revoke or retry it, from a hosted control plane
@@ -691,23 +740,88 @@ What this does not give you:
 
 ### Compose it in an MCP host
 
-`createDispatchControl(host)` from `@comforge/mcp` gives a host four calls:
+`createDispatchControl(host)` from `@comforge/mcp` gives a host five calls:
 
-- `prepare`: validates a request and returns the exact payload and its `payloadDigest`.
+- `prepare`: validates a request and returns the exact payload and its `payloadDigest`, and the
+  portable record of that preparation (`prepared`).
+- `restore`: reads one persisted record back and verifies it. Reads only.
 - `submit`: signs and publishes. It takes back only a payload `prepare` issued to the same
-  principal within the hour. Signing happens only after the host's `approve` returns that digest
-  and an approver who is not the requester. The dispatcher's pinned keys must verify the
-  signature. Publication is one `issue.comment` through the host's `@comforge/github` writer, so
-  a repeat is answered from the writer's ledger, not posted twice.
+  principal within the hour, or the record of that same preparation. Signing happens only after
+  the host's `approve` returns that digest and an approver who is not the requester. The
+  dispatcher's pinned keys must verify the signature. Publication is one `issue.comment` through
+  the host's `@comforge/github` writer, so a repeat is answered from the writer's ledger, not
+  posted twice.
 - `reconcile`: settles a publication whose answer was lost.
 - `inspect`: reads the signed comments on an issue and checks them. It returns no key material.
 
 The host supplies the repositories it serves (with their numeric ids), the principal check
 (`admit`, on every call), the owner's approval channel, the signer, its copy of the dispatcher's
 keys and the writer. No tool is registered for it: a model's tool call can neither approve nor
-sign. Each answer names its stage (`prepared`, `refused`, `approval-denied`, `published`,
-`publication-unverified` or `publication-uncertain`) and never claims the job ran. Whether it
-ran is in the dispatcher's own events (`comforge_dispatch_job`).
+sign. Each answer names its stage (`prepared`, `restored`, `refused`, `approval-denied`,
+`expired`, `stale`, `claimed`, `published`, `publication-unverified` or `publication-uncertain`)
+and never claims the job ran. Whether it ran is in the dispatcher's own events
+(`comforge_dispatch_job`).
+
+### Let an approval survive a restart
+
+An approval is a person's, so preparing a request and approving it are minutes apart. By default a
+prepared request lives in that process only and a restart loses every pending approval. Supply a
+`prepared` store and the host can read the request back afterwards and submit it as if nothing had
+stopped:
+
+```ts [host.ts (excerpt)]
+const control = await createDispatchControl({
+  ...hostHooks,
+  prepared: () => ({
+    async put({ requestId, recordDigest, expiresAt, record }) {
+      db.query("insert into prepared values (?, ?, ?, ?, 0)").run(requestId, recordDigest, expiresAt, JSON.stringify(record));
+    },
+    async get(requestId) {
+      const row = db.query("select record, recordDigest from prepared where requestId = ?").get(requestId);
+      return row ? { record: JSON.parse(row.record), recordDigest: row.recordDigest } : null;
+    },
+    // One transaction, one winner: the only thing keeping two hosts from publishing twice.
+    async claim(requestId) {
+      return db.query("update prepared set claimed = 1 where requestId = ? and claimed = 0").run(requestId).changes === 1;
+    },
+    async forget(requestId) {
+      db.query("delete from prepared where requestId = ?").run(requestId);
+    },
+  }),
+});
+
+const prepared = await control.prepare(principal, "widgets", request);
+// … the process restarts; the owner is still deciding …
+const again = await control.restore(principal, "widgets", { requestId: prepared.prepared.requestId });
+if (again.stage === "restored") await control.submit(principal, "widgets", { requestId: again.prepared.requestId });
+```
+
+- **A record is the request, never the approval.** It carries no owner decision, no signature, no
+  key id and no credential, and restoring one asks the owner again, signs through your port again
+  and publishes through your writer again. Nothing is skipped and nothing is renewed: `expiresAt`
+  is the preparation's, so a record that has outlived it is `expired`, not refreshed.
+- **A record is untrusted input on the way back in.** Every read checks its schema and version,
+  its digest against its own bytes, the payload's digest re-derived from the payload, that the
+  record and its payload agree about repository, issue, job and revision, and the expiry. A
+  payload edited in your store is `stale`, not signed as the approved one. A record of another
+  schema or version is refused, never partly read.
+- **It is bound to its requester.** A record names the principal that prepared it, so another
+  principal — admitted or not — can neither read it back nor submit it.
+- **Your store is the authority.** Once you supply one, a record is always read back from it by
+  its own request id, even when the caller also hands the bytes in, so a record your host never
+  prepared (or has already forgotten) is `not-prepared` rather than published. Only a host with no
+  store is answered from the record it passes, where that record is its own copy by construction.
+- **What you must guarantee.** Keep records where only your host writes them (its own
+  authenticated row or trusted store), never where a caller or a model can put one: a digest says
+  only that the bytes are self-consistent, not who wrote them. Make `claim` a real
+  compare-and-set, so it returns true at most once per record across processes and hosts. `forget`
+  a record once it is published, refused or expired. Never add a token or a key to one.
+- **Duplicates and lost answers.** A second submit of a claimed record is `claimed`: nothing is
+  approved, signed or published. A publication whose answer was lost is still settled by
+  `reconcile`, which reads GitHub — never by submitting again. Nothing here claims exactly-once
+  delivery of an external effect.
+- **SQLite is an illustration.** The library needs no database, no network service and no key: any
+  durable store with a transaction will do, and the ephemeral default stays available.
 
 ### What to expect
 

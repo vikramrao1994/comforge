@@ -102,6 +102,28 @@ export {
   type LifecycleRequest,
 } from "./lifecycle.ts";
 export {
+  describeProvenance,
+  PROVENANCE_REFUSALS,
+  PROVENANCE_SCHEMA,
+  type ProvenanceInput,
+  type ProvenanceRefusal,
+  PUBLISHER_ATTRIBUTIONS,
+  PUBLISHER_MATCHES,
+  PUBLISHER_POLICY_MODES,
+  type PublisherAttribution,
+  type PublisherIdentity,
+  type PublisherMatch,
+  type PublisherPolicy,
+  type PublisherPolicyInput,
+  type PublisherPolicyMode,
+  PublisherPolicySchema,
+  type PublisherTrust,
+  type SpecificationIntegrity,
+  type SpecificationProvenance,
+  UNPINNED_PUBLISHER_POLICY,
+  verifySpecificationProvenance,
+} from "./provenance.ts";
+export {
   createReceiptProtocol,
   RECEIPT_MAX_AGE_MS,
   type Receipt,

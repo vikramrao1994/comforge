@@ -16,6 +16,7 @@ import {
   createDispatchControl,
   type DispatchControl,
   type DispatchControlHost,
+  type PreparedStore,
 } from "../../packages/mcp/src/dispatchControl.ts";
 import { createStoreDispatch } from "../../packages/mcp/src/dispatchStore.ts";
 import type { RemoteHost } from "../../packages/mcp/src/host.ts";
@@ -469,5 +470,335 @@ describe("hosted composition over HTTP", () => {
     expect((await remoteJob())?.state).toBe("completed");
     await client.close();
     receiver.close();
+  });
+});
+
+// --- U5: durable, portable prepared approvals ----------------------------------------------------
+
+/**
+ * A host-owned prepared store, written the way a real one must be: records keyed by their own
+ * request id, a durable claim that succeeds exactly once, and retention under the host's control.
+ * Backed by a Map here; a real host uses its own authenticated table, and `bun:sqlite` or
+ * `node:sqlite` is only one illustrative adapter.
+ */
+function preparedStore() {
+  const rows = new Map<string, { recordDigest: string; expiresAt: string; record: Record<string, unknown>; claimed: boolean }>();
+  const calls: string[] = [];
+  const store: PreparedStore = {
+    async put(entry) {
+      calls.push(`put:${entry.requestId}`);
+      // A real store writes the record as bytes; JSON here, so a test can edit what was "stored".
+      rows.set(entry.requestId, {
+        recordDigest: entry.recordDigest,
+        expiresAt: entry.expiresAt,
+        record: JSON.parse(JSON.stringify(entry.record)) as Record<string, unknown>,
+        claimed: false,
+      });
+    },
+    async get(requestId) {
+      calls.push(`get:${requestId}`);
+      const row = rows.get(requestId);
+      return row ? { record: row.record, recordDigest: row.recordDigest } : null;
+    },
+    async claim(requestId) {
+      calls.push(`claim:${requestId}`);
+      const row = rows.get(requestId);
+      if (!row || row.claimed) return false;
+      row.claimed = true;
+      return true;
+    },
+    async forget(requestId) {
+      calls.push(`forget:${requestId}`);
+      rows.delete(requestId);
+    },
+  };
+  return { store, rows, calls };
+}
+
+describe("durable prepared approvals survive a restart", () => {
+  const durable = async (w: ReturnType<typeof world>) => {
+    const s = preparedStore();
+    const c = await control({ ...w.host, prepared: () => s.store });
+    return { s, c };
+  };
+
+  test("prepare stores the record; a fresh service submits it and publishes once", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    expect(prepared.stage).toBe("prepared");
+    expect(prepared.prepared?.stored).toBe(true);
+    expect(s.rows.size).toBe(1);
+    expect(w.written).toEqual([]);
+
+    // The process stops here. Everything in memory is gone; only the host's store remains.
+    const after = await control({ ...w.host, prepared: () => s.store });
+    const requestId = prepared.prepared?.requestId as string;
+    const restored = await after.restore(PERSON, "widgets", { requestId });
+    expect(restored).toMatchObject({ stage: "restored", issue: 12, jobId: j.operationId });
+    // Exactly the bytes and digest the owner would have been shown before the restart.
+    expect(restored.payload).toEqual(prepared.payload as Record<string, unknown>);
+    expect(restored.payloadDigest).toBe(prepared.payloadDigest);
+
+    const out = await after.submit(PERSON, "widgets", { requestId });
+    expect(out).toMatchObject({ stage: "published", dispatcher: "not-observed" });
+    expect(w.approvals.length).toBe(1);
+    expect((w.r.world.comments.get(12) ?? []).length).toBe(1);
+    const scan = await w.r.dispatcher.scan({ record: true });
+    expect(scan.controls[0]).toMatchObject({ type: "authorization", outcome: "applied" });
+  });
+
+  test("the claim is durable and exactly once: a duplicate submit is `claimed`, never published twice", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    expect((await c.submit(PERSON, "widgets", { requestId })).stage).toBe("published");
+
+    // Another process, the same record: the claim is taken, so nothing is approved or signed.
+    const other = await control({ ...w.host, prepared: () => s.store });
+    const again = await other.submit(PERSON, "widgets", { requestId });
+    expect(again).toMatchObject({ stage: "claimed", reason: "already-claimed" });
+    expect(w.approvals.length).toBe(1);
+    expect((w.r.world.comments.get(12) ?? []).length).toBe(1);
+  });
+
+  test("the claim is taken before the owner is asked, so a denied approval is not retried blind", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    w.state.approve = "no";
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    expect(await c.submit(PERSON, "widgets", { requestId })).toMatchObject({
+      stage: "approval-denied",
+      reason: "owner-declined",
+    });
+    expect(s.calls.filter((k) => k.startsWith("claim:")).length).toBe(1);
+    w.state.approve = "yes";
+    expect((await c.submit(PERSON, "widgets", { requestId })).stage).toBe("claimed");
+    expect(w.written).toEqual([]);
+  });
+
+  test("a payload edited in the host's store is refused, not signed as the approved one", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    const row = s.rows.get(requestId) as { record: Record<string, unknown> };
+    const payload = row.record.payload as Record<string, unknown>;
+    row.record.payload = { ...payload, maxLaunches: 3, delivery: "ready" };
+    const out = await c.submit(PERSON, "widgets", { requestId });
+    expect(out).toMatchObject({ stage: "stale", reason: "prepared-digest-mismatch" });
+    expect(w.approvals).toEqual([]);
+    expect(w.written).toEqual([]);
+  });
+
+  test("a record of another schema or version is refused, never partly read", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    const row = s.rows.get(requestId) as { record: Record<string, unknown>; recordDigest: string };
+    row.record.version = 2;
+    row.recordDigest = "0".repeat(64);
+    expect(await c.submit(PERSON, "widgets", { requestId })).toMatchObject({
+      stage: "stale",
+      reason: "prepared-unsupported",
+    });
+  });
+
+  test("an expired preparation is `expired` and is never refreshed", async () => {
+    const clock = { now: Date.parse("2026-12-15T10:00:00Z") };
+    const w = world(clock);
+    const { c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    clock.now += 61 * 60_000;
+    expect(await c.restore(PERSON, "widgets", { requestId })).toMatchObject({
+      stage: "expired",
+      reason: "prepared-expired",
+    });
+    expect(await c.submit(PERSON, "widgets", { requestId })).toMatchObject({ stage: "expired" });
+    expect(w.approvals).toEqual([]);
+  });
+
+  test("a record is bound to its principal and its repository binding", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    const ELSE: Principal = {
+      id: "someone-else",
+      profiles: ["publisher"],
+      repositories: ["widgets"],
+    };
+    expect(await c.submit(ELSE, "widgets", { requestId })).toMatchObject({
+      stage: "stale",
+      reason: "prepared-mismatch",
+    });
+    expect(w.approvals).toEqual([]);
+    expect(s.calls).not.toContain(`claim:${requestId}`);
+  });
+
+  test("a caller-supplied record is still only a request: every later check still runs", async () => {
+    const w = world();
+    const { c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const record = prepared.prepared?.record as Record<string, unknown>;
+    const recordDigest = prepared.prepared?.recordDigest as string;
+    // Handed in rather than read from the store: accepted as a request, and the owner is still
+    // asked, the signature still checked against the pinned keys, the publication still the
+    // host's writer's.
+    w.state.approve = "self";
+    expect(await c.submit(PERSON, "widgets", { record, recordDigest })).toMatchObject({
+      stage: "approval-denied",
+      reason: "self-approval",
+    });
+    expect(w.written).toEqual([]);
+  });
+
+  test("without a store, a caller's record whose digest does not match its bytes is refused", async () => {
+    const w = world();
+    const c = await control(w.host);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const record = prepared.prepared?.record as Record<string, unknown>;
+    expect(await c.submit(PERSON, "widgets", { record, recordDigest: "1".repeat(64) })).toMatchObject({ stage: "stale", reason: "prepared-digest-mismatch" });
+    expect(w.approvals).toEqual([]);
+  });
+
+  test("with a store, the store is the authority: a record it never held is not submittable", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const record = prepared.prepared?.record as Record<string, unknown>;
+    const recordDigest = prepared.prepared?.recordDigest as string;
+    // The host forgets it (retention, or it was never its own): a caller handing the same bytes
+    // back gets `not-prepared`, not a publication, because the store decides what was prepared.
+    await s.store.forget(record.requestId as string);
+    expect(await c.submit(PERSON, "widgets", { record, recordDigest })).toMatchObject({
+      reason: "not-prepared",
+    });
+    expect(w.approvals).toEqual([]);
+    expect(w.written).toEqual([]);
+  });
+
+  test("restoring reads only: no approval, no signature, no claim, no publication", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    for (let i = 0; i < 3; i += 1) expect((await c.restore(PERSON, "widgets", { requestId })).stage).toBe("restored");
+    expect(w.approvals).toEqual([]);
+    expect(w.written).toEqual([]);
+    expect(s.calls).not.toContain(`claim:${requestId}`);
+    // Still submittable afterwards: a read changed nothing.
+    expect((await c.submit(PERSON, "widgets", { requestId })).stage).toBe("published");
+  });
+
+  test("a reader may not submit, and an unserved repository is refused", async () => {
+    const w = world();
+    const { c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const requestId = prepared.prepared?.requestId as string;
+    expect(await c.restore(STRANGER, "widgets", { requestId })).toMatchObject({
+      reason: "not-admitted",
+    });
+    expect(await c.restore(PERSON, "gadgets", { requestId })).toMatchObject({
+      reason: "repository-not-served",
+    });
+    // A record belongs to the principal that prepared it, so even another admitted principal
+    // cannot read it back or submit it — the requester is part of what the record binds.
+    expect(await c.restore(READER, "widgets", { requestId })).toMatchObject({
+      stage: "stale",
+      reason: "prepared-mismatch",
+    });
+    expect(await c.submit(READER, "widgets", { requestId })).toMatchObject({
+      reason: "prepared-mismatch",
+    });
+    expect(w.written).toEqual([]);
+  });
+
+  test("without a store, control is ephemeral: the record is returned but nothing is persisted", async () => {
+    const w = world();
+    const c = await control(w.host);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    expect(prepared.prepared?.stored).toBe(false);
+    expect(prepared.prepared?.recordDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(await c.restore(PERSON, "widgets", { requestId: prepared.prepared?.requestId as string })).toMatchObject({ reason: "no-prepared-store" });
+    // The payload path still works exactly as before, in this process.
+    const out = await c.submit(PERSON, "widgets", {
+      payload: prepared.payload,
+      payloadDigest: prepared.payloadDigest,
+    });
+    expect(out.stage).toBe("published");
+  });
+
+  test("a record holds no signature, key or credential", async () => {
+    const w = world();
+    const { c } = await durable(w);
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    const text = JSON.stringify(prepared.prepared?.record);
+    for (const forbidden of ["signature", "keyId", "PRIVATE KEY", "ghp_", "sk-ant"]) expect(text).not.toContain(forbidden);
+  });
+
+  test("a store that refuses to write is a refusal, never a silently ephemeral preparation", async () => {
+    const w = world();
+    const c = await control({
+      ...w.host,
+      prepared: () => ({
+        async put() {
+          throw new Error("/srv/host/db is read-only");
+        },
+        async get() {
+          return null;
+        },
+        async claim() {
+          return true;
+        },
+        async forget() {},
+      }),
+    });
+    const j = await job(w.r);
+    const prepared = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    expect(prepared).toMatchObject({ stage: "refused", reason: "prepared-not-stored" });
+    // The host's own path never leaks through a refusal.
+    expect(JSON.stringify(prepared)).not.toContain("/srv/host");
+  });
+
+  test("a command is as portable as an authorization", async () => {
+    const w = world();
+    const { s, c } = await durable(w);
+    const j = await job(w.r);
+    const auth = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    await c.submit(PERSON, "widgets", { requestId: auth.prepared?.requestId as string });
+    await w.r.dispatcher.scan({ record: true });
+    const cancel = await c.prepare(PERSON, "widgets", {
+      action: "cancel",
+      issue: 12,
+      jobId: j.operationId,
+      authorizationId: auth.id,
+    });
+    expect(cancel.prepared?.stored).toBe(true);
+    const after = await control({ ...w.host, prepared: () => s.store });
+    const out = await after.submit(PERSON, "widgets", {
+      requestId: cancel.prepared?.requestId as string,
+    });
+    expect(out).toMatchObject({ stage: "published", action: "cancel", issue: 12 });
+    await w.r.dispatcher.scan({ record: true });
+    expect((await w.r.store.get(j.operationId))?.state).toBe("cancelled");
   });
 });

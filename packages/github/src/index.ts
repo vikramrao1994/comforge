@@ -48,6 +48,7 @@ export {
   listAdvisoryReviews,
 } from "./reviews.ts";
 export {
+  publisherOf,
   type Reconciliation,
   readSpecificationIssue,
   reconcileSpecification,

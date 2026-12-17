@@ -57,10 +57,20 @@ also bind its job id and the exact artifact inputs the agent is given, which the
 reads, verifies and stages read-only itself. Owner-signed `cancel`, `revoke` and `retry`
 commands (`comforge-dispatch-command/v1`) act on one job and its authorization. Both travel as
 issue comments read by the existing poll. A host prepares and signs them through its own signing
-port with `@comforge/dispatch/control`. A label,
+port with `@comforge/dispatch/control`, and since 0.4.0 may persist that preparation as a portable
+`comforge-dispatch-prepared/v1` record, so an approval survives the host's restart without the
+host reimplementing approval or signing. A label,
 comment text, an advisory review or a published specification never authorizes anything. The
 authorization and the work are checked again before the launch and before delivery, and
 `deliver` keeps its own authorization.
+
+Since 0.4.0 a repository may also pin **who** may publish a specification (`publishers`). A
+specification digest is integrity only — it is unkeyed, so anyone who can open an issue in the
+repository can publish a marker whose digest matches their own text. The dispatcher weighs the
+account or app the tracker authenticated as the author against the owner's pinned policy at every
+read of a specification, prefers immutable provider ids to renameable logins, and refuses a
+candidate it cannot place (`publisher-untrusted`). Without a policy nothing is weighed, exactly as
+before. An accepted publisher is still not an authorization.
 
 ## Job states
 

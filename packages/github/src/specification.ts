@@ -1,5 +1,6 @@
 import type {
   PublishedMarker,
+  PublisherIdentity,
   SpecificationProtocol,
   SpecificationVerification,
 } from "@comforge/core";
@@ -23,6 +24,28 @@ export interface SpecificationIssueEvidence {
   specification: string | null;
   /** A marker is present and the current title and body still hash to it. */
   verified: boolean;
+  /**
+   * Who GitHub says published the issue, as `@comforge/core`'s publisher provenance takes it:
+   * the authenticated author's immutable id, login and account type, and the app the issue was
+   * created through. Read from the API's own representation, never from the issue's text.
+   *
+   * It is identity, not integrity and not authority: pass it with the repository's pinned policy
+   * to `verifySpecificationProvenance`, which decides, and even an accepted verdict authorizes
+   * nothing.
+   */
+  publisher: PublisherIdentity;
+}
+
+/** The publisher identity of an issue GitHub returned: a plain projection, no decision. */
+export function publisherOf(issue: IssueEvidence): PublisherIdentity {
+  return {
+    accountId: issue.authorId,
+    login: issue.author,
+    accountType: issue.authorType,
+    appId: issue.performedViaGitHubAppId,
+    appSlug: issue.performedViaGitHubApp,
+    association: issue.authorAssociation === "" ? null : issue.authorAssociation,
+  };
 }
 
 export async function readSpecificationIssue(
@@ -50,6 +73,7 @@ export async function readSpecificationIssue(
     verification,
     specification: protocol.extractSpecificationBody(issue.body.text),
     verified: verification?.digestMatches === true,
+    publisher: publisherOf(issue),
   };
 }
 
