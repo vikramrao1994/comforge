@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Depends on @comforge/core 0.5.0 and @comforge/github 0.8.0, and peers @comforge/dispatch 0.4.0, whose hardening, cleanup port and lifecycle events the dispatch command uses.",
+  "breaking": null,
+  "covers": [
+    "8d5c7b7faa2255d37228dbb822b41ee60eee9998"
+  ]
+}
