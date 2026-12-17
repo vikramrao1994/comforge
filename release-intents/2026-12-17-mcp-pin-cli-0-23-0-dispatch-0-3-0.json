@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.23.0 and peers @comforge/dispatch 0.3.0 (remote signed control).",
+  "breaking": null,
+  "covers": ["e300bf9670be14688fc3b59a44fe29921383dff8"]
+}
