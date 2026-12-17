@@ -10,6 +10,24 @@
 import type { DispatchFeed, DispatchHost } from "./host.ts";
 
 const PACKAGE = "@comforge/dispatch/receiver";
+const CONTROL = "@comforge/dispatch/control";
+
+/**
+ * 0.19.0: an entry point of the optional `@comforge/dispatch`, or null when it is not installed
+ * (or too old to have it). The one place this package loads it.
+ */
+export async function loadDispatchModule<T>(_entry: "control"): Promise<T | null> {
+  try {
+    return (await import(CONTROL)) as T;
+  } catch (error) {
+    const code = (error as { code?: string }).code ?? "";
+    if (/MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code))
+      return null;
+    if (!code && /Cannot find (package|module)/.test(String((error as Error)?.message)))
+      return null;
+    throw error;
+  }
+}
 
 interface ReceiverModule {
   readReceiverConfig(file: string): {

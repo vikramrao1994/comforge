@@ -40,6 +40,19 @@ export {
   type Toolset,
 } from "./contracts.ts";
 export {
+  type ApprovalRequest,
+  createDispatchControl,
+  DISPATCH_CONTROL_ACTIONS,
+  type DispatchControl,
+  type DispatchControlAction,
+  type DispatchControlHost,
+  type DispatchControlRequest,
+  DispatchControlRequestSchema,
+  type DispatchControlResult,
+  type DispatchControlStage,
+  type DispatchSigner,
+} from "./dispatchControl.ts";
+export {
   DISPATCH_STATUS_SCHEMA,
   DISPATCH_STATUS_TEMPLATE,
   type DispatchResourceOptions,
