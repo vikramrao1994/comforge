@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "cleanup takes allowSteps and expectInitiative (embedder options, refused before a step runs); every writing dispatch action is fenced; events --lifecycle refuses --deliver and --format journal; the delivery plan counts lifecycle events; lifecycle facts key settled writes anew.",
+  "breaking": null,
+  "covers": ["e080900c2f26f045a03201e3972f6baad2768d8c"]
+}

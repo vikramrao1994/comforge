@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "comforge_dispatch_events: lifecycle event types are selectable, and a newest-first page shrinks to fit one result like an oldest-first one.",
+  "breaking": null,
+  "covers": ["e080900c2f26f045a03201e3972f6baad2768d8c"]
+}
