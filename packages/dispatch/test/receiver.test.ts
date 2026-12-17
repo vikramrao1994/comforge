@@ -921,3 +921,53 @@ describe("projection: what counts as published", () => {
     });
   });
 });
+
+// --- issue #175: launches counted as launches, and a newest-first tail -------------------------
+
+describe("receiver: launches and the tail (issue #175)", () => {
+  const attempt = (n: number, a: number, exited: boolean) =>
+    journalEvent(n, {
+      type: "attempt",
+      attemptId: `${JOB}:a${a}`,
+      from: undefined,
+      to: undefined,
+      detail: exited ? { exitCode: 0, outcome: "blocked" } : { agent: "claude-code", n: a },
+    });
+
+  test("RUN-02: two real launches are two launches, though each writes a start and an exit event", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    for (const [n, a, exited] of [
+      [2, 1, false],
+      [3, 1, true],
+      [4, 2, false],
+      [5, 2, true],
+    ] as const)
+      await send(s.receiver, delivery(attempt(n, a, exited), SECRET_A, s.clock.now));
+    // A duplicate delivery of a launch event changes nothing.
+    await send(s.receiver, delivery(attempt(4, 2, false), SECRET_A, s.clock.now));
+    const job = s.reader.feed(REPO)?.jobs().jobs[0];
+    expect(job?.launches).toBe(2);
+    // `attempts` keeps its released meaning: agent.attempt events.
+    expect(job?.attempts).toBe(4);
+  });
+
+  test("EVT-03: the tail reads newest first and says where oldest-first replay resumes", async () => {
+    const s = setup();
+    for (const n of [1, 2, 3, 4, 5])
+      await send(s.receiver, delivery(journalEvent(n), SECRET_A, s.clock.now));
+    const feed = s.reader.feed(REPO);
+    const tail = feed?.tail({ limit: 2 });
+    expect(tail?.events.map((e) => e.seq)).toEqual([5, 4]);
+    expect(tail?.resumeAfter).toBe(5);
+    // The replay cursor is unchanged: oldest first, from the cursor.
+    expect(feed?.events({ after: 3 }).events.map((e) => e.seq)).toEqual([4, 5]);
+    // An empty feed has nothing to resume after.
+    const empty = setup();
+    await send(
+      empty.receiver,
+      delivery(heartbeatEvent(new Date(empty.clock.now).toISOString()), SECRET_A, empty.clock.now),
+    );
+    expect(empty.reader.feed(REPO)?.tail().events ?? []).toEqual([]);
+  });
+});

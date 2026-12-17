@@ -209,6 +209,47 @@ describe("reads", () => {
     await s.close();
   });
 
+  test("issue #175: order newest reads the feed's tail and keeps the replay cursor separate", async () => {
+    world = createWorld();
+    const calls: unknown[] = [];
+    const tailing: DispatchFeed = {
+      ...feed("gadgets"),
+      tail: (o) => {
+        calls.push(o);
+        return { events: [{ seq: 9 }, { seq: 8 }], resumeAfter: 9 };
+      },
+    };
+    const s = await server(hostOf({ gadgets: tailing }));
+    const r = await s.call("comforge_dispatch_events", {
+      repository: "gadgets",
+      order: "newest",
+      pageSize: 2,
+    });
+    expect(r.isError).toBe(false);
+    expect(r.body.data.events).toEqual([{ seq: 9 }, { seq: 8 }]);
+    expect(r.body.data.resumeAfter).toBe(9);
+    expect(calls).toEqual([{ limit: 2 }]);
+    expect(r.body.summary).toContain("newest first");
+    // A cursor is oldest-first replay only: the two are never combined.
+    const both = await s.call("comforge_dispatch_events", {
+      repository: "gadgets",
+      order: "newest",
+      after: 3,
+    });
+    expect(both.isError).toBe(true);
+    await s.close();
+  });
+
+  test("issue #175: a feed without a tail says so, never reorders a page itself", async () => {
+    world = createWorld();
+    const s = await server(hostOf({ gadgets: feed("gadgets") }));
+    const r = await s.call("comforge_dispatch_events", { repository: "gadgets", order: "newest" });
+    expect(r.isError).toBe(true);
+    expect(r.body.code).toBe("feed-unavailable");
+    expect(JSON.stringify(r.body)).toContain("tail-unsupported");
+    await s.close();
+  });
+
   test("a page too large for one result is read again smaller, never refused", async () => {
     world = createWorld();
     const limits: number[] = [];

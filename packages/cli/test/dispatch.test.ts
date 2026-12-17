@@ -918,6 +918,28 @@ exit 1
       "policy-denied",
       "isolation-unsupported",
     ]);
+    // Issue #175: an attended watch needs a person at a terminal; a test run has none.
+    const attended = await world.cli([
+      "dispatch",
+      "watch",
+      "--execute",
+      "--attended",
+      "--max-cycles",
+      "1",
+      "--config",
+      cfg,
+    ]);
+    expect([attended.json.error, attended.json.detail.reason]).toEqual([
+      "policy-denied",
+      "attended-not-interactive",
+    ]);
+    // --attended belongs to watch, --scan to run, --replace to authorize: nowhere else.
+    expect((await world.cli(["dispatch", "scan", "--attended", "--config", cfg])).json.error).toBe(
+      "usage",
+    );
+    const planned = await world.cli(["dispatch", "run", "--once", "--scan", "--config", cfg]);
+    expect(planned.json.error).toBeUndefined();
+    expect(planned.json.action).toBe("run");
   }, 60_000);
 });
 

@@ -1443,8 +1443,26 @@ async function dispatchJob(
 
 async function dispatchEvents(
   c: CallContext,
-  input: { after?: number; pageSize?: number; types?: string[] },
+  input: { after?: number; pageSize?: number; types?: string[]; order?: "oldest" | "newest" },
 ): Promise<HandlerOutcome> {
+  if (input.order === "newest") {
+    const feed = c.dispatch as DispatchFeed | undefined;
+    if (feed && typeof feed.tail !== "function")
+      throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, {
+        repository: c.binding?.id ?? c.remote?.id ?? null,
+        reason: "tail-unsupported",
+      });
+    const limit = input.pageSize ?? 20;
+    const data = await dispatchRead(c, "comforge_dispatch_events", (f) =>
+      f.tail?.({ limit, ...(input.types ? { types: input.types } : {}) }),
+    );
+    const n = Array.isArray(data.events) ? data.events.length : 0;
+    return success(
+      "comforge_dispatch_events",
+      `${n} events, newest first${typeof data.resumeAfter === "number" ? `; replay resumes after ${data.resumeAfter}` : ""}`,
+      data,
+    );
+  }
   // A page that would not fit one result is read again, smaller, rather than refused: the
   // cursor makes the rest the next page's.
   let limit = input.pageSize ?? 50;

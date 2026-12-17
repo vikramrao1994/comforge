@@ -574,8 +574,17 @@ export const INPUTS = {
         .array(z.string().regex(/^io\.comforge\.dispatch\.[a-z.]+\.v\d+$/))
         .max(8)
         .optional(),
+      order: z
+        .enum(["oldest", "newest"])
+        .optional()
+        .describe(
+          "oldest (default): replay from after; newest: the latest events first, with resumeAfter for a later replay (no after)",
+        ),
     })
-    .strict(),
+    .strict()
+    .refine((i) => !(i.order === "newest" && i.after !== undefined), {
+      message: "after is a replay cursor: it cannot be combined with order newest",
+    }),
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
@@ -886,7 +895,7 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     name: "comforge_dispatch_events",
     title: "Dispatch events",
     description:
-      "Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor.",
+      "Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor. order newest: the latest events first, with resumeAfter for a later replay.",
     profiles: READ,
     executes: false,
     writes: false,

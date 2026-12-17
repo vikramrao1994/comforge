@@ -686,7 +686,16 @@ export interface JobSummary {
   severity: "info" | "warning" | "error";
   head: string | null;
   pullRequest: number | null;
+  /**
+   * `agent.attempt` events received: a launch writes one when it is recorded and one when its
+   * process exits, so this is not a launch count (kept for compatibility). Read `launches`.
+   */
   attempts: number;
+  /**
+   * 0.5.0 (issue #175): distinct agent launches, counted by attempt id, so duplicates, a lost exit
+   * event and retention never inflate or double it. A lower bound when `partial`.
+   */
+  launches: number;
   /**
    * Three separate facts, never one: the lifecycle's verification of the agent's head; the
    * pull request published at the verified head; the CI the dispatcher last read on it. A
@@ -755,6 +764,15 @@ export interface RepositoryFeed {
     events: EventsPage["events"];
   } | null;
   events(options?: { after?: number; limit?: number; types?: readonly string[] }): EventsPage;
+  /**
+   * 0.5.0 (issue #175): the newest events first, for a person reading what just happened. It
+   * never changes `events`' oldest-first cursor: `resumeAfter` is the `after` a replay continues
+   * from (the newest sequence retained), null when nothing was retained.
+   */
+  tail(options?: { limit?: number; types?: readonly string[] }): {
+    events: EventsPage["events"];
+    resumeAfter: number | null;
+  };
   /** Changes whenever the repository's stored events or the sender's heartbeat change. */
   version(): string;
 }
@@ -774,6 +792,7 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
   }
   const jobs = new Map<string, JobSummary>();
   for (const [jobId, list] of byJob) {
+    const launched = new Set<string>();
     list.sort((a, b) => a.data.sequence - b.data.sequence);
     const first = list[0] as DispatchCloudEvent;
     const j: JobSummary = {
@@ -786,6 +805,7 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       head: null,
       pullRequest: null,
       attempts: 0,
+      launches: 0,
       verification: null,
       published: false,
       ci: null,
@@ -797,7 +817,11 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       const d = e.data;
       j.sequence = d.sequence;
       j.updatedAt = e.time;
-      if (e.type === CLOUD_EVENT_TYPES.attempt) j.attempts++;
+      if (e.type === CLOUD_EVENT_TYPES.attempt) {
+        j.attempts++;
+        if (d.attemptId) launched.add(d.attemptId);
+        j.launches = launched.size;
+      }
       if (d.head) j.head = d.head;
       if (d.pullRequest !== undefined) j.pullRequest = d.pullRequest;
       if (d.reason === "ci-passing") j.ci = "passing";
@@ -1044,6 +1068,18 @@ export function createFeedReader(
             out.push({ seq: l.seq, receivedAt: l.receivedAt, event: l.event });
           }
           return { events: out, nextCursor: cursor, more, gap, ahead: null };
+        },
+        tail(o = {}) {
+          const all = lines();
+          const limit = Math.min(Math.max(o.limit ?? 20, 1), 200);
+          const types = o.types?.length ? new Set(o.types) : null;
+          const out: EventsPage["events"] = [];
+          for (let i = all.length - 1; i >= 0 && out.length < limit; i--) {
+            const l = all[i] as StoredEvent;
+            if (types && !types.has(l.event.type)) continue;
+            out.push({ seq: l.seq, receivedAt: l.receivedAt, event: l.event });
+          }
+          return { events: out, resumeAfter: all.at(-1)?.seq ?? null };
         },
         version() {
           // The freshness is part of it: a dispatcher going quiet changes the status by itself.

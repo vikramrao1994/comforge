@@ -70,9 +70,10 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
     "--delivery",
     "--hours",
     "--launches",
+    "--replace",
   ],
-  run: ["--once", "--execute"],
-  watch: ["--execute", "--max-cycles"],
+  run: ["--once", "--execute", "--scan"],
+  watch: ["--execute", "--max-cycles", "--attended"],
   status: [],
   inspect: [],
   events: ["--since", "--limit", "--format", "--deliver", "--execute"],
@@ -130,6 +131,12 @@ export interface DispatchOptions {
   launches?: number;
   once?: boolean;
   execute?: boolean;
+  /** authorize: supersede the job's live grant explicitly (dispatch 0.5.0). */
+  replace?: boolean;
+  /** run: scan (recording) before choosing the job (dispatch 0.5.0). */
+  scan?: boolean;
+  /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.5.0). */
+  attended?: boolean;
   maxCycles?: number;
   since?: string;
   limit?: number;
@@ -871,13 +878,17 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
             : {}),
           ...(options.hours !== undefined ? { hours: options.hours } : {}),
           ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
+          ...(options.replace ? { replace: true } : {}),
         });
       }
       case "adapter":
         return adapters(d, file, config, options);
       case "run": {
         if (!options.once) fail("usage", "dispatch run takes --once (the loop is dispatch watch)");
-        return dispatcher.runOnce({ execute: options.execute === true });
+        return dispatcher.runOnce({
+          execute: options.execute === true,
+          ...(options.scan ? { scan: true } : {}),
+        });
       }
       case "watch": {
         if (!options.execute)
@@ -886,18 +897,31 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         const abort = new AbortController();
         // First signal: drain (no new job; running ones finish). Second: cancel running ones too.
         const onSignal = () => (drain.signal.aborted ? abort.abort() : drain.abort());
+        // Attended: the terminal that consented going away is a drain, like the first SIGINT.
+        const onHangup = () => drain.abort();
         process.on("SIGINT", onSignal);
         process.on("SIGTERM", onSignal);
+        if (options.attended) process.on("SIGHUP", onHangup);
         try {
           await dispatcher.retain();
           return await dispatcher.watch({
             drain: drain.signal,
             abort: abort.signal,
             ...(options.maxCycles !== undefined ? { maxCycles: options.maxCycles } : {}),
+            ...(options.attended
+              ? {
+                  attended: {
+                    interactive:
+                      rt.interactive?.() ??
+                      (process.stdin.isTTY === true && process.stdout.isTTY === true),
+                  },
+                }
+              : {}),
           });
         } finally {
           process.off("SIGINT", onSignal);
           process.off("SIGTERM", onSignal);
+          process.off("SIGHUP", onHangup);
         }
       }
     }

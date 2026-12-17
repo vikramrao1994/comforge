@@ -125,6 +125,11 @@ export interface DispatchFeed {
   jobs(options: { state?: string; offset?: number; limit?: number }): unknown;
   job(jobId: string, options: { limit?: number }): unknown;
   events(options: { after?: number; limit?: number; types?: readonly string[] }): unknown;
+  /**
+   * Optional (mcp 0.21.0, dispatch 0.5.0): the newest events first, and the cursor a replay
+   * resumes after. A feed without it is refused for `order: "newest"`, never re-sorted here.
+   */
+  tail?(options: { limit?: number; types?: readonly string[] }): unknown;
   /** Changes when the feed's events or heartbeat change: what a resource subscription watches. */
   version?(): string;
 }
