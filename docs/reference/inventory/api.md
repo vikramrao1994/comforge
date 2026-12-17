@@ -640,10 +640,12 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `AgentRegistry` | class | — |
 | `AuthorizationRefusal` | class | — |
 | `AuthorizationSchema` | schema | — |
+| `BOUNDARY_MAX_ENTRIES` | constant | — |
 | `BUILT_IN_AGENTS` | constant | — |
 | `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
 | `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
 | `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
+| `CLEANUP_STATES` | constant | — |
 | `CLOUD_EVENTS_SPEC` | constant | — |
 | `CLOUD_EVENT_TYPES` | constant | The CloudEvents `type` of each journal event; a type is never renamed or reused. |
 | `COMMAND_ACTIONS` | constant | Remote dispatch control (0.3.0): the contracts an external host (a hosted control plane, an MCP host) uses to hand the owner's decisions to a local dispatche… |
@@ -672,8 +674,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `InputSchema` | schema | — |
 | `InputSetSchema` | schema | — |
 | `JOB_STATES` | constant | — |
+| `LIFECYCLE_DATA_VERSION` | constant | — |
+| `LIFECYCLE_EVENT_TYPE` | constant | Lifecycle events (issue #175, H): the governed lifecycle's own durable record (start, verification, delivery, recovery, merge and cleanup), projected as Clou… |
+| `LIFECYCLE_OUTCOMES` | constant | — |
+| `LIFECYCLE_STEPS` | constant | What happened, from a closed set. |
 | `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
 | `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
+| `LifecycleDataSchema` | schema | — |
 | `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
 | `MAX_AUTHORIZATION_LIFETIME_MS` | constant | Dispatch authorization: the owner's decision that one exact unit of work may be run by a local agent. |
 | `MAX_COMMAND_LIFETIME_MS` | constant | A command acts soon or never: at most 24 hours. |
@@ -687,6 +694,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
+| `OWNER_SCHEMA` | constant | One state directory per repository on this account (issue #175, AUTH-07). |
 | `OutcomeSchema` | schema | What the agent reports at the end. |
 | `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
 | `PREPARED_ACTIONS` | constant | The control actions a record may carry: the authorization, and the three commands on one job. |
@@ -732,6 +740,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `eventMatches` | function | — |
 | `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
 | `failureClassOf` | function | The class of a job's reason. |
+| `fenceRepositories` | function | Claims each repository for `stateDirectory`, or reports which another directory holds. |
 | `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
 | `firstSemver` | function | — |
 | `fixtureSource` | function | A deterministic source for tests and demonstrations: it returns its references once. |
@@ -745,6 +754,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `jobIdFor` | function | — |
 | `jobIdOf` | function | The job id of a unit of work from the identifiers that make it, without a full candidate: what a host computes to name the job an owner approves (the dispatc… |
 | `journalProducer` | function | The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. |
+| `lifecycleCloudEvent` | function | — |
+| `lifecycleEventId` | function | The stable id: the same repository, initiative, attempt and key always give the same id. |
+| `lifecycleEventKey` | function | The order of the lifecycle's events, and its cursor: time, then the step's place in the lifecycle (so facts recorded in the same instant keep their order: ve… |
 | `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
 | `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
@@ -752,6 +764,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
 | `parseDispatchConfig` | function | — |
 | `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `parseLifecycleEvent` | function | A lifecycle event as the published contract allows it, or the first field that is not. |
 | `planRecovery` | function | The plan after a failure. |
 | `prepareAuthorization` | function | An unsigned authorization, validated: what a host shows the owner before asking to sign. |
 | `prepareCommand` | function | An unsigned command, validated. |
@@ -760,11 +773,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `presentationMatches` | function | Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the extension: an image is an image, a text file is text. |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
+| `releaseRepositories` | function | Gives up what `stateDirectory` holds; another directory's entries are left as they are. |
 | `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
+| `scanCheckoutBoundary` | function | — |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
 | `signingBytes` | function | — |

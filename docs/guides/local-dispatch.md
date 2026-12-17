@@ -840,6 +840,147 @@ if (again.stage === "restored") await control.submit(principal, "widgets", { req
   dispatch configuration. Keep the signing key off the dispatcher's machine and out of agents,
   and revoke its key id here if it is lost.
 
+## Run it attended, without a loop of your own
+
+From dispatch 0.4.0 you do not write a shell loop around `run --once`. Two supported ways:
+
+```sh
+npx comforge dispatch run --once --scan --execute     # one cycle: scan, apply controls, run one job
+npx comforge dispatch watch --execute --attended      # the loop, while you sit at this terminal
+```
+
+- `run --once --scan` scans (recording, with the control poll) before it chooses the job, so an
+  approval you published is observed and applied in the same command.
+- `watch --attended` is for the `attended` deployment only, and only from a terminal you are at:
+  stdin and stdout must be a terminal (`attended-not-interactive` otherwise), and closing that
+  terminal (SIGHUP) drains the loop like a first Ctrl-C. It never relaxes a `dedicated-user` or
+  `container` deployment whose checks fail.
+- **What it is not.** The agent still runs as your operating-system user and can read what you
+  can. Attended mode is a convenience for a trusted operator, not isolation from a hostile agent.
+  A terminal multiplexer (tmux, screen) counts as a terminal: detaching it is not leaving.
+- While an agent runs, the heartbeat and webhook delivery keep going on their own timer (a third
+  of `events.staleAfterSeconds`, at most 30 seconds), so a long run is visible mid-run. The
+  heartbeat says the dispatcher made progress recently or is sleeping between cycles on purpose:
+  a loop stuck on a hung read stops it and goes stale, and a dead process never looks alive.
+
+One state directory per repository: two dispatchers with different state directories would each
+spend the same signed authorization, so the second is refused (`repository-owned-elsewhere`)
+before it records anything. The registry is per account (`$XDG_STATE_HOME/comforge/dispatch-owners`):
+it does not see another account or machine, and the dispatcher makes no exactly-once claim across
+them. To move a repository to another state directory, stop the old dispatcher and delete the
+repository's entry there.
+
+### One authorization at a time
+
+A job carries one effective authorization. A second one (local or signed) is refused with
+`authorization-conflict` while the first can still launch: unspent, unexpired, unrevoked, bound to
+the job's current work. Budgets are never merged. To narrow or replace it on purpose:
+
+```sh
+npx comforge dispatch authorize job-4c29d9… --grant narrower.json --replace
+```
+
+The `authorized` event records which authorization was replaced. `status` names the effective one
+(`authorization.source`, `authorizationId`, `keyId`) and the budget (`launches.used`, `authorized`,
+`remaining`). A grant whose budget is spent, expired or revoked never blocks a new one.
+
+### Approve work that was already published
+
+With `bootstrap: "preview"`, the first scan of a repository queues none of its existing backlog.
+An owner-signed approval posted on one of those issues still counts: the first scan reads each
+backlog issue's thread (with `authorization.issueComments`), queues the item whose authorization
+verifies for exactly it (key, repository, ticket, issue, digest, expiry, agents, unspent nonce),
+and applies it after the thread's cancels and revokes. Everything else in the backlog stays
+unqueued.
+
+## Keep the agent inside its checkout
+
+Before a launch is spent, the governed checkout is walked (installed packages included, up to
+200,000 entries) for links that resolve outside it. A linked `.env` (or any link into the primary
+checkout or your home directory) blocks the job as `checkout-unsafe`, with only the link's name in
+the job. Nothing is read from the file. `dispatch doctor` warns when the primary checkout holds
+`.env` files, by name, so you fix a checkout setup that links them before the first job.
+
+What this check is not:
+
+- **Copies and hard links.** A setup step that copies a secret file into the checkout cannot be
+  told apart from a committed file. Do not provision secrets into a governed checkout.
+- **A sandbox.** Command and hook allowlists are checks inside the agent client. They are not an
+  operating-system boundary and do not confine the network. Use a `container` or `dedicated-user`
+  deployment for that.
+
+If your checkout setup links `.env` from the primary checkout today, change it to write a
+placeholder (or nothing) and give secrets to the processes that need them outside the agent's
+checkout. The dispatcher refuses the link until then.
+
+## Clean up after you merge
+
+The dispatcher's job is complete when its pull request is published. From dispatch 0.4.0 it can
+also observe your merge and run the lifecycle's own `cleanup`, per repository, if you ask:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "repositories": {
+    "widgets": {
+      "repository": "acme/widgets",
+      "repositoryId": 4242,
+      "checkout": "/work/widgets",
+      "cleanup": { "mode": "execute" }
+    }
+  }
+}
+```
+
+| `mode` | After your merge |
+|---|---|
+| absent | nothing is watched |
+| `manual` (default when the section is present) | the merge is observed and recorded; nothing is removed (`awaiting-authorization`, `cleanup-manual`) |
+| `plan` | the lifecycle's exact steps are recorded (`eligible`); nothing runs |
+| `execute` | the lifecycle's `cleanup` runs those steps, with its own checks and authorization |
+
+- **What it may remove.** Only what the dispatcher made: its checkout, the initiative's local
+  branch, and the lifecycle's own "cleaned" mark. Deleting the remote branch needs
+  `"remoteBranch": true` here and the repository's own `cleanup.deleteRemoteBranch` and
+  `branches:delete` capability. Fast-forwarding the primary checkout and the repository's `after`
+  commands need `"primary": true`. Any other step waits for you (`step-not-allowed`). The cleanup
+  that runs is bound to the steps approved: the lifecycle refuses anything else before a step runs.
+- **What stops it.** A pull request closed without a merge (`skipped`, `closed-unmerged`); merged
+  at another head than the one published (`blocked`, `head-changed`); a revision of the pull
+  request still running (`revision-active`); the lifecycle refusing (a dirty checkout, a grant it
+  needs). An adopted pull request's branch is never deleted.
+- **What it never does.** Merge, approve, or rewrite a delivery. The job stays `completed`; the
+  cleanup is its own record (`status` shows `cleanup.state`), so a failed cleanup never turns a
+  delivered job into a failed one. A failure is retried at most five times.
+- **How long.** A delivered pull request is watched for `watchDays` (14 by default), never longer
+  than `retention.days`. Waiting states are re-read at most every five minutes.
+
+To clean up by hand instead: `npx comforge cleanup <PR> --execute`.
+
+## Lifecycle events
+
+The dispatcher's events describe its jobs. The lifecycle keeps its own record of every
+initiative: start, each verification, delivery, publication, completion, writes, the observed
+merge and cleanup. From dispatch 0.4.0 that record is projected as CloudEvents
+(`io.comforge.lifecycle.recorded.v1`), initiatives you ran by hand included:
+
+```sh
+npx comforge dispatch events --lifecycle --limit 50
+```
+
+- **Read, deliver, receive.** A webhook target with `"lifecycle": true` is sent them beside the
+  journal's events, and a receiver source with `"lifecycle": true` accepts them under the same
+  repository scope and identity pins. Both are off by default, so an older receiver is never sent
+  the type. A receiver that refuses them holds the stream (with backoff) rather than draining it.
+- **Identity and order.** An event's id is derived from the repository, initiative, attempt and
+  the record entry it comes from, so it never changes across restarts. Events are ordered by time,
+  then by the step's place in the lifecycle. There is no total order across producers.
+- **Completeness.** Events come only from what the lifecycle recorded: an action taken outside it
+  (a merge, a deleted branch) appears once the lifecycle observed it (`origin:
+  "observed-external"`). Refusals write no lifecycle state, so they are not lifecycle events. A
+  fact the record holds no time for (a record written before `startedAt` existed) is left out.
+- **What is in one.** Identifiers and closed codes only: no free text, prompt, log, URL or host
+  path.
+
 ## Next steps
 
 - Every command, configuration key and job reason: [CLI reference, local dispatch](../reference/cli.md#local-dispatch).
