@@ -10,7 +10,7 @@ advisory revision request (R1 to R4). Raw results: `evidence/dispatch-control-00
 
 | State | `@comforge/dispatch` 0.3.0, `@comforge/cli` 0.23.0, `@comforge/mcp` 0.19.0 |
 |---|---|
-| candidate | yes: this branch, versioned in one campaign (`comforge-dispatch-control-002`), rehearsed |
+| candidate | yes: this branch, versioned in one campaign (`comforge-dispatch-control-002`), rehearsed, and run on a real repository |
 | merged | no: the owner's decision |
 | published | no: after merge, through the owner-controlled release workflow |
 | adopted | no: this repository's harness adopts only a published, read-back release |
@@ -86,6 +86,39 @@ environment never appeared in agent output. No person stepped in after the grant
 run reported `blocked`, because the evidence harness gave it no completion template, which the
 CLI does. With the template, as the CLI provides it, Codex completed.
 
+## Real GitHub
+
+On the owner-authorized disposable repository `vikramrao1994/comforge-dispatch-e2e` (private, in
+operator mode), with the candidate CLI at `8534709` plus the fix below
+([e2e-real.json](../../evidence/dispatch-control-002/e2e-real.json)). Real throughout: GitHub,
+the owner's signature, and the host's publication of each grant and command through the governed
+`comforge_publish_comment`. Also real: the dispatcher's own poll, the staging of artifacts
+published as draft-release assets, the agent on its subscription sign-in, draft pull requests,
+completion records, and a signed-webhook receiver in its own process. The owner made one change
+first, to the fixture's trusted configuration (`artifacts:write` and a discussion section).
+Comforge refuses to make that change itself.
+
+| Scenario | Result on GitHub | Agent launches | Pull request |
+|---|---|---|---|
+| a signed grant with a text and an image input, posted on the issue | found by the poll, inputs verified and staged, delivered; the files hold the label and the image size from the inputs | 1 (Claude Code) | #132 |
+| the same, with the receiver in its own process | delivered; 15 of 16 signed requests stored (the 16th a heartbeat), none rejected; the receiver's feed shows the job `completed` | 1 (Claude Code) | #141 |
+| the same, on Codex | delivered with the same files, the same event count | 1 (Codex) | #143 |
+| a grant signed by an unknown key, and an expired one | both refused (`authorization-mismatch`, `authorization-expired`); nothing ran | 0 | none |
+| a grant naming other bytes than the published brief | blocked `input-changed` before any launch | 0 | none |
+| a required brief not yet published, then published, then a signed retry | blocked `input-missing`; the published brief had the id the grant precomputed; the retry was applied and the job delivered | 1 | #136 |
+| the brief revoked after the grant | blocked `input-revoked` | 0 | none |
+| a signed cancel while the agent works | read as `requested`; the agent stopped about 10 s after the post; `cancelled`, process gone | 1 | none |
+| the same signed comment published twice; a poll with a broken credential | `created`, then `replayed` (one comment); the broken poll reported an error and moved nothing; the next applied the grant | 0 | none |
+
+The real run found two bugs the doubles had not, fixed in `e70ba89`. In a repository without a
+review section, reading the latest review failed for every open pull request of an initiative.
+That one failing candidate stopped the whole scan, so the dispatcher never stored its poll cursor
+and queued nothing again. The tracker now answers no review there. The scan also reports an
+unreadable candidate on its own, goes on with the rest, and keeps its cursor until that candidate
+is read. A first attempt showed the event path timing out. The cause was the test driver, which
+blocked its own event loop while it ran the receiver in-process; the dispatcher backed off and
+kept every event, and with the receiver in its own process every event arrived.
+
 ## Independent review
 
 Five reviewers each read the specification and an exact source snapshot (`0dd1e61`), without any
@@ -112,12 +145,11 @@ The two most serious were related:
 
 ## What was not run
 
-- **A real disposable GitHub repository.** The run of grant, comment, poll, staged inputs, native
-  agent, draft pull request, completion and receiver feed was not done. It needs the owner's
-  separate authorization to create and use the repository, and to activate a signing key.
 - **OpenCode.** It has no sign-in on the machine, and a paid API fallback is excluded.
-- **A native cancel during delivery, and network faults against real GitHub.** These are covered
-  only by deterministic doubles.
+- **A hosted control plane's own approval screen.** The owner's approval was the test driver's.
+  The approval contract is covered by the MCP composition tests.
+- **A cancel during a real delivery, and a lost pull-request answer on real GitHub.** These are
+  covered by deterministic doubles; dispatch-001's real run covered the lost answer.
 
 ## Limits
 
@@ -134,4 +166,5 @@ The two most serious were related:
 
 Review and merge #172. Approve the `comforge-release` runs for dispatch 0.3.0, cli 0.23.0 and mcp
 0.19.0. After publication come the npm readback and the release records, then this repository's
-harness adoption. Authorize, or decline, the disposable-repository run.
+harness adoption. The fixture's draft pull requests (#132, #136, #141, #143) and its test issues can
+be closed: they exist only as evidence.
