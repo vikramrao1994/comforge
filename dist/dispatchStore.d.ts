@@ -8,6 +8,11 @@
  * sent out. This server only reads it; it never reaches the dispatcher or the machine it runs on.
  */
 import type { DispatchHost } from "./host.ts";
+/**
+ * 0.19.0: an entry point of the optional `@comforge/dispatch`, or null when it is not installed
+ * (or too old to have it). The one place this package loads it.
+ */
+export declare function loadDispatchModule<T>(_entry: "control"): Promise<T | null>;
 export interface StoreDispatchOptions {
     /** The receiver's store directory. */
     directory: string;

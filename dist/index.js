@@ -6,6 +6,7 @@
  */
 export { APP_RESOURCE_MIME, APPS_EXTENSION, appsExtension, KNOWLEDGE_EXPLORER_READS, KNOWLEDGE_EXPLORER_TOOL_META, KNOWLEDGE_EXPLORER_URI, REVIEW_DASHBOARD_READS, REVIEW_DASHBOARD_TOOL_META, REVIEW_DASHBOARD_URI, } from "./apps.js";
 export { CAPABILITIES_SCHEMA, DISPATCH_JOB_STATES, DISPATCH_TOOLS, ERROR_SCHEMA, GrantEnvelope, INPUTS, KNOWLEDGE_LIMITS, KNOWLEDGE_TOOLS, LIMITS, PROFILES, PrincipalSchema, RESULT_SCHEMA, TOOL_NAMES, TOOLS, TOOLSET_NAMES, TOOLSETS, } from "./contracts.js";
+export { createDispatchControl, DISPATCH_CONTROL_ACTIONS, DISPATCH_CONTROL_PROFILE, DispatchControlRequestSchema, } from "./dispatchControl.js";
 export { DISPATCH_STATUS_SCHEMA, DISPATCH_STATUS_TEMPLATE, registerDispatchResources, statusUri as dispatchStatusUri, } from "./dispatchResources.js";
 export { createStoreDispatch } from "./dispatchStore.js";
 export { assertBindings, trustedConfig, } from "./host.js";
