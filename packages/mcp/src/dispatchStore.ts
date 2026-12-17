@@ -21,10 +21,13 @@ export async function loadDispatchModule<T>(_entry: "control"): Promise<T | null
     return (await import(CONTROL)) as T;
   } catch (error) {
     const code = (error as { code?: string }).code ?? "";
-    if (/MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code))
+    const message = String((error as Error)?.message ?? "");
+    // Only the package itself (or its entry point) being absent means "no control": a broken
+    // install (a missing dependency of it, a syntax error) is an error the operator must see.
+    const itself = message.includes("@comforge/dispatch");
+    if (itself && /MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED/.test(code))
       return null;
-    if (!code && /Cannot find (package|module)/.test(String((error as Error)?.message)))
-      return null;
+    if (itself && !code && /Cannot find (package|module)/.test(message)) return null;
     throw error;
   }
 }

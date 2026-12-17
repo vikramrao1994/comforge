@@ -41,8 +41,10 @@ export {
 } from "./contracts.ts";
 export {
   type ApprovalRequest,
+  type ControlRepository,
   createDispatchControl,
   DISPATCH_CONTROL_ACTIONS,
+  DISPATCH_CONTROL_PROFILE,
   type DispatchControl,
   type DispatchControlAction,
   type DispatchControlHost,
