@@ -6,7 +6,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecore-030"></a>
 
-## `@comforge/core` 0.4.0
+## `@comforge/core` 0.5.0
 
 ### `@comforge/core`
 
@@ -176,7 +176,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgegithub-070"></a>
 
-## `@comforge/github` 0.7.1
+## `@comforge/github` 0.8.0
 
 ### `@comforge/github`
 
@@ -625,7 +625,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.3.0
+## `@comforge/dispatch` 0.4.0
 
 ### `@comforge/dispatch`
 
@@ -915,7 +915,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.23.0
+## `@comforge/cli` 0.24.0
 
 ### `@comforge/cli`
 
@@ -1069,7 +1069,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.19.0
+## `@comforge/mcp` 0.20.0
 
 ### `@comforge/mcp`
 
