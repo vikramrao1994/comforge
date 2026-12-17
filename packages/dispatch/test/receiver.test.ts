@@ -26,7 +26,9 @@ import {
 } from "../src/index.ts";
 import {
   createDispatchReceiver,
+  createFeedReader,
   type DispatchReceiver,
+  type FeedStorePort,
   openEventStore,
   openStoreReader,
   parseDispatchEvent,
@@ -34,6 +36,7 @@ import {
   type ReceiverConfig,
   ReceiverConfigSchema,
   repositoryKey,
+  type StoredEvent,
 } from "../src/receiver.ts";
 import { config, DIGEST, REPO, REPO_ID, rig } from "./harness.ts";
 
@@ -420,6 +423,116 @@ describe("receiver: retention and cursors", () => {
   });
 });
 
+describe("receiver: a feed over another store's read side", () => {
+  /** An in-memory store a consumer might keep in its own database: no files at all. */
+  function memoryPort(): FeedStorePort & {
+    put(e: StoredEvent): void;
+    beat(source: string, at: string): void;
+    drop(n: number): void;
+  } {
+    const events: StoredEvent[] = [];
+    const beats = new Map<string, string>();
+    let version = 0;
+    return {
+      repository: (name) =>
+        name === REPO.toLowerCase() && events.length > 0
+          ? { name: REPO, repositoryId: String(REPO_ID), nextSeq: (events.at(-1)?.seq ?? 0) + 1 }
+          : null,
+      events: (name) => (name === REPO.toLowerCase() ? events : []),
+      lastHeartbeat: (sources) =>
+        sources
+          .map((s) => beats.get(s) ?? null)
+          .reduce<string | null>((a, b) => (b && (!a || b > a) ? b : a), null),
+      stamp: () => String(version),
+      put(e) {
+        events.push(e);
+        version++;
+      },
+      beat(source, at) {
+        beats.set(source, at);
+      },
+      drop(n) {
+        events.splice(0, n);
+        version++;
+      },
+    };
+  }
+
+  test("gives exactly the file reader's answers for the same events, gaps and heartbeats", async () => {
+    const s = setup({
+      config: cfg({ retention: { maxEventsPerRepository: 100, maxAgeDays: 30 } }),
+    });
+    const port = memoryPort();
+    const reader = createFeedReader(port, {
+      sources: s.config.sources,
+      staleAfterSeconds: s.config.staleAfterSeconds,
+      now: () => s.clock.now,
+    });
+    for (let n = 1; n <= 111; n++) {
+      const e = journalEvent(
+        n,
+        n === 111 ? { to: "completed", from: "delivering", pullRequest: 7 } : {},
+      );
+      await send(s.receiver, delivery(e, SECRET_A, s.clock.now));
+      port.put({
+        seq: n,
+        receivedAt: new Date(s.clock.now).toISOString(),
+        source: "alice-laptop",
+        event: e,
+      });
+    }
+    await send(s.receiver, delivery(journalEvent(1, {}, JOB_2), SECRET_A, s.clock.now));
+    port.put({
+      seq: 112,
+      receivedAt: new Date(s.clock.now).toISOString(),
+      source: "alice-laptop",
+      event: journalEvent(1, {}, JOB_2),
+    });
+    // The file store trimmed to 100 at the 111th (seqs 12..111), then kept the 112th: so does the port.
+    port.drop(11);
+    port.beat("alice-laptop", new Date(s.clock.now).toISOString());
+    const file = s.reader.feed(REPO);
+    const mem = reader.feed(REPO);
+    expect(mem?.status()).toEqual(file?.status() as never);
+    expect(mem?.jobs({ limit: 100 })).toEqual(file?.jobs({ limit: 100 }) as never);
+    expect(mem?.job(JOB)).toEqual(file?.job(JOB) as never);
+    for (const after of [undefined, 0, 5, 50, 200])
+      expect(mem?.events({ after, limit: 20 })).toEqual(
+        file?.events({ after, limit: 20 }) as never,
+      );
+    // A repository no source declares and nothing was stored for has no feed, as with files.
+    expect(reader.feed("initech/unknown")).toBeNull();
+    // A declared repository with nothing stored yet still has one: idle is seen by heartbeat.
+    expect(reader.feed(OTHER)?.status().heartbeat.state).toBe("never");
+  });
+
+  test("the version follows the port's stamp and the heartbeat's freshness", () => {
+    const port = memoryPort();
+    let now = Date.parse("2026-12-16T10:00:00Z");
+    const reader = createFeedReader(port, {
+      sources: cfg().sources,
+      staleAfterSeconds: 60,
+      now: () => now,
+    });
+    const feed = reader.feed(REPO);
+    const v0 = feed?.version();
+    port.put({
+      seq: 1,
+      receivedAt: new Date(now).toISOString(),
+      source: "alice-laptop",
+      event: journalEvent(1),
+    });
+    const v1 = feed?.version();
+    expect(v1).not.toBe(v0);
+    port.beat("alice-laptop", new Date(now).toISOString());
+    const v2 = feed?.version();
+    expect(v2).not.toBe(v1);
+    now += 120_000;
+    expect(feed?.version()).not.toBe(v2);
+    expect(feed?.status().heartbeat.state).toBe("stale");
+  });
+});
+
 describe("receiver: end to end from a real dispatcher journal", () => {
   test("a run's events reach the store through signed webhooks; a receiver outage loses nothing", async () => {
     const clock = { now: Date.parse("2026-12-16T10:00:00Z") };
@@ -579,6 +692,22 @@ describe("receiver: crash windows and retention (from the revision 6 reviews)", 
     const w = openEventStore(dir, cfg().retention);
     expect(readFileSync(lock, "utf8")).toBe(String(process.pid));
     w.close();
+  });
+
+  test("a reader in another process never calls the newest cursor ahead after an append", async () => {
+    const s = setup();
+    for (let n = 1; n <= 3; n++)
+      await send(s.receiver, delivery(journalEvent(n), SECRET_A, s.clock.now));
+    // A fresh reader reads the state file, which an ordinary append does not rewrite.
+    const other = openStoreReader(s.dir, {
+      sources: s.config.sources,
+      staleAfterSeconds: s.config.staleAfterSeconds,
+      now: () => s.clock.now,
+    });
+    const page = other.feed(REPO)?.events({ after: 3 });
+    expect(page?.ahead).toBeNull();
+    expect(page?.nextCursor).toBe(3);
+    expect(other.feed(REPO)?.events({ after: 4 })?.ahead).toEqual({ newestSeq: 3 });
   });
 
   test("a cursor past everything this store assigned says so, instead of waiting forever", async () => {

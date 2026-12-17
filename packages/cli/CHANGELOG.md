@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1
+
+- Peers @comforge/dispatch 0.2.0 (the receiver's feed port).
+
 ## 0.22.0
 
 - comforge dispatch over the optional @comforge/dispatch peer, with GitHub and lifecycle ports built on the existing services; the tool-call policy's new prohibited rule dispatch-control keeps agents from steering the dispatcher or writing its state.
