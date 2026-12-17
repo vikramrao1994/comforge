@@ -54,14 +54,14 @@
         "comforge-hook": "./src/hook.ts",
       },
       "dependencies": {
-        "@comforge/core": "0.4.0",
-        "@comforge/github": "0.7.1",
+        "@comforge/core": "0.5.0",
+        "@comforge/github": "0.8.0",
         "@comforge/ledger": "0.1.1",
         "zod": "^4.6.6",
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/dispatch": "0.3.0",
+        "@comforge/dispatch": "0.4.0",
         "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.7.0",
       },
@@ -81,7 +81,7 @@
     },
     "packages/dispatch": {
       "name": "@comforge/dispatch",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "dependencies": {
         "@comforge/core": "0.5.0",
         "@comforge/ledger": "0.1.1",
@@ -841,10 +841,6 @@
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 
     "@comforge/artifacts/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
-
-    "@comforge/cli/@comforge/core": ["@comforge/core@0.4.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-S8/S2zuq08DcGNJTHtF8aX2Gp3IdLCRxptuKYSLXj+XCgWt4i9VlYaEW0b+hRUBT51LLP9LXuZxndqlZ2c4aBQ=="],
-
-    "@comforge/cli/@comforge/github": ["@comforge/github@0.7.1", "", { "dependencies": { "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0", "zod": "^4.6.6" } }, "sha512-HJlumCexXsISSApbxx6CtFcXtNvB37UEWZZ9fmexVYCwiG9tJHL+jGBDWkNXeGRy7lXRc/u99vW8NDoim64a5Q=="],
 
     "@comforge/cli/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
