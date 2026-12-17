@@ -1,3 +1,4 @@
+import type * as Artifacts from "@comforge/artifacts";
 import { type Runtime } from "../runtime.ts";
 import type { CommandResult } from "./lifecycle.ts";
 /**
@@ -36,4 +37,14 @@ export interface ArtifactsOptions {
     execute: boolean;
     loader?: ArtifactLoader;
 }
+/**
+ * A read-only artifact exchange for one repository (the dispatcher's verified input reads): the
+ * same trusted base configuration, credential and trusted publishers as `artifacts get`, and no
+ * provider that writes. Every read is `get`: untrusted, revoked, expired and altered artifacts
+ * are refused, and bytes are returned only after they matched their manifest.
+ */
+export declare function artifactReader(rt: Runtime, loader?: ArtifactLoader): Promise<{
+    A: typeof Artifacts;
+    exchange: Artifacts.Exchange;
+}>;
 export declare function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<CommandResult>;

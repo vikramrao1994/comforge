@@ -20,6 +20,7 @@ import { specificationProtocol } from "../protocols.ts";
 import { locateRepository, trustedBase } from "../repository.ts";
 import { gitRun, type Runtime } from "../runtime.ts";
 import { createLifecycleServices, type ServiceResult } from "../services.ts";
+import { artifactReader } from "./artifacts.ts";
 import { completionTemplate } from "./delivery.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
@@ -162,6 +163,19 @@ const CODE_MAP: Record<string, ErrorCode> = {
   io: "io",
 };
 
+/** An artifact exchange refusal as the dispatcher's verified-read status. */
+const ARTIFACT_STATUS: Readonly<
+  Record<string, "missing" | "revoked" | "expired" | "untrusted" | "integrity">
+> = {
+  "not-found": "missing",
+  revoked: "revoked",
+  expired: "expired",
+  forbidden: "untrusted",
+  unauthorized: "untrusted",
+  integrity: "integrity",
+  "unsafe-name": "untrusted",
+};
+
 /** A lifecycle service result as the dispatcher's typed port error. */
 function unwrap<T>(d: typeof DispatchModule, r: ServiceResult<T>): T {
   if (r.ok) return r.value;
@@ -206,6 +220,7 @@ function ports(
       : null;
   };
 
+  let readerCache: ReturnType<typeof artifactReader> | null = null;
   let identityCache: {
     at: number;
     value: { repository: string; repositoryId: number; defaultBranch: string };
@@ -304,6 +319,8 @@ function ports(
       };
     },
     async latestReview(number) {
+      // A repository without a review section has no trusted reviewer: no review, no revision.
+      if (!trusted().review) return null;
       const r = await services.advisoryReviews({ pr: number, select: "latest" });
       if (!r.ok) {
         if (r.error.code === "not-found") return null;
@@ -331,15 +348,56 @@ function ports(
         })(),
       };
     },
-    async comments(issue) {
-      const list = await gate(() => gh().evidence.listIssueComments(issue));
-      return list.map((c) => ({ commentId: c.id, body: c.body.text }));
+    async comments(issue, options) {
+      // Every page (an incomplete listing is refused, never returned short), and GitHub's own
+      // `updated_at` on each comment, which the dispatcher keeps as its watermark for `since`.
+      const list = await gate(() =>
+        gh().evidence.listIssueComments(issue, options?.since ? { since: options.since } : {}),
+      );
+      return list.map((c) => ({ commentId: c.id, body: c.body.text, updatedAt: c.updatedAt }));
     },
     async trustedKeys() {
       const a = trusted().security.authorization;
       return a?.mode === "owner-grant"
         ? a.trustedKeys.map((k) => ({ keyId: k.keyId, publicKeyPem: k.publicKeyPem }))
         : [];
+    },
+    async artifact(request) {
+      // The supervisor's own verified read (`artifacts get`); the agent never reads GitHub.
+      let reader: Awaited<ReturnType<typeof artifactReader>>;
+      try {
+        readerCache ??= artifactReader(repoRt);
+        reader = await readerCache;
+      } catch {
+        readerCache = null;
+        return { status: "unavailable" };
+      }
+      try {
+        const r = await reader.exchange.get(request.target, request.id, {
+          maxBytes: request.maxBytes,
+        });
+        const m = r.manifest;
+        return {
+          status: "ok",
+          bytes: r.bytes,
+          manifest: {
+            id: m.id,
+            filename: m.filename,
+            mime: m.mime,
+            bytes: m.bytes,
+            sha256: m.sha256,
+            purpose: m.purpose,
+            repository: m.repository,
+            association: { kind: m.association.kind, number: m.association.number },
+            expiresAt: m.retention.expiresAt,
+            // What the bytes are, as the exchange sniffed them: checked against the name.
+            presentation: r.presentation,
+          },
+        };
+      } catch (error) {
+        if (!(error instanceof reader.A.ArtifactError)) return { status: "unavailable" };
+        return { status: ARTIFACT_STATUS[error.code] ?? "unavailable" };
+      }
     },
     async checks(number) {
       const pr = await gate(() => gh().evidence.getPullRequest(number));
@@ -1209,6 +1267,11 @@ export function renderDispatch(result: Record<string, unknown>): string {
       if (c.reviewedHead) lines.push(`    reviewed head ${c.reviewedHead}`);
       else if (c.specDigest) lines.push(`    digest ${c.specDigest}`);
     }
+    // 0.3.0: signed authorizations and commands read from issue comments on this poll.
+    for (const c of rows(result.controls))
+      lines.push(
+        `  ${`${c.type}${c.action ? ` ${c.action}` : ""}`.padEnd(18)} ${c.repository} · ${c.outcome}${c.reason ? ` (${c.reason})` : ""} · ${c.jobId}${c.id ? ` · ${c.id}` : ""}`,
+      );
     return `${lines.join("\n")}\n`;
   }
   if (action === "run") {
