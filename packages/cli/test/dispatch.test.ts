@@ -1077,3 +1077,31 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
     expect((await jobOf(world, cfg, jobId)).state).toBe("cancelled");
   }, 60_000);
 });
+
+describe("comforge dispatch: one state directory per repository (issue #175, AUTH-07)", () => {
+  test("a second configuration with another state directory is refused before it records anything", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const first = dispatchConfig(world);
+    expect((await world.cli(["dispatch", "scan", "--record", "--config", first])).code).toBe(0);
+    const second = path.join(world.root, "second.json");
+    writeFileSync(
+      second,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(first, "utf8")),
+        stateDirectory: path.join(world.root, "other-state"),
+      }),
+    );
+    chmodSync(second, 0o600);
+    const refused = await world.cli(["dispatch", "scan", "--record", "--config", second]);
+    expect([refused.json.error, refused.json.detail.reason]).toEqual([
+      "policy-denied",
+      "repository-owned-elsewhere",
+    ]);
+    expect(refused.json.detail.repositories).toEqual(["acme/widgets"]);
+    // A read-only look is never fenced, and the first state directory still works.
+    expect((await world.cli(["dispatch", "scan", "--config", second])).code).toBe(0);
+    expect((await world.cli(["dispatch", "scan", "--record", "--config", first])).code).toBe(0);
+  }, 60_000);
+});

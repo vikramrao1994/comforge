@@ -1,10 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   DispatchError,
+  fenceRepositories,
   type JobRecord,
   jobIdFor,
+  releaseRepositories,
   SCHEMAS,
   type WebhookState,
   type WebhookStateStore,
@@ -414,5 +424,127 @@ describe("SEC-01: a checkout that links outside itself is refused before a launc
     await r.dispatcher.authorize({ jobId: (job as JobRecord).operationId, expectDigest: DIGEST });
     await r.dispatcher.runOnce({ execute: true });
     expect(r.world.launchedAgents.length).toBe(1);
+  });
+});
+
+// --- AUTH-07 -------------------------------------------------------------------------------------
+
+describe("AUTH-07: one state directory per repository on this account", () => {
+  const dirs = () => {
+    const root = mkdtempSync(path.join(tmpdir(), "comforge-fence-"));
+    return {
+      registry: path.join(root, "owners"),
+      a: path.join(root, "state-a"),
+      b: path.join(root, "state-b"),
+    };
+  };
+  const repos = [{ repository: REPO, repositoryId: REPO_ID }];
+
+  test("a second state directory for the same repository is refused, naming the owner", () => {
+    const d = dirs();
+    // Claimed before the directory exists, then created: still the same owner.
+    expect(
+      fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos }).ok,
+    ).toBe(true);
+    mkdirSync(d.a, { recursive: true });
+    expect(
+      fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos }),
+    ).toEqual({
+      ok: true,
+      conflicts: [],
+    });
+    // The same directory again (a restart, or a second process on the same ledger): allowed.
+    expect(
+      fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos }).ok,
+    ).toBe(true);
+    const other = fenceRepositories({
+      registry: d.registry,
+      stateDirectory: d.b,
+      repositories: repos,
+    });
+    expect(other.ok).toBe(false);
+    expect(other.conflicts).toEqual([
+      { repository: REPO, repositoryId: REPO_ID, owner: realpathSync(d.a) },
+    ]);
+  });
+
+  test("a renamed repository is the same repository: the id fences, not the name", () => {
+    const d = dirs();
+    fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos });
+    const renamed = fenceRepositories({
+      registry: d.registry,
+      stateDirectory: d.b,
+      repositories: [{ repository: "acme/renamed", repositoryId: REPO_ID }],
+    });
+    expect(renamed.ok).toBe(false);
+  });
+
+  test("releasing a repository lets another state directory take it, explicitly", () => {
+    const d = dirs();
+    fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos });
+    releaseRepositories({ registry: d.registry, stateDirectory: d.b, repositories: repos });
+    // Only the owner releases: another directory's release changed nothing.
+    expect(
+      fenceRepositories({ registry: d.registry, stateDirectory: d.b, repositories: repos }).ok,
+    ).toBe(false);
+    releaseRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos });
+    expect(
+      fenceRepositories({ registry: d.registry, stateDirectory: d.b, repositories: repos }).ok,
+    ).toBe(true);
+  });
+
+  test("an unreadable or tampered registry entry fails closed", () => {
+    const d = dirs();
+    fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos });
+    for (const f of readdirSync(d.registry)) writeFileSync(path.join(d.registry, f), "{not json");
+    const r = fenceRepositories({ registry: d.registry, stateDirectory: d.a, repositories: repos });
+    expect(r.ok).toBe(false);
+    expect(r.conflicts[0]?.owner).toBe(null);
+  });
+});
+
+// --- OPS-02 / AUTH-06: doctor names the keys and the checkout's exposure ---------------------------
+
+describe("OPS-02: doctor diagnoses keys and the primary checkout per repository", () => {
+  test("signed approval with no trusted key is a warning naming the repository; a key is listed by id", async () => {
+    const r = rig({ config: config({ authorization: { issueComments: true } }) });
+    const none = await r.dispatcher.doctor({ offline: true });
+    expect(none.checks.find((c) => c.id === "keys:widgets")).toMatchObject({ status: "warn" });
+    const owner = ownerKey(r.world);
+    const one = await r.dispatcher.doctor({ offline: false });
+    const keys = one.checks.find((c) => c.id === "keys:widgets");
+    expect(keys?.status).toBe("pass");
+    expect(keys?.detail).toContain(owner.key.keyId);
+    expect(keys?.detail).toContain("restart");
+  });
+
+  test("a primary checkout holding .env files is a warning: the governed checkout must not link them", async () => {
+    const world = newWorld();
+    const primary = path.join(world.root, "primary");
+    mkdirSync(primary, { recursive: true });
+    writeFileSync(path.join(primary, ".env"), "SECRET=never-read\n");
+    writeFileSync(path.join(primary, ".env.example"), "SECRET=\n");
+    const r = rig({
+      world,
+      config: config({
+        repositories: {
+          widgets: { repository: REPO, repositoryId: REPO_ID, checkout: primary },
+        },
+      }),
+    });
+    const report = await r.dispatcher.doctor({ offline: true, repository: "widgets" });
+    const env = report.checks.find((c) => c.id === "checkout:widgets");
+    expect(env?.status).toBe("warn");
+    expect(env?.detail).toContain(".env");
+    expect(env?.detail).not.toContain(".env.example");
+    expect(JSON.stringify(report)).not.toContain("never-read");
+  });
+
+  test("--repository scopes the repository checks to one entry; an unknown one is a usage error", async () => {
+    const r = rig();
+    const scoped = await r.dispatcher.doctor({ offline: true, repository: "widgets" });
+    expect(scoped.checks.some((c) => c.id === "repository:widgets")).toBe(true);
+    const e = await refusal(r.dispatcher.doctor({ offline: true, repository: "nope" }));
+    expect(e.code).toBe("usage");
   });
 });

@@ -70,6 +70,12 @@ export {
   verifyEnvelope,
 } from "./authorization.ts";
 export {
+  type BoundaryProblem,
+  type BoundaryReport,
+  DEFAULT_MAX_ENTRIES as BOUNDARY_MAX_ENTRIES,
+  scanCheckoutBoundary,
+} from "./boundary.ts";
+export {
   type AgentEntry,
   AgentEntrySchema,
   ConfigError,
@@ -159,6 +165,13 @@ export {
   webhookKey,
   writeAtomic,
 } from "./events.ts";
+export {
+  type FenceConflict,
+  type FencedRepository,
+  fenceRepositories,
+  OWNER_SCHEMA,
+  releaseRepositories,
+} from "./fence.ts";
 export {
   type ArtifactFacts,
   type ArtifactRead,

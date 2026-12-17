@@ -57,7 +57,7 @@ export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 
 /** The flags each action takes (besides `--config` and the global ones). */
 export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>> = {
-  doctor: ["--offline"],
+  doctor: ["--offline", "--repository"],
   scan: ["--record"],
   authorize: [
     "--repository",
@@ -731,6 +731,34 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
     });
   }
   const stateDir = d.stateDirectoryOf(config, rt.env);
+  // One state directory per repository on this account (dispatch 0.5.0, issue #175): two would
+  // each spend the same signed grant. Checked before anything is recorded or run.
+  const writes =
+    (options.action === "scan" && options.record === true) ||
+    options.action === "authorize" ||
+    options.action === "enqueue" ||
+    options.action === "watch" ||
+    (options.action === "run" && options.execute === true);
+  if (writes && typeof d.fenceRepositories === "function") {
+    const registry = path.join(path.dirname(d.defaultPaths(rt.env).state), "dispatch-owners");
+    const fence = d.fenceRepositories({
+      registry,
+      stateDirectory: stateDir,
+      repositories: Object.values(config.repositories).map((e) => ({
+        repository: e.repository,
+        repositoryId: e.repositoryId,
+      })),
+    });
+    if (!fence.ok)
+      fail(
+        "policy-denied",
+        `another state directory dispatches ${fence.conflicts.map((c) => c.repository).join(", ")} on this account: one dispatcher state per repository. Stop that dispatcher, then remove its entry in ${registry}`,
+        {
+          reason: "repository-owned-elsewhere",
+          repositories: fence.conflicts.map((c) => c.repository),
+        },
+      );
+  }
   const heartbeatFile = path.join(stateDir, "heartbeat.json");
   const observability = {
     webhookState: d.fileWebhookState(stateDir),
@@ -764,7 +792,10 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const run = async (): Promise<Record<string, unknown>> => {
     switch (options.action) {
       case "doctor":
-        return dispatcher.doctor({ offline: options.offline === true });
+        return dispatcher.doctor({
+          offline: options.offline === true,
+          ...(options.repository ? { repository: options.repository } : {}),
+        });
       case "scan":
         return dispatcher.scan({ record: options.record === true });
       case "status":

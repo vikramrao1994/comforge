@@ -3520,7 +3520,11 @@ export function createDispatcher(options: DispatcherOptions) {
     };
   }
 
-  async function doctor(opts: { offline: boolean }) {
+  async function doctor(opts: { offline: boolean; repository?: string }) {
+    if (opts.repository !== undefined && !config.repositories[opts.repository])
+      fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
+        repository: opts.repository,
+      });
     const checks: { id: string; status: "pass" | "warn" | "fail"; detail: string }[] = [];
     checks.push({
       id: "enabled",
@@ -3576,6 +3580,66 @@ export function createDispatcher(options: DispatcherOptions) {
         : "off: a failed, blocked or uncertain job waits for retry or recover",
     });
     for (const [key, entry] of Object.entries(config.repositories)) {
+      if (opts.repository !== undefined && key !== opts.repository) continue;
+      // The primary checkout's secrets: names only. A governed checkout that links one of these
+      // is refused before a launch (checkout-unsafe); this says so before the first job.
+      const envNames = (() => {
+        try {
+          return readdirSync(entry.checkout)
+            .filter((n) => /^\.env(?:$|[.-])/i.test(n))
+            .filter((n) => !/\.(?:example|sample|template|dist|defaults?)$/i.test(n))
+            .sort();
+        } catch {
+          return [];
+        }
+      })();
+      checks.push(
+        envNames.length > 0
+          ? {
+              id: `checkout:${key}`,
+              status: "warn",
+              detail: `the primary checkout holds ${envNames.join(", ")}: a checkout setup must never link or copy them into a governed checkout (a linked one is refused as checkout-unsafe; a copy cannot be told apart)`,
+            }
+          : {
+              id: `checkout:${key}`,
+              status: "pass",
+              detail: "no .env files in the primary checkout",
+            },
+      );
+      // Which keys verify this repository's signed approvals and commands, by id only.
+      if (config.authorization.signed && !opts.offline) {
+        try {
+          const { keys, ambiguous, source } = await keysFor(entry, portsFor(key, entry));
+          checks.push(
+            ambiguous
+              ? {
+                  id: `keys:${key}`,
+                  status: "fail",
+                  detail: "a key id names two different keys: every signed approval is refused",
+                }
+              : keys.length === 0
+                ? {
+                    id: `keys:${key}`,
+                    status: "warn",
+                    detail: config.authorization.issueComments
+                      ? "no trusted key: signed approvals on issues are deferred (no-trusted-key); pin one in repositories.<key>.signers"
+                      : "no trusted key: signed approvals are refused; pin one in repositories.<key>.signers",
+                  }
+                : {
+                    id: `keys:${key}`,
+                    status: "pass",
+                    detail: `${keys.length} key(s) from ${source}: ${keys.map((k) => k.keyId).join(", ")}; ${config.authorization.revokedKeys.length} revoked. The configuration is read once: restart the dispatcher after a key change`,
+                  },
+          );
+        } catch (error) {
+          checks.push({
+            id: `keys:${key}`,
+            status: "warn",
+            detail: `keys unreadable: ${error instanceof Error ? error.message.slice(0, 120) : "error"}`,
+          });
+        }
+      } else if (config.authorization.signed)
+        checks.push({ id: `keys:${key}`, status: "warn", detail: "not checked (--offline)" });
       if (opts.offline) {
         checks.push({ id: `repository:${key}`, status: "warn", detail: "not checked (--offline)" });
         continue;
