@@ -11,11 +11,10 @@ npx comforge dispatch doctor     # what is missing before the first run; writes 
 
 ## Before you begin
 
-- **Status.** `@comforge/dispatch` is not released yet. Until it is, it runs from a checkout of
-  this repository, and `npm install @comforge/dispatch` fails. The outputs on this page come from
-  a run of that candidate on a synthetic fixture: a fake GitHub and a stand-in agent.
+- **Status.** Published: `@comforge/dispatch` 0.3.0 with `@comforge/cli` 0.23.0. The outputs on
+  this page come from a run on a synthetic fixture: a fake GitHub and a stand-in agent.
 - **Packages.** `@comforge/cli` with the optional `@comforge/dispatch` beside it, both exact
-  versions (`npm install --save-dev --save-exact @comforge/cli @comforge/dispatch` once released).
+  versions (`npm install --save-dev --save-exact @comforge/cli @comforge/dispatch`).
 - **Platform.** macOS or Linux, with Node 22.18+ or Bun 1.4+. The job ledger needs a local POSIX
   filesystem with hard links; Windows is refused.
 - **A governed repository.** It needs a committed `comforge.config.json` with a `specification`
