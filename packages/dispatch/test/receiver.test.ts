@@ -24,6 +24,7 @@ import {
   signWebhook,
   toCloudEvent,
 } from "../src/index.ts";
+import { LIFECYCLE_EVENT_TYPE, lifecycleCloudEvent } from "../src/lifecycle.ts";
 import {
   createDispatchReceiver,
   createFeedReader,
@@ -969,5 +970,74 @@ describe("receiver: launches and the tail (issue #175)", () => {
       delivery(heartbeatEvent(new Date(empty.clock.now).toISOString()), SECRET_A, empty.clock.now),
     );
     expect(empty.reader.feed(REPO)?.tail().events ?? []).toEqual([]);
+  });
+});
+
+// --- issue #175, H: lifecycle events through the same receiver -----------------------------------
+
+describe("receiver: lifecycle events (issue #175, H)", () => {
+  const lifecycleEvent = (key: string, repository = REPO, repositoryId = REPO_ID) =>
+    lifecycleCloudEvent(
+      {
+        step: "verified",
+        key,
+        at: "2026-12-16T09:59:30.000Z",
+        outcome: "succeeded",
+        origin: "local-action",
+        head: "1".repeat(40),
+      },
+      { repositoryId, repository, initiative: "ACME-101" },
+    );
+  const lifecycleCfg = () =>
+    cfg({
+      sources: [
+        { id: "alice-laptop", secretEnv: "SOURCE_A", repositories: [REPO], lifecycle: true },
+        { id: "globex-ci", secretEnv: "SOURCE_B", repositories: [OTHER] },
+      ],
+    });
+
+  test("an opted-in source's lifecycle event is stored, deduplicated, and kept out of the job projection", async () => {
+    const s = setup({ config: lifecycleCfg() });
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const e = lifecycleEvent("validations/0");
+    expect((await send(s.receiver, delivery(e, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "stored",
+    );
+    expect((await send(s.receiver, delivery(e, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "duplicate",
+    );
+    const feed = s.reader.feed(REPO);
+    expect(feed?.jobs().jobs.map((j) => j.jobId)).toEqual([JOB]);
+    expect(feed?.events({ types: [LIFECYCLE_EVENT_TYPE] }).events.map((x) => x.event.id)).toEqual([
+      e.id,
+    ]);
+    expect(feed?.tail({ limit: 1 }).events[0]?.event.id).toBe(e.id);
+  });
+
+  test("a source that did not opt in is refused (422, so a sender passes over it visibly)", async () => {
+    const s = setup();
+    const out = await send(
+      s.receiver,
+      delivery(lifecycleEvent("validations/0"), SECRET_A, s.clock.now),
+    );
+    expect(out).toEqual({ status: 422, body: { error: "invalid:type" } });
+  });
+
+  test("another repository's lifecycle event is out of scope, and a look-alike id is an identity mismatch", async () => {
+    const s = setup({ config: lifecycleCfg() });
+    const other = lifecycleEvent("validations/0", OTHER, OTHER_ID);
+    expect((await send(s.receiver, delivery(other, SECRET_A, s.clock.now))).status).toBe(403);
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const lookalike = lifecycleEvent("validations/1", REPO, 999);
+    expect((await send(s.receiver, delivery(lookalike, SECRET_A, s.clock.now))).status).toBe(409);
+  });
+
+  test("a forged lifecycle event (reused id) is refused", async () => {
+    const s = setup({ config: lifecycleCfg() });
+    const a = lifecycleEvent("validations/0");
+    const b = lifecycleEvent("validations/1");
+    const forged = { ...b, id: a.id };
+    const out = await send(s.receiver, delivery(forged, SECRET_A, s.clock.now));
+    expect(out).toEqual({ status: 422, body: { error: "invalid:id" } });
   });
 });

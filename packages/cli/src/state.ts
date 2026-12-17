@@ -111,6 +111,8 @@ export interface DeliveryAttempt {
 export interface CleanupJournal {
   prNumber: number | null;
   mergeCommit: string | null;
+  /** cli 0.25.0: when cleanup first recorded the merge it verified (absent before). */
+  mergeObservedAt?: string;
   steps: Record<string, { at: string; detail: string }>;
   completedAt: string | null;
 }
@@ -158,6 +160,8 @@ export interface InitiativeRecord {
     at: string;
   }[];
   cleanedAt: string | null;
+  /** cli 0.25.0: when `start` created this attempt; absent in records written before it. */
+  startedAt?: string;
   /**
    * The revision whose committed configuration governs this initiative when it is not
    * `base.sha` (an initiative imported by `migrate`, whose base predates the configuration).

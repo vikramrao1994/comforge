@@ -26,6 +26,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { type LifecycleCloudEvent, lifecycleEventKey } from "./lifecycle.ts";
 import { JOB_ID, JOB_STATES, type JobState, TicketId } from "./model.ts";
 import type { DispatchEvent } from "./store.ts";
 
@@ -329,6 +330,12 @@ export const WebhookTargetSchema = z
       .optional(),
     /** Seconds; also send a heartbeat event at most this often. Absent: no heartbeats. */
     heartbeatSeconds: z.number().int().min(60).max(86_400).optional(),
+    /**
+     * 0.5.0 (issue #175): also deliver lifecycle events (`io.comforge.lifecycle.recorded.v1`) of
+     * this target's repositories, from their own cursor. Off by default: a receiver that does
+     * not know the type is never sent it.
+     */
+    lifecycle: z.boolean().optional(),
   })
   .strict();
 export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;
@@ -430,7 +437,10 @@ export interface WebhookStateStore {
 }
 
 const Iso = z.string().datetime({ offset: true });
-const CursorKey = z.string().regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z\|[a-z0-9-]{1,80}\|\d{10}$/);
+// The journal's key (time|job|sequence), or a lifecycle producer's (time|step|lifecycle-<hex>).
+const CursorKey = z
+  .string()
+  .regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z\|(?:[a-z0-9-]{1,80}\|\d{10}|\d{2}\|lifecycle-[0-9a-f]{40})$/);
 const WebhookStateFile = z.object({
   cursor: CursorKey.nullable().default(null),
   delivered: z.number().int().min(0).default(0),
@@ -536,6 +546,11 @@ export async function deliverWebhooks(input: {
   now: () => number;
   /** At most this many events per target per pass. Default 200. */
   maxPerPass?: number;
+  /**
+   * 0.5.0: the lifecycle's events, delivered to targets with `lifecycle: true` after the
+   * journal's, from a cursor of their own (state id `<target>--lifecycle`).
+   */
+  lifecycle?: CloudEventProducer<LifecycleCloudEvent>;
   timeoutMs?: number;
   /** A whole pass over every target stops after this long; the rest waits for the next. Default 30 s. */
   passMs?: number;
@@ -587,7 +602,7 @@ export async function deliverWebhooks(input: {
     // retrying it would block every later event behind it, so it is recorded and passed over.
     // 401 and 403 are not here: they say the configuration is wrong, and that is retried.
     const PERMANENT = new Set([409, 410, 413, 422]);
-    const send = async (event: DispatchCloudEvent): Promise<boolean | "rejected"> => {
+    const send = async (event: { id: string }): Promise<boolean | "rejected"> => {
       const body = JSON.stringify(event);
       const timestamp = Math.floor(input.now() / 1000);
       let status: number | null = null;
@@ -658,6 +673,43 @@ export async function deliverWebhooks(input: {
       return true;
     });
     state.seen = pruneSeen(state.seen, state.cursor);
+    // Lifecycle events: the same send, signing, backoff and dedupe, a separate cursor.
+    if (!failed && target.lifecycle && input.lifecycle) {
+      const lid = `${target.id}--lifecycle`;
+      const ls = input.state.read(lid);
+      const names = new Set(target.repositories.map((r) => r.toLowerCase()));
+      let since: string | null = ls.cursor ? lookbackKey(ls.cursor) : null;
+      outer: for (;;) {
+        const page = await input.lifecycle.page(since, 100);
+        for (const e of page.events) {
+          if (ls.seen[e.id]) continue;
+          if (budget-- <= 0 || overTime()) break outer;
+          const mine = names.has(
+            String((e.data as { repository?: unknown }).repository).toLowerCase(),
+          );
+          if (mine) {
+            const sent = await send(e);
+            if (sent === false) {
+              failed = true;
+              break outer;
+            }
+            if (sent === true) {
+              state.delivered++;
+              report.delivered++;
+            }
+          } else report.skipped++;
+          ls.seen[e.id] = e.time;
+          const key = lifecycleEventKey(e);
+          if (!ls.cursor || key > ls.cursor) ls.cursor = key;
+          input.state.write(lid, ls);
+        }
+        const last = page.events.at(-1);
+        if (!page.more || !last) break;
+        since = lifecycleEventKey(last);
+      }
+      ls.seen = pruneSeen(ls.seen, ls.cursor);
+      input.state.write(lid, ls);
+    }
     if (!failed && report.delivered > 0) report.status = "ok";
     const hb = target.heartbeatSeconds;
     if (
@@ -684,13 +736,13 @@ export async function deliverWebhooks(input: {
  * is the one producer today (`journalProducer`); a lifecycle, validation, security or artifact
  * producer would implement the same interface, with its own `io.comforge.<area>.*.v1` types.
  */
-export interface CloudEventProducer {
+export interface CloudEventProducer<E extends { id: string; time: string } = DispatchCloudEvent> {
   /** The CloudEvents types this producer emits; a consumer may refuse any other. */
   readonly types: readonly string[];
   page(
     cursor: string | null,
     limit: number,
-  ): Promise<{ events: DispatchCloudEvent[]; nextCursor: string | null; more: boolean }>;
+  ): Promise<{ events: E[]; nextCursor: string | null; more: boolean }>;
 }
 
 /** The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. */

@@ -49,6 +49,7 @@ import {
   webhookKey,
   writeAtomic,
 } from "./events.ts";
+import { LIFECYCLE_EVENT_TYPE, parseLifecycleEvent } from "./lifecycle.ts";
 import type { JobState } from "./model.ts";
 
 export const RECEIVER_CONFIG_SCHEMA = "comforge-dispatch-receiver/v1";
@@ -66,6 +67,11 @@ export const ReceiverSourceSchema = z
     secretEnv: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
     /** `owner/name` of each repository this sender may report; at least one. */
     repositories: z.array(RepositoryName).min(1).max(64),
+    /**
+     * 0.5.0 (issue #175): also accept this sender's lifecycle events
+     * (`io.comforge.lifecycle.recorded.v1`), under the same repository scope and identity pins.
+     */
+    lifecycle: z.boolean().optional(),
   })
   .strict();
 export type ReceiverSource = z.infer<typeof ReceiverSourceSchema>;
@@ -560,12 +566,31 @@ export function createDispatchReceiver(input: {
           if (v.reason === "missing-headers") return refuse(400, "missing-headers");
         }
         if (!sender) return refuse(401, stale ? "stale" : "bad-signature");
-        const parsed = parseDispatchEvent(body);
-        if (!parsed.ok) return refuse(422, `invalid:${parsed.field}`);
-        const event = parsed.value.event;
+        // A lifecycle event, only from a sender declared for them; checked by its own contract.
+        const lifecycleType = (() => {
+          try {
+            return (JSON.parse(body) as { type?: unknown }).type === LIFECYCLE_EVENT_TYPE;
+          } catch {
+            return false;
+          }
+        })();
+        let event: DispatchCloudEvent;
+        let kind: "job" | "heartbeat" | "lifecycle";
+        if (lifecycleType) {
+          if (!sender.lifecycle) return refuse(422, "invalid:type");
+          const l = parseLifecycleEvent(JSON.parse(body));
+          if (!l.ok) return refuse(422, `invalid:${l.field}`);
+          event = l.event as unknown as DispatchCloudEvent;
+          kind = "lifecycle";
+        } else {
+          const parsed = parseDispatchEvent(body);
+          if (!parsed.ok) return refuse(422, `invalid:${parsed.field}`);
+          event = parsed.value.event;
+          kind = parsed.value.kind;
+        }
         if (request.headers.get("webhook-id") !== event.id) return refuse(422, "id-mismatch");
         const receivedAt = new Date(now()).toISOString();
-        if (parsed.value.kind === "heartbeat") {
+        if (kind === "heartbeat") {
           input.store.heartbeat(sender.id, event.time, receivedAt);
           stats.heartbeats++;
           return ok({ accepted: "heartbeat" });
@@ -786,6 +811,8 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
   // Arrival order is not journal order (at-least-once, lookback): each job folds by sequence.
   const byJob = new Map<string, DispatchCloudEvent[]>();
   for (const { event } of events) {
+    // Lifecycle events are an initiative's, never a job's: not folded into a job.
+    if ((event.type as string) === LIFECYCLE_EVENT_TYPE) continue;
     const list = byJob.get(event.data.jobId) ?? [];
     list.push(event);
     byJob.set(event.data.jobId, list);

@@ -206,6 +206,21 @@ export {
   systemHost,
 } from "./isolation.ts";
 export {
+  LIFECYCLE_DATA_VERSION,
+  LIFECYCLE_EVENT_TYPE,
+  LIFECYCLE_OUTCOMES,
+  LIFECYCLE_STEPS,
+  type LifecycleCloudEvent,
+  LifecycleDataSchema,
+  type LifecycleFact,
+  type LifecycleOutcome,
+  type LifecycleStep,
+  lifecycleCloudEvent,
+  lifecycleEventId,
+  lifecycleEventKey,
+  parseLifecycleEvent,
+} from "./lifecycle.ts";
+export {
   ACTIVE_STATES,
   type AgentOutcome,
   type Candidate,

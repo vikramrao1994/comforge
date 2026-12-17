@@ -163,6 +163,8 @@ export async function start(
     completions: [],
     operations: [],
     cleanedAt: null,
+    // cli 0.25.0: when this attempt started (a lifecycle event's time; absent in older records).
+    startedAt: nowIso(ctx.rt.now()),
     provisioning,
     ...(ctx.host.checkoutParent ? { hostCheckoutParent: ctx.host.checkoutParent } : {}),
     ...(tddState ? { tdd: tddState } : {}),
@@ -1701,6 +1703,7 @@ export async function cleanup(
     r.cleanup ??= {
       prNumber: published?.prNumber ?? null,
       mergeCommit,
+      mergeObservedAt: nowIso(rt.now()),
       steps: {},
       completedAt: null,
     };
@@ -1734,6 +1737,7 @@ export async function cleanup(
       r.cleanup ??= {
         prNumber: published?.prNumber ?? null,
         mergeCommit,
+        mergeObservedAt: nowIso(rt.now()),
         steps: {},
         completedAt: null,
       };

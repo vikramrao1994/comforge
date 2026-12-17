@@ -16,6 +16,7 @@ import type * as DispatchModule from "@comforge/dispatch";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
 import { openContext } from "../context.ts";
 import { CliError, ERROR_CODES, type ErrorCode, EXIT, fail } from "../errors.ts";
+import { lifecycleFacts } from "../lifecycleEvents.ts";
 import { specificationProtocol } from "../protocols.ts";
 import { locateRepository, trustedBase } from "../repository.ts";
 import { gitRun, type Runtime } from "../runtime.ts";
@@ -76,7 +77,7 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   watch: ["--execute", "--max-cycles", "--attended"],
   status: [],
   inspect: [],
-  events: ["--since", "--limit", "--format", "--deliver", "--execute"],
+  events: ["--since", "--limit", "--format", "--deliver", "--execute", "--lifecycle"],
   pause: [],
   resume: [],
   cancel: [],
@@ -144,6 +145,8 @@ export interface DispatchOptions {
   format?: string;
   /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
   deliver?: boolean;
+  /** events: the lifecycle's events of the configured repositories (dispatch 0.5.0). */
+  lifecycle?: boolean;
   terminate?: boolean;
   /** recover: the owner confirms that no agent process of the job remains. */
   confirm?: boolean;
@@ -707,6 +710,58 @@ function ports(
   return { tracker, lifecycle };
 }
 
+/**
+ * The lifecycle's events of every configured repository (dispatch 0.5.0, issue #175): each
+ * repository's own lifecycle record, read from its primary checkout's state, projected by
+ * `lifecycleFacts`. Initiatives started by hand are there as much as dispatched ones. Read on
+ * each page: the record is the durable source, so nothing is lost while nothing reads it.
+ */
+function lifecycleProducer(
+  d: typeof DispatchModule,
+  rt: Runtime,
+  config: DispatchModule.DispatchConfig,
+): DispatchModule.CloudEventProducer<DispatchModule.LifecycleCloudEvent> {
+  const all = async (): Promise<DispatchModule.LifecycleCloudEvent[]> => {
+    const out: DispatchModule.LifecycleCloudEvent[] = [];
+    for (const entry of Object.values(config.repositories)) {
+      let records: Awaited<ReturnType<ReturnType<typeof openContext>["state"]["list"]>>;
+      try {
+        const repoRt: Runtime = { ...rt, cwd: entry.checkout };
+        records = await openContext(repoRt, { repository: locateRepository(repoRt) }).state.list();
+      } catch {
+        // A repository whose state cannot be read contributes nothing this time, and is read
+        // again next time; its events are not lost, only later.
+        continue;
+      }
+      for (const record of records)
+        for (const { attempt, facts } of lifecycleFacts(record))
+          for (const fact of facts)
+            out.push(
+              d.lifecycleCloudEvent(fact, {
+                repositoryId: entry.repositoryId,
+                repository: entry.repository,
+                initiative: record.ticket,
+                attempt,
+              }),
+            );
+    }
+    return out.sort((a, b) => d.lifecycleEventKey(a).localeCompare(d.lifecycleEventKey(b)));
+  };
+  return {
+    types: [d.LIFECYCLE_EVENT_TYPE],
+    async page(cursor, limit) {
+      const after = (await all()).filter((e) => !cursor || d.lifecycleEventKey(e) > cursor);
+      const events = after.slice(0, limit);
+      const last = events.at(-1);
+      return {
+        events,
+        nextCursor: last ? d.lifecycleEventKey(last) : cursor,
+        more: after.length > events.length,
+      };
+    },
+  };
+}
+
 function uid(): number | undefined {
   return typeof process.getuid === "function" ? process.getuid() : undefined;
 }
@@ -789,7 +844,10 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       );
   }
   const heartbeatFile = path.join(stateDir, "heartbeat.json");
+  const lifecycle =
+    typeof d.lifecycleCloudEvent === "function" ? lifecycleProducer(d, rt, config) : undefined;
   const observability = {
+    ...(lifecycle ? { lifecycle } : {}),
     webhookState: d.fileWebhookState(stateDir),
     fetch: rt.fetchImpl ?? fetch,
     heartbeat: {
@@ -874,6 +932,20 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
             executed: false,
             targets,
             next: "dispatch events --deliver --execute",
+          };
+        }
+        if (options.lifecycle) {
+          if (!lifecycle)
+            return fail("usage", "this @comforge/dispatch has no lifecycle events: 0.5.0 or later");
+          if (
+            options.since &&
+            !/^\d{4}-\d\d-\d\dT[\d:.]+Z\|\d{2}\|lifecycle-[0-9a-f]{40}$/.test(options.since)
+          )
+            return fail("usage", "--since takes a lifecycle cursor (nextCursor of a page)");
+          // Already CloudEvents: the lifecycle's events have no journal form.
+          return {
+            stream: "lifecycle",
+            ...(await lifecycle.page(options.since ?? null, Math.min(options.limit ?? 100, 1000))),
           };
         }
         const page = await dispatcher.events({

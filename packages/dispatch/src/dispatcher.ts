@@ -51,9 +51,15 @@ import {
   resolveDispatchKeys,
   verifyCommand,
 } from "./control.ts";
-import { type DeliveryReport, deliverWebhooks, type WebhookStateStore } from "./events.ts";
+import {
+  type CloudEventProducer,
+  type DeliveryReport,
+  deliverWebhooks,
+  type WebhookStateStore,
+} from "./events.ts";
 import { clearStagedInputs, inputSetDigest, stageInputs } from "./inputs.ts";
 import { type HostFacts, isolationProblem, isolationReport, systemHost } from "./isolation.ts";
+import type { LifecycleCloudEvent } from "./lifecycle.ts";
 import {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -249,6 +255,11 @@ export interface DispatcherOptions {
      * delays it, and it stops with the dispatcher, so a dead supervisor never looks alive.
      */
     pulseMs?: number;
+    /**
+     * 0.5.0 (issue #175, H): the lifecycle's events (a producer over its own durable record),
+     * delivered to webhook targets that set `lifecycle: true`, beside the journal's.
+     */
+    lifecycle?: CloudEventProducer<LifecycleCloudEvent>;
   };
 }
 
@@ -2403,6 +2414,7 @@ export function createDispatcher(options: DispatcherOptions) {
       env: options.env,
       fetch: o.fetch,
       now: clock,
+      ...(o.lifecycle ? { lifecycle: o.lifecycle } : {}),
     });
   }
 

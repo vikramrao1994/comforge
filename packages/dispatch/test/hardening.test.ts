@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  type CloudEventProducer,
   DispatchError,
   fenceRepositories,
   type JobRecord,
@@ -19,6 +20,12 @@ import {
   type WebhookState,
   type WebhookStateStore,
 } from "../src/index.ts";
+import {
+  LIFECYCLE_EVENT_TYPE,
+  type LifecycleCloudEvent,
+  lifecycleCloudEvent,
+  lifecycleEventKey,
+} from "../src/lifecycle.ts";
 import {
   config,
   DIGEST,
@@ -731,5 +738,105 @@ describe("G: cleanup after an owner's merge, governed and opt-in", () => {
     await r.dispatcher.reconcile();
     expect(await cleanupOf(r, id)).toMatchObject({ state: "blocked", reason: "revision-active" });
     expect(r.world.cleanup?.calls).toEqual([]);
+  });
+});
+
+// --- H: lifecycle events delivered beside the journal ---------------------------------------------
+
+describe("H: lifecycle events reach an opted-in webhook target, once, in scope", () => {
+  const event = (
+    key: string,
+    repository = REPO,
+    repositoryId = REPO_ID,
+    at = "2026-12-15T09:00:00.000Z",
+  ) =>
+    lifecycleCloudEvent(
+      { step: "verified", key, at, outcome: "succeeded", origin: "local-action" },
+      { repositoryId, repository, initiative: "ACME-101" },
+    );
+  function producer(events: LifecycleCloudEvent[]): CloudEventProducer<LifecycleCloudEvent> {
+    return {
+      types: [LIFECYCLE_EVENT_TYPE],
+      async page(cursor, limit) {
+        const sorted = [...events].sort((a, b) =>
+          lifecycleEventKey(a).localeCompare(lifecycleEventKey(b)),
+        );
+        const after = sorted
+          .filter((e) => !cursor || lifecycleEventKey(e) > cursor)
+          .slice(0, limit);
+        return {
+          events: after,
+          nextCursor: after.at(-1)
+            ? lifecycleEventKey(after.at(-1) as LifecycleCloudEvent)
+            : cursor,
+          more: false,
+        };
+      },
+    };
+  }
+  const target = (lifecycle: boolean) =>
+    config({
+      events: {
+        webhooks: [
+          {
+            id: "host",
+            url: "http://127.0.0.1:9/events",
+            secretEnv: "COMFORGE_WEBHOOK_SECRET",
+            repositories: [REPO],
+            ...(lifecycle ? { lifecycle: true } : {}),
+          },
+        ],
+      },
+    });
+
+  test("in-scope events are sent once; another repository's are not; a target without the opt-in gets none", async () => {
+    const o = observed();
+    const events = [
+      event("validations/0"),
+      event("validations/1"),
+      event("x/0", "globex/tools", 777),
+    ];
+    const r = rig({
+      config: target(true),
+      observability: { ...o.observability, lifecycle: producer(events) } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    await r.dispatcher.deliverEvents();
+    await r.dispatcher.deliverEvents();
+    expect(o.posted.filter((t) => t === LIFECYCLE_EVENT_TYPE).length).toBe(2);
+
+    const quiet = observed();
+    const q = rig({
+      config: target(false),
+      observability: { ...quiet.observability, lifecycle: producer(events) } as never,
+    });
+    q.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    await q.dispatcher.deliverEvents();
+    expect(quiet.posted).not.toContain(LIFECYCLE_EVENT_TYPE);
+  });
+
+  test("a receiver that is down keeps the lifecycle cursor where it was; the event arrives later", async () => {
+    const o = observed();
+    let up = false;
+    const posted: string[] = [];
+    const r = rig({
+      config: target(true),
+      observability: {
+        ...o.observability,
+        fetch: (async (_u: string, init?: RequestInit) => {
+          if (!up) throw new Error("ECONNREFUSED");
+          posted.push(JSON.parse(String(init?.body)).id);
+          return new Response(null, { status: 204 });
+        }) as unknown as typeof fetch,
+        lifecycle: producer([event("validations/0")]),
+      } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    await r.dispatcher.deliverEvents();
+    expect(posted).toEqual([]);
+    up = true;
+    r.clock.now += 24 * 3_600_000;
+    await r.dispatcher.deliverEvents();
+    expect(posted).toEqual([event("validations/0").id]);
   });
 });

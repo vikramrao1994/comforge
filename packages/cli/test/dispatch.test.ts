@@ -1151,5 +1151,46 @@ describe("comforge dispatch: cleanup after the owner's merge (issue #175, G)", (
     expect(record?.cleanedAt).toBeTruthy();
     // The primary checkout and its files are untouched.
     expect(world.sh(world.primary, "git", "status", "--porcelain")).toBe("");
+
+    // H: the initiative's timeline from the lifecycle's own record, start to cleaned.
+    const timeline = await world.cli(["dispatch", "events", "--lifecycle", "--config", cfg]);
+    expect(timeline.code).toBe(0);
+    const steps = (timeline.json.events as { data: { step: string; origin: string } }[]).map(
+      (e) => e.data.step,
+    );
+    for (const step of [
+      "started",
+      "verified",
+      "delivery-started",
+      "pull-request-published",
+      "completion-recorded",
+      "delivery-finished",
+      "merge-observed",
+      "cleanup-step",
+      "cleaned",
+    ])
+      expect(steps).toContain(step);
+    expect(steps.indexOf("started")).toBeLessThan(steps.indexOf("cleaned"));
+    const merge = (timeline.json.events as { data: { step: string; origin: string } }[]).find(
+      (e) => e.data.step === "merge-observed",
+    );
+    expect(merge?.data.origin).toBe("observed-external");
+    // Read again by a new process: the same ids, in the same order (stable, durable).
+    const again = await world.cli(["dispatch", "events", "--lifecycle", "--config", cfg]);
+    expect((again.json.events as { id: string }[]).map((e) => e.id)).toEqual(
+      (timeline.json.events as { id: string }[]).map((e) => e.id),
+    );
+    // Paged by its cursor: nothing after the last.
+    const after = await world.cli([
+      "dispatch",
+      "events",
+      "--lifecycle",
+      "--since",
+      timeline.json.nextCursor,
+      "--config",
+      cfg,
+    ]);
+    expect(after.json.events).toEqual([]);
+    expect(JSON.stringify(timeline.json)).not.toContain(world.root);
   }, 90_000);
 });
