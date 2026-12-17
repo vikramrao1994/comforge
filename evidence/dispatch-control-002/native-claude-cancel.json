@@ -1,0 +1,58 @@
+{
+  "source": "native-evidence harness (scratch, not committed): real dispatcher, durable ledger, real agent process on its subscription sign-in, real Git checkout; simulated GitHub and lifecycle verify/deliver",
+  "sourceRevision": "49ae6a5718265aa89c481d8436075f4a26c31089",
+  "kind": "native-agent evidence (real agent and dispatcher; simulated GitHub and lifecycle)",
+  "agent": "claude-code",
+  "agentVersion": "2.1.276",
+  "grantFoundByPoll": [
+    {
+      "repository": "acme/widgets",
+      "jobId": "job-fd42750939d11eb5bd51e25539bda0d7",
+      "type": "authorization",
+      "id": "e4311922-2919-4040-9773-b330648b8f39",
+      "outcome": "applied"
+    }
+  ],
+  "finalState": "cancelled",
+  "reason": "cancelled-by-owner",
+  "inputs": {
+    "digest": "8376c3c541953dd221a0dbb23c1c1492a79a957edc6e15557e6d9f01b3bc2087",
+    "staged": 2,
+    "missing": 0
+  },
+  "artifactReads": [
+    "issue:12:art_aaaaaaaaaaaaaaaaaaaaaaaa",
+    "issue:12:art_bbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "outcome": null,
+  "checkoutResult": {
+    "label": null,
+    "labelCorrect": false,
+    "image": null,
+    "imageCorrect": false
+  },
+  "commits": "initial",
+  "stagedInputsLeftAfterRun": [],
+  "tokenCanaryInAgentOutput": false,
+  "timingsMs": {
+    "total": 4765,
+    "run": 4754,
+    "agent": 4327,
+    "dispatcherOverhead": 427
+  },
+  "humanInterventionsAfterGrant": 0,
+  "cancel": {
+    "scanReported": [
+      {
+        "repository": "acme/widgets",
+        "jobId": "job-fd42750939d11eb5bd51e25539bda0d7",
+        "type": "command",
+        "id": "759adbc0-49af-4207-aef2-a91601a63efc",
+        "action": "cancel",
+        "outcome": "requested"
+      }
+    ],
+    "msFromCancelToStop": 1323
+  },
+  "processAliveAfter": false
+}

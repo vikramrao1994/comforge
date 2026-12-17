@@ -355,6 +355,7 @@
     { "source": "docs/reports/self-adoption-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/mcp-followup-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/dispatch-control-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-003.md", "group": "project", "sub": "reports", "type": "evidence" },
