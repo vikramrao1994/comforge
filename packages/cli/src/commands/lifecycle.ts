@@ -1668,9 +1668,18 @@ export async function cleanup(
   steps.push({ id: "mark-cleaned", action: "mark the initiative cleaned" });
   const pending = steps.filter((st) => !done[st.id]);
   const actions = pending.map((st) => st.action);
+  // cli 0.25.0: the same steps by id, for an embedder that gates which may run (dispatch).
+  const stepIds = pending.map((st) => st.id);
   if (!options.execute)
     return {
-      result: { initiative: id, executed: false, actions, resumed: Object.keys(done), ...accepted },
+      result: {
+        initiative: id,
+        executed: false,
+        actions,
+        stepIds,
+        resumed: Object.keys(done),
+        ...accepted,
+      },
     };
 
   // Remote deletion is a remote side effect: authorized before any step runs.
@@ -1709,6 +1718,7 @@ export async function cleanup(
           initiative: id,
           executed: true,
           cleanup: "incomplete",
+          stepIds,
           failedStep: step.id,
           error: message,
           steps: results,
@@ -1735,7 +1745,15 @@ export async function cleanup(
     });
   }
   return {
-    result: { initiative: id, executed: true, actions, steps: results, authorization, ...accepted },
+    result: {
+      initiative: id,
+      executed: true,
+      actions,
+      stepIds,
+      steps: results,
+      authorization,
+      ...accepted,
+    },
   };
 }
 

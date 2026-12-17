@@ -108,6 +108,35 @@ export interface PendingCommand {
   reservedAt: string;
 }
 
+export const CLEANUP_STATES = [
+  "awaiting-merge",
+  "eligible",
+  "awaiting-authorization",
+  "cleaning",
+  "cleaned",
+  "skipped",
+  "blocked",
+  "failed",
+] as const;
+export type CleanupStateName = (typeof CLEANUP_STATES)[number];
+
+export interface CleanupState {
+  state: CleanupStateName;
+  /** A stable code: closed-unmerged, head-changed, revision-active, cleanup-manual, ... */
+  reason: string | null;
+  pullRequest: number;
+  /** The head the provider reported merged; the published head it was bound to. */
+  mergedHead: string | null;
+  publishedHead: string | null;
+  mergeObservedAt: string | null;
+  /** The lifecycle's step ids, from its plan (or the run). */
+  steps: string[];
+  attempts: number;
+  /** When `cleaning` was claimed: a claim older than a lease may be taken again. */
+  claimedAt: string | null;
+  updatedAt: string;
+}
+
 export interface JobRecord extends LedgerRecord {
   schema: typeof SCHEMAS.job;
   operationId: string;
@@ -176,6 +205,12 @@ export interface JobRecord extends LedgerRecord {
   }[];
   /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
   inputs?: { digest: string; staged: number; missing: number } | null;
+  /**
+   * 0.5.0 (issue #175): the cleanup after the owner merged the delivered pull request. Its own
+   * record: the job stays `completed` whatever happens here, and a failed cleanup never rewrites
+   * a successful delivery.
+   */
+  cleanup?: CleanupState | null;
   ci?: {
     state: "none" | "pending" | "passing" | "failing" | "stale";
     head: string;

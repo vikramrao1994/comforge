@@ -548,3 +548,188 @@ describe("OPS-02: doctor diagnoses keys and the primary checkout per repository"
     expect(e.code).toBe("usage");
   });
 });
+
+// --- G: post-merge cleanup -----------------------------------------------------------------------
+
+describe("G: cleanup after an owner's merge, governed and opt-in", () => {
+  const SAFE = ["remove-checkout", "delete-local-branch", "mark-cleaned"];
+  async function delivered(
+    mode: "manual" | "plan" | "execute",
+    over: Record<string, unknown> = {},
+    port = true,
+  ) {
+    const world = newWorld();
+    world.cleanup = port ? { steps: [...SAFE], results: [], calls: [] } : null;
+    const r = rig({
+      world,
+      config: config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/nonexistent/primary/widgets",
+            cleanup: { mode, ...over },
+          },
+        },
+      }),
+    });
+    await r.dispatcher.scan({ record: true });
+    const [job] = await r.store.list();
+    const id = (job as JobRecord).operationId;
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST });
+    await r.dispatcher.runOnce({ execute: true });
+    const done = (await r.store.get(id)) as JobRecord;
+    expect([done.state, done.pullRequest]).toEqual(["completed", 77]);
+    return { r, id, head: done.verifiedHead ?? done.head ?? "" };
+  }
+  const merge = (r: ReturnType<typeof rig>, head: string, merged = true, open = false) =>
+    r.world.prs.set(77, {
+      open,
+      merged,
+      headSha: head,
+      baseBranch: "main",
+      sameRepository: true,
+      initiative: { ticket: "ACME-101", issue: 12, digest: DIGEST },
+    });
+  const cleanupOf = async (r: ReturnType<typeof rig>, id: string) =>
+    ((await r.store.get(id)) as JobRecord).cleanup;
+
+  test("open pull request: awaiting merge, nothing planned or run", async () => {
+    const { r, id, head } = await delivered("execute");
+    merge(r, head, false, true);
+    await r.dispatcher.reconcile();
+    expect((await cleanupOf(r, id))?.state).toBe("awaiting-merge");
+    expect(r.world.cleanup?.calls).toEqual([]);
+  });
+
+  test("execute: a merge at the published head is observed, cleaned once, and the delivery stays completed", async () => {
+    const { r, id, head } = await delivered("execute");
+    merge(r, head);
+    await r.dispatcher.reconcile();
+    await r.dispatcher.reconcile();
+    const c = await cleanupOf(r, id);
+    expect(c).toMatchObject({ state: "cleaned", pullRequest: 77, mergedHead: head });
+    expect(r.world.cleanup?.calls).toEqual(["plan:ACME-101#77", "execute:ACME-101#77"]);
+    expect((await r.store.get(id))?.state).toBe("completed");
+    // The status names it beside the delivery, never instead of it.
+    const s = (await r.dispatcher.status()).jobs.find((j) => j.jobId === id);
+    expect(s?.cleanup).toMatchObject({ state: "cleaned" });
+  });
+
+  test("manual (the default): a merge is observed and waits for the owner; nothing is deleted", async () => {
+    const { r, id, head } = await delivered("manual");
+    merge(r, head);
+    await r.dispatcher.reconcile();
+    expect(await cleanupOf(r, id)).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "cleanup-manual",
+    });
+    expect(r.world.cleanup?.calls).toEqual([]);
+  });
+
+  test("plan: the exact steps are recorded and nothing runs", async () => {
+    const { r, id, head } = await delivered("plan");
+    merge(r, head);
+    await r.dispatcher.reconcile();
+    expect(await cleanupOf(r, id)).toMatchObject({ state: "eligible", steps: SAFE });
+    expect(r.world.cleanup?.calls).toEqual(["plan:ACME-101#77"]);
+  });
+
+  test("closed without a merge is skipped; a head other than the published one is blocked", async () => {
+    const a = await delivered("execute");
+    merge(a.r, a.head, false, false);
+    await a.r.dispatcher.reconcile();
+    expect(await cleanupOf(a.r, a.id)).toMatchObject({
+      state: "skipped",
+      reason: "closed-unmerged",
+    });
+    const b = await delivered("execute");
+    merge(b.r, "f".repeat(40));
+    await b.r.dispatcher.reconcile();
+    expect(await cleanupOf(b.r, b.id)).toMatchObject({ state: "blocked", reason: "head-changed" });
+    expect([...(a.r.world.cleanup?.calls ?? []), ...(b.r.world.cleanup?.calls ?? [])]).toEqual([]);
+  });
+
+  test("a step the dispatcher was not allowed (remote branch, primary) waits for the owner", async () => {
+    const { r, id, head } = await delivered("execute");
+    (r.world.cleanup as NonNullable<World["cleanup"]>).steps = [
+      "remove-checkout",
+      "delete-remote-branch",
+      "mark-cleaned",
+    ];
+    merge(r, head);
+    await r.dispatcher.reconcile();
+    expect(await cleanupOf(r, id)).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "step-not-allowed",
+      steps: ["remove-checkout", "delete-remote-branch", "mark-cleaned"],
+    });
+    expect(r.world.cleanup?.calls).toEqual(["plan:ACME-101#77"]);
+  });
+
+  test("a refusal (dirty checkout) is blocked with its code; a failure is retried and recovers", async () => {
+    const a = await delivered("execute");
+    (a.r.world.cleanup as NonNullable<World["cleanup"]>).results = ["refused"];
+    merge(a.r, a.head);
+    await a.r.dispatcher.reconcile();
+    expect(await cleanupOf(a.r, a.id)).toMatchObject({ state: "blocked", reason: "policy-denied" });
+    const b = await delivered("execute");
+    (b.r.world.cleanup as NonNullable<World["cleanup"]>).results = [
+      "throws",
+      "incomplete",
+      "cleaned",
+    ];
+    merge(b.r, b.head);
+    await b.r.dispatcher.reconcile();
+    expect((await cleanupOf(b.r, b.id))?.state).toBe("failed");
+    await b.r.dispatcher.reconcile();
+    expect((await cleanupOf(b.r, b.id))?.state).toBe("failed");
+    await b.r.dispatcher.reconcile();
+    expect((await cleanupOf(b.r, b.id))?.state).toBe("cleaned");
+    expect((await b.r.store.get(b.id))?.state).toBe("completed");
+  });
+
+  test("the lifecycle refusing for want of a grant is awaiting-authorization, not a failure", async () => {
+    const { r, id, head } = await delivered("execute");
+    (r.world.cleanup as NonNullable<World["cleanup"]>).results = ["authorization-required"];
+    merge(r, head);
+    await r.dispatcher.reconcile();
+    expect(await cleanupOf(r, id)).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "authorization-required",
+    });
+  });
+
+  test("an embedder without a cleanup port: the merge is observed and nothing else happens", async () => {
+    const { r, id, head } = await delivered("execute", {}, false);
+    merge(r, head);
+    await r.dispatcher.reconcile();
+    expect(await cleanupOf(r, id)).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "cleanup-unsupported",
+    });
+  });
+
+  test("an active revision of the same pull request holds cleanup back", async () => {
+    const { r, id, head } = await delivered("execute");
+    merge(r, head);
+    const job = (await r.store.get(id)) as JobRecord;
+    // A queued revision job for pull request 77.
+    await r.store.record(
+      {
+        ...job.candidate,
+        kind: "revision",
+        revision: {
+          pullRequest: 77,
+          reviewedHead: head,
+          reviewDigest: "c".repeat(64),
+          reviewCommentId: 1,
+        },
+      },
+      { priority: 0, deadlineHours: 24, maxQueue: 50 },
+    );
+    await r.dispatcher.reconcile();
+    expect(await cleanupOf(r, id)).toMatchObject({ state: "blocked", reason: "revision-active" });
+    expect(r.world.cleanup?.calls).toEqual([]);
+  });
+});

@@ -659,6 +659,35 @@ function ports(
         pullRequest: pr ? { number: pr.number, headSha: pr.headSha } : null,
       };
     },
+    async cleanup(input) {
+      // The lifecycle's own cleanup, by the pull request, with its checks and authorization.
+      const r = await services.cleanup({
+        target: String(input.pullRequest),
+        execute: input.execute,
+      });
+      const v = unwrap(d, r) as {
+        initiative?: unknown;
+        stepIds?: unknown;
+        cleanup?: unknown;
+        failedStep?: unknown;
+      };
+      // The pull request resolved to another initiative than the job's: not this job's to clean.
+      if (v.initiative !== input.initiative)
+        throw new d.LifecycleError(
+          "refused",
+          "conflict",
+          "the pull request is another initiative's",
+        );
+      const steps = Array.isArray(v.stepIds) ? v.stepIds.map(String) : [];
+      if (!input.execute) return { status: "planned" as const, steps };
+      return v.cleanup === "incomplete"
+        ? {
+            status: "incomplete" as const,
+            steps,
+            ...(typeof v.failedStep === "string" ? { failedStep: v.failedStep } : {}),
+          }
+        : { status: "cleaned" as const, steps };
+    },
     async reconcileWrites(initiative, options) {
       // `comforge recover`: it reads GitHub and settles the write ledger. With `abandon`, the
       // lifecycle gives up only a write of which a complete search found no copy.

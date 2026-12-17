@@ -279,6 +279,9 @@ export {
 } from "./recovery.ts";
 export {
   type Attempt,
+  CLEANUP_STATES,
+  type CleanupState,
+  type CleanupStateName,
   createDispatchStore,
   type DispatchEvent,
   type DispatchStore,

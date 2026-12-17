@@ -110,6 +110,25 @@ export const RepositoryEntrySchema = z
      * repository, a task branch, an issue, a comment, an artifact or an agent can add a publisher.
      */
     publishers: PublisherPolicySchema.optional(),
+    /**
+     * 0.5.0 (issue #175): what the dispatcher does after the owner merges a pull request it
+     * delivered. Absent: it does not look. `manual` observes the merge and waits; `plan` also
+     * records the lifecycle's exact cleanup steps; `execute` runs the lifecycle's own `cleanup`
+     * (its checks and its authorization, never a second deletion path). Whatever the mode, only
+     * the dispatcher's own checkout and local branch are removed unless `remoteBranch` (the
+     * remote branch, which the lifecycle also gates) or `primary` (fast-forwarding the primary
+     * checkout and the repository's configured `after` commands) is set. A merge is never made.
+     */
+    cleanup: z
+      .object({
+        mode: z.enum(["manual", "plan", "execute"]).default("manual"),
+        remoteBranch: z.boolean().default(false),
+        primary: z.boolean().default(false),
+        /** How long after delivery a pull request is watched for its merge. */
+        watchDays: z.number().int().min(1).max(90).default(14),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;

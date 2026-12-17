@@ -173,6 +173,15 @@ export interface World {
   artifacts: Map<string, ArtifactRead> | null;
   /** Artifact reads, in order (`<kind>:<number>:<id>`). */
   artifactReads: string[];
+  /**
+   * The lifecycle's cleanup (issue #175, G); null = the port has no `cleanup` (an older
+   * embedder). `steps` are the step ids a plan lists; `results` script executed runs.
+   */
+  cleanup: {
+    steps: string[];
+    results: ("cleaned" | "incomplete" | "refused" | "authorization-required" | "throws")[];
+    calls: string[];
+  } | null;
 }
 
 export function newWorld(): World {
@@ -212,6 +221,7 @@ export function newWorld(): World {
     artifactReads: [],
     commentReads: [],
     commentFailures: 0,
+    cleanup: null,
   };
 }
 
@@ -399,6 +409,35 @@ export function lifecycle(world: World): LifecyclePort {
       if (step === "lost-response") throw new Error("socket hang up");
       return { delivery: "complete", pullRequest: i?.pullRequest ?? 77 };
     },
+    ...(world.cleanup
+      ? {
+          async cleanup(input: { initiative: string; pullRequest: number; execute: boolean }) {
+            const c = world.cleanup as NonNullable<World["cleanup"]>;
+            c.calls.push(
+              `${input.execute ? "execute" : "plan"}:${input.initiative}#${input.pullRequest}`,
+            );
+            if (!input.execute) return { status: "planned" as const, steps: [...c.steps] };
+            const r = c.results.shift() ?? "cleaned";
+            if (r === "throws") throw new Error("permission denied");
+            if (r === "refused")
+              throw new LifecycleError(
+                "refused",
+                "policy-denied",
+                "the checkout has uncommitted work",
+                {
+                  problem: "dirty",
+                },
+              );
+            if (r === "authorization-required")
+              throw new LifecycleError("refused", "authorization-required", "no grant for cleanup");
+            if (r === "incomplete")
+              return { status: "incomplete" as const, steps: [...c.steps], failedStep: c.steps[0] };
+            const i = world.initiatives.get(input.initiative);
+            if (i) i.stage = "cleaned";
+            return { status: "cleaned" as const, steps: [...c.steps] };
+          },
+        }
+      : {}),
   };
 }
 

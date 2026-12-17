@@ -234,6 +234,19 @@ export interface LifecyclePort {
    * recover`, without abandoning anything): it reads GitHub and settles its write ledger, and
    * sends nothing. `unresolved` is how many writes are still unknown afterwards.
    */
+  /**
+   * Optional (0.5.0, issue #175): the lifecycle's own `cleanup` of a merged pull request. With
+   * `execute: false` a plan: the step ids it would run (`remove-checkout`, `delete-remote-branch`,
+   * `delete-local-branch`, `fast-forward-primary`, `after:<name>`, `mark-cleaned`). With
+   * `execute: true` it runs them under its own checks (merged, merge reached the base, published
+   * head, no open pull request of the branch, resolved writes, isolated clone) and authorization;
+   * resumable, each step journaled. A refusal is a `LifecycleError` of kind `refused`.
+   */
+  cleanup?(input: { initiative: string; pullRequest: number; execute: boolean }): Promise<{
+    status: "planned" | "cleaned" | "incomplete";
+    steps: string[];
+    failedStep?: string;
+  }>;
   reconcileWrites?(
     initiative: string,
     options?: {

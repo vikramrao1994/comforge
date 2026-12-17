@@ -76,7 +76,9 @@ import {
   type EventSink,
   githubPollSource,
   LifecycleError,
+  type LifecyclePort,
   type ProcessPort,
+  type PullRequestState,
   type RepositoryPorts,
   type TriggerSource,
 } from "./ports.ts";
@@ -91,6 +93,8 @@ import {
 } from "./recovery.ts";
 import {
   type Attempt,
+  type CleanupState,
+  type CleanupStateName,
   type DispatchEvent,
   type DispatchStore,
   isoAt,
@@ -1665,6 +1669,168 @@ export function createDispatcher(options: DispatcherOptions) {
    * back to `ready` when it was only claimed: nothing had happened yet); a queued job past its
    * deadline is blocked; a ready job whose authorization expired or was revoked waits again.
    */
+  // --- cleanup after a merge (issue #175, G) --------------------------------------------
+
+  /** Step ids the dispatcher may run with no further opt-in: what it made, nothing else. */
+  const OWN_STEPS = new Set(["remove-checkout", "delete-local-branch", "mark-cleaned"]);
+  const MAX_CLEANUP_ATTEMPTS = 5;
+
+  /**
+   * One delivered job's cleanup: observe the provider's merge, bind it to the published head,
+   * then (by the repository's `cleanup` mode) wait, plan, or run the lifecycle's own cleanup.
+   * The job's own state is never touched. True when something was written.
+   */
+  async function reconcileCleanup(job: JobRecord): Promise<boolean> {
+    if (job.state !== "completed" || job.delivery?.result !== "complete") return false;
+    if (!job.pullRequest || !job.initiative) return false;
+    const found = repositoryEntry(config, job.candidate.repository);
+    const policy = found?.entry.cleanup;
+    if (!found || !policy) return false;
+    const prior = job.cleanup ?? null;
+    if (prior && ["cleaned", "skipped"].includes(prior.state)) return false;
+    if (clock() - Date.parse(job.updatedAt) > policy.watchDays * 86_400_000 && !prior) return false;
+    // Another process is running it: its claim stands for a lease.
+    if (
+      prior?.state === "cleaning" &&
+      prior.claimedAt &&
+      clock() - Date.parse(prior.claimedAt) < config.limits.leaseSeconds * 1000
+    )
+      return false;
+    const pr = job.pullRequest;
+    const publishedHead = job.verifiedHead ?? job.head ?? null;
+    const ports = portsFor(found.key, found.entry);
+    const set = async (
+      state: CleanupStateName,
+      reason: string | null,
+      over: Partial<CleanupState> = {},
+      expect?: (c: CleanupState | null) => boolean,
+    ): Promise<boolean> => {
+      let wrote = false;
+      await write(job.operationId, (j) => {
+        const was = j.cleanup ?? null;
+        if (j.state !== "completed" || (expect && !expect(was))) return null;
+        const next: CleanupState = {
+          state,
+          reason,
+          pullRequest: pr,
+          mergedHead: was?.mergedHead ?? null,
+          publishedHead,
+          mergeObservedAt: was?.mergeObservedAt ?? null,
+          steps: was?.steps ?? [],
+          attempts: was?.attempts ?? 0,
+          claimedAt: null,
+          updatedAt: now(),
+          ...over,
+        };
+        // Unchanged: no write, no event (a poll that saw the same thing again).
+        if (
+          was &&
+          was.state === next.state &&
+          was.reason === next.reason &&
+          was.mergedHead === next.mergedHead &&
+          JSON.stringify(was.steps) === JSON.stringify(next.steps)
+        )
+          return null;
+        wrote = true;
+        return withEvent({ ...j, cleanup: next, updatedAt: j.updatedAt }, now(), {
+          type: "note",
+          pullRequest: pr,
+          detail: {
+            cleanup: state,
+            cleanupReason: reason,
+            ...(next.mergedHead ? { mergedHead: next.mergedHead } : {}),
+          },
+        });
+      });
+      return wrote;
+    };
+    let read: PullRequestState;
+    try {
+      read = await ports.tracker.pullRequest(pr);
+    } catch {
+      return false;
+    }
+    if (!read.merged)
+      return read.open ? set("awaiting-merge", null) : set("skipped", "closed-unmerged");
+    const observed = { mergedHead: read.headSha, mergeObservedAt: prior?.mergeObservedAt ?? now() };
+    // Bound to what was published: a pull request whose head moved after delivery merged
+    // something this job did not verify.
+    if (!publishedHead || read.headSha !== publishedHead)
+      return set("blocked", "head-changed", observed);
+    const revision = (await store.list()).some(
+      (o) =>
+        o.operationId !== job.operationId &&
+        o.candidate.kind === "revision" &&
+        o.candidate.revision?.pullRequest === pr &&
+        o.candidate.repositoryId === job.candidate.repositoryId &&
+        !TERMINAL_STATES.includes(o.state),
+    );
+    if (revision) return set("blocked", "revision-active", observed);
+    if (!ports.lifecycle.cleanup)
+      return set("awaiting-authorization", "cleanup-unsupported", observed);
+    if (policy.mode === "manual") return set("awaiting-authorization", "cleanup-manual", observed);
+    if (!config.enabled || (await store.paused())) return false;
+    let plan: Awaited<ReturnType<NonNullable<LifecyclePort["cleanup"]>>>;
+    try {
+      plan = await ports.lifecycle.cleanup({
+        initiative: job.initiative,
+        pullRequest: pr,
+        execute: false,
+      });
+    } catch (error) {
+      if (error instanceof LifecycleError && error.kind === "refused")
+        return set(
+          error.code === "authorization-required" ? "awaiting-authorization" : "blocked",
+          error.code,
+          observed,
+        );
+      return set("failed", "cleanup-plan-failed", observed);
+    }
+    const steps = plan.steps.slice(0, 32);
+    const allowed = (step: string) =>
+      OWN_STEPS.has(step) ||
+      (step === "delete-remote-branch" && policy.remoteBranch) ||
+      ((step === "fast-forward-primary" || step.startsWith("after:")) && policy.primary);
+    if (!steps.every(allowed))
+      return set("awaiting-authorization", "step-not-allowed", { ...observed, steps });
+    if (policy.mode === "plan") return set("eligible", null, { ...observed, steps });
+    if ((prior?.attempts ?? 0) >= MAX_CLEANUP_ATTEMPTS)
+      return set("blocked", "cleanup-exhausted", { ...observed, steps });
+    // Claimed in one swap: two pollers never run the same cleanup at once.
+    const claimed = await set(
+      "cleaning",
+      null,
+      { ...observed, steps, attempts: (prior?.attempts ?? 0) + 1, claimedAt: now() },
+      (c) => (c?.state ?? null) !== "cleaning" || prior?.state === "cleaning",
+    );
+    if (!claimed) return false;
+    try {
+      const r = await ports.lifecycle.cleanup({
+        initiative: job.initiative,
+        pullRequest: pr,
+        execute: true,
+      });
+      return (
+        (await set(
+          r.status === "cleaned" ? "cleaned" : "failed",
+          r.status === "cleaned" ? null : "cleanup-incomplete",
+          {
+            steps: r.steps.slice(0, 32),
+          },
+        )) || true
+      );
+    } catch (error) {
+      if (error instanceof LifecycleError && error.kind === "refused")
+        return (
+          (await set(
+            error.code === "authorization-required" ? "awaiting-authorization" : "blocked",
+            error.code,
+          )) || true
+        );
+      return (await set("failed", "cleanup-failed")) || true;
+    }
+  }
+
   async function reconcile(opts: { automatic?: boolean } = {}): Promise<{ changed: number }> {
     let changed = 0;
     const t = clock();
@@ -1672,6 +1838,11 @@ export function createDispatcher(options: DispatcherOptions) {
     const automatic =
       opts.automatic !== false && rc.enabled && config.enabled && !(await store.paused());
     for (const job of await store.list()) {
+      try {
+        if (await reconcileCleanup(job)) changed += 1;
+      } catch (error) {
+        if (error instanceof DispatchError) throw error;
+      }
       if (automatic)
         try {
           if ((await resumeDue(job)) || (await resolveUncertain(job)) || (await watchChecks(job))) {
@@ -3416,6 +3587,15 @@ export function createDispatcher(options: DispatcherOptions) {
           }
         : null,
       checks: j.ci ? j.ci.state : null,
+      // 0.5.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
+      cleanup: j.cleanup
+        ? {
+            state: j.cleanup.state,
+            reason: j.cleanup.reason,
+            pullRequest: j.cleanup.pullRequest,
+            steps: j.cleanup.steps,
+          }
+        : null,
       updatedAt: j.updatedAt,
     };
   }
