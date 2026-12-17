@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "patch",
+  "summary": "Requires @comforge/core ^0.5.0, the release whose provenance contract weighs the publisher identity this adapter reports.",
+  "breaking": null,
+  "covers": ["7319c914cda206c9c4573936068afe5f18adc5a4"]
+}
