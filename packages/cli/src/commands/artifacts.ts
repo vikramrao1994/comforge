@@ -160,6 +160,65 @@ function audienceOf(v: string | undefined): "writers" | "readers" {
   );
 }
 
+/**
+ * A read-only artifact exchange for one repository (the dispatcher's verified input reads): the
+ * same trusted base configuration, credential and trusted publishers as `artifacts get`, and no
+ * provider that writes. Every read is `get`: untrusted, revoked, expired and altered artifacts
+ * are refused, and bytes are returned only after they matched their manifest.
+ */
+export async function artifactReader(
+  rt: Runtime,
+  loader?: ArtifactLoader,
+): Promise<{ A: typeof Artifacts; exchange: Artifacts.Exchange }> {
+  const A = await loadArtifacts(loader);
+  const repo = locateRepository(rt);
+  const trusted = trustedBase(rt, repo.root, readWorkingConfig(repo.root)).config;
+  const repository = repositorySlug(trusted);
+  const source = trusted.security.credentials;
+  const token = async () => {
+    if (source.source === "env")
+      return rt.env[source.variable] ?? fail("credential-missing", `${source.variable} is not set`);
+    const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, env: childEnv(rt.env) });
+    if (r.status !== 0 || !r.stdout.trim())
+      fail("credential-missing", "gh has no login (gh auth login)");
+    return r.stdout.trim();
+  };
+  const http = A.createGitHubHttp({
+    token,
+    ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
+    userAgent: "comforge-cli",
+  });
+  const res = await (rt.fetchImpl ?? fetch)("https://api.github.com/user", {
+    headers: {
+      authorization: `Bearer ${await token()}`,
+      accept: "application/vnd.github+json",
+      "user-agent": "comforge-cli",
+    },
+    redirect: "error",
+  }).catch(() => null);
+  const login = res?.ok ? ((await res.json()) as { login?: unknown }).login : undefined;
+  if (typeof login !== "string")
+    fail("github-failed", "GitHub returned no login for the credential");
+  const thread = A.createGitHubThread(http, repository);
+  const [owner, name] = repository.split("/") as [string, string];
+  const exchange = A.createExchange({
+    repository,
+    viewer: login as string,
+    trustedPublishers: trusted.review?.trustedAuthors ?? [],
+    thread,
+    commenter: {
+      supportsAttachments: false,
+      comment: async () => fail("policy-denied", "a read-only artifact exchange never writes"),
+    },
+    providers: {
+      "github-attachment": A.createAttachmentProvider(http, { owner, name }),
+      "github-issue-artifact": A.createIssueArtifactProvider(http, { owner, name }),
+      "github-release-asset": A.createReleaseAssetProvider(http, { owner, name }),
+    },
+  });
+  return { A, exchange };
+}
+
 export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<CommandResult> {
   const A = await loadArtifacts(o.loader);
   if (o.action === "inspect") {
