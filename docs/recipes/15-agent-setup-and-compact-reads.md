@@ -11,7 +11,7 @@ Give a coding agent the smallest useful Comforge surface:
   agent's own tools;
 - reads that return a short marker when nothing changed.
 
-`@comforge/cli` 0.22.1, `@comforge/mcp` 0.18.1 and `@comforge/knowledge` 0.1.2 (published).
+`@comforge/cli` 0.23.0, `@comforge/mcp` 0.19.0 and `@comforge/knowledge` 0.1.2 (published).
 
 **Prerequisites**
 - A configured repository whose configuration is on the base branch
@@ -34,7 +34,7 @@ cat > package.json <<'EOF'
 {
   "name": "widgets",
   "private": true,
-  "devDependencies": { "@comforge/cli": "0.22.1", "@comforge/knowledge": "0.1.2", "@comforge/mcp": "0.18.1" }
+  "devDependencies": { "@comforge/cli": "0.23.0", "@comforge/knowledge": "0.1.2", "@comforge/mcp": "0.19.0" }
 }
 EOF
 ln -s "$(readlink "$WORK/node_modules")" node_modules
