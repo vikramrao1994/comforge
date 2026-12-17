@@ -5,6 +5,7 @@
 - Remote signed control: per-repository pinned dispatch keys; signed authorizations and cancel/revoke/retry commands read by the existing poll and applied once; authorizations may bind job id and exact artifact inputs, staged read-only after verification; host contracts at /control.
 - Signed commands are journaled on their job and applied exactly once across crashes, restarts and concurrent pollers; control polling is fair across issues (25 per poll), reads every comment page with a watermark, and rechecks a signed authorization's key before launch and delivery.
 - Cancel and revoke need no prior grant and are never late; grants follow them in the poll; settled nonces; launch and delivery re-checks in the same write; inputs run alone, with an allowlist, link-safe staging and cleanup; root-owned configuration accepted.
+- A candidate the tracker cannot read is reported on its own; the rest of the scan goes on and the poll cursor waits for it, instead of the whole repository's scan stopping.
 
 ## 0.2.0
 
