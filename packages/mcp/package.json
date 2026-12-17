@@ -26,16 +26,16 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.23.0",
-    "@comforge/core": "0.4.0",
-    "@comforge/github": "0.7.1",
+    "@comforge/cli": "0.24.0",
+    "@comforge/core": "0.5.0",
+    "@comforge/github": "0.8.0",
     "@comforge/ledger": "0.1.1",
     "@modelcontextprotocol/server": "2.5.0",
     "zod": "^4.6.6"
   },
   "peerDependencies": {
     "@comforge/artifacts": "0.2.1",
-    "@comforge/dispatch": "0.3.0",
+    "@comforge/dispatch": "0.4.0",
     "@comforge/knowledge": "0.1.2"
   },
   "peerDependenciesMeta": {
