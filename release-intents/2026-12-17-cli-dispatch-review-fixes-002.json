@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "dispatch: the artifact port passes the exchange's sniffed type, which the dispatcher checks against an input's name.",
+  "breaking": null,
+  "covers": ["2b3983fe471d2b3f1310c4246b2a169c53c11085"]
+}
