@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0
+
+- dispatch: a job's authorized artifact inputs are read through a read-only, verified @comforge/artifacts exchange, and each scan reports the signed authorizations and commands it applied or refused. Takes effect with @comforge/dispatch 0.3.0.
+- Peers @comforge/dispatch 0.3.0 (remote signed control and verified artifact handoff).
+
 ## 0.22.1
 
 - Peers @comforge/dispatch 0.2.0 (the receiver's feed port).
