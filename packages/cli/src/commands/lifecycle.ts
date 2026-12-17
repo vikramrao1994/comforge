@@ -163,7 +163,7 @@ export async function start(
     completions: [],
     operations: [],
     cleanedAt: null,
-    // cli 0.25.0: when this attempt started (a lifecycle event's time; absent in older records).
+    // cli 0.24.0: when this attempt started (a lifecycle event's time; absent in older records).
     startedAt: nowIso(ctx.rt.now()),
     provisioning,
     ...(ctx.host.checkoutParent ? { hostCheckoutParent: ctx.host.checkoutParent } : {}),
@@ -1670,7 +1670,7 @@ export async function cleanup(
   steps.push({ id: "mark-cleaned", action: "mark the initiative cleaned" });
   const pending = steps.filter((st) => !done[st.id]);
   const actions = pending.map((st) => st.action);
-  // cli 0.25.0: the same steps by id, for an embedder that gates which may run (dispatch).
+  // cli 0.24.0: the same steps by id, for an embedder that gates which may run (dispatch).
   const stepIds = pending.map((st) => st.id);
   if (!options.execute)
     return {

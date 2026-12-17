@@ -294,7 +294,7 @@ describe("lifecycle review", () => {
     });
     const j = await only(r);
     await r.store.update(j.operationId, (x) => ({ ...x, state: "failed" }));
-    // The first grant is still live (unspent): replacing it is explicit since 0.5.0 (issue #175).
+    // The first grant is still live (unspent): replacing it is explicit since 0.4.0 (issue #175).
     expect(
       (await r.dispatcher.authorize({ jobId: job.operationId, envelope: second, replace: true }))
         .authorizationId,

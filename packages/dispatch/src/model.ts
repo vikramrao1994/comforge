@@ -301,7 +301,7 @@ export const REASONS = [
    */
   "publisher-untrusted",
   /**
-   * 0.5.0, issue #175 (added, never renamed). `authorization-conflict`: a different grant arrived
+   * 0.4.0, issue #175 (added, never renamed). `authorization-conflict`: a different grant arrived
    * while the job's effective grant is still live (unspent, unexpired, unrevoked); it is never
    * silently substituted or merged, and only an explicit replace supersedes it.
    * `checkout-unsafe`: the governed checkout holds a link that resolves outside it (a linked

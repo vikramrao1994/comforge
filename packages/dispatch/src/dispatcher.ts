@@ -249,14 +249,14 @@ export interface DispatcherOptions {
     fetch: typeof fetch;
     heartbeat: { read(): string | null; write(at: string): void };
     /**
-     * 0.5.0: how often the heartbeat is written and a delivery pass runs while the dispatcher is
+     * 0.4.0: how often the heartbeat is written and a delivery pass runs while the dispatcher is
      * busy (a running agent, a long poll interval). Default a third of `events.staleAfterSeconds`,
      * at most 30 seconds. Independent of the agent process: a slow or offline receiver never
      * delays it, and it stops with the dispatcher, so a dead supervisor never looks alive.
      */
     pulseMs?: number;
     /**
-     * 0.5.0 (issue #175, H): the lifecycle's events (a producer over its own durable record),
+     * 0.4.0 (issue #175, H): the lifecycle's events (a producer over its own durable record),
      * delivered to webhook targets that set `lifecycle: true`, beside the journal's.
      */
     lifecycle?: CloudEventProducer<LifecycleCloudEvent>;
@@ -2332,7 +2332,7 @@ export function createDispatcher(options: DispatcherOptions) {
     execute: boolean;
     signal?: AbortSignal;
     /**
-     * 0.5.0: scan (recording, with the control poll) before choosing the job: one supported
+     * 0.4.0: scan (recording, with the control poll) before choosing the job: one supported
      * scan-and-run cycle for an attended operator, instead of a hand-written loop (issue #175).
      */
     scan?: boolean;
@@ -3561,7 +3561,7 @@ export function createDispatcher(options: DispatcherOptions) {
       authorization: j.authorization
         ? {
             source: j.authorization.source.kind,
-            // 0.5.0: which grant is effective, and whose key signed it (never the signature).
+            // 0.4.0: which grant is effective, and whose key signed it (never the signature).
             authorizationId: j.authorization.authorization.authorizationId,
             keyId: j.authorization.source.kind === "signed" ? j.authorization.source.keyId : null,
             delivery: j.authorization.authorization.delivery,
@@ -3599,7 +3599,7 @@ export function createDispatcher(options: DispatcherOptions) {
           }
         : null,
       checks: j.ci ? j.ci.state : null,
-      // 0.5.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
+      // 0.4.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
       cleanup: j.cleanup
         ? {
             state: j.cleanup.state,
@@ -3873,7 +3873,7 @@ export function createDispatcher(options: DispatcherOptions) {
     onCycle?: (cycle: { n: number; scanned: number; started: number; errors: number }) => void;
     sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
     /**
-     * 0.5.0: an attended watch (issue #175). The operator's explicit consent, given in a terminal
+     * 0.4.0: an attended watch (issue #175). The operator's explicit consent, given in a terminal
      * that person owns (`interactive`: the embedder's own check that stdin and stdout are a TTY).
      * Honoured only for the `attended` deployment, and only when that is the sole problem: it
      * never relaxes a declared unattended deployment whose checks fail. Same-user execution stays

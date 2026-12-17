@@ -628,7 +628,7 @@ describe("review regressions", () => {
     post(r.world, 12, commentOf(command(owner, "retry", jobId, authorizationId)));
     await dying.dispatcher.scan({ record: true }).catch(() => {});
     // Meanwhile the owner authorizes the failed job anew, locally. Its first grant still has a
-    // launch left, so since 0.5.0 (issue #175) that replacement is explicit, never silent.
+    // launch left, so since 0.4.0 (issue #175) that replacement is explicit, never silent.
     const back = restart(r, owner, inner);
     await back.dispatcher.authorize({ jobId, expectDigest: DIGEST, replace: true });
     const scan = await back.dispatcher.scan({ record: true });

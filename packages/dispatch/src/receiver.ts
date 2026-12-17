@@ -68,7 +68,7 @@ export const ReceiverSourceSchema = z
     /** `owner/name` of each repository this sender may report; at least one. */
     repositories: z.array(RepositoryName).min(1).max(64),
     /**
-     * 0.5.0 (issue #175): also accept this sender's lifecycle events
+     * 0.4.0 (issue #175): also accept this sender's lifecycle events
      * (`io.comforge.lifecycle.recorded.v1`), under the same repository scope and identity pins.
      */
     lifecycle: z.boolean().optional(),
@@ -717,7 +717,7 @@ export interface JobSummary {
    */
   attempts: number;
   /**
-   * 0.5.0 (issue #175): distinct agent launches, counted by attempt id, so duplicates, a lost exit
+   * 0.4.0 (issue #175): distinct agent launches, counted by attempt id, so duplicates, a lost exit
    * event and retention never inflate or double it. A lower bound when `partial`.
    */
   launches: number;
@@ -790,7 +790,7 @@ export interface RepositoryFeed {
   } | null;
   events(options?: { after?: number; limit?: number; types?: readonly string[] }): EventsPage;
   /**
-   * 0.5.0 (issue #175): the newest events first, for a person reading what just happened. It
+   * 0.4.0 (issue #175): the newest events first, for a person reading what just happened. It
    * never changes `events`' oldest-first cursor: `resumeAfter` is the `after` a replay continues
    * from (the newest sequence retained), null when nothing was retained.
    */

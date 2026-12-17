@@ -132,11 +132,11 @@ export interface DispatchOptions {
   launches?: number;
   once?: boolean;
   execute?: boolean;
-  /** authorize: supersede the job's live grant explicitly (dispatch 0.5.0). */
+  /** authorize: supersede the job's live grant explicitly (dispatch 0.4.0). */
   replace?: boolean;
-  /** run: scan (recording) before choosing the job (dispatch 0.5.0). */
+  /** run: scan (recording) before choosing the job (dispatch 0.4.0). */
   scan?: boolean;
-  /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.5.0). */
+  /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.4.0). */
   attended?: boolean;
   maxCycles?: number;
   since?: string;
@@ -145,7 +145,7 @@ export interface DispatchOptions {
   format?: string;
   /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
   deliver?: boolean;
-  /** events: the lifecycle's events of the configured repositories (dispatch 0.5.0). */
+  /** events: the lifecycle's events of the configured repositories (dispatch 0.4.0). */
   lifecycle?: boolean;
   terminate?: boolean;
   /** recover: the owner confirms that no agent process of the job remains. */
@@ -711,7 +711,7 @@ function ports(
 }
 
 /**
- * The lifecycle's events of every configured repository (dispatch 0.5.0, issue #175): each
+ * The lifecycle's events of every configured repository (dispatch 0.4.0, issue #175): each
  * repository's own lifecycle record, read from its primary checkout's state, projected by
  * `lifecycleFacts`. Initiatives started by hand are there as much as dispatched ones. Read on
  * each page: the record is the durable source, so nothing is lost while nothing reads it.
@@ -815,7 +815,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
     });
   }
   const stateDir = d.stateDirectoryOf(config, rt.env);
-  // One state directory per repository on this account (dispatch 0.5.0, issue #175): two would
+  // One state directory per repository on this account (dispatch 0.4.0, issue #175): two would
   // each spend the same signed grant. Checked before anything is recorded or run.
   const writes =
     (options.action === "scan" && options.record === true) ||
@@ -936,7 +936,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         }
         if (options.lifecycle) {
           if (!lifecycle)
-            return fail("usage", "this @comforge/dispatch has no lifecycle events: 0.5.0 or later");
+            return fail("usage", "this @comforge/dispatch has no lifecycle events: 0.4.0 or later");
           if (
             options.since &&
             !/^\d{4}-\d\d-\d\dT[\d:.]+Z\|\d{2}\|lifecycle-[0-9a-f]{40}$/.test(options.since)

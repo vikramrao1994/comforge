@@ -331,7 +331,7 @@ export const WebhookTargetSchema = z
     /** Seconds; also send a heartbeat event at most this often. Absent: no heartbeats. */
     heartbeatSeconds: z.number().int().min(60).max(86_400).optional(),
     /**
-     * 0.5.0 (issue #175): also deliver lifecycle events (`io.comforge.lifecycle.recorded.v1`) of
+     * 0.4.0 (issue #175): also deliver lifecycle events (`io.comforge.lifecycle.recorded.v1`) of
      * this target's repositories, from their own cursor. Off by default: a receiver that does
      * not know the type is never sent it.
      */
@@ -547,7 +547,7 @@ export async function deliverWebhooks(input: {
   /** At most this many events per target per pass. Default 200. */
   maxPerPass?: number;
   /**
-   * 0.5.0: the lifecycle's events, delivered to targets with `lifecycle: true` after the
+   * 0.4.0: the lifecycle's events, delivered to targets with `lifecycle: true` after the
    * journal's, from a cursor of their own (state id `<target>--lifecycle`).
    */
   lifecycle?: CloudEventProducer<LifecycleCloudEvent>;

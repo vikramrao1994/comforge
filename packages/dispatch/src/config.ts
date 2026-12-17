@@ -111,7 +111,7 @@ export const RepositoryEntrySchema = z
      */
     publishers: PublisherPolicySchema.optional(),
     /**
-     * 0.5.0 (issue #175): what the dispatcher does after the owner merges a pull request it
+     * 0.4.0 (issue #175): what the dispatcher does after the owner merges a pull request it
      * delivered. Absent: it does not look. `manual` observes the merge and waits; `plan` also
      * records the lifecycle's exact cleanup steps; `execute` runs the lifecycle's own `cleanup`
      * (its checks and its authorization, never a second deletion path). Whatever the mode, only

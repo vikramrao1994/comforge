@@ -235,7 +235,7 @@ export interface LifecyclePort {
    * sends nothing. `unresolved` is how many writes are still unknown afterwards.
    */
   /**
-   * Optional (0.5.0, issue #175): the lifecycle's own `cleanup` of a merged pull request. With
+   * Optional (0.4.0, issue #175): the lifecycle's own `cleanup` of a merged pull request. With
    * `execute: false` a plan: the step ids it would run (`remove-checkout`, `delete-remote-branch`,
    * `delete-local-branch`, `fast-forward-primary`, `after:<name>`, `mark-cleaned`). With
    * `execute: true` it runs them under its own checks (merged, merge reached the base, published

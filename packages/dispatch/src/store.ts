@@ -206,7 +206,7 @@ export interface JobRecord extends LedgerRecord {
   /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
   inputs?: { digest: string; staged: number; missing: number } | null;
   /**
-   * 0.5.0 (issue #175): the cleanup after the owner merged the delivered pull request. Its own
+   * 0.4.0 (issue #175): the cleanup after the owner merged the delivered pull request. Its own
    * record: the job stays `completed` whatever happens here, and a failed cleanup never rewrites
    * a successful delivery.
    */
