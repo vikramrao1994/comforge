@@ -1,0 +1,248 @@
+# Dispatch hardening 001: from the first real consumer run to a repeatable operator flow (issue #175)
+
+The first real run of a downstream consumer's approval through a signed control, a local
+dispatcher and an agent ([#174](https://github.com/vikramrao1994/comforge/issues/174)'s E2E) did
+not end in a governed pull request. The cause was not one bug. The approval was never applied,
+the operator had no supported loop, the feed batched its events and counted launches twice, and
+setup problems were found only after a launch. This change turns that run's findings, and the
+owner's follow-up (post-merge cleanup and lifecycle events), into generic library contracts.
+Specification: issue #175 (digest `6c912c1d…`) and its owner follow-up comment (G, H). The input
+artifacts on the issue were pulled and verified byte-exact before the work began.
+
+| State | candidate versions: `@comforge/core` 0.5.0, `@comforge/github` 0.8.0, `@comforge/dispatch` 0.4.0, `@comforge/cli` 0.24.0, `@comforge/mcp` 0.20.0 — unreleased (one round with #174's candidates) |
+|---|---|
+| candidate | yes: this branch, with a release intent per affected package and the round's version commits |
+| merged | no: the owner's decision |
+| published | no: `release.yml` publishes only a CI-proved `main` commit, after the owner approves the `comforge-release` environment |
+| adopted | no: this repository's harness adopts only a published, read-back release |
+| enabled | no: cleanup needs `repositories.<key>.cleanup`; lifecycle delivery needs `lifecycle: true` on a webhook target and a receiver source; attended watch needs `--attended` at a terminal |
+
+## Audit
+
+Checked against this branch's base (`3f8885a`, which already holds #174's U4/U5 as PR #176) and
+the published dispatch 0.3.0, CLI 0.23.0 and MCP 0.19.0, before any change. "Confirmed" means
+read in the source; "hypothesis" means consistent with the consumer's report but not proven
+from its logs, which were not available to this change.
+
+| Finding | Status | Where |
+|---|---|---|
+| A signed approval on an issue that predates the first scan is never applied: the preview scan queues nothing and the control poll reads only issues of open jobs | confirmed; that this is what happened to the consumer's 17:27 approval is a hypothesis (it fits an approval published before or at the first scan) | `scan`, `pollControl` |
+| `run --once` never scans; `watch` is refused under the `attended` deployment, so an operator is left with a hand-written loop | confirmed | `runOnce`, `watch` |
+| A second grant silently replaces the first and restarts its budget (`launchesUsed: 0`) | confirmed; consistent with "signed `maxLaunches` 1, local grant allowed two" | `attach` |
+| Heartbeat and webhook delivery run only after `runJob` returns under `run --once`: events batched after the agent, heartbeat stale during it | confirmed; the reported 19:11 last heartbeat is consistent with it, not proven by it | `runOnce`, `afterCycle` |
+| The feed's `attempts` counts `agent.attempt` events, two per launch: two launches read `attempts=4` | confirmed root cause | `receiver.ts` `summarize` |
+| Setup failures before the launch record spend nothing; an unstartable spawn still spends one | confirmed (the second is kept: fail closed) | `runJob` |
+| No check of links inside the governed checkout: a linked `.env` passes | confirmed | `validateCheckout` |
+| Two state directories for one repository each keep their own nonce ledger | confirmed | `store.ts` (per directory by design) |
+| `doctor` says nothing about keys | confirmed | `doctor` |
+| Completion means a published pull request; the dispatcher never observes a merge or cleans up | confirmed | model, `reconcile` |
+| No lifecycle event producer: `journalProducer` is the only `CloudEventProducer` | confirmed (ADR 0014 says so) | `events.ts` |
+| No intervention (clarification or permission) request contract | confirmed | — |
+
+## What changed
+
+### Authorization and the operator's loop (A)
+
+- **Backlog approvals.** The first `preview` scan reads each backlog issue's thread and queues an
+  item only when an owner-signed authorization verifies for exactly it (key, repository, ticket,
+  issue, digest, kind, expiry, revocation, allowed agents, unspent nonce). The control poll then
+  applies it after the thread's cancels and revokes, as for any new job. The rest of the backlog
+  stays unqueued.
+- **One effective grant.** A different grant is refused (`authorization-conflict`) while the
+  job's grant can still launch: bound to the job's current work, unexpired, unrevoked, a launch
+  and an attempt left, an allowed agent. It is checked before the nonce is spent and again in the
+  compare-and-swap. `authorize({ replace })` (`dispatch authorize --replace`) supersedes it
+  explicitly, and the `authorized` event records what it replaced. Budgets are never merged.
+  `status` names the effective grant: source, id, signer key id, used, authorized and remaining
+  launches.
+- **One supported cycle.** `runOnce({ scan })` (`run --once --scan`) scans, with the control
+  poll, before it runs. `watch({ attended })` (`watch --attended`) runs the loop under the
+  `attended` deployment only with consent at an interactive terminal. It never relaxes a
+  declared deployment whose checks fail, and SIGHUP drains it.
+- **One state directory per repository.** A per-account registry, one exclusively created file per
+  repository id, refuses a second state directory before any writing action
+  (`repository-owned-elsewhere`).
+- **Diagnosis.** `doctor` names each repository's trusted keys by id and source, warns when there
+  are none, and fails when a key id is ambiguous; the configuration is read once, so a key change
+  needs a restart. It also lists the primary checkout's `.env` files by name. `--repository`
+  scopes it.
+
+### Preflight and isolation (B)
+
+- **Checkout boundary.** Before a launch is spent, the governed checkout is walked, installed
+  packages included, up to 200,000 entries; past that the scan fails closed. A link that resolves
+  outside the checkout blocks the job as `checkout-unsafe` (`security-sensitive`, never retried),
+  with only the link's name recorded. This checkout (32,156 entries, 764 links) scans clean in
+  0.6 s.
+
+### Runtime and events (C)
+
+- **The pulse.** The heartbeat and a webhook delivery pass run on their own single-flight timer
+  while an agent runs or the loop sleeps. The heartbeat is written only after recent progress (a
+  cycle stage, a running job's lease renewal) or during an announced sleep, so a loop stuck on a
+  hung read goes stale, and a dead process never looks alive.
+- **Launches.** `JobSummary.launches` counts distinct attempt ids. `attempts` keeps its released
+  meaning, now documented as an event count.
+- **Tail.** `RepositoryFeed.tail()` (optional on the interface) reads newest first and returns
+  `resumeAfter`. The oldest-first replay cursor is unchanged. MCP `comforge_dispatch_events`
+  takes `order: "newest"`, never together with `after`. A feed without `tail` is refused
+  (`tail-unsupported`), never re-sorted.
+
+### Cleanup after the owner's merge (G)
+
+- **Opt-in per repository.** `repositories.<key>.cleanup.mode`: absent, nothing is watched;
+  `manual` observes and waits; `plan` records the lifecycle's exact steps; `execute` runs the
+  lifecycle's own `cleanup`.
+- **Allowed steps.** Only the dispatcher's own steps (checkout, local branch, cleaned mark) run
+  unless the configuration also allows `remoteBranch` or `primary`. The run is bound to the
+  approved steps and to the job's initiative: `cleanup`'s `allowSteps` and `expectInitiative`
+  refuse anything else before a step runs.
+- **What blocks or skips it.** A merge at another head than the published one (`head-changed`),
+  closed without a merge (`skipped`), an active revision, a delivered revision (which takes the
+  cleanup over), or the lifecycle's refusal.
+- **Its own record.** The job stays `completed`; the cleanup state is a separate record,
+  journaled as notes, and it is claimed by compare-and-swap with a token. It runs only from an
+  automatic reconcile, is retried at most five times, and is watched for at most
+  `min(watchDays, retention.days)`.
+
+### Lifecycle events (H)
+
+- **Contract.** `io.comforge.lifecycle.recorded.v1`: closed steps and outcomes, `origin`
+  (`local-action` or `observed-external`), identifiers only (absolute paths refused). The id is
+  hashed from repository, initiative, attempt and record entry, so it is stable across restarts.
+  The order is time, then the step's place in the lifecycle. `parseLifecycleEvent` recomputes the
+  id.
+- **Projection.** The CLI's `lifecycleFacts` projects every attempt of an initiative record:
+  start, adoption, revisions, verifications, delivery start and finish, publications,
+  completions, host writes (a settled write is a new fact), the observed merge, cleanup steps and
+  cleaned. `start` records `startedAt` and cleanup records `mergeObservedAt`. A fact without a
+  recorded time is left out, never invented.
+- **Read, deliver, receive.** `dispatch events --lifecycle` reads them, initiatives run by hand
+  included. A webhook target with `lifecycle: true` is sent every in-scope id not yet delivered,
+  with no time cursor (a late or unreadable repository is never skipped), and a refusal holds the
+  stream with backoff. A receiver source with `lifecycle: true` accepts them under the same scope
+  and identity pins, and keeps them out of the job projection.
+
+## Verification
+
+Every result below is from deterministic test doubles, plus a real-Git fixture with a fake GitHub
+for the CLI. Commands run at this branch's head: `bun run lint`, `bun run typecheck`,
+`bun run validate`, and the dispatch, CLI and MCP suites (`bun test --isolate`; 1,830 tests,
+0 failing, before the version commits).
+
+| Suite | Rows | What it covers |
+|---|---|---|
+| `packages/dispatch/test/hardening.test.ts` (45) | AUTH-02, AUTH-06, AUTH-07, OPS-01, OPS-02, RUN-01, SEC-01, G, H | first-scan backlog approval, its negatives (wrong issue, digest or key; comments off; idempotent rescans); conflict, explicit replace, spent and unlaunchable grants; status of the effective grant; scan-and-run; attended consent with and without a terminal and never over a failed declared deployment; heartbeat and delivery mid-run; a stuck scan going stale; `.env` links at the top and inside packages; the fence (claim before creation, rename, release, a damaged entry); doctor keys and `.env` names; cleanup in every mode and outcome, stale and live claims, plan-only recover, a cleaned job never claimed again, delivered revisions; lifecycle delivery in scope, once, after an outage, late facts, held refusals |
+| `packages/dispatch/test/receiver.test.ts` (+6) | RUN-02, EVT-03, H | launches against duplicates; tail versus replay; lifecycle events opted in, refused when not, out of scope, identity mismatch, forged id |
+| `packages/dispatch/test/lifecycle.test.ts` (4) | H | id stability, the consumer contract, forged or free-text fields, same-instant order |
+| `packages/cli/test/lifecycleEvents.test.ts` (7) | H | the projection of a record: order, no free text or host path, no invented start, merge and cleanup facts, uncertain and settled writes, attempts, every fact passes the contract |
+| `packages/cli/test/dispatch.test.ts` (+3) | OPS-01, AUTH-07, G, H | `--attended` refused without a terminal; flag placement; the fence across two configurations and on an owner command; **on a real Git fixture**: delivered, awaiting merge, merged by a person, cleaned by the lifecycle's own cleanup, the primary untouched, and the initiative's lifecycle timeline read back, identical from a new process |
+| `packages/cli/test/cleanup.test.ts` (+2) | G | `allowSteps` and `expectInitiative` refuse before anything is removed |
+| `packages/mcp/test/dispatch.test.ts` (+3) | EVT-03 | newest first with `resumeAfter`; never with `after`; a feed without a tail; lifecycle types; shrinking pages |
+
+Existing tests changed where the contract changed on purpose: two re-authorizations of a job
+whose first grant was still live now say `replace: true`.
+
+**Test-first.** This repository configures no `workflow.tdd` runner, so no TDD gate was pinned.
+Each slice's tests were written and run failing before the implementation. The exceptions are
+the lifecycle contract module (`lifecycle.test.ts`) and the CLI fence test, which were written
+alongside or after their code; mutation checks cover them.
+
+**Mutation checks.** Each critical check was removed in a private clone and the suite that
+should catch it was run. All 24 real mutants were killed. Three single-line mutants survived and
+were each shown to be equivalent: the code guards the same outcome twice, and removing both
+guards was killed.
+
+| Removed | Result |
+|---|---|
+| backlog approval check; live-grant conflict; `liveGrant`'s attempts check | killed |
+| pulse in `runOnce`; progress gate on the heartbeat | killed |
+| checkout boundary; walking installed packages | killed |
+| attended interactivity | killed |
+| cleanup head binding, step allowlist, manual mode, plan-only recover, revision takeover, the claim token (attempts and `claimedAt` together), `allowSteps` in the lifecycle | killed |
+| fence (library and CLI) | killed |
+| launches as distinct ids | killed |
+| receiver lifecycle opt-in; lifecycle id recomputation; delivery scope; held refusal (both halves) | killed |
+| no free text in facts; a sending write reported as succeeded | killed |
+
+**Independent reviews.** Three blind subagent reviews (authorization and security; recovery and
+concurrency; runtime, events and API) read only the diff. Every finding below was reproduced by
+a failing test and fixed in this branch:
+
+- a stale `cleaning` claim was never retaken;
+- a plan-only `recover` ran an executing cleanup;
+- a claim could overwrite a finished cleanup;
+- the cleanup run was not bound to its approved steps or its initiative;
+- the boundary scan skipped package contents;
+- the heartbeat stayed fresh while the loop was stuck;
+- a grant that could not launch still blocked a new one;
+- the lifecycle cursor could skip late facts;
+- a settled write was never re-sent;
+- a refused stream was drained;
+- one damaged record stalled the stream;
+- some step keys broke the contract;
+- MCP could not select lifecycle types;
+- `--lifecycle` was silently combined with `--deliver`;
+- `validate` failed.
+
+The findings accepted as limits are listed below.
+
+## What was not run
+
+- **Real GitHub and the hosted owner screen.** This governed checkout holds no GitHub credential
+  for writes, and this repository's tool-call hooks deny GitHub writes from an agent. So the
+  disposable fixture (`vikramrao1994/comforge-dispatch-e2e`) was not used, and neither was the
+  consumer's hosted Admin approval. Not run, therefore not passed:
+  - AUTH-01 and AUTH-02 with a hosted, Admin-only approval (no local authorize);
+  - a live mid-run event and heartbeat seen by a remote receiver;
+  - DEL-04 (a verified draft pull request, completion comment and readback);
+  - a real merge and cleanup on GitHub;
+  - cross-host and TLS receiver latency.
+
+  The specification asks for these on the owner's authorization, before publication.
+- **Real agent clients.** No Claude Code, Codex or OpenCode run; no paid fallback was used.
+- **The consumer.** Its production configuration, logs and `.env` link were not touched. Its
+  checkout setup must stop linking `.env` before its next real run: from 0.4.0 the dispatcher
+  refuses it (`checkout-unsafe`), and the guide's [Keep the agent inside its checkout](../guides/local-dispatch.md#keep-the-agent-inside-its-checkout)
+  is the recipe.
+- **Intervention (D).** No vendor-neutral clarification or permission request contract was built.
+  It needs adapter feature negotiation and a resumable agent session, and none of the three
+  clients' non-interactive modes offers one that can be verified here. An agent that needs an
+  answer still ends `blocked`; a new launch needs a new authorization. Proposed as follow-up work.
+- **Per-repository command and MCP policy (B).** Agent permissions stay per client, as in 0.3.0.
+  Repository-scoped command, tool and MCP allowlists, and preflight inside the agent's own sandbox,
+  are not in this change.
+
+## Limits
+
+- **Same-user execution.** Attended mode, command allowlists and hooks are checks, not an
+  operating-system sandbox; they do not confine the network. Only `container` or
+  `dedicated-user` bounds what an agent's shell can read.
+- **The boundary check sees links only.** Copies and hard links of a secret cannot be told from
+  committed files. A terminal multiplexer counts as a terminal for attended consent.
+- **The fence is per account.** Another account, another machine, or another `HOME` or
+  `XDG_STATE_HOME` is not seen. One dispatcher per repository is a deployment requirement, and
+  nothing claims exactly-once execution across hosts. An entry is released by deleting it.
+- **A grant that loses the compare-and-swap after its nonce was reserved** keeps its reservation
+  (denial of service only, never a launch).
+- **Lifecycle events.**
+  - Only what the lifecycle recorded becomes an event. Refusals write no lifecycle state; external
+    changes appear once observed.
+  - The first event a receiver stores under an id wins, so a sender holding that repository's
+    secret could pre-empt an id.
+  - Lifecycle and job events share the receiver's per-repository retention.
+  - The producer reads each repository's whole lifecycle state on every pass.
+- **Cleanup.** A plan and an execute are two lifecycle calls. A base that changes between them is
+  caught by `allowSteps`, not prevented.
+
+## Next
+
+1. On the owner's authorization, run the specification's real scenarios on the disposable
+   fixture: a hosted Admin-only approval of a new and a pre-existing issue, a real subscription
+   agent, a mid-run event at a remote receiver, a verified draft pull request, a merge and the
+   cleanup.
+2. Merge; approve the release runs; publish core, github, dispatch, cli and mcp in one campaign,
+   core first; then the records pull request and the harness adoption.
+3. Downstream: stop linking `.env`, adopt `run --once --scan` or `watch --attended`, and enable
+   `cleanup` and lifecycle delivery where wanted.
+4. Propose the intervention contract and per-repository agent policy as their own specification.
