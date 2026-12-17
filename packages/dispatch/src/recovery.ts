@@ -107,6 +107,8 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   // the dispatcher, whatever the budget, because retrying cannot change the answer and because
   // an untrusted publisher is exactly the case a person should see.
   "publisher-untrusted": "security-sensitive",
+  "authorization-conflict": "permanent",
+  "checkout-unsafe": "security-sensitive",
 };
 
 /**

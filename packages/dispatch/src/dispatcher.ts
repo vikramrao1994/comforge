@@ -34,6 +34,7 @@ import {
   localAuthorization,
   verifyEnvelope,
 } from "./authorization.ts";
+import { type BoundaryProblem, scanCheckoutBoundary } from "./boundary.ts";
 import {
   type AgentEntry,
   AgentEntrySchema,
@@ -237,6 +238,13 @@ export interface DispatcherOptions {
     webhookState: WebhookStateStore;
     fetch: typeof fetch;
     heartbeat: { read(): string | null; write(at: string): void };
+    /**
+     * 0.5.0: how often the heartbeat is written and a delivery pass runs while the dispatcher is
+     * busy (a running agent, a long poll interval). Default a third of `events.staleAfterSeconds`,
+     * at most 30 seconds. Independent of the agent process: a slow or offline receiver never
+     * delays it, and it stops with the dispatcher, so a dead supervisor never looks alive.
+     */
+    pulseMs?: number;
   };
 }
 
@@ -1071,6 +1079,7 @@ export function createDispatcher(options: DispatcherOptions) {
     keys: Awaited<ReturnType<RepositoryPorts["tracker"]["trustedKeys"]>>,
     via: "file" | "issue-comment",
     wrote?: { value: boolean },
+    opts: { replace?: boolean } = {},
   ): Promise<JobRecord> {
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
     const verified = verifyEnvelope(raw, keys, new Date(clock()));
@@ -1094,13 +1103,29 @@ export function createDispatcher(options: DispatcherOptions) {
           "authorization-mismatch",
           `agent ${agent} is not allowed here`,
         );
-    return attach(job, accepted, wrote);
+    return attach(job, accepted, wrote, opts);
+  }
+
+  /**
+   * The job's effective grant while it can still launch: unspent, unexpired, unrevoked. A different
+   * grant never silently takes its place (issue #175): budgets are never merged or reset by a
+   * second grant, and only an explicit replace (the owner's `authorize --replace`) supersedes it.
+   */
+  function liveGrant(j: JobRecord): string | null {
+    const g = j.authorization;
+    if (!g) return null;
+    const a = g.authorization;
+    if (g.launchesUsed >= a.maxLaunches) return null;
+    if (Date.parse(a.expiresAt) <= clock()) return null;
+    if (revokedFor(j).includes(a.authorizationId)) return null;
+    return a.authorizationId;
   }
 
   async function attach(
     job: JobRecord,
     accepted: AcceptedAuthorization,
     wrote?: { value: boolean },
+    opts: { replace?: boolean } = {},
   ): Promise<JobRecord> {
     const open: readonly JobState[] = [
       "discovered",
@@ -1119,6 +1144,14 @@ export function createDispatcher(options: DispatcherOptions) {
         "authorization-replayed",
         "this job already carried this authorization",
         { authorizationId: a.authorizationId },
+      );
+    // Refused before its nonce is spent: the same grant can still be applied by an explicit replace.
+    const current = liveGrant(job);
+    if (current !== null && current !== a.authorizationId && !opts.replace)
+      throw new AuthorizationRefusal(
+        "authorization-conflict",
+        "the job already holds a live authorization; replace it explicitly (authorize --replace) or let it run out",
+        { authorizationId: a.authorizationId, effective: current },
       );
     if (
       (await store.nonceSettled(a.nonce)) ||
@@ -1141,6 +1174,9 @@ export function createDispatcher(options: DispatcherOptions) {
       if ((j.authorizationHistory ?? []).includes(a.authorizationId)) return null;
       // A revoke recorded since it was verified (another poller's) wins in the same swap.
       if (revokedFor(j).includes(a.authorizationId)) return null;
+      // Another grant became effective since the check above: the same rule, in the same swap.
+      const live = liveGrant(j);
+      if (live !== null && live !== a.authorizationId && !opts.replace) return null;
       attached = true;
       let next: JobRecord = withEvent(
         {
@@ -1155,9 +1191,12 @@ export function createDispatcher(options: DispatcherOptions) {
           detail: {
             authorizationId: a.authorizationId,
             source: accepted.source.kind,
+            ...(accepted.source.kind === "signed" ? { keyId: accepted.source.keyId } : {}),
             delivery: a.delivery,
             maxLaunches: a.maxLaunches,
             expiresAt: a.expiresAt,
+            // What an explicit replace superseded; null when no grant was live.
+            replaces: live,
           },
         },
       );
@@ -1702,6 +1741,54 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // --- scanning -------------------------------------------------------------------------
 
+  /**
+   * Whether the candidate's thread holds an owner-signed authorization that would be accepted for
+   * exactly this candidate now: verified against the repository's keys, bound to its repository,
+   * ticket, issue, digest and kind, unexpired, unrevoked, for allowed agents, its nonce unspent.
+   * Pure reads: nothing is queued or spent here. Only with signed issue-comment approval enabled.
+   */
+  async function approvedInThread(
+    c: Candidate,
+    entry: RepositoryEntry,
+    ports: RepositoryPorts,
+  ): Promise<boolean> {
+    const a = config.authorization;
+    if (!config.enabled || !a.signed || !a.issueComments) return false;
+    const { keys } = await keysFor(entry, ports);
+    if (keys.length === 0) return false;
+    let comments: { body: string }[];
+    try {
+      comments = await ports.tracker.comments(c.issue);
+    } catch {
+      return false;
+    }
+    for (const comment of comments)
+      for (const raw of envelopesInComment(comment.body))
+        try {
+          const v = verifyEnvelope(raw, keys, new Date(clock()));
+          bindAuthorization(
+            {
+              authorization: v.authorization,
+              source: {
+                kind: "signed",
+                keyId: v.keyId,
+                envelopeDigest: v.envelopeDigest,
+                via: "issue-comment",
+              },
+              launchesUsed: 0,
+            },
+            c,
+            { now: new Date(clock()), revoked: config.authorization.revoked },
+          );
+          if (!v.authorization.agents.every((g) => config.agents.allowed.includes(g))) continue;
+          if (await store.nonceSettled(v.authorization.nonce)) continue;
+          return true;
+        } catch (error) {
+          if (!(error instanceof AuthorizationRefusal)) throw error;
+        }
+    return false;
+  }
+
   async function scan(opts: {
     record: boolean;
   }): Promise<{ items: ScanItem[]; controls: ControlItem[] }> {
@@ -1778,6 +1865,31 @@ export function createDispatcher(options: DispatcherOptions) {
                 action: "known",
                 candidate: summary,
               });
+              continue;
+            }
+            // An owner-signed approval of a specification that predates the first scan: the
+            // approved item, and only it, is queued now; the poll below applies the grant after
+            // the thread's revokes and cancels, exactly as for any other new job (issue #175).
+            if (opts.record && bootstrap && (await approvedInThread(c, entry, ports))) {
+              const { job, reason } = await ingest(c, entry, ports);
+              if (job) ingested.add(job.operationId);
+              items.push(
+                job
+                  ? {
+                      repository: entry.repository,
+                      jobId: job.operationId,
+                      state: job.state,
+                      action: "queued",
+                      reason: "owner-approved",
+                      candidate: summary,
+                    }
+                  : {
+                      repository: entry.repository,
+                      action: "skipped",
+                      reason: reason ?? "queue-full",
+                      candidate: summary,
+                    },
+              );
               continue;
             }
             if (!opts.record || bootstrap) {
@@ -1867,6 +1979,8 @@ export function createDispatcher(options: DispatcherOptions) {
     delivery?: DeliveryMode;
     hours?: number;
     maxLaunches?: number;
+    /** Supersede the job's live grant explicitly (recorded); never merged with it. */
+    replace?: boolean;
   }) {
     let job: JobRecord | null = null;
     let entry: RepositoryEntry;
@@ -1910,7 +2024,9 @@ export function createDispatcher(options: DispatcherOptions) {
               : "no trusted dispatch key: pin one (repositories.<key>.signers) or use owner-grant mode",
             { reason: ambiguous ? "key-ambiguous" : "no-trusted-key" },
           );
-        job = await acceptSigned(job.operationId, input.envelope, keys, "file");
+        job = await acceptSigned(job.operationId, input.envelope, keys, "file", undefined, {
+          replace: input.replace === true,
+        });
       } else {
         if (!config.authorization.local)
           fail("policy-denied", "local authorization is disabled in the dispatch configuration");
@@ -1943,11 +2059,16 @@ export function createDispatcher(options: DispatcherOptions) {
           hours: input.hours ?? 24,
         });
         await store.index(job.operationId);
-        job = await attach(job, {
-          authorization,
-          source: { kind: "local", approvedAt: now() },
-          launchesUsed: 0,
-        });
+        job = await attach(
+          job,
+          {
+            authorization,
+            source: { kind: "local", approvedAt: now() },
+            launchesUsed: 0,
+          },
+          undefined,
+          { replace: input.replace === true },
+        );
       }
     } catch (error) {
       if (error instanceof AuthorizationRefusal)
@@ -2025,7 +2146,15 @@ export function createDispatcher(options: DispatcherOptions) {
     return { reason: "limits", job: ready[0] ?? null };
   }
 
-  async function runOnce(opts: { execute: boolean; signal?: AbortSignal }) {
+  async function runOnce(opts: {
+    execute: boolean;
+    signal?: AbortSignal;
+    /**
+     * 0.5.0: scan (recording, with the control poll) before choosing the job: one supported
+     * scan-and-run cycle for an attended operator, instead of a hand-written loop (issue #175).
+     */
+    scan?: boolean;
+  }) {
     if (!config.enabled) {
       if (opts.execute)
         fail("policy-denied", "the dispatcher is disabled (enabled: false)", {
@@ -2033,6 +2162,7 @@ export function createDispatcher(options: DispatcherOptions) {
         });
       return { ran: false, reason: "disabled" as const, job: null };
     }
+    if (opts.scan && !(await store.paused())) await scan({ record: opts.execute });
     if (!opts.execute) {
       if (await store.paused()) return { ran: false, reason: "paused" as const, job: null };
       const next = await pickNext();
@@ -2046,7 +2176,14 @@ export function createDispatcher(options: DispatcherOptions) {
       await afterCycle();
       return { ran: false, reason: c.reason, job: c.job ? summarize(c.job) : null };
     }
-    const final = await runJob(c.claimed, c.key, c.entry, opts.signal);
+    const stopPulse = startPulse();
+    let final: JobRecord;
+    try {
+      final = await runJob(c.claimed, c.key, c.entry, opts.signal);
+    } finally {
+      stopPulse();
+    }
+    await pulse();
     await afterCycle();
     return { ran: true, reason: "ran" as const, job: summarize(final) };
   }
@@ -2059,6 +2196,29 @@ export function createDispatcher(options: DispatcherOptions) {
       o.heartbeat.write(new Date(clock()).toISOString());
     } catch {}
     return deliverEvents().catch(() => []);
+  }
+
+  /**
+   * The pulse (issue #175): the heartbeat and one delivery pass on their own timer, single-flight,
+   * so neither waits for an agent process or a poll cycle. A pass already running is joined.
+   */
+  let pulsing: Promise<unknown> | null = null;
+  function pulse(): Promise<unknown> {
+    if (!pulsing)
+      pulsing = afterCycle().finally(() => {
+        pulsing = null;
+      });
+    return pulsing;
+  }
+  function startPulse(): () => void {
+    const o = options.observability;
+    if (!o) return () => {};
+    const ms =
+      o.pulseMs ??
+      Math.max(1000, Math.min(30_000, Math.floor((config.events.staleAfterSeconds * 1000) / 3)));
+    const timer = setInterval(() => void pulse(), ms);
+    timer.unref?.();
+    return () => clearInterval(timer);
   }
 
   /** One delivery pass to every configured webhook (also `dispatch events --deliver`). */
@@ -2470,6 +2630,16 @@ export function createDispatcher(options: DispatcherOptions) {
       const checkoutProblem = await validateCheckout(prepared, entry, ports);
       if (checkoutProblem)
         return await move("blocked", "checkout-invalid", { problem: checkoutProblem });
+      // No link may lead out of the checkout (a linked `.env`): checked before anything is spent.
+      const boundary = scanCheckoutBoundary(prepared.checkout);
+      if (!boundary.ok) {
+        const first = boundary.problems[0] as BoundaryProblem;
+        return await move("blocked", "checkout-unsafe", {
+          problem: first.problem,
+          name: first.name,
+          count: boundary.problems.length,
+        });
+      }
       const before = await ports.lifecycle.head(prepared.checkout);
       if (!continued) {
         if (!before.clean) return await move("blocked", "checkout-invalid", { problem: "dirty" });
@@ -3208,6 +3378,9 @@ export function createDispatcher(options: DispatcherOptions) {
       authorization: j.authorization
         ? {
             source: j.authorization.source.kind,
+            // 0.5.0: which grant is effective, and whose key signed it (never the signature).
+            authorizationId: j.authorization.authorization.authorizationId,
+            keyId: j.authorization.source.kind === "signed" ? j.authorization.source.keyId : null,
             delivery: j.authorization.authorization.delivery,
             expiresAt: j.authorization.authorization.expiresAt,
           }
@@ -3219,6 +3392,10 @@ export function createDispatcher(options: DispatcherOptions) {
         ? {
             used: j.authorization.launchesUsed,
             authorized: j.authorization.authorization.maxLaunches,
+            remaining: Math.max(
+              0,
+              j.authorization.authorization.maxLaunches - j.authorization.launchesUsed,
+            ),
             limit: config.limits.maxAttempts,
           }
         : null,
@@ -3439,13 +3616,34 @@ export function createDispatcher(options: DispatcherOptions) {
     maxCycles?: number;
     onCycle?: (cycle: { n: number; scanned: number; started: number; errors: number }) => void;
     sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+    /**
+     * 0.5.0: an attended watch (issue #175). The operator's explicit consent, given in a terminal
+     * that person owns (`interactive`: the embedder's own check that stdin and stdout are a TTY).
+     * Honoured only for the `attended` deployment, and only when that is the sole problem: it
+     * never relaxes a declared unattended deployment whose checks fail. Same-user execution stays
+     * a trusted operator's convenience, not isolation from a hostile agent.
+     */
+    attended?: { interactive: boolean };
   }) {
     if (!config.enabled)
       fail("policy-denied", "the dispatcher is disabled", { reason: "disabled" });
     // Unattended: refused unless a deployment that bounds what an agent's shell can read is
     // declared and its checks hold. `run --once`, started by a person, is not affected.
     const iso = isolationReport(config, host);
-    if (!iso.unattended)
+    let mode: "unattended" | "attended" = "unattended";
+    const onlyUndeclared =
+      iso.deployment === "attended" &&
+      iso.problems.length > 0 &&
+      iso.problems.every((p) => p === "deployment-not-declared");
+    if (!iso.unattended && opts.attended && onlyUndeclared) {
+      if (!opts.attended.interactive)
+        fail(
+          "policy-denied",
+          "an attended watch needs a person at an interactive terminal (stdin and stdout a TTY); unattended, declare an isolated deployment",
+          { reason: "attended-not-interactive", deployment: iso.deployment },
+        );
+      mode = "attended";
+    } else if (!iso.unattended)
       fail(
         "policy-denied",
         `dispatch watch runs unattended and is refused here: ${iso.problems.map(isolationProblem).join("; ")}. Then run dispatch doctor. With a person present: dispatch run --once --execute`,
@@ -3470,51 +3668,58 @@ export function createDispatcher(options: DispatcherOptions) {
     let retained = clock();
     const running = new Set<Promise<unknown>>();
     let n = 0;
-    while (!opts.drain.aborted && !opts.abort.aborted) {
-      n += 1;
-      let errors = 0;
-      let scanned = 0;
-      let started = 0;
-      try {
-        if (!(await store.paused())) {
-          const { items } = await scan({ record: true });
-          scanned = items.length;
-          errors = items.filter((i) => i.action === "error").length;
+    // Heartbeat and delivery between cycles too: a five-minute poll interval is not a stale feed.
+    const stopPulse = startPulse();
+    try {
+      while (!opts.drain.aborted && !opts.abort.aborted) {
+        n += 1;
+        let errors = 0;
+        let scanned = 0;
+        let started = 0;
+        try {
+          if (!(await store.paused())) {
+            const { items } = await scan({ record: true });
+            scanned = items.length;
+            errors = items.filter((i) => i.action === "error").length;
+          }
+          await reconcile();
+          // Hourly: stub superseded versions so a long watch does not grow the ledger unbounded.
+          if (clock() - retained >= 3_600_000) {
+            retained = clock();
+            await store.retain(config.retention.days);
+          }
+          while (!opts.drain.aborted && running.size < config.limits.globalConcurrent) {
+            const c = await claimNext();
+            if (!("claimed" in c)) break;
+            started += 1;
+            const tracked: Promise<unknown> = runJob(c.claimed, c.key, c.entry, opts.abort)
+              .catch(() => {})
+              .finally(() => running.delete(tracked));
+            running.add(tracked);
+          }
+        } catch {
+          errors += 1;
         }
-        await reconcile();
-        // Hourly: stub superseded versions so a long watch does not grow the ledger unbounded.
-        if (clock() - retained >= 3_600_000) {
-          retained = clock();
-          await store.retain(config.retention.days);
-        }
-        while (!opts.drain.aborted && running.size < config.limits.globalConcurrent) {
-          const c = await claimNext();
-          if (!("claimed" in c)) break;
-          started += 1;
-          const tracked: Promise<unknown> = runJob(c.claimed, c.key, c.entry, opts.abort)
-            .catch(() => {})
-            .finally(() => running.delete(tracked));
-          running.add(tracked);
-        }
-      } catch {
-        errors += 1;
+        backoff = errors > 0 ? Math.min(backoff + 1, 6) : 0;
+        await pulse();
+        opts.onCycle?.({ n, scanned, started, errors });
+        if (opts.maxCycles !== undefined && n >= opts.maxCycles) break;
+        const base = interval * 2 ** backoff;
+        const jitter = Math.floor(Math.random() * Math.max(1000, base * 0.1));
+        const stop = new AbortController();
+        const wake = () => stop.abort();
+        opts.drain.addEventListener("abort", wake, { once: true });
+        opts.abort.addEventListener("abort", wake, { once: true });
+        await sleep(Math.min(base + jitter, 3_600_000), stop.signal);
+        opts.drain.removeEventListener("abort", wake);
+        opts.abort.removeEventListener("abort", wake);
       }
-      backoff = errors > 0 ? Math.min(backoff + 1, 6) : 0;
-      await afterCycle();
-      opts.onCycle?.({ n, scanned, started, errors });
-      if (opts.maxCycles !== undefined && n >= opts.maxCycles) break;
-      const base = interval * 2 ** backoff;
-      const jitter = Math.floor(Math.random() * Math.max(1000, base * 0.1));
-      const stop = new AbortController();
-      const wake = () => stop.abort();
-      opts.drain.addEventListener("abort", wake, { once: true });
-      opts.abort.addEventListener("abort", wake, { once: true });
-      await sleep(Math.min(base + jitter, 3_600_000), stop.signal);
-      opts.drain.removeEventListener("abort", wake);
-      opts.abort.removeEventListener("abort", wake);
+      await Promise.allSettled([...running]);
+    } finally {
+      stopPulse();
     }
-    await Promise.allSettled([...running]);
-    return { cycles: n };
+    await pulse();
+    return { cycles: n, mode };
   }
 
   return {

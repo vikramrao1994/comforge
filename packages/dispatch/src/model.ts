@@ -300,6 +300,15 @@ export const REASONS = [
    * policy pins (or the tracker stated no identity to weigh, under an enforcing policy).
    */
   "publisher-untrusted",
+  /**
+   * 0.5.0, issue #175 (added, never renamed). `authorization-conflict`: a different grant arrived
+   * while the job's effective grant is still live (unspent, unexpired, unrevoked); it is never
+   * silently substituted or merged, and only an explicit replace supersedes it.
+   * `checkout-unsafe`: the governed checkout holds a link that resolves outside it (a linked
+   * `.env`, a link into the primary checkout or the home directory), found before any launch.
+   */
+  "authorization-conflict",
+  "checkout-unsafe",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
