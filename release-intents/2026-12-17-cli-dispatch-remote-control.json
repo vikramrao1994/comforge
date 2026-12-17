@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "dispatch: a job's authorized artifact inputs are read through a read-only, verified @comforge/artifacts exchange, and each scan reports the signed authorizations and commands it applied or refused. Takes effect with @comforge/dispatch 0.3.0.",
+  "breaking": null,
+  "covers": [
+    "ab495f0443ea8f489a1189cd1553546d61827a3e"
+  ]
+}

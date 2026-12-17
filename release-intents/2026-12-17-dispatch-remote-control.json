@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Remote signed control: per-repository pinned dispatch keys; signed authorizations and cancel/revoke/retry commands read by the existing poll and applied once; authorizations may bind job id and exact artifact inputs, staged read-only after verification; host contracts at /control.",
+  "breaking": null,
+  "covers": [
+    "5a9adec9a1e0ec0650f79ab15e33fcfce1b22a3f"
+  ]
+}
