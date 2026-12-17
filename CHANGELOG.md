@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1
+
+- Depends on @comforge/cli 0.22.1 and peers @comforge/dispatch 0.2.0 (the receiver's feed port).
+
 ## 0.18.0
 
 - Read-only dispatch monitoring: comforge_dispatch_status, _jobs, _job and _events over a receiver's store (createStoreDispatch, --dispatch-store), the monitoring tool set, a status resource subscribable on stdio, and the feed-unavailable error code.
