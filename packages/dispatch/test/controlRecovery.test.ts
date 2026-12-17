@@ -836,3 +836,21 @@ describe("isolation regressions (ISO-n)", () => {
     expect(p).toContain("/x/inputs-a1/inputs.json");
   });
 });
+
+describe("found on the real repository", () => {
+  test("one candidate that cannot be read never stops the scan; the cursor waits for it", async () => {
+    const owner = signer();
+    const r = rig({ config: cfg(owner) });
+    // A pull request whose read fails (in the real run: a repository without a review section),
+    // listed before the specification issue that is perfectly readable.
+    r.world.discoverable = [
+      { repositoryId: REPO_ID, kind: "revision", pullRequest: 99 },
+      { repositoryId: REPO_ID, kind: "initial", issue: 12 },
+    ];
+    const scan = await r.dispatcher.scan({ record: true });
+    expect(scan.items.map((i) => i.action)).toEqual(["error", "queued"]);
+    expect((await r.store.list()).map((j) => j.candidate.issue)).toEqual([12]);
+    // Not past the unreadable one: the next poll reads it again.
+    expect(await r.store.marker("cursor-widgets")).toBeNull();
+  });
+});

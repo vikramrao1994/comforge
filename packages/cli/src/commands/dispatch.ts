@@ -319,6 +319,8 @@ function ports(
       };
     },
     async latestReview(number) {
+      // A repository without a review section has no trusted reviewer: no review, no revision.
+      if (!trusted().review) return null;
       const r = await services.advisoryReviews({ pr: number, select: "latest" });
       if (!r.ok) {
         if (r.error.code === "not-found") return null;

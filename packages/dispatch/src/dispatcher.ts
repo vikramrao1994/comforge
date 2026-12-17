@@ -1645,12 +1645,28 @@ export function createDispatcher(options: DispatcherOptions) {
           const bootstrap = cursor === null && source.bootstrap === "preview";
           const seen = new Set<string>();
           const ingested = new Set<string>();
+          let unreadable = 0;
           for (const ref of candidates) {
             const refKey = `${ref.kind}:${ref.issue ?? ""}:${ref.pullRequest ?? ""}`;
             if (seen.has(refKey)) continue;
             seen.add(refKey);
             if (ref.kind === "revision" && !entry.revisions) continue;
-            const r = await resolve(entry, ports, ref);
+            // One candidate that cannot be read is reported on its own and the rest of the scan
+            // goes on; the poll's cursor then stays where it was, so it is read again next poll.
+            let r: Resolved;
+            try {
+              r = await resolve(entry, ports, ref);
+            } catch (error) {
+              if (error instanceof DispatchError) throw error;
+              items.push({
+                repository: entry.repository,
+                ref,
+                action: "error",
+                reason: error instanceof Error ? error.message.slice(0, 200) : "resolve failed",
+              });
+              unreadable += 1;
+              continue;
+            }
             if ("skip" in r) {
               items.push({ repository: entry.repository, ref, action: "skipped", reason: r.skip });
               continue;
@@ -1705,7 +1721,8 @@ export function createDispatcher(options: DispatcherOptions) {
                   },
             );
           }
-          if (opts.record && nextCursor !== null)
+          // A first scan sets the cursor even past unreadable candidates (it records nothing).
+          if (opts.record && nextCursor !== null && (unreadable === 0 || bootstrap))
             await store.setMarker(`cursor-${key}`, { cursor: nextCursor, at: now() });
           // Owner-signed authorizations and commands for work already known, read on the same poll.
           if (opts.record && config.enabled)
