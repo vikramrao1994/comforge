@@ -207,10 +207,41 @@ export interface StoreReader {
     feed(repository: string): RepositoryFeed | null;
 }
 /**
+ * The read side of an event store, for any storage: what a feed reads. The file store's reader
+ * (`openStoreReader`) is one; a consumer that keeps the receiver's events elsewhere (a database it
+ * already operates, behind its own `EventStoreWriter`) implements this and passes it to
+ * `createFeedReader`, so the projection, paging, gap and freshness rules stay this package's.
+ * Every name is a lower-case `owner/name`. Implementations only read.
+ */
+export interface FeedStorePort {
+    /** The repository's pinned identity and next receiver sequence; null when nothing was stored. */
+    repository(name: string): {
+        name: string;
+        repositoryId: string | null;
+        nextSeq: number;
+    } | null;
+    /** The repository's retained events, in receiver sequence order (oldest first). */
+    events(name: string): readonly StoredEvent[];
+    /** The newest receipt time (ISO 8601) of any of these sources' heartbeats; null when none. */
+    lastHeartbeat(sources: readonly string[]): string | null;
+    /** A value that changes whenever the repository's retained events change. */
+    stamp(name: string): string;
+}
+/**
  * Opens a store directory for reading. Files are re-read only when they changed; a reader never
  * writes, so it runs beside the receiver in any process with read access.
  */
 export declare function openStoreReader(directory: string, options: {
+    sources: readonly ReceiverSource[];
+    staleAfterSeconds: number;
+    now?: () => number;
+}): StoreReader;
+/**
+ * A reader over any store's read side: each repository's status, job summaries, one job and its
+ * events, and its event pages with retention gaps and replaced-store cursors. The same answers
+ * `openStoreReader` gives over the file store, for the same events.
+ */
+export declare function createFeedReader(port: FeedStorePort, options: {
     sources: readonly ReceiverSource[];
     staleAfterSeconds: number;
     now?: () => number;
