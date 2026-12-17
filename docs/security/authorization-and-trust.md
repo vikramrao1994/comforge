@@ -56,13 +56,36 @@ or capability). Read-only use (knowledge search, validation) works from
 `awaiting-owner-authorization` on. The full setup is in
 [onboarding](../getting-started/onboarding.md).
 
+## Integrity, provenance and authority are three facts
+
+A published specification carries all three, and they are never the same thing:
+
+| Fact | What it says | What proves it |
+|---|---|---|
+| **Integrity** | the title and delimited body still hash to the digest the marker records | the specification digest, recomputed from what was read back |
+| **Provenance** | the account or app the forge authenticated as the issue's author is one the repository's owner pinned | the forge's own account and app ids, weighed against a pinned policy (`verifySpecificationProvenance` in `@comforge/core`) |
+| **Authority** | this exact unit of work may run, be delivered or be published | the owner's separate signed grant, bound to the exact issue, head, review digest and artifacts |
+
+The digest is unkeyed, so integrity alone says a specification has not changed since its marker
+was written, never that somebody you trust wrote it: anyone who can open an issue in the
+repository can publish a marker whose digest matches their own text. Provenance closes that, and
+closes it on immutable ids rather than logins, because a login is renameable and, once released,
+reusable. Neither fact is an execution grant, and an accepted provenance never becomes one.
+
+Where it is enforced today: the local dispatcher weighs a repository's pinned publishers at every
+read of a specification — discovery, binding, and every recheck before a launch, a retry or a
+delivery ([pin who may publish](../guides/local-dispatch.md#pin-who-may-publish-a-specification)).
+Without a pinned policy nothing is weighed, which is the pre-0.4.0 behaviour and is why that
+policy has an `observe` mode to adopt from.
+
 ## Boundaries the code enforces
 
 - The configuration is read from the base branch, never the working tree.
 - Validation runs without the GitHub credential and without the `gh` login in its environment.
 - Writes are limited to `security.capabilities`; anything else is refused before a request.
 - Issue, comment and PR text is returned as bounded **untrusted** text: it never authorizes,
-  approves or changes a specification.
+  approves or changes a specification. A publisher a specification names in its own text, a label
+  or a marker's author string is part of that text and is never weighed as identity.
 - Advisory reviews are comments; Comforge never approves, merges or deploys.
 - Release authorization for this repository's own packages is a separate, owner-signed authority
   ([release governance](../contributing/release-governance.md)).

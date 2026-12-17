@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto"
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { keyIdFor } from "@comforge/core";
+import { keyIdFor, type PublisherIdentity } from "@comforge/core";
 import { createMemoryLedger, type Ledger } from "@comforge/ledger";
 import {
   AgentRegistry,
@@ -71,7 +71,17 @@ export type DeliverStep =
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
-  issues: Map<number, { open: boolean; digestMatches: boolean; ticket: string; digest: string }>;
+  issues: Map<
+    number,
+    {
+      open: boolean;
+      digestMatches: boolean;
+      ticket: string;
+      digest: string;
+      /** Who the fake forge authenticated as the author; absent = a tracker that reports none. */
+      publisher?: PublisherIdentity;
+    }
+  >;
   prs: Map<
     number,
     {
@@ -230,6 +240,7 @@ export function tracker(world: World): TrackerPort {
             ticket: i.ticket,
             digest: i.digest,
             isPullRequest: false,
+            ...(i.publisher ? { publisher: i.publisher } : {}),
           }
         : {
             issue,

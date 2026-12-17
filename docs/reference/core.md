@@ -297,11 +297,13 @@ The kernel reports refusals in three shapes, each matching what it checks:
 - **Protocols:** `createSpecificationProtocol`, `createGrantProtocol`, `createReceiptProtocol`, `createReviewProtocol`, `createCompletionProtocol`.
 - **Decisions and helpers:** `evaluateLifecycleAction`, `isReviewStale`, `reviewProvenance`, `requireCapability`, `deriveDisposition`, `idempotencyKeyDigest`, `canonicalJson`, `canonicalTitle`, `canonicalBody`, `keyIdFor`, `envelopeDigest`.
 - **Errors and schemas:** `FactoryCoreError`, `EnvelopeSchema`.
+- **Specification provenance:** `verifySpecificationProvenance`, `describeProvenance`, `PublisherPolicySchema`, `PROVENANCE_SCHEMA`, `UNPINNED_PUBLISHER_POLICY`.
 - **Evidence (`@comforge/core/evidence`):** `ObservationsSchema`, `observationsDigest`, `gatesFromValidation`, `renderReportSkeleton`, `refreshReportRegions`, `checkReport`, `narrativeSections`, `ManifestSchema`, `buildManifest`, `serializeManifest`, `readManifest`, `verifyManifest`; with `OBSERVATIONS_SCHEMA`, `MANIFEST_SCHEMA`, `OBSERVED_GATE_STATUSES`, `CHANGE_KINDS`, `OBSERVATION_LIMITS`, `NARRATIVE_PLACEHOLDER`. Pure: the caller reads files or git blobs and passes sizes and digests in.
 - **Vocabularies and limits:**
   - authorization: `GRANT_MODES`, `PROHIBITED_MODES`, `ACTIONS`, `ACTION_MODES`, `CAPABILITIES`, `CLOCK_SKEW_MS`, `MAX_GRANT_LIFETIME_MS`, `RECEIPT_MAX_AGE_MS`;
   - command scopes: `COMMANDS`, `COMMAND_SCOPE_VERSION`, `PUBLICATION_COMMANDS`, `SCOPED_ONLY_COMMANDS`, `DESTRUCTIVE_COMMANDS`;
   - lifecycle: `LIFECYCLE_ACTIONS`, `LIFECYCLE_DECISIONS`, `LIFECYCLE_REASONS`;
+  - specification provenance: `PROVENANCE_REFUSALS`, `PUBLISHER_ATTRIBUTIONS`, `PUBLISHER_MATCHES`, `PUBLISHER_POLICY_MODES`;
   - reviews: `REVIEW_VERDICTS`, `FINDING_SEVERITIES`, `FINDING_ID_PATTERN`, `ADVISORY_REVIEW_NOTICE`;
   - completion records: `ISSUE_TYPES`, `ISSUE_TYPE_MATRIX`, `OUTCOMES`, `DISPOSITIONS`, `CONFIDENCES`, `GATE_STATUSES`, `SECTION_KEYS`, `COMPLETION_LIMITS`, `COMPLETION_NOTICE`.
 

@@ -1,3 +1,4 @@
+import type { PublisherIdentity } from "@comforge/core";
 import type { TrustedKey } from "./authorization.ts";
 import type { ArtifactRead, ArtifactRequest } from "./inputs.ts";
 import type { WorkKind } from "./model.ts";
@@ -41,6 +42,18 @@ export interface SpecificationState {
   ticket: string | null;
   digest: string | null;
   isPullRequest: boolean;
+  /**
+   * 0.4.0, optional for an embedder: who the tracker API says published the issue — the
+   * authenticated author's immutable account id, login and account type, and the app it was
+   * created through. Read from the API, never from the issue's text.
+   *
+   * Identity only. The dispatcher weighs it against the repository's pinned `publishers` policy
+   * (`@comforge/core`'s `verifySpecificationProvenance`) and refuses a specification whose
+   * publisher that policy does not pin. Without it, an enforcing policy has nothing to verify
+   * and every candidate of that repository is refused (fail closed); with no policy, nothing
+   * changes.
+   */
+  publisher?: PublisherIdentity | null;
   /**
    * Optional: the published specification's title and body, only when its digest verified. The
    * dispatcher hands it to the agent as a file of untrusted data: an agent holds no credential,

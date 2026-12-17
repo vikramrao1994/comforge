@@ -1,6 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { keyIdFor } from "@comforge/core";
+import { keyIdFor, PublisherPolicySchema } from "@comforge/core";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
@@ -97,6 +97,19 @@ export const RepositoryEntrySchema = z
     agent: AgentId.optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
+    /**
+     * 0.4.0: which publishers this machine accepts a published specification from. Absent: the
+     * dispatcher weighs no publisher and reports every specification's provenance as
+     * `unverified`, exactly as before 0.4.0 — a specification digest alone, which anyone who can
+     * open an issue in the repository can make match their own text. Pin at least one immutable
+     * account or app id and set `mode: "enforce"` to refuse anyone else; `mode: "observe"` records
+     * the same verdict and refuses nothing, which is the migration step for a repository whose
+     * specifications predate pinning.
+     *
+     * Pinned here, by the person who runs the dispatcher, and nowhere else: nothing read from a
+     * repository, a task branch, an issue, a comment, an artifact or an agent can add a publisher.
+     */
+    publishers: PublisherPolicySchema.optional(),
   })
   .strict();
 export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;

@@ -53,6 +53,8 @@ export {
   type DispatchControlResult,
   type DispatchControlStage,
   type DispatchSigner,
+  type PreparedStore,
+  type StoredPreparedRequest,
 } from "./dispatchControl.ts";
 export {
   DISPATCH_STATUS_SCHEMA,

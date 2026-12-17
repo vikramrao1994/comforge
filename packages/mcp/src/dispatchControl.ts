@@ -111,6 +111,12 @@ export interface DispatchControlHost {
     repository: ControlRepository,
     issue: number,
   ): Promise<readonly { commentId: number; body: string }[]>;
+  /**
+   * Optional (0.20.0): the host's own durable storage for prepared requests, so an approval
+   * survives a restart. Without it, control is ephemeral: a prepared request lives in this
+   * process only and is lost when it stops, which is the default and stays safe.
+   */
+  prepared?(repository: ControlRepository): PreparedStore | null | Promise<PreparedStore | null>;
   /** Optional clock (tests). */
   now?(): number;
 }
@@ -165,6 +171,14 @@ export type DispatchControlRequest = z.input<typeof DispatchControlRequestSchema
 
 /**
  * The stages a control request goes through. None of them is "launched".
+ * `prepared`: validated and pending the owner's approval, in this process (and, when the host
+ * stores it, durably).
+ * `restored`: a record the host persisted, read back and verified; still pending approval.
+ * `expired`: the preparation outlived its own expiry. Never refreshed: prepare again.
+ * `stale`: a persisted record this build will not read as the request it claims to be — another
+ * schema or version, a digest that does not match its bytes, a payload that does not hash to the
+ * digest the record states, or another repository, issue or principal.
+ * `claimed`: another process (or another host) holds this prepared request. Not submitted again.
  * `published`: written, and a fresh read showed exactly what was authorized.
  * `publication-unverified`: written, but the read-back differed or was unavailable.
  * `publication-uncertain`: the write may or may not have happened: `reconcile` it, never
@@ -172,8 +186,12 @@ export type DispatchControlRequest = z.input<typeof DispatchControlRequestSchema
  */
 export type DispatchControlStage =
   | "prepared"
+  | "restored"
   | "refused"
   | "approval-denied"
+  | "expired"
+  | "stale"
+  | "claimed"
   | "published"
   | "publication-unverified"
   | "publication-uncertain";
@@ -192,6 +210,22 @@ export interface DispatchControlResult {
   payloadDigest: string | null;
   /** Present once prepared: what `submit` takes back, unchanged. */
   payload?: Record<string, unknown>;
+  /**
+   * Present once prepared, and again once restored: the portable record of this exact request and
+   * the digest of its bytes. A host that persists the pair may read it back after a restart and
+   * hand it to `submit`; a host that does not may ignore it and keep passing `payload` instead.
+   * It carries no approval, no signature and no credential.
+   */
+  prepared?: {
+    /** The durable identity of this preparation: one record, one approval, one submit. */
+    requestId: string;
+    record: Record<string, unknown>;
+    recordDigest: string;
+    /** When the preparation stops being submittable, for the host's own retention. */
+    expiresAt: string;
+    /** Whether the host's own store holds it; false when control is in-process only. */
+    stored: boolean;
+  };
   reason?: string;
   /** For an invalid request: the failing fields, as `path: message`. */
   issues?: string[];
@@ -201,12 +235,103 @@ export interface DispatchControlResult {
   dispatcher: "not-observed";
 }
 
+/** A prepared request exactly as a host stored it, read back after a restart. */
+export interface StoredPreparedRequest {
+  /** The record's bytes as JSON. Untrusted on the way back in: verified before anything uses it. */
+  record: Record<string, unknown>;
+  /** The digest the host stored beside it, checked against the record's own bytes. */
+  recordDigest: string;
+}
+
+/**
+ * Durable storage for prepared requests, owned by the host (0.20.0). Optional: without it a
+ * prepared request lives in this process only, exactly as before, and a restart loses every
+ * pending approval. With it, the host may read a record back after a restart and submit it
+ * through the same admission, approval, signing and publication path as a request prepared in the
+ * same process — no second copy of those rules, and nothing here signs or approves anything.
+ *
+ * What the library guarantees: a record is validated as untrusted input every time it is read
+ * (schema and version, its own digest, the payload's digest re-derived from the payload, the
+ * record and payload agreeing about repository, issue, job and revision, and the expiry), the
+ * exact approved bytes are preserved, and nothing is renewed, re-identified or implicitly signed.
+ *
+ * What the host must guarantee, because no library can:
+ *
+ *   - **Authenticity**: records live where only the host writes them (its own authenticated row,
+ *     its own trusted store). A record that arrived in a request body is not a prepared request;
+ *     its digest says only that its own bytes are self-consistent.
+ *   - **Durable compare-and-set**: `claim` is a transaction. It returns true at most once per
+ *     record, across processes and across hosts; a false answer means something else holds it.
+ *     This is the only thing standing between two hosts and publishing one authorization twice.
+ *   - **Retention**: `forget` a record once it is published, refused or expired.
+ *   - **No secrets**: a record holds none, and none may be added. It is written to disk.
+ *
+ * No exactly-once claim is made about anything outside the store: a publication whose answer was
+ * lost is settled by `reconcile`, which reads GitHub, and never by submitting again.
+ */
+export interface PreparedStore {
+  /** Writes one record durably before `prepare` answers. A throw is a typed refusal. */
+  put(entry: {
+    requestId: string;
+    recordDigest: string;
+    /** When the record stops being submittable, for the host's own retention. */
+    expiresAt: string;
+    record: Record<string, unknown>;
+  }): Promise<void>;
+  /** Reads one back by its request id, or null when the host holds none. */
+  get(requestId: string): Promise<StoredPreparedRequest | null>;
+  /** Durable compare-and-set: true exactly once per record, false when something else has it. */
+  claim(requestId: string): Promise<boolean>;
+  /** Drops a record the host no longer needs. */
+  forget(requestId: string): Promise<void>;
+}
+
 export interface ControlModule {
   prepareAuthorization(value: unknown): {
     authorization: Record<string, unknown>;
     payloadDigest: string;
   };
   prepareCommand(value: unknown): { command: Record<string, unknown>; payloadDigest: string };
+  exportPrepared(input: {
+    requestId: string;
+    action: DispatchControlAction;
+    payload: Record<string, unknown>;
+    requestedBy: { principal: string; binding: string; profiles: readonly string[] };
+    preparedAt: string;
+    expiresAt: string;
+  }): { record: Record<string, unknown>; recordDigest: string };
+  restorePrepared(
+    raw: unknown,
+    options: {
+      now: Date;
+      recordDigest?: string;
+      expect?: {
+        repository?: string;
+        repositoryId?: number;
+        binding?: string;
+        principal?: string;
+        requestId?: string;
+        issue?: number;
+      };
+    },
+  ):
+    | {
+        ok: true;
+        record: {
+          requestId: string;
+          action: DispatchControlAction;
+          repository: string;
+          repositoryId: number;
+          issue: number;
+          jobId: string;
+          payloadId: string;
+          payload: Record<string, unknown>;
+          expiresAt: string;
+        };
+        payloadDigest: string;
+        recordDigest: string;
+      }
+    | { ok: false; reason: string; message: string };
   signThrough(value: unknown, port: unknown, publicKeyPem: string): Promise<unknown>;
   controlComment(envelope: unknown): { body: string; operationId: string };
   validateEnvelope(
@@ -232,6 +357,8 @@ export interface ControlModule {
 const REQUIRED: readonly (keyof ControlModule)[] = [
   "prepareAuthorization",
   "prepareCommand",
+  "exportPrepared",
+  "restorePrepared",
   "signThrough",
   "controlComment",
   "validateEnvelope",
@@ -376,6 +503,80 @@ export async function createDispatchControl(host: DispatchControlHost) {
     }
   }
 
+  /**
+   * How a restore refusal reads to a caller. Closed: a reason this build does not know is
+   * `refused`, never quietly treated as submittable.
+   */
+  const PREPARED_STAGE: Readonly<Record<string, DispatchControlStage>> = {
+    "prepared-expired": "expired",
+    "prepared-malformed": "stale",
+    "prepared-unsupported": "stale",
+    "prepared-digest-mismatch": "stale",
+    "prepared-payload-mismatch": "stale",
+    "prepared-mismatch": "stale",
+  };
+
+  type Restored = Extract<ReturnType<ControlModule["restorePrepared"]>, { ok: true }>;
+
+  /**
+   * Finds and verifies one persisted prepared request: from the host's store by request id, or
+   * the pair a host already holds. Every path validates the record as untrusted input and binds
+   * it to this repository, this binding and this principal. Reads only.
+   */
+  async function readPrepared(
+    principal: Principal,
+    repository: ControlRepository,
+    input: { requestId?: unknown; record?: unknown; recordDigest?: unknown },
+  ): Promise<
+    | { record: Record<string, unknown>; restored: Restored; stored: boolean }
+    | { stage: DispatchControlStage; reason: string }
+  > {
+    if (!(await admitted(repository, principal, "inspect")))
+      return { stage: "refused", reason: "not-admitted" };
+    const store = await hook(() => host.prepared?.(repository) ?? null);
+    if (!store.ok) return { stage: "refused", reason: "host-store-unavailable" };
+    let raw: unknown = input.record;
+    let recordDigest = typeof input.recordDigest === "string" ? input.recordDigest : undefined;
+    let stored = false;
+    // Whose bytes win. A host that keeps a store is the authority on what it prepared: a record
+    // is always read back from it, by its own request id, even when the caller also handed one in,
+    // so a record the host never prepared cannot be submitted at all. Only a host without a store
+    // is answered from the record it passes, and there it is the host's own copy by construction.
+    const named =
+      typeof input.requestId === "string"
+        ? input.requestId
+        : raw && typeof raw === "object" && !Array.isArray(raw)
+          ? (raw as { requestId?: unknown }).requestId
+          : undefined;
+    if (store.value) {
+      if (typeof named !== "string" || !Id.safeParse(named).success)
+        return { stage: "refused", reason: "invalid-request" };
+      const held = await hook(() => (store.value as PreparedStore).get(named));
+      if (!held.ok) return { stage: "refused", reason: "host-store-unavailable" };
+      if (!held.value) return { stage: "refused", reason: "not-prepared" };
+      raw = held.value.record;
+      recordDigest = held.value.recordDigest;
+      stored = true;
+    } else if (typeof input.requestId === "string")
+      return { stage: "refused", reason: "no-prepared-store" };
+    else if (raw === undefined) return { stage: "refused", reason: "invalid-request" };
+    const restored = m.restorePrepared(raw, {
+      now: new Date(now()),
+      ...(recordDigest === undefined ? {} : { recordDigest }),
+      // The record must already be this repository's, this binding's and this principal's: a
+      // record of another is refused, never rebound to the caller that handed it in.
+      expect: {
+        repository: full(repository),
+        repositoryId: repository.repositoryId,
+        binding: repository.id,
+        principal: principal.id,
+      },
+    });
+    if (!restored.ok)
+      return { stage: PREPARED_STAGE[restored.reason] ?? "refused", reason: restored.reason };
+    return { record: raw as Record<string, unknown>, restored, stored };
+  }
+
   return {
     /**
      * Step 1: validate a request and return the exact payload and its digest, to show the
@@ -457,13 +658,54 @@ export async function createDispatchControl(host: DispatchControlHost) {
       } catch (error) {
         return { ...asked, ...refusalOf(error) };
       }
+      const until = Math.min(at + PREPARED_TTL_MS, Date.parse(String(payload.expiresAt)));
       for (const [k, v] of issued) if (v.until <= at) issued.delete(k);
       issued.set(payloadDigest, {
         principal: principal.id,
         repository: repository.id,
         issue: Number(r.issue),
-        until: Math.min(at + PREPARED_TTL_MS, Date.parse(String(payload.expiresAt))),
+        until,
       });
+
+      // The portable record of this exact request: the same payload, the same digest, plus the
+      // requester, the admission context and a durable request identity. It is built whether or
+      // not the host stores anything, so a host can adopt durability without changing `prepare`.
+      const requestId = randomUUID();
+      let exported: { record: Record<string, unknown>; recordDigest: string };
+      try {
+        exported = m.exportPrepared({
+          requestId,
+          action: r.action as DispatchControlAction,
+          payload,
+          requestedBy: {
+            principal: principal.id,
+            binding: repository.id,
+            profiles: principal.profiles,
+          },
+          preparedAt: new Date(at).toISOString(),
+          expiresAt: new Date(until).toISOString(),
+        });
+      } catch (error) {
+        return { ...asked, ...refusalOf(error) };
+      }
+      const store = await hook(() => host.prepared?.(repository) ?? null);
+      if (!store.ok) return { ...asked, reason: "host-store-unavailable" };
+      let stored = false;
+      if (store.value) {
+        // Written before the answer, so a host that crashes between the two has the record and
+        // not an approval it cannot place. A store that refuses is a refusal, never a silent
+        // in-process-only preparation the host would believe is durable.
+        const written = await hook(() =>
+          (store.value as PreparedStore).put({
+            requestId,
+            recordDigest: exported.recordDigest,
+            expiresAt: new Date(until).toISOString(),
+            record: exported.record,
+          }),
+        );
+        if (!written.ok) return { ...asked, reason: "prepared-not-stored" };
+        stored = true;
+      }
       const d = digestOf(payload);
       return {
         ...asked,
@@ -473,22 +715,102 @@ export async function createDispatchControl(host: DispatchControlHost) {
         id: d.id,
         payloadDigest,
         payload,
+        prepared: {
+          requestId,
+          record: exported.record,
+          recordDigest: exported.recordDigest,
+          expiresAt: new Date(until).toISOString(),
+          stored,
+        },
       };
     },
 
     /**
-     * Step 2: only a payload `prepare` issued (to this principal, for this repository, within
-     * the hour), unchanged. The owner approves its exact digest through the host; admission is
-     * checked again after the approval; it is signed through the host's port, checked against
-     * the dispatcher's keys, and published once as a marked comment on its own issue through
-     * the host's writer. The answer is the publication, never an execution.
+     * Step 1b, after a restart: one record the host persisted, read back and verified. Reads
+     * only — it approves nothing, signs nothing, claims nothing, renews nothing and starts
+     * nothing, so a host may call it for every record it holds at startup with no effect.
+     *
+     * `requestId` reads through the host's own store; `record` verifies a pair the host already
+     * holds. The answer is `restored` with the exact payload and digest the owner must approve,
+     * or `expired`, `stale` or `refused`. The record is untrusted input either way: its digest is
+     * checked against its bytes, its payload against the digest it states, and its identity
+     * against this repository, this binding and this principal.
+     */
+    async restore(
+      principal: Principal,
+      repositoryId: string,
+      input: { requestId?: unknown; record?: unknown; recordDigest?: unknown },
+    ): Promise<DispatchControlResult> {
+      const asked = base(repositoryId, "authorize", "", null);
+      const repository = binding(repositoryId);
+      if (!repository) return { ...asked, reason: "repository-not-served" };
+      const found = await readPrepared(principal, repository, input);
+      if ("reason" in found) return { ...asked, stage: found.stage, reason: found.reason };
+      const rec = found.restored.record;
+      return {
+        ...base(repositoryId, rec.action, rec.jobId, rec.issue),
+        stage: "restored",
+        id: rec.payloadId,
+        payloadDigest: found.restored.payloadDigest,
+        payload: rec.payload,
+        prepared: {
+          requestId: rec.requestId,
+          record: found.record,
+          recordDigest: found.restored.recordDigest,
+          expiresAt: rec.expiresAt,
+          stored: found.stored,
+        },
+      };
+    },
+
+    /**
+     * Step 2: only a payload this service prepared, unchanged, in one of two ways.
+     *
+     * - `{ payload, payloadDigest }`: a payload `prepare` issued in this process, to this
+     *   principal, for this repository, within the hour. The ephemeral default, unchanged.
+     * - `{ requestId }` or `{ record, recordDigest }`: the portable record of that same
+     *   preparation, which a host persisted and read back after a restart. The record is treated
+     *   as untrusted input (its digest against its bytes, its payload against the digest it
+     *   states, its identity against this repository, binding and principal), and when the host
+     *   has a store, it is claimed durably — exactly once — before the owner is asked.
+     *
+     * Either way, everything after this point is identical and nothing is skipped: current
+     * admission, the owner's explicit approval of the exact digest by somebody who is not the
+     * requester, admission again after that approval, the host's signer, the dispatcher's pinned
+     * keys, and one idempotent publication through the host's writer. A record restores a
+     * request, never an approval. The answer is the publication, never an execution.
      */
     async submit(
       principal: Principal,
       repositoryId: string,
-      input: { payload: unknown; payloadDigest: unknown },
+      input: {
+        payload?: unknown;
+        payloadDigest?: unknown;
+        requestId?: unknown;
+        record?: unknown;
+        recordDigest?: unknown;
+      },
     ): Promise<DispatchControlResult> {
-      const payload = input.payload as Record<string, unknown> | null;
+      const durable = input.requestId !== undefined || input.record !== undefined;
+      let payload = input.payload as Record<string, unknown> | null;
+      let restored: Restored | null = null;
+      let store: PreparedStore | null = null;
+      if (durable) {
+        const repo = binding(repositoryId);
+        if (!repo)
+          return { ...base(repositoryId, "authorize", "", null), reason: "repository-not-served" };
+        const found = await readPrepared(principal, repo, input);
+        if ("reason" in found)
+          return {
+            ...base(repositoryId, "authorize", "", null),
+            stage: found.stage,
+            reason: found.reason,
+          };
+        restored = found.restored;
+        payload = found.restored.record.payload;
+        const held = await hook(() => host.prepared?.(repo) ?? null);
+        store = held.ok ? (held.value ?? null) : null;
+      }
       let d: ReturnType<typeof digestOf>;
       try {
         if (!payload || typeof payload !== "object") throw new Error("no payload");
@@ -504,20 +826,39 @@ export async function createDispatchControl(host: DispatchControlHost) {
       });
       const repository = binding(repositoryId);
       if (!repository) return refused("repository-not-served");
-      // The exact digest the owner is shown is the one that is signed: nothing in between changes.
-      if (input.payloadDigest !== d.payloadDigest) return refused("digest-mismatch");
-      const ticket = issued.get(d.payloadDigest);
-      if (!ticket || ticket.until <= now()) return refused("not-prepared");
-      if (ticket.principal !== principal.id) return refused("prepared-by-another-principal");
-      if (ticket.repository !== repository.id || d.issue !== ticket.issue)
-        return refused("repository-mismatch");
+      if (restored) {
+        // The restore already derived this digest from the payload; that it also equals what
+        // `digestOf` computes here is the same bytes read twice, and a caller's `payloadDigest`,
+        // when it sent one, must still be it.
+        if (restored.payloadDigest !== d.payloadDigest) return refused("digest-mismatch");
+        if (input.payloadDigest !== undefined && input.payloadDigest !== d.payloadDigest)
+          return refused("digest-mismatch");
+        // Claimed durably before the owner is asked: a second submit of the same preparation,
+        // in this process or another, finds the claim taken and stops here.
+        if (store) {
+          const claimed = await hook(() =>
+            (store as PreparedStore).claim(restored.record.requestId),
+          );
+          if (!claimed.ok) return refused("host-store-unavailable");
+          if (claimed.value !== true) return { ...refused("already-claimed"), stage: "claimed" };
+        }
+      } else {
+        // The exact digest the owner is shown is the one that is signed: nothing in between changes.
+        if (input.payloadDigest !== d.payloadDigest) return refused("digest-mismatch");
+        const ticket = issued.get(d.payloadDigest);
+        if (!ticket || ticket.until <= now()) return refused("not-prepared");
+        if (ticket.principal !== principal.id) return refused("prepared-by-another-principal");
+        if (ticket.repository !== repository.id || d.issue !== ticket.issue)
+          return refused("repository-mismatch");
+      }
       if (
         String(payload?.repository).toLowerCase() !== full(repository).toLowerCase() ||
         payload?.repositoryId !== repository.repositoryId
       )
         return refused("repository-mismatch");
       if (!(await admitted(repository, principal, d.action))) return refused("not-admitted");
-      if (Date.parse(String(payload?.expiresAt)) <= now()) return refused("expired");
+      if (Date.parse(String(payload?.expiresAt)) <= now())
+        return durable ? { ...refused("expired"), stage: "expired" } : refused("expired");
       const issue = d.issue as number;
 
       const approval = await hook(() =>

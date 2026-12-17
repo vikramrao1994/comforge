@@ -47,11 +47,12 @@ A runnable consumer with a fake GitHub transport: [examples/github-consumer](htt
 | `createFetchTransport` | A GET-only transport pinned to one API origin: no redirects, timeouts, size limits, credential never repeated in an error, no retries |
 | `createGitHubEvidence` | Issues, pull requests with exact base and head commits, changed files of an exact head, reviews, check runs, comments, files and bytes at a commit. Incomplete listings throw `incomplete`; a moved head throws `stale` |
 | `listAdvisoryReviews`, `latestAdvisoryReview` | Advisory review comments with integrity, provenance and staleness decided through `@comforge/core` |
-| `readSpecificationIssue`, `reconcileSpecification` | Read a published specification and its verification; reconcile before publishing so a retry never duplicates an issue |
+| `readSpecificationIssue`, `reconcileSpecification` | Read a published specification, its verification and its publisher identity; reconcile before publishing so a retry never duplicates an issue |
+| `publisherOf` | The author's immutable account id, login, account type and publishing app of an issue GitHub returned, as `@comforge/core`'s publisher provenance takes it (0.8.0+) |
 | `createGitHubWriter` | Opt-in writes: issues, comments, reviews, pull requests and updates, each authorized as one exact descriptor and recorded in your ledger before it is sent |
 | `bodyDigest`, `WRITE_CAPABILITIES`, `GITHUB_ERROR_CODES`, `GitHubAdapterError` | Digest for expected-state checks, the vocabularies, and the typed error |
 
-Person-written text (titles, bodies, review text) is returned as `{ text, truncated, trust: "untrusted" }`, never as an instruction. The writer sends nothing unless your `authorize(descriptor)` allows the digest of that exact descriptor for at most 15 minutes. A write whose answer is lost is searched for once by a correlation marker and otherwise held as `indeterminate`, never resent automatically.
+Person-written text (titles, bodies, review text) is returned as `{ text, truncated, trust: "untrusted" }`, never as an instruction. Publisher identity comes from the API's own representation of the issue, never from that text, and this package decides nothing about it: pass it to `@comforge/core` with the repository's pinned policy. The writer sends nothing unless your `authorize(descriptor)` allows the digest of that exact descriptor for at most 15 minutes. A write whose answer is lost is searched for once by a correlation marker and otherwise held as `indeterminate`, never resent automatically.
 
 ## Compatibility
 

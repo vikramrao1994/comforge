@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "patch",
+  "summary": "The manifest keeps its released @comforge/core range until this round's core is published; the release round raises it to ^0.5.0 with its tests, as the publisher-identity intent states.",
+  "breaking": null,
+  "covers": ["d7a2b1ffbed4a57cc5ecabcea1be7092e163f0d4"]
+}

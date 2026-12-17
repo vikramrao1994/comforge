@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Durable dispatch-control approvals: an optional host-owned PreparedStore persists the exact preparation, a read-only restore verifies it after a restart, and submit accepts it through the unchanged approval, signing and publication path. In-process preparation stays the default.",
+  "breaking": null,
+  "covers": []
+}

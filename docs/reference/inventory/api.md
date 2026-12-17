@@ -46,11 +46,18 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `OUTCOMES` | constant | — |
 | `ObservationsSchema` | schema | — |
 | `PROHIBITED_MODES` | constant | — |
+| `PROVENANCE_REFUSALS` | constant | Why a provenance was not accepted. |
+| `PROVENANCE_SCHEMA` | constant | The schema of a provenance result. |
 | `PUBLICATION_COMMANDS` | constant | — |
+| `PUBLISHER_ATTRIBUTIONS` | constant | How a publication is attributed, kept apart rather than flattened into "the author". |
+| `PUBLISHER_MATCHES` | constant | Which field of the identity the policy matched. |
+| `PUBLISHER_POLICY_MODES` | constant | How a repository's publisher policy is applied. |
+| `PublisherPolicySchema` | schema | The one validator for a repository's publisher policy. |
 | `RECEIPT_MAX_AGE_MS` | constant | A PASS older than this no longer counts. |
 | `REVIEW_VERDICTS` | constant | — |
 | `SCOPED_ONLY_COMMANDS` | constant | — |
 | `SECTION_KEYS` | constant | — |
+| `UNPINNED_PUBLISHER_POLICY` | constant | A policy that weighs nothing: what a repository without one gets, reported as `unverified`. |
 | `buildManifest` | function | Entries in path order, so a manifest of the same files is the same bytes. |
 | `canonicalBody` | function | — |
 | `canonicalJson` | function | Deterministic JSON: object keys sorted by code unit, `undefined` members dropped, arrays in order, no whitespace. |
@@ -62,6 +69,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createReviewProtocol` | function | — |
 | `createSpecificationProtocol` | function | Binds the pure specification functions to one publisher's wire format. |
 | `deriveDisposition` | function | — |
+| `describeProvenance` | function | One line for an event, a log or a report: the verdict and how it was reached, with no key material, no credential and no issue text. |
 | `envelopeDigest` | function | Stable identifier for evidence: the hash of the canonical envelope. |
 | `evaluateLifecycleAction` | function | Evaluates one lifecycle decision. |
 | `gatesFromValidation` | function | One gate per validation command, from the recorded exit status; nothing is inferred. |
@@ -77,6 +85,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `reviewProvenance` | function | — |
 | `serializeManifest` | function | The manifest file's bytes: sorted keys, two-space indent, one trailing newline. |
 | `verifyManifest` | function | Compares manifest entries with what the caller found at the same paths: `null` for a path that does not exist there, else its size and SHA-256. |
+| `verifySpecificationProvenance` | function | Verifies a published specification's integrity and its publisher independently. |
 
 ### `@comforge/core/specification`
 
@@ -184,6 +193,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createGitHubWriter` | function | — |
 | `latestAdvisoryReview` | function | The newest advisory review (verified or not) by `createdAt`, then comment id; null when none. |
 | `listAdvisoryReviews` | function | — |
+| `publisherOf` | function | The publisher identity of an issue GitHub returned: a plain projection, no decision. |
 | `readSpecificationIssue` | function | — |
 | `reconcileSpecification` | function | What already exists for a specification about to be published, from every issue in the repository (refuses `incomplete` beyond the listing limit). |
 
@@ -673,13 +683,21 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_INPUT_FILE_BYTES` | constant | Per file and in all. |
 | `MAX_INPUT_TOTAL_BYTES` | constant | — |
 | `MAX_LAUNCHES` | constant | — |
+| `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
 | `OutcomeSchema` | schema | What the agent reports at the end. |
 | `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
+| `PREPARED_ACTIONS` | constant | The control actions a record may carry: the authorization, and the three commands on one job. |
+| `PREPARED_REFUSALS` | constant | Why a persisted record was not restored. |
+| `PREPARED_SCHEMA` | constant | The schema of a portable prepared request, and the domain separator of its digest. |
+| `PREPARED_VERSION` | constant | The record format this build writes and reads. |
 | `PROVIDER_FAILURES` | constant | Why a provider refused a run, when the client's failure says so. |
 | `PinnedKeySchema` | schema | An Ed25519 public key the owner pinned, by its Comforge key id. |
+| `PreparedBindingSchema` | schema | What a record states about the work, independently of the payload it carries. |
+| `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
+| `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
 | `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
@@ -712,6 +730,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
 | `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
 | `eventMatches` | function | — |
+| `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
 | `failureClassOf` | function | The class of a job's reason. |
 | `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
 | `firstSemver` | function | — |
@@ -736,12 +755,15 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `planRecovery` | function | The plan after a failure. |
 | `prepareAuthorization` | function | An unsigned authorization, validated: what a host shows the owner before asking to sign. |
 | `prepareCommand` | function | An unsigned command, validated. |
+| `preparedBytes` | function | The exact bytes a record's digest covers: its own schema as a domain separator, then the canonical JSON of the whole record. |
+| `preparedDigestOf` | function | SHA-256 of `preparedBytes`: the host's integrity check over what it stored. |
 | `presentationMatches` | function | Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the extension: an image is an image, a text file is text. |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
 | `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
+| `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
@@ -797,6 +819,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_INPUT_FILE_BYTES` | constant | Per file and in all. |
 | `MAX_INPUT_TOTAL_BYTES` | constant | — |
 | `MAX_LAUNCHES` | constant | — |
+| `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
+| `PREPARED_ACTIONS` | constant | The control actions a record may carry: the authorization, and the three commands on one job. |
+| `PREPARED_REFUSALS` | constant | Why a persisted record was not restored. |
+| `PREPARED_SCHEMA` | constant | The schema of a portable prepared request, and the domain separator of its digest. |
+| `PREPARED_VERSION` | constant | The record format this build writes and reads. |
+| `PreparedBindingSchema` | schema | What a record states about the work, independently of the payload it carries. |
+| `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
+| `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
 | `commandSigningBytes` | function | — |
 | `commandsInComment` | function | Command envelopes in a comment body: candidates for `verifyCommand`, nothing more. |
@@ -805,13 +835,17 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `controlOperationOf` | function | The operation id a control comment declares, when it has one. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
+| `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
 | `inputFromManifest` | function | The authorized input for a managed artifact, from its manifest (as `comforge artifacts list` or `@comforge/artifacts`' `list` reports it): what a host puts i… |
 | `inputSetDigest` | function | The canonical digest of an input set: what a host shows an owner, and what a job's events carry. |
 | `jobIdFor` | function | — |
 | `jobIdOf` | function | The job id of a unit of work from the identifiers that make it, without a full candidate: what a host computes to name the job an owner approves (the dispatc… |
 | `prepareAuthorization` | function | An unsigned authorization, validated: what a host shows the owner before asking to sign. |
 | `prepareCommand` | function | An unsigned command, validated. |
+| `preparedBytes` | function | The exact bytes a record's digest covers: its own schema as a domain separator, then the canonical JSON of the whole record. |
+| `preparedDigestOf` | function | SHA-256 of `preparedBytes`: the host's integrity check over what it stored. |
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
+| `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signingBytes` | function | — |

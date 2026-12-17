@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/core",
+  "bump": "minor",
+  "summary": "verifySpecificationProvenance weighs the forge's own account and app ids against a repository-scoped PublisherPolicySchema, bound to the repository, issue and verified digest, with closed refusal reasons and enforce/observe/disabled modes. It authorizes nothing by itself.",
+  "breaking": null,
+  "covers": []
+}

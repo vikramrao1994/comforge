@@ -294,6 +294,12 @@ export const REASONS = [
   "input-revoked",
   "input-unsafe",
   "input-unavailable",
+  /**
+   * 0.4.0, publisher provenance (added, never renamed): the specification's digest matches, and
+   * the account or app the tracker says published it is not one this repository's `publishers`
+   * policy pins (or the tracker stated no identity to weigh, under an enforcing policy).
+   */
+  "publisher-untrusted",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

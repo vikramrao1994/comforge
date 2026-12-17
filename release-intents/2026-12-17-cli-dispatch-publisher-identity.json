@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "The dispatch tracker reports who GitHub authenticated as a specification issue's author, so a repository's pinned `publishers` policy has an identity to weigh. Identity only, read from the API; no command, flag or output changed.",
+  "breaking": null,
+  "covers": []
+}

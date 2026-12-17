@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { type PublisherIdentity, verifySpecificationProvenance } from "@comforge/core";
 import {
   type AgentAdapter,
   type AgentRegistry,
@@ -246,6 +247,13 @@ export interface ScanItem {
   state?: JobState;
   action: "queued" | "known" | "would-queue" | "skipped" | "bootstrap-preview" | "error";
   reason?: Reason | string;
+  /**
+   * 0.4.0: the identifiers behind the reason, when the resolution had any — the issue, and for
+   * `publisher-untrusted` which provenance check refused. Identifiers only, never issue text.
+   * An owner reads these while moving a repository's publisher policy from `observe` to
+   * `enforce`, so a refusal names what to pin instead of only that something was refused.
+   */
+  detail?: Record<string, string | number>;
   candidate?: Pick<Candidate, "kind" | "ticket" | "issue" | "specDigest"> & {
     pullRequest?: number;
     reviewedHead?: string;
@@ -277,6 +285,19 @@ export const MAX_PENDING_COMMANDS = 50;
 type Resolved =
   | { candidate: Candidate }
   | { skip: Reason; detail?: Record<string, string | number> };
+
+/**
+ * What an embedder whose tracker reports no publisher gives the policy: nothing at all. An
+ * enforcing policy refuses it (`publisher-unverifiable`) rather than reading the digest as proof.
+ */
+const EMPTY_PUBLISHER: PublisherIdentity = Object.freeze({
+  accountId: null,
+  login: null,
+  accountType: null,
+  appId: null,
+  appSlug: null,
+  association: null,
+});
 
 const SUMMARY_TAIL = 1500;
 
@@ -416,6 +437,56 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // --- resolution -----------------------------------------------------------------------
 
+  /**
+   * The publisher gate, 0.4.0. A specification digest is integrity and nothing else: it says the
+   * text has not changed since its marker was written, and anyone who can open an issue in the
+   * repository can write a marker that matches their own text. So whenever a specification is
+   * read — at discovery, when a candidate is bound, at every recheck before a launch, a retry or
+   * a delivery — the account or app the tracker authenticated as its author is weighed against
+   * the repository's pinned `publishers` policy, and nothing else is consulted: not the issue's
+   * text, not a label, not a comment, not an author string inside the marker.
+   *
+   * Fail closed: an enforcing policy with no identity to weigh (an embedder whose tracker does
+   * not report one, or a provider that answered without one) refuses rather than falling back to
+   * the digest alone. A repository with no policy keeps its pre-0.4.0 behaviour exactly, which is
+   * why `observe` exists: the same verdict is computed and reported, and refuses nothing.
+   *
+   * Accepting a publisher is not authorizing anything. The owner's signed authorization, the
+   * exact issue, head, review digest, artifact binding and launch budget are all still required.
+   */
+  function publisherGate(
+    entry: RepositoryEntry,
+    spec: {
+      issue: number;
+      digestMatches: boolean;
+      digest: string | null;
+      ticket: string | null;
+      publisher?: PublisherIdentity | null;
+    },
+    expectDigest?: string,
+  ): { skip: Reason; detail: Record<string, string | number> } | null {
+    const policy = entry.publishers;
+    if (!policy || policy.mode === "disabled") return null;
+    const provenance = verifySpecificationProvenance({
+      repository: entry.repository,
+      repositoryId: entry.repositoryId,
+      issue: spec.issue,
+      verification: {
+        ticketId: spec.ticket ?? "",
+        digest: spec.digest ?? "",
+        digestMatches: spec.digestMatches,
+      },
+      publisher: spec.publisher ?? EMPTY_PUBLISHER,
+      policy,
+      ...(expectDigest === undefined ? {} : { expect: { digest: expectDigest } }),
+    });
+    if (provenance.accepted) return null;
+    return {
+      skip: "publisher-untrusted",
+      detail: { issue: spec.issue, provenance: provenance.reason ?? "refused" },
+    };
+  }
+
   /** Reads everything again on GitHub and returns the verified candidate, or why not. */
   async function resolve(
     entry: RepositoryEntry,
@@ -436,6 +507,8 @@ export function createDispatcher(options: DispatcherOptions) {
       if (!spec.open) return { skip: "specification-closed", detail: { issue: ref.issue } };
       if (!spec.digestMatches || !spec.ticket || !spec.digest)
         return { skip: "specification-changed", detail: { issue: ref.issue } };
+      const untrusted = publisherGate(entry, { ...spec, issue: ref.issue });
+      if (untrusted) return untrusted;
       const parsed = CandidateSchema.safeParse({
         schema: SCHEMAS.candidate,
         kind: "initial",
@@ -466,6 +539,14 @@ export function createDispatcher(options: DispatcherOptions) {
     const spec = await ports.tracker.specification(pr.initiative.issue);
     if (!spec.open || !spec.digestMatches || spec.digest !== pr.initiative.digest)
       return { skip: "specification-changed", detail: { issue: pr.initiative.issue } };
+    // A revision inherits nothing: its own specification is read again and weighed again, so a
+    // publisher revoked since the initial job stops the revision too.
+    const untrusted = publisherGate(
+      entry,
+      { ...spec, issue: pr.initiative.issue },
+      pr.initiative.digest,
+    );
+    if (untrusted) return untrusted;
     const parsed = CandidateSchema.safeParse({
       schema: SCHEMAS.candidate,
       kind: "revision",
@@ -1668,7 +1749,13 @@ export function createDispatcher(options: DispatcherOptions) {
               continue;
             }
             if ("skip" in r) {
-              items.push({ repository: entry.repository, ref, action: "skipped", reason: r.skip });
+              items.push({
+                repository: entry.repository,
+                ref,
+                action: "skipped",
+                reason: r.skip,
+                ...(r.detail ? { detail: r.detail } : {}),
+              });
               continue;
             }
             const c = r.candidate;
@@ -2097,6 +2184,14 @@ export function createDispatcher(options: DispatcherOptions) {
           return { reason: "head-moved" };
         if (!spec.open || !spec.digestMatches || spec.digest !== job.candidate.specDigest)
           return { reason: "specification-changed" };
+        // Resuming a delivery of this job's own pushed head still re-weighs the publisher: a
+        // policy or revocation that changed since the launch stops the delivery here.
+        const untrusted = publisherGate(
+          entry,
+          { ...spec, issue: job.candidate.issue },
+          job.candidate.specDigest,
+        );
+        if (untrusted) return { reason: untrusted.skip, detail: untrusted.detail };
       } catch {
         return { reason: "prepare-failed", detail: { step: "recheck" } };
       }
