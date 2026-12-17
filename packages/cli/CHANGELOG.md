@@ -4,6 +4,7 @@
 
 - dispatch: a job's authorized artifact inputs are read through a read-only, verified @comforge/artifacts exchange, and each scan reports the signed authorizations and commands it applied or refused. Takes effect with @comforge/dispatch 0.3.0.
 - dispatch: the tracker reads issue comments since the dispatcher's watermark and returns each comment's updatedAt, so control polling reads every page without re-reading the whole thread.
+- dispatch: a repository without a review section has no trusted review, so open pull requests are not revision work, instead of failing the dispatcher's scan.
 - dispatch: the artifact port passes the exchange's sniffed type, which the dispatcher checks against an input's name.
 - Peers @comforge/dispatch 0.3.0 (remote signed control and verified artifact handoff).
 
