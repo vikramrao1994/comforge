@@ -6,7 +6,7 @@ Extends [0001](0001-deterministic-governance.md): neither the protocol era nor a
 sends grants anything. Leaves [0009](0009-remote-knowledge-on-workers.md) in force. Adopted by
 this repository's harness and by the hosted knowledge Worker at `@comforge/mcp` 0.16.0, the
 release they adopted ([self-adoption-002](../reports/self-adoption-002.md)); the harness has since
-moved to 0.17.0 under the same decision. Both followed the adoption
+moved to 0.18.1 under the same decision. Both followed the adoption
 contract in the [report](../reports/mcp-modernization-001.md#consumers).
 
 ## Context
