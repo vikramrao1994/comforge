@@ -20,6 +20,8 @@ export const SCHEMAS = {
   control: "comforge-dispatch-control/v1",
   slots: "comforge-dispatch-slots/v1",
   result: "comforge-dispatch-result/v1",
+  /** 0.3.0: an owner-signed control request (cancel, revoke, retry) for one job. */
+  command: "comforge-dispatch-command/v1",
 } as const;
 
 export const Sha40 = z.string().regex(/^[0-9a-f]{40}$/, "a full 40-character commit SHA");
@@ -256,6 +258,12 @@ export const REASONS = [
   "ci-failing",
   // 0.1.0, delivery (added, never renamed): the agent's completion result failed its contract.
   "completion-invalid",
+  // 0.3.0, verified artifact handoff (added, never renamed):
+  "input-missing",
+  "input-changed",
+  "input-revoked",
+  "input-unsafe",
+  "input-unavailable",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

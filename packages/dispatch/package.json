@@ -18,6 +18,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./sign": "./src/sign.ts",
+    "./control": "./src/controlEntry.ts",
     "./events": "./src/events.ts",
     "./receiver": "./src/receiver.ts",
     "./package.json": "./package.json"

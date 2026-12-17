@@ -140,6 +140,14 @@ export interface JobRecord extends LedgerRecord {
   gitFingerprint?: string | null;
   /** The Git directories that digest covers: read again before any Git command on a resume. */
   gitDirs?: string[] | null;
+  /**
+   * 0.3.0 (optional, additive): authorizations withdrawn by an owner-signed `revoke`, and the
+   * commands already applied to this job (each is applied once, however often it is read).
+   */
+  revokedAuthorizations?: string[];
+  controlHistory?: string[];
+  /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
+  inputs?: { digest: string; staged: number; missing: number } | null;
   ci?: {
     state: "none" | "pending" | "passing" | "failing" | "stale";
     head: string;

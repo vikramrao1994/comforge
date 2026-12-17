@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { keyIdFor } from "@comforge/core";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
@@ -30,6 +31,46 @@ const ToolRule = z
 
 export { SECRET_ENV };
 
+/** An Ed25519 public key the owner pinned, by its Comforge key id. */
+export const PinnedKeySchema = z
+  .object({
+    keyId: z.string().regex(/^[0-9a-f]{16}$/, "a 16-hex key id"),
+    publicKeyPem: z
+      .string()
+      .min(40)
+      .max(1024)
+      .refine((p) => p.includes("-----BEGIN PUBLIC KEY-----"), "a PEM public key"),
+  })
+  .strict()
+  .superRefine((k, ctx) => {
+    let id: string | null = null;
+    try {
+      id = keyIdFor(k.publicKeyPem);
+    } catch {
+      id = null;
+    }
+    if (id !== k.keyId)
+      ctx.addIssue({ code: "custom", message: "keyId is not the id of publicKeyPem" });
+  });
+
+/**
+ * 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one
+ * repository, pinned by the dispatcher's owner here (never read from the repository, an issue or
+ * a host). Absent: the repository's owner-grant lifecycle keys, as before 0.3.0 (none in
+ * operator mode). `lifecycleKeys` also accepts those, only when said.
+ */
+export const SignersSchema = z
+  .object({
+    keys: z.array(PinnedKeySchema).min(1).max(8),
+    lifecycleKeys: z.boolean().default(false),
+  })
+  .strict()
+  .superRefine((s, ctx) => {
+    const ids = s.keys.map((k) => k.keyId);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: "custom", message: "a key id is pinned twice" });
+  });
+
 /**
  * The trusted local repository map: a source names repositories by these keys, and every identity
  * (GitHub repository and its numeric id, the primary checkout) comes from here, never from an
@@ -48,6 +89,8 @@ export const RepositoryEntrySchema = z
     revisions: z.boolean().default(true),
     /** This repository's agent, when not `agents.default`. */
     agent: AgentId.optional(),
+    /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
+    signers: SignersSchema.optional(),
   })
   .strict();
 export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
@@ -201,6 +244,16 @@ export const DispatchConfigSchema = z
         issueComments: z.boolean().default(false),
         /** Authorization ids refused from now on (revocation only narrows). */
         revoked: z.array(z.string().uuid()).max(1000).default([]),
+        /**
+         * 0.3.0: owner-signed commands (cancel, revoke, retry) read from specification issue
+         * comments. Off unless set; needs `signed` and `issueComments`.
+         */
+        commands: z.boolean().default(false),
+        /** 0.3.0: key ids refused from now on, wherever they come from (a rotated or lost key). */
+        revokedKeys: z
+          .array(z.string().regex(/^[0-9a-f]{16}$/))
+          .max(100)
+          .default([]),
       })
       .strict()
       .default({
@@ -210,6 +263,8 @@ export const DispatchConfigSchema = z
         signed: true,
         issueComments: false,
         revoked: [],
+        commands: false,
+        revokedKeys: [],
       }),
     agents: z
       .object({
@@ -272,6 +327,8 @@ export const DispatchConfigSchema = z
         if (!c.repositories[key]) issue(`source repository ${key} is not in repositories`);
     if (!c.agents.allowed.includes(c.agents.default))
       issue("agents.default is not in agents.allowed");
+    if (c.authorization.commands && !(c.authorization.signed && c.authorization.issueComments))
+      issue("authorization.commands needs authorization.signed and authorization.issueComments");
     if (c.events.mode === "local-jsonl" && !c.events.path)
       issue("events.path is required for local-jsonl");
     const served = new Set(Object.values(c.repositories).map((r) => r.repository.toLowerCase()));

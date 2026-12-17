@@ -1,0 +1,53 @@
+/**
+ * `@comforge/dispatch/control`: what an external host (a hosted control plane, an MCP host) needs
+ * to hand an owner's dispatch decisions to a local dispatcher: validate, prepare, sign through
+ * its own signing port, serialize as a marked issue comment, and validate again before
+ * publishing. No dispatcher, no store, no file system, no private key.
+ */
+export {
+  type Authorization,
+  type AuthorizationEnvelope,
+  AuthorizationRefusal,
+  AuthorizationSchema,
+  COMMENT_MARKER,
+  DELIVERY_MODES,
+  type DeliveryMode,
+  envelopeDigestOf,
+  envelopesInComment,
+  MAX_AUTHORIZATION_LIFETIME_MS,
+  MAX_LAUNCHES,
+  signingBytes,
+  type TrustedKey,
+} from "./authorization.ts";
+export {
+  COMMAND_ACTIONS,
+  COMMAND_MARKER,
+  CONTROL_OPERATION_MARKER,
+  type Command,
+  type CommandAction,
+  type CommandEnvelope,
+  CommandSchema,
+  commandSigningBytes,
+  commandsInComment,
+  controlComment,
+  controlOperationId,
+  controlOperationOf,
+  MAX_COMMAND_LIFETIME_MS,
+  prepareAuthorization,
+  prepareCommand,
+  resolveDispatchKeys,
+  type SigningPort,
+  signThrough,
+  validateEnvelope,
+} from "./control.ts";
+export {
+  type AuthorizedInput,
+  InputSchema,
+  InputSetSchema,
+  inputSetDigest,
+  MAX_INPUT_FILE_BYTES,
+  MAX_INPUT_FILES,
+  MAX_INPUT_TOTAL_BYTES,
+  safeInputName,
+} from "./inputs.ts";
+export { JOB_ID, jobIdFor, type Reason, SCHEMAS } from "./model.ts";

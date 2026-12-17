@@ -2,11 +2,14 @@ import { Buffer } from "node:buffer";
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { canonicalJson, keyIdFor } from "@comforge/core";
 import { z } from "zod";
+import { InputSetSchema, inputsBelongTo } from "./inputs.ts";
 import {
   AgentId,
   type Candidate,
   GitHubId,
   IsoTime,
+  JOB_ID,
+  jobIdFor,
   Positive,
   type Reason,
   RepositoryName,
@@ -69,6 +72,18 @@ export const AuthorizationSchema = z
     delivery: z.enum(DELIVERY_MODES),
     issuedAt: IsoTime,
     expiresAt: IsoTime,
+    /**
+     * 0.3.0, optional: the dispatcher job this authorizes, `jobIdFor(candidate)`. Redundant with
+     * the candidate's identity, which it is derived from; a host states it so the owner approves
+     * the job id the dispatcher reports. Absent in every earlier authorization.
+     */
+    jobId: z.string().regex(JOB_ID).optional(),
+    /**
+     * 0.3.0, optional: the exact artifacts the agent is handed, each by id, size and SHA-256
+     * (`inputs.ts`). Read and verified by the supervisor before the launch; never fetched by the
+     * agent. A dispatcher before 0.3.0 refuses an authorization that names inputs (unknown key).
+     */
+    inputs: InputSetSchema.optional(),
   })
   .strict()
   .superRefine((a, ctx) => {
@@ -220,6 +235,8 @@ export function bindAuthorization(
   if (a.issue !== candidate.issue) mismatch("issue");
   if (a.specDigest !== candidate.specDigest) mismatch("specification digest");
   if (a.kind !== candidate.kind) mismatch("kind of work");
+  if (a.jobId !== undefined && a.jobId !== jobIdFor(candidate)) mismatch("job");
+  if (a.inputs !== undefined && !inputsBelongTo(a.inputs, candidate)) mismatch("input association");
   if (candidate.kind === "revision") {
     const r = candidate.revision;
     if (

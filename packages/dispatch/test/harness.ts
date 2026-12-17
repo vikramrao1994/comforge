@@ -6,6 +6,7 @@ import { keyIdFor } from "@comforge/core";
 import { createMemoryLedger, type Ledger } from "@comforge/ledger";
 import {
   AgentRegistry,
+  type ArtifactRead,
   type Authorization,
   BUILT_IN_AGENTS,
   type CandidateRef,
@@ -151,6 +152,10 @@ export interface World {
   tamperGit: boolean;
   alive: Set<number>;
   root: string;
+  /** Managed artifacts the tracker's verified read returns, by id; null = no artifact port. */
+  artifacts: Map<string, ArtifactRead> | null;
+  /** Artifact reads, in order (`<kind>:<number>:<id>`). */
+  artifactReads: string[];
 }
 
 export function newWorld(): World {
@@ -186,6 +191,8 @@ export function newWorld(): World {
     prompts: [],
     launchedAgents: [],
     commits: 0,
+    artifacts: null,
+    artifactReads: [],
   };
 }
 
@@ -235,8 +242,19 @@ export function tracker(world: World): TrackerPort {
       return world.comments.get(issue) ?? [];
     },
     async trustedKeys() {
+      world.calls.push("trusted-keys");
       return world.keys;
     },
+    ...(world.artifacts
+      ? {
+          async artifact(request: { target: { kind: string; number: number }; id: string }) {
+            world.artifactReads.push(
+              `${request.target.kind}:${request.target.number}:${request.id}`,
+            );
+            return world.artifacts?.get(request.id) ?? { status: "missing" as const };
+          },
+        }
+      : {}),
   };
 }
 
