@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Remote signed control: per-repository pinned dispatch keys; signed authorizations and cancel/revoke/retry commands read by the existing poll and applied once; authorizations may bind job id and exact artifact inputs, staged read-only after verification; host contracts at /control.
+
 ## 0.2.0
 
 - @comforge/dispatch/receiver: createFeedReader serves a receiver's feed over any store's read side (FeedStorePort), so a consumer keeping events in its own database reuses the package's projection; a reader no longer calls the newest cursor ahead after an append.
