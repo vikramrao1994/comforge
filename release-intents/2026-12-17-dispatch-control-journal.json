@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Signed commands are journaled on their job and applied exactly once across crashes, restarts and concurrent pollers; control polling is fair across issues (25 per poll), reads every comment page with a watermark, and rechecks a signed authorization's key before launch and delivery.",
+  "breaking": null,
+  "covers": ["597fd73e8385d222e510cad75597c1cb21cd6723"]
+}

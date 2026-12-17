@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "createDispatchControl binds repository identity, profile, issue and prepared payloads; approvals name an approver other than the requester; no caller text in comments; typed host refusals; reconcile; robust inspect.",
+  "breaking": null,
+  "covers": ["9e94be2e22d66d3d03d1726fc25ccd6d6be908d6"]
+}

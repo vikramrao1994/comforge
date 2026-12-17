@@ -95,6 +95,19 @@ export interface Attempt {
   continuation?: boolean;
 }
 
+/** A verified owner-signed command, reserved on its job until it is applied or refused. */
+export interface PendingCommand {
+  commandId: string;
+  action: "cancel" | "revoke" | "retry";
+  authorizationId: string;
+  keyId: string;
+  nonce: string;
+  /** The SHA-256 of the exact envelope: a nonce reused with another payload is refused. */
+  envelopeDigest: string;
+  expiresAt: string;
+  reservedAt: string;
+}
+
 export interface JobRecord extends LedgerRecord {
   schema: typeof SCHEMAS.job;
   operationId: string;
@@ -140,6 +153,29 @@ export interface JobRecord extends LedgerRecord {
   gitFingerprint?: string | null;
   /** The Git directories that digest covers: read again before any Git command on a resume. */
   gitDirs?: string[] | null;
+  /**
+   * 0.3.0 (optional, additive): authorizations withdrawn by an owner-signed `revoke`, and the
+   * commands already applied to this job (each is applied once, however often it is read).
+   */
+  revokedAuthorizations?: string[];
+  controlHistory?: string[];
+  /**
+   * 0.3.0: the command journal. A verified command is reserved here before its nonce is spent,
+   * and leaves only in the same write that applies (or refuses) it, so a crash at any point
+   * leaves it either reserved (resumed on the next poll, even if its comment is gone) or done.
+   */
+  controlPending?: PendingCommand[];
+  /** 0.3.0: what each command did, newest last (bounded). */
+  controlLog?: {
+    commandId: string;
+    action: string;
+    /** `too-late`: a requested cancel the job outran (its delivery had already happened). */
+    outcome: "applied" | "requested" | "refused" | "no-op" | "too-late";
+    reason: string | null;
+    at: string;
+  }[];
+  /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
+  inputs?: { digest: string; staged: number; missing: number } | null;
   ci?: {
     state: "none" | "pending" | "passing" | "failing" | "stale";
     head: string;
@@ -242,6 +278,13 @@ export interface DispatchStore {
   release(jobId: string, options?: { stale?: boolean }): Promise<void>;
   /** Records a nonce as used; false when it already was. */
   useNonce(nonce: string, detail: Record<string, string>): Promise<boolean>;
+  /**
+   * 0.3.0: marks a used nonce as settled: what it authorized (a grant attached, a command
+   * applied or refused) is done for good, however much later its job's bounded history forgets.
+   */
+  settleNonce(nonce: string): Promise<void>;
+  /** 0.3.0: whether a nonce is settled (see `settleNonce`). */
+  nonceSettled(nonce: string): Promise<boolean>;
   paused(): Promise<boolean>;
   setPaused(paused: boolean): Promise<void>;
   marker(name: string): Promise<Record<string, string | number | boolean | null> | null>;
@@ -592,6 +635,27 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
       }
     },
 
+    async settleNonce(nonce) {
+      if (!/^[0-9a-f]{32}$/.test(nonce)) return;
+      await cas<MarkerRecord>(
+        `nonce-${nonce}`,
+        () => ({
+          schema: "comforge-dispatch-marker/v1",
+          operationId: `nonce-${nonce}`,
+          version: 0,
+          value: { at: now() },
+        }),
+        (cur) =>
+          cur.value.settled === true ? null : { ...cur, value: { ...cur.value, settled: true } },
+      );
+    },
+
+    async nonceSettled(nonce) {
+      if (!/^[0-9a-f]{32}$/.test(nonce)) return false;
+      const r = (await ledger.get(`nonce-${nonce}`)) as MarkerRecord | null;
+      return r?.value.settled === true;
+    },
+
     async useNonce(nonce, detail) {
       if (!/^[0-9a-f]{32}$/.test(nonce)) return false;
       const fresh = await ledger.create({
@@ -606,6 +670,7 @@ export function createDispatchStore(options: StoreOptions): DispatchStore {
       const used = (await ledger.get(`nonce-${nonce}`)) as MarkerRecord | null;
       return (
         !!used &&
+        used.value.settled !== true &&
         Object.entries(detail).every(([k, v]) => used.value[k] === v) &&
         Object.keys(detail).length > 0
       );

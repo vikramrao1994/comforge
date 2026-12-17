@@ -148,12 +148,17 @@ comforge dispatch authorize
 
 To authorize from somewhere else, sign an authorization with your owner key instead:
 
-1. Make sure the key's public half is in the repository's committed
-   `security.authorization.trustedKeys`.
+1. Trust the key on this machine: pin its public half under the repository's `signers` in the
+   dispatcher's configuration (see [Control it from your own control plane](#control-it-from-your-own-control-plane)).
+   Without pinned keys, the keys of the repository's committed
+   `security.authorization.trustedKeys` (owner-grant mode) are used, as before; an operator-mode
+   repository has none.
 2. Sign on your own machine with `signAuthorization` from `@comforge/dispatch/sign`.
 3. Either pass the file (`dispatch authorize JOB --grant authorization.json`), or set
    `authorization.issueComments: true` and post it on the specification issue in a `json` block
-   under the marker `<!-- comforge-dispatch-authorization:v1 -->`.
+   under the marker `<!-- comforge-dispatch-authorization:v1 -->`. Every `scan --record` (and
+   every `watch` cycle) reads the issues of jobs still waiting, so a comment posted after the job
+   was queued is found on the next poll.
 
 The signature is what counts, not who posted it, and each nonce is accepted once.
 
@@ -526,6 +531,201 @@ the start, so an idle dispatcher shows up by its heartbeat alone.
   identity refusal) is passed over and counted in `dispatch status` (`rejected`, `lastRejected`),
   so it cannot block the rest. A 401 or 403 says the configuration is wrong (secret, repositories)
   and is retried until you fix it.
+
+## Control it from your own control plane
+
+An owner can approve one exact job, or cancel, revoke or retry it, from a hosted control plane
+or an MCP host, without opening a port on this machine. The host signs, posts the signature as an
+issue comment, and the dispatcher finds it on the poll it already makes. The comment is only a
+carrier: the dispatcher verifies every signature against keys you pinned here, binds it to the
+job as it reads it now, and accepts each nonce once.
+
+1. Pin the keys this machine trusts, per repository, and turn on reading them from comments:
+
+   ```json [~/.config/comforge/dispatch.json (excerpt)]
+   {
+     "repositories": {
+       "widgets": {
+         "repository": "acme/widgets",
+         "repositoryId": 4242,
+         "checkout": "/work/widgets",
+         "signers": {
+           "keys": [{ "keyId": "<the key's id>", "publicKeyPem": "-----BEGIN PUBLIC KEY-----\n<base64>\n-----END PUBLIC KEY-----\n" }]
+         }
+       }
+     },
+     "authorization": { "issueComments": true, "commands": true }
+   }
+   ```
+
+   - `keyId` is the id of `publicKeyPem`, as `keyIdFor` from `@comforge/core` computes it. A wrong
+     id is refused, and the error names the right one. In JSON, the PEM's line breaks are `\n`.
+   - Pinned keys replace the repository's owner-grant keys. Add `"lifecycleKeys": true` to
+     `signers` only if you want both.
+   - A key id that names two different keys refuses every signature. List a lost or rotated key
+     under `authorization.revokedKeys`, then restart the dispatcher (`watch` reads its
+     configuration once, at start).
+   - An agent runs as the dispatcher's operating-system user, which can edit a file that user
+     owns. Make the file owned by root and not writable by group or others (`sudo chown
+     root:wheel` or `root:root`, `chmod 644`). The dispatcher accepts that, and an agent cannot
+     change the keys.
+   - Run one dispatcher per repository and key: nonces and command history are kept per state
+     directory, so two dispatchers would each accept the same grant.
+
+2. The host prepares exactly what the owner approves with `@comforge/dispatch/control`, signs it
+   through a signing port it owns, and posts the comment. The private key never leaves the port:
+
+   ```ts [host.ts]
+   import { controlComment, inputFromManifest, jobIdOf, prepareAuthorization, SCHEMAS, signThrough, validateEnvelope } from "@comforge/dispatch/control";
+   import { randomBytes, randomUUID } from "node:crypto";
+
+   const jobId = jobIdOf({ repositoryId: 4242, ticket: "ACME-101", issue: 100, specDigest });
+   const { authorization, payloadDigest } = prepareAuthorization({
+     schema: SCHEMAS.authorization,
+     authorizationId: randomUUID(),
+     nonce: randomBytes(16).toString("hex"),
+     repository: "acme/widgets",
+     repositoryId: 4242,
+     ticket: "ACME-101",
+     issue: 100,
+     specDigest,
+     kind: "initial",
+     jobId,
+     agents: ["claude-code"],
+     maxLaunches: 1,
+     delivery: "draft",
+     issuedAt: new Date().toISOString(),
+     expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+     inputs: [inputFromManifest(briefManifest, { required: true })],
+   });
+   // Show the owner `authorization` and `payloadDigest`; on approval, sign through your port.
+   const envelope = await signThrough(authorization, signingPort, signerPublicKeyPem);
+   const check = validateEnvelope(envelope, pinnedKeys, new Date());
+   if (!check.ok) throw new Error(check.reason);
+   const { body, operationId } = controlComment(envelope); // post `body` on issue 100, once
+   ```
+
+   - `specDigest` is the specification digest `dispatch scan` and `dispatch inspect` print;
+     `jobIdOf` gives the job id they print.
+   - `payloadDigest` is the SHA-256 of the exact bytes that are signed: what the owner approves.
+     The envelope's `envelopeDigest` (what `validateEnvelope` returns) is another hash: the
+     dispatcher's replay identity of the whole envelope.
+   - `operationId` is stable per envelope. A host that lost the answer of its write finds its
+     comment by it, instead of posting another.
+   - A malformed payload is refused with `authorization-invalid` or `command-invalid`, and its
+     failing fields as `path: message`.
+
+3. Each `dispatch scan` (and each `watch` cycle) reports what its poll did with the signed
+   comments it read, under `controls`:
+
+   | Outcome | Means |
+   |---|---|
+   | `applied` | the grant is attached, or the command took effect |
+   | `requested` | a cancel of a running or uncertain job: it is stopped at its next check |
+   | `refused` | with a reason (below); nothing changed |
+   | `no-op` | a cancel of a job already finished |
+   | `deferred` | not decided yet; read again on the next poll |
+
+   Reasons besides the job reasons: `no-trusted-key`, `key-ambiguous` (no key here can verify
+   anything), `comments-unreadable`, `keys-unreadable`, `recheck-failed`, `journal-full`
+   (deferred), `commands-disabled`, `cancel-requested` (a retry over a pending cancel). A cancel
+   that came after the delivery had started is logged on the job as `too-late`.
+
+The commands are `comforge-dispatch-command/v1`, each naming one job:
+
+| Command | What it does | What it does not do |
+|---|---|---|
+| `cancel` | Cancels a queued job, authorized or not; asks a running one to stop (its process tree is ended, then the job is `cancelled`). | Undo a delivery already under way: the job completes and the cancel is logged `too-late`. |
+| `revoke` | Withdraws the authorization it names, even one the dispatcher has not seen yet: nothing is launched, retried or delivered under it, and a ready job waits again. | Interrupt an agent already running (that is `cancel`); its delivery is refused at the recheck before it. |
+| `retry` | Puts a blocked or failed job back in the queue, as `dispatch retry` does, under the authorization it names, which the job must carry. | Add a launch, or pass over a pending cancel. |
+
+- **Cancel and revoke are timeless.** They only narrow what may happen, so they are verified
+  whenever they are read and are never refused for being late. A revoke read after its own
+  expiry still revokes. A retry lives at most 24 hours.
+- **Order.** On each issue the poll settles cancels and revokes first, then grants, then
+  retries. A grant is never accepted ahead of a revoke posted for it.
+- **Once, for good.** A command is reserved on its job before anything is spent, and leaves that
+  journal only in the write that applies it. It is applied once, also across crashes, restarts
+  and concurrent pollers, even if its comment is deleted. Settled grants and commands are
+  recorded on their nonce and never accepted again.
+
+### Hand the agent its input files
+
+An authorization can name the exact files the agent is given, each by artifact id, size and
+SHA-256 (`inputs`, published with `comforge artifacts attach --purpose input` on the specification
+issue, or on the pull request of a revision). `inputFromManifest` builds one from an artifact's
+manifest.
+
+- **Who reads them.** Before the launch, the dispatcher reads each one with its own credential
+  through the verified artifact read (untrusted, revoked, expired and altered artifacts are
+  refused), hashes it again, and compares every field with the authorization.
+- **Names and types.** A name is letters, digits, `.`, `_` and `-`, starts with a letter or digit,
+  is at most 128 characters, and has one of these extensions: `md`, `markdown`, `txt`, `text`,
+  `json`, `jsonl`, `yaml`, `yml`, `toml`, `csv`, `tsv`, `log`, `diff`, `patch`, `png`, `jpg`,
+  `jpeg`, `gif`, `webp`, `pdf`. What the bytes are (as the artifact exchange sniffs them) must
+  agree with the extension. Archives, scripts, programs and pages are never staged.
+- **Limits.** At most 16 files, 25 MiB each and 64 MiB in all.
+- **Credentials.** A file that looks like it holds a credential (common token formats, private
+  keys, also in UTF-16) is refused. This is a heuristic: a credential inside compressed data (a
+  PDF stream, an office document) or encoded (base64) is not found.
+- **Where they go.** The files are written read-only into a fresh directory for that attempt,
+  next to an `inputs.json` manifest. The prompt names the manifest as untrusted data and no
+  longer points the agent at GitHub for its inputs. Everything the dispatcher wrote for the
+  attempt is removed when it ends; leftovers of a crash are removed before the next staging in
+  that checkout. A cleanup that fails is recorded on the job.
+- **What blocks.** A missing, changed or revoked *required* input blocks the job before any
+  launch is spent (`input-missing`, `input-changed`, `input-revoked`, `input-unsafe`,
+  `input-unavailable`). An optional one is listed as missing in the manifest.
+- **A job with inputs runs alone.** While it is active no other job starts, and it does not
+  start beside another one, so another job's agent cannot read its files.
+
+What this does not give you:
+
+- **Separate users.** Every agent runs as the dispatcher's operating-system user, and read-only
+  mode bits are not isolation: an agent can change them, read anything that user can, and on
+  Linux read the dispatcher's environment through `/proc`. Running jobs one at a time keeps
+  concurrent jobs apart. Isolating one job from another for real takes a user or a container per
+  job.
+- **A credential-free agent in attended mode.** An agent there runs as you, with your `gh` login
+  and keychain. The dispatcher hands it no credential, but nothing stops it using yours. Use
+  `isolation.deployment` `dedicated-user` or `container` for unattended work.
+
+### Compose it in an MCP host
+
+`createDispatchControl(host)` from `@comforge/mcp` gives a host four calls:
+
+- `prepare`: validates a request and returns the exact payload and its `payloadDigest`.
+- `submit`: signs and publishes. It takes back only a payload `prepare` issued to the same
+  principal within the hour. Signing happens only after the host's `approve` returns that digest
+  and an approver who is not the requester. The dispatcher's pinned keys must verify the
+  signature. Publication is one `issue.comment` through the host's `@comforge/github` writer, so
+  a repeat is answered from the writer's ledger, not posted twice.
+- `reconcile`: settles a publication whose answer was lost.
+- `inspect`: reads the signed comments on an issue and checks them. It returns no key material.
+
+The host supplies the repositories it serves (with their numeric ids), the principal check
+(`admit`, on every call), the owner's approval channel, the signer, its copy of the dispatcher's
+keys and the writer. No tool is registered for it: a model's tool call can neither approve nor
+sign. Each answer names its stage (`prepared`, `refused`, `approval-denied`, `published`,
+`publication-unverified` or `publication-uncertain`) and never claims the job ran. Whether it
+ran is in the dispatcher's own events (`comforge_dispatch_job`).
+
+### What to expect
+
+- **Latency.** A comment takes effect on the poll that reads its issue. One poll reads at most
+  25 issues of open jobs, taking turns, so with `n` such issues a comment is read within
+  `ceil(n / 25)` polls of `pollIntervalSeconds` (300 by default). New jobs' issues go first.
+- **Offline.** A dispatcher that was offline acts when it is back. Cancels and revokes still
+  count. A grant or a retry that expired in the meantime is refused.
+- **Flooding.** Each job reads its whole thread once, then only what changed. A thread with more
+  comments than one listing returns (1,000 by default) cannot be read the first time. Its jobs
+  report `comments-unreadable`, and you cancel or revoke locally (`dispatch cancel`,
+  `authorization.revoked`).
+- **Ambiguous writes.** If the host's write is uncertain, reconcile it before posting again.
+  Posting the same envelope twice changes nothing: its nonce is spent once.
+- **Who can authorize.** A compromised signer can authorize anything within the bounds of the
+  dispatch configuration. Keep the signing key off the dispatcher's machine and out of agents,
+  and revoke its key id here if it is lost.
 
 ## Next steps
 

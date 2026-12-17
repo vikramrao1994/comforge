@@ -20,6 +20,8 @@ export const SCHEMAS = {
   control: "comforge-dispatch-control/v1",
   slots: "comforge-dispatch-slots/v1",
   result: "comforge-dispatch-result/v1",
+  /** 0.3.0: an owner-signed control request (cancel, revoke, retry) for one job. */
+  command: "comforge-dispatch-command/v1",
 } as const;
 
 export const Sha40 = z.string().regex(/^[0-9a-f]{40}$/, "a full 40-character commit SHA");
@@ -117,6 +119,33 @@ export const jobIdFor = (c: Candidate): string =>
   `job-${createHash("sha256").update(candidateKey(c)).digest("hex").slice(0, 32)}`;
 
 export const JOB_ID = /^job-[0-9a-f]{32}$/;
+
+/**
+ * The job id of a unit of work from the identifiers that make it, without a full candidate:
+ * what a host computes to name the job an owner approves (the dispatcher reports the same id).
+ */
+export function jobIdOf(
+  work:
+    | { repositoryId: number; ticket: string; issue: number; specDigest: string }
+    | {
+        repositoryId: number;
+        ticket: string;
+        revision: { pullRequest: number; reviewedHead: string; reviewDigest: string };
+      },
+): string {
+  const key =
+    "revision" in work
+      ? [
+          "revision",
+          work.repositoryId,
+          work.ticket,
+          work.revision.pullRequest,
+          work.revision.reviewedHead,
+          work.revision.reviewDigest,
+        ].join("\n")
+      : ["initial", work.repositoryId, work.ticket, work.issue, work.specDigest].join("\n");
+  return `job-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`;
+}
 
 // --- the state machine --------------------------------------------------------------------
 
@@ -256,6 +285,15 @@ export const REASONS = [
   "ci-failing",
   // 0.1.0, delivery (added, never renamed): the agent's completion result failed its contract.
   "completion-invalid",
+  // 0.3.0, remote control (added, never renamed): a payload a host prepared does not match its schema.
+  "authorization-invalid",
+  "command-invalid",
+  // 0.3.0, verified artifact handoff (added, never renamed):
+  "input-missing",
+  "input-changed",
+  "input-revoked",
+  "input-unsafe",
+  "input-unavailable",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

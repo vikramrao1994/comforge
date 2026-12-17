@@ -717,6 +717,45 @@ notify on, so the capability is not advertised and a client polls `comforge_disp
 with `nextCursor`. A 2026-07-28 client polls too: this release does not route resource updates
 to `subscriptions/listen`.
 
+## Dispatch control
+
+Candidate (mcp 0.19.0, with the candidate `@comforge/dispatch` 0.3.0 installed); otherwise
+`createDispatchControl` returns `null`, and a broken install of that package throws. It is a
+host-composed library API, not a tool: nothing is listed or callable by default, and a model's
+tool call can neither approve nor sign.
+
+`createDispatchControl(host)` takes a `DispatchControlHost`:
+
+| Member | Purpose |
+|---|---|
+| `repositories` | the repositories served: `{ id, owner, name, repositoryId }`; calls name one by `id`, and both identities go into what is signed |
+| `admit` | checks the principal, repository and action on every call, and again after an approval |
+| `approve` | the owner's approval through the host's own channel: returns the exact `payloadDigest` and `approvedBy`, who must not be the requester |
+| `signer` | a signing port (`keyId`, `publicKeyPem`, `sign(bytes)`); the key never leaves it |
+| `pinnedKeys` | the host's copy of the keys the dispatcher accepts (its `signers.keys` minus `revokedKeys`) |
+| `writer` | the host's `@comforge/github` writer, with `issues:comment` |
+| `comments` | reads an issue's comments, for `inspect` |
+
+A hook that throws becomes a typed refusal (`host-signer-unavailable`, `host-keys-unavailable`,
+`host-writer-unavailable`, `approval-failed`, `comments-unreadable`); its message never reaches
+the caller. Asking for a control action needs the `publisher` profile; `inspect` and
+`reconcile` need none.
+
+The service it returns:
+
+| Call | Does |
+|---|---|
+| `prepare(principal, repositoryId, request)` | validates a request (`authorize`, `cancel`, `revoke`, `retry`, each with the job's `issue`) and returns the exact payload and its `payloadDigest`; signs and writes nothing |
+| `submit(principal, repositoryId, { payload, payloadDigest })` | takes back only what `prepare` issued to this principal within the hour, unchanged; asks `approve`; signs through the port; refuses a signature the pinned keys do not verify; publishes one `issue.comment` on the payload's issue, with an operation id derived from the envelope |
+| `reconcile(principal, repositoryId, operationId)` | settles a publication whose answer was lost, through the writer's own reconciliation |
+| `inspect(principal, repositoryId, issue)` | the newest hundred signed envelopes on an issue with their verdicts (`valid`, `bound` to this repository and issue, `envelopeDigest`, `payloadDigest`), `truncated` and `malformed` counts; no signature or key material |
+
+Every result carries `stage`: `prepared`, `refused`, `approval-denied`, `published`,
+`publication-unverified` (written, read-back differed) or `publication-uncertain` (reconcile it).
+It also carries `dispatcher: "not-observed"`, because whether the dispatcher accepted it and ran
+anything is only in its own events
+([guide](../guides/local-dispatch.md#control-it-from-your-own-control-plane)).
+
 ## Host services (`@comforge/mcp/host`)
 
 `createEngineeringHost` is for an application that serves its own tools, sessions and storage and

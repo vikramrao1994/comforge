@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0
+
+- createDispatchControl: host-composed remote dispatch control (authorize, cancel, revoke, retry, read-only inspect) over host admission, owner approval of the exact digest, a signing port, pinned keys and the GitHub writer. No default tool. Needs @comforge/dispatch 0.3.0.
+- createDispatchControl binds repository identity, profile, issue and prepared payloads; approvals name an approver other than the requester; no caller text in comments; typed host refusals; reconcile; robust inspect.
+- Depends on @comforge/cli 0.23.0 and peers @comforge/dispatch 0.3.0 (remote signed control).
+
 ## 0.18.1
 
 - Depends on @comforge/cli 0.22.1 and peers @comforge/dispatch 0.2.0 (the receiver's feed port).

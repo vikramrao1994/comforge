@@ -77,20 +77,48 @@ export {
   DispatchConfigSchema,
   defaultPaths,
   loadDispatchConfig,
+  PinnedKeySchema,
   parseDispatchConfig,
   type RecoveryConfig,
   type RepositoryEntry,
   repositoryEntry,
   SECRET_ENV,
+  SignersSchema,
   stateDirectoryOf,
 } from "./config.ts";
 export {
+  COMMAND_ACTIONS,
+  COMMAND_MARKER,
+  CONTROL_OPERATION_MARKER,
+  type Command,
+  type CommandAction,
+  type CommandEnvelope,
+  CommandSchema,
+  commandSigningBytes,
+  commandsInComment,
+  controlComment,
+  controlOperationId,
+  controlOperationOf,
+  type KeySource,
+  MAX_COMMAND_LIFETIME_MS,
+  MAX_ENVELOPES_PER_COMMENT,
+  prepareAuthorization,
+  prepareCommand,
+  resolveDispatchKeys,
+  type SigningPort,
+  signThrough,
+  validateEnvelope,
+  verifyCommand,
+} from "./control.ts";
+export {
+  type ControlItem,
   createDispatcher,
   DISPATCH_ERROR_CODES,
   DispatchError,
   type DispatchErrorCode,
   type Dispatcher,
   type DispatcherOptions,
+  MAX_CONTROL_ISSUES,
   readRegular,
   type ScanItem,
   withOutcomeDefaults,
@@ -132,6 +160,32 @@ export {
   writeAtomic,
 } from "./events.ts";
 export {
+  type ArtifactFacts,
+  type ArtifactRead,
+  type ArtifactRequest,
+  type AuthorizedInput,
+  type AuthorizedInputSet,
+  clearStagedInputs,
+  containsCredential,
+  DISPATCH_INPUT_FILES,
+  INPUT_EXTENSIONS,
+  INPUT_SET_SCHEMA,
+  INPUTS_SCHEMA,
+  InputSchema,
+  InputSetSchema,
+  inputFromManifest,
+  inputSetDigest,
+  inputsBelongTo,
+  MAX_INPUT_FILE_BYTES,
+  MAX_INPUT_FILES,
+  MAX_INPUT_TOTAL_BYTES,
+  presentationMatches,
+  type StagedInput,
+  type StageResult,
+  safeInputName,
+  stageInputs,
+} from "./inputs.ts";
+export {
   type HostFacts,
   type IsolationReport,
   isolationProblem,
@@ -150,6 +204,7 @@ export {
   JOB_STATES,
   type JobState,
   jobIdFor,
+  jobIdOf,
   OUTCOME_JSON_SCHEMA,
   OutcomeSchema,
   REASONS,
@@ -196,6 +251,7 @@ export {
   type DispatchStore,
   type JobRecord,
   LeaseLost,
+  type PendingCommand,
   StoreConflict,
   type StoredRecord,
 } from "./store.ts";
@@ -211,7 +267,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.2.0";
+export const DISPATCH_VERSION = "0.3.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares

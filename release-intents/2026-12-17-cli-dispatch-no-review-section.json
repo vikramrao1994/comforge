@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "dispatch: a repository without a review section has no trusted review, so open pull requests are not revision work, instead of failing the dispatcher's scan.",
+  "breaking": null,
+  "covers": ["e70ba89b40604da0cbf3b26182007cf9b8e0a2b0"]
+}

@@ -1,0 +1,49 @@
+{
+  "source": "native-evidence harness (scratch, not committed): real dispatcher, durable ledger, real agent process on its subscription sign-in, real Git checkout; simulated GitHub and lifecycle verify/deliver",
+  "sourceRevision": "1637f05990a07a266efe82d4127af874b8caa605",
+  "kind": "native-agent evidence (real agent and dispatcher; simulated GitHub and lifecycle)",
+  "agent": "codex",
+  "agentVersion": "0.175.0",
+  "grantFoundByPoll": [
+    {
+      "repository": "acme/widgets",
+      "jobId": "job-485be621c6b54164aea7c55336bdcece",
+      "type": "authorization",
+      "id": "4b3238ca-6d5b-4f49-9177-34e1fab6d4f1",
+      "outcome": "applied"
+    }
+  ],
+  "finalState": "completed",
+  "reason": null,
+  "inputs": {
+    "digest": "8376c3c541953dd221a0dbb23c1c1492a79a957edc6e15557e6d9f01b3bc2087",
+    "staged": 2,
+    "missing": 0
+  },
+  "artifactReads": [
+    "issue:12:art_aaaaaaaaaaaaaaaaaaaaaaaa",
+    "issue:12:art_bbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "outcome": {
+    "status": "completed",
+    "title": "Add widget label and reference image size"
+  },
+  "checkoutResult": {
+    "label": "zebra forty-two.",
+    "labelCorrect": false,
+    "image": "70",
+    "imageCorrect": true
+  },
+  "commits": "Add widget label and reference image size\nTicket: ACME-101",
+  "stagedInputsLeftAfterRun": [],
+  "tokenCanaryInAgentOutput": false,
+  "timingsMs": {
+    "total": 28272,
+    "run": 28260,
+    "agent": 27789,
+    "dispatcherOverhead": 471
+  },
+  "humanInterventionsAfterGrant": 0,
+  "cancel": null,
+  "processAliveAfter": false
+}

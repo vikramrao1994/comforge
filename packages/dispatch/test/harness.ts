@@ -6,6 +6,7 @@ import { keyIdFor } from "@comforge/core";
 import { createMemoryLedger, type Ledger } from "@comforge/ledger";
 import {
   AgentRegistry,
+  type ArtifactRead,
   type Authorization,
   BUILT_IN_AGENTS,
   type CandidateRef,
@@ -93,7 +94,14 @@ export interface World {
       stale: boolean;
     }
   >;
-  comments: Map<number, { commentId: number; body: string }[]>;
+  comments: Map<number, { commentId: number; body: string; updatedAt?: string }[]>;
+  /** Comment reads, in order (`<issue>` or `<issue>@<since>`), and reads still to fail. */
+  commentReads: string[];
+  commentFailures: number;
+  /** Called when an executed delivery starts (before anything is pushed). */
+  onDeliver?: () => Promise<void> | void;
+  /** Called on every specification read (the dispatcher reads it again right before a launch). */
+  onSpecificationRead?: () => Promise<void> | void;
   keys: TrustedKey[];
   identity: { repository: string; repositoryId: number; defaultBranch: string };
   /** Refs `discover` returns. */
@@ -151,6 +159,10 @@ export interface World {
   tamperGit: boolean;
   alive: Set<number>;
   root: string;
+  /** Managed artifacts the tracker's verified read returns, by id; null = no artifact port. */
+  artifacts: Map<string, ArtifactRead> | null;
+  /** Artifact reads, in order (`<kind>:<number>:<id>`). */
+  artifactReads: string[];
 }
 
 export function newWorld(): World {
@@ -186,6 +198,10 @@ export function newWorld(): World {
     prompts: [],
     launchedAgents: [],
     commits: 0,
+    artifacts: null,
+    artifactReads: [],
+    commentReads: [],
+    commentFailures: 0,
   };
 }
 
@@ -204,6 +220,7 @@ export function tracker(world: World): TrackerPort {
       return world.discoverable;
     },
     async specification(issue) {
+      await world.onSpecificationRead?.();
       const i = world.issues.get(issue);
       return i
         ? {
@@ -231,12 +248,31 @@ export function tracker(world: World): TrackerPort {
     async latestReview(pr) {
       return world.reviews.get(pr) ?? null;
     },
-    async comments(issue) {
-      return world.comments.get(issue) ?? [];
+    async comments(issue, options) {
+      world.commentReads.push(options?.since ? `${issue}@${options.since}` : `${issue}`);
+      if (world.commentFailures > 0) {
+        world.commentFailures -= 1;
+        throw new Error("rate limited");
+      }
+      const all = world.comments.get(issue) ?? [];
+      const since = options?.since;
+      // Like GitHub: `since` keeps the comments updated at or after it.
+      return since ? all.filter((c) => (c.updatedAt ?? "") >= since) : all;
     },
     async trustedKeys() {
+      world.calls.push("trusted-keys");
       return world.keys;
     },
+    ...(world.artifacts
+      ? {
+          async artifact(request: { target: { kind: string; number: number }; id: string }) {
+            world.artifactReads.push(
+              `${request.target.kind}:${request.target.number}:${request.id}`,
+            );
+            return world.artifacts?.get(request.id) ?? { status: "missing" as const };
+          },
+        }
+      : {}),
   };
 }
 
@@ -306,6 +342,7 @@ export function lifecycle(world: World): LifecyclePort {
         `deliver:${input.execute ? "execute" : "plan"}:${input.draft ? "draft" : "ready"}`,
       );
       if (!input.execute) return { delivery: "planned", pullRequest: null };
+      await world.onDeliver?.();
       const step = world.lifecycle.deliverScript?.shift() ?? world.lifecycle.deliver;
       if (step === "refused")
         throw new LifecycleError("refused", "authorization-required", "no authorization");

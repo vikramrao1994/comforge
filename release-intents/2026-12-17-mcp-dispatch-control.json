@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "createDispatchControl: host-composed remote dispatch control (authorize, cancel, revoke, retry, read-only inspect) over host admission, owner approval of the exact digest, a signing port, pinned keys and the GitHub writer. No default tool. Needs @comforge/dispatch 0.3.0.",
+  "breaking": null,
+  "covers": [
+    "077d2dc9230101adaac0c7383781cf41dcd8cdc2"
+  ]
+}

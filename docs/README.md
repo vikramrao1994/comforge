@@ -163,6 +163,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [tdd-002](reports/tdd-002.md),
 [tdd-003](reports/tdd-003.md),
 [dispatch-001](reports/dispatch-001.md),
+[dispatch-control-002](reports/dispatch-control-002.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

@@ -1,0 +1,510 @@
+{
+  "kind": "real end-to-end run on the owner-authorized disposable repository vikramrao1994/comforge-dispatch-e2e (private)",
+  "real": "GitHub (issues, artifacts as draft-release assets, comments, branches, draft pull requests, completion records), the candidate CLI and dispatcher, the owner's Ed25519 signature (a test key pinned only in the run's dispatcher configuration), the governed comment tool comforge_publish_comment as the owner's host, Claude Code 2.1.276 (Sonnet) and Codex 0.175.0 on their subscription sign-ins, a local signed-webhook receiver in its own process",
+  "simulated": "nothing on the delivery path; the owner's approval is the driver's (no hosted control plane UI)",
+  "fixtureConfigChange": "2d7b7bd on the fixture's main, made by the owner (artifacts:write and a discussion section)",
+  "candidate": "853470933a21afd1fa1d9ffbb7f2b20cb280eae5",
+  "runs": [
+    {
+      "name": "all scenarios (Claude Code)",
+      "receiverNote": "the receiver ran in the driver's process here and timed out (driver artefact); the event path is shown by the next two runs",
+      "scenarios": [
+        {
+          "scenario": "happy",
+          "ticket": "E2E-CTRL-12171247-HAPPY",
+          "seconds": 106,
+          "beforePoll": "awaiting_authorization",
+          "final": "completed",
+          "reason": null,
+          "inputs": {
+            "digest": "c798ad5ea40ff5b9cbdb3e2e2294ae9b8dc5819949931e3f0eab2cb6d2b0d06a",
+            "missing": 0,
+            "staged": 2
+          },
+          "attempts": [
+            {
+              "agent": "claude-code",
+              "version": "2.1.276",
+              "outcome": "completed"
+            }
+          ],
+          "delivery": {
+            "mode": "draft",
+            "result": "complete"
+          },
+          "pullRequests": [
+            {
+              "number": 132,
+              "draft": true,
+              "head": "790828f8efaf7f875ac48c578616259db28354ef"
+            }
+          ],
+          "runSeconds": 75.971,
+          "receiverFeed": {
+            "state": null,
+            "events": 0
+          },
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 131,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "artifacts attach (owner)",
+              "ok": true,
+              "ids": [
+                "art_692824fa881d9e0a0c4ed915",
+                "art_f760cd087dc861f200288aa3"
+              ]
+            },
+            {
+              "what": "comforge_publish_comment (owner's host)",
+              "isError": false,
+              "action": "created",
+              "detail": null
+            },
+            {
+              "what": "dispatch scan (poll)",
+              "controls": [
+                {
+                  "id": "84bed8b1-f5d9-42f0-baef-dc2cbdc6b1a4",
+                  "jobId": "job-e1678bfd0cb7a9dd22c8c70e44e56c3d",
+                  "outcome": "applied",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "scenario": "denied-and-expired",
+          "ticket": "E2E-CTRL-12171247-DENIEDANDE",
+          "seconds": 41,
+          "controls": [
+            {
+              "id": null,
+              "jobId": "job-08562921bde4cb556892d1616301bdd5",
+              "outcome": "refused",
+              "reason": "authorization-mismatch",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            },
+            {
+              "id": null,
+              "jobId": "job-08562921bde4cb556892d1616301bdd5",
+              "outcome": "refused",
+              "reason": "authorization-expired",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            }
+          ],
+          "run": {
+            "ran": false,
+            "reason": "empty"
+          },
+          "final": "awaiting_authorization",
+          "pullRequests": [],
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 133,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "two grants published (stranger key; expired)",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "scenario": "inputs-refused",
+          "ticket": "E2E-CTRL-12171247-INPUTSREFU",
+          "seconds": 40,
+          "final": "blocked",
+          "reason": "input-changed",
+          "attempts": 0,
+          "launchesUsed": 0,
+          "pullRequests": [],
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 134,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "changed input",
+              "state": "blocked",
+              "reason": "input-changed",
+              "attempts": 0
+            }
+          ]
+        },
+        {
+          "scenario": "missing-then-retry",
+          "ticket": "E2E-CTRL-12171247-MISSINGTHE",
+          "seconds": 125,
+          "blocked": {
+            "state": "blocked",
+            "reason": "input-missing",
+            "attemptsBeforeRetry": 0
+          },
+          "final": "completed",
+          "delivery": {
+            "mode": "draft",
+            "result": "complete"
+          },
+          "attempts": 1,
+          "pullRequests": [
+            {
+              "number": 136,
+              "draft": true,
+              "head": "4242427cab9b30b318ad49241433ca89321d658d"
+            }
+          ],
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 135,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "missing required input",
+              "state": "blocked",
+              "reason": "input-missing",
+              "attempts": 0
+            },
+            {
+              "what": "brief published (owner)",
+              "ok": true,
+              "idMatches": true
+            },
+            {
+              "what": "signed retry read",
+              "controls": [
+                {
+                  "action": "retry",
+                  "id": "c53e2b44-049f-4379-8e2d-fe2e1b546db0",
+                  "jobId": "job-faf25badf71ac8cc08e5b01aaba59c3c",
+                  "outcome": "applied",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "command"
+                },
+                {
+                  "id": null,
+                  "jobId": "job-08562921bde4cb556892d1616301bdd5",
+                  "outcome": "refused",
+                  "reason": "authorization-mismatch",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                },
+                {
+                  "id": null,
+                  "jobId": "job-08562921bde4cb556892d1616301bdd5",
+                  "outcome": "refused",
+                  "reason": "authorization-expired",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "scenario": "revoked-artifact",
+          "ticket": "E2E-CTRL-12171247-REVOKEDART",
+          "seconds": 60,
+          "final": "blocked",
+          "reason": "input-revoked",
+          "attempts": 0,
+          "pullRequests": [],
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 137,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "artifacts revoke (owner)",
+              "code": 0
+            }
+          ]
+        },
+        {
+          "scenario": "cancel-while-running",
+          "ticket": "E2E-CTRL-12171247-CANCELWHIL",
+          "seconds": 57,
+          "cancelRead": [
+            {
+              "action": "cancel",
+              "id": "b6fd6354-528c-462f-af3c-081047c2fec6",
+              "jobId": "job-fcd3fba4b70751d675d80aa2e4b464b6",
+              "outcome": "requested",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "command"
+            },
+            {
+              "id": null,
+              "jobId": "job-08562921bde4cb556892d1616301bdd5",
+              "outcome": "refused",
+              "reason": "authorization-mismatch",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            },
+            {
+              "id": null,
+              "jobId": "job-08562921bde4cb556892d1616301bdd5",
+              "outcome": "refused",
+              "reason": "authorization-expired",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            }
+          ],
+          "secondsFromCancelPostToStop": 10,
+          "final": "cancelled",
+          "reason": "cancelled-by-owner",
+          "processAliveAfter": false,
+          "pullRequests": [],
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 138,
+              "state": "awaiting_authorization"
+            }
+          ]
+        },
+        {
+          "scenario": "network-and-replay",
+          "ticket": "E2E-CTRL-12171247-NETWORKAND",
+          "seconds": 21,
+          "publishAgain": {
+            "first": "created",
+            "second": "replayed",
+            "grantComments": 1
+          },
+          "offlineScan": {
+            "code": 0,
+            "items": [
+              "error"
+            ],
+            "stateAfter": "awaiting_authorization"
+          },
+          "onlineScan": [
+            {
+              "id": "571bd6b9-50c7-477a-88b9-b23b5ad7dd2b",
+              "jobId": "job-4200d633344688991a764aaba3855116",
+              "outcome": "applied",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            },
+            {
+              "id": null,
+              "jobId": "job-08562921bde4cb556892d1616301bdd5",
+              "outcome": "refused",
+              "reason": "authorization-mismatch",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            },
+            {
+              "id": null,
+              "jobId": "job-08562921bde4cb556892d1616301bdd5",
+              "outcome": "refused",
+              "reason": "authorization-expired",
+              "repository": "vikramrao1994/comforge-dispatch-e2e",
+              "type": "authorization"
+            }
+          ],
+          "final": "ready",
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 139,
+              "state": "awaiting_authorization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "happy path, Claude Code, receiver in its own process",
+      "receiver": {
+        "port": 53537,
+        "requests": 16,
+        "stored": 15,
+        "duplicates": 0,
+        "heartbeats": 1,
+        "rejected": {}
+      },
+      "scenarios": [
+        {
+          "scenario": "happy",
+          "ticket": "E2E-CTRL-12171255-HAPPY",
+          "seconds": 98,
+          "beforePoll": "awaiting_authorization",
+          "final": "completed",
+          "reason": null,
+          "inputs": {
+            "digest": "2e0dcd052c3dbc2d5546e077505e63403d9523ded61ebc02d5394a0a94e8a8d3",
+            "missing": 0,
+            "staged": 2
+          },
+          "attempts": [
+            {
+              "agent": "claude-code",
+              "version": "2.1.276",
+              "outcome": "completed"
+            }
+          ],
+          "delivery": {
+            "mode": "draft",
+            "result": "complete"
+          },
+          "pullRequests": [
+            {
+              "number": 141,
+              "draft": true,
+              "head": "63b4743c32f86c7ad6bbcae1f99836140fe9b502"
+            }
+          ],
+          "runSeconds": 65.14,
+          "receiverFeed": {
+            "state": "completed",
+            "events": 13
+          },
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 140,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "artifacts attach (owner)",
+              "ok": true,
+              "ids": [
+                "art_e2b186b628734f77018849bf",
+                "art_63c7806b259041897571668e"
+              ]
+            },
+            {
+              "what": "comforge_publish_comment (owner's host)",
+              "isError": false,
+              "action": "created",
+              "detail": null
+            },
+            {
+              "what": "dispatch scan (poll)",
+              "controls": [
+                {
+                  "id": "4729c5bc-1498-4572-b9a3-d586b6a4c797",
+                  "jobId": "job-01673dbde2643100a8d57ab41d7015f1",
+                  "outcome": "applied",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                },
+                {
+                  "id": null,
+                  "jobId": "job-4200d633344688991a764aaba3855116",
+                  "outcome": "refused",
+                  "reason": "authorization-mismatch",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "happy path, Codex, receiver in its own process",
+      "receiver": {
+        "port": 53853,
+        "requests": 16,
+        "stored": 15,
+        "duplicates": 0,
+        "heartbeats": 1,
+        "rejected": {}
+      },
+      "scenarios": [
+        {
+          "scenario": "happy",
+          "ticket": "E2E-CTRL-12171258-HAPPY",
+          "seconds": 79,
+          "beforePoll": "awaiting_authorization",
+          "final": "completed",
+          "reason": null,
+          "inputs": {
+            "digest": "3ce171e9b3cc2981b962f432b5d3dcd8a955ea26fe22496a23d215a76e5bfbda",
+            "missing": 0,
+            "staged": 2
+          },
+          "attempts": [
+            {
+              "agent": "codex",
+              "version": "0.175.0",
+              "outcome": "completed"
+            }
+          ],
+          "delivery": {
+            "mode": "draft",
+            "result": "complete"
+          },
+          "pullRequests": [
+            {
+              "number": 143,
+              "draft": true,
+              "head": "a82a93c24c28d91cb7f73c5547eeaf0f4f5c0f77"
+            }
+          ],
+          "runSeconds": 46.533,
+          "receiverFeed": {
+            "state": "completed",
+            "events": 13
+          },
+          "steps": [
+            {
+              "what": "spec publish + scan",
+              "issue": 142,
+              "state": "awaiting_authorization"
+            },
+            {
+              "what": "artifacts attach (owner)",
+              "ok": true,
+              "ids": [
+                "art_599fc4f23afec807ec467a67",
+                "art_6435ed0a93e99e10bf0e93d5"
+              ]
+            },
+            {
+              "what": "comforge_publish_comment (owner's host)",
+              "isError": false,
+              "action": "created",
+              "detail": null
+            },
+            {
+              "what": "dispatch scan (poll)",
+              "controls": [
+                {
+                  "id": "02977fb5-42d4-4b59-bcc2-a4bc9d4237a3",
+                  "jobId": "job-d6382530da7cf925530da16188c78631",
+                  "outcome": "applied",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                },
+                {
+                  "id": null,
+                  "jobId": "job-01673dbde2643100a8d57ab41d7015f1",
+                  "outcome": "refused",
+                  "reason": "authorization-mismatch",
+                  "repository": "vikramrao1994/comforge-dispatch-e2e",
+                  "type": "authorization"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

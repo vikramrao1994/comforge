@@ -268,6 +268,7 @@ prompt=$(cat)
 printf '%s' "$prompt" > "$HOME/prompt.txt"
 spec=$(printf '%s\n' "$prompt" | grep -o '/[^ ]*comforge-dispatch/specification.md' | head -n 1)
 cp "$spec" spec-seen.txt
+cp "$(dirname "$spec")/completion-template.json" "$HOME/template.json"
 git status --porcelain > "$HOME/status-before-add.txt"
 git add spec-seen.txt
 git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: read the specification" -m "Ticket: ${TICKET}"
@@ -290,11 +291,12 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     expect(prompt).not.toContain("comforge context --initiative");
     // The completion template beside it: the narrative to fill, not the identity the lifecycle states.
     const template = JSON.parse(
-      readFileSync(
-        path.join(job.checkout, ".git", "comforge-dispatch", "completion-template.json"),
-        "utf8",
-      ),
+      readFileSync(path.join(world.root, "home", "template.json"), "utf8"),
     );
+    // What the dispatcher wrote for the attempt is gone once the attempt ended.
+    expect(
+      existsSync(path.join(job.checkout, ".git", "comforge-dispatch", "specification.md")),
+    ).toBe(false);
     expect(template).toMatchObject({ issueType: "implementation", outcome: "completed" });
     expect(Object.keys(template)).not.toContain("contract");
     expect(Object.keys(template)).not.toContain("ticketId");
@@ -916,5 +918,140 @@ exit 1
       "policy-denied",
       "isolation-unsupported",
     ]);
+  }, 60_000);
+});
+
+describe("comforge dispatch: remote signed control in operator mode (0.3.0)", () => {
+  const pinned = async () => {
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { keyIdFor } = await import("@comforge/core");
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    return {
+      key: { keyId: keyIdFor(publicKeyPem), publicKeyPem },
+      privatePem: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    };
+  };
+  const signedConfig = (w: World, key: { keyId: string; publicKeyPem: string }) =>
+    dispatchConfig(w, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: w.primary,
+          signers: { keys: [key] },
+        },
+      },
+      authorization: { issueComments: true, commands: true },
+    });
+  const grantFor = async (
+    signer: Awaited<ReturnType<typeof pinned>>,
+    job: { operationId: string; candidate: { ticket: string; issue: number; specDigest: string } },
+    over: Record<string, unknown> = {},
+  ) => {
+    const { signAuthorization } = await import("@comforge/dispatch/sign");
+    const at = world.clock.now;
+    return signAuthorization(
+      {
+        schema: "comforge-dispatch-authorization/v1",
+        authorizationId: crypto.randomUUID(),
+        nonce: randomBytes(16).toString("hex"),
+        repository: "acme/widgets",
+        repositoryId: REPO_ID,
+        ticket: job.candidate.ticket,
+        issue: job.candidate.issue,
+        specDigest: job.candidate.specDigest,
+        kind: "initial",
+        jobId: job.operationId,
+        agents: ["claude-code"],
+        maxLaunches: 1,
+        delivery: "draft",
+        issuedAt: new Date(at).toISOString(),
+        expiresAt: new Date(at + 3_600_000).toISOString(),
+        ...over,
+      } as never,
+      signer.privatePem,
+    );
+  };
+  const commentOf = async (envelope: unknown) => {
+    const { controlComment } = await import("@comforge/dispatch/control");
+    return controlComment(envelope as never).body;
+  };
+
+  test("an owner-signed grant posted on the issue is found by the poll and delivered, with operator-mode lifecycle authority", async () => {
+    world = createWorld();
+    withRepository(world);
+    const issue = world.specIssue(TICKET);
+    const owner = await pinned();
+    const cfg = signedConfig(world, owner.key);
+    const first = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = first.json.items[0].jobId as string;
+    const job = await jobOf(world, cfg, jobId);
+    expect(job.state).toBe("awaiting_authorization");
+
+    world.gh.seedComment(issue, await commentOf(await grantFor(owner, job)));
+    const second = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    expect(second.json.controls).toEqual([
+      expect.objectContaining({ type: "authorization", outcome: "applied", jobId }),
+    ]);
+    const run = await runOnce(world, cfg);
+    expect(run.json.job).toMatchObject({ state: "completed", ticket: TICKET });
+    const done = await jobOf(world, cfg, jobId);
+    expect(done.authorization.source).toMatchObject({ kind: "signed", via: "issue-comment" });
+    expect(done.delivery).toEqual({ mode: "draft", result: "complete" });
+  }, 60_000);
+
+  test("a required artifact that is not on the issue blocks before any launch; a signed cancel then ends the job", async () => {
+    world = createWorld();
+    withRepository(world);
+    const issue = world.specIssue(TICKET);
+    const owner = await pinned();
+    const cfg = signedConfig(world, owner.key);
+    const jobId = (await world.cli(["dispatch", "scan", "--record", "--config", cfg])).json.items[0]
+      .jobId as string;
+    const job = await jobOf(world, cfg, jobId);
+    const grant = await grantFor(owner, job, {
+      inputs: [
+        {
+          id: `art_${"a".repeat(24)}`,
+          sha256: "f".repeat(64),
+          bytes: 12,
+          filename: "brief.md",
+          purpose: "input",
+          on: { kind: "issue", number: issue },
+          required: true,
+        },
+      ],
+    });
+    world.gh.seedComment(issue, await commentOf(grant));
+    await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    await runOnce(world, cfg);
+    const blocked = await jobOf(world, cfg, jobId);
+    expect([blocked.state, blocked.reason]).toEqual(["blocked", "input-missing"]);
+    expect(blocked.attempts).toEqual([]);
+    expect(existsSync(path.join(world.root, "home", "agent-env.txt"))).toBe(false);
+
+    const { signCommand } = await import("@comforge/dispatch/sign");
+    const cancel = signCommand(
+      {
+        schema: "comforge-dispatch-command/v1",
+        commandId: crypto.randomUUID(),
+        nonce: randomBytes(16).toString("hex"),
+        action: "cancel",
+        repository: "acme/widgets",
+        repositoryId: REPO_ID,
+        jobId,
+        authorizationId: grant.authorization.authorizationId,
+        issuedAt: new Date(world.clock.now).toISOString(),
+        expiresAt: new Date(world.clock.now + 3_600_000).toISOString(),
+      },
+      owner.privatePem,
+    );
+    world.gh.seedComment(issue, await commentOf(cancel));
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    expect(scan.json.controls).toEqual([
+      expect.objectContaining({ type: "command", action: "cancel", outcome: "applied" }),
+    ]);
+    expect((await jobOf(world, cfg, jobId)).state).toBe("cancelled");
   }, 60_000);
 });

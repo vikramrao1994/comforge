@@ -1,0 +1,49 @@
+{
+  "source": "native-evidence harness (scratch, not committed): real dispatcher, durable ledger, real agent process on its subscription sign-in, real Git checkout; simulated GitHub and lifecycle verify/deliver",
+  "sourceRevision": "1637f05990a07a266efe82d4127af874b8caa605",
+  "kind": "native-agent evidence (real agent and dispatcher; simulated GitHub and lifecycle)",
+  "agent": "claude-code",
+  "agentVersion": "2.1.276",
+  "grantFoundByPoll": [
+    {
+      "repository": "acme/widgets",
+      "jobId": "job-fd42750939d11eb5bd51e25539bda0d7",
+      "type": "authorization",
+      "id": "abfa9fe8-5f0c-401d-a1c5-e763b6f4b86a",
+      "outcome": "applied"
+    }
+  ],
+  "finalState": "completed",
+  "reason": null,
+  "inputs": {
+    "digest": "8376c3c541953dd221a0dbb23c1c1492a79a957edc6e15557e6d9f01b3bc2087",
+    "staged": 2,
+    "missing": 0
+  },
+  "artifactReads": [
+    "issue:12:art_aaaaaaaaaaaaaaaaaaaaaaaa",
+    "issue:12:art_bbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "outcome": {
+    "status": "completed",
+    "title": "ACME-101: add widget label and reference image size files"
+  },
+  "checkoutResult": {
+    "label": "zebra forty-two",
+    "labelCorrect": true,
+    "image": "70",
+    "imageCorrect": true
+  },
+  "commits": "Add widget label and reference image size files\nTicket: ACME-101",
+  "stagedInputsLeftAfterRun": [],
+  "tokenCanaryInAgentOutput": false,
+  "timingsMs": {
+    "total": 51721,
+    "run": 51709,
+    "agent": 51108,
+    "dispatcherOverhead": 601
+  },
+  "humanInterventionsAfterGrant": 0,
+  "cancel": null,
+  "processAliveAfter": false
+}
