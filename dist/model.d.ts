@@ -17,6 +17,8 @@ export declare const SCHEMAS: {
     readonly control: "comforge-dispatch-control/v1";
     readonly slots: "comforge-dispatch-slots/v1";
     readonly result: "comforge-dispatch-result/v1";
+    /** 0.3.0: an owner-signed control request (cancel, revoke, retry) for one job. */
+    readonly command: "comforge-dispatch-command/v1";
 };
 export declare const Sha40: z.ZodString;
 export declare const Sha64: z.ZodString;
@@ -72,6 +74,24 @@ export declare function candidateKey(c: Candidate): string;
 export declare function streamKey(c: Candidate): string;
 export declare const jobIdFor: (c: Candidate) => string;
 export declare const JOB_ID: RegExp;
+/**
+ * The job id of a unit of work from the identifiers that make it, without a full candidate:
+ * what a host computes to name the job an owner approves (the dispatcher reports the same id).
+ */
+export declare function jobIdOf(work: {
+    repositoryId: number;
+    ticket: string;
+    issue: number;
+    specDigest: string;
+} | {
+    repositoryId: number;
+    ticket: string;
+    revision: {
+        pullRequest: number;
+        reviewedHead: string;
+        reviewDigest: string;
+    };
+}): string;
 export declare const JOB_STATES: readonly ["discovered", "awaiting_authorization", "ready", "claimed", "preparing", "running", "verifying", "delivering", "completed", "blocked", "failed", "cancelled", "uncertain", "superseded"];
 export type JobState = (typeof JOB_STATES)[number];
 /** States in which a dispatcher holds the job's lease and may be doing something. */
@@ -90,7 +110,7 @@ export declare function transitionTable(): Readonly<Record<JobState, readonly Jo
  * Stable reason codes on a job, an event or a refusal. A code is never renamed or reused for
  * another meaning; `detail` carries sanitized, bounded identifiers only, never output text.
  */
-export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "completion-invalid"];
+export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "completion-invalid", "authorization-invalid", "command-invalid", "input-missing", "input-changed", "input-revoked", "input-unsafe", "input-unavailable"];
 export type Reason = (typeof REASONS)[number];
 /**
  * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.

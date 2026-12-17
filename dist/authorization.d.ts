@@ -10,7 +10,8 @@ import { type Candidate, type Reason } from "./model.ts";
  * Two sources, and nothing else:
  *
  * - **signed**: canonical JSON signed with an owner Ed25519 key over
- *   `comforge-dispatch-authorization/v1\n<canonical JSON>`, verified against the trusted public
+ *   `comforge-dispatch-authorization/v1\n<canonical JSON>`, verified against the keys the
+ *   dispatcher's owner pinned for the repository (`signers`), or without pins the owner-grant
  *   keys of the repository's committed configuration (base revision). It may be handed to the
  *   dispatcher as a file or posted on the specification issue: the signature, not the place, is
  *   what makes it the owner's. Nonce, expiry (at most 7 days), launch budget and local
@@ -54,6 +55,25 @@ export declare const AuthorizationSchema: z.ZodObject<{
     }>;
     issuedAt: z.ZodString;
     expiresAt: z.ZodString;
+    jobId: z.ZodOptional<z.ZodString>;
+    inputs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        sha256: z.ZodString;
+        bytes: z.ZodNumber;
+        filename: z.ZodString;
+        purpose: z.ZodEnum<{
+            input: "input";
+            reference: "reference";
+        }>;
+        on: z.ZodObject<{
+            kind: z.ZodEnum<{
+                issue: "issue";
+                "pull-request": "pull-request";
+            }>;
+            number: z.ZodNumber;
+        }, z.core.$strict>;
+        required: z.ZodBoolean;
+    }, z.core.$strict>>>;
 }, z.core.$strict>;
 export type Authorization = z.infer<typeof AuthorizationSchema>;
 export declare const EnvelopeSchema: z.ZodObject<{

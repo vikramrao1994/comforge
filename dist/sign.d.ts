@@ -1,6 +1,5 @@
-/**
- * `@comforge/dispatch/sign`: what the owner runs, on the owner's own machine, to sign a dispatch
- * authorization. Kept apart from the dispatcher's entry point: a dispatcher never signs and never
- * holds a private key.
- */
+import { type Command, type CommandEnvelope } from "./control.ts";
 export { type Authorization, type AuthorizationEnvelope, AuthorizationSchema, signAuthorization, signingBytes, } from "./authorization.ts";
+export { type Command, type CommandEnvelope, CommandSchema, commandSigningBytes, } from "./control.ts";
+/** Signs a command with the owner's Ed25519 private key (PEM), on the owner's machine. */
+export declare function signCommand(command: Command, privateKeyPem: string): CommandEnvelope;

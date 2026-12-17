@@ -1,6 +1,24 @@
 import { z } from "zod";
 import { SECRET_ENV } from "./model.ts";
 export { SECRET_ENV };
+/** An Ed25519 public key the owner pinned, by its Comforge key id. */
+export declare const PinnedKeySchema: z.ZodObject<{
+    keyId: z.ZodString;
+    publicKeyPem: z.ZodString;
+}, z.core.$strict>;
+/**
+ * 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one
+ * repository, pinned by the dispatcher's owner here (never read from the repository, an issue or
+ * a host). Absent: the repository's owner-grant lifecycle keys, as before 0.3.0 (none in
+ * operator mode). `lifecycleKeys` also accepts those, only when said.
+ */
+export declare const SignersSchema: z.ZodObject<{
+    keys: z.ZodArray<z.ZodObject<{
+        keyId: z.ZodString;
+        publicKeyPem: z.ZodString;
+    }, z.core.$strict>>;
+    lifecycleKeys: z.ZodDefault<z.ZodBoolean>;
+}, z.core.$strict>;
 /**
  * The trusted local repository map: a source names repositories by these keys, and every identity
  * (GitHub repository and its numeric id, the primary checkout) comes from here, never from an
@@ -14,6 +32,13 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
     priority: z.ZodDefault<z.ZodNumber>;
     revisions: z.ZodDefault<z.ZodBoolean>;
     agent: z.ZodOptional<z.ZodString>;
+    signers: z.ZodOptional<z.ZodObject<{
+        keys: z.ZodArray<z.ZodObject<{
+            keyId: z.ZodString;
+            publicKeyPem: z.ZodString;
+        }, z.core.$strict>>;
+        lifecycleKeys: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
 export declare const AgentEntrySchema: z.ZodObject<{
@@ -103,6 +128,13 @@ export declare const DispatchConfigSchema: z.ZodObject<{
         priority: z.ZodDefault<z.ZodNumber>;
         revisions: z.ZodDefault<z.ZodBoolean>;
         agent: z.ZodOptional<z.ZodString>;
+        signers: z.ZodOptional<z.ZodObject<{
+            keys: z.ZodArray<z.ZodObject<{
+                keyId: z.ZodString;
+                publicKeyPem: z.ZodString;
+            }, z.core.$strict>>;
+            lifecycleKeys: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>>;
     authorization: z.ZodDefault<z.ZodObject<{
         mode: z.ZodDefault<z.ZodLiteral<"verified-owner">>;
@@ -111,6 +143,8 @@ export declare const DispatchConfigSchema: z.ZodObject<{
         signed: z.ZodDefault<z.ZodBoolean>;
         issueComments: z.ZodDefault<z.ZodBoolean>;
         revoked: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        commands: z.ZodDefault<z.ZodBoolean>;
+        revokedKeys: z.ZodDefault<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     agents: z.ZodDefault<z.ZodObject<{
         default: z.ZodDefault<z.ZodString>;

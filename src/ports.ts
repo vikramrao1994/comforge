@@ -1,4 +1,5 @@
 import type { TrustedKey } from "./authorization.ts";
+import type { ArtifactRead, ArtifactRequest } from "./inputs.ts";
 import type { WorkKind } from "./model.ts";
 import type { DispatchEvent } from "./store.ts";
 import type { ProcessResult, ProcessSpec } from "./supervisor.ts";
@@ -86,8 +87,17 @@ export interface TrackerPort {
   pullRequest(pr: number): Promise<PullRequestState>;
   /** The latest trusted, verified advisory review of a pull request; null when none. */
   latestReview(pr: number): Promise<ReviewState | null>;
-  /** Bodies of the issue's comments, for signed authorizations (only when enabled). */
-  comments(issue: number): Promise<{ commentId: number; body: string }[]>;
+  /**
+   * Bodies of the issue's comments, for signed authorizations and commands (only when enabled),
+   * every page (refuse rather than return a partial thread). 0.3.0, optional for an embedder:
+   * `since` (GitHub's own `updated_at` of an earlier comment) asks only for comments updated at
+   * or after it, and `updatedAt` on each comment lets the dispatcher keep that watermark.
+   * Without them every poll reads the whole thread.
+   */
+  comments(
+    issue: number,
+    options?: { since?: string },
+  ): Promise<{ commentId: number; body: string; updatedAt?: string }[]>;
   /** The owner-signing keys of the repository's committed configuration (base revision). */
   trustedKeys(): Promise<TrustedKey[]>;
   /**
@@ -95,6 +105,15 @@ export interface TrackerPort {
    * report a delivered pull request's checks; it starts nothing.
    */
   checks?(pr: number): Promise<ChecksState>;
+  /**
+   * Optional (0.3.0): one managed artifact of the issue or pull request, read and verified by the
+   * embedder's own artifact exchange (bytes matched against the manifest; untrusted, revoked and
+   * expired artifacts refused), at most `maxBytes`. A read only, through the supervisor's own
+   * credential: the agent never reads GitHub. The dispatcher hashes the bytes again and compares
+   * every field with the owner's authorization. Without it, a job whose authorization requires an
+   * input is blocked (`input-unavailable`).
+   */
+  artifact?(request: ArtifactRequest): Promise<ArtifactRead>;
 }
 
 /** A pull request's checks at its current head, summarized. */

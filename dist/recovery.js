@@ -89,6 +89,15 @@ const CLASS_OF = {
     "isolation-unsupported": "security-sensitive",
     "ci-passing": "permanent",
     "ci-failing": "permanent",
+    "authorization-invalid": "permanent",
+    "command-invalid": "permanent",
+    "input-missing": "permanent",
+    // Other bytes than the authorized ones, or bytes no agent may be handed: a person looks.
+    "input-changed": "security-sensitive",
+    "input-revoked": "permanent",
+    "input-unsafe": "security-sensitive",
+    // The read failed before anything was started: the environment, not an unknown outcome.
+    "input-unavailable": "transient",
 };
 /**
  * The class of a job's reason. Two reasons depend on their detail: a verification that failed

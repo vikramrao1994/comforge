@@ -1,5 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { keyIdFor } from "@comforge/core";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.js";
 import { WebhookTargetSchema } from "./events.js";
@@ -26,6 +27,50 @@ const ToolRule = z
     .string()
     .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}(?:\([^\n()]{1,200}\))?$/, "a tool permission rule");
 export { SECRET_ENV };
+/** An Ed25519 public key the owner pinned, by its Comforge key id. */
+export const PinnedKeySchema = z
+    .object({
+    keyId: z.string().regex(/^[0-9a-f]{16}$/, "a 16-hex key id"),
+    publicKeyPem: z
+        .string()
+        .min(40)
+        .max(1024)
+        .refine((p) => p.includes("-----BEGIN PUBLIC KEY-----"), "a PEM public key"),
+})
+    .strict()
+    .superRefine((k, ctx) => {
+    let id = null;
+    try {
+        id = keyIdFor(k.publicKeyPem);
+    }
+    catch {
+        id = null;
+    }
+    if (id !== k.keyId)
+        ctx.addIssue({
+            code: "custom",
+            message: id === null
+                ? "publicKeyPem is not a PEM Ed25519 public key (a JSON string keeps its line breaks as \\n)"
+                : `keyId is not the id of publicKeyPem: its id is ${id}`,
+        });
+});
+/**
+ * 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one
+ * repository, pinned by the dispatcher's owner here (never read from the repository, an issue or
+ * a host). Absent: the repository's owner-grant lifecycle keys, as before 0.3.0 (none in
+ * operator mode). `lifecycleKeys` also accepts those, only when said.
+ */
+export const SignersSchema = z
+    .object({
+    keys: z.array(PinnedKeySchema).min(1).max(8),
+    lifecycleKeys: z.boolean().default(false),
+})
+    .strict()
+    .superRefine((s, ctx) => {
+    const ids = s.keys.map((k) => k.keyId);
+    if (new Set(ids).size !== ids.length)
+        ctx.addIssue({ code: "custom", message: "a key id is pinned twice" });
+});
 /**
  * The trusted local repository map: a source names repositories by these keys, and every identity
  * (GitHub repository and its numeric id, the primary checkout) comes from here, never from an
@@ -44,6 +89,8 @@ export const RepositoryEntrySchema = z
     revisions: z.boolean().default(true),
     /** This repository's agent, when not `agents.default`. */
     agent: AgentId.optional(),
+    /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
+    signers: SignersSchema.optional(),
 })
     .strict();
 export const AgentEntrySchema = z
@@ -187,6 +234,16 @@ export const DispatchConfigSchema = z
         issueComments: z.boolean().default(false),
         /** Authorization ids refused from now on (revocation only narrows). */
         revoked: z.array(z.string().uuid()).max(1000).default([]),
+        /**
+         * 0.3.0: owner-signed commands (cancel, revoke, retry) read from specification issue
+         * comments. Off unless set; needs `signed` and `issueComments`.
+         */
+        commands: z.boolean().default(false),
+        /** 0.3.0: key ids refused from now on, wherever they come from (a rotated or lost key). */
+        revokedKeys: z
+            .array(z.string().regex(/^[0-9a-f]{16}$/))
+            .max(100)
+            .default([]),
     })
         .strict()
         .default({
@@ -196,6 +253,8 @@ export const DispatchConfigSchema = z
         signed: true,
         issueComments: false,
         revoked: [],
+        commands: false,
+        revokedKeys: [],
     }),
     agents: z
         .object({
@@ -260,6 +319,8 @@ export const DispatchConfigSchema = z
                 issue(`source repository ${key} is not in repositories`);
     if (!c.agents.allowed.includes(c.agents.default))
         issue("agents.default is not in agents.allowed");
+    if (c.authorization.commands && !(c.authorization.signed && c.authorization.issueComments))
+        issue("authorization.commands needs authorization.signed and authorization.issueComments");
     if (c.events.mode === "local-jsonl" && !c.events.path)
         issue("events.path is required for local-jsonl");
     const served = new Set(Object.values(c.repositories).map((r) => r.repository.toLowerCase()));
@@ -364,7 +425,9 @@ export function loadDispatchConfig(file, options = {}) {
         throw new ConfigError("config-unsafe", "the dispatch configuration is not a regular file", {
             file,
         });
-    if (uid !== undefined && stat.uid !== uid)
+    // The dispatcher's own user, or root: a root-owned file (not writable by group or others) is
+    // one an agent running as the dispatcher's user cannot change, so neither are its trust roots.
+    if (uid !== undefined && stat.uid !== uid && stat.uid !== 0)
         throw new ConfigError("config-unsafe", "the dispatch configuration is owned by another user", {
             file,
         });
@@ -385,7 +448,7 @@ export function loadDispatchConfig(file, options = {}) {
         const opened = fstatSync(fd);
         if (!opened.isFile() ||
             opened.ino !== stat.ino ||
-            (uid !== undefined && opened.uid !== uid) ||
+            (uid !== undefined && opened.uid !== uid && opened.uid !== 0) ||
             (opened.mode & 0o022) !== 0)
             throw new ConfigError("config-unsafe", "the dispatch configuration changed while it was read", {
                 file,

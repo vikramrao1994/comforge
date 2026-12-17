@@ -2,7 +2,8 @@ import { Buffer } from "node:buffer";
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { canonicalJson, keyIdFor } from "@comforge/core";
 import { z } from "zod";
-import { AgentId, GitHubId, IsoTime, Positive, RepositoryName, SCHEMAS, Sha40, Sha64, TicketId, WORK_KINDS, } from "./model.js";
+import { InputSetSchema, inputsBelongTo } from "./inputs.js";
+import { AgentId, GitHubId, IsoTime, JOB_ID, jobIdFor, Positive, RepositoryName, SCHEMAS, Sha40, Sha64, TicketId, WORK_KINDS, } from "./model.js";
 /**
  * Dispatch authorization: the owner's decision that one exact unit of work may be run by a local
  * agent. It is a separate authority from the lifecycle's write authorization (operator mode or
@@ -12,7 +13,8 @@ import { AgentId, GitHubId, IsoTime, Positive, RepositoryName, SCHEMAS, Sha40, S
  * Two sources, and nothing else:
  *
  * - **signed**: canonical JSON signed with an owner Ed25519 key over
- *   `comforge-dispatch-authorization/v1\n<canonical JSON>`, verified against the trusted public
+ *   `comforge-dispatch-authorization/v1\n<canonical JSON>`, verified against the keys the
+ *   dispatcher's owner pinned for the repository (`signers`), or without pins the owner-grant
  *   keys of the repository's committed configuration (base revision). It may be handed to the
  *   dispatcher as a file or posted on the specification issue: the signature, not the place, is
  *   what makes it the owner's. Nonce, expiry (at most 7 days), launch budget and local
@@ -51,6 +53,18 @@ export const AuthorizationSchema = z
     delivery: z.enum(DELIVERY_MODES),
     issuedAt: IsoTime,
     expiresAt: IsoTime,
+    /**
+     * 0.3.0, optional: the dispatcher job this authorizes, `jobIdFor(candidate)`. Redundant with
+     * the candidate's identity, which it is derived from; a host states it so the owner approves
+     * the job id the dispatcher reports. Absent in every earlier authorization.
+     */
+    jobId: z.string().regex(JOB_ID).optional(),
+    /**
+     * 0.3.0, optional: the exact artifacts the agent is handed, each by id, size and SHA-256
+     * (`inputs.ts`). Read and verified by the supervisor before the launch; never fetched by the
+     * agent. A dispatcher before 0.3.0 refuses an authorization that names inputs (unknown key).
+     */
+    inputs: InputSetSchema.optional(),
 })
     .strict()
     .superRefine((a, ctx) => {
@@ -164,6 +178,10 @@ export function bindAuthorization(accepted, candidate, context) {
         mismatch("specification digest");
     if (a.kind !== candidate.kind)
         mismatch("kind of work");
+    if (a.jobId !== undefined && a.jobId !== jobIdFor(candidate))
+        mismatch("job");
+    if (a.inputs !== undefined && !inputsBelongTo(a.inputs, candidate))
+        mismatch("input association");
     if (candidate.kind === "revision") {
         const r = candidate.revision;
         if (!r ||
@@ -230,12 +248,15 @@ export function envelopesInComment(body) {
     const pattern = /<!--\s*comforge-dispatch-authorization:v1\s*-->\s*```json\s*\n([\s\S]{1,8192}?)\n```/g;
     for (const match of body.matchAll(pattern)) {
         try {
-            out.push(JSON.parse(match[1]));
+            const value = JSON.parse(match[1]);
+            // Only an object can be an envelope: anything else is skipped, never counted.
+            if (value && typeof value === "object" && !Array.isArray(value))
+                out.push(value);
         }
         catch {
             // Not JSON: not an envelope.
         }
-        if (out.length >= 4)
+        if (out.length >= 16)
             break;
     }
     return out;

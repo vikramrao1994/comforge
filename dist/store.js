@@ -328,6 +328,22 @@ export function createDispatchStore(options) {
                 throw error;
             }
         },
+        async settleNonce(nonce) {
+            if (!/^[0-9a-f]{32}$/.test(nonce))
+                return;
+            await cas(`nonce-${nonce}`, () => ({
+                schema: "comforge-dispatch-marker/v1",
+                operationId: `nonce-${nonce}`,
+                version: 0,
+                value: { at: now() },
+            }), (cur) => cur.value.settled === true ? null : { ...cur, value: { ...cur.value, settled: true } });
+        },
+        async nonceSettled(nonce) {
+            if (!/^[0-9a-f]{32}$/.test(nonce))
+                return false;
+            const r = (await ledger.get(`nonce-${nonce}`));
+            return r?.value.settled === true;
+        },
         async useNonce(nonce, detail) {
             if (!/^[0-9a-f]{32}$/.test(nonce))
                 return false;
@@ -343,6 +359,7 @@ export function createDispatchStore(options) {
             // not a replay. Any other use of the nonce is.
             const used = (await ledger.get(`nonce-${nonce}`));
             return (!!used &&
+                used.value.settled !== true &&
                 Object.entries(detail).every(([k, v]) => used.value[k] === v) &&
                 Object.keys(detail).length > 0);
         },

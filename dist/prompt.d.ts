@@ -25,6 +25,7 @@ export declare const ContinuationSchema: z.ZodObject<{
         "agent-usage-limit": "agent-usage-limit";
         "authorization-exhausted": "authorization-exhausted";
         "authorization-expired": "authorization-expired";
+        "authorization-invalid": "authorization-invalid";
         "authorization-mismatch": "authorization-mismatch";
         "authorization-missing": "authorization-missing";
         "authorization-replayed": "authorization-replayed";
@@ -37,6 +38,7 @@ export declare const ContinuationSchema: z.ZodObject<{
         "checkout-tampered": "checkout-tampered";
         "ci-failing": "ci-failing";
         "ci-passing": "ci-passing";
+        "command-invalid": "command-invalid";
         "completion-invalid": "completion-invalid";
         "deadline-passed": "deadline-passed";
         "delivery-incomplete": "delivery-incomplete";
@@ -46,6 +48,11 @@ export declare const ContinuationSchema: z.ZodObject<{
         disabled: "disabled";
         fork: "fork";
         "head-moved": "head-moved";
+        "input-changed": "input-changed";
+        "input-missing": "input-missing";
+        "input-revoked": "input-revoked";
+        "input-unavailable": "input-unavailable";
+        "input-unsafe": "input-unsafe";
         "isolation-unsupported": "isolation-unsupported";
         known: "known";
         "lease-lost": "lease-lost";
@@ -102,5 +109,6 @@ export declare function agentPrompt(candidate: Candidate, options: {
         specification?: string;
         review?: string;
         completion?: string;
+        artifacts?: string;
     };
 }): string;
