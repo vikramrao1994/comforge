@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "A candidate the tracker cannot read is reported on its own; the rest of the scan goes on and the poll cursor waits for it, instead of the whole repository's scan stopping.",
+  "breaking": null,
+  "covers": ["e70ba89b40604da0cbf3b26182007cf9b8e0a2b0"]
+}
