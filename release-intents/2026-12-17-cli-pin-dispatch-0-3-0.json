@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Peers @comforge/dispatch 0.3.0 (remote signed control and verified artifact handoff).",
+  "breaking": null,
+  "covers": ["edcda2a34e81dc091a604b3d59bee9d122c8ea00"]
+}
