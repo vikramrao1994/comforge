@@ -352,7 +352,7 @@ describe("owner-signed commands", () => {
       );
       // The dispatcher's own poll reads it while the agent runs.
       const scan = await r.dispatcher.scan({ record: true });
-      expect(scan.controls[0]).toMatchObject({ action: "cancel", outcome: "applied" });
+      expect(scan.controls[0]).toMatchObject({ action: "cancel", outcome: "requested" });
     };
     const run = await r.dispatcher.runOnce({ execute: true });
     expect(run.job?.state).toBe("cancelled");

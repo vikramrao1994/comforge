@@ -346,9 +346,13 @@ function ports(
         })(),
       };
     },
-    async comments(issue) {
-      const list = await gate(() => gh().evidence.listIssueComments(issue));
-      return list.map((c) => ({ commentId: c.id, body: c.body.text }));
+    async comments(issue, options) {
+      // Every page (an incomplete listing is refused, never returned short), and GitHub's own
+      // `updated_at` on each comment, which the dispatcher keeps as its watermark for `since`.
+      const list = await gate(() =>
+        gh().evidence.listIssueComments(issue, options?.since ? { since: options.since } : {}),
+      );
+      return list.map((c) => ({ commentId: c.id, body: c.body.text, updatedAt: c.updatedAt }));
     },
     async trustedKeys() {
       const a = trusted().security.authorization;

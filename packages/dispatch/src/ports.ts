@@ -87,8 +87,17 @@ export interface TrackerPort {
   pullRequest(pr: number): Promise<PullRequestState>;
   /** The latest trusted, verified advisory review of a pull request; null when none. */
   latestReview(pr: number): Promise<ReviewState | null>;
-  /** Bodies of the issue's comments, for signed authorizations (only when enabled). */
-  comments(issue: number): Promise<{ commentId: number; body: string }[]>;
+  /**
+   * Bodies of the issue's comments, for signed authorizations and commands (only when enabled),
+   * every page (refuse rather than return a partial thread). 0.3.0, optional for an embedder:
+   * `since` (GitHub's own `updated_at` of an earlier comment) asks only for comments updated at
+   * or after it, and `updatedAt` on each comment lets the dispatcher keep that watermark.
+   * Without them every poll reads the whole thread.
+   */
+  comments(
+    issue: number,
+    options?: { since?: string },
+  ): Promise<{ commentId: number; body: string; updatedAt?: string }[]>;
   /** The owner-signing keys of the repository's committed configuration (base revision). */
   trustedKeys(): Promise<TrustedKey[]>;
   /**

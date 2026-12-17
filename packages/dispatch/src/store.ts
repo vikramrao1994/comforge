@@ -95,6 +95,19 @@ export interface Attempt {
   continuation?: boolean;
 }
 
+/** A verified owner-signed command, reserved on its job until it is applied or refused. */
+export interface PendingCommand {
+  commandId: string;
+  action: "cancel" | "revoke" | "retry";
+  authorizationId: string;
+  keyId: string;
+  nonce: string;
+  /** The SHA-256 of the exact envelope: a nonce reused with another payload is refused. */
+  envelopeDigest: string;
+  expiresAt: string;
+  reservedAt: string;
+}
+
 export interface JobRecord extends LedgerRecord {
   schema: typeof SCHEMAS.job;
   operationId: string;
@@ -146,6 +159,20 @@ export interface JobRecord extends LedgerRecord {
    */
   revokedAuthorizations?: string[];
   controlHistory?: string[];
+  /**
+   * 0.3.0: the command journal. A verified command is reserved here before its nonce is spent,
+   * and leaves only in the same write that applies (or refuses) it, so a crash at any point
+   * leaves it either reserved (resumed on the next poll, even if its comment is gone) or done.
+   */
+  controlPending?: PendingCommand[];
+  /** 0.3.0: what each command did, newest last (bounded). */
+  controlLog?: {
+    commandId: string;
+    action: string;
+    outcome: "applied" | "requested" | "refused" | "no-op";
+    reason: string | null;
+    at: string;
+  }[];
   /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
   inputs?: { digest: string; staged: number; missing: number } | null;
   ci?: {

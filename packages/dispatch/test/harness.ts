@@ -94,7 +94,12 @@ export interface World {
       stale: boolean;
     }
   >;
-  comments: Map<number, { commentId: number; body: string }[]>;
+  comments: Map<number, { commentId: number; body: string; updatedAt?: string }[]>;
+  /** Comment reads, in order (`<issue>` or `<issue>@<since>`), and reads still to fail. */
+  commentReads: string[];
+  commentFailures: number;
+  /** Called when an executed delivery starts (before anything is pushed). */
+  onDeliver?: () => Promise<void> | void;
   keys: TrustedKey[];
   identity: { repository: string; repositoryId: number; defaultBranch: string };
   /** Refs `discover` returns. */
@@ -193,6 +198,8 @@ export function newWorld(): World {
     commits: 0,
     artifacts: null,
     artifactReads: [],
+    commentReads: [],
+    commentFailures: 0,
   };
 }
 
@@ -238,8 +245,16 @@ export function tracker(world: World): TrackerPort {
     async latestReview(pr) {
       return world.reviews.get(pr) ?? null;
     },
-    async comments(issue) {
-      return world.comments.get(issue) ?? [];
+    async comments(issue, options) {
+      world.commentReads.push(options?.since ? `${issue}@${options.since}` : `${issue}`);
+      if (world.commentFailures > 0) {
+        world.commentFailures -= 1;
+        throw new Error("rate limited");
+      }
+      const all = world.comments.get(issue) ?? [];
+      const since = options?.since;
+      // Like GitHub: `since` keeps the comments updated at or after it.
+      return since ? all.filter((c) => (c.updatedAt ?? "") >= since) : all;
     },
     async trustedKeys() {
       world.calls.push("trusted-keys");
@@ -324,6 +339,7 @@ export function lifecycle(world: World): LifecyclePort {
         `deliver:${input.execute ? "execute" : "plan"}:${input.draft ? "draft" : "ready"}`,
       );
       if (!input.execute) return { delivery: "planned", pullRequest: null };
+      await world.onDeliver?.();
       const step = world.lifecycle.deliverScript?.shift() ?? world.lifecycle.deliver;
       if (step === "refused")
         throw new LifecycleError("refused", "authorization-required", "no authorization");

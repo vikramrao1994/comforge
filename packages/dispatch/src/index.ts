@@ -117,6 +117,7 @@ export {
   type DispatchErrorCode,
   type Dispatcher,
   type DispatcherOptions,
+  MAX_CONTROL_ISSUES,
   readRegular,
   type ScanItem,
   withOutcomeDefaults,
@@ -244,6 +245,7 @@ export {
   type DispatchStore,
   type JobRecord,
   LeaseLost,
+  type PendingCommand,
   StoreConflict,
   type StoredRecord,
 } from "./store.ts";

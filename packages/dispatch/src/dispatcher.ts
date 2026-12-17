@@ -87,6 +87,7 @@ import {
   isoAt,
   type JobRecord,
   LeaseLost,
+  type PendingCommand,
   StoreConflict,
   transition,
   withEvent,
@@ -252,9 +253,17 @@ export interface ControlItem {
   /** The authorization's or command's id, when its signature verified; null for a forged one. */
   id: string | null;
   action?: Command["action"];
-  outcome: "applied" | "refused" | "no-op";
+  /**
+   * `requested`: a cancel of a job that is running or uncertain (its holder stops it, or
+   * recovery honours it; an effect that already happened, such as an opened pull request, stays).
+   * `deferred`: not decided yet (a read failed); a reserved command is retried on the next poll.
+   */
+  outcome: "applied" | "requested" | "refused" | "no-op" | "deferred";
   reason?: Reason | string;
 }
+
+/** Issues whose comments one poll reads per repository; the rest are read on the next turns. */
+export const MAX_CONTROL_ISSUES = 25;
 
 type Resolved =
   | { candidate: Candidate }
@@ -543,8 +552,9 @@ export function createDispatcher(options: DispatcherOptions) {
   ): Promise<boolean> {
     const { keys } = await keysFor(entry, ports);
     if (keys.length === 0) return false;
+    // The whole thread, oldest first: a later comment never pushes an earlier grant out of view.
     const comments = read ?? (await ports.tracker.comments(job.candidate.issue));
-    for (const comment of comments.slice(-200))
+    for (const comment of comments)
       for (const raw of envelopesInComment(comment.body))
         try {
           await acceptSigned(job.operationId, raw, keys, "issue-comment");
@@ -581,137 +591,230 @@ export function createDispatcher(options: DispatcherOptions) {
     return false;
   }
 
-  /**
-   * One owner-signed command read for a job: verified against the repository's keys, bound to the
-   * job and the authorization it names, its nonce spent durably, then applied once. Null when the
-   * command is for another job, or was already applied to this one.
-   */
-  async function applyCommand(
-    job: JobRecord,
-    raw: unknown,
-    keys: Awaited<ReturnType<typeof keysFor>>["keys"],
-    repository: string,
-  ): Promise<ControlItem | null> {
-    const refused = (
-      reason: string,
-      id: string | null,
-      action?: Command["action"],
-    ): ControlItem => ({
-      repository,
-      jobId: job.operationId,
-      type: "command",
-      id,
-      ...(action ? { action } : {}),
-      outcome: "refused",
-      reason,
-    });
-    let command: Command;
-    try {
-      command = verifyCommand(raw, keys, new Date(clock())).command;
-    } catch (error) {
-      if (!(error instanceof AuthorizationRefusal)) throw error;
-      // Only a command that claims this job is reported: a forged one for another is not news.
-      const claimed = (raw as { command?: { jobId?: unknown } } | null)?.command?.jobId;
-      return claimed === job.operationId ? refused(error.reason, null) : null;
-    }
-    if (command.jobId !== job.operationId) return null;
-    if ((job.controlHistory ?? []).includes(command.commandId)) return null;
-    const c = job.candidate;
-    if (
-      command.repositoryId !== c.repositoryId ||
-      command.repository.toLowerCase() !== c.repository.toLowerCase()
-    )
-      return refused("repository-mismatch", command.commandId, command.action);
-    const current = job.authorization?.authorization.authorizationId ?? null;
-    const named =
-      command.action === "revoke"
-        ? (job.authorizationHistory ?? []).includes(command.authorizationId)
-        : current === command.authorizationId;
-    if (!named) return refused("authorization-mismatch", command.commandId, command.action);
-    if (
-      !(await store.useNonce(command.nonce, {
-        jobId: job.operationId,
-        commandId: command.commandId,
-      }))
-    )
-      return refused("authorization-replayed", command.commandId, command.action);
-    const mark = (j: JobRecord): JobRecord =>
+  type CommandOutcome = "applied" | "requested" | "refused" | "no-op";
+
+  /** The write that ends a reserved command: out of the journal, into the history and log. */
+  const commandMark =
+    (p: PendingCommand) =>
+    (j: JobRecord, outcome: CommandOutcome, reason?: string): JobRecord =>
       withEvent(
         {
           ...j,
-          controlHistory: [...(j.controlHistory ?? []), command.commandId].slice(-100),
+          controlPending: (j.controlPending ?? []).filter((x) => x.commandId !== p.commandId),
+          controlHistory: [...(j.controlHistory ?? []), p.commandId].slice(-100),
+          controlLog: [
+            ...(j.controlLog ?? []),
+            {
+              commandId: p.commandId,
+              action: p.action,
+              outcome,
+              reason: reason ?? null,
+              at: now(),
+            },
+          ].slice(-50),
           updatedAt: now(),
         },
         now(),
         {
           type: "note",
           detail: {
-            command: command.action,
-            commandId: command.commandId,
-            authorizationId: command.authorizationId,
+            command: p.action,
+            commandId: p.commandId,
+            authorizationId: p.authorizationId,
+            outcome,
+            ...(reason ? { reason } : {}),
           },
         },
       );
-    const done = (outcome: ControlItem["outcome"], reason?: string): ControlItem => ({
-      repository,
-      jobId: job.operationId,
+
+  /**
+   * One owner-signed command: verified against the repository's keys, routed to its job, bound
+   * to the authorization it names, reserved in the job's journal, then settled. Null when it
+   * names no open job of this poll, or was already reserved or done.
+   */
+  async function applyCommand(
+    raw: unknown,
+    keys: Awaited<ReturnType<typeof keysFor>>["keys"],
+    entry: RepositoryEntry,
+    ports: RepositoryPorts,
+    jobs: ReadonlyMap<string, JobRecord>,
+  ): Promise<ControlItem | null> {
+    const refused = (
+      jobId: string,
+      reason: string,
+      id: string | null,
+      action?: Command["action"],
+    ): ControlItem => ({
+      repository: entry.repository,
+      jobId,
       type: "command",
-      id: command.commandId,
+      id,
+      ...(action ? { action } : {}),
+      outcome: "refused",
+      reason,
+    });
+    let verified: ReturnType<typeof verifyCommand>;
+    try {
+      verified = verifyCommand(raw, keys, new Date(clock()));
+    } catch (error) {
+      if (!(error instanceof AuthorizationRefusal)) throw error;
+      // Only a command that claims one of these jobs is reported: a forged one for another is not news.
+      const claimed = (raw as { command?: { jobId?: unknown } } | null)?.command?.jobId;
+      return typeof claimed === "string" && jobs.has(claimed)
+        ? refused(claimed, error.reason, null)
+        : null;
+    }
+    const command = verified.command;
+    const known = jobs.get(command.jobId);
+    if (!known) return null;
+    const job = (await store.get(known.operationId)) ?? known;
+    const seen = (j: JobRecord) =>
+      (j.controlHistory ?? []).includes(command.commandId) ||
+      (j.controlPending ?? []).some((p) => p.commandId === command.commandId);
+    if (seen(job) || TERMINAL_STATES.includes(job.state)) return null;
+    const c = job.candidate;
+    if (
+      command.repositoryId !== c.repositoryId ||
+      command.repository.toLowerCase() !== c.repository.toLowerCase()
+    )
+      return refused(job.operationId, "repository-mismatch", command.commandId, command.action);
+    const current = job.authorization?.authorization.authorizationId ?? null;
+    const named =
+      command.action === "revoke"
+        ? (job.authorizationHistory ?? []).includes(command.authorizationId)
+        : current === command.authorizationId;
+    if (!named)
+      return refused(job.operationId, "authorization-mismatch", command.commandId, command.action);
+    const pending: PendingCommand = {
+      commandId: command.commandId,
       action: command.action,
+      authorizationId: command.authorizationId,
+      keyId: verified.keyId,
+      nonce: command.nonce,
+      envelopeDigest: verified.envelopeDigest,
+      expiresAt: command.expiresAt,
+      reservedAt: now(),
+    };
+    // 1. Reserved before anything is spent: from here a crash leaves it in the journal.
+    let reserved = false;
+    await write(job.operationId, (j) => {
+      if (seen(j)) return null;
+      reserved = true;
+      return { ...j, controlPending: [...(j.controlPending ?? []), pending].slice(-50) };
+    });
+    if (!reserved) return null;
+    return settle(job.operationId, pending, entry, ports);
+  }
+
+  /**
+   * Settles a reserved command: its nonce (bound to the exact envelope) is spent, then its effect
+   * and its record are one compare-and-swap on the job, which a command already done skips. So a
+   * command is applied once per job however many pollers, restarts and copies there are. Run
+   * again on every poll while it stays reserved.
+   */
+  async function settle(
+    jobId: string,
+    p: PendingCommand,
+    entry: RepositoryEntry,
+    ports: RepositoryPorts,
+  ): Promise<ControlItem | null> {
+    const item = (outcome: ControlItem["outcome"], reason?: string): ControlItem => ({
+      repository: entry.repository,
+      jobId,
+      type: "command",
+      id: p.commandId,
+      action: p.action,
       outcome,
       ...(reason ? { reason } : {}),
     });
-    if (command.action === "revoke") {
+    const done = (j: JobRecord) => (j.controlHistory ?? []).includes(p.commandId);
+    const job = await store.get(jobId);
+    if (!job || done(job)) return null;
+    const mark = commandMark(p);
+    const finish = async (outcome: CommandOutcome, reason?: string) => {
+      let wrote = false;
+      await write(jobId, (j) => {
+        if (done(j)) return null;
+        wrote = true;
+        return mark(j, outcome, reason);
+      });
+      return wrote ? item(outcome, reason) : null;
+    };
+    // 2. The nonce: the same envelope again is the same command; another payload is a replay.
+    if (
+      !(await store.useNonce(p.nonce, {
+        jobId,
+        commandId: p.commandId,
+        envelope: p.envelopeDigest,
+      }))
+    )
+      return finish("refused", "authorization-replayed");
+    // 3. The effect, with its record, in one swap.
+    if (p.action === "revoke") {
       // Withdrawn for good: nothing more is launched, retried or delivered under it. A process
       // already running is not interrupted by a revocation (that is `cancel`); its delivery is
-      // refused at the recheck before it.
-      await write(job.operationId, (j) => {
-        if ((j.controlHistory ?? []).includes(command.commandId)) return null;
-        let next = mark({
-          ...j,
-          revokedAuthorizations: [
-            ...new Set([...(j.revokedAuthorizations ?? []), command.authorizationId]),
-          ].slice(-100),
-        });
+      // refused at the recheck before it, which reads the stored job.
+      let wrote = false;
+      await write(jobId, (j) => {
+        if (done(j)) return null;
+        wrote = true;
+        let next = mark(
+          {
+            ...j,
+            revokedAuthorizations: [
+              ...new Set([...(j.revokedAuthorizations ?? []), p.authorizationId]),
+            ].slice(-100),
+          },
+          "applied",
+        );
         if (
           next.state === "ready" &&
-          next.authorization?.authorization.authorizationId === command.authorizationId
+          next.authorization?.authorization.authorizationId === p.authorizationId
         )
           next = transition(next, "awaiting_authorization", now(), "authorization-revoked");
         return next;
       });
-      return done("applied");
+      return wrote ? item("applied") : null;
     }
-    if (command.action === "cancel") {
-      try {
-        await cancel(job.operationId, mark);
-        return done("applied");
-      } catch (error) {
-        if (!(error instanceof DispatchError)) throw error;
-        await write(job.operationId, (j) =>
-          (j.controlHistory ?? []).includes(command.commandId) ? null : mark(j),
-        );
-        return done("no-op", error.code);
-      }
+    if (p.action === "cancel") {
+      // Narrowing: honoured however late it is settled.
+      const r = await cancel(jobId, { id: p.commandId, mark });
+      return r.duplicate ? null : item(r.outcome as CommandOutcome, r.reason);
     }
+    // A retry widens: its own lifetime and its signer's key are checked again now.
+    if (Date.parse(p.expiresAt) <= clock()) return finish("refused", "authorization-expired");
+    let keys: Awaited<ReturnType<typeof keysFor>>["keys"];
     try {
-      await retry(job.operationId, { execute: true, mark });
-      return done("applied");
+      ({ keys } = await keysFor(entry, ports));
+    } catch {
+      return item("deferred", "keys-unreadable");
+    }
+    if (!keys.some((k) => k.keyId === p.keyId)) return finish("refused", "authorization-revoked");
+    try {
+      const r = (await retry(jobId, { execute: true, command: { id: p.commandId, mark } })) as {
+        duplicate?: boolean;
+        outcome?: CommandOutcome;
+        reason?: string;
+      };
+      return r.duplicate ? null : item(r.outcome ?? "applied", r.reason);
     } catch (error) {
       if (!(error instanceof DispatchError)) throw error;
-      await write(job.operationId, (j) =>
-        (j.controlHistory ?? []).includes(command.commandId) ? null : mark(j),
-      );
-      return done("refused", String(error.detail.reason ?? error.code));
+      const reason = String(error.detail.reason ?? error.code);
+      // A read that failed decides nothing: the command stays reserved and is tried again.
+      if (reason === "prepare-failed") return item("deferred", "recheck-failed");
+      return finish("refused", reason);
     }
   }
 
   /**
-   * Reads the specification issues of this repository's open jobs for owner-signed
-   * authorizations (jobs still waiting for one) and commands (every job not finished): the same
-   * outbound poll that finds work, no listener. Bounded: the 25 most recently changed jobs.
+   * Reads owner-signed authorizations and commands on the same outbound poll that finds work.
+   * First the journal (commands reserved earlier finish, even if their comment is gone). Then,
+   * fairly, up to `MAX_CONTROL_ISSUES` specification issues of open jobs, taking turns from a
+   * persisted rotation, so continuous new work never starves an older job: an issue is read at
+   * least once every ceil(issues / 25) polls.
    */
   async function pollControl(
+    key: string,
     entry: RepositoryEntry,
     ports: RepositoryPorts,
     skip: ReadonlySet<string>,
@@ -719,35 +822,98 @@ export function createDispatcher(options: DispatcherOptions) {
     const out: ControlItem[] = [];
     const a = config.authorization;
     if (!a.signed || !a.issueComments) return out;
-    const jobs = (await store.list())
-      .filter(
-        (j) =>
-          j.candidate.repositoryId === entry.repositoryId &&
-          !TERMINAL_STATES.includes(j.state) &&
-          !skip.has(j.operationId),
-      )
-      .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))
-      .slice(0, 25);
-    if (jobs.length === 0) return out;
+    const open = (await store.list()).filter(
+      (j) => j.candidate.repositoryId === entry.repositoryId && !TERMINAL_STATES.includes(j.state),
+    );
+    if (a.commands)
+      for (const j of open)
+        for (const p of [...(j.controlPending ?? [])]) {
+          const settled = await settle(j.operationId, p, entry, ports);
+          if (settled) out.push(settled);
+        }
+    const eligible = open.filter((j) => !skip.has(j.operationId));
+    const issues = [...new Set(eligible.map((j) => j.candidate.issue))].sort((x, y) => x - y);
+    if (issues.length === 0) return out;
     const { keys } = await keysFor(entry, ports);
     if (keys.length === 0) return out;
-    const read = new Map<number, { commentId: number; body: string }[]>();
-    for (const job of jobs) {
-      const issue = job.candidate.issue;
-      if (!read.has(issue)) read.set(issue, (await ports.tracker.comments(issue)).slice(-200));
-      const comments = read.get(issue) ?? [];
-      if (job.state === "discovered" || job.state === "awaiting_authorization")
-        await fromComments(job, entry, ports, comments, out);
-      if (!a.commands) continue;
-      for (const comment of comments)
-        for (const raw of commandsInComment(comment.body)) {
-          const fresh = (await store.get(job.operationId)) ?? job;
-          if (TERMINAL_STATES.includes(fresh.state)) break;
-          const item = await applyCommand(fresh, raw, keys, entry.repository);
-          if (item) out.push(item);
-        }
+    const rotation = `control-rotation-${key}`;
+    const last = (await store.marker(rotation))?.issue;
+    const after = typeof last === "number" ? last : 0;
+    const turn = [...issues.filter((i) => i > after), ...issues.filter((i) => i <= after)].slice(
+      0,
+      MAX_CONTROL_ISSUES,
+    );
+    for (const issue of turn) {
+      const jobs = eligible.filter((j) => j.candidate.issue === issue);
+      try {
+        out.push(...(await pollIssue(key, entry, ports, issue, jobs, keys)));
+      } catch (error) {
+        if (error instanceof DispatchError) throw error;
+        // Nothing moved: no watermark, no reservation lost. The issue is read again on its turn.
+        out.push({
+          repository: entry.repository,
+          jobId: (jobs[0] as JobRecord).operationId,
+          type: "command",
+          id: null,
+          outcome: "deferred",
+          reason: "comments-unreadable",
+        });
+      }
     }
-    return out.slice(0, 50);
+    await store.setMarker(rotation, { issue: turn.at(-1) ?? 0, at: now() });
+    return out.slice(0, 200);
+  }
+
+  /**
+   * One issue's comments for its open jobs, oldest first, every page. Narrowing commands (cancel,
+   * revoke) are settled before grants and retries. With a job still waiting for its
+   * authorization the whole thread is read; otherwise only what changed since the watermark,
+   * which moves only past comments that were read completely.
+   */
+  async function pollIssue(
+    key: string,
+    entry: RepositoryEntry,
+    ports: RepositoryPorts,
+    issue: number,
+    jobs: readonly JobRecord[],
+    keys: Awaited<ReturnType<typeof keysFor>>["keys"],
+  ): Promise<ControlItem[]> {
+    const out: ControlItem[] = [];
+    const waiting = jobs.filter(
+      (j) => j.state === "discovered" || j.state === "awaiting_authorization",
+    );
+    const watermark = `control-comments-${key}-${issue}`;
+    const marker = await store.marker(watermark);
+    const since = waiting.length === 0 && typeof marker?.since === "string" ? marker.since : null;
+    const comments = [
+      ...(await ports.tracker.comments(issue, since !== null ? { since } : undefined)),
+    ].sort((x, y) => x.commentId - y.commentId);
+    const commands = config.authorization.commands
+      ? comments.flatMap((c) => commandsInComment(c.body))
+      : [];
+    const isRetry = (raw: unknown) =>
+      (raw as { command?: { action?: unknown } } | null)?.command?.action === "retry";
+    const byId = new Map(jobs.map((j) => [j.operationId, j]));
+    for (const raw of commands.filter((r) => !isRetry(r))) {
+      const r = await applyCommand(raw, keys, entry, ports, byId);
+      if (r) out.push(r);
+    }
+    for (const job of waiting) {
+      const fresh = (await store.get(job.operationId)) ?? job;
+      if (fresh.state === "discovered" || fresh.state === "awaiting_authorization")
+        await fromComments(fresh, entry, ports, comments, out);
+    }
+    for (const raw of commands.filter(isRetry)) {
+      const r = await applyCommand(raw, keys, entry, ports, byId);
+      if (r) out.push(r);
+    }
+    const stamps = comments.map((c) => c.updatedAt);
+    if (stamps.length > 0 && stamps.every((t): t is string => typeof t === "string")) {
+      const newest = [...stamps].sort().at(-1) as string;
+      if (typeof marker?.since !== "string" || newest > marker.since)
+        await store.setMarker(watermark, { since: newest, at: now() });
+    }
+    return out;
   }
 
   async function acceptSigned(
@@ -1460,7 +1626,7 @@ export function createDispatcher(options: DispatcherOptions) {
             await store.setMarker(`cursor-${key}`, { cursor: nextCursor, at: now() });
           // Owner-signed authorizations and commands for work already known, read on the same poll.
           if (opts.record && config.enabled)
-            controls.push(...(await pollControl(entry, ports, ingested)));
+            controls.push(...(await pollControl(key, entry, ports, ingested)));
         } catch (error) {
           if (error instanceof DispatchError) throw error;
           items.push({
@@ -1830,10 +1996,24 @@ export function createDispatcher(options: DispatcherOptions) {
         reason: job.candidate.kind === "initial" ? "specification-changed" : "review-changed",
       };
     if (!job.authorization) return { reason: "authorization-missing" };
+    // Revocations are read from the stored job, not this run's copy: another poller may have
+    // written one since. A signed authorization's key must still be trusted here.
+    const stored = (await store.get(job.operationId)) ?? job;
+    const source = job.authorization.source;
+    if (source.kind === "signed") {
+      let trusted: Awaited<ReturnType<typeof keysFor>>["keys"];
+      try {
+        ({ keys: trusted } = await keysFor(entry, ports));
+      } catch {
+        return { reason: "prepare-failed", detail: { step: "recheck" } };
+      }
+      if (!trusted.some((k) => k.keyId === source.keyId))
+        return { reason: "authorization-revoked", detail: { key: source.keyId } };
+    }
     try {
       bindAuthorization(job.authorization, job.candidate, {
         now: new Date(clock()),
-        revoked: revokedFor(job),
+        revoked: revokedFor(stored),
         ...(agent ? { agent } : {}),
         launches: phase === "launch",
       });
@@ -2499,29 +2679,32 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // --- owner commands -------------------------------------------------------------------
 
-  async function cancel(jobId: string, mark?: (j: JobRecord) => JobRecord) {
+  /** A signed command's own record, written in the same swap as its effect. */
+  type CommandRecord = {
+    id: string;
+    mark: (j: JobRecord, outcome: CommandOutcome, reason?: string) => JobRecord;
+  };
+
+  async function cancel(jobId: string, command?: CommandRecord) {
     if (!(await store.get(jobId))) fail("not-found", `no job ${jobId}`);
-    let outcome = "none" as "requested" | "cancelled" | "none";
+    let outcome = "none" as "requested" | "cancelled" | "none" | "duplicate";
     // Decided inside one compare-and-swap: a claim or a transition in between cannot slip past.
-    // A signed command's own record (`mark`) is written in the same swap as its effect.
     const j = await write(jobId, (cur) => {
+      if (command && (cur.controlHistory ?? []).includes(command.id)) {
+        outcome = "duplicate";
+        return null;
+      }
       const r = decide(cur);
-      return r && mark ? mark(r) : r;
+      if (!command) return r;
+      const result: CommandOutcome =
+        outcome === "cancelled" ? "applied" : outcome === "requested" ? "requested" : "no-op";
+      return command.mark(r ?? cur, result, outcome === "none" ? `state-${cur.state}` : undefined);
     });
     function decide(cur: JobRecord): JobRecord | null {
-      if (ACTIVE_STATES.includes(cur.state)) {
-        outcome = "requested";
-        // A request: the holder ends the process tree and moves the job once it has exited.
-        return cur.cancelRequested
-          ? null
-          : withEvent({ ...cur, cancelRequested: true }, now(), {
-              type: "note",
-              reasonCode: "cancelled-by-owner",
-            });
-      }
-      if (cur.state === "uncertain") {
-        // Its process or its delivery is not known to have ended, so it cannot simply be closed.
-        // The request is kept: the next reconciliation, automatic or `recover`, honours it.
+      if (ACTIVE_STATES.includes(cur.state) || cur.state === "uncertain") {
+        // A request: the holder ends the process tree and moves the job once it has exited. An
+        // uncertain job's process or delivery is not known to have ended: the request is kept,
+        // and the next reconciliation, automatic or `recover`, honours it.
         outcome = "requested";
         return cur.cancelRequested
           ? null
@@ -2537,15 +2720,20 @@ export function createDispatcher(options: DispatcherOptions) {
       outcome = "cancelled";
       return planned(transition(cur, "cancelled", now(), "cancelled-by-owner"));
     }
-    if (outcome === "none")
+    if (outcome === "none" && !command)
       fail("conflict", `${jobId} is ${j.state}: nothing to cancel`, { state: j.state });
-    return { jobId, state: j.state, cancelRequested: outcome === "requested" };
+    return {
+      jobId,
+      state: j.state,
+      cancelRequested: outcome === "requested",
+      duplicate: outcome === "duplicate",
+      outcome:
+        outcome === "cancelled" ? "applied" : outcome === "requested" ? "requested" : "no-op",
+      ...(outcome === "none" ? { reason: `state-${j.state}` } : {}),
+    };
   }
 
-  async function retry(
-    jobId: string,
-    opts: { execute: boolean; mark?: (j: JobRecord) => JobRecord },
-  ) {
+  async function retry(jobId: string, opts: { execute: boolean; command?: CommandRecord }) {
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
     if (job.state !== "blocked" && job.state !== "failed")
       fail("conflict", `only a blocked or failed job is retried; ${jobId} is ${job.state}`, {
@@ -2571,31 +2759,49 @@ export function createDispatcher(options: DispatcherOptions) {
     // The owner says the cause is fixed: the agent this job rested is asked again now.
     if (job.recovery?.agent && job.recovery.class === "provider-unavailable")
       await store.setMarker(`agent-${job.recovery.agent}`, { until: now(), reason: "retried" });
-    const mark = opts.mark ?? ((x: JobRecord) => x);
-    const j = await write(jobId, (cur) =>
-      cur.state === "blocked" || cur.state === "failed"
-        ? mark({
-            ...transition(cur, "ready", now(), "retried"),
-            notBefore: null,
-            // The owner's retry restarts the recovery budget; the step that remained is kept. Work
-            // recovered at its verified head needs only its delivery, never another agent launch
-            // (the delivery step reads the head again and refuses any other).
-            recovery: cur.recovery
-              ? {
-                  ...cur.recovery,
-                  automatic: 0,
-                  since: now(),
-                  nextRetryAt: null,
-                  stopped: null,
-                  ...(cur.reason === "recovered" && cur.verifiedHead && cur.checkout
-                    ? { action: "deliver" as const }
-                    : {}),
-                }
-              : null,
-          })
-        : null,
-    );
-    return { jobId, executed: true, state: j.state, checks };
+    // The state, the command's own record and its effect are one swap: two pollers settling the
+    // same signed retry, or a job that failed again in between, can never re-queue it twice.
+    const command = opts.command;
+    let duplicate = false;
+    let moved = false;
+    const mark = (x: JobRecord) => (command ? command.mark(x, "applied") : x);
+    const j = await write(jobId, (cur) => {
+      if (command && (cur.controlHistory ?? []).includes(command.id)) {
+        duplicate = true;
+        return null;
+      }
+      if (cur.state !== "blocked" && cur.state !== "failed")
+        return command ? command.mark(cur, "refused", `state-${cur.state}`) : null;
+      moved = true;
+      return mark({
+        ...transition(cur, "ready", now(), "retried"),
+        notBefore: null,
+        // The owner's retry restarts the recovery budget; the step that remained is kept. Work
+        // recovered at its verified head needs only its delivery, never another agent launch
+        // (the delivery step reads the head again and refuses any other).
+        recovery: cur.recovery
+          ? {
+              ...cur.recovery,
+              automatic: 0,
+              since: now(),
+              nextRetryAt: null,
+              stopped: null,
+              ...(cur.reason === "recovered" && cur.verifiedHead && cur.checkout
+                ? { action: "deliver" as const }
+                : {}),
+            }
+          : null,
+      });
+    });
+    return {
+      jobId,
+      executed: true,
+      state: j.state,
+      checks,
+      duplicate,
+      outcome: moved ? "applied" : "refused",
+      ...(!moved && !duplicate ? { reason: `state-${j.state}` } : {}),
+    };
   }
 
   /**
