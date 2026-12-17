@@ -1130,9 +1130,16 @@ export function createDispatcher(options: DispatcherOptions) {
     const g = j.authorization;
     if (!g) return null;
     const a = g.authorization;
-    if (g.launchesUsed >= a.maxLaunches) return null;
-    if (Date.parse(a.expiresAt) <= clock()) return null;
-    if (revokedFor(j).includes(a.authorizationId)) return null;
+    // Bound to this job's work as it is now, unexpired, unrevoked, a launch left in it.
+    try {
+      bindAuthorization(g, j.candidate, { now: new Date(clock()), revoked: revokedFor(j) });
+    } catch (error) {
+      if (error instanceof AuthorizationRefusal) return null;
+      throw error;
+    }
+    // And the job itself can still launch: attempts left, and an agent the grant names allowed.
+    if (j.attempts.length >= config.limits.maxAttempts) return null;
+    if (!a.agents.some((agent) => config.agents.allowed.includes(agent))) return null;
     return a.authorizationId;
   }
 
@@ -1685,6 +1692,16 @@ export function createDispatcher(options: DispatcherOptions) {
   /** Step ids the dispatcher may run with no further opt-in: what it made, nothing else. */
   const OWN_STEPS = new Set(["remove-checkout", "delete-local-branch", "mark-cleaned"]);
   const MAX_CLEANUP_ATTEMPTS = 5;
+  const FINAL_CLEANUP: readonly CleanupStateName[] = ["cleaned", "skipped"];
+  const WAITING_CLEANUP: readonly CleanupStateName[] = [
+    "awaiting-merge",
+    "eligible",
+    "awaiting-authorization",
+    "blocked",
+  ];
+  const CLEANUP_RECHECK_MS = 300_000;
+  /** When this process last read a job's cleanup (memory only: a restart reads it at once). */
+  const cleanupChecked = new Map<string, number>();
 
   /**
    * One delivered job's cleanup: observe the provider's merge, bind it to the published head,
@@ -1698,28 +1715,37 @@ export function createDispatcher(options: DispatcherOptions) {
     const policy = found?.entry.cleanup;
     if (!found || !policy) return false;
     const prior = job.cleanup ?? null;
-    if (prior && ["cleaned", "skipped"].includes(prior.state)) return false;
-    if (clock() - Date.parse(job.updatedAt) > policy.watchDays * 86_400_000 && !prior) return false;
+    if (prior && FINAL_CLEANUP.includes(prior.state)) return false;
+    // Watched for a bounded time after delivery, never past the ledger's own retention.
+    const horizonDays = Math.min(policy.watchDays, config.retention.days);
+    if (clock() - Date.parse(job.updatedAt) > horizonDays * 86_400_000) return false;
     // Another process is running it: its claim stands for a lease.
-    if (
-      prior?.state === "cleaning" &&
-      prior.claimedAt &&
-      clock() - Date.parse(prior.claimedAt) < config.limits.leaseSeconds * 1000
-    )
+    const leaseMs = config.limits.leaseSeconds * 1000;
+    const liveClaim = (c: CleanupState | null) =>
+      c?.state === "cleaning" && !!c.claimedAt && clock() - Date.parse(c.claimedAt) < leaseMs;
+    if (liveClaim(prior)) return false;
+    // Waiting states are read again at most every few minutes, not on every reconcile.
+    const last = cleanupChecked.get(job.operationId) ?? 0;
+    if (prior && WAITING_CLEANUP.includes(prior.state) && clock() - last < CLEANUP_RECHECK_MS)
       return false;
+    cleanupChecked.set(job.operationId, clock());
     const pr = job.pullRequest;
     const publishedHead = job.verifiedHead ?? job.head ?? null;
     const ports = portsFor(found.key, found.entry);
+    // By default a write never replaces a finished cleanup or another process's live claim; a
+    // claim and its own outcome pass their own check, made inside the same swap.
+    const ordinary = (c: CleanupState | null) =>
+      !(c && FINAL_CLEANUP.includes(c.state)) && !liveClaim(c);
     const set = async (
       state: CleanupStateName,
       reason: string | null,
       over: Partial<CleanupState> = {},
-      expect?: (c: CleanupState | null) => boolean,
+      expect: (c: CleanupState | null) => boolean = ordinary,
     ): Promise<boolean> => {
       let wrote = false;
       await write(job.operationId, (j) => {
         const was = j.cleanup ?? null;
-        if (j.state !== "completed" || (expect && !expect(was))) return null;
+        if (j.state !== "completed" || !expect(was)) return null;
         const next: CleanupState = {
           state,
           reason,
@@ -1739,6 +1765,8 @@ export function createDispatcher(options: DispatcherOptions) {
           was.state === next.state &&
           was.reason === next.reason &&
           was.mergedHead === next.mergedHead &&
+          was.attempts === next.attempts &&
+          was.claimedAt === next.claimedAt &&
           JSON.stringify(was.steps) === JSON.stringify(next.steps)
         )
           return null;
@@ -1766,17 +1794,22 @@ export function createDispatcher(options: DispatcherOptions) {
     const observed = { mergedHead: read.headSha, mergeObservedAt: prior?.mergeObservedAt ?? now() };
     // Bound to what was published: a pull request whose head moved after delivery merged
     // something this job did not verify.
-    if (!publishedHead || read.headSha !== publishedHead)
-      return set("blocked", "head-changed", observed);
-    const revision = (await store.list()).some(
+    const revisions = (await store.list()).filter(
       (o) =>
         o.operationId !== job.operationId &&
         o.candidate.kind === "revision" &&
         o.candidate.revision?.pullRequest === pr &&
-        o.candidate.repositoryId === job.candidate.repositoryId &&
-        !TERMINAL_STATES.includes(o.state),
+        o.candidate.repositoryId === job.candidate.repositoryId,
     );
-    if (revision) return set("blocked", "revision-active", observed);
+    // A revision delivered on the same pull request owns its cleanup: one cleanup per initiative.
+    if (job.candidate.kind === "initial" && revisions.some((o) => o.state === "completed"))
+      return set("skipped", "revision-delivered", observed);
+    // Bound to what was published: a pull request whose head moved after delivery merged
+    // something this job did not verify.
+    if (!publishedHead || read.headSha !== publishedHead)
+      return set("blocked", "head-changed", observed);
+    if (revisions.some((o) => !TERMINAL_STATES.includes(o.state)))
+      return set("blocked", "revision-active", observed);
     if (!ports.lifecycle.cleanup)
       return set("awaiting-authorization", "cleanup-unsupported", observed);
     if (policy.mode === "manual") return set("awaiting-authorization", "cleanup-manual", observed);
@@ -1807,38 +1840,48 @@ export function createDispatcher(options: DispatcherOptions) {
     if (policy.mode === "plan") return set("eligible", null, { ...observed, steps });
     if ((prior?.attempts ?? 0) >= MAX_CLEANUP_ATTEMPTS)
       return set("blocked", "cleanup-exhausted", { ...observed, steps });
-    // Claimed in one swap: two pollers never run the same cleanup at once.
+    // Claimed in one swap: two pollers never run the same cleanup at once. A claim takes over
+    // only what it read: no record, a waiting or failed one, or the very stale claim it saw.
+    const token = now();
     const claimed = await set(
       "cleaning",
       null,
-      { ...observed, steps, attempts: (prior?.attempts ?? 0) + 1, claimedAt: now() },
-      (c) => (c?.state ?? null) !== "cleaning" || prior?.state === "cleaning",
+      { ...observed, steps, attempts: (prior?.attempts ?? 0) + 1, claimedAt: token },
+      (c) =>
+        (c?.state ?? null) === (prior?.state ?? null) &&
+        (c?.claimedAt ?? null) === (prior?.claimedAt ?? null) &&
+        (c?.attempts ?? 0) === (prior?.attempts ?? 0) &&
+        !(c && FINAL_CLEANUP.includes(c.state)) &&
+        !liveClaim(c),
     );
     if (!claimed) return false;
+    // The outcome is written only over this claim, never over another process's.
+    const mine = (c: CleanupState | null) => c?.state === "cleaning" && c.claimedAt === token;
     try {
       const r = await ports.lifecycle.cleanup({
         initiative: job.initiative,
         pullRequest: pr,
         execute: true,
+        // What runs is what was approved: the plan's steps, each allowed above.
+        allowSteps: steps,
       });
-      return (
-        (await set(
-          r.status === "cleaned" ? "cleaned" : "failed",
-          r.status === "cleaned" ? null : "cleanup-incomplete",
-          {
-            steps: r.steps.slice(0, 32),
-          },
-        )) || true
+      await set(
+        r.status === "cleaned" ? "cleaned" : "failed",
+        r.status === "cleaned" ? null : "cleanup-incomplete",
+        { steps: r.steps.slice(0, 32) },
+        mine,
       );
+      return true;
     } catch (error) {
       if (error instanceof LifecycleError && error.kind === "refused")
-        return (
-          (await set(
-            error.code === "authorization-required" ? "awaiting-authorization" : "blocked",
-            error.code,
-          )) || true
+        await set(
+          error.code === "authorization-required" ? "awaiting-authorization" : "blocked",
+          error.code,
+          {},
+          mine,
         );
-      return (await set("failed", "cleanup-failed")) || true;
+      else await set("failed", "cleanup-failed", {}, mine);
+      return true;
     }
   }
 
@@ -1849,11 +1892,12 @@ export function createDispatcher(options: DispatcherOptions) {
     const automatic =
       opts.automatic !== false && rc.enabled && config.enabled && !(await store.paused());
     for (const job of await store.list()) {
-      try {
-        if (await reconcileCleanup(job)) changed += 1;
-      } catch (error) {
-        if (error instanceof DispatchError) throw error;
-      }
+      if (opts.automatic !== false && config.enabled)
+        try {
+          if (await reconcileCleanup(job)) changed += 1;
+        } catch (error) {
+          if (error instanceof DispatchError) throw error;
+        }
       if (automatic)
         try {
           if ((await resumeDue(job)) || (await resolveUncertain(job)) || (await watchChecks(job))) {
@@ -2358,6 +2402,7 @@ export function createDispatcher(options: DispatcherOptions) {
       await afterCycle();
       return { ran: false, reason: c.reason, job: c.job ? summarize(c.job) : null };
     }
+    progressed();
     const stopPulse = startPulse();
     let final: JobRecord;
     try {
@@ -2371,14 +2416,28 @@ export function createDispatcher(options: DispatcherOptions) {
   }
 
   /** The heartbeat, then one webhook delivery pass. A failure here never stops dispatching. */
-  async function afterCycle() {
+  async function afterCycle(opts: { heartbeat?: boolean } = {}) {
     const o = options.observability;
     if (!o) return [];
-    try {
-      o.heartbeat.write(new Date(clock()).toISOString());
-    } catch {}
+    if (opts.heartbeat !== false)
+      try {
+        o.heartbeat.write(new Date(clock()).toISOString());
+      } catch {}
     return deliverEvents().catch(() => []);
   }
+
+  /**
+   * Liveness is the loop's, not a timer's: the heartbeat a pulse writes says that the dispatcher
+   * made progress recently (a cycle stage, a running job's lease renewal) or is sleeping on
+   * purpose between cycles. A loop stuck on a hung read stops it, and goes stale.
+   */
+  let progressAt = clock();
+  let idleUntil = 0;
+  const progressed = () => {
+    progressAt = clock();
+  };
+  const alive = () =>
+    clock() < idleUntil || clock() - progressAt < config.events.staleAfterSeconds * 1000;
 
   /**
    * The pulse (issue #175): the heartbeat and one delivery pass on their own timer, single-flight,
@@ -2387,7 +2446,7 @@ export function createDispatcher(options: DispatcherOptions) {
   let pulsing: Promise<unknown> | null = null;
   function pulse(): Promise<unknown> {
     if (!pulsing)
-      pulsing = afterCycle().finally(() => {
+      pulsing = afterCycle({ heartbeat: alive() }).finally(() => {
         pulsing = null;
       });
     return pulsing;
@@ -2414,7 +2473,9 @@ export function createDispatcher(options: DispatcherOptions) {
       env: options.env,
       fetch: o.fetch,
       now: clock,
-      ...(o.lifecycle ? { lifecycle: o.lifecycle } : {}),
+      ...(o.lifecycle
+        ? { lifecycle: o.lifecycle, lifecycleRetentionMs: config.retention.days * 86_400_000 }
+        : {}),
     });
   }
 
@@ -2691,6 +2752,7 @@ export function createDispatcher(options: DispatcherOptions) {
           : null,
       )
         .then((j) => {
+          progressed();
           if (j.cancelRequested) abort.abort();
         })
         .catch(() => {});
@@ -3929,6 +3991,7 @@ export function createDispatcher(options: DispatcherOptions) {
     try {
       while (!opts.drain.aborted && !opts.abort.aborted) {
         n += 1;
+        progressed();
         let errors = 0;
         let scanned = 0;
         let started = 0;
@@ -3938,7 +4001,9 @@ export function createDispatcher(options: DispatcherOptions) {
             scanned = items.length;
             errors = items.filter((i) => i.action === "error").length;
           }
+          progressed();
           await reconcile();
+          progressed();
           // Hourly: stub superseded versions so a long watch does not grow the ledger unbounded.
           if (clock() - retained >= 3_600_000) {
             retained = clock();
@@ -3957,7 +4022,9 @@ export function createDispatcher(options: DispatcherOptions) {
           errors += 1;
         }
         backoff = errors > 0 ? Math.min(backoff + 1, 6) : 0;
+        progressed();
         await pulse();
+        await afterCycle();
         opts.onCycle?.({ n, scanned, started, errors });
         if (opts.maxCycles !== undefined && n >= opts.maxCycles) break;
         const base = interval * 2 ** backoff;
@@ -3966,7 +4033,12 @@ export function createDispatcher(options: DispatcherOptions) {
         const wake = () => stop.abort();
         opts.drain.addEventListener("abort", wake, { once: true });
         opts.abort.addEventListener("abort", wake, { once: true });
-        await sleep(Math.min(base + jitter, 3_600_000), stop.signal);
+        const nap = Math.min(base + jitter, 3_600_000);
+        // Sleeping between cycles is not being stuck: alive until the wake-up is due.
+        idleUntil = clock() + nap;
+        await sleep(nap, stop.signal);
+        idleUntil = 0;
+        progressed();
         opts.drain.removeEventListener("abort", wake);
         opts.abort.removeEventListener("abort", wake);
       }
@@ -3974,7 +4046,9 @@ export function createDispatcher(options: DispatcherOptions) {
     } finally {
       stopPulse();
     }
+    // Join a pass in flight, then one more that reads the final events.
     await pulse();
+    await afterCycle();
     return { cycles: n, mode };
   }
 

@@ -242,7 +242,17 @@ export interface LifecyclePort {
    * head, no open pull request of the branch, resolved writes, isolated clone) and authorization;
    * resumable, each step journaled. A refusal is a `LifecycleError` of kind `refused`.
    */
-  cleanup?(input: { initiative: string; pullRequest: number; execute: boolean }): Promise<{
+  cleanup?(input: {
+    initiative: string;
+    pullRequest: number;
+    execute: boolean;
+    /**
+     * With `execute`, the step ids the dispatcher approved from the plan: the lifecycle refuses
+     * (kind `refused`) any pending step outside them, and a pull request of another initiative,
+     * before any step runs. An embedder that cannot enforce this must refuse to execute.
+     */
+    allowSteps?: string[];
+  }): Promise<{
     status: "planned" | "cleaned" | "incomplete";
     steps: string[];
     failedStep?: string;

@@ -17,6 +17,7 @@ import {
   jobIdFor,
   releaseRepositories,
   SCHEMAS,
+  scanCheckoutBoundary,
   type WebhookState,
   type WebhookStateStore,
 } from "../src/index.ts";
@@ -25,6 +26,7 @@ import {
   type LifecycleCloudEvent,
   lifecycleCloudEvent,
   lifecycleEventKey,
+  parseLifecycleEvent,
 } from "../src/lifecycle.ts";
 import {
   config,
@@ -838,5 +840,318 @@ describe("H: lifecycle events reach an opted-in webhook target, once, in scope",
     r.clock.now += 24 * 3_600_000;
     await r.dispatcher.deliverEvents();
     expect(posted).toEqual([event("validations/0").id]);
+  });
+});
+
+// --- review fixes (independent recovery/concurrency review) ---------------------------------------
+
+describe("G review: cleanup claims, plans and revisions", () => {
+  const SAFE = ["remove-checkout", "delete-local-branch", "mark-cleaned"];
+  async function deliveredJob() {
+    const world = newWorld();
+    world.cleanup = { steps: [...SAFE], results: [], calls: [] };
+    const r = rig({
+      world,
+      config: config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/nonexistent/primary/widgets",
+            cleanup: { mode: "execute" },
+          },
+        },
+      }),
+    });
+    await r.dispatcher.scan({ record: true });
+    const [job] = await r.store.list();
+    const id = (job as JobRecord).operationId;
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST });
+    await r.dispatcher.runOnce({ execute: true });
+    const done = (await r.store.get(id)) as JobRecord;
+    const head = done.verifiedHead ?? done.head ?? "";
+    r.world.prs.set(77, {
+      open: false,
+      merged: true,
+      headSha: head,
+      baseBranch: "main",
+      sameRepository: true,
+      initiative: { ticket: "ACME-101", issue: 12, digest: DIGEST },
+    });
+    return { r, id, head };
+  }
+
+  test("a stale cleaning claim (a crash after the claim) is taken again and finishes", async () => {
+    const { r, id, head } = await deliveredJob();
+    await r.store.update(id, (j) => ({
+      ...j,
+      cleanup: {
+        state: "cleaning",
+        reason: null,
+        pullRequest: 77,
+        mergedHead: head,
+        publishedHead: head,
+        mergeObservedAt: "2026-12-15T09:00:00.000Z",
+        steps: SAFE,
+        attempts: 1,
+        claimedAt: "2026-12-15T09:00:00.000Z",
+        updatedAt: "2026-12-15T09:00:00.000Z",
+      },
+    }));
+    r.clock.now += 2 * 3_600_000;
+    await r.dispatcher.reconcile();
+    const c = ((await r.store.get(id)) as JobRecord).cleanup;
+    expect(c).toMatchObject({ state: "cleaned", attempts: 2 });
+    expect(r.world.cleanup?.calls.filter((x) => x.startsWith("execute"))).toEqual([
+      "execute:ACME-101#77",
+    ]);
+  });
+
+  test("a live claim of another process is left alone", async () => {
+    const { r, id, head } = await deliveredJob();
+    await r.store.update(id, (j) => ({
+      ...j,
+      cleanup: {
+        state: "cleaning",
+        reason: null,
+        pullRequest: 77,
+        mergedHead: head,
+        publishedHead: head,
+        mergeObservedAt: new Date(r.clock.now).toISOString(),
+        steps: SAFE,
+        attempts: 1,
+        claimedAt: new Date(r.clock.now).toISOString(),
+        updatedAt: new Date(r.clock.now).toISOString(),
+      },
+    }));
+    await r.dispatcher.reconcile();
+    expect(r.world.cleanup?.calls).toEqual([]);
+  });
+
+  test("a plan-only recover never runs a cleanup", async () => {
+    const { r, id } = await deliveredJob();
+    await r.dispatcher.recover(id, { execute: false, terminate: false }).catch(() => {});
+    expect(r.world.cleanup?.calls).toEqual([]);
+    expect(((await r.store.get(id)) as JobRecord).cleanup ?? null).toBe(null);
+  });
+
+  test("a cleaned job is never claimed again", async () => {
+    const { r, id } = await deliveredJob();
+    await r.dispatcher.reconcile();
+    expect(((await r.store.get(id)) as JobRecord).cleanup?.state).toBe("cleaned");
+    r.clock.now += 2 * 3_600_000;
+    await r.dispatcher.reconcile();
+    expect(r.world.cleanup?.calls.filter((x) => x.startsWith("execute")).length).toBe(1);
+  });
+
+  test("once a revision of the pull request is delivered, the original job leaves cleanup to it", async () => {
+    const { r, id, head } = await deliveredJob();
+    const job = (await r.store.get(id)) as JobRecord;
+    const { job: revision } = await r.store.record(
+      {
+        ...job.candidate,
+        kind: "revision",
+        revision: {
+          pullRequest: 77,
+          reviewedHead: head,
+          reviewDigest: "c".repeat(64),
+          reviewCommentId: 1,
+        },
+      },
+      { priority: 0, deadlineHours: 24, maxQueue: 50 },
+    );
+    await r.store.update(revision.operationId, (j) => ({ ...j, state: "completed" }));
+    r.world.prs.set(77, {
+      ...(r.world.prs.get(77) as NonNullable<ReturnType<typeof r.world.prs.get>>),
+      headSha: "e".repeat(40),
+    });
+    await r.dispatcher.reconcile();
+    expect(((await r.store.get(id)) as JobRecord).cleanup).toMatchObject({
+      state: "skipped",
+      reason: "revision-delivered",
+    });
+  });
+});
+
+describe("AUTH-06 review: a grant that can no longer launch is not live", () => {
+  test("a grant bound to a specification that has since changed does not block a new one", async () => {
+    const r = rig();
+    const owner = ownerKey(r.world);
+    await r.dispatcher.scan({ record: true });
+    const [job] = await r.store.list();
+    const id = (job as JobRecord).operationId;
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST });
+    // The job's attempts are used up (limits.maxAttempts 2): its grant cannot launch again.
+    await r.store.update(id, (j) => ({
+      ...j,
+      state: "failed",
+      attempts: [1, 2].map((n) => ({
+        n,
+        agent: "claude-code",
+        agentVersion: null,
+        startedAt: new Date(r.clock.now).toISOString(),
+        endedAt: new Date(r.clock.now).toISOString(),
+        phase: "exited" as const,
+        process: null,
+        exit: null,
+        outcome: null,
+        outputDigest: null,
+        outputTail: null,
+      })),
+    }));
+    await r.dispatcher.authorize({ jobId: id, envelope: signedAuthorization(owner) });
+    expect((await r.store.get(id))?.authorization?.source.kind).toBe("signed");
+  });
+});
+
+describe("SEC-01 review: links deeper in the tree", () => {
+  test("a .env link inside a package in node_modules, or a nested node_modules, is found", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "comforge-boundary-"));
+    const outside = path.join(root, "outside");
+    mkdirSync(outside);
+    writeFileSync(path.join(outside, ".env"), "X=1\n");
+    const checkout = path.join(root, "checkout");
+    mkdirSync(path.join(checkout, "node_modules", "pkg"), { recursive: true });
+    symlinkSync(path.join(outside, ".env"), path.join(checkout, "node_modules", "pkg", ".env"));
+    mkdirSync(path.join(checkout, "src", "node_modules", ".cache"), { recursive: true });
+    symlinkSync(outside, path.join(checkout, "src", "node_modules", ".cache", "home"));
+    const r = scanCheckoutBoundary(checkout);
+    expect(r.ok).toBe(false);
+    expect(r.problems.map((p) => p.name).sort()).toEqual([
+      "node_modules/pkg/.env",
+      "src/node_modules/.cache/home",
+    ]);
+  });
+});
+
+describe("H review: lifecycle delivery never skips, never drains", () => {
+  const ev = (key: string, at: string, repository = REPO, repositoryId = REPO_ID) =>
+    lifecycleCloudEvent(
+      { step: "verified", key, at, outcome: "succeeded", origin: "local-action" },
+      { repositoryId, repository, initiative: "ACME-101" },
+    );
+  const target = config({
+    events: {
+      webhooks: [
+        {
+          id: "host",
+          url: "http://127.0.0.1:9/events",
+          secretEnv: "COMFORGE_WEBHOOK_SECRET",
+          repositories: [REPO],
+          lifecycle: true,
+        },
+      ],
+    },
+  });
+  function live(events: LifecycleCloudEvent[]): CloudEventProducer<LifecycleCloudEvent> {
+    return {
+      types: [LIFECYCLE_EVENT_TYPE],
+      async page(cursor, limit) {
+        const sorted = [...events].sort((a, b) =>
+          lifecycleEventKey(a).localeCompare(lifecycleEventKey(b)),
+        );
+        const after = sorted.filter((e) => !cursor || lifecycleEventKey(e) > cursor);
+        const page = after.slice(0, limit);
+        return {
+          events: page,
+          nextCursor: page.at(-1) ? lifecycleEventKey(page.at(-1) as LifecycleCloudEvent) : cursor,
+          more: after.length > page.length,
+        };
+      },
+    };
+  }
+
+  test("a fact that appears later with an earlier time (an unreadable repository read again) is still sent", async () => {
+    const o = observed();
+    const events = [ev("validations/5", "2026-12-15T09:50:00.000Z")];
+    const ids: string[] = [];
+    const r = rig({
+      config: target,
+      observability: {
+        ...o.observability,
+        fetch: (async (_u: string, init?: RequestInit) => {
+          ids.push(JSON.parse(String(init?.body)).id);
+          return new Response(null, { status: 204 });
+        }) as unknown as typeof fetch,
+        lifecycle: live(events),
+      } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    await r.dispatcher.deliverEvents();
+    // An hour older than what was delivered: a time cursor would pass it over.
+    events.push(ev("validations/1", "2026-12-15T08:00:00.000Z"));
+    await r.dispatcher.deliverEvents();
+    await r.dispatcher.deliverEvents();
+    expect(ids).toEqual([events[0]?.id, events[1]?.id]);
+  });
+
+  test("a receiver that refuses the type (not opted in) keeps the history for later, not drained", async () => {
+    const o = observed();
+    let accept = false;
+    const ids: string[] = [];
+    const r = rig({
+      config: target,
+      observability: {
+        ...o.observability,
+        fetch: (async (_u: string, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body));
+          if (body.type === LIFECYCLE_EVENT_TYPE && !accept)
+            return new Response(JSON.stringify({ error: "invalid:type" }), { status: 422 });
+          ids.push(body.id);
+          return new Response(null, { status: 204 });
+        }) as unknown as typeof fetch,
+        lifecycle: live([
+          ev("validations/0", "2026-12-15T09:00:00.000Z"),
+          ev("validations/1", "2026-12-15T09:01:00.000Z"),
+        ]),
+      } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    await r.dispatcher.deliverEvents();
+    expect(ids).toEqual([]);
+    accept = true;
+    r.clock.now += 24 * 3_600_000;
+    await r.dispatcher.deliverEvents();
+    expect(ids.length).toBe(2);
+  });
+
+  test("the contract refuses an absolute path as an identifier", () => {
+    const e = ev("validations/0", "2026-12-15T09:00:00.000Z");
+    const p = parseLifecycleEvent({
+      ...e,
+      data: { ...e.data, detail: { where: ["", "Users", "someone"].join("/") } },
+    });
+    expect(p.ok).toBe(false);
+  });
+});
+
+describe("RUN-01 review: the heartbeat is the loop's, not the timer's", () => {
+  test("a scan stuck on a hung read lets the heartbeat go stale; progress refreshes it", async () => {
+    const o = observed();
+    const r = rig({
+      config: config({ events: { staleAfterSeconds: 60 } }),
+      observability: o.observability as never,
+    });
+    let release: () => void = () => {};
+    r.world.discoverGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const drain = new AbortController();
+    const watching = r.dispatcher.watch({
+      drain: drain.signal,
+      abort: drain.signal,
+      maxCycles: 1,
+      sleep: async () => {},
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    // Past staleness while the scan hangs: the pulse keeps running but writes no heartbeat.
+    r.clock.now += 5 * 60_000;
+    const before = o.beats.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(o.beats.length).toBe(before);
+    release();
+    await watching;
+    // The cycle finished: progress, and its heartbeat.
+    expect(o.beats.length).toBeGreaterThan(before);
   });
 });

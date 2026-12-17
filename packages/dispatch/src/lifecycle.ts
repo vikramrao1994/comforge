@@ -177,7 +177,8 @@ export const lifecycleEventKey = (
 const Identifier = z
   .string()
   .max(200)
-  .regex(/^[\w.:/@#+=,-]*$/, "an identifier");
+  .regex(/^[\w.:/@#+=,-]*$/, "an identifier")
+  .refine((v) => !/^(?:\/|[A-Za-z]:)/.test(v) && !v.includes(".."), "not a path");
 
 export const LifecycleDataSchema = z
   .object({

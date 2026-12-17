@@ -32,9 +32,6 @@ export interface BoundaryReport {
 
 export const DEFAULT_MAX_ENTRIES = 200_000;
 
-/** Directories whose contents are never the agent's work tree: Git's own, and installed packages. */
-const SHALLOW = new Set(["node_modules"]);
-
 const ENV_NAME = /^\.env(?:$|[.-])/i;
 
 function inside(root: string, target: string): boolean {
@@ -60,11 +57,11 @@ export function scanCheckoutBoundary(
   const problems: BoundaryProblem[] = [];
   let scanned = 0;
   const name = (abs: string) => path.relative(root, abs).split(path.sep).join("/").slice(0, 160);
-  // Depth-first; `shallow` directories are listed (their own links are checked: a workspace or a
-  // package manager's link lives there) but not descended into.
-  const stack: { dir: string; shallow: boolean }[] = [{ dir: root, shallow: false }];
+  // Depth-first over the whole tree, installed packages included: a link one level down is a
+  // link all the same. Bounded by `max` entries, and refused when the bound is reached.
+  const stack: string[] = [root];
   while (stack.length > 0) {
-    const { dir, shallow } = stack.pop() as { dir: string; shallow: boolean };
+    const dir = stack.pop() as string;
     let entries: string[];
     try {
       entries = readdirSync(dir);
@@ -103,13 +100,7 @@ export function scanCheckoutBoundary(
           });
         continue;
       }
-      if (!st.isDirectory()) continue;
-      if (shallow) {
-        // A scoped package directory (`@scope/name`) is one level deeper, and still shallow.
-        if (entry.startsWith("@")) stack.push({ dir: abs, shallow: true });
-        continue;
-      }
-      stack.push({ dir: abs, shallow: SHALLOW.has(entry) });
+      if (st.isDirectory()) stack.push(abs);
     }
   }
   return { ok: problems.length === 0, problems: problems.slice(0, 20), scanned };

@@ -794,7 +794,7 @@ export interface RepositoryFeed {
    * never changes `events`' oldest-first cursor: `resumeAfter` is the `after` a replay continues
    * from (the newest sequence retained), null when nothing was retained.
    */
-  tail(options?: { limit?: number; types?: readonly string[] }): {
+  tail?(options?: { limit?: number; types?: readonly string[] }): {
     events: EventsPage["events"];
     resumeAfter: number | null;
   };

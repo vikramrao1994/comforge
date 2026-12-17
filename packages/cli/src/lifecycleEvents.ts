@@ -15,7 +15,12 @@ import type { InitiativeRecord } from "./state.ts";
 const SHA = /^[0-9a-f]{40}$/;
 const IDENT = /^[\w.:/@#+=,-]{1,200}$/;
 const head = (s: string | null | undefined) => (s && SHA.test(s) ? { head: s } : {});
-const ident = (s: unknown) => (typeof s === "string" && IDENT.test(s) ? s : null);
+const ident = (s: unknown) =>
+  typeof s === "string" && IDENT.test(s) && !/^(?:\/|[A-Za-z]:)/.test(s) && !s.includes("..")
+    ? s
+    : null;
+/** What a key part may hold, as the contract's key does. */
+const KEY_PART = /^[\w.:@-]{1,80}$/;
 
 /** The order steps happen in, for facts recorded within the same instant. */
 const ORDER: readonly LifecycleFact["step"][] = [
@@ -136,7 +141,9 @@ function factsOf(r: Body): LifecycleFact[] {
   for (const [i, o] of (r.hostOperations ?? []).entries())
     facts.push({
       step: "write-recorded",
-      key: `host-operations/${i}`,
+      // The state is part of the key: a write that settles later is a new fact, never a
+      // resend of the uncertain one.
+      key: `host-operations/${i}/${o.state}`,
       at: o.at,
       // `sending`: written before the write ran, never settled: its effect is unknown.
       outcome:
@@ -160,7 +167,7 @@ function factsOf(r: Body): LifecycleFact[] {
         : {}),
     });
   for (const [id, step] of Object.entries(c?.steps ?? {}))
-    if (ident(id))
+    if (KEY_PART.test(id))
       facts.push({
         step: "cleanup-step",
         key: `cleanup/${id}`,

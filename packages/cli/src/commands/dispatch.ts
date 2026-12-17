@@ -664,9 +664,13 @@ function ports(
     },
     async cleanup(input) {
       // The lifecycle's own cleanup, by the pull request, with its checks and authorization.
+      // Bound to the job's initiative and, executing, to the steps the dispatcher approved:
+      // the lifecycle refuses anything else before a step runs.
       const r = await services.cleanup({
         target: String(input.pullRequest),
         execute: input.execute,
+        expectInitiative: input.initiative,
+        ...(input.execute ? { allowSteps: input.allowSteps ?? [] } : {}),
       });
       const v = unwrap(d, r) as {
         initiative?: unknown;
@@ -733,17 +737,25 @@ function lifecycleProducer(
         // again next time; its events are not lost, only later.
         continue;
       }
-      for (const record of records)
-        for (const { attempt, facts } of lifecycleFacts(record))
-          for (const fact of facts)
-            out.push(
-              d.lifecycleCloudEvent(fact, {
+      for (const record of records) {
+        // An initiative id the contract cannot carry is left out, as is a record that cannot be
+        // projected: each on its own, never the stream with it.
+        if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.ticket)) continue;
+        try {
+          for (const { attempt, facts } of lifecycleFacts(record))
+            for (const fact of facts) {
+              const e = d.lifecycleCloudEvent(fact, {
                 repositoryId: entry.repositoryId,
                 repository: entry.repository,
                 initiative: record.ticket,
                 attempt,
-              }),
-            );
+              });
+              if (d.parseLifecycleEvent(e).ok) out.push(e);
+            }
+        } catch {
+          // A damaged record: its events wait until it is readable.
+        }
+      }
     }
     return out.sort((a, b) => d.lifecycleEventKey(a).localeCompare(d.lifecycleEventKey(b)));
   };
@@ -822,6 +834,12 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
     options.action === "authorize" ||
     options.action === "enqueue" ||
     options.action === "watch" ||
+    options.action === "cancel" ||
+    options.action === "retry" ||
+    options.action === "recover" ||
+    options.action === "pause" ||
+    options.action === "resume" ||
+    (options.action === "events" && options.deliver === true && options.execute === true) ||
     (options.action === "run" && options.execute === true);
   if (writes && typeof d.fenceRepositories === "function") {
     const registry = path.join(path.dirname(d.defaultPaths(rt.env).state), "dispatch-owners");
@@ -892,6 +910,13 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       case "events": {
         if (options.format && options.format !== "journal" && options.format !== "cloudevents")
           return fail("usage", "--format is journal or cloudevents");
+        if (options.lifecycle && options.deliver)
+          return fail(
+            "usage",
+            "--lifecycle reads the lifecycle's events; delivery is --deliver alone (it covers targets with lifecycle: true)",
+          );
+        if (options.lifecycle && options.format === "journal")
+          return fail("usage", "lifecycle events have no journal form: --format cloudevents");
         if (options.deliver) {
           if (options.execute)
             return { action: "events", delivery: await dispatcher.deliverEvents() };
@@ -922,6 +947,19 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
                   ? `too short: ${t.secretEnv} needs at least ${d.MIN_WEBHOOK_KEY_BYTES} bytes`
                   : "present",
               pending,
+              // Lifecycle events this target would be sent now (targets with lifecycle: true).
+              ...(t.lifecycle && lifecycle
+                ? {
+                    lifecyclePending: await (async () => {
+                      const seen = observability.webhookState.read(`${t.id}--lifecycle`).seen;
+                      const names = new Set(t.repositories.map((r) => r.toLowerCase()));
+                      const all = await lifecycle.page(null, Number.MAX_SAFE_INTEGER);
+                      return all.events.filter(
+                        (e) => !seen[e.id] && names.has(e.data.repository.toLowerCase()),
+                      ).length;
+                    })(),
+                  }
+                : {}),
               cursor: st.cursor,
               failures: st.failures,
               nextAttemptAt: st.nextAttemptAt,

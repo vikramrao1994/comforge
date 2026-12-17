@@ -1544,6 +1544,13 @@ export async function cleanup(
     execute: boolean;
     allowMissingCompletion?: boolean;
     grantFile?: string;
+    /**
+     * Embedder only (cli 0.24.0, never a flag): the step ids it approved. A pending step outside
+     * them is refused before any step runs, so what runs is what was approved.
+     */
+    allowSteps?: readonly string[];
+    /** Embedder only (cli 0.24.0): the initiative the pull request must resolve to. */
+    expectInitiative?: string;
   },
 ): Promise<CommandResult> {
   const { rt, repo } = ctx;
@@ -1559,6 +1566,10 @@ export async function cleanup(
       (await adoptedInitiative(ctx, Number(options.target), pull.head.ref)) ??
       fail("not-found", `#${options.target} is not an initiative's pull request`);
   }
+  if (options.expectInitiative !== undefined && id !== options.expectInitiative)
+    fail("conflict", `#${options.target} is another initiative's pull request`, {
+      expected: options.expectInitiative,
+    });
   const { record, trusted } = await loadInitiative(ctx, id);
   const policy = trusted.cleanup;
   const { remote, baseBranch } = trusted.repository;
@@ -1672,6 +1683,13 @@ export async function cleanup(
   const actions = pending.map((st) => st.action);
   // cli 0.24.0: the same steps by id, for an embedder that gates which may run (dispatch).
   const stepIds = pending.map((st) => st.id);
+  const unapproved = options.allowSteps
+    ? stepIds.filter((s) => !options.allowSteps?.includes(s))
+    : [];
+  if (unapproved.length > 0)
+    fail("policy-denied", `cleanup steps not approved by the caller: ${unapproved.join(", ")}`, {
+      steps: unapproved,
+    });
   if (!options.execute)
     return {
       result: {

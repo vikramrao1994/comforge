@@ -158,7 +158,27 @@ describe("lifecycle facts from the initiative record", () => {
       outcome: "uncertain",
       detail: { failedStage: "pull-request" },
     });
-    expect(facts.find((f) => f.key === "host-operations/0")?.outcome).toBe("uncertain");
+    expect(facts.find((f) => f.key === "host-operations/0/sending")?.outcome).toBe("uncertain");
+    // Settled later: a new fact (a new id), never the uncertain one again.
+    const settled =
+      lifecycleFacts(
+        record({
+          hostOperations: [
+            {
+              kind: "pulls:ready",
+              prNumber: 77,
+              head: H2,
+              state: "succeeded",
+              at: "2026-12-17T09:41:00.000Z",
+              detail: "x",
+            },
+          ],
+        }),
+      )[0]?.facts ?? [];
+    expect(settled.find((f) => f.step === "write-recorded")).toMatchObject({
+      key: "host-operations/0/succeeded",
+      outcome: "succeeded",
+    });
   });
 
   test("an earlier attempt keeps its own facts under its attempt number", () => {

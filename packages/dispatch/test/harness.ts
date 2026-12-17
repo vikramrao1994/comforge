@@ -116,6 +116,8 @@ export interface World {
   identity: { repository: string; repositoryId: number; defaultBranch: string };
   /** Refs `discover` returns. */
   discoverable: CandidateRef[];
+  /** When set, `discover` waits for it: a tracker read that hangs. */
+  discoverGate?: Promise<void>;
   /** Checkout heads by checkout path; the fake agent advances them. */
   heads: Map<string, { sha: string; clean: boolean }>;
   initiatives: Map<string, { checkout: string; stage: string; pullRequest: number | null }>;
@@ -237,6 +239,7 @@ export function tracker(world: World): TrackerPort {
     },
     async discover() {
       world.calls.push("discover");
+      if (world.discoverGate) await world.discoverGate;
       return world.discoverable;
     },
     async specification(issue) {

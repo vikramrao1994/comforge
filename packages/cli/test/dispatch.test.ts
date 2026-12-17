@@ -937,6 +937,24 @@ exit 1
     expect((await world.cli(["dispatch", "scan", "--attended", "--config", cfg])).json.error).toBe(
       "usage",
     );
+    // --lifecycle is a read: never with --deliver, and its events are CloudEvents only.
+    expect(
+      (await world.cli(["dispatch", "events", "--lifecycle", "--deliver", "--config", cfg])).json
+        .error,
+    ).toBe("usage");
+    expect(
+      (
+        await world.cli([
+          "dispatch",
+          "events",
+          "--lifecycle",
+          "--format",
+          "journal",
+          "--config",
+          cfg,
+        ])
+      ).json.error,
+    ).toBe("usage");
     const planned = await world.cli(["dispatch", "run", "--once", "--scan", "--config", cfg]);
     expect(planned.json.error).toBeUndefined();
     expect(planned.json.action).toBe("run");
@@ -1100,6 +1118,15 @@ describe("comforge dispatch: one state directory per repository (issue #175, AUT
       "repository-owned-elsewhere",
     ]);
     expect(refused.json.detail.repositories).toEqual(["acme/widgets"]);
+    // Every action that writes is fenced: an owner command too.
+    const cancel = await world.cli([
+      "dispatch",
+      "cancel",
+      "job-" + "0".repeat(32),
+      "--config",
+      second,
+    ]);
+    expect(cancel.json.detail?.reason).toBe("repository-owned-elsewhere");
     // A read-only look is never fenced, and the first state directory still works.
     expect((await world.cli(["dispatch", "scan", "--config", second])).code).toBe(0);
     expect((await world.cli(["dispatch", "scan", "--record", "--config", first])).code).toBe(0);

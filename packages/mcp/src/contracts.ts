@@ -571,7 +571,7 @@ export const INPUTS = {
         .describe("nextCursor of the previous page; omit for the oldest retained"),
       pageSize: z.number().int().min(1).max(100).optional(),
       types: z
-        .array(z.string().regex(/^io\.comforge\.dispatch\.[a-z.]+\.v\d+$/))
+        .array(z.string().regex(/^io\.comforge\.(?:dispatch|lifecycle)\.[a-z.]+\.v\d+$/))
         .max(8)
         .optional(),
       order: z

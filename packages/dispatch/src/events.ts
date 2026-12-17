@@ -551,6 +551,8 @@ export async function deliverWebhooks(input: {
    * journal's, from a cursor of their own (state id `<target>--lifecycle`).
    */
   lifecycle?: CloudEventProducer<LifecycleCloudEvent>;
+  /** How long delivered lifecycle ids are remembered; an older fact is not sent again. Default 30 days. */
+  lifecycleRetentionMs?: number;
   timeoutMs?: number;
   /** A whole pass over every target stops after this long; the rest waits for the next. Default 30 s. */
   passMs?: number;
@@ -602,7 +604,11 @@ export async function deliverWebhooks(input: {
     // retrying it would block every later event behind it, so it is recorded and passed over.
     // 401 and 403 are not here: they say the configuration is wrong, and that is retried.
     const PERMANENT = new Set([409, 410, 413, 422]);
-    const send = async (event: { id: string }): Promise<boolean | "rejected"> => {
+    const send = async (
+      event: { id: string },
+      st: WebhookState = state,
+      permanent: "pass-over" | "hold" = "pass-over",
+    ): Promise<boolean | "rejected"> => {
       const body = JSON.stringify(event);
       const timestamp = Math.floor(input.now() / 1000);
       let status: number | null = null;
@@ -626,24 +632,24 @@ export async function deliverWebhooks(input: {
       } catch (e) {
         error = e instanceof Error ? e.name : "error";
       }
-      state.lastStatus = status;
-      if (status !== null && PERMANENT.has(status)) {
-        state.rejected++;
-        state.lastRejected = { id: event.id, status, at: new Date(input.now()).toISOString() };
+      st.lastStatus = status;
+      if (status !== null && PERMANENT.has(status) && permanent === "pass-over") {
+        st.rejected++;
+        st.lastRejected = { id: event.id, status, at: new Date(input.now()).toISOString() };
         report.rejected++;
         return "rejected";
       }
       if (status !== null && status >= 200 && status < 300) {
-        state.failures = 0;
-        state.nextAttemptAt = null;
-        state.lastError = null;
+        st.failures = 0;
+        st.nextAttemptAt = null;
+        st.lastError = null;
         return true;
       }
-      state.failures++;
-      state.lastError = error ?? `http-${status}`;
-      state.nextAttemptAt = new Date(input.now() + webhookBackoffMs(state.failures)).toISOString();
+      st.failures++;
+      st.lastError = error ?? `http-${status}`;
+      st.nextAttemptAt = new Date(input.now() + webhookBackoffMs(st.failures)).toISOString();
       report.status = "failed";
-      report.nextAttemptAt = state.nextAttemptAt;
+      report.nextAttemptAt = st.nextAttemptAt;
       report.lastStatus = status;
       return false;
     };
@@ -673,41 +679,49 @@ export async function deliverWebhooks(input: {
       return true;
     });
     state.seen = pruneSeen(state.seen, state.cursor);
-    // Lifecycle events: the same send, signing, backoff and dedupe, a separate cursor.
-    if (!failed && target.lifecycle && input.lifecycle) {
+    // Lifecycle events: the same send, signing and backoff. No time cursor: the lifecycle's
+    // facts can appear late (a repository unreadable for a while, one added later, a write that
+    // settled), so each pass reads them all and sends every in-scope id not yet delivered,
+    // oldest first. Delivered ids are kept for the retention period. A refusal holds the stream
+    // (with its own backoff) instead of passing over: a receiver that has not opted in yet must
+    // not drain the history.
+    const ls =
+      target.lifecycle && input.lifecycle ? input.state.read(`${target.id}--lifecycle`) : null;
+    if (
+      !failed &&
+      ls &&
+      input.lifecycle &&
+      !(ls.nextAttemptAt && Date.parse(ls.nextAttemptAt) > input.now())
+    ) {
       const lid = `${target.id}--lifecycle`;
-      const ls = input.state.read(lid);
       const names = new Set(target.repositories.map((r) => r.toLowerCase()));
-      let since: string | null = ls.cursor ? lookbackKey(ls.cursor) : null;
+      let cursor: string | null = null;
       outer: for (;;) {
-        const page = await input.lifecycle.page(since, 100);
+        const page = await input.lifecycle.page(cursor, 200);
         for (const e of page.events) {
           if (ls.seen[e.id]) continue;
-          if (budget-- <= 0 || overTime()) break outer;
           const mine = names.has(
             String((e.data as { repository?: unknown }).repository).toLowerCase(),
           );
-          if (mine) {
-            const sent = await send(e);
-            if (sent === false) {
-              failed = true;
-              break outer;
-            }
-            if (sent === true) {
-              state.delivered++;
-              report.delivered++;
-            }
-          } else report.skipped++;
+          if (!mine) continue;
+          if (budget-- <= 0 || overTime()) break outer;
+          const sent = await send(e, ls, "hold");
+          if (sent !== true) {
+            input.state.write(lid, ls);
+            break outer;
+          }
+          state.delivered++;
+          report.delivered++;
           ls.seen[e.id] = e.time;
-          const key = lifecycleEventKey(e);
-          if (!ls.cursor || key > ls.cursor) ls.cursor = key;
           input.state.write(lid, ls);
         }
         const last = page.events.at(-1);
         if (!page.more || !last) break;
-        since = lifecycleEventKey(last);
+        cursor = lifecycleEventKey(last);
       }
-      ls.seen = pruneSeen(ls.seen, ls.cursor);
+      const keepAfter = input.now() - (input.lifecycleRetentionMs ?? 30 * 86_400_000);
+      for (const [id, t] of Object.entries(ls.seen))
+        if (Date.parse(t) < keepAfter) delete ls.seen[id];
       input.state.write(lid, ls);
     }
     if (!failed && report.delivered > 0) report.status = "ok";

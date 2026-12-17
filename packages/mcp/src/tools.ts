@@ -1452,15 +1452,26 @@ async function dispatchEvents(
         repository: c.binding?.id ?? c.remote?.id ?? null,
         reason: "tail-unsupported",
       });
-    const limit = input.pageSize ?? 20;
-    const data = await dispatchRead(c, "comforge_dispatch_events", (f) =>
-      f.tail?.({ limit, ...(input.types ? { types: input.types } : {}) }),
-    );
+    let limit = input.pageSize ?? 20;
+    let data: Record<string, unknown>;
+    for (;;) {
+      try {
+        data = await dispatchRead(c, "comforge_dispatch_events", (f) =>
+          f.tail?.({ limit, ...(input.types ? { types: input.types } : {}) }),
+        );
+        break;
+      } catch (error) {
+        if (!(error instanceof ToolRefusal && error.code === "result-too-large") || limit <= 1)
+          throw error;
+        limit = Math.max(1, Math.floor(limit / 2));
+      }
+    }
     const n = Array.isArray(data.events) ? data.events.length : 0;
+    const shrunk = limit < (input.pageSize ?? 20);
     return success(
       "comforge_dispatch_events",
-      `${n} events, newest first${typeof data.resumeAfter === "number" ? `; replay resumes after ${data.resumeAfter}` : ""}`,
-      data,
+      `${n} events, newest first${typeof data.resumeAfter === "number" ? `; replay resumes after ${data.resumeAfter}` : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}`,
+      shrunk ? { ...data, pageSize: limit } : data,
     );
   }
   // A page that would not fit one result is read again, smaller, rather than refused: the

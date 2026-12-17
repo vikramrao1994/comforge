@@ -240,6 +240,33 @@ describe("reads", () => {
     await s.close();
   });
 
+  test("issue #175 review: lifecycle events can be selected, and a newest page shrinks to fit", async () => {
+    world = createWorld();
+    const limits: number[] = [];
+    const big: DispatchFeed = {
+      ...feed("gadgets"),
+      tail: (o) => {
+        limits.push(o.limit ?? 0);
+        const n = o.limit ?? 20;
+        return {
+          events: Array.from({ length: n }, (_, i) => ({ seq: n - i, pad: "x".repeat(900) })),
+          resumeAfter: n,
+        };
+      },
+    };
+    const s = await server(hostOf({ gadgets: big }));
+    const r = await s.call("comforge_dispatch_events", {
+      repository: "gadgets",
+      order: "newest",
+      pageSize: 100,
+      types: ["io.comforge.lifecycle.recorded.v1"],
+    });
+    expect(r.isError).toBe(false);
+    expect(limits).toEqual([100, 50, 25]);
+    expect(r.body.data.pageSize).toBe(25);
+    await s.close();
+  });
+
   test("issue #175: a feed without a tail says so, never reorders a page itself", async () => {
     world = createWorld();
     const s = await server(hostOf({ gadgets: feed("gadgets") }));
