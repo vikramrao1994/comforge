@@ -717,6 +717,36 @@ notify on, so the capability is not advertised and a client polls `comforge_disp
 with `nextCursor`. A 2026-07-28 client polls too: this release does not route resource updates
 to `subscriptions/listen`.
 
+## Dispatch control
+
+Candidate (mcp 0.19.0, with the candidate `@comforge/dispatch` 0.3.0 installed); otherwise `createDispatchControl` returns
+`null`. It is a host-composed library API, not a tool: nothing is listed or callable by default,
+and a model's tool call can neither approve nor sign.
+
+`createDispatchControl(host)` takes a `DispatchControlHost`:
+
+| Hook | Purpose |
+|---|---|
+| `admit` | checks the principal, repository and action on every call |
+| `approve` | the owner's approval through the host's own channel; must return the exact digest |
+| `signer` | a signing port (`keyId`, `publicKeyPem`, `sign(bytes)`); the key never leaves it |
+| `pinnedKeys` | the keys the repository's dispatcher pinned |
+| `writer` | the host's `@comforge/github` writer, with `issues:comment` |
+| `comments` | reads an issue's comments, for `inspect` |
+
+The service it returns:
+
+| Call | Does |
+|---|---|
+| `prepare(principal, repository, request)` | validates a request (`authorize`, `cancel`, `revoke`, `retry`) and returns the exact payload and digest; signs and writes nothing |
+| `submit(principal, repository, { payload, digest, issue?, note? })` | checks the digest and admission again, asks `approve`, signs through the port, refuses a signature the pinned keys do not verify, then publishes one `issue.comment` with an operation id derived from the envelope |
+| `inspect(principal, repository, issue)` | the signed envelopes on an issue with their verdicts; no signature or key material |
+
+Every result carries `stage`: `prepared`, `refused`, `approval-denied`, `published` or
+`publication-uncertain`. It also carries `dispatcher: "not-observed"`, because whether the
+dispatcher accepted it and ran anything is only in its own events
+([guide](../guides/local-dispatch.md#control-it-from-your-own-control-plane)).
+
 ## Host services (`@comforge/mcp/host`)
 
 `createEngineeringHost` is for an application that serves its own tools, sessions and storage and

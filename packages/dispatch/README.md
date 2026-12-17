@@ -50,8 +50,14 @@ Only an owner authorization bound to the job's exact identity: repository name a
 ticket, issue and specification digest, plus the pull request, reviewed head and review digest for
 a revision. Its scope also names the agents, launches, delivery and expiry. It comes from
 `dispatch authorize` on your machine, or as an Ed25519-signed `comforge-dispatch-authorization/v1`
-checked against the repository's committed owner keys (`signAuthorization` from
-`@comforge/dispatch/sign` signs one, on the owner's machine). A label,
+checked against the keys the dispatcher's owner pinned for the repository (`signers`), or,
+without pins, the repository's committed owner-grant keys (`signAuthorization` from
+`@comforge/dispatch/sign` signs one, on the owner's machine). Since 0.3.0 an authorization may
+also bind its job id and the exact artifact inputs the agent is given, which the dispatcher
+reads, verifies and stages read-only itself. Owner-signed `cancel`, `revoke` and `retry`
+commands (`comforge-dispatch-command/v1`) act on one job and its authorization. Both travel as
+issue comments read by the existing poll. A host prepares and signs them through its own signing
+port with `@comforge/dispatch/control`. A label,
 comment text, an advisory review or a published specification never authorizes anything. The
 authorization and the work are checked again before the launch and before delivery, and
 `deliver` keeps its own authorization.
