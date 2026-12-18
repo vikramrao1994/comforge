@@ -1165,10 +1165,19 @@ export async function verify(
     grant?: string;
     /** Accepting policy-change findings: why the change is safe (always required). */
     reason?: string;
+    /**
+     * 0.24.1 (issue #178 revision), for an embedder such as the dispatcher: the exact environment
+     * the validation commands get, in place of this process's own (credential variables are still
+     * removed). Absent: this process's environment, as before.
+     */
+    environment?: Readonly<Record<string, string>>;
+    /** Values masked in what verification keeps and returns (its reason, note and summary). */
+    redact?: readonly string[];
   },
 ): Promise<CommandResult> {
   const { rt } = ctx;
   const { record, trusted } = await loadInitiative(ctx, options.id);
+  const mask = maskValues(options.redact ?? []);
   const checkout = requireCheckout(record);
   const dirty = git(rt, checkout, ["status", "--porcelain", "--untracked-files=normal"]);
   if (dirty)
@@ -1243,7 +1252,9 @@ export async function verify(
       }
     }
     const env = {
-      ...childEnv(rt.env, { dropCredentials: credentialVariables(trusted) }),
+      ...childEnv(options.environment ?? rt.env, {
+        dropCredentials: credentialVariables(trusted),
+      }),
       GH_CONFIG_DIR: ghHome,
       COMFORGE_VERIFY: "1",
     };
@@ -1351,6 +1362,10 @@ export async function verify(
       rmSync(scratch, { recursive: true, force: true });
     }
   }
+  // Values the embedder named are never kept: masked in the reason and the summary.
+  if (reason) reason = mask(reason);
+  if (summary) summary = mask(summary);
+  if (note) note = mask(note);
   const validation: Validation = {
     commit: head,
     tree,
@@ -1381,6 +1396,26 @@ export async function verify(
 
 /** The environment could not run validation: not a test failure, recorded as UNAVAILABLE. */
 class Unavailable extends Error {}
+
+/**
+ * Exact-value masking for what verification keeps (issue #178 revision). Values under 8
+ * characters are not masked (the dispatcher refuses to pass them). Exact text only.
+ */
+function maskValues(values: readonly string[]): <T>(v: T) => T {
+  const known = values.filter((x) => x.length >= 8).sort((a, b) => b.length - a.length);
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") {
+      let out = v;
+      for (const k of known) out = out.split(k).join("[redacted]");
+      return out;
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v !== null && typeof v === "object")
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [walk(k) as string, walk(x)]));
+    return v;
+  };
+  return <T>(v: T) => (known.length === 0 ? v : (walk(v) as T));
+}
 
 /**
  * verification.security: `security check` of base..head in the checkout, from Git objects only
