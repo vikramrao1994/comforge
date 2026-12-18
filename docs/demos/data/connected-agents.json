@@ -5,8 +5,8 @@
   "transcript": "docs/demos/connected-agents.md",
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
-    "@comforge/cli": "0.24.0",
-    "@comforge/mcp": "0.20.0"
+    "@comforge/cli": "0.25.0",
+    "@comforge/mcp": "0.21.0"
   },
   "records": {
     "plan": {

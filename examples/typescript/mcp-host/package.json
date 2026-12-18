@@ -13,9 +13,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@comforge/cli": "0.24.0",
+    "@comforge/cli": "0.25.0",
     "@comforge/knowledge": "0.1.2",
-    "@comforge/mcp": "0.20.0"
+    "@comforge/mcp": "0.21.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
