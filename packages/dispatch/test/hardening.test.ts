@@ -869,6 +869,34 @@ describe("H: lifecycle events reach an opted-in webhook target, once, in scope",
     expect(st.floorAt).toBe("2026-12-15T09:02:00.000Z");
   });
 
+  test("revision 2, R10: a late fact below the floor is not sent, and is reported as a gap", async () => {
+    const o = observed();
+    const events = [1, 2, 3, 4].map((n) =>
+      event(`validations/${n}`, REPO, REPO_ID, `2026-12-15T09:0${n}:00.000Z`),
+    );
+    const r = rig({
+      config: target(true),
+      observability: {
+        ...o.observability,
+        lifecycle: producer(events),
+        lifecycleMaxSeen: 2,
+      } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    for (let i = 0; i < 3; i++) await r.dispatcher.deliverEvents();
+    expect(o.observability.webhookState.read("host--lifecycle").gap?.lateBelowFloor ?? 0).toBe(0);
+    // A fact recorded before the floor becomes readable only now (a repository unreadable for a while).
+    events.push(event("validations/0", REPO, REPO_ID, "2026-12-15T09:00:30.000Z"));
+    await r.dispatcher.deliverEvents();
+    await r.dispatcher.deliverEvents();
+    expect(o.posted.filter((t) => t === LIFECYCLE_EVENT_TYPE).length).toBe(4);
+    const st = o.observability.webhookState.read("host--lifecycle");
+    expect(st.gap?.lateBelowFloor).toBe(1);
+    expect(st.gap?.lastAt).toBeTruthy();
+    const s = (await r.dispatcher.status()).webhooks[0];
+    expect(s?.lifecycle).toMatchObject({ floorAt: st.floorAt, lateBelowFloor: 1 });
+  });
+
   test("issue #175 revision review: facts at the same instant as the floor are never resent", async () => {
     const o = observed();
     const events = [

@@ -4582,6 +4582,19 @@ export function createDispatcher(options: DispatcherOptions) {
           // Events the target refused for good, passed over so they cannot block the rest.
           rejected: st?.rejected ?? 0,
           lastRejected: st?.lastRejected ?? null,
+          // Revision 2 (R10): the lifecycle stream's floor and the late facts found below it.
+          ...(t.lifecycle
+            ? (() => {
+                const ls = options.observability?.webhookState.read(`${t.id}--lifecycle`);
+                return {
+                  lifecycle: {
+                    floorAt: ls?.floorAt ?? null,
+                    lateBelowFloor: ls?.gap?.lateBelowFloor ?? 0,
+                    lastGapAt: ls?.gap?.lastAt ?? null,
+                  },
+                };
+              })()
+            : {}),
         };
       }),
       active: (await store.list()).filter((j) => ACTIVE_STATES.includes(j.state)).length,

@@ -422,6 +422,31 @@ export interface WebhookState {
    * alone is the floor.
    */
   floorAt?: string;
+  /**
+   * Revision 2 (R10), produced streams only: facts that appeared at or below the floor after an
+   * earlier pass (late arrivals that are not sent), and when the last did. `belowFloor` is the
+   * last full pass's count, the baseline; `rebaseline` after the floor rose.
+   */
+  gap?: { belowFloor: number; lateBelowFloor: number; lastAt: string | null; rebaseline?: boolean };
+}
+
+/** A produced outbound stream: lifecycle events, and other opt-in streams. */
+export interface ProducedStream {
+  /** The suffix of its delivery state (`<target>--<id>`); `lifecycle` for lifecycle events. */
+  id: string;
+  producer: CloudEventProducer<CloudEventLike>;
+  keyOf(e: CloudEventLike): string;
+  wants(target: WebhookTarget): boolean;
+  retentionMs: number;
+  maxSeen: number;
+}
+
+/** The fields a produced event shares with every CloudEvent this sender signs and sends. */
+export interface CloudEventLike {
+  id: string;
+  time: string;
+  type: string;
+  data: unknown;
 }
 
 /** How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. */
@@ -466,6 +491,14 @@ const WebhookStateFile = z.object({
     .default(null),
   // 0.4.0 revision (R6): kept across restarts, or capped-out ids would be sent again.
   floorAt: Iso.optional(),
+  gap: z
+    .object({
+      belowFloor: z.number().int().min(0),
+      lateBelowFloor: z.number().int().min(0),
+      lastAt: Iso.nullable(),
+      rebaseline: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -537,6 +570,8 @@ export interface DeliveryReport {
   nextAttemptAt: string | null;
   lastStatus: number | null;
   heartbeat: boolean;
+  /** Revision 2 (R10): late facts this pass found at or below a stream's floor (not sent). */
+  gap?: number;
 }
 
 /** Bounded retry for a failing target: 30 s doubling, at most an hour. */
@@ -566,12 +601,30 @@ export async function deliverWebhooks(input: {
   lifecycleRetentionMs?: number;
   /** 0.4.0 revision (R6): the bound on delivered lifecycle ids per target (default 20,000). */
   lifecycleMaxSeen?: number;
+  /** Revision 2: further produced streams (each opted into per target). */
+  streams?: readonly ProducedStream[];
   timeoutMs?: number;
   /** A whole pass over every target stops after this long; the rest waits for the next. Default 30 s. */
   passMs?: number;
 }): Promise<DeliveryReport[]> {
   const reports: DeliveryReport[] = [];
   const started = input.now();
+  // Lifecycle events are the first produced stream, for targets with `lifecycle: true`.
+  const streams: ProducedStream[] = [
+    ...(input.lifecycle
+      ? [
+          {
+            id: "lifecycle",
+            producer: input.lifecycle as unknown as CloudEventProducer<CloudEventLike>,
+            keyOf: (e: CloudEventLike) => lifecycleEventKey(e as unknown as LifecycleCloudEvent),
+            wants: (t: WebhookTarget) => t.lifecycle === true,
+            retentionMs: input.lifecycleRetentionMs ?? 30 * 86_400_000,
+            maxSeen: input.lifecycleMaxSeen ?? MAX_LIFECYCLE_SEEN,
+          },
+        ]
+      : []),
+    ...(input.streams ?? []),
+  ];
   const overTime = () => input.now() - started >= (input.passMs ?? 30_000);
   for (const target of input.targets) {
     try {
@@ -692,43 +745,46 @@ export async function deliverWebhooks(input: {
       return true;
     });
     state.seen = pruneSeen(state.seen, state.cursor);
-    // Lifecycle events: the same send, signing and backoff. No time cursor: the lifecycle's
-    // facts can appear late (a repository unreadable for a while, one added later, a write that
-    // settled), so each pass reads them all and sends every in-scope id not yet delivered,
-    // oldest first. Delivered ids are kept for the retention period. A refusal holds the stream
-    // (with its own backoff) instead of passing over: a receiver that has not opted in yet must
-    // not drain the history.
-    const ls =
-      target.lifecycle && input.lifecycle ? input.state.read(`${target.id}--lifecycle`) : null;
-    if (
-      !failed &&
-      ls &&
-      input.lifecycle &&
-      !(ls.nextAttemptAt && Date.parse(ls.nextAttemptAt) > input.now())
-    ) {
-      const lid = `${target.id}--lifecycle`;
+    /**
+     * One produced stream to this target. No time cursor: facts can appear late, so each pass
+     * reads them all and sends every in-scope id not yet delivered, oldest first. Delivered ids
+     * are kept for the retention and bounded; past the bound the floor rises (issue #175
+     * revision, R6). A fact at or below the floor is not sent: one that appears there after an
+     * earlier pass is a late arrival, counted as a gap (revision 2, R10), never silently lost.
+     * A refusal holds the stream (with its own backoff) instead of passing over.
+     */
+    async function deliverStream(stream: ProducedStream): Promise<boolean> {
+      const lid = `${target.id}--${stream.id}`;
+      const ls = input.state.read(lid);
+      if (ls.nextAttemptAt && Date.parse(ls.nextAttemptAt) > input.now()) return false;
       const names = new Set(target.repositories.map((r) => r.toLowerCase()));
-      // The floor (issue #175 revision, R6): a fact older than the retention, or than the oldest
-      // delivered id still kept, is never sent. Without it a fact whose id was pruned would be
-      // sent again on every pass. Late facts newer than the floor are still sent.
-      const keepAfter = input.now() - (input.lifecycleRetentionMs ?? 30 * 86_400_000);
+      const keepAfter = input.now() - stream.retentionMs;
       const floorAt = ls.floorAt ? Date.parse(ls.floorAt) : Number.NEGATIVE_INFINITY;
+      let below = 0;
+      let stop = false;
       let cursor: string | null = null;
       outer: for (;;) {
-        const page = await input.lifecycle.page(cursor, 200);
+        const page = await stream.producer.page(cursor, 200);
         for (const e of page.events) {
           if (ls.seen[e.id]) continue;
-          // Below the retention, or at or before the floor (ties included): counted as sent.
-          const t = Date.parse(e.time);
-          if (!(t >= keepAfter) || t <= floorAt) continue;
           const mine = names.has(
             String((e.data as { repository?: unknown }).repository).toLowerCase(),
           );
           if (!mine) continue;
-          if (budget-- <= 0 || overTime()) break outer;
+          const t = Date.parse(e.time);
+          if (!(t >= keepAfter)) continue;
+          if (t <= floorAt) {
+            below++;
+            continue;
+          }
+          if (budget-- <= 0 || overTime()) {
+            stop = true;
+            break outer;
+          }
           const sent = await send(e, ls, "hold");
           if (sent !== true) {
             input.state.write(lid, ls);
+            stop = true;
             break outer;
           }
           state.delivered++;
@@ -738,12 +794,22 @@ export async function deliverWebhooks(input: {
         }
         const last = page.events.at(-1);
         if (!page.more || !last) break;
-        cursor = lifecycleEventKey(last);
+        cursor = stream.keyOf(last);
+      }
+      // Late arrivals below the floor: more of them than the last full pass saw (a raised floor
+      // only sets a new baseline).
+      if (!stop) {
+        const gap = ls.gap ?? { belowFloor: 0, lateBelowFloor: 0, lastAt: null, rebaseline: true };
+        if (!gap.rebaseline && below > gap.belowFloor) {
+          gap.lateBelowFloor += below - gap.belowFloor;
+          gap.lastAt = new Date(input.now()).toISOString();
+          report.gap = (report.gap ?? 0) + (below - gap.belowFloor);
+        }
+        ls.gap = { ...gap, belowFloor: below, rebaseline: false };
       }
       for (const [id, t] of Object.entries(ls.seen))
         if (Date.parse(t) < keepAfter) delete ls.seen[id];
-      // Bounded: past the cap the oldest ids go, and the floor rises to the oldest one kept.
-      const cap = input.lifecycleMaxSeen ?? MAX_LIFECYCLE_SEEN;
+      const cap = stream.maxSeen;
       const kept = Object.entries(ls.seen);
       if (kept.length > cap) {
         // By time value, not string order. Every id at or before the newest dropped time goes
@@ -751,10 +817,25 @@ export async function deliverWebhooks(input: {
         kept.sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
         const cut = Date.parse(kept[kept.length - cap - 1]?.[1] ?? "");
         for (const [id, at] of kept) if (Date.parse(at) <= cut) delete ls.seen[id];
-        if (Number.isFinite(cut) && (!ls.floorAt || cut > Date.parse(ls.floorAt)))
+        if (Number.isFinite(cut) && (!ls.floorAt || cut > Date.parse(ls.floorAt))) {
           ls.floorAt = new Date(cut).toISOString();
+          // The ids just trimmed now sit below the floor: the next pass counts them as baseline.
+          ls.gap = {
+            ...(ls.gap ?? { belowFloor: 0, lateBelowFloor: 0, lastAt: null }),
+            rebaseline: true,
+          };
+        }
       }
       input.state.write(lid, ls);
+      return stop;
+    }
+    // Produced streams (lifecycle events, and other opt-in outbound streams): the same send,
+    // signing and backoff, each with its own delivered ids, floor and gap accounting.
+    for (const stream of streams) {
+      if (failed) break;
+      if (!stream.wants(target)) continue;
+      const stop = await deliverStream(stream);
+      if (stop) break;
     }
     if (!failed && report.delivered > 0) report.status = "ok";
     const hb = target.heartbeatSeconds;
