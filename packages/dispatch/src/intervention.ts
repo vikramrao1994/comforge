@@ -42,6 +42,8 @@ export const ANSWER_REFUSALS = [
   "answer-not-awaiting",
   "answer-cancelled",
   "answer-local-disabled",
+  /** A signed answer where signed authorization is off (`authorization.signed`). */
+  "answer-signed-disabled",
 ] as const;
 export type AnswerRefusalReason = (typeof ANSWER_REFUSALS)[number];
 
@@ -78,6 +80,14 @@ export function sanitizeText(text: string, max: number): string {
   const clean = [...text]
     .filter((ch) => {
       const c = ch.charCodeAt(0);
+      // Bidirectional overrides and zero-width characters out too: they disguise text.
+      if (
+        (c >= 0x200b && c <= 0x200f) ||
+        (c >= 0x202a && c <= 0x202e) ||
+        (c >= 0x2066 && c <= 0x2069) ||
+        c === 0xfeff
+      )
+        return false;
       return ch === "\n" || (c >= 0x20 && c !== 0x7f && !(c >= 0x80 && c < 0xa0));
     })
     .join("");

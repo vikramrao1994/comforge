@@ -268,6 +268,8 @@ export interface JobRecord extends LedgerRecord {
    * reason) or deferred. Newest last, bounded. A grant signed by an untrusted key gets none.
    */
   grantLog?: GrantReceipt[];
+  /** 0.4.0 revision: grants refused for a conflict (kept apart from the bounded receipts). */
+  refusedGrants?: string[];
   /** 0.4.0 (revision, R3): the newest intervention request (pending or settled), and the last 10. */
   intervention?: InterventionRecord | null;
   interventions?: InterventionRecord[];

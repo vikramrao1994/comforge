@@ -800,13 +800,18 @@ export function createDispatcher(options: DispatcherOptions) {
           reason = error.reason;
         }
         if (
-          await recordGrant(job.operationId, {
-            authorizationId: grant.authorizationId,
-            keyId,
-            via: "issue-comment",
-            outcome,
-            reason,
-          })
+          await recordGrant(
+            job.operationId,
+            {
+              authorizationId: grant.authorizationId,
+              keyId,
+              via: "issue-comment",
+              outcome,
+              reason,
+            },
+            // Observed once: two pollers that judged it differently write one receipt.
+            { firstOnly: true },
+          )
         )
           report.push({
             repository: entry.repository,
@@ -1193,6 +1198,9 @@ export function createDispatcher(options: DispatcherOptions) {
           for (const raw of answersInComment(comment.body)) {
             const named = (raw as { answer?: { answerId?: unknown; jobId?: unknown } }).answer;
             if (named?.jobId !== current.operationId) continue;
+            // An answer to an older request is no news: skipped quietly.
+            if ((named as { requestId?: unknown }).requestId !== current.intervention?.requestId)
+              continue;
             try {
               const done = await answer({
                 jobId: current.operationId,
@@ -1308,7 +1316,11 @@ export function createDispatcher(options: DispatcherOptions) {
    * reason read again on a later poll writes nothing. A refusal or deferral is also a journal
    * note; an applied grant's record is its `authorized` event.
    */
-  async function recordGrant(jobId: string, r: Omit<GrantReceipt, "at">): Promise<boolean> {
+  async function recordGrant(
+    jobId: string,
+    r: Omit<GrantReceipt, "at">,
+    opts: { firstOnly?: boolean } = {},
+  ): Promise<boolean> {
     let wrote = false;
     await write(jobId, (j) => {
       wrote = false;
@@ -1317,14 +1329,22 @@ export function createDispatcher(options: DispatcherOptions) {
         log.some(
           (x) =>
             x.authorizationId === r.authorizationId &&
-            x.outcome === r.outcome &&
-            x.reason === r.reason,
+            (opts.firstOnly || (x.outcome === r.outcome && x.reason === r.reason)),
         )
       )
         return null;
       wrote = true;
+      const conflict = r.outcome === "refused" && r.reason === "authorization-conflict";
       return withEvent(
-        { ...j, grantLog: [...log, { ...r, at: now() }].slice(-RECEIPTS), updatedAt: now() },
+        {
+          ...j,
+          grantLog: [...log, { ...r, at: now() }].slice(-RECEIPTS),
+          // Kept apart from the bounded log: a grant refused for a conflict stays refused.
+          ...(conflict
+            ? { refusedGrants: [...(j.refusedGrants ?? []), r.authorizationId].slice(-1000) }
+            : {}),
+          updatedAt: now(),
+        },
         now(),
         { type: "note", detail: receiptOf(r) },
       );
@@ -1334,6 +1354,7 @@ export function createDispatcher(options: DispatcherOptions) {
 
   /** A grant this job refused for a conflict stays refused: it never applies later. */
   const refusedForConflict = (j: JobRecord, id: string) =>
+    (j.refusedGrants ?? []).includes(id) ||
     (j.grantLog ?? []).some(
       (x) =>
         x.authorizationId === id &&
@@ -2460,6 +2481,36 @@ export function createDispatcher(options: DispatcherOptions) {
   }
 
   /**
+   * An answered request whose answer no launch that actually started has received yet: handed
+   * to the next launch. A launch that recorded it but never started (a failed spawn) or never
+   * produced an outcome (it died) did not receive it.
+   */
+  function answerPending(j: JobRecord): boolean {
+    const r = j.intervention;
+    if (r?.state !== "answered" || !r.answer) return false;
+    const by = r.answer.consumedBy;
+    if (by === undefined) return true;
+    const a = j.attempts.find((x) => x.n === by);
+    return !a || a.started === false || a.phase !== "exited";
+  }
+
+  /** Why a job cannot launch now, as its closed reason (for a recorded answer). */
+  function whyNoLaunch(j: JobRecord): Reason {
+    if (!j.authorization) return "authorization-missing";
+    try {
+      bindAuthorization(j.authorization, j.candidate, {
+        now: new Date(clock()),
+        revoked: revokedFor(j),
+      });
+    } catch (error) {
+      if (error instanceof AuthorizationRefusal) return error.reason;
+      throw error;
+    }
+    if (startedAttempts(j) >= config.limits.maxAttempts) return "max-attempts";
+    return "authorization-mismatch";
+  }
+
+  /**
    * 0.4.0 (issue #175 revision, R3): the owner's answer to an agent's request. Local (`text`,
    * when local authorization is allowed) or an owner-signed envelope (a file, or an issue comment
    * read by the control poll). Bound to the job, its specification, the request and the head it
@@ -2501,6 +2552,8 @@ export function createDispatcher(options: DispatcherOptions) {
     let nonce: string | null = null;
     let head: string | null = null;
     if (input.envelope !== undefined) {
+      if (!config.authorization.signed)
+        refuse("answer-signed-disabled", "signed answers are disabled (authorization.signed)");
       const found = entryOf(job.candidate.repository);
       const { keys } = await keysFor(found.entry, portsFor(found.key, found.entry));
       let v: ReturnType<typeof verifyAnswer>;
@@ -2575,10 +2628,20 @@ export function createDispatcher(options: DispatcherOptions) {
       if (before[0] === "answer-expired" && job.intervention?.state === "pending")
         await write(job.operationId, (j) =>
           j.intervention?.requestId === requestId && j.intervention.state === "pending"
-            ? withEvent({ ...j, intervention: { ...j.intervention, state: "expired" } }, now(), {
-                type: "note",
-                detail: { intervention: requestId, state: "expired" },
-              })
+            ? withEvent(
+                {
+                  ...j,
+                  intervention: { ...j.intervention, state: "expired" },
+                  interventions: (j.interventions ?? []).map((x) =>
+                    x.requestId === requestId ? { ...x, state: "expired" as const } : x,
+                  ),
+                },
+                now(),
+                {
+                  type: "note",
+                  detail: { intervention: requestId, state: "expired" },
+                },
+              )
             : null,
         );
       return refuse(before[0], before[1], before[2]);
@@ -2618,7 +2681,6 @@ export function createDispatcher(options: DispatcherOptions) {
             intervention: requestId,
             state: "answered",
             answer: answerId,
-            answerDigest: answered.answer?.digest.slice(0, 16) ?? null,
             by: by.source,
             ...(by.keyId ? { keyId: by.keyId } : {}),
           },
@@ -2627,10 +2689,23 @@ export function createDispatcher(options: DispatcherOptions) {
       // Continued only within what the grant still allows; otherwise the answer waits for one.
       if (liveGrant(next) !== null) {
         outcome = "continued";
-        next = { ...transition(next, "ready", now(), "answered"), notBefore: null };
+        next = {
+          ...transition(next, "ready", now(), "answered"),
+          notBefore: null,
+          // The answer restarts the recovery clock, as an owner's retry does: the time the job
+          // waited for a person is not recovery time.
+          recovery: next.recovery
+            ? { ...next.recovery, automatic: 0, since: now(), nextRetryAt: null, stopped: null }
+            : null,
+        };
       } else {
         outcome = "recorded";
-        next = { ...next, reason: "authorization-exhausted", updatedAt: now() };
+        next = {
+          ...next,
+          reason: whyNoLaunch(next),
+          reasonDetail: { requestId },
+          updatedAt: now(),
+        };
       }
       return next;
     });
@@ -3286,10 +3361,7 @@ export function createDispatcher(options: DispatcherOptions) {
       const c = job.candidate;
       // Earlier launches left their work in the recorded checkout: it is continued, never reset.
       // An answered request continues the same checkout's work, as recovery would.
-      const answering =
-        job.intervention?.state === "answered" &&
-        job.intervention.answer !== null &&
-        job.intervention.answer.consumedBy === undefined;
+      const answering = answerPending(job);
       const resumed = (rc.enabled || answering) && job.initiative !== null && job.checkout !== null;
       const continued = resumed && job.attempts.length > 0;
       step =
@@ -3439,6 +3511,14 @@ export function createDispatcher(options: DispatcherOptions) {
         if (failed) return await preflightFailed(failed);
       }
       const before = await ports.lifecycle.head(prepared.checkout);
+      // An answer is about the checkout as it was when the agent asked.
+      if (
+        answerPending(job) &&
+        job.intervention?.head &&
+        before.sha !== job.intervention.head &&
+        agentId !== null
+      )
+        return await move("blocked", "head-moved", { problem: "answered-head" });
       if (!continued) {
         if (!before.clean) return await move("blocked", "checkout-invalid", { problem: "dirty" });
         if (c.kind === "revision" && before.sha !== c.revision?.reviewedHead)
@@ -3556,12 +3636,18 @@ export function createDispatcher(options: DispatcherOptions) {
           );
         } else if (inputDir) clearStagedInputs(inputDir);
         // The owner's answer to the agent's request (issue #175 revision, R3): data, given once.
-        const pending =
-          job.intervention?.state === "answered" &&
-          job.intervention.answer &&
-          job.intervention.answer.consumedBy === undefined
-            ? job.intervention
-            : null;
+        const pending = answerPending(job) ? job.intervention : null;
+        // Given within a deadline of its own: an answer is about the state it was asked in.
+        if (pending?.answer && clock() - Date.parse(pending.answer.at) >= REQUEST_TTL_MS)
+          return await preflightFailed({
+            check: "answer-input",
+            ok: false,
+            reason: "preflight-failed",
+            source: "checkout-setup",
+            retryable: false,
+            remediation: "the answer waited too long to be used: retry to continue without it",
+            detail: { problem: "answer-stale" },
+          });
         // An answer that cannot be handed over is never dropped: the launch waits instead.
         if (pending?.answer && !inputDir)
           return await preflightFailed({

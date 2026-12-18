@@ -14,7 +14,12 @@ import {
   type JobRecord,
   SCHEMAS,
 } from "../src/index.ts";
-import { ANSWER_SCHEMA, answerComment, answerSigningBytes } from "../src/intervention.ts";
+import {
+  ANSWER_SCHEMA,
+  answerComment,
+  answerSigningBytes,
+  sanitizeText,
+} from "../src/intervention.ts";
 import { effectivePolicy } from "../src/policy.ts";
 import { hookWords, runPreflight } from "../src/preflight.ts";
 import {
@@ -120,6 +125,8 @@ describe("R5 and the real run's AUTH-06: every signed grant read gets a durable 
       [g2.authorization.authorizationId, "refused", "authorization-conflict"],
     ]);
 
+    // Kept apart from the bounded receipt log, so it cannot age out.
+    expect(held.refusedGrants).toEqual([g2.authorization.authorizationId]);
     // Read again on the next poll: no second receipt.
     await r.dispatcher.scan({ record: true });
     expect((await r.store.get(id))?.grantLog).toHaveLength(2);
@@ -221,12 +228,17 @@ const launchArgs = (r: ReturnType<typeof rig>) =>
   r.world.spawned.find((s) => s.args[0] === "-p" || s.args[0] === "exec")?.args ?? [];
 const toolsOf = (args: readonly string[]) => args.slice(args.indexOf("--allowedTools") + 1);
 
-async function readyLocal(r: ReturnType<typeof rig>, maxLaunches = 1) {
+async function readyLocal(r: ReturnType<typeof rig>, maxLaunches = 1, hours?: number) {
   await r.dispatcher.scan({ record: true });
   const id = ((await r.store.list())[0] as JobRecord).operationId;
   const agents = r.world.agent;
   void agents;
-  await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST, maxLaunches });
+  await r.dispatcher.authorize({
+    jobId: id,
+    expectDigest: DIGEST,
+    maxLaunches,
+    ...(hours ? { hours } : {}),
+  });
   return id;
 }
 
@@ -820,14 +832,14 @@ describe("R3: an agent's request is kept, answered by its owner, and continued o
   const ask = async (
     script: Behaviour[],
     launches = 2,
-    over: { config?: ReturnType<typeof config>; owner?: Signer } = {},
+    over: { config?: ReturnType<typeof config>; owner?: Signer; hours?: number } = {},
   ) => {
     const r0 = rig();
     r0.world.agent.script = script;
     // The checkout's Git directory: where the dispatcher hands an agent its input files.
     r0.world.gitDir = mkdtempSync(path.join(tmpdir(), "comforge-gitdir-"));
     const r = rig({ world: r0.world, ...(over.config ? { config: over.config } : {}) });
-    const id = await readyLocal(r, launches);
+    const id = await readyLocal(r, launches, over.hours);
     await r.dispatcher.runOnce({ execute: true });
     const job = (await r.store.get(id)) as JobRecord;
     return { r, id, job, requestId: job.intervention?.requestId as string };
@@ -1049,6 +1061,148 @@ describe("R3: an agent's request is kept, answered by its owner, and continued o
     expect((await r.store.get(id))?.intervention?.answer?.answerId).toBe(
       j.intervention?.answer?.answerId,
     );
+  });
+
+  test("review: an answer survives a spawn that never started; the next real launch gets it", async () => {
+    const { r, id, requestId } = await ask(["ask", "spawn-error", "commit"], 2);
+    await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect((await r.store.get(id))?.reason).toBe("agent-unavailable");
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    const done = (await r.store.get(id)) as JobRecord;
+    expect(done.state).toBe("completed");
+    expect(done.intervention?.answer?.consumedBy).toBe(3);
+    expect(r.world.prompts.at(-1)).toContain("answer.json");
+  });
+
+  test("review: the continuation is refused when the checkout's head moved after the request", async () => {
+    const { r, id, requestId, job } = await ask(["ask", "commit"], 2);
+    await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    r.world.heads.set(job.checkout as string, { sha: "7".repeat(40), clean: true });
+    await r.dispatcher.runOnce({ execute: true });
+    const after = (await r.store.get(id)) as JobRecord;
+    expect([after.state, after.reason]).toEqual(["blocked", "head-moved"]);
+    expect(after.authorization?.launchesUsed).toBe(1);
+  });
+
+  test("review: an answer given a day after the question still continues the work", async () => {
+    const { r, id, requestId } = await ask(["ask", "commit"], 2, { hours: 168 });
+    r.clock.now += 20 * 3_600_000;
+    await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect((await r.store.get(id))?.state).toBe("completed");
+  });
+
+  test("review: an answer left unused past its deadline is not handed over", async () => {
+    // The job's own start deadline is set past it, to see the answer's deadline on its own.
+    const { r, id, requestId } = await ask(["ask", "commit"], 2, {
+      config: config({ limits: { deadlineHours: 200 }, recovery: { giveUpAfterHours: 168 } }),
+      hours: 168,
+    });
+    await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    r.clock.now += 73 * 3_600_000;
+    await r.dispatcher.runOnce({ execute: true });
+    const after = (await r.store.get(id)) as JobRecord;
+    expect([after.reason, after.reasonDetail?.check, after.reasonDetail?.problem]).toEqual([
+      "preflight-failed",
+      "answer-input",
+      "answer-stale",
+    ]);
+  });
+
+  test("review: the journal carries no digest of the answer; the recorded reason is the real one", async () => {
+    const one = await ask(["ask", "commit"], 2);
+    await one.r.dispatcher.answer({
+      jobId: one.id,
+      requestId: one.requestId,
+      text: "yes",
+      execute: true,
+    });
+    const notes = ((await one.r.store.get(one.id)) as JobRecord).events.filter(
+      (e) => e.detail?.answer,
+    );
+    expect(notes.every((e) => e.detail?.answerDigest === undefined)).toBe(true);
+    const r0 = rig();
+    r0.world.agent.script = ["ask"];
+    r0.world.gitDir = mkdtempSync(path.join(tmpdir(), "comforge-gitdir-"));
+    const r = rig({ world: r0.world, config: config({ limits: { maxAttempts: 1 } }) });
+    const id = await readyLocal(r, 2);
+    await r.dispatcher.runOnce({ execute: true });
+    const requestId = (await r.store.get(id))?.intervention?.requestId as string;
+    const a = await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    expect(a.outcome).toBe("recorded");
+    expect((await r.store.get(id))?.reason).toBe("max-attempts");
+  });
+
+  test("review: a signed answer file follows authorization.signed; bidi controls are stripped", async () => {
+    const owner = signer();
+    const { r, id, requestId, job } = await ask(["ask"], 2, {
+      config: cfg(owner, {
+        authorization: { signed: false, issueComments: false, commands: false },
+      }),
+    });
+    const answer = {
+      schema: ANSWER_SCHEMA,
+      answerId: randomUUID(),
+      nonce: randomBytes(16).toString("hex"),
+      repository: REPO,
+      repositoryId: REPO_ID,
+      jobId: id,
+      issue: 12,
+      specDigest: DIGEST,
+      requestId,
+      head: job.intervention?.head as string,
+      text: "blue",
+      issuedAt: new Date(r.clock.now).toISOString(),
+      expiresAt: new Date(r.clock.now + 3_600_000).toISOString(),
+    };
+    const envelope = {
+      answer,
+      keyId: owner.key.keyId,
+      signature: sign(null, answerSigningBytes(answer as never), owner.privateKey).toString(
+        "base64url",
+      ),
+    };
+    expect(await reasonOf(r.dispatcher.answer({ jobId: id, envelope, execute: true }))).toBe(
+      "answer-signed-disabled",
+    );
+    expect(sanitizeText("a\u202Eb\u200Bc\u2066d", 100)).toBe("abcd");
+  });
+
+  test("review: answer comments re-read after the request is settled are skipped quietly", async () => {
+    const owner = signer();
+    const { r, id, requestId, job } = await ask(["ask", "commit"], 2, { config: cfg(owner) });
+    const answer = {
+      schema: ANSWER_SCHEMA,
+      answerId: randomUUID(),
+      nonce: randomBytes(16).toString("hex"),
+      repository: REPO,
+      repositoryId: REPO_ID,
+      jobId: id,
+      issue: 12,
+      specDigest: DIGEST,
+      requestId,
+      head: job.intervention?.head as string,
+      text: "blue",
+      issuedAt: new Date(r.clock.now).toISOString(),
+      expiresAt: new Date(r.clock.now + 3_600_000).toISOString(),
+    };
+    post(
+      r.world,
+      12,
+      answerComment({
+        answer,
+        keyId: owner.key.keyId,
+        signature: sign(null, answerSigningBytes(answer as never), owner.privateKey).toString(
+          "base64url",
+        ),
+      } as never).body,
+    );
+    await r.dispatcher.scan({ record: true });
+    expect((await r.store.get(id))?.intervention?.state).toBe("answered");
+    const again = await r.dispatcher.scan({ record: true });
+    expect(again.controls.filter((c) => c.type === "answer")).toEqual([]);
   });
 
   test("an adapter without the checkpoint contract: a request in its outcome is not acted on", async () => {
