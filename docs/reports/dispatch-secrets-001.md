@@ -7,9 +7,9 @@ agent's own process environment, and keeps every other secret out. It is passthr
 broker: the agent and everything it runs can read the values. Specification: issue #178 (digest
 `f2ce71a9…`) and the owner's release follow-up comment on it.
 
-| State | candidate versions: `@comforge/dispatch` 0.5.0, `@comforge/cli` 0.24.1, `@comforge/mcp` 0.21.0 — unreleased; core 0.5.0 and github 0.8.0 held |
+| State | candidate versions: `@comforge/dispatch` 0.5.0, `@comforge/cli` 0.25.0, `@comforge/mcp` 0.21.0 — unreleased; core 0.5.0 and github 0.8.0 held |
 |---|---|
-| candidate | yes: this branch, with a release intent per affected package, the round pins and the version commits (campaign `comforge-dispatch-secrets-001`) |
+| candidate | yes: this branch, with a release intent per affected package, the round pins and the version commits (campaign `comforge-dispatch-secrets-001-revision`, which supersedes the immutable `comforge-dispatch-secrets-001` naming cli 0.24.1) |
 | merged | no: the owner's decision |
 | published | no: `release.yml` publishes only a CI-proved `main` commit, after the owner approves the `comforge-release` environment |
 | adopted | no for this round. The previous round (#175: core 0.5.0, github 0.8.0, dispatch 0.4.0, cli 0.24.0, mcp 0.20.0) is read back, recorded and adopted by the harness in this branch |
@@ -95,9 +95,49 @@ asked for its records in this pull request instead of a separate records PR:
 |---|---|
 | npm read-back with provenance, each against its release tag | core 0.5.0 (`3f04e08`), github 0.8.0 (`9014ec3`), dispatch 0.4.0 (`d0cb6a3`), cli 0.24.0 (`a09a999`), mcp 0.20.0 (`02effe9`): registry and tarball integrity, files equal to the Git release, provenance binding tarball, workflow, tag and commit — all pass |
 | release records | `releases/records/<id>/<version>/` written by `release:record`, then copied to the planning baselines |
-| changelogs | the published 0.4.0, 0.24.0 and 0.20.0 sections returned to what was published; #178 versioned as dispatch 0.5.0, cli 0.24.1 (peer dispatch 0.5.0) and mcp 0.21.0 (cli 0.24.1, peer dispatch 0.5.0) |
+| changelogs | the published 0.4.0, 0.24.0 and 0.20.0 sections returned to what was published; #178 versioned as dispatch 0.5.0, cli 0.25.0 (peer dispatch 0.5.0) and mcp 0.21.0 (cli 0.25.0, peer dispatch 0.5.0); cli was first versioned 0.24.1, withdrawn unpublished when the revision added a public `verify` option |
 | harness | cli 0.24.0 and mcp 0.20.0 (with core 0.5.0, github 0.8.0); `doctor` passes; demos re-recorded (version lines only); recipe 14's lock record re-read through `comforge consumer readback`; all twenty recipes pass |
 | docs and examples | "published" labels moved to the recorded releases; the examples pin them and install, type-check and run from npm |
+
+## The owner's revision (R1 to R3)
+
+**Audit.** The first delivery's report said the lifecycle's verification "runs in the
+dispatcher's environment, not the agent's" and so never got the agent's secrets. That was
+incomplete: dispatcher-run verification inherited the dispatcher's whole environment minus the
+configured GitHub variables, so publication tokens, webhook secrets and any development key
+exported for the dispatcher reached the repository's validation commands, unscoped. Verification
+started by hand keeps the person's environment, by design.
+
+| Item | Change |
+|---|---|
+| R1 phases | each `pass` entry has `phases`: `agent` (default), `verify` or both. The scope digest binds them (an agent-only entry hashes as before, so existing scopes and grants are unchanged); a grant names its verification names (`secrets.verify`); local authorization, prepared records and the MCP request carry them; the job view shows `agent`, `verify` and each name's `sources` |
+| R1 environment | dispatcher-run verification gets the dispatcher's environment without any secret-looking, control-plane or policy-named variable, plus exactly the approved `verify` values, resolved fresh; the CLI's `verify` takes that environment (also for snapshot provisioning) instead of its own. This applies to every dispatched repository (a behaviour change, documented) |
+| R1 failure | `verify` credentials are preflighted before the launch (zero spent). Missing, refused or unapproved after the agent's work: blocked at verification with the same reasons, work kept; `retry` verifies the same head without a new launch, refuses a head that moved, and the marker clears once verification runs. The grant is rechecked (expiry, revocation) before verification secrets are released. A verification entry may not read a client's login credential under another name |
+| R2 | per-job scoping tested across two repositories with their own owner-only files run together; the guide separates environment scoping from OS-level access and gives dedicated-user and container guidance |
+| R3 | exact values masked in what verification keeps: reason, note, summary and security result; command output is not kept |
+
+**Verification of the revision.** `packages/dispatch/test/secretsVerify.test.ts` (no secrets,
+agent only, verification only, both, aliases, other repositories, phase widening, local binding,
+missing before and after the launch, rotation, resumed verification, moved head, expiry, login
+renaming, two repositories with files); `packages/cli/test/dispatch.test.ts` runs the **real CLI
+verification** through the dispatcher: the agent's `check.sh` needs `OPENROUTER_API_KEY` and calls
+a mock provider in its own process; with the `verify` phase it passes and the provider sees the
+key; agent-only and no-policy configurations fail closed although the key is in the dispatcher's
+own environment; no value in the dispatcher's state, the lifecycle record or the agent's
+environment. `packages/cli/test/verification.test.ts` covers the embedder environment, snapshot
+provisioning and masking; `tests/mcp/dispatchControl.test.ts` the host's signed `verify` names.
+Test-first for the dispatcher and the real-path CLI test; the masking and provisioning tests were
+written after their code and are covered by mutation checks. Mutation checks: 22 guards, all
+caught after two added tests and one corrected mutant.
+
+**Blind reviews.** Two independent reviews of the verification boundary and of authorization and
+isolation found no path that releases a secret its grant does not approve exactly, and no path
+that skips verification. Fixed from them: snapshot provisioning still inherited the full
+environment; a verification entry could read a provider login under another name; the security
+result was not masked; the resume marker survived a failed verification and a moved head; the
+grant was not rechecked before verification secrets were released. Accepted and documented: the
+name-based filter, verify values readable by the agent's code, and a secrets file inside another
+repository's governed checkout not recognised as one.
 
 ## Real GitHub and real providers
 
@@ -119,8 +159,9 @@ have. No production key was read or used.
 - A signed grant read from a comment whose scope is wrong may first be receipted as deferred or
   conflicting, before acceptance refuses it as `secrets-unapproved`.
 - `doctor` reads the file or asks the provider for every name each time it runs.
-- The lifecycle's own `verify` runs in the dispatcher's environment, not the agent's: a
-  validation command that needs a key does not get it from this feature.
+- The verification environment is the dispatcher's, filtered by name: a credential kept under a
+  name that looks like no secret (`DATABASE_URL`) still reaches verification. A `verify` value is
+  readable by the agent's code, which verification runs.
 
 ## Next
 

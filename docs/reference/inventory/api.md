@@ -1007,7 +1007,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.24.1
+## `@comforge/cli` 0.25.0
 
 ### `@comforge/cli`
 
