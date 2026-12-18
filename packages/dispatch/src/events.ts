@@ -108,7 +108,10 @@ export function toCloudEvent(e: DispatchEvent): DispatchCloudEvent {
   if (e.head) data.head = e.head;
   if (e.pullRequest !== undefined) data.pullRequest = e.pullRequest;
   if (e.durationMs !== undefined) data.durationMs = e.durationMs;
-  if (e.detail) data.detail = e.detail;
+  if (e.detail) {
+    const detail = contractDetail(e.detail);
+    if (detail) data.detail = detail;
+  }
   return {
     specversion: CLOUD_EVENTS_SPEC,
     id: e.eventId,
@@ -119,6 +122,39 @@ export function toCloudEvent(e: DispatchEvent): DispatchCloudEvent {
     datacontenttype: "application/json",
     data,
   };
+}
+
+const DETAIL_KEY = /^[A-Za-z][\w.-]{0,63}$/;
+const DETAIL_STRING = /^[\w.:/@#+=,-]*$/;
+const MAX_DETAIL_FIELDS = 32;
+
+/**
+ * Issue #181 (1): an event's detail as the published contract bounds it (identifier keys, at
+ * most 32 fields, identifier strings of at most 200 characters, finite numbers, booleans, null).
+ * A value outside it is left out and counted in `detailDropped`, so the event itself is always
+ * one a receiver accepts: a launch is never lost because one of its details outgrew the bound.
+ */
+export function contractDetail(
+  detail: Readonly<Record<string, unknown>>,
+): Record<string, string | number | boolean | null> | undefined {
+  const out: Record<string, string | number | boolean | null> = {};
+  let dropped = 0;
+  for (const [k, v] of Object.entries(detail)) {
+    const ok =
+      DETAIL_KEY.test(k) &&
+      k !== "detailDropped" &&
+      (v === null ||
+        typeof v === "boolean" ||
+        (typeof v === "number" && Number.isFinite(v)) ||
+        (typeof v === "string" && v.length <= 200 && DETAIL_STRING.test(v)));
+    if (!ok || Object.keys(out).length >= MAX_DETAIL_FIELDS - 1) {
+      dropped++;
+      continue;
+    }
+    out[k] = v as string | number | boolean | null;
+  }
+  if (dropped > 0) out.detailDropped = dropped;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** A dispatcher heartbeat: not a journal event; its id is unique per instant. */

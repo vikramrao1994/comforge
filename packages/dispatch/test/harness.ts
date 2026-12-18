@@ -73,7 +73,11 @@ export type DeliverStep =
   | "throws-after-push"
   | "throws-after-pr"
   | "lost-response"
-  | "incomplete-after-pr";
+  | "incomplete-after-pr"
+  /** Issue #181 (2): the lifecycle refused a stage before its write (a clean stop). */
+  | "stopped-refused"
+  /** Issue #181 (2): the completion result's contract refused it during the delivery. */
+  | "stopped-contract";
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
@@ -396,6 +400,23 @@ export function lifecycle(world: World): LifecyclePort {
         throw new LifecycleError("refused", "authorization-required", "no authorization");
       if (step === "throws") throw new LifecycleError("failed", "github-failed", "network");
       if (step === "incomplete") return { delivery: "incomplete", pullRequest: null };
+      if (step === "stopped-refused")
+        return {
+          delivery: "incomplete",
+          pullRequest: null,
+          stopped: { stage: "publish", code: "policy-denied", outcome: "refused" },
+        };
+      if (step === "stopped-contract")
+        return {
+          delivery: "incomplete",
+          pullRequest: null,
+          stopped: {
+            stage: "publish",
+            code: "completion-invalid",
+            outcome: "refused",
+            fields: ["contract", "execution.runner"],
+          },
+        };
       const i = world.initiatives.get(input.initiative);
       const head = (i ? world.heads.get(i.checkout)?.sha : undefined) ?? HEAD;
       // Like the lifecycle: a branch already at the head is not pushed again, an open pull

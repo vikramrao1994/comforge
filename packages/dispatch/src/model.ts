@@ -204,6 +204,17 @@ const TRANSITIONS: Readonly<Record<JobState, readonly JobState[]>> = {
   superseded: [],
 };
 
+/**
+ * Issue #181 (3): reasons a retry is refused for that only a new or wider authorization fixes.
+ * When one of them stops a retry, it becomes the held job's reason.
+ */
+export const NEEDS_NEW_GRANT: readonly Reason[] = [
+  "authorization-exhausted",
+  "authorization-expired",
+  "authorization-revoked",
+  "authorization-missing",
+];
+
 export const canTransition = (from: JobState, to: JobState): boolean =>
   TRANSITIONS[from].includes(to);
 

@@ -773,11 +773,10 @@ describe("sender: a permanent refusal does not block what follows", () => {
       type: n === 1 ? "discovered" : "transition",
       repositoryId: REPO_ID,
       repository: REPO,
-      ticket: "ACME-101",
+      // Event 2 names a ticket the contract refuses (a detail value no longer can: issue #181).
+      ticket: n === 2 ? "not a ticket" : "ACME-101",
       kind: "initial",
       ...(n === 1 ? {} : { from: "ready" as const, to: "running" as const }),
-      // Event 2 carries a detail value the contract refuses.
-      ...(n === 2 ? { detail: { note: "free text is not an identifier" } } : {}),
     }));
     const target = {
       id: "remote",

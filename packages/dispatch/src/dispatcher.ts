@@ -101,6 +101,7 @@ import {
   HELD_STATES,
   type JobState,
   jobIdFor,
+  NEEDS_NEW_GRANT,
   type Reason,
   SCHEMAS,
   streamKey,
@@ -151,6 +152,7 @@ import {
   type JobRecord,
   LeaseLost,
   type PendingCommand,
+  restate,
   StoreConflict,
   startedAttempts,
   transition,
@@ -2322,6 +2324,7 @@ export function createDispatcher(options: DispatcherOptions) {
           bindAuthorization(job.authorization, job.candidate, {
             now: new Date(t),
             revoked: revokedFor(job),
+            launches: nextStep(job) === "launch",
           });
         } catch (error) {
           if (!(error instanceof AuthorizationRefusal)) throw error;
@@ -3406,6 +3409,24 @@ export function createDispatcher(options: DispatcherOptions) {
   const SUPERSEDING: readonly Reason[] = ["specification-changed", "head-moved", "review-changed"];
 
   /**
+   * The step a run of this job takes next, as the run itself decides it: a launch, or (the
+   * agent's work complete and kept in its checkout) only verification or delivery. Issue #181
+   * (4): a step that is not a launch needs no launch from the authorization.
+   */
+  function nextStep(job: JobRecord): RecoveryAction {
+    const answering = answerPending(job);
+    const verifyLeft = job.resumeAt === "verify";
+    const continued =
+      (rc.enabled || answering || verifyLeft) &&
+      job.initiative !== null &&
+      job.checkout !== null &&
+      job.attempts.length > 0;
+    if (continued && verifyLeft) return "verify";
+    if (continued && job.recovery && job.recovery.action !== "none") return job.recovery.action;
+    return "launch";
+  }
+
+  /**
    * What stops a launch or a delivery inside the very write that records it: a cancel, or an
    * authorization revoked, expired or out of launches since the recheck (another poller may have
    * written in between: the recheck's network reads take time).
@@ -3495,6 +3516,19 @@ export function createDispatcher(options: DispatcherOptions) {
           { step, ...(verification !== null ? { verification } : {}) },
         );
       });
+    /**
+     * Issue #181 (4): a stop after the agent's work is complete and kept, at verification or
+     * delivery: the next retry resumes there (`verify`) and spends no launch. A stop the agent
+     * must fix (`null`) clears it, so a retry launches.
+     */
+    const holdAt = async (
+      resume: "verify" | null,
+      reason: Reason,
+      detail: Record<string, string | number | boolean | null> | null = null,
+    ) => {
+      await guarded((j) => ({ ...j, resumeAt: resume }));
+      return await move("blocked", reason, detail);
+    };
     /** A preflight failure: recorded on the job (no launch spent), then the job stops for its owner. */
     const preflightFailed = async (f: PreflightFinding) => {
       await guarded((j) => ({
@@ -3566,19 +3600,15 @@ export function createDispatcher(options: DispatcherOptions) {
       // Earlier launches left their work in the recorded checkout: it is continued, never reset.
       // An answered request continues the same checkout's work, as recovery would.
       const answering = answerPending(job);
-      // Only verification left (its credentials were missing after the agent's work): resumed there.
+      // Only verification left (its credentials were missing after the agent's work, or it could
+      // not run; issue #181 (4)): resumed there.
       const verifyLeft = job.resumeAt === "verify";
       // The head the agent left, which a resumed verification must still find.
       const resumeHead = verifyLeft ? job.head : null;
       const resumed =
         (rc.enabled || answering || verifyLeft) && job.initiative !== null && job.checkout !== null;
       const continued = resumed && job.attempts.length > 0;
-      step =
-        continued && verifyLeft
-          ? "verify"
-          : continued && job.recovery && job.recovery.action !== "none"
-            ? job.recovery.action
-            : "launch";
+      step = nextStep(job);
       // The recovery's own deadline holds when the step runs, not only when it was scheduled.
       if (
         continued &&
@@ -4356,13 +4386,13 @@ export function createDispatcher(options: DispatcherOptions) {
           }
           if (error instanceof LifecycleError && error.kind === "refused")
             return await move("blocked", "verify-failed", { code: error.code });
-          return await move("blocked", "verify-unavailable", {
+          return await holdAt("verify", "verify-unavailable", {
             code: error instanceof LifecycleError ? error.code : "error",
           });
         }
         verification = verified.status;
         if (verified.status === "FAIL") return await move("failed", "verify-failed");
-        if (verified.status === "UNAVAILABLE") return await move("blocked", "verify-unavailable");
+        if (verified.status === "UNAVAILABLE") return await holdAt("verify", "verify-unavailable");
         if (verified.commit !== after.sha)
           return await move("blocked", "verify-failed", { problem: "head" });
         await guarded((j) => ({
@@ -4380,7 +4410,7 @@ export function createDispatcher(options: DispatcherOptions) {
         return await move("completed", "delivery-not-authorized");
       }
       if (!outcome?.completion)
-        return await move("blocked", "agent-no-outcome", { missing: "completion" });
+        return await holdAt(null, "agent-no-outcome", { missing: "completion" });
       const final = await precheck(job, ports, entry, undefined, "delivery");
       if (final) return await move("blocked", final.reason);
       if (await stopIfCancelled()) return job;
@@ -4397,15 +4427,15 @@ export function createDispatcher(options: DispatcherOptions) {
       try {
         const plan = await ports.lifecycle.deliver({ ...deliverInput, execute: false });
         if (plan.delivery !== "planned")
-          return await move("blocked", "delivery-refused", { problem: "plan" });
+          return await holdAt("verify", "delivery-refused", { problem: "plan" });
       } catch (error) {
         if (error instanceof LifecycleError && error.code === "completion-invalid")
-          return await move("blocked", "completion-invalid", {
+          return await holdAt(null, "completion-invalid", {
             fields: fieldsOf(error.detail).join(","),
           });
         if (error instanceof LifecycleError && error.kind === "refused")
-          return await move("blocked", "delivery-refused", { code: error.code });
-        return await move("blocked", "delivery-refused", { problem: "plan-failed" });
+          return await holdAt("verify", "delivery-refused", { code: error.code });
+        return await holdAt("verify", "delivery-refused", { problem: "plan-failed" });
       }
       let deliveryVeto: Reason | null = null;
       await guarded((j) => {
@@ -4419,18 +4449,34 @@ export function createDispatcher(options: DispatcherOptions) {
           deliveryVeto,
           { at: "delivery" },
         );
-      let delivered: { delivery: string; pullRequest: number | null };
+      let delivered: Awaited<ReturnType<typeof ports.lifecycle.deliver>>;
       try {
         delivered = await ports.lifecycle.deliver({ ...deliverInput, execute: true });
       } catch (error) {
         if (error instanceof LifecycleError && error.kind === "refused")
-          return await move("blocked", "delivery-refused", { code: error.code });
+          return await holdAt("verify", "delivery-refused", { code: error.code });
         // A write may have happened: reconciled against the remote, never sent again blind.
         return await move("uncertain", "delivery-incomplete", {
           code: error instanceof LifecycleError ? error.code : "error",
         });
       }
-      if (delivered.delivery !== "complete") return await move("uncertain", "delivery-incomplete");
+      if (delivered.delivery !== "complete") {
+        // Issue #181 (2): where and why the delivery stopped, on the job and its event. A stage
+        // the lifecycle refused before its write needs a fix and a retry, not a reconciliation:
+        // blocked, and a retry resumes at delivery without a launch (the head stays verified). A
+        // completion result its contract refused is the agent's to redo (`completion-invalid`).
+        const s = delivered.stopped;
+        const where: Record<string, string> | null = s ? { stage: s.stage, code: s.code } : null;
+        if (s?.outcome === "refused") {
+          if (s.code === "completion-invalid")
+            return await holdAt(null, "completion-invalid", {
+              stage: s.stage,
+              fields: (s.fields ?? []).join(","),
+            });
+          return await holdAt("verify", "delivery-refused", where);
+        }
+        return await move("uncertain", "delivery-incomplete", where);
+      }
       const stage = await ports.lifecycle.status(prepared.initiative);
       if (stage.stage !== "published" && stage.stage !== "completed")
         return await move("uncertain", "delivery-unverified", { stage: stage.stage });
@@ -4570,6 +4616,9 @@ export function createDispatcher(options: DispatcherOptions) {
     };
   }
 
+  /** Issue #181 (3): the job's blocking reason, restated when it changed (a same-state transition). */
+  const restated = (j: JobRecord, reason: Reason) => restate(j, reason, now());
+
   async function retry(jobId: string, opts: { execute: boolean; command?: CommandRecord }) {
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
     if (job.state !== "blocked" && job.state !== "failed")
@@ -4583,18 +4632,35 @@ export function createDispatcher(options: DispatcherOptions) {
       });
     const found = entryOf(job.candidate.repository);
     const ports = portsFor(found.key, found.entry);
-    const problem = await precheck(job, ports, found.entry);
+    // Issue #181 (4): what the retry runs. The agent's work complete and kept (a verification
+    // or delivery stop): verified again, and delivered, without a launch; so no launch is
+    // needed from the authorization, and the attempt limit does not apply.
+    const resumes = job.resumeAt === "verify" && nextStep(job) === "verify";
+    const problem = await precheck(
+      job,
+      ports,
+      found.entry,
+      undefined,
+      resumes ? "delivery" : "launch",
+    );
     const checks = {
       attempts: job.attempts.length,
       maxAttempts: config.limits.maxAttempts,
       authorization: problem?.reason ?? "ok",
+      step: resumes ? "verify" : "launch",
+      spendsLaunch: !resumes,
     };
-    if (problem)
+    if (problem) {
+      // Issue #181 (3): a retry refused because the authorization can launch no more (or is
+      // gone) changes what the job needs: a new grant. Said as the job's state, not only a note.
+      if (opts.execute && NEEDS_NEW_GRANT.includes(problem.reason))
+        await write(jobId, (cur) => restated(cur, problem.reason));
       fail("unauthorized", `cannot retry: ${problem.reason}`, {
         reason: problem.reason,
         ...checks,
       });
-    if (startedAttempts(job) >= config.limits.maxAttempts)
+    }
+    if (!resumes && startedAttempts(job) >= config.limits.maxAttempts)
       fail("policy-denied", "no attempts left (limits.maxAttempts)", checks);
     if (!opts.execute) return { jobId, executed: false, checks };
     await store.index(jobId);

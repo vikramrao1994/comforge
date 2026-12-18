@@ -203,6 +203,25 @@ const ARTIFACT_STATUS: Readonly<
   "unsafe-name": "untrusted",
 };
 
+/** A code the lifecycle refuses with (usage or refused exit): nothing was written for it. */
+const refusalCode = (code: string): boolean => {
+  const exit = (ERROR_CODES as Record<string, number>)[code];
+  return exit === EXIT.refused || exit === EXIT.usage;
+};
+
+/** The fields a completion contract's refusal names (`issues`), as bounded identifiers. */
+function contractFields(detail: unknown): string[] {
+  const issues = (detail as { issues?: unknown } | null | undefined)?.issues;
+  return (
+    (Array.isArray(issues) ? issues : [])
+      // A top-level issue (an unknown or missing key at the root) is named `root`.
+      .map((i) => String(i).split(":")[0]?.trim() ?? "")
+      .map((f) => (f === "(root)" ? "root" : f))
+      .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
+      .slice(0, 10)
+  );
+}
+
 /** A lifecycle service result as the dispatcher's typed port error. */
 function unwrap<T>(d: typeof DispatchModule, r: ServiceResult<T>): T {
   if (r.ok) return r.value;
@@ -634,17 +653,34 @@ function ports(
       // A completion result that fails its contract: the work stands; the result needs redoing.
       // Only a result that does not parse against the contract: the agent can redo its shape. A
       // result refused as inconsistent or unsafe stays a refusal, never relaunched for.
-      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message)) {
-        const issues = Array.isArray(r.error.detail.issues) ? r.error.detail.issues : [];
-        const fields = issues
-          // A top-level issue (an unknown or missing key at the root) is named `root`.
-          .map((i) => String(i).split(":")[0]?.trim() ?? "")
-          .map((f) => (f === "(root)" ? "root" : f))
-          .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
-          .slice(0, 10);
-        throw new d.LifecycleError("refused", "completion-invalid", r.error.message, { fields });
-      }
+      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message))
+        throw new d.LifecycleError("refused", "completion-invalid", r.error.message, {
+          fields: contractFields(r.error.detail),
+        });
       const v = unwrap(d, r);
+      // Issue #181 (2): a delivery that stopped part-way says where and why, never only that it
+      // did. The attempt's own outcome decides: a clean stop (a refusal before the stage's write)
+      // is `incomplete`; a lost answer, or anything that is not a lifecycle error, `uncertain`.
+      if (v.delivery === "incomplete") {
+        const e = (v as { error?: { code?: unknown; message?: unknown; detail?: unknown } }).error;
+        const code =
+          typeof e?.code === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(e.code) ? e.code : "error";
+        const stage = String((v as { failedStage?: unknown }).failedStage ?? "unknown");
+        const contract =
+          code === "usage" &&
+          typeof e?.message === "string" &&
+          /^the completion result/.test(e.message);
+        return {
+          delivery: v.delivery,
+          pullRequest: v.pullRequest ?? null,
+          stopped: {
+            stage: /^[a-z][a-z_-]{0,31}$/.test(stage) ? stage : "unknown",
+            code: contract ? "completion-invalid" : code,
+            outcome: refusalCode(code) ? "refused" : "uncertain",
+            ...(contract ? { fields: contractFields(e?.detail) } : {}),
+          },
+        };
+      }
       return { delivery: v.delivery, pullRequest: v.pullRequest ?? null };
     },
     async remote(initiative) {

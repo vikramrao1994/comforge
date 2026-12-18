@@ -232,11 +232,12 @@ export function policySummary(p: EffectivePolicy): Record<string, string | numbe
     mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
     mcpEnforcement: p.mcp.enforcement,
     userSettings: p.userSettings,
-    // 0.5.0 (issue #178): names and the scope, never a value; absent when none are passed.
+    // 0.5.0 (issue #178): the count and the scope, never a value; absent when none are passed.
+    // Issue #181 (1): never the joined names, which outgrow an event's detail bound; the names
+    // are in `doctor` and `dispatch policy`, and the scope digest identifies them.
     ...(p.secrets.scope
       ? {
           secrets: p.secrets.names.length,
-          secretNames: p.secrets.names.join(","),
           secretScope: p.secrets.scope.slice(0, 16),
         }
       : {}),

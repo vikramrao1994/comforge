@@ -238,7 +238,23 @@ export interface LifecyclePort {
     result: Record<string, unknown>;
     draft: boolean;
     execute: boolean;
-  }): Promise<{ delivery: "planned" | "complete" | "incomplete"; pullRequest: number | null }>;
+  }): Promise<{
+    delivery: "planned" | "complete" | "incomplete";
+    pullRequest: number | null;
+    /**
+     * Issue #181 (2), optional: for an `incomplete` delivery, where and why the lifecycle stopped.
+     * `refused`: a governance or usage check refused the stage before its write (the same
+     * delivery can run again once the cause is fixed); `uncertain`: anything else, where a write
+     * may have happened. `fields`: for a completion result the contract refused, the fields it
+     * named. Names and codes only, never a message.
+     */
+    stopped?: {
+      stage: string;
+      code: string;
+      outcome: "refused" | "uncertain";
+      fields?: string[];
+    };
+  }>;
   /**
    * Optional: the remote branch and pull request as they are now (reads only). Without it the
    * dispatcher never resumes a delivery by itself.

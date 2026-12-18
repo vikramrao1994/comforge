@@ -1,0 +1,245 @@
+import { describe, expect, test } from "bun:test";
+import {
+  type AgentAdapter,
+  BUILT_IN_AGENTS,
+  DispatchError,
+  type DispatchEvent,
+  effectivePolicy,
+  type JobRecord,
+  parseDispatchEvent,
+  policySummary,
+  SCHEMAS,
+  toCloudEvent,
+} from "../src/index.ts";
+import { config, DIGEST, OTHER_HEAD, REPO, REPO_ID, rig } from "./harness.ts";
+
+/**
+ * Issue #181: findings from the first real end-to-end consumer runs of dispatch 0.5.0. Each test
+ * fails on 0.5.0's behaviour. Credential-free and model-free: the harness's fake world.
+ */
+
+const only = async (r: ReturnType<typeof rig>): Promise<JobRecord> => {
+  const jobs = await r.store.list();
+  expect(jobs.length).toBe(1);
+  return jobs[0] as JobRecord;
+};
+
+const queueAndAuthorize = async (r: ReturnType<typeof rig>, over: Record<string, unknown> = {}) => {
+  await r.dispatcher.scan({ record: true });
+  const job = await only(r);
+  return r.dispatcher.authorize({ jobId: job.operationId, expectDigest: DIGEST, ...over });
+};
+
+const refusal = async (p: Promise<unknown>): Promise<DispatchError> => {
+  try {
+    await p;
+  } catch (error) {
+    if (error instanceof DispatchError) return error;
+    throw error;
+  }
+  throw new Error("expected a refusal");
+};
+
+const lastTransition = (job: JobRecord) =>
+  [...job.events].reverse().find((e) => e.type === "transition");
+
+describe("issue #181 (1): every launch event validates under the receiver's contract", () => {
+  test("the policy summary carries the count and scope, never the joined names", () => {
+    const names = Array.from({ length: 13 }, (_, i) => `DEVELOPMENT_SERVICE_KEY_NUMBER_${i}`);
+    const policy = {
+      ...effectivePolicy(config(), "widgets", BUILT_IN_AGENTS[0] as AgentAdapter),
+      secrets: { names, scope: "f".repeat(64) },
+    } as unknown as Parameters<typeof policySummary>[0];
+    const summary = policySummary(policy);
+    expect(summary).not.toHaveProperty("secretNames");
+    expect(summary).toMatchObject({ secrets: 13, secretScope: "f".repeat(16) });
+    for (const v of Object.values(summary))
+      if (typeof v === "string") expect(v.length).toBeLessThanOrEqual(200);
+  });
+
+  test("a detail value outside the bound is left out and counted; the event still validates", () => {
+    const event: DispatchEvent = {
+      schema: SCHEMAS.event,
+      eventId: `job-${"a".repeat(32)}:4`,
+      jobId: `job-${"a".repeat(32)}`,
+      sequence: 4,
+      at: "2026-12-15T10:00:00.000Z",
+      type: "attempt",
+      attemptId: "att-1",
+      repositoryId: REPO_ID,
+      repository: REPO,
+      ticket: "ACME-101",
+      kind: "initial",
+      detail: {
+        agent: "claude-code",
+        n: 1,
+        secretNames: Array.from({ length: 13 }, (_, i) => `A_LONG_SECRET_NAME_${i}`).join(","),
+        note: "free text is not an identifier",
+      },
+    };
+    const cloud = toCloudEvent(event);
+    expect(cloud.data.detail).toEqual({ agent: "claude-code", n: 1, detailDropped: 2 });
+    expect(parseDispatchEvent(JSON.stringify(cloud)).ok).toBe(true);
+  });
+
+  test("more than the contract's 32 detail fields is bounded too", () => {
+    const detail = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, i]));
+    const cloud = toCloudEvent({
+      schema: SCHEMAS.event,
+      eventId: `job-${"b".repeat(32)}:1`,
+      jobId: `job-${"b".repeat(32)}`,
+      sequence: 1,
+      at: "2026-12-15T10:00:00.000Z",
+      type: "note",
+      repositoryId: REPO_ID,
+      repository: REPO,
+      ticket: "ACME-101",
+      kind: "initial",
+      detail,
+    });
+    expect(Object.keys(cloud.data.detail ?? {}).length).toBeLessThanOrEqual(32);
+    expect(parseDispatchEvent(JSON.stringify(cloud)).ok).toBe(true);
+  });
+});
+
+describe("issue #181 (2): a refused delivery says why, and is blocked, not uncertain", () => {
+  test("a stage refused before its write: blocked with its stage and code", async () => {
+    const r = rig();
+    r.world.lifecycle.deliver = "stopped-refused";
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = await only(r);
+    expect(job).toMatchObject({
+      state: "blocked",
+      reason: "delivery-refused",
+      reasonDetail: { stage: "publish", code: "policy-denied" },
+    });
+    expect(lastTransition(job)).toMatchObject({
+      to: "blocked",
+      reasonCode: "delivery-refused",
+      detail: { stage: "publish", code: "policy-denied" },
+    });
+  });
+
+  test("a completion result the contract refused names its fields, for the agent to redo", async () => {
+    const r = rig();
+    r.world.lifecycle.deliver = "stopped-contract";
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = await only(r);
+    expect(job).toMatchObject({
+      state: "blocked",
+      reason: "completion-invalid",
+      reasonDetail: { stage: "publish", fields: "contract,execution.runner" },
+    });
+    // The agent must redo its result: no stale resume point keeps a retry from launching it.
+    expect(job.resumeAt ?? null).toBeNull();
+  });
+
+  test("a stop the lifecycle cannot vouch for stays uncertain, and now says where", async () => {
+    const r = rig();
+    r.world.lifecycle.deliver = "incomplete";
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await only(r)).toMatchObject({ state: "uncertain", reason: "delivery-incomplete" });
+  });
+
+  test("a retry of a refused delivery delivers again without a launch", async () => {
+    const r = rig();
+    r.world.lifecycle.deliverScript = ["stopped-refused", "complete"];
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const id = (await only(r)).operationId;
+    const spawned = r.world.launchedAgents.length;
+    const plan = (await r.dispatcher.retry(id, { execute: false })) as {
+      checks: { step: string; spendsLaunch: boolean };
+    };
+    expect(plan.checks).toMatchObject({ step: "verify", spendsLaunch: false });
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await only(r)).toMatchObject({ state: "completed" });
+    expect(r.world.launchedAgents.length).toBe(spawned);
+  });
+});
+
+describe("issue #181 (3): out of launches reaches consumers as state", () => {
+  test("a retry refused for an exhausted grant restates the held job's reason", async () => {
+    const r = rig();
+    r.world.agent.script = ["ask"];
+    await queueAndAuthorize(r, { maxLaunches: 1 });
+    await r.dispatcher.runOnce({ execute: true });
+    const id = (await only(r)).operationId;
+    expect(await only(r)).toMatchObject({ state: "blocked", reason: "awaiting-answer" });
+    const e = await refusal(r.dispatcher.retry(id, { execute: true }));
+    expect(e.detail.reason).toBe("authorization-exhausted");
+    const job = await only(r);
+    expect(job).toMatchObject({ state: "blocked", reason: "authorization-exhausted" });
+    const t = lastTransition(job);
+    expect(t).toMatchObject({
+      from: "blocked",
+      to: "blocked",
+      reasonCode: "authorization-exhausted",
+      detail: { previous: "awaiting-answer" },
+    });
+    const cloud = toCloudEvent(t as DispatchEvent);
+    expect(parseDispatchEvent(JSON.stringify(cloud)).ok).toBe(true);
+    expect(cloud.data).toMatchObject({ to: "blocked", reason: "authorization-exhausted" });
+    // Said once: the same refusal again writes no second transition.
+    const seq = job.seq;
+    await refusal(r.dispatcher.retry(id, { execute: true }));
+    expect((await only(r)).seq).toBe(seq);
+  });
+
+  test("a dry-run retry writes nothing", async () => {
+    const r = rig();
+    r.world.agent.script = ["ask"];
+    await queueAndAuthorize(r, { maxLaunches: 1 });
+    await r.dispatcher.runOnce({ execute: true });
+    const before = await only(r);
+    await refusal(r.dispatcher.retry(before.operationId, { execute: false }));
+    expect((await only(r)).seq).toBe(before.seq);
+  });
+});
+
+describe("issue #181 (4): a retry after verify-unavailable verifies again", () => {
+  test("no launch is spent: the same head is verified, then delivered", async () => {
+    const r = rig();
+    r.world.lifecycle.verifyScript = ["UNAVAILABLE", "PASS"];
+    await queueAndAuthorize(r, { maxLaunches: 1 });
+    await r.dispatcher.runOnce({ execute: true });
+    const held = await only(r);
+    expect(held).toMatchObject({
+      state: "blocked",
+      reason: "verify-unavailable",
+      resumeAt: "verify",
+    });
+    const spawned = r.world.launchedAgents.length;
+    // The grant has no launch left, and the retry needs none.
+    await r.dispatcher.retry(held.operationId, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await only(r)).toMatchObject({ state: "completed" });
+    expect(r.world.launchedAgents.length).toBe(spawned);
+    expect(r.world.calls.filter((c) => c.startsWith("verify:")).length).toBe(2);
+  });
+
+  test("a verification that throws keeps the resume point too", async () => {
+    const r = rig();
+    r.world.lifecycle.verifyScript = ["throws", "PASS"];
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await only(r)).toMatchObject({ reason: "verify-unavailable", resumeAt: "verify" });
+  });
+
+  test("a resumed verification still refuses a head the agent did not leave", async () => {
+    const r = rig();
+    r.world.lifecycle.verifyScript = ["UNAVAILABLE", "PASS"];
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const held = await only(r);
+    const checkout = held.checkout as string;
+    r.world.heads.set(checkout, { sha: OTHER_HEAD, clean: true });
+    await r.dispatcher.retry(held.operationId, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await only(r)).toMatchObject({ state: "blocked", reason: "head-moved" });
+  });
+});
