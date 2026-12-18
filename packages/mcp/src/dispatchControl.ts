@@ -167,6 +167,11 @@ export const DispatchControlRequestSchema = z.union([
             .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
             .min(1)
             .max(16),
+          /** Issue #178 revision: the names the dispatcher's verification is given too. */
+          verify: z
+            .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+            .max(16)
+            .optional(),
         })
         .strict()
         .optional(),

@@ -406,6 +406,47 @@ describe("issue #178: the owner approves the exact secret scope a host shows", (
   });
 });
 
+describe("issue #178 revision: the host shows and signs the verification phase", () => {
+  const KEY = `dummy-host-verify-${"0123456789abcdef".repeat(2)}`;
+  const policy = {
+    secrets: {
+      acknowledge: "agent-reads-values",
+      source: "environment",
+      pass: [{ name: "OPENROUTER_API_KEY", phases: ["agent", "verify"] }],
+    },
+  };
+
+  test("an approval that leaves out the verification names is refused; one naming them applies", async () => {
+    const w = world(undefined, { agentPolicy: policy, env: { OPENROUTER_API_KEY: KEY } });
+    const c = await control(w.host);
+    const j = await job(w.r);
+    const shown = ((await w.r.dispatcher.status()) as { jobs: Record<string, unknown>[] }).jobs[0] as {
+      secrets: { names: string[]; verify: string[]; scope: string };
+    };
+    expect(shown.secrets.verify).toEqual(["OPENROUTER_API_KEY"]);
+
+    const agentOnly = await c.prepare(PERSON, "widgets", {
+      ...authorizeRequest(j),
+      secrets: { scope: shown.secrets.scope, names: shown.secrets.names },
+    });
+    await c.submit(PERSON, "widgets", { payload: agentOnly.payload, payloadDigest: agentOnly.payloadDigest });
+    const refused = await w.r.dispatcher.scan({ record: true });
+    expect(refused.controls).toEqual([expect.objectContaining({ id: agentOnly.id, outcome: "refused", reason: "secrets-unapproved" })]);
+
+    const full = await c.prepare(PERSON, "widgets", {
+      ...authorizeRequest(j),
+      secrets: { scope: shown.secrets.scope, names: shown.secrets.names, verify: shown.secrets.verify },
+    });
+    expect(full.payload).toMatchObject({ secrets: { verify: ["OPENROUTER_API_KEY"] } });
+    await c.submit(PERSON, "widgets", { payload: full.payload, payloadDigest: full.payloadDigest });
+    const applied = await w.r.dispatcher.scan({ record: true });
+    expect(applied.controls).toEqual(expect.arrayContaining([expect.objectContaining({ id: full.id, outcome: "applied" })]));
+    expect((await w.r.dispatcher.runOnce({ execute: true })).job?.state).toBe("completed");
+    expect(w.r.world.verifyOptions?.[0]?.environment?.OPENROUTER_API_KEY).toBe(KEY);
+    expect(JSON.stringify(w.written)).not.toContain(KEY);
+  });
+});
+
 describe("hosted composition over HTTP", () => {
   test("a remote route publishes; acceptance and the run are seen only in the dispatcher's own feed", async () => {
     const clock = { now: Date.now() };
