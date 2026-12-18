@@ -3637,9 +3637,13 @@ export function createDispatcher(options: DispatcherOptions) {
         ? {
             used: j.authorization.launchesUsed,
             authorized: j.authorization.authorization.maxLaunches,
+            // What can still launch: the grant's budget, never more than limits.maxAttempts allows.
             remaining: Math.max(
               0,
-              j.authorization.authorization.maxLaunches - j.authorization.launchesUsed,
+              Math.min(
+                j.authorization.authorization.maxLaunches - j.authorization.launchesUsed,
+                config.limits.maxAttempts - j.attempts.length,
+              ),
             ),
             limit: config.limits.maxAttempts,
           }

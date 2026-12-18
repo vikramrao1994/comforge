@@ -882,7 +882,8 @@ npx comforge dispatch authorize job-4c29d9… --grant narrower.json --replace
 
 The `authorized` event records which authorization was replaced. `status` names the effective one
 (`authorization.source`, `authorizationId`, `keyId`) and the budget (`launches.used`, `authorized`,
-`remaining`). A grant whose budget is spent, expired or revoked never blocks a new one.
+`remaining`, never more than `limits.maxAttempts` still allows). A grant whose budget is spent,
+expired or revoked never blocks a new one.
 
 ### Approve work that was already published
 

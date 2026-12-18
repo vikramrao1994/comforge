@@ -252,6 +252,20 @@ describe("AUTH-06: one effective grant, never silently substituted", () => {
     expect(summary?.launches).toMatchObject({ used: 0, authorized: 1, remaining: 1 });
     expect(s.operationId).toBe(id);
   });
+
+  test("remaining never exceeds the launches limits.maxAttempts still allows (found on real GitHub)", async () => {
+    const r = rig({ config: config({ limits: { maxAttempts: 2 } }) });
+    const owner = ownerKey(r.world);
+    await r.dispatcher.scan({ record: true });
+    const [job] = await r.store.list();
+    const id = (job as JobRecord).operationId;
+    await r.dispatcher.authorize({
+      jobId: id,
+      envelope: signedAuthorization(owner, { maxLaunches: 3 }),
+    });
+    const summary = (await r.dispatcher.status()).jobs.find((j) => j.jobId === id);
+    expect(summary?.launches).toMatchObject({ used: 0, authorized: 3, remaining: 2, limit: 2 });
+  });
 });
 
 // --- OPS-01 --------------------------------------------------------------------------------------
