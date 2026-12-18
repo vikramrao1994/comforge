@@ -843,7 +843,7 @@ export interface RepositoryFeed {
    * and job first; the feed itself is already scoped to one repository.
    */
   interventionDetail?(jobId: string): {
-    state: "available" | "expired" | "missing";
+    state: "available" | "expired" | "answered" | "missing";
     requestId: string | null;
     event: unknown | null;
   };
@@ -1201,14 +1201,49 @@ export function createFeedReader(
           return { events: out, nextCursor: cursor, more, gap, ahead: null };
         },
         interventionDetail(jobId) {
+          const all = lines();
+          // The job's own dispatcher: the source of its journal events. Only its details count,
+          // so another source scoped to the repository cannot plant one (review of revision 2).
+          const owner = all.find(
+            (l) =>
+              (l.event.type as string) !== INTERVENTION_DETAIL_EVENT_TYPE &&
+              (l.event.type as string) !== LIFECYCLE_EVENT_TYPE &&
+              (l.event.type as string) !== LIFECYCLE_REFUSAL_EVENT_TYPE &&
+              l.event.data?.jobId === jobId,
+          )?.source;
+          if (!owner) return { state: "missing" as const, requestId: null, event: null };
+          // The request its own events say is current, and its state.
+          let current: { requestId: string; state: string } | null = null;
+          for (const l of all) {
+            if (l.source !== owner || l.event.data?.jobId !== jobId) continue;
+            const det = l.event.data.detail as
+              | { intervention?: unknown; state?: unknown }
+              | undefined;
+            if (typeof det?.intervention === "string" && typeof det.state === "string")
+              current = { requestId: det.intervention, state: det.state };
+          }
+          if (current && current.state !== "pending")
+            return {
+              state: current.state === "answered" ? ("answered" as const) : ("expired" as const),
+              requestId: current.requestId,
+              event: null,
+            };
           let newest: StoredEvent | null = null;
-          for (const l of lines())
+          for (const l of all)
             if (
+              l.source === owner &&
               (l.event.type as string) === INTERVENTION_DETAIL_EVENT_TYPE &&
-              l.event.data.jobId === jobId
+              l.event.data.jobId === jobId &&
+              (!current ||
+                (l.event.data as unknown as { requestId: string }).requestId === current.requestId)
             )
               newest = l;
-          if (!newest) return { state: "missing" as const, requestId: null, event: null };
+          if (!newest)
+            return {
+              state: "missing" as const,
+              requestId: current?.requestId ?? null,
+              event: null,
+            };
           const d = newest.event.data as unknown as { requestId: string; expiresAt: string };
           return {
             state: Date.parse(d.expiresAt) <= now() ? ("expired" as const) : ("available" as const),

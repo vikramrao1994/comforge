@@ -442,6 +442,17 @@ export function parseInterventionDetailEvent(
   return { ok: true, event: e as InterventionDetailEvent };
 }
 
+/** The sealed payload's own shape: checked after opening, never trusted as is. */
+const DetailPayload = z
+  .object({
+    requestId: RequestId,
+    kind: z.enum(INTERVENTION_KINDS),
+    text: z.string().max(4000),
+    options: z.array(z.string().max(400)).max(8),
+    capability: z.string().max(400).nullable(),
+  })
+  .strict();
+
 /** Why a host could not read a request's detail (closed codes). */
 export type DetailRefusal =
   | "detail-malformed"
@@ -459,7 +470,14 @@ export type DetailRefusal =
 export function openInterventionDetail(
   raw: unknown,
   recipientPrivateKeyPem: string,
-  expect: { repositoryId: number | string; jobId: string; requestId: string; head?: string },
+  /** From the host's own job record: every field is compared (review of revision 2). */
+  expect: {
+    repositoryId: number | string;
+    jobId: string;
+    requestId: string;
+    head: string;
+    specDigest: string;
+  },
   now: number,
 ):
   | {
@@ -483,7 +501,8 @@ export function openInterventionDetail(
     d.repositoryId !== String(expect.repositoryId) ||
     d.jobId !== expect.jobId ||
     d.requestId !== expect.requestId ||
-    (expect.head !== undefined && d.head !== expect.head)
+    d.head !== expect.head ||
+    d.specDigest !== expect.specDigest
   )
     return { ok: false, reason: "detail-mismatch" };
   if (Date.parse(d.expiresAt) <= now) return { ok: false, reason: "detail-expired" };
@@ -501,13 +520,15 @@ export function openInterventionDetail(
       };
     throw error;
   }
-  const body = JSON.parse(text) as {
-    requestId?: unknown;
-    kind?: unknown;
-    text?: unknown;
-    options?: unknown;
-    capability?: unknown;
-  };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: "detail-malformed" };
+  }
+  const shape = DetailPayload.safeParse(parsed);
+  if (!shape.success) return { ok: false, reason: "detail-malformed" };
+  const body = shape.data;
   if (body.requestId !== d.requestId || body.kind !== d.kind)
     return { ok: false, reason: "detail-mismatch" };
   return {

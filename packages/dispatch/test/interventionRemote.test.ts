@@ -4,13 +4,14 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { keyIdFor } from "@comforge/core";
-import type { JobRecord, WebhookState } from "../src/index.ts";
+import { type JobRecord, toCloudEvent, type WebhookState } from "../src/index.ts";
 import {
   ANSWER_SCHEMA,
   AnswerSchema,
   answerComment,
   answerSigningBytes,
   INTERVENTION_DETAIL_EVENT_TYPE,
+  interventionBinding,
   interventionDetailEvent,
   openInterventionDetail,
   sealAnswerText,
@@ -61,7 +62,13 @@ describe("R7: sealing", () => {
 describe("R7: the detail contract, from the host's side", () => {
   const hostA = generateSealKeys();
   const hostB = generateSealKeys();
-  const expect1 = { repositoryId: REPO_ID, jobId: JOB, requestId: REQ, head: HEAD };
+  const expect1 = {
+    repositoryId: REPO_ID,
+    jobId: JOB,
+    requestId: REQ,
+    head: HEAD,
+    specDigest: DIGEST,
+  };
 
   test("the host it was sealed for reads the question as untrusted, bounded data", () => {
     const e = interventionDetailEvent(record(), ctx, hostA);
@@ -230,7 +237,13 @@ describe("R7: sent only to the opted-in target, once, while the request is pendi
     const opened = openInterventionDetail(
       details[0]?.body,
       host.privateKeyPem,
-      { repositoryId: REPO_ID, jobId: id, requestId: job.intervention?.requestId as string },
+      {
+        repositoryId: REPO_ID,
+        jobId: id,
+        requestId: job.intervention?.requestId as string,
+        head: job.intervention?.head as string,
+        specDigest: DIGEST,
+      },
       r.clock.now,
     );
     expect(opened.ok && opened.detail.text).toContain("Which colour should the widget be?");
@@ -280,6 +293,9 @@ describe("R7: sent only to the opted-in target, once, while the request is pendi
       env: { HOOK: "s".repeat(32) },
       now: () => r.clock.now,
     });
+    // The receiver gets the job's journal events (its dispatcher's own) and then the detail.
+    for (const e of ((await r.store.get(id)) as JobRecord).events)
+      await receiver.handle(await signedDelivery(toCloudEvent(e), "s".repeat(32), r.clock.now));
     const signed = await signedDelivery(event, "s".repeat(32), r.clock.now);
     const stored = await receiver.handle(signed);
     expect(stored.status).toBe(200);
@@ -292,7 +308,13 @@ describe("R7: sent only to the opted-in target, once, while the request is pendi
     const opened = openInterventionDetail(
       found?.event,
       host.privateKeyPem,
-      { repositoryId: REPO_ID, jobId: id, requestId: job.intervention?.requestId as string },
+      {
+        repositoryId: REPO_ID,
+        jobId: id,
+        requestId: job.intervention?.requestId as string,
+        head: job.intervention?.head as string,
+        specDigest: DIGEST,
+      },
       r.clock.now,
     );
     expect(opened.ok).toBe(true);
@@ -475,5 +497,102 @@ describe("R7: answers sealed to the dispatcher's own key", () => {
         expiresAt: new Date(T0 + 60_000).toISOString(),
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("R7 review: a detail is owned by the job's own dispatcher and bound fully", () => {
+  const host = generateSealKeys();
+  const exp = (over: Record<string, unknown> = {}) => ({
+    repositoryId: REPO_ID,
+    jobId: JOB,
+    requestId: REQ,
+    head: HEAD,
+    specDigest: DIGEST,
+    ...over,
+  });
+
+  test("the host's check needs the specification digest too; a non-JSON payload is malformed", () => {
+    const e = interventionDetailEvent(record(), ctx, host);
+    expect(
+      openInterventionDetail(e, host.privateKeyPem, exp({ specDigest: "f".repeat(64) }), T0),
+    ).toEqual({
+      ok: false,
+      reason: "detail-mismatch",
+    });
+    const d = e.data;
+    const garbage = {
+      ...e,
+      data: {
+        ...d,
+        sealed: seal(host.publicKeyPem, "not json", interventionBinding(d)),
+      },
+    };
+    expect(openInterventionDetail(garbage, host.privateKeyPem, exp(), T0)).toEqual({
+      ok: false,
+      reason: "detail-malformed",
+    });
+  });
+
+  test("a second source scoped to the repository cannot plant a detail on another dispatcher's job", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-receiver-"));
+    const cfgR = ReceiverConfigSchema.parse({
+      schema: RECEIVER_CONFIG_SCHEMA,
+      sources: [
+        { id: "owner", secretEnv: "A", repositories: [REPO], interventionDetail: true },
+        { id: "other", secretEnv: "B", repositories: [REPO], interventionDetail: true },
+      ],
+    });
+    const receiver = createDispatchReceiver({
+      config: cfgR,
+      store: openEventStore(dir, cfgR.retention),
+      env: { A: "a".repeat(32), B: "b".repeat(32) },
+      now: () => T0,
+    });
+    const job = (n: number, over: Record<string, unknown> = {}) =>
+      toCloudEvent({
+        schema: "comforge-dispatch-event/v1",
+        eventId: `${JOB}:${n}`,
+        jobId: JOB,
+        sequence: n,
+        at: new Date(T0 + n * 1000).toISOString(),
+        type: n === 1 ? "discovered" : "note",
+        repositoryId: REPO_ID,
+        repository: REPO,
+        ticket: "ACME-101",
+        kind: "initial",
+        ...over,
+      } as never);
+    await receiver.handle(await signedDelivery(job(1), "a".repeat(32), T0));
+    await receiver.handle(
+      await signedDelivery(
+        job(2, { detail: { intervention: REQ, kind: "question", state: "pending" } }),
+        "a".repeat(32),
+        T0,
+      ),
+    );
+    const real = interventionDetailEvent(record(), ctx, host);
+    expect((await receiver.handle(await signedDelivery(real, "a".repeat(32), T0))).status).toBe(
+      200,
+    );
+    // The other source seals its own text for the same job and request, later.
+    const forged = interventionDetailEvent(
+      record({ text: "Wire the money?", createdAt: new Date(T0 + 5000).toISOString() }),
+      ctx,
+      host,
+    );
+    await receiver.handle(await signedDelivery(forged, "b".repeat(32), T0));
+    const feed = openStoreReader(dir, { sources: cfgR.sources, now: () => T0 }).feed(REPO);
+    const got = feed?.interventionDetail?.(JOB);
+    const opened = openInterventionDetail(got?.event, host.privateKeyPem, exp(), T0);
+    expect(opened.ok && opened.detail.text).toBe("Which colour?");
+    // Once the job's own events say it was answered, the detail is no longer offered.
+    await receiver.handle(
+      await signedDelivery(
+        job(3, { detail: { intervention: REQ, state: "answered" } }),
+        "a".repeat(32),
+        T0,
+      ),
+    );
+    expect(feed?.interventionDetail?.(JOB)).toMatchObject({ state: "answered", event: null });
   });
 });

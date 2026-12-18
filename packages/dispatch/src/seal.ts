@@ -49,8 +49,17 @@ export function generateSealKeys(): { publicKeyPem: string; privateKeyPem: strin
   };
 }
 
-const keyFor = (shared: Buffer, ephemeral: Buffer, binding: string) =>
-  Buffer.from(hkdfSync("sha256", shared, ephemeral, `comforge-seal/v1\n${binding}`, 32));
+// The key binds the ephemeral key (salt), the recipient's key and the binding (info).
+const keyFor = (shared: Buffer, ephemeral: Buffer, recipient: Buffer, binding: string) =>
+  Buffer.from(
+    hkdfSync(
+      "sha256",
+      shared,
+      ephemeral,
+      Buffer.concat([Buffer.from(`comforge-seal/v1\n${binding}\n`, "utf8"), recipient]),
+      32,
+    ),
+  );
 
 export function seal(recipientPublicKeyPem: string, plaintext: string, binding: string): Sealed {
   const recipient = createPublicKey(recipientPublicKeyPem);
@@ -59,7 +68,12 @@ export function seal(recipientPublicKeyPem: string, plaintext: string, binding: 
   const ephemeral = eph.publicKey.export({ type: "spki", format: "der" }) as Buffer;
   const shared = diffieHellman({ privateKey: eph.privateKey, publicKey: recipient });
   const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", keyFor(shared, ephemeral, binding), nonce);
+  const recipientDer = recipient.export({ type: "spki", format: "der" }) as Buffer;
+  const cipher = createCipheriv(
+    "aes-256-gcm",
+    keyFor(shared, ephemeral, recipientDer, binding),
+    nonce,
+  );
   cipher.setAAD(Buffer.from(binding, "utf8"));
   const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final(), cipher.getAuthTag()]);
   return {
@@ -97,7 +111,12 @@ export function openSeal(sealed: unknown, recipientPrivateKeyPem: string, bindin
     const all = Buffer.from(s.data.ciphertext, "base64url");
     const decipher = createDecipheriv(
       "aes-256-gcm",
-      keyFor(shared, ephemeral, binding),
+      keyFor(
+        shared,
+        ephemeral,
+        createPublicKey(privateKey).export({ type: "spki", format: "der" }) as Buffer,
+        binding,
+      ),
       Buffer.from(s.data.nonce, "base64url"),
     );
     decipher.setAAD(Buffer.from(binding, "utf8"));

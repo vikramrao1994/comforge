@@ -2516,14 +2516,24 @@ export function createDispatcher(options: DispatcherOptions) {
   function answerKey(): string | null {
     const file = config.authorization.answerKeyFile;
     if (!file) return null;
+    // Opened without following a link, then checked on that descriptor: no swap in between.
+    let fd: number | null = null;
     try {
-      const st = lstatSync(file);
+      fd = openSync(file, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+      const st = fstatSync(fd);
       const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
-      if (!st.isFile() || (st.mode & 0o077) !== 0 || (uid !== undefined && st.uid !== uid))
+      if (
+        !st.isFile() ||
+        (st.mode & 0o077) !== 0 ||
+        (uid !== undefined && st.uid !== uid) ||
+        st.size > 16_384
+      )
         return null;
-      return readRegular(file, 16_384);
+      return readFileSync(fd, "utf8");
     } catch {
       return null;
+    } finally {
+      if (fd !== null) closeSync(fd);
     }
   }
 
@@ -4885,11 +4895,12 @@ export function createDispatcher(options: DispatcherOptions) {
       const pem = answerKey();
       let pub: string | null = null;
       try {
-        pub = pem
-          ? createPublicKey(createPrivateKey(pem))
-              .export({ type: "spki", format: "pem" })
-              .toString()
-          : null;
+        const key = pem ? createPrivateKey(pem) : null;
+        // Only an X25519 key opens sealed answers; anything else is no answer key.
+        pub =
+          key && key.asymmetricKeyType === "x25519"
+            ? createPublicKey(key).export({ type: "spki", format: "pem" }).toString()
+            : null;
       } catch {
         pub = null;
       }
