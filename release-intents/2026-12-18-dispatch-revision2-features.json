@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Revision 2 of #175: produced streams with explicit gaps; refused lifecycle actions as their own opt-in event type; an MCP proxy enforcing tool allowlists; request details sealed to a host's pinned key, sealed answers, host open and feed query.",
+  "breaking": null,
+  "covers": [
+    "89638035e100b6dedaca1f53e95d7c1a75099e4b",
+    "bb4444a8e63fe7336cb6ce30766d5c37c7af216e",
+    "51e211ad80e352528c2b11eef9121f6fe0b2d6d1",
+    "c403440ba319d4936b7d2a14a2c78960e67dc2cb"
+  ]
+}
