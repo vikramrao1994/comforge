@@ -305,6 +305,82 @@ Accepted, documented:
 owner's revision asked not to repeat it, so R1 to R6 are proven by deterministic tests and real-Git
 fixtures, not on GitHub.
 
+## The owner's second revision (R7 to R10)
+
+After the first revision (at `cbeedc2`), the owner asked for four more items, in the same pull
+request and release round. Each was implemented in this branch:
+
+| Item | Disposition | What it is now |
+|---|---|---|
+| R7, the question for a remote host | resolved (opt-in, outbound, sealed) | A pending request's detail (sanitized text, options, capability) is sealed to a host's pinned X25519 key (HKDF-SHA256, AES-256-GCM). It is bound to repository, job, request, kind, specification, head and expiry, and sent to that host's webhook target alone. Events, other targets and the default feed carry ids and states only. The host's receiver keeps a detail only from a source that opts in, and only from the source that sends that job's own events, for the request they say is pending. The feed query and `comforge_dispatch_intervention` return it still sealed; `openInterventionDetail` opens and checks it on the host. Answers keep the signed, owner-decided path and may be sealed to the dispatcher's own answer key, so their text is never in a comment in plain. No inbound port, no hosted Comforge service |
+| R8, MCP authority | resolved for Claude Code; refused or acknowledged elsewhere | A server in an enforced policy is `proxied` by default. The dispatcher's own proxy admits only the listed tools from the server's own inventory. It refuses tools marked destructive, tools whose input schema differs from a pin, unlisted calls, resources, prompts, server requests and batches. The server runs outside any checkout with only its named variables. A server started as is must be `declared` and is shown as unverified. The guide states what each layer does and does not enforce (command rules, server selection, tool operations, OS isolation) |
+| R9, refused lifecycle actions | resolved for actions through the lifecycle services (CLI and SDK) | A refused or failed action of a known initiative is recorded in a bounded audit beside the initiative's record, never in it, under the initiative the command resolved. It holds a closed command, code and outcome, with counts, and nothing caller-supplied. It is published as `io.comforge.lifecycle.refused.v1` to targets and receivers that opt in, and read with `dispatch events --lifecycle-refusals`. An unknown initiative and a usage error store nothing |
+| R10, late facts and bounds | resolved, with an explicit gap rather than a complete history | Delivery runs through produced streams with per-target delivered ids, retention, a bound and a durable floor. A fact that turns up at or below the floor after an earlier pass is counted as a late arrival, by identity, and shown in `status`. A raised floor or a changed scope only rebaselines. The local record stays authoritative for reconciling. Each stream gets a share of a pass's budget, and `status` shows every stream's state |
+
+**Measurement** (dispatcher side only, one machine, a stub receiver): one delivery pass over 5,000
+lifecycle facts took 32 ms, and a repeat 10 ms. Over 20,000 it took 316 ms, and a repeat 140 ms.
+
+**Tests.**
+- `packages/dispatch/test/interventionRemote.test.ts`: sealing; two hosts' keys; wrong, stale or
+  moved details; a planted detail; opt-in delivery and receipt; a host that sees only the feed
+  reading the question and getting its signed answer applied; sealed answers.
+- `packages/dispatch/test/mcpProxy.test.ts`: the proxy's messages, and its executable with a fake
+  server that records what reached it.
+- `packages/cli/test/lifecycleAudit.test.ts`.
+- Additions to `revision.test.ts`, `hardening.test.ts`, `receiver.test.ts` and the MCP suite.
+
+At the head: dispatch 475 tests, CLI 4 audit, 991 in the full CLI suite before revision 2's
+review fixes, and 389 in MCP, all passing.
+
+**Test-first.** Written failing first:
+- R10's gap, R9's audit (CLI) and its event contract, R7's wiring and sealed answers;
+- every review fix.
+
+Written with their code, then mutation-checked:
+- R8's proxy core;
+- R7's sealing and detail contract.
+
+**Mutation checks.** Of 21 guards removed one at a time, 18 were killed. Three are equivalent, each
+covered by a second guard that refuses the same case:
+- the detail producer's expiry (the stream's retention);
+- the proxy's array check (the JSON-RPC version check);
+- the sealed answer's key check (opening fails the same way).
+
+Four first survived; their tests were added:
+- a planted detail sent first;
+- the detail opt-in;
+- the opened payload's shape;
+- the audit store's unknown initiative.
+
+**Independent review.** Three blind subagent reviews read the code: remote intervention, MCP
+authority, audit and retention. None found a way to call an unlisted tool, read a question in
+plain text, or replay an answer. Each actionable finding was reproduced by a test and fixed:
+
+- **Proxy:** server batches forwarded; stale admissions; duplicate names; error answers rewritten;
+  the client's capabilities passed on; the server run in the checkout with the agent's whole
+  environment; relative arguments; an unchecked proxy executable.
+- **Remote intervention:** a detail could be planted by another source in the same repository, and
+  the host's check did not require the head and digest; the payload was unchecked; the HKDF info
+  lacked the recipient key; the answer key had a check-then-open race; `doctor` did not check the
+  key type.
+- **Audit:** phased initiatives were read under the wrong id; `revise`, `complete` and `cleanup`
+  were never audited.
+- **Delivery:** gaps were counted by number, not identity; one stream could starve another; held
+  streams were hidden from `status`.
+
+Accepted and documented:
+- what a proxied server says (notifications, instructions, tool descriptions) still reaches the
+  agent as untrusted text;
+- another source scoped to the same repository can delay a detail by sending first, though it
+  cannot make the host show its text;
+- a refusal's `count` is as of its first send;
+- a cursor reader can miss a refusal recorded a moment late (delivery cannot);
+- the fence stays per account.
+
+**Real GitHub.** The real run above is bound to `daac35c`: a test signing key pinned in the run's
+configuration, no hosted owner approval, no merge or cleanup. Neither revision was run on GitHub,
+as both asked.
+
 ## What was not run
 
 - **The hosted owner screen and the rest of the real matrix.** The [real run](#real-github)
