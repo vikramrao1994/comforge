@@ -81,6 +81,8 @@ export type DeliverStep =
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
+  /** Issue #181 (5): what verification needs beyond its commands, as the lifecycle reports it. */
+  verificationPrerequisites?: { id: string; ok: boolean; remediation: string }[];
   /** 0.4.0 revision: the repository's validation commands, as the lifecycle reports them. */
   validation?: { name: string; run: string[] }[];
   spawnErrors?: number;
@@ -354,6 +356,9 @@ export function lifecycle(world: World): LifecyclePort {
     },
     ...(world.validation !== undefined
       ? { validationCommands: async () => world.validation ?? [] }
+      : {}),
+    ...(world.verificationPrerequisites !== undefined
+      ? { verificationPrerequisites: async () => world.verificationPrerequisites ?? [] }
       : {}),
     async head(checkout) {
       return {

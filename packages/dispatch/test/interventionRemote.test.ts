@@ -4,16 +4,19 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { keyIdFor } from "@comforge/core";
+import { loadDetailSigner } from "../src/detailSigner.ts";
 import { type JobRecord, toCloudEvent, type WebhookState } from "../src/index.ts";
 import {
   ANSWER_SCHEMA,
   AnswerSchema,
   answerComment,
   answerSigningBytes,
+  generateDetailSigningKeys,
   INTERVENTION_DETAIL_EVENT_TYPE,
   interventionBinding,
   interventionDetailEvent,
   openInterventionDetail,
+  parseInterventionDetailEvent,
   sealAnswerText,
 } from "../src/intervention.ts";
 import {
@@ -85,6 +88,7 @@ describe("R7: the detail contract, from the host's side", () => {
         head: HEAD,
         expiresAt: record().expiresAt,
         untrusted: true,
+        authenticated: false,
       },
     });
   });
@@ -629,5 +633,134 @@ describe("R7 review: a detail is owned by the job's own dispatcher and bound ful
       ),
     );
     expect(feed?.interventionDetail?.(JOB)).toMatchObject({ state: "answered", event: null });
+  });
+});
+
+describe("issue #181 (9): a request's detail is authenticated by the dispatcher", () => {
+  const host = generateSealKeys();
+  const dispatcherKey = generateDetailSigningKeys();
+  const otherKey = generateDetailSigningKeys();
+  const expected = {
+    repositoryId: REPO_ID,
+    jobId: JOB,
+    requestId: REQ,
+    head: HEAD,
+    specDigest: DIGEST,
+  };
+  const trust = { dispatcherKeys: [dispatcherKey.publicKeyPem] };
+
+  test("a detail the dispatcher signed opens under its pinned key, marked authenticated", () => {
+    const e = interventionDetailEvent(record(), ctx, host, dispatcherKey);
+    expect(e.data.signature).toMatchObject({ alg: "ed25519", keyId: dispatcherKey.keyId });
+    expect(parseInterventionDetailEvent(JSON.parse(JSON.stringify(e))).ok).toBe(true);
+    const r = openInterventionDetail(e, host.privateKeyPem, expected, T0, trust);
+    expect(r).toMatchObject({ ok: true, detail: { text: "Which colour?", authenticated: true } });
+  });
+
+  test("a well-formed detail sealed by anyone else is refused once the host pins the key", () => {
+    // What anyone holding the webhook secret can make: a valid seal to the host, with chosen text.
+    const forged = interventionDetailEvent(record({ text: "Approve the deploy?" }), ctx, host);
+    expect(openInterventionDetail(forged, host.privateKeyPem, expected, T0)).toMatchObject({
+      ok: true,
+      detail: { authenticated: false },
+    });
+    expect(openInterventionDetail(forged, host.privateKeyPem, expected, T0, trust)).toEqual({
+      ok: false,
+      reason: "detail-unsigned",
+    });
+    const byOther = interventionDetailEvent(record(), ctx, host, otherKey);
+    expect(openInterventionDetail(byOther, host.privateKeyPem, expected, T0, trust)).toEqual({
+      ok: false,
+      reason: "detail-signature-invalid",
+    });
+  });
+
+  test("a signature does not carry over: new text, another request or a copied signature fail", () => {
+    const signed = interventionDetailEvent(record(), ctx, host, dispatcherKey);
+    const other = interventionDetailEvent(record({ text: "Delete it?" }), ctx, host);
+    // Another ciphertext under the signed detail's signature.
+    const swapped = { ...other, data: { ...other.data, signature: signed.data.signature } };
+    expect(openInterventionDetail(swapped, host.privateKeyPem, expected, T0, trust)).toEqual({
+      ok: false,
+      reason: "detail-signature-invalid",
+    });
+    // The signature claims the pinned key's id, but its bytes are another key's.
+    const byOther = interventionDetailEvent(record(), ctx, host, otherKey);
+    const relabelled = {
+      ...byOther,
+      data: {
+        ...byOther.data,
+        signature: { ...(byOther.data.signature as object), keyId: dispatcherKey.keyId },
+      },
+    };
+    expect(openInterventionDetail(relabelled, host.privateKeyPem, expected, T0, trust)).toEqual({
+      ok: false,
+      reason: "detail-signature-invalid",
+    });
+    // A pinned list with no usable key accepts nothing.
+    expect(
+      openInterventionDetail(signed, host.privateKeyPem, expected, T0, { dispatcherKeys: [] }),
+    ).toEqual({ ok: false, reason: "detail-signature-invalid" });
+  });
+
+  test("the signing key file: used only when it is safe, never an owner's key or in a checkout", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
+    const file = path.join(dir, "detail.pem");
+    writeFileSync(file, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    expect(loadDetailSigner(file, { forbiddenRoots: [], ownerKeys: [] })).toMatchObject({
+      ok: true,
+      keyId: dispatcherKey.keyId,
+    });
+    expect(loadDetailSigner(file, { forbiddenRoots: [dir], ownerKeys: [] })).toEqual({
+      ok: false,
+      problem: "inside-checkout",
+    });
+    expect(
+      loadDetailSigner(file, { forbiddenRoots: [], ownerKeys: [dispatcherKey.publicKeyPem] }),
+    ).toEqual({ ok: false, problem: "owner-key" });
+    const open = path.join(dir, "open.pem");
+    writeFileSync(open, dispatcherKey.privateKeyPem, { mode: 0o644 });
+    expect(loadDetailSigner(open, { forbiddenRoots: [], ownerKeys: [] })).toEqual({
+      ok: false,
+      problem: "permissions",
+    });
+    const x = path.join(dir, "x25519.pem");
+    writeFileSync(x, host.privateKeyPem, { mode: 0o600 });
+    expect(loadDetailSigner(x, { forbiddenRoots: [], ownerKeys: [] })).toEqual({
+      ok: false,
+      problem: "not-ed25519",
+    });
+    expect(
+      loadDetailSigner(path.join(dir, "missing.pem"), { forbiddenRoots: [], ownerKeys: [] }),
+    ).toEqual({
+      ok: false,
+      problem: "unreadable",
+    });
+  });
+
+  test("doctor says whether a host target's details are signed", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
+    const file = path.join(dir, "detail.pem");
+    writeFileSync(file, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    const target = (signingKeyFile?: string) => ({
+      id: "host",
+      url: "https://host.example/hooks",
+      secretEnv: "HOST_SECRET",
+      repositories: [REPO],
+      interventionDetail: {
+        recipientKeyId: host.keyId,
+        recipientPublicKeyPem: host.publicKeyPem,
+        ...(signingKeyFile ? { signingKeyFile } : {}),
+      },
+    });
+    const check = async (t: ReturnType<typeof target>) => {
+      const r = rig({ config: config({ events: { webhooks: [t] } }) });
+      return (await r.dispatcher.doctor({ offline: true })).checks.find(
+        (c) => c.id === "detail-signing:host",
+      );
+    };
+    expect(await check(target())).toMatchObject({ status: "warn" });
+    expect(await check(target(file))).toMatchObject({ status: "pass" });
+    expect((await check(target(path.join(dir, "missing.pem"))))?.status).toBe("fail");
   });
 });

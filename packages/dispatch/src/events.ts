@@ -387,6 +387,18 @@ export const WebhookTargetSchema = z
       .object({
         recipientKeyId: z.string().regex(/^[0-9a-f]{16}$/),
         recipientPublicKeyPem: z.string().min(40).max(1024),
+        /**
+         * Issue #181 (9): the dispatcher's Ed25519 private key (PEM), an absolute path outside
+         * every checkout, readable by its user only. Each detail is then signed, and a host that
+         * pins the matching public key refuses any detail it did not sign. Absent: unsigned (a
+         * host before 0.6.0 refuses the signature field, so upgrade the host first).
+         */
+        signingKeyFile: z
+          .string()
+          .min(1)
+          .max(4096)
+          .refine((p) => path.isAbsolute(p) && !p.includes("\0"), "an absolute path")
+          .optional(),
       })
       .strict()
       .superRefine((r, ctx) => {

@@ -771,7 +771,17 @@ export interface JobSummary {
    * 0.4.0 (issue #175 revision, R3): the agent's latest request, by id and state only (its text
    * stays with the dispatcher: events carry no free text). Null when none was reported.
    */
-  intervention: { requestId: string; kind: string | null; state: string } | null;
+  intervention: {
+    requestId: string;
+    kind: string | null;
+    state: string;
+    /**
+     * Issue #181 (8): the checkout's head when the agent made the request, which the sealed
+     * detail binds: pass it to `openInterventionDetail` as `expect.head` (not `head` above,
+     * which moves only when the job is verified). Null from a dispatcher before it reported it.
+     */
+    head: string | null;
+  } | null;
 }
 
 export const FEED_SCHEMA = "comforge-dispatch-feed/v1";
@@ -952,6 +962,12 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
                 ? j.intervention.kind
                 : null,
           state: d.detail.state,
+          head:
+            typeof d.detail.head === "string" && /^[0-9a-f]{40}$/.test(d.detail.head)
+              ? d.detail.head
+              : j.intervention?.requestId === d.detail.intervention
+                ? j.intervention.head
+                : null,
         };
       if (d.head) j.head = d.head;
       if (d.pullRequest !== undefined) j.pullRequest = d.pullRequest;

@@ -243,3 +243,23 @@ export function policySummary(p: EffectivePolicy): Record<string, string | numbe
       : {}),
   };
 }
+
+/**
+ * Issue #181 (6): allow rules in the legacy `Bash(<words>:*)` form, with the rules that say what
+ * was meant. Claude Code matches `Bash(bun run test:*)` against `bun run test` and `bun run test
+ * <args>` only: never `bun run test:affected`, so a colon-named script it seems to allow is denied
+ * (under `dontAsk`, without a prompt). The space-wildcard form says the same thing visibly, and a
+ * colon-named script gets its own rule.
+ */
+export function colonWildcardRules(
+  rules: readonly string[],
+): { rule: string; suggest: string[] }[] {
+  const out: { rule: string; suggest: string[] }[] = [];
+  for (const rule of rules) {
+    const m = /^Bash\((.+):\*\)$/.exec(rule);
+    if (!m) continue;
+    const words = (m[1] as string).trim();
+    out.push({ rule, suggest: [`Bash(${words})`, `Bash(${words} *)`] });
+  }
+  return out;
+}

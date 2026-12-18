@@ -61,6 +61,7 @@ import {
   resolveDispatchKeys,
   verifyCommand,
 } from "./control.ts";
+import { loadDetailSigner } from "./detailSigner.ts";
 import {
   type CloudEventLike,
   type CloudEventProducer,
@@ -108,7 +109,13 @@ import {
   TERMINAL_STATES,
   transitionTable,
 } from "./model.ts";
-import { type EffectivePolicy, effectivePolicy, entryUnder, policySummary } from "./policy.ts";
+import {
+  colonWildcardRules,
+  type EffectivePolicy,
+  effectivePolicy,
+  entryUnder,
+  policySummary,
+} from "./policy.ts";
 import {
   type CandidateRef,
   type EventSink,
@@ -3155,6 +3162,16 @@ export function createDispatcher(options: DispatcherOptions) {
     return () => clearInterval(timer);
   }
 
+  /** Issue #181 (9): the detail-signing key, checked against every checkout and owner key. */
+  function detailSignerOf(file: string) {
+    return loadDetailSigner(file, {
+      forbiddenRoots: Object.values(config.repositories).map((r) => r.checkout),
+      ownerKeys: Object.values(config.repositories).flatMap(
+        (r) => r.signers?.keys.map((k) => k.publicKeyPem) ?? [],
+      ),
+    });
+  }
+
   /** One delivery pass to every configured webhook (also `dispatch events --deliver`). */
   /**
    * Revision 2 (R7): the pending, unexpired requests of every job, each sealed to one recipient.
@@ -3162,9 +3179,19 @@ export function createDispatcher(options: DispatcherOptions) {
    */
   function detailProducer(recipient: {
     recipientPublicKeyPem: string;
+    signingKeyFile?: string;
   }): CloudEventProducer<CloudEventLike> {
     const all = async (): Promise<CloudEventLike[]> => {
       const out: CloudEventLike[] = [];
+      // Issue #181 (9): signed when the operator configured a key, read fresh for each pass (a
+      // rotated file is used at once). A configured key that cannot be used sends nothing: a
+      // detail is never sent unsigned in its place (`doctor` names the problem).
+      let signer: { privateKeyPem: string } | undefined;
+      if (recipient.signingKeyFile) {
+        const loaded = detailSignerOf(recipient.signingKeyFile);
+        if (!loaded.ok) return [];
+        signer = { privateKeyPem: loaded.privateKeyPem };
+      }
       for (const j of await store.list()) {
         const r = j.intervention;
         if (!r || r.state !== "pending" || Date.parse(r.expiresAt) <= clock()) continue;
@@ -3178,6 +3205,7 @@ export function createDispatcher(options: DispatcherOptions) {
               jobId: j.operationId,
             },
             { publicKeyPem: recipient.recipientPublicKeyPem },
+            signer,
           ) as unknown as CloudEventLike,
         );
       }
@@ -3225,7 +3253,9 @@ export function createDispatcher(options: DispatcherOptions) {
           .filter((t) => t.interventionDetail)
           .map((t) => ({
             id: "intervention-detail",
-            producer: detailProducer(t.interventionDetail as { recipientPublicKeyPem: string }),
+            producer: detailProducer(
+              t.interventionDetail as { recipientPublicKeyPem: string; signingKeyFile?: string },
+            ),
             keyOf: (e: CloudEventLike) => detailEventKey(e as never),
             wants: (x: { id: string }) => x.id === t.id,
             retentionMs: REQUEST_TTL_MS,
@@ -3407,6 +3437,19 @@ export function createDispatcher(options: DispatcherOptions) {
   }
 
   const SUPERSEDING: readonly Reason[] = ["specification-changed", "head-moved", "review-changed"];
+
+  /**
+   * Issue #181 (5): the repository's verification prerequisites, as its lifecycle reports them.
+   * A lifecycle that cannot say (an older one, or a read that failed) reports none: verification
+   * itself still says UNAVAILABLE, as before.
+   */
+  async function verificationPrerequisites(ports: RepositoryPorts) {
+    try {
+      return (await ports.lifecycle.verificationPrerequisites?.()) ?? [];
+    } catch {
+      return [];
+    }
+  }
 
   /**
    * The step a run of this job takes next, as the run itself decides it: a launch, or (the
@@ -3688,6 +3731,19 @@ export function createDispatcher(options: DispatcherOptions) {
             retryable: true,
             remediation: secretsRefused.remediation,
             detail: secretsRefused.detail,
+          });
+        // Issue #181 (5): verification would be UNAVAILABLE after the whole agent run: said now,
+        // before a checkout or a launch is spent.
+        const missing = (await verificationPrerequisites(ports)).find((p) => !p.ok);
+        if (missing)
+          return await preflightFailed({
+            check: "verification",
+            ok: false,
+            reason: "verify-unavailable",
+            source: "dispatch-config",
+            retryable: true,
+            remediation: missing.remediation,
+            detail: { prerequisite: missing.id },
           });
       }
 
@@ -4273,7 +4329,14 @@ export function createDispatcher(options: DispatcherOptions) {
                 {
                   type: "note",
                   attemptId,
-                  detail: { intervention: requestId, kind: req.kind, state: "pending" },
+                  // Issue #181 (8): the head the request was made at, which its detail's seal
+                  // binds (the job's own head moves only at verification).
+                  detail: {
+                    intervention: requestId,
+                    kind: req.kind,
+                    state: "pending",
+                    head: record.head,
+                  },
                 },
               ),
             );
@@ -5349,6 +5412,44 @@ export function createDispatcher(options: DispatcherOptions) {
         });
       }
     }
+    // Issue #181 (9): a host target's request details are signed, or the owner is told they are not.
+    for (const t of config.events.webhooks) {
+      if (!t.interventionDetail) continue;
+      const file = t.interventionDetail.signingKeyFile;
+      if (!file) {
+        checks.push({
+          id: `detail-signing:${t.id}`,
+          status: "warn",
+          detail:
+            "request details are sealed to the host but not signed: anyone holding the webhook secret can post one the owner would read as the agent's. Set interventionDetail.signingKeyFile to an Ed25519 key (outside every checkout, mode 600) and pin its public key in the host (openInterventionDetail trust.dispatcherKeys)",
+        });
+        continue;
+      }
+      const loaded = detailSignerOf(file);
+      checks.push(
+        loaded.ok
+          ? {
+              id: `detail-signing:${t.id}`,
+              status: "pass",
+              detail: `request details are signed with key ${loaded.keyId}: the host must pin its public key`,
+            }
+          : {
+              id: `detail-signing:${t.id}`,
+              status: "fail",
+              detail: `interventionDetail.signingKeyFile cannot be used (${loaded.problem}): no request detail is sent until it can. It must be an Ed25519 private key in a regular file of this user's only (mode 600), outside every checkout, and not an owner signing key`,
+            },
+      );
+    }
+    // Issue #181 (6): allow rules in the legacy `:*` form, which never match a colon-named script.
+    for (const [id, client] of Object.entries(config.agents.clients)) {
+      const legacy = colonWildcardRules(client.allowedTools ?? []);
+      if (legacy.length > 0)
+        checks.push({
+          id: `allowed-tools:${id}`,
+          status: "warn",
+          detail: `${legacy.map((l) => l.rule).join(", ")}: a "<command>:*" rule allows the command alone or with arguments, never a script named "<command>:name" (bun run test:affected is denied by Bash(bun run test:*)). Prefer ${legacy.map((l) => l.suggest[1]).join(", ")}, and give each colon-named script its own rule (Bash(bun run test:affected *))`,
+        });
+    }
     for (const [key, entry] of Object.entries(config.repositories)) {
       if (opts.repository !== undefined && key !== opts.repository) continue;
       // The primary checkout's secrets: names only. A governed checkout that links one of these
@@ -5376,6 +5477,13 @@ export function createDispatcher(options: DispatcherOptions) {
               detail: "no .env files in the primary checkout",
             },
       );
+      // Issue #181 (5): what verification needs beyond its commands, in the lifecycle that runs it.
+      for (const p of await verificationPrerequisites(portsFor(key, entry)))
+        checks.push({
+          id: `verification:${key}:${p.id}`,
+          status: p.ok ? "pass" : "fail",
+          detail: p.remediation,
+        });
       // Which keys verify this repository's signed approvals and commands, by id only.
       if (config.authorization.signed && !opts.offline) {
         try {

@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { renderDispatch } from "../src/commands/dispatch.ts";
+import { clientReads, renderDispatch } from "../src/commands/dispatch.ts";
 import { openContext } from "../src/context.ts";
 import { createWorld, type World } from "./harness.ts";
 
@@ -1129,6 +1129,73 @@ exit 1
     const doctor = await world.cli(["dispatch", "doctor", "--offline", "--config", broken]);
     expect([doctor.code, doctor.json.ok]).toEqual([1, false]);
   }, 60_000);
+
+  test("issue #181 (7): a repository's own ignored tooling state under .claude does not stop a continuation", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    // The repository's own hook writes an ignored checkpoint under .claude, then the run fails.
+    const file = fakeClaude(world);
+    writeFileSync(
+      file,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > /dev/null
+echo "launched" >> "$HOME/launches.txt"
+grep -q checkpoint .gitignore 2>/dev/null || printf '.claude/checkpoint.md\n.claude/checkpoints/\n' >> .gitignore
+mkdir -p .claude/checkpoints
+echo "state" > .claude/checkpoint.md
+echo "{}" > .claude/checkpoints/run.json
+exit 1
+`,
+    );
+    chmodSync(file, 0o755);
+    const jobId = await queued(world, cfg);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["failed", "agent-exit"]);
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect(job.reason).not.toBe("agent-settings-changed");
+    expect(readFileSync(path.join(world.root, "home", "launches.txt"), "utf8")).toBe(
+      "launched\nlaunched\n",
+    );
+  }, 60_000);
+
+  test("issue #181 (7): an ignored file counts only where a client reads it", () => {
+    for (const f of [
+      ".claude/settings.json",
+      ".claude/settings.local.json",
+      ".claude/CLAUDE.md",
+      ".claude/agents/reviewer.md",
+      ".claude/commands/ship.md",
+      ".claude/skills/x/SKILL.md",
+      ".claude/hooks/pre.sh",
+      ".codex/state.json",
+      ".opencode/anything",
+      ".mcp.json",
+    ])
+      expect([f, clientReads(f)]).toEqual([f, true]);
+    for (const f of [".claude/checkpoint.md", ".claude/checkpoints/run.json", ".claude/cache/x"])
+      expect([f, clientReads(f)]).toEqual([f, false]);
+  });
+
+  test("issue #181 (10): authorize takes either write flag; --write elsewhere names --execute", async () => {
+    world = createWorld();
+    const cfg = dispatchConfig(world);
+    const run = await world.cli(["dispatch", "run", "--once", "--write", "--config", cfg]);
+    expect(run.json.error).toBe("usage");
+    expect(run.json.message).toContain("dispatch run writes with --execute, not --write");
+    for (const flag of ["--execute", "--write"]) {
+      const r = await world.cli(["dispatch", "authorize", "job-x", flag, "--config", cfg]);
+      expect(String(r.json.message ?? "")).not.toContain("is not an option");
+    }
+  });
 
   test("ADP-3, ADP-4: no adapter from any Git work tree, and no silent replacement of a live one", async () => {
     world = createWorld();

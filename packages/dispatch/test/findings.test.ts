@@ -243,3 +243,93 @@ describe("issue #181 (4): a retry after verify-unavailable verifies again", () =
     expect(await only(r)).toMatchObject({ state: "blocked", reason: "head-moved" });
   });
 });
+
+describe("issue #181 (5): doctor and the launch check what verification needs", () => {
+  const missing = {
+    id: "security-engine",
+    ok: false,
+    remediation: "verification.security needs @comforge/validation next to the CLI",
+  };
+
+  test("doctor fails on a missing prerequisite and passes once it is there", async () => {
+    const r = rig();
+    r.world.verificationPrerequisites = [missing];
+    const bad = await r.dispatcher.doctor({ offline: true });
+    expect(bad.checks.find((c) => c.id === "verification:widgets:security-engine")).toMatchObject({
+      status: "fail",
+    });
+    r.world.verificationPrerequisites = [{ ...missing, ok: true }];
+    const good = await r.dispatcher.doctor({ offline: true });
+    expect(good.checks.find((c) => c.id === "verification:widgets:security-engine")?.status).toBe(
+      "pass",
+    );
+  });
+
+  test("a launch is refused before a checkout or a launch is spent", async () => {
+    const r = rig();
+    r.world.verificationPrerequisites = [missing];
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = await only(r);
+    expect(job).toMatchObject({
+      state: "blocked",
+      reason: "verify-unavailable",
+      reasonDetail: { check: "verification", prerequisite: "security-engine" },
+      preflight: { last: { check: "verification", retryable: true } },
+    });
+    expect(job.authorization?.launchesUsed).toBe(0);
+    expect(r.world.launchedAgents.length).toBe(0);
+    expect(r.world.calls.some((c) => c.startsWith("prepare"))).toBe(false);
+  });
+});
+
+describe("issue #181 (6): doctor warns on allow rules that never match a colon-named script", () => {
+  test("a legacy `:*` rule is named with the rules that say what was meant", async () => {
+    const r = rig({
+      config: config({
+        agents: {
+          default: "claude-code",
+          allowed: ["claude-code"],
+          clients: {
+            "claude-code": { allowedTools: ["Read", "Bash(bun run test:*)", "Bash(git status *)"] },
+          },
+        },
+      }),
+    });
+    const check = (await r.dispatcher.doctor({ offline: true })).checks.find(
+      (c) => c.id === "allowed-tools:claude-code",
+    );
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain("Bash(bun run test:*)");
+    expect(check?.detail).toContain("Bash(bun run test *)");
+    expect(check?.detail).not.toContain("git status");
+  });
+
+  test("space-wildcard rules raise nothing", async () => {
+    const r = rig({
+      config: config({
+        agents: {
+          default: "claude-code",
+          allowed: ["claude-code"],
+          clients: { "claude-code": { allowedTools: ["Read", "Bash(bun run test *)"] } },
+        },
+      }),
+    });
+    const ids = (await r.dispatcher.doctor({ offline: true })).checks.map((c) => c.id);
+    expect(ids).not.toContain("allowed-tools:claude-code");
+  });
+});
+
+describe("issue #181 (8): the note announcing a request carries the head it was made at", () => {
+  test("the request's head, on the note and on the job's request", async () => {
+    const r = rig();
+    r.world.agent.script = ["ask"];
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = await only(r);
+    const note = job.events.find((e) => e.type === "note" && e.detail?.intervention !== undefined);
+    expect(note?.detail?.head).toBe(job.intervention?.head);
+    expect(String(note?.detail?.head)).toMatch(/^[0-9a-f]{40}$/);
+    expect(parseDispatchEvent(JSON.stringify(toCloudEvent(note as DispatchEvent))).ok).toBe(true);
+  });
+});

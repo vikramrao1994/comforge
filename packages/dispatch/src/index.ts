@@ -277,6 +277,7 @@ export {
   type WorkKind,
 } from "./model.ts";
 export {
+  colonWildcardRules,
   commandAllowed,
   type EffectiveMcpServer,
   type EffectivePolicy,
@@ -417,8 +418,13 @@ export function agentRegistryFor(
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export {
   answerBinding,
+  DETAIL_SIGNATURE_ALG,
   type DetailRefusal,
+  type DetailSignature,
+  DetailSignatureSchema,
   detailEventKey,
+  detailSigningKeyId,
+  generateDetailSigningKeys,
   INTERVENTION_DETAIL_EVENT_TYPE,
   type InterventionDetailEvent,
   interventionBinding,
