@@ -248,6 +248,7 @@
         "comforge_dispatch_status",
         "comforge_dispatch_jobs",
         "comforge_dispatch_job",
+        "comforge_dispatch_intervention",
         "comforge_dispatch_events"
       ],
       "guide": "docs/guides/local-dispatch.md",

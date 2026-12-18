@@ -327,6 +327,7 @@ checks the profile again.
 | `comforge_dispatch_status` | all, where served | — (the receiver's view of `dispatch status`) | nothing |
 | `comforge_dispatch_jobs` | all, where served | — | nothing |
 | `comforge_dispatch_job` | all, where served | — (the receiver's view of `dispatch inspect`) | nothing |
+| `comforge_dispatch_intervention` | all, where served | — (a job's newest request detail, still sealed) | nothing |
 | `comforge_dispatch_events` | all, where served | — (the receiver's view of `dispatch events`) | nothing |
 | `comforge_start` | executor | `start` | checkout, state |
 | `comforge_revise` | executor | `revise` | state |
@@ -668,6 +669,7 @@ changes a job, and the server holds no route, credential or address for any disp
 | `comforge_dispatch_status` | the dispatcher's last sign of life (`heartbeat.state`: `fresh`, `stale` or `never`, with its age), job counts by state, retained events (`comforge-dispatch-feed/v1`) |
 | `comforge_dispatch_jobs` | jobs, most recently updated first, optionally in one `state`; paged by `cursor` and `pageSize` (an offset: a job updated meanwhile may move between pages) |
 | `comforge_dispatch_job` | one job and its newest `events` (20; fewer when they would not fit one result) |
+| `comforge_dispatch_intervention` | (dispatch 0.4.0+ feeds) one job's newest request detail as the receiver kept it: `state` (`available`, `expired`, `missing`), `requestId`, and the event with its detail sealed to the host's own key. Open it with `openInterventionDetail` from `@comforge/dispatch/control`; this server never holds the key and never returns the text. A feed without the query is refused (`feed-unavailable`, `intervention-unsupported`) |
 | `comforge_dispatch_events` | CloudEvents after `after` (the receiver's sequence), oldest first, `pageSize` at a time (fewer when they would not fit one result, and `pageSize` then says how many); `nextCursor`, `more`, `gap` when retention dropped events after your cursor, `ahead` when your cursor is past everything this store assigned |
 
 A job reports three facts apart, never folded into one: `verification` (`passed`, `failed` or

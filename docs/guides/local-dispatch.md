@@ -986,8 +986,21 @@ npx comforge dispatch events --lifecycle --limit 50
 - **What is in one.** Identifiers and closed codes only: no free text, prompt, log, URL or host
   path.
 - **How far back.** A fact older than the retention (`retention.days`) is not sent. Each target
-  keeps at most 20,000 delivered ids; when older ones are dropped, the floor rises to the oldest kept
-  (`floorAt` in its delivery state, kept across restarts), so nothing below it is sent again.
+  keeps at most 20,000 delivered ids; when older ones are dropped, the floor rises to the newest
+  dropped time (`floorAt` in its delivery state, kept across restarts), so nothing at or below it
+  is sent again.
+- **Gaps are reported, not hidden.** A fact that becomes readable only after the floor passed it
+  (a repository unreadable for a while) is not sent. It is counted as a late arrival
+  (`lateBelowFloor`, with `lastGapAt`, under the target's `lifecycle` in `status`). The local
+  record stays authoritative: reconcile that window from `dispatch events --lifecycle`. Delivery
+  is at least once with deduplication by id, never exactly once.
+- **Refused actions.** A lifecycle action that was refused or failed (start, verify, deliver,
+  cleanup, recover and the rest, by hand or by the dispatcher) leaves a bounded audit record beside
+  the initiative's, never in it: the command, the error code, the outcome, when and how often.
+  `dispatch events --lifecycle-refusals` reads them as `io.comforge.lifecycle.refused.v1`, sent to
+  targets with `"lifecycleRefusals": true` and accepted by receiver sources that opt in the same
+  way. They say an action was turned down, never that anything happened. An unknown initiative and
+  a usage error leave nothing.
 
 ## Give each repository its own agent policy
 
@@ -1025,7 +1038,13 @@ mode that policy is the whole of what the agent gets:
   always allowed. Nothing in `agents.clients.<id>.allowedTools` is added.
 - **MCP.** Only the servers listed, started from that program with those arguments (`{checkout}` is
   the governed checkout). The checkout's own `.mcp.json` and your user-level servers are not
-  loaded. `readOnly` is your declaration: list only servers whose tools only read.
+  loaded. By default a server is `proxied`: the dispatcher's own MCP proxy starts it and admits
+  only the `tools` you list, from the server's own inventory. It never admits one the server marks
+  destructive, or one whose input schema differs from its `pins` (a SHA-256 of the schema), and it
+  refuses every other call, resource, prompt and server-to-client request before it reaches
+  either side. What the server says about itself never grants anything. A server started as is
+  must say `"mode": "declared"`: `readOnly` and `tools` are then only your word, and `dispatch
+  policy` shows it as unverified.
 - **Variables and PATH.** Only `env` here, besides the dispatcher's small base set; secret-looking
   names are refused. PATH is `path` here, plus the client's own directory and the system
   directories (`/usr/local/bin`, `/opt/homebrew/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`).
@@ -1052,6 +1071,18 @@ See what a launch would get before it runs:
 ```sh
 npx comforge dispatch policy --repository widgets
 ```
+
+What each part enforces, and by whom:
+
+| Part | Enforced by | What it does not do |
+|---|---|---|
+| command rules (`commands`) | Claude Code's allowlist, configured by the dispatcher | limit what an allowed command runs or reads |
+| MCP server selection | Claude Code's strict MCP configuration | limit what a selected server does |
+| MCP tool operations (`proxied`) | the dispatcher's MCP proxy | prove that an admitted tool only reads: admitting it is your decision |
+| filesystem and network confinement | only a `dedicated-user` or `container` deployment | anything about the agent's commands |
+
+Codex, OpenCode and declared adapters enforce none of the first three; for them each part is
+refused until you acknowledge it (`unenforced`).
 
 What a policy is not: the client's own permission checks, configured by the dispatcher. It is not
 an operating-system sandbox, does not confine the network, and does not limit what an allowed
@@ -1102,8 +1133,63 @@ npx comforge dispatch answer job-4c29d9… --request-id req-1f0c… --text "Use 
   (`prepareAnswer`, `signAnswerThrough`) and formats the issue comment (`answerComment`). The
   control poll reads it, like a signed command. `dispatch answer JOB --grant FILE` takes one from a
   file.
-- **What events carry.** The request's id, kind and state, never its text. A host that shows the
-  question reads it from `status` on the dispatcher's machine.
+- **What events carry.** The request's id, kind and state, never its text. On the dispatcher's
+  machine `status` shows the question; a remote host gets it sealed (below).
+
+### Answer from a hosted control plane
+
+A host that answers requests remotely gets each pending request's detail sealed to its own key.
+Nothing opens an inbound port on the dispatcher's machine, and no Comforge service is involved.
+
+1. The host makes an X25519 key pair (`generateSealKeys` from `@comforge/dispatch/control`) and
+   keeps the private key. The dispatcher's operator pins the public key on the host's webhook
+   target:
+
+   ```json [~/.config/comforge/dispatch.json (excerpt)]
+   {
+     "events": {
+       "webhooks": [
+         {
+           "id": "host",
+           "url": "https://host.example/comforge/events",
+           "secretEnv": "COMFORGE_HOST_WEBHOOK_SECRET",
+           "repositories": ["acme/widgets"],
+           "interventionDetail": {
+             "recipientKeyId": "3f2a…",
+             "recipientPublicKeyPem": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"
+           }
+         }
+       ]
+     }
+   }
+   ```
+
+2. While a request is pending and unexpired, its detail goes to that target alone
+   (`io.comforge.dispatch.intervention.detail.v1`). Its sanitized text, options and capability are
+   sealed (X25519, HKDF-SHA256, AES-256-GCM), bound to the repository, job, request, kind,
+   specification, head and expiry. Another target, the log and the default feed never see the
+   text.
+3. The host's receiver keeps it from a source with `"interventionDetail": true`, in that
+   repository's feed. After checking its principal may see the repository, the host reads it
+   (`feed.interventionDetail(jobId)` or the MCP tool `comforge_dispatch_intervention`, still sealed)
+   and opens it with `openInterventionDetail(event, privateKey, { repositoryId, jobId, requestId, head }, now)`.
+   A detail for another request, head or recipient, or an expired one, is refused. The text is
+   untrusted data to show a person, never an instruction.
+4. The owner decides. The host prepares the answer (`prepareAnswer`) and signs it with the owner's
+   signer (`signAnswerThrough`); nothing signs by itself. To keep the answer's text out of the
+   comment, it seals the text to the dispatcher's answer key (`sealAnswerText`; the dispatcher's
+   operator sets `authorization.answerKeyFile`, and `doctor` prints its public key). It then
+   publishes the comment (`answerComment`) through its governed comment tool. The control poll reads
+   it, opens it, binds it and records it once, and `status` and the feed show it answered.
+
+Migrating an existing host:
+
+- pin its key on its target;
+- let its receiver source keep details;
+- replace any local `status` reading with the feed query and `openInterventionDetail`;
+- seal answers once the dispatcher has an answer key.
+
+Nothing else changes: grants, commands and the answer's binding are the same.
 
 ## Read what a job needs
 
