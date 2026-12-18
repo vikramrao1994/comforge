@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+- Dispatch control: an authorize request may name the job's secret scope (secrets: { scope, names }), signed into the authorization so the owner approves exactly which development credentials the agent may have; never a value.
+- Dispatch control: an authorize request's secrets may name the verification phase (secrets.verify), signed into the authorization the owner approves.
+- Depends on @comforge/cli 0.25.0, whose verify takes the dispatcher's scoped verification environment.
+- Depends on @comforge/cli 0.24.1, and its optional @comforge/dispatch peer is 0.5.0, the first dispatcher that accepts an authorization naming a secret scope.
+
 ## 0.20.0
 
 - Durable dispatch-control approvals: an optional host-owned PreparedStore persists the exact preparation, a read-only restore verifies it after a restart, and submit accepts it through the unchanged approval, signing and publication path. In-process preparation stays the default.

@@ -54,6 +54,27 @@ export const DispatchControlRequestSchema = z.union([
         delivery: z.enum(["none", "draft", "ready"]),
         hours: z.number().int().min(1).max(168).default(24),
         inputs: z.array(z.record(z.string(), z.unknown())).max(16).optional(),
+        /**
+         * 0.21.0 (issue #178): the repository's secret scope the owner approves, as the dispatcher
+         * reports it for the job (`secrets.scope` and `secrets.names`): names and a digest, never a
+         * value. Signed into the authorization, so the owner sees exactly which credentials it lets
+         * the agent have. The dispatcher refuses a grant that does not name its current scope.
+         */
+        secrets: z
+            .object({
+            scope: z.string().regex(/^[0-9a-f]{64}$/),
+            names: z
+                .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+                .min(1)
+                .max(16),
+            /** Issue #178 revision: the names the dispatcher's verification is given too. */
+            verify: z
+                .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+                .max(16)
+                .optional(),
+        })
+            .strict()
+            .optional(),
     })
         .strict(),
     z
@@ -308,6 +329,7 @@ export async function createDispatchControl(host) {
                         maxLaunches: r.maxLaunches,
                         delivery: r.delivery,
                         ...(r.inputs ? { inputs: r.inputs } : {}),
+                        ...(r.secrets ? { secrets: r.secrets } : {}),
                     });
                     payload = p.authorization;
                     payloadDigest = p.payloadDigest;
