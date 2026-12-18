@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.24.1, and its optional @comforge/dispatch peer is 0.5.0, the first dispatcher that accepts an authorization naming a secret scope.",
+  "breaking": null,
+  "covers": [
+    "843f391ecce3b6e978593f82d0862d0d1639534d"
+  ]
+}
