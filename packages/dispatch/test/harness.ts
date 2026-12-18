@@ -192,6 +192,7 @@ export interface World {
     calls: string[];
     /** 0.4.0 revision: merges the lifecycle recorded as observed; refuse the next N asks. */
     observed?: string[];
+    observeCalls?: string[];
     refuseObserve?: number;
   } | null;
 }
@@ -458,7 +459,10 @@ export function lifecycle(world: World): LifecyclePort {
             mergedHead: string;
           }) {
             const c = world.cleanup as NonNullable<World["cleanup"]>;
-            c.calls.push(`observe:${input.initiative}#${input.pullRequest}`);
+            c.observeCalls = [
+              ...(c.observeCalls ?? []),
+              `${input.initiative}#${input.pullRequest}`,
+            ];
             if ((c.refuseObserve ?? 0) > 0) {
               c.refuseObserve = (c.refuseObserve ?? 0) - 1;
               throw new LifecycleError(

@@ -322,6 +322,12 @@ export const REASONS = [
   "policy-unenforceable",
   "policy-widened",
   "preflight-failed",
+  /**
+   * 0.4.0, issue #175 revision (R3): the agent stopped with a question or a permission request
+   * (an intervention request); the job waits for an authorized answer. The answer is data for a
+   * new launch under the same grant's remaining budget, never a grant of anything.
+   */
+  "awaiting-answer",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

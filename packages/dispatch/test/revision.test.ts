@@ -709,7 +709,8 @@ describe("R4: the merge is recorded as observed in every cleanup mode, and nothi
       reason: "cleanup-manual",
       lifecycleObserved: true,
     });
-    expect(r.world.cleanup?.calls).toEqual(["observe:ACME-101#77"]);
+    expect(r.world.cleanup?.calls).toEqual([]);
+    expect(r.world.cleanup?.observeCalls).toEqual(["ACME-101#77"]);
     expect(r.world.cleanup?.observed).toEqual(["ACME-101#77"]);
     const note = job.events
       .filter((e) => e.type === "note" && e.detail?.cleanup !== undefined)
@@ -729,7 +730,7 @@ describe("R4: the merge is recorded as observed in every cleanup mode, and nothi
       state: "eligible",
       lifecycleObserved: true,
     });
-    expect(r.world.cleanup?.calls.filter((c) => c.startsWith("observe:"))).toHaveLength(1);
+    expect(r.world.cleanup?.observeCalls).toHaveLength(1);
     expect(r.world.cleanup?.calls.some((c) => c.startsWith("execute:"))).toBe(false);
   });
 
@@ -742,5 +743,63 @@ describe("R4: the merge is recorded as observed in every cleanup mode, and nothi
     await r.dispatcher.reconcile();
     expect((await r.store.get(id))?.cleanup?.lifecycleObserved).toBe(true);
     expect(r.world.cleanup?.observed).toEqual(["ACME-101#77"]);
+  });
+});
+
+// --- R5: status that says what is needed, what happened, and which channel is healthy ----------
+
+describe("R5: actionable status, bounded activity, separate health", () => {
+  test("the poll's health is its own: a failed poll shows even when the heartbeat is fresh", async () => {
+    const r = rig();
+    await r.dispatcher.scan({ record: true });
+    expect((await r.dispatcher.status()).polls.widgets).toMatchObject({
+      failures: 0,
+      lastErrorAt: null,
+    });
+    const ok = (await r.dispatcher.status()).polls.widgets?.lastOkAt;
+    expect(ok).toBeTruthy();
+    const down = Promise.reject(new Error("network down"));
+    down.catch(() => {});
+    r.world.discoverGate = down;
+    r.clock.now += 60_000;
+    await r.dispatcher.scan({ record: true });
+    expect((await r.dispatcher.status()).polls.widgets).toMatchObject({
+      failures: 1,
+      lastOkAt: ok,
+      lastErrorAt: new Date(r.clock.now).toISOString(),
+    });
+  });
+
+  test("each job says what is needed next, with the preflight's remediation", async () => {
+    const r = policyRig({ requires: ["comforge-e2e-missing-tool"] });
+    await r.dispatcher.scan({ record: true });
+    const id = ((await r.store.list())[0] as JobRecord).operationId;
+    const before = (await r.dispatcher.status()).jobs.find((j) => j.jobId === id);
+    expect(before?.nextAction).toEqual({ code: "authorize", detail: null });
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST, maxLaunches: 1 });
+    await r.dispatcher.runOnce({ execute: true });
+    const blocked = (await r.dispatcher.status()).jobs.find((j) => j.jobId === id);
+    expect(blocked?.nextAction?.code).toBe("fix-then-retry");
+    expect(blocked?.nextAction?.detail).toContain("comforge-e2e-missing-tool");
+    expect(blocked?.preflight).toMatchObject({ check: "required-programs", retryable: true });
+    expect(blocked?.launches).toMatchObject({ used: 0, started: 0, remaining: 1 });
+  });
+
+  test("launches started and attempts are told apart; activity carries no agent output", async () => {
+    const r = policyRig(undefined);
+    r.world.agent.script = ["spawn-error", "commit"];
+    const id = await readyLocal(r, 1);
+    await r.dispatcher.runOnce({ execute: true });
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    const s = (await r.dispatcher.status()).jobs.find((j) => j.jobId === id);
+    expect(s?.attempts).toBe(2);
+    expect(s?.launches).toMatchObject({ used: 1, started: 1 });
+    expect(s?.activity.last).toMatchObject({ type: expect.any(String), at: expect.any(String) });
+    expect(s?.activity.running).toBeNull();
+    const job = (await r.store.get(id)) as JobRecord;
+    const tail = job.attempts.find((a) => a.outputTail)?.outputTail;
+    expect(tail).toBeTruthy();
+    expect(JSON.stringify(await r.dispatcher.status())).not.toContain(tail as string);
   });
 });

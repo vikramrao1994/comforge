@@ -734,6 +734,16 @@ export interface JobSummary {
   updatedAt: string;
   /** Events for this job before the oldest retained one were dropped by retention. */
   partial: boolean;
+  /**
+   * 0.4.0 (issue #175 revision, R5): what each grant the dispatcher read did, newest last (at
+   * most 10): `applied` from its `authorized` event, `refused` or `deferred` from its receipt
+   * note. A grant a host published that is in none of these has not been observed (yet).
+   */
+  grants: {
+    authorizationId: string;
+    outcome: "applied" | "refused" | "deferred";
+    reason: string | null;
+  }[];
 }
 
 export const FEED_SCHEMA = "comforge-dispatch-feed/v1";
@@ -834,6 +844,7 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       pullRequest: null,
       attempts: 0,
       launches: 0,
+      grants: [],
       verification: null,
       published: false,
       ci: null,
@@ -854,6 +865,32 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
           else launched.add(d.attemptId);
         }
         j.launches = [...launched].filter((a) => !notStarted.has(a)).length;
+      }
+      // Grant receipts: the identifiers the dispatcher's events carry, nothing else.
+      const grantId =
+        e.type === CLOUD_EVENT_TYPES.authorized
+          ? d.detail?.authorizationId
+          : e.type === CLOUD_EVENT_TYPES.note
+            ? d.detail?.grant
+            : undefined;
+      if (typeof grantId === "string") {
+        const outcome: JobSummary["grants"][number]["outcome"] | null =
+          e.type === CLOUD_EVENT_TYPES.authorized
+            ? "applied"
+            : d.detail?.outcome === "refused"
+              ? "refused"
+              : d.detail?.outcome === "deferred"
+                ? "deferred"
+                : null;
+        if (outcome)
+          j.grants = [
+            ...j.grants.filter((g) => !(g.authorizationId === grantId && g.outcome === outcome)),
+            {
+              authorizationId: grantId,
+              outcome,
+              reason: typeof d.detail?.reason === "string" ? d.detail.reason : null,
+            },
+          ].slice(-10);
       }
       if (d.head) j.head = d.head;
       if (d.pullRequest !== undefined) j.pullRequest = d.pullRequest;

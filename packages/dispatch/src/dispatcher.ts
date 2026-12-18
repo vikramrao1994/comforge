@@ -1995,19 +1995,7 @@ export function createDispatcher(options: DispatcherOptions) {
       mergeObservedAt: prior?.mergeObservedAt ?? now(),
       lifecycleObserved: prior?.lifecycleObserved === true,
     };
-    // The lifecycle's own timeline records the merge in every mode (manual and plan included):
-    // a cleanup that never runs does not make an observed merge disappear (issue #175 revision).
-    if (!observed.lifecycleObserved && ports.lifecycle.observeMerge)
-      try {
-        const r = await ports.lifecycle.observeMerge({
-          initiative: job.initiative,
-          pullRequest: pr,
-          mergedHead: read.headSha,
-        });
-        observed.lifecycleObserved = r.recorded;
-      } catch {
-        // Refused (another head, not on the base yet) or unreadable: asked again on a recheck.
-      }
+
     // Bound to what was published: a pull request whose head moved after delivery merged
     // something this job did not verify.
     const revisions = (await store.list()).filter(
@@ -2024,6 +2012,20 @@ export function createDispatcher(options: DispatcherOptions) {
     // something this job did not verify.
     if (!publishedHead || read.headSha !== publishedHead)
       return set("blocked", "head-changed", observed);
+    // The lifecycle's own timeline records the merge in every mode (manual and plan included):
+    // a cleanup that never runs does not make an observed merge disappear (issue #175 revision).
+    // Asked only for this job's own published head; the lifecycle verifies it again itself.
+    if (!observed.lifecycleObserved && ports.lifecycle.observeMerge)
+      try {
+        const r = await ports.lifecycle.observeMerge({
+          initiative: job.initiative,
+          pullRequest: pr,
+          mergedHead: read.headSha,
+        });
+        observed.lifecycleObserved = r.recorded;
+      } catch {
+        // Refused (not on the base yet) or unreadable: asked again on a recheck.
+      }
     if (revisions.some((o) => !TERMINAL_STATES.includes(o.state)))
       return set("blocked", "revision-active", observed);
     if (!ports.lifecycle.cleanup)
@@ -2368,8 +2370,10 @@ export function createDispatcher(options: DispatcherOptions) {
           // Owner-signed authorizations and commands for work already known, read on the same poll.
           if (opts.record && config.enabled)
             controls.push(...(await pollControl(key, entry, ports, ingested)));
+          if (opts.record) await pollHealth(key, true);
         } catch (error) {
           if (error instanceof DispatchError) throw error;
+          if (opts.record) await pollHealth(key, false);
           items.push({
             repository: entry.repository,
             action: "error",
@@ -2378,6 +2382,22 @@ export function createDispatcher(options: DispatcherOptions) {
         }
       }
     return { items, controls };
+  }
+
+  /**
+   * 0.4.0 (issue #175 revision, R5): each repository's poll health (discovery and the control
+   * poll read together), apart from the heartbeat and from webhook delivery: a fresh heartbeat
+   * with a failing poll means grants published now are not being read.
+   */
+  async function pollHealth(key: string, ok: boolean): Promise<void> {
+    const was = (await store.marker(`poll-health-${key}`)) ?? {};
+    const failures = typeof was.failures === "number" ? was.failures : 0;
+    await store.setMarker(`poll-health-${key}`, {
+      lastOkAt: ok ? now() : typeof was.lastOkAt === "string" ? was.lastOkAt : null,
+      lastErrorAt: ok ? (typeof was.lastErrorAt === "string" ? was.lastErrorAt : null) : now(),
+      failures: ok ? 0 : failures + 1,
+      at: now(),
+    });
   }
 
   /** `dispatch enqueue`: typed identifiers from an external trigger, verified like a scan. */
@@ -3913,6 +3933,84 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // --- reads ----------------------------------------------------------------------------
 
+  /**
+   * 0.4.0 (issue #175 revision, R5): what a person (or a host) does next for a job, as a closed
+   * code, with the preflight's own remediation where there is one. Null: nothing is needed now.
+   */
+  function nextAction(j: JobRecord): { code: string; detail: string | null } | null {
+    const automatic = j.recovery && j.recovery.action !== "none" && j.recovery.nextRetryAt !== null;
+    switch (j.state) {
+      case "discovered":
+      case "awaiting_authorization":
+        return { code: "authorize", detail: null };
+      case "uncertain":
+        return { code: "recover", detail: j.reason };
+      case "failed":
+        return automatic
+          ? { code: "wait-for-recovery", detail: j.recovery?.nextRetryAt ?? null }
+          : { code: "retry", detail: j.reason };
+      case "blocked": {
+        if (automatic)
+          return { code: "wait-for-recovery", detail: j.recovery?.nextRetryAt ?? null };
+        const r = j.reason ?? "";
+        if (
+          [
+            "preflight-failed",
+            "policy-unenforceable",
+            "policy-widened",
+            "checkout-unsafe",
+            "agent-unavailable",
+            "agent-unsupported-version",
+            "agent-auth-missing",
+            "agent-auth-unaccepted",
+          ].includes(r)
+        )
+          return { code: "fix-then-retry", detail: j.preflight?.last?.remediation ?? r };
+        if (r.startsWith("authorization-") || r === "max-attempts")
+          return { code: "authorize-again", detail: r };
+        if (r === "awaiting-answer") return { code: "answer", detail: null };
+        return { code: "retry", detail: r || null };
+      }
+      case "completed":
+        return j.cleanup?.state === "awaiting-authorization"
+          ? { code: "cleanup", detail: j.cleanup.reason }
+          : j.cleanup?.state === "blocked" || j.cleanup?.state === "failed"
+            ? { code: "cleanup-attention", detail: j.cleanup.reason }
+            : null;
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * The job's last meaningful activity and, while an agent runs, for how long: from the journal
+   * and the attempt record only, never the agent's output.
+   */
+  function activityOf(j: JobRecord) {
+    const last = j.events.at(-1);
+    const running = j.attempts.find((a) => a.phase === "running" || a.phase === "launching");
+    return {
+      last: last
+        ? { type: last.type, at: last.at, ...(last.reasonCode ? { reason: last.reasonCode } : {}) }
+        : null,
+      secondsSinceLast: last
+        ? Math.max(0, Math.round((clock() - Date.parse(last.at)) / 1000))
+        : null,
+      running: running
+        ? {
+            attempt: running.n,
+            agent: running.agent,
+            phase: running.phase,
+            startedAt: running.startedAt,
+            elapsedSeconds: Math.max(
+              0,
+              Math.round((clock() - Date.parse(running.startedAt)) / 1000),
+            ),
+          }
+        : null,
+    };
+  }
+
   function summarize(j: JobRecord) {
     return {
       jobId: j.operationId,
@@ -3952,8 +4050,14 @@ export function createDispatcher(options: DispatcherOptions) {
               ),
             ),
             limit: config.limits.maxAttempts,
+            // 0.4.0 revision: agent processes that actually started (a failed spawn is none).
+            started: startedAttempts(j),
           }
         : null,
+      // 0.4.0 (revision, R5): what is needed next, and what the job last did (never its output).
+      nextAction: nextAction(j),
+      activity: activityOf(j),
+      preflight: j.preflight?.last ?? null,
       /** Whether the job waits for a person: nothing automatic is scheduled for it. */
       needsOwner:
         HELD_STATES.includes(j.state) &&
@@ -4003,6 +4107,24 @@ export function createDispatcher(options: DispatcherOptions) {
       enabled: config.enabled,
       paused: await store.paused(),
       heartbeat: heartbeat(),
+      // 0.4.0 (revision, R5): each repository's poll, apart from the heartbeat and the webhooks.
+      polls: Object.fromEntries(
+        await Promise.all(
+          Object.keys(config.repositories)
+            .sort()
+            .map(async (key) => {
+              const m = (await store.marker(`poll-health-${key}`)) ?? {};
+              return [
+                key,
+                {
+                  lastOkAt: typeof m.lastOkAt === "string" ? m.lastOkAt : null,
+                  lastErrorAt: typeof m.lastErrorAt === "string" ? m.lastErrorAt : null,
+                  failures: typeof m.failures === "number" ? m.failures : 0,
+                },
+              ] as const;
+            }),
+        ),
+      ),
       webhooks: config.events.webhooks.map((t) => {
         const st = options.observability?.webhookState.read(t.id);
         return {

@@ -113,6 +113,8 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "policy-unenforceable": "permanent",
   "policy-widened": "security-sensitive",
   "preflight-failed": "permanent",
+  // A person answers: never retried by itself.
+  "awaiting-answer": "permanent",
 };
 
 /**

@@ -953,6 +953,60 @@ describe("receiver: launches and the tail (issue #175)", () => {
     expect(job?.attempts).toBe(4);
   });
 
+  test("issue #175 revision, R2: a launch whose spawn failed is no launch, whichever event comes first", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const notStarted = journalEvent(3, {
+      type: "attempt",
+      attemptId: `${JOB}:a1`,
+      from: undefined,
+      to: undefined,
+      detail: { exitCode: null, started: false },
+    });
+    // The exit (started: false) arrives before the start: still not a launch.
+    await send(s.receiver, delivery(notStarted, SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(attempt(2, 1, false), SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(attempt(4, 2, false), SECRET_A, s.clock.now));
+    expect(s.reader.feed(REPO)?.jobs().jobs[0]?.launches).toBe(1);
+  });
+
+  test("issue #175 revision, R5: the feed carries each grant's receipt; an unobserved grant is absent", async () => {
+    const s = setup();
+    const G1 = "11111111-1111-4111-8111-111111111111";
+    const G2 = "22222222-2222-4222-8222-222222222222";
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    await send(
+      s.receiver,
+      delivery(
+        journalEvent(2, {
+          type: "authorized",
+          from: undefined,
+          to: undefined,
+          detail: { authorizationId: G1 },
+        }),
+        SECRET_A,
+        s.clock.now,
+      ),
+    );
+    await send(
+      s.receiver,
+      delivery(
+        journalEvent(3, {
+          type: "note",
+          from: undefined,
+          to: undefined,
+          detail: { grant: G2, outcome: "refused", reason: "authorization-conflict" },
+        }),
+        SECRET_A,
+        s.clock.now,
+      ),
+    );
+    expect(s.reader.feed(REPO)?.jobs().jobs[0]?.grants).toEqual([
+      { authorizationId: G1, outcome: "applied", reason: null },
+      { authorizationId: G2, outcome: "refused", reason: "authorization-conflict" },
+    ]);
+  });
+
   test("EVT-03: the tail reads newest first and says where oldest-first replay resumes", async () => {
     const s = setup();
     for (const n of [1, 2, 3, 4, 5])
