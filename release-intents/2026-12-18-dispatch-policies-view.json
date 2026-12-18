@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "The dispatcher exposes policies() (each repository's effective agent policy per allowed client) and doctor reports policy:KEY:ID and requires:KEY:ID checks.",
+  "breaking": null,
+  "covers": ["13dd80af35d2b46ad4b91e6cdb1e9accb2cd9fff"]
+}
