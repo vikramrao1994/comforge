@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { renderDispatch } from "../src/commands/dispatch.ts";
 import { openContext } from "../src/context.ts";
@@ -333,6 +342,188 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
     expect([job.state, job.reason]).toEqual(["blocked", "agent-auth-unaccepted"]);
     expect(await openContext(world.rt()).state.get(TICKET)).toBeNull();
+  }, 60_000);
+
+  test("issue #178 revision: the real verification gets a verification-phase key, and nothing else", async () => {
+    const KEY = `dummy-verify-${"0123456789abcdef".repeat(2)}`;
+    // The mock provider runs in its own process: the CLI runs validation commands synchronously,
+    // so a server in this process could not answer them. It logs each authorization it receives.
+    const scratch = mkdtempSync(path.join(tmpdir(), "comforge-mock-provider-"));
+    const log = path.join(scratch, "seen.log");
+    const portFile = path.join(scratch, "port");
+    writeFileSync(
+      path.join(scratch, "server.ts"),
+      `import { appendFileSync, writeFileSync } from "node:fs";
+const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch(req) {
+  appendFileSync(${JSON.stringify(log)}, (req.headers.get("authorization") ?? "") + "\\n");
+  return Response.json({ reply: "pong" });
+} });
+writeFileSync(${JSON.stringify(portFile)}, String(s.port));
+`,
+    );
+    const server = Bun.spawn([process.execPath, path.join(scratch, "server.ts")], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    for (let i = 0; i < 100 && !existsSync(portFile); i++) await Bun.sleep(50);
+    const port = readFileSync(portFile, "utf8");
+    const seen = () =>
+      existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
+    try {
+      const outcome = async (phases: string[] | null) => {
+        world?.dispose();
+        world = createWorld();
+        withRepository(world);
+        world.specIssue(TICKET);
+        world.env.OPENROUTER_API_KEY = KEY;
+        world.env.MOCK_PROVIDER_URL = `http://127.0.0.1:${port}`;
+        // The agent's work: a validation script that needs the key and calls the provider with it.
+        const bunDir = path.dirname(process.execPath);
+        const check = [
+          "#!/bin/sh",
+          '[ -n "$OPENROUTER_API_KEY" ] || { echo "OPENROUTER_API_KEY is not set" >&2; exit 1; }',
+          `"${bunDir}/bun" -e 'const r = await fetch(process.env.MOCK_PROVIDER_URL + "/chat", { method: "POST", headers: { authorization: "Bearer " + process.env.OPENROUTER_API_KEY } }); if ((await r.json()).reply !== "pong") process.exit(1); console.log("llm check passed with " + process.env.OPENROUTER_API_KEY)'`,
+        ].join("\n");
+        const cfg = dispatchConfig(world, {
+          repositories: {
+            widgets: {
+              repository: "acme/widgets",
+              repositoryId: REPO_ID,
+              checkout: world.primary,
+              ...(phases
+                ? {
+                    agentPolicy: {
+                      secrets: {
+                        acknowledge: "agent-reads-values",
+                        pass: [{ name: "OPENROUTER_API_KEY", phases }],
+                      },
+                    },
+                  }
+                : {}),
+            },
+          },
+        });
+        // After the configuration, which writes the stand-in agent.
+        const agent = path.join(world.root, "agentbin", "claude");
+        const body = readFileSync(agent, "utf8").replace(
+          'echo "dispatched" > dispatched.txt',
+          `cat > check.sh <<'CHECK'\n${check}\nCHECK\necho "dispatched" > dispatched.txt\ngit add check.sh`,
+        );
+        writeFileSync(agent, body);
+        const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+        const jobId = scan.json.items[0].jobId as string;
+        const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+          .candidate.specDigest;
+        await world.cli([
+          "dispatch",
+          "authorize",
+          jobId,
+          "--expect-digest",
+          digest,
+          "--config",
+          cfg,
+        ]);
+        await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+        const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+        const record = await openContext(world.rt()).state.get(TICKET);
+        const agentEnv = readFileSync(path.join(world.root, "home", "agent-env.txt"), "utf8");
+        const kept = `${JSON.stringify(job)}${JSON.stringify(record)}${world.sh(world.root, "sh", "-c", `cat ${path.join(world.root, "dispatch-state")}/*/* 2>/dev/null || true`)}`;
+        return { job, record, agentEnv, kept };
+      };
+
+      // Verification only: the real verify passes with the key; the agent never had it.
+      const v = await outcome(["verify"]);
+      expect([v.job.state, v.record?.validations.at(-1)?.status]).toEqual(["completed", "PASS"]);
+      expect(seen()).toEqual([`Bearer ${KEY}`]);
+      expect(v.agentEnv).not.toContain(KEY);
+      expect(v.kept).not.toContain(KEY);
+
+      // Agent only, and no secrets policy at all: the key is in the dispatcher's own environment,
+      // and verification still does not inherit it. It fails closed.
+      for (const phases of [["agent"], null]) {
+        rmSync(log, { force: true });
+        const o = await outcome(phases);
+        expect([o.job.state, o.job.reason]).toEqual(["failed", "verify-failed"]);
+        expect(o.record?.validations.at(-1)?.status).toBe("FAIL");
+        expect(seen()).toEqual([]);
+        expect(o.kept).not.toContain(KEY);
+      }
+    } finally {
+      server.kill();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  test("issue #178: secret names shown before launch, checked by doctor, bound by a local authorization", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          agentPolicy: {
+            secrets: {
+              acknowledge: "agent-reads-values",
+              pass: [
+                { name: "OPENROUTER_API_KEY" },
+                { name: "OPENAI_API_KEY", from: "DEV_OPENAI_KEY" },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const shown = await world.cli(["dispatch", "policy", "--config", cfg, "--json"]);
+    expect(shown.code).toBe(0);
+    expect(shown.json.policies[0].secrets).toMatchObject({
+      names: ["OPENAI_API_KEY", "OPENROUTER_API_KEY"],
+      source: "environment",
+      client: "supported",
+    });
+    const text = renderDispatch(shown.json);
+    expect(text).toContain(
+      "secrets OPENAI_API_KEY, OPENROUTER_API_KEY from environment: supported",
+    );
+
+    // Missing: doctor names the variables and their sources, never a value.
+    const missing = await world.cli(["dispatch", "doctor", "--offline", "--config", cfg, "--json"]);
+    const check = (r: typeof missing) =>
+      (r.json.checks as { id: string; status: string; detail: string }[]).find((c) =>
+        c.id.startsWith("secrets:"),
+      );
+    expect(check(missing)).toMatchObject({ status: "fail" });
+    expect(check(missing)?.detail).toContain("DEV_OPENAI_KEY");
+    const value = `dummy-cli-${"0123456789abcdef".repeat(2)}`;
+    world.env.OPENROUTER_API_KEY = value;
+    world.env.DEV_OPENAI_KEY = `dummy-openai-cli-${"0123456789abcdef".repeat(2)}`;
+    const present = await world.cli(["dispatch", "doctor", "--offline", "--config", cfg, "--json"]);
+    expect(check(present)).toMatchObject({ status: "warn" });
+    expect(check(present)?.detail).toContain("can read the agent's values");
+    expect(present.out).not.toContain(value);
+
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    const authorized = await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--expect-digest",
+      digest,
+      "--config",
+      cfg,
+    ]);
+    expect(authorized.json.secrets).toEqual(["OPENAI_API_KEY", "OPENROUTER_API_KEY"]);
+    expect(renderDispatch(authorized.json)).toContain(
+      "secrets: OPENAI_API_KEY, OPENROUTER_API_KEY",
+    );
+    const status = await world.cli(["dispatch", "status", "--config", cfg, "--json"]);
+    expect(status.json.jobs[0].secrets).toMatchObject({ approved: true });
+    expect(JSON.stringify(status.json)).not.toContain(value);
   }, 60_000);
 
   test("issue #175 revision: policy shown before launch; the repository's own validation command checked against it", async () => {

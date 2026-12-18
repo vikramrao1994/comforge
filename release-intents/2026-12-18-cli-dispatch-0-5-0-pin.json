@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Its optional @comforge/dispatch peer is 0.5.0, whose agentPolicy.secrets and job secret scope the dispatch commands show.",
+  "breaking": null,
+  "covers": [
+    "ce6dc3ef45ae6578e378a087b452f57bcdebc79a"
+  ]
+}

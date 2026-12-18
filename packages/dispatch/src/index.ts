@@ -95,6 +95,8 @@ export {
   type RepositoryEntry,
   repositoryEntry,
   SECRET_ENV,
+  type SecretsPolicy,
+  SecretsPolicySchema,
   SignersSchema,
   stateDirectoryOf,
 } from "./config.ts";
@@ -349,6 +351,27 @@ export {
   type RecoveryState,
 } from "./recovery.ts";
 export {
+  type ApprovedSecrets,
+  type ClientSecretSupport,
+  clientSecretSupport,
+  MAX_SECRETS,
+  parseEnvFile,
+  readSecretFile,
+  redactDeep,
+  resolveSecrets,
+  SECRET_SCOPE_SCHEMA,
+  SECRETS_ACKNOWLEDGEMENT,
+  type SecretEntry,
+  type SecretProvider,
+  type SecretResolution,
+  type SecretScope,
+  type SecretSource,
+  scopeApproved,
+  secretClientRefusal,
+  secretNameProblem,
+  secretScope,
+} from "./secrets.ts";
+export {
   type Attempt,
   CLEANUP_STATES,
   type CleanupState,
@@ -377,7 +400,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.4.0";
+export const DISPATCH_VERSION = "0.5.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares

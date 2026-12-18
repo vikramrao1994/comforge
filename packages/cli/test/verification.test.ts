@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { baseConfig, createWorld, type World } from "./harness.ts";
+import { openContext } from "../src/context.ts";
+import { createLifecycleServices } from "../src/services.ts";
+import { baseConfig, createWorld, TOKEN, type World } from "./harness.ts";
 
 // R5: exact-snapshot verification. A fresh clone of the commit, provisioned as a snapshot,
 // PASS / FAIL / UNAVAILABLE kept apart, a recorded summary, optional commands.
@@ -114,6 +116,76 @@ describe("R5: snapshot verification", () => {
       world.dispose();
     }
     world = createWorld();
+  });
+
+  test("issue #178 revision: an embedder's environment replaces this process's, and named values are masked", async () => {
+    const KEY = `dummy-verify-${"0123456789abcdef".repeat(2)}`;
+    world = snapshotWorld(
+      { summary: { path: "summary.json", maxBytes: 400 } },
+      {
+        commands: [
+          // Fails if it inherited this process's variable; writes the given key into the summary.
+          cmd(
+            "check",
+            `test -z "$INHERITED_SECRET" && printf '{"used":"%s"}' "$VERIFY_KEY" > summary.json`,
+          ),
+        ],
+      },
+    );
+    await committed(world);
+    const w = world;
+    const services = createLifecycleServices({
+      runtime: {
+        ...w.rt(w.primary),
+        env: { ...w.env, INHERITED_SECRET: `from-the-process-${"0".repeat(4)}` },
+      },
+      repository: { root: w.primary, commonDir: path.join(w.primary, ".git") },
+      credentials: () => TOKEN,
+    });
+    const r = await services.verify({
+      id: TICKET,
+      environment: { ...w.env, VERIFY_KEY: KEY },
+      redact: [KEY],
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.status).toBe("PASS");
+    expect(JSON.stringify(r.value)).not.toContain(KEY);
+    expect(JSON.stringify(r.value.summary)).toContain("[redacted]");
+    // The persisted record is masked too.
+    const record = await openContext(w.rt()).state.get(TICKET);
+    expect(record?.validations.at(-1)?.status).toBe("PASS");
+    expect(JSON.stringify(record)).not.toContain(KEY);
+
+    // Without an embedder's environment, this process's own is inherited, as before.
+    const inherited = await services.verify({ id: TICKET });
+    expect(inherited.ok ? inherited.value.status : "error").toBe("FAIL");
+  });
+
+  test("issue #178 revision review: snapshot provisioning gets the embedder's environment too", async () => {
+    const w = createWorld({
+      config: baseConfig({
+        checkout: {
+          // The provisioning step fails if it inherited this process's variable.
+          provision: [["sh", "-c", 'test -z "$INHERITED_SECRET"']],
+        },
+        verification: { snapshot: true },
+      }),
+    });
+    world = w;
+    await committed(w);
+    const services = createLifecycleServices({
+      runtime: {
+        ...w.rt(w.primary),
+        env: { ...w.env, INHERITED_SECRET: `from-the-process-${"0".repeat(4)}` },
+      },
+      repository: { root: w.primary, commonDir: path.join(w.primary, ".git") },
+      credentials: () => TOKEN,
+    });
+    const embedded = await services.verify({ id: TICKET, environment: { ...w.env } });
+    expect(embedded.ok ? embedded.value.status : "error").toBe("PASS");
+    const inherited = await services.verify({ id: TICKET });
+    expect(inherited.ok ? inherited.value.status : "error").toBe("UNAVAILABLE");
   });
 
   test("optional commands run only when named; --keep keeps the snapshot", async () => {

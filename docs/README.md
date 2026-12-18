@@ -166,6 +166,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [dispatch-control-002](reports/dispatch-control-002.md),
 [dispatch-control-003](reports/dispatch-control-003.md),
 [dispatch-hardening-001](reports/dispatch-hardening-001.md),
+[dispatch-secrets-001](reports/dispatch-secrets-001.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

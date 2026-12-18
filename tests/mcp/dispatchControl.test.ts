@@ -45,10 +45,11 @@ function keyPair() {
   return { keyId: keyIdFor(publicKeyPem), publicKeyPem, privateKey };
 }
 
-function world(clock?: { now: number }) {
+function world(clock?: { now: number }, over: { agentPolicy?: unknown; env?: Record<string, string> } = {}) {
   const owner = keyPair();
   const r = rig({
     ...(clock ? { clock } : {}),
+    ...(over.env ? { env: over.env } : {}),
     config: config({
       repositories: {
         widgets: {
@@ -56,6 +57,7 @@ function world(clock?: { now: number }) {
           repositoryId: REPO_ID,
           checkout: "/nonexistent/primary/widgets",
           signers: { keys: [{ keyId: owner.keyId, publicKeyPem: owner.publicKeyPem }] },
+          ...(over.agentPolicy ? { agentPolicy: over.agentPolicy } : {}),
         },
       },
       authorization: { issueComments: true, commands: true },
@@ -358,6 +360,93 @@ describe("remote dispatch control composed by a host", () => {
 // tokens per principal) asks for and submits control; the dispatcher polls; its signed events
 // go to a receiver; a remote MCP client over Streamable HTTP reads what the dispatcher reported.
 // Each step is observed where it happens; none is claimed by the step before it.
+describe("issue #178: the owner approves the exact secret scope a host shows", () => {
+  const KEY = `dummy-host-${"0123456789abcdef".repeat(2)}`;
+  const policy = {
+    secrets: { acknowledge: "agent-reads-values", source: "environment", pass: [{ name: "OPENROUTER_API_KEY" }] },
+  };
+
+  test("an approval without the scope is refused by the dispatcher; one naming it runs with the key", async () => {
+    const w = world(undefined, { agentPolicy: policy, env: { OPENROUTER_API_KEY: KEY } });
+    const c = await control(w.host);
+    const j = await job(w.r);
+
+    // What a host shows the owner before signing: names and the scope digest, never a value.
+    const shown = ((await w.r.dispatcher.status()) as { jobs: Record<string, unknown>[] }).jobs[0] as {
+      secrets: { names: string[]; scope: string; approved: boolean | null };
+    };
+    expect(shown.secrets).toMatchObject({ names: ["OPENROUTER_API_KEY"], approved: null });
+
+    const bare = await c.prepare(PERSON, "widgets", authorizeRequest(j));
+    await c.submit(PERSON, "widgets", { payload: bare.payload, payloadDigest: bare.payloadDigest });
+    const refused = await w.r.dispatcher.scan({ record: true });
+    expect(refused.controls).toEqual([expect.objectContaining({ type: "authorization", outcome: "refused", reason: "secrets-unapproved" })]);
+
+    const scoped = await c.prepare(PERSON, "widgets", {
+      ...authorizeRequest(j),
+      secrets: { scope: shown.secrets.scope, names: shown.secrets.names },
+    });
+    expect(scoped.payload).toMatchObject({ secrets: { scope: shown.secrets.scope, names: ["OPENROUTER_API_KEY"] } });
+    await c.submit(PERSON, "widgets", { payload: scoped.payload, payloadDigest: scoped.payloadDigest });
+    // The owner was asked about a payload that names the secrets.
+    expect(JSON.stringify(w.approvals.at(-1))).toContain("OPENROUTER_API_KEY");
+    expect(JSON.stringify(w.approvals)).not.toContain(KEY);
+    const applied = await w.r.dispatcher.scan({ record: true });
+    // The refused grant's comment is still read, and still refused; the scoped one applies.
+    expect(applied.controls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "authorization", id: scoped.id, outcome: "applied" }),
+        expect.objectContaining({ id: bare.id, outcome: "refused" }),
+      ]),
+    );
+    expect((await w.r.dispatcher.runOnce({ execute: true })).job?.state).toBe("completed");
+    const run = w.r.world.spawned.find((s) => s.args[0] === "-p");
+    expect(run?.env.OPENROUTER_API_KEY).toBe(KEY);
+    expect(JSON.stringify(w.written)).not.toContain(KEY);
+  });
+});
+
+describe("issue #178 revision: the host shows and signs the verification phase", () => {
+  const KEY = `dummy-host-verify-${"0123456789abcdef".repeat(2)}`;
+  const policy = {
+    secrets: {
+      acknowledge: "agent-reads-values",
+      source: "environment",
+      pass: [{ name: "OPENROUTER_API_KEY", phases: ["agent", "verify"] }],
+    },
+  };
+
+  test("an approval that leaves out the verification names is refused; one naming them applies", async () => {
+    const w = world(undefined, { agentPolicy: policy, env: { OPENROUTER_API_KEY: KEY } });
+    const c = await control(w.host);
+    const j = await job(w.r);
+    const shown = ((await w.r.dispatcher.status()) as { jobs: Record<string, unknown>[] }).jobs[0] as {
+      secrets: { names: string[]; verify: string[]; scope: string };
+    };
+    expect(shown.secrets.verify).toEqual(["OPENROUTER_API_KEY"]);
+
+    const agentOnly = await c.prepare(PERSON, "widgets", {
+      ...authorizeRequest(j),
+      secrets: { scope: shown.secrets.scope, names: shown.secrets.names },
+    });
+    await c.submit(PERSON, "widgets", { payload: agentOnly.payload, payloadDigest: agentOnly.payloadDigest });
+    const refused = await w.r.dispatcher.scan({ record: true });
+    expect(refused.controls).toEqual([expect.objectContaining({ id: agentOnly.id, outcome: "refused", reason: "secrets-unapproved" })]);
+
+    const full = await c.prepare(PERSON, "widgets", {
+      ...authorizeRequest(j),
+      secrets: { scope: shown.secrets.scope, names: shown.secrets.names, verify: shown.secrets.verify },
+    });
+    expect(full.payload).toMatchObject({ secrets: { verify: ["OPENROUTER_API_KEY"] } });
+    await c.submit(PERSON, "widgets", { payload: full.payload, payloadDigest: full.payloadDigest });
+    const applied = await w.r.dispatcher.scan({ record: true });
+    expect(applied.controls).toEqual(expect.arrayContaining([expect.objectContaining({ id: full.id, outcome: "applied" })]));
+    expect((await w.r.dispatcher.runOnce({ execute: true })).job?.state).toBe("completed");
+    expect(w.r.world.verifyOptions?.[0]?.environment?.OPENROUTER_API_KEY).toBe(KEY);
+    expect(JSON.stringify(w.written)).not.toContain(KEY);
+  });
+});
+
 describe("hosted composition over HTTP", () => {
   test("a remote route publishes; acceptance and the run are seen only in the dispatcher's own feed", async () => {
     const clock = { now: Date.now() };
