@@ -5,6 +5,7 @@
 - Per-repository `publishers` policy (enforce, observe or disabled; ids preferred to logins) weighed at every specification read, refusing as `publisher-untrusted`. /control adds `comforge-dispatch-prepared/v1` with exportPrepared and a non-mutating restorePrepared.
 - Issue #175: signed backlog approvals; one effective grant (authorization-conflict, explicit replace); scan-and-run and attended watch; pulse heartbeat; checkout-unsafe links; repository fence; doctor keys; launches and tail; opt-in post-merge cleanup; lifecycle events.
 - Review fixes: stale cleanup claims retaken and outcomes bound to their claim; cleanup only from automatic reconciles and bound to approved steps; unlaunchable grants not live; boundary walks packages; progress-gated heartbeat; lifecycle delivery by delivered ids; RepositoryFeed.tail optional.
+- status reports launches.remaining as what can still launch: the grant's budget, never more than limits.maxAttempts allows (found on real GitHub).
 - Depends on @comforge/core 0.5.0, whose provenance contract the publisher gate weighs.
 
 ## 0.3.0
