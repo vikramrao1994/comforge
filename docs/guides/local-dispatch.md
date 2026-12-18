@@ -536,7 +536,7 @@ the start, so an idle dispatcher shows up by its heartbeat alone.
 A specification digest is integrity, not provenance. It says the issue's title and body still hash
 to the digest its marker records — nothing about who wrote them. The digest is unkeyed, so anyone
 who can open an issue in the repository can publish a marker whose digest matches their own text,
-and the dispatcher would read it as a verified specification. From dispatch 0.4.0 you pin which
+and the dispatcher would read it as a verified specification. From dispatch 0.5.0 you pin which
 accounts or apps a published specification is accepted from, per repository:
 
 ```json [~/.config/comforge/dispatch.json (excerpt)]
@@ -845,7 +845,7 @@ if (again.stage === "restored") await control.submit(principal, "widgets", { req
 
 ## Run it attended, without a loop of your own
 
-From dispatch 0.4.0 you do not write a shell loop around `run --once`. Two supported ways:
+From dispatch 0.5.0 you do not write a shell loop around `run --once`. Two supported ways:
 
 ```sh
 npx comforge dispatch run --once --scan --execute     # one cycle: scan, apply controls, run one job
@@ -1110,7 +1110,7 @@ use a `dedicated-user` or `container` deployment.
 ## Give the agent development credentials
 
 An agent that runs a repository's live integration tests, or a script that asks a model for a
-commit message, needs the same API keys a developer has in their shell. From dispatch 0.4.0 you
+commit message, needs the same API keys a developer has in their shell. From dispatch 0.5.0 you
 can name those keys for one repository, and the dispatcher puts exactly those values in the
 agent's process environment at each launch. The agent's commands inherit them, so
 `bun run test:llm` and `bun commit` run unchanged, through the repository's own hooks.

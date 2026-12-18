@@ -278,7 +278,7 @@ export interface DispatcherOptions {
   /** The dispatcher's own environment: the agent's is built from an allowlist of it. */
   env: Readonly<Record<string, string | undefined>>;
   /**
-   * 0.4.0 (issue #178): the embedding host's secret provider, for repositories whose
+   * 0.5.0 (issue #178): the embedding host's secret provider, for repositories whose
    * `agentPolicy.secrets.source` is `provider`: asked for each named secret at each launch.
    * Its answer goes only into that launch's agent environment, never into a record.
    */

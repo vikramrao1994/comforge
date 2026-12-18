@@ -137,7 +137,7 @@ export const PreparedBindingSchema = z
     delivery: z.enum(DELIVERY_MODES),
     /** The exact artifact inputs the authorization binds, when it binds any. */
     inputs: z.array(InputSchema).max(16).optional(),
-    /** 0.4.0 (issue #178): the secret scope the authorization approves (names, never values). */
+    /** 0.5.0 (issue #178): the secret scope the authorization approves (names, never values). */
     secrets: z
       .object({
         scope: Sha64,

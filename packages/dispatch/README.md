@@ -72,7 +72,7 @@ read of a specification, prefers immutable provider ids to renameable logins, an
 candidate it cannot place (`publisher-untrusted`). Without a policy nothing is weighed, exactly as
 before. An accepted publisher is still not an authorization.
 
-Since 0.4.0 a repository may name the development credentials its agent is given
+Since 0.5.0 a repository may name the development credentials its agent is given
 (`agentPolicy.secrets`): exactly those values go into the agent process's environment at each
 launch, read fresh from the dispatcher's environment, an owner-only env file outside every
 checkout, or the embedding host's `secretProvider`. An authorization approves the repository's

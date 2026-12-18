@@ -145,7 +145,7 @@ export const claudeCode: AgentAdapter = {
     intervention: "checkpoint",
     // `--allowedTools` with `dontAsk`, `--strict-mcp-config`, `--setting-sources project`.
     policy: { commands: "allowlist", mcp: "strict-config", userSettings: "excludable" },
-    // 0.4.0 (issue #178): its sign-in stays the subscription's; Anthropic's variables would change it.
+    // 0.5.0 (issue #178): its sign-in stays the subscription's; Anthropic's variables would change it.
     secrets: { clientLogin: ["^ANTHROPIC_", "^CLAUDE_"] },
   },
   versionArgs: ["--version"],
@@ -262,7 +262,7 @@ export const codex: AgentAdapter = {
     intervention: "checkpoint",
     // Its own OS sandbox (`workspace-write`), no per-command list; its MCP and user config apply.
     policy: { commands: "sandbox", mcp: "none", userSettings: "always" },
-    // 0.4.0 (issue #178): OpenAI's and Codex's own variables could replace its ChatGPT sign-in.
+    // 0.5.0 (issue #178): OpenAI's and Codex's own variables could replace its ChatGPT sign-in.
     secrets: { clientLogin: ["^OPENAI_", "^CODEX_"] },
   },
   versionArgs: ["--version"],

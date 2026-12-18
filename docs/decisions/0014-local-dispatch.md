@@ -226,7 +226,7 @@ Added with revision 6 of pull request #161 (2026-12-16), before any release.
 
 ## Amendment: development credentials the owner names
 
-Added with issue #178 (2026-12-18), for dispatch 0.4.0. Point 5 above keeps every GitHub and model
+Added with issue #178 (2026-12-18), for dispatch 0.5.0. Point 5 above keeps every GitHub and model
 API credential out of the agent's environment. That stays the default, and it stays absolute for
 the dispatcher's own credentials. What changes: an owner may name, per repository, the development
 credentials a dispatched agent is given, because live integration tests and existing developer

@@ -86,10 +86,10 @@ export const AuthorizationSchema = z
      */
     inputs: InputSetSchema.optional(),
     /**
-     * 0.4.0 (issue #178), optional: the repository's secret scope this grant approves, by its
+     * 0.5.0 (issue #178), optional: the repository's secret scope this grant approves, by its
      * digest and the variable names in it (never a value). Absent: no secret. A repository whose
      * agent policy passes secrets refuses a grant that does not name its current scope, and a
-     * changed scope needs a new grant. A dispatcher before 0.4.0 refuses it (unknown key).
+     * changed scope needs a new grant. A dispatcher before 0.5.0 refuses it (unknown key).
      */
     secrets: z
       .object({
@@ -290,7 +290,7 @@ export function localAuthorization(
     delivery: DeliveryMode;
     now: Date;
     hours: number;
-    /** 0.4.0 (issue #178): the secret scope the person authorizing saw (names and digest only). */
+    /** 0.5.0 (issue #178): the secret scope the person authorizing saw (names and digest only). */
     secrets?: { scope: string; names: readonly string[] };
   },
 ): Authorization {

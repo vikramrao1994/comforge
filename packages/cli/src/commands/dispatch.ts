@@ -1507,7 +1507,7 @@ export function renderDispatch(result: Record<string, unknown>): string {
         `  MCP ${m.enforcement}: ${m.servers.length > 0 ? m.servers.map((x) => x.id).join(", ") : "none"}; user settings ${p.userSettings}`,
         `  digest ${String(p.digest).slice(0, 16)}`,
       );
-      // 0.24.0 (issue #178): the named secrets this client would be given, never their values.
+      // 0.24.1 (issue #178): the named secrets this client would be given, never their values.
       const sec = p.secrets as
         | {
             names: string[];
