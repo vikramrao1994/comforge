@@ -1962,6 +1962,7 @@ export function createDispatcher(options: DispatcherOptions) {
           was.mergedHead === next.mergedHead &&
           was.attempts === next.attempts &&
           was.claimedAt === next.claimedAt &&
+          (was.lifecycleObserved ?? false) === (next.lifecycleObserved ?? false) &&
           JSON.stringify(was.steps) === JSON.stringify(next.steps)
         )
           return null;
@@ -1973,6 +1974,9 @@ export function createDispatcher(options: DispatcherOptions) {
             cleanup: state,
             cleanupReason: reason,
             ...(next.mergedHead ? { mergedHead: next.mergedHead } : {}),
+            ...(next.lifecycleObserved ? { lifecycleObserved: true } : {}),
+            // A claim taken over from a process that stopped mid-run: its outcome was unknown.
+            ...(state === "cleaning" && was?.state === "cleaning" ? { resumed: true } : {}),
           },
         });
       });
@@ -1986,7 +1990,24 @@ export function createDispatcher(options: DispatcherOptions) {
     }
     if (!read.merged)
       return read.open ? set("awaiting-merge", null) : set("skipped", "closed-unmerged");
-    const observed = { mergedHead: read.headSha, mergeObservedAt: prior?.mergeObservedAt ?? now() };
+    const observed: Partial<CleanupState> = {
+      mergedHead: read.headSha,
+      mergeObservedAt: prior?.mergeObservedAt ?? now(),
+      lifecycleObserved: prior?.lifecycleObserved === true,
+    };
+    // The lifecycle's own timeline records the merge in every mode (manual and plan included):
+    // a cleanup that never runs does not make an observed merge disappear (issue #175 revision).
+    if (!observed.lifecycleObserved && ports.lifecycle.observeMerge)
+      try {
+        const r = await ports.lifecycle.observeMerge({
+          initiative: job.initiative,
+          pullRequest: pr,
+          mergedHead: read.headSha,
+        });
+        observed.lifecycleObserved = r.recorded;
+      } catch {
+        // Refused (another head, not on the base yet) or unreadable: asked again on a recheck.
+      }
     // Bound to what was published: a pull request whose head moved after delivery merged
     // something this job did not verify.
     const revisions = (await store.list()).filter(

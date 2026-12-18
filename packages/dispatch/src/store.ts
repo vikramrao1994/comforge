@@ -146,6 +146,11 @@ export interface CleanupState {
   attempts: number;
   /** When `cleaning` was claimed: a claim older than a lease may be taken again. */
   claimedAt: string | null;
+  /**
+   * 0.4.0 (issue #175 revision, R4): the lifecycle recorded the merge as observed (its own
+   * timeline), whatever the cleanup mode. Absent or false: not yet (asked again on a recheck).
+   */
+  lifecycleObserved?: boolean;
   updatedAt: string;
 }
 

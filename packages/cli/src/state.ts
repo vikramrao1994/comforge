@@ -182,6 +182,12 @@ export interface InitiativeRecord {
   /** Writes made through a host adapter (gh), recorded before they run and settled by reading GitHub. */
   hostOperations?: HostOperation[];
   cleanup?: CleanupJournal;
+  /**
+   * cli 0.24.0 (issue #175 revision, R4): what the lifecycle observed outside its own writes,
+   * recorded once each. `merge`: the pull request merged at its published head and reached the
+   * base, observed (and verified) without running cleanup.
+   */
+  observations?: { merge?: { at: string; prNumber: number; headSha: string } };
   /** Set when the checkout was created under a host policy's checkout parent (not checkout.parent). */
   hostCheckoutParent?: string;
   /**

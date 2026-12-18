@@ -1269,4 +1269,47 @@ describe("comforge dispatch: cleanup after the owner's merge (issue #175, G)", (
     expect(after.json.events).toEqual([]);
     expect(JSON.stringify(timeline.json)).not.toContain(world.root);
   }, 90_000);
+  test("issue #175 revision, R4: manual cleanup mode records the observed merge in the lifecycle and removes nothing", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          cleanup: { mode: "manual" },
+        },
+      },
+    });
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    const pull = world.gh.pulls.get(job.pullRequest);
+    Object.assign(pull ?? {}, { state: "closed", merged: true, merged_at: "2026-01-02T00:00:00Z" });
+    world.sh(world.remote, "git", "update-ref", "refs/heads/main", job.verifiedHead ?? job.head);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const now = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect(now.cleanup).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "cleanup-manual",
+      lifecycleObserved: true,
+    });
+    // Nothing removed: the checkout, and no cleanup journal or cleaned mark.
+    expect(existsSync(job.checkout)).toBe(true);
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.cleanedAt ?? null).toBeNull();
+    expect(record?.cleanup).toBeUndefined();
+    expect(record?.observations?.merge).toMatchObject({ prNumber: job.pullRequest });
+    const timeline = await world.cli(["dispatch", "events", "--lifecycle", "--config", cfg]);
+    const steps = (timeline.json.events as { data: { step: string } }[]).map((e) => e.data.step);
+    expect(steps).toContain("merge-observed");
+    expect(steps).not.toContain("cleaned");
+    expect(steps).not.toContain("cleanup-step");
+  }, 90_000);
 });

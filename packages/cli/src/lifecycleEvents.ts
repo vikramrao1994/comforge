@@ -154,15 +154,21 @@ function factsOf(r: Body): LifecycleFact[] {
       detail: { kind: o.kind },
     });
   const c = r.cleanup;
-  if (c?.mergeObservedAt)
+  // One merge fact, however it was recorded: observed without a cleanup (issue #175 revision),
+  // or by the cleanup that verified it. The earlier time; the same key, so the same event id.
+  const m = r.observations?.merge;
+  const mergeAt = [m?.at, c?.mergeObservedAt].filter((x): x is string => !!x).sort()[0];
+  const mergePr = m?.prNumber ?? c?.prNumber ?? null;
+  if (mergeAt)
     facts.push({
       step: "merge-observed",
       key: "cleanup/merge",
-      at: c.mergeObservedAt,
+      at: mergeAt,
       outcome: "observed",
       origin: "observed-external",
-      ...(c.prNumber !== null ? { pullRequest: c.prNumber } : {}),
-      ...(c.mergeCommit && SHA.test(c.mergeCommit)
+      ...(mergePr !== null ? { pullRequest: mergePr } : {}),
+      ...(m && SHA.test(m.headSha) ? { head: m.headSha } : {}),
+      ...(c?.mergeCommit && SHA.test(c.mergeCommit)
         ? { detail: { mergeCommit: c.mergeCommit } }
         : {}),
     });

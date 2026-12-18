@@ -662,3 +662,85 @@ describe("R2: the preflight checks, one by one", () => {
     ).toEqual([["policy-commands", "preflight-failed", null]]);
   });
 });
+
+// --- R4: an observed merge is in the lifecycle's own record whatever the cleanup mode ----------
+
+describe("R4: the merge is recorded as observed in every cleanup mode, and nothing else is run", () => {
+  async function delivered(mode: "manual" | "plan" | "execute") {
+    const r0 = rig();
+    r0.world.cleanup = {
+      steps: ["remove-checkout", "delete-local-branch", "mark-cleaned"],
+      results: [],
+      calls: [],
+    };
+    const r = rig({
+      world: r0.world,
+      config: config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/nonexistent/primary/widgets",
+            cleanup: { mode },
+          },
+        },
+      }),
+    });
+    const id = await readyLocal(r, 1);
+    await r.dispatcher.runOnce({ execute: true });
+    const done = (await r.store.get(id)) as JobRecord;
+    r.world.prs.set(77, {
+      open: false,
+      merged: true,
+      headSha: done.verifiedHead ?? done.head ?? "",
+      baseBranch: "main",
+      sameRepository: true,
+      initiative: { ticket: "ACME-101", issue: 12, digest: DIGEST },
+    });
+    return { r, id };
+  }
+
+  test("manual: observed and recorded in the lifecycle; no cleanup plan or run", async () => {
+    const { r, id } = await delivered("manual");
+    await r.dispatcher.reconcile();
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.cleanup).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "cleanup-manual",
+      lifecycleObserved: true,
+    });
+    expect(r.world.cleanup?.calls).toEqual(["observe:ACME-101#77"]);
+    expect(r.world.cleanup?.observed).toEqual(["ACME-101#77"]);
+    const note = job.events
+      .filter((e) => e.type === "note" && e.detail?.cleanup !== undefined)
+      .at(-1);
+    expect(note?.detail).toMatchObject({
+      cleanup: "awaiting-authorization",
+      lifecycleObserved: true,
+    });
+  });
+
+  test("plan: observed once, the plan recorded, nothing executed", async () => {
+    const { r, id } = await delivered("plan");
+    await r.dispatcher.reconcile();
+    r.clock.now += 10 * 60_000;
+    await r.dispatcher.reconcile();
+    expect((await r.store.get(id))?.cleanup).toMatchObject({
+      state: "eligible",
+      lifecycleObserved: true,
+    });
+    expect(r.world.cleanup?.calls.filter((c) => c.startsWith("observe:"))).toHaveLength(1);
+    expect(r.world.cleanup?.calls.some((c) => c.startsWith("execute:"))).toBe(false);
+  });
+
+  test("a refused observation is asked again on a later recheck, never marked observed", async () => {
+    const { r, id } = await delivered("manual");
+    if (r.world.cleanup) r.world.cleanup.refuseObserve = 1;
+    await r.dispatcher.reconcile();
+    expect((await r.store.get(id))?.cleanup?.lifecycleObserved).toBe(false);
+    r.clock.now += 10 * 60_000;
+    await r.dispatcher.reconcile();
+    expect((await r.store.get(id))?.cleanup?.lifecycleObserved).toBe(true);
+    expect(r.world.cleanup?.observed).toEqual(["ACME-101#77"]);
+  });
+});

@@ -263,6 +263,15 @@ export interface LifecyclePort {
     steps: string[];
     failedStep?: string;
   }>;
+  /**
+   * Optional (0.4.0, issue #175 revision, R4): record in the lifecycle that the initiative's pull
+   * request was observed merged, independently of any cleanup. The lifecycle verifies the merge
+   * itself (merged, at the published head, reached the base) and refuses (kind `refused`)
+   * otherwise; it removes nothing. Recorded once; a repeat is a no-op.
+   */
+  observeMerge?(input: { initiative: string; pullRequest: number; mergedHead: string }): Promise<{
+    recorded: boolean;
+  }>;
   reconcileWrites?(
     initiative: string,
     options?: {

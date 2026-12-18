@@ -210,3 +210,63 @@ describe("lifecycle facts from the initiative record", () => {
       }
   });
 });
+
+describe("issue #175 revision, R4: merges observed without a cleanup, and partial completions", () => {
+  test("a merge observed without any cleanup is a fact; with a later cleanup it stays one fact at the earlier time", () => {
+    const observedOnly =
+      lifecycleFacts(
+        record({
+          observations: { merge: { at: "2026-12-17T10:00:00.000Z", prNumber: 77, headSha: H2 } },
+        }),
+      )[0]?.facts ?? [];
+    expect(observedOnly.filter((f) => f.step === "merge-observed")).toEqual([
+      expect.objectContaining({
+        key: "cleanup/merge",
+        at: "2026-12-17T10:00:00.000Z",
+        pullRequest: 77,
+        head: H2,
+        origin: "observed-external",
+      }),
+    ]);
+    expect(observedOnly.some((f) => f.step === "cleanup-step" || f.step === "cleaned")).toBe(false);
+    const both =
+      lifecycleFacts(
+        record({
+          observations: { merge: { at: "2026-12-17T10:00:00.000Z", prNumber: 77, headSha: H2 } },
+          cleanup: {
+            prNumber: 77,
+            mergeCommit: "3".repeat(40),
+            mergeObservedAt: "2026-12-17T11:00:00.000Z",
+            steps: {},
+            completedAt: null,
+          },
+        }),
+      )[0]?.facts ?? [];
+    const merges = both.filter((f) => f.step === "merge-observed");
+    expect(merges).toHaveLength(1);
+    expect(merges[0]?.at).toBe("2026-12-17T10:00:00.000Z");
+  });
+
+  test("recording a partial completion succeeds; the completion itself says partial", () => {
+    const facts =
+      lifecycleFacts(
+        record({
+          completions: [
+            {
+              commit: H2,
+              issueNumber: 12,
+              commentId: 555,
+              completionDigest: "c".repeat(64),
+              outcome: "partial",
+              prNumber: 77,
+              at: "2026-12-17T09:32:00.000Z",
+            },
+          ],
+        }),
+      )[0]?.facts ?? [];
+    expect(facts.find((f) => f.step === "completion-recorded")).toMatchObject({
+      outcome: "succeeded",
+      detail: { completion: "partial" },
+    });
+  });
+});

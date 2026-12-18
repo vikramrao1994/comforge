@@ -703,6 +703,31 @@ function ports(
           }
         : { status: "cleaned" as const, steps };
     },
+    async observeMerge(input) {
+      // Verified by the lifecycle's own cleanup plan (merged, published head, reached the base),
+      // which removes nothing; then recorded once in the initiative's own record.
+      const r = await services.cleanup({
+        target: String(input.pullRequest),
+        execute: false,
+        expectInitiative: input.initiative,
+      });
+      const v = unwrap(d, r) as { initiative?: unknown };
+      if (v.initiative !== input.initiative)
+        throw new d.LifecycleError(
+          "refused",
+          "conflict",
+          "the pull request is another initiative's",
+        );
+      await ctx.state.update(input.initiative, (rec) => {
+        rec.observations ??= {};
+        rec.observations.merge ??= {
+          at: new Date(rt.now()).toISOString(),
+          prNumber: input.pullRequest,
+          headSha: input.mergedHead,
+        };
+      });
+      return { recorded: true };
+    },
     async reconcileWrites(initiative, options) {
       // `comforge recover`: it reads GitHub and settles the write ledger. With `abandon`, the
       // lifecycle gives up only a write of which a complete search found no copy.
