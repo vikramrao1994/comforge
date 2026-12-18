@@ -38,6 +38,7 @@ The rest depends on the categories of the changed paths. On a pull request:
 |---|---|---|---|---|---|
 | `apps/website/**`, `wrangler.jsonc` | website | none | no | no | yes |
 | `apps/knowledge-mcp/**` | knowledge-host | none | no | no | no |
+| `apps/desktop/**` | desktop | none | no | no | no |
 | `packages/<id>/**`, `tests/<id>/**` | package | that package, every package that depends on it, and `tests/` | if `cli` is affected | yes | if a manifest or changelog changed |
 | `docs/**`, `README.md`, `llms.txt`, `LICENSE` | docs | `tests/` | no | no | if under `docs/` |
 | `examples/typescript/**` | examples | `tests/`, and the TypeScript examples job | no | no | no |
@@ -47,6 +48,15 @@ The rest depends on the categories of the changed paths. On a pull request:
 | `releases/**` | release | full | yes | yes | yes |
 | root manifests and lockfile, root `comforge.*.json`, `.github/**`, `harness/**`, `tooling/**`, `examples/**` outside `examples/typescript/`, `tests/**` outside a package suite, agent configuration, `apps/website/lib/sources.ts` | shared | full | yes | yes | yes |
 | anything else, or a path with unusual characters | unknown | full | yes | yes | yes |
+
+The desktop application job (`desktop`) runs for a `desktop` change, for a change to one of the
+two website files the application imports (its stylesheet and its logo, `DESKTOP_WEBSITE_INPUTS`
+in `tooling/ci/impact.ts`) and for a broad change. It installs `apps/desktop`'s own lockfile, which
+pins the published packages the application bundles, so a package change in the workspace cannot
+change its result. On macOS and Linux it type-checks, tests the engine bridge and the window, runs
+the window in WebKit and Chromium, runs the native tests, builds unsigned installers and
+smoke-tests the packaged application. It signs and publishes nothing: that is
+`desktop-release.yml`, from an owner's tag.
 
 The knowledge host job (`knowledge-host`) runs for a `knowledge-host` change, for any change under
 `docs/` (the host's corpus) and for a broad change. It installs `apps/knowledge-mcp`'s own lockfile,

@@ -246,6 +246,8 @@ cheapest. One data point, not a general saving:
 | [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable records of every write |
 
 Install `@comforge/cli` and add the optional packages you need; the libraries come with them.
+Prefer a window to a terminal for the dispatcher? [Comforge Dispatcher Desktop](apps/desktop/README.md)
+bundles the published dispatcher ([guide](docs/guides/dispatcher-desktop.md)).
 Comforge supports GitHub only, on macOS and Linux
 ([known limitations](docs/troubleshooting/known-limitations.md)).
 [Architecture](docs/concepts/architecture.md).

@@ -13,6 +13,7 @@ const mine = computed(() => ["listening", "paused", "starting"].includes(state.v
 const doctor = ref<DoctorResult | null>(null);
 const delivery = ref<Record<string, any> | null>(null);
 const prefs = ref<Prefs | null>(store.boot ? { ...store.boot.prefs } : null);
+const extraPath = ref((store.boot?.prefs.extraPath ?? []).join("\n"));
 const webhooks = computed(() => store.config?.config?.events?.webhooks ?? []);
 const exit = computed(() => store.runtime?.process);
 const CLOSE = [
@@ -29,6 +30,10 @@ async function checkDelivery() {
 }
 async function savePrefs() {
   if (!prefs.value) return;
+  prefs.value.extraPath = extraPath.value
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const saved = await store.run("prefs", () => bridge.prefsSave(prefs.value as Prefs));
   if (saved && store.boot) {
     store.boot.prefs = saved;
@@ -93,6 +98,9 @@ async function exportDiagnostics() {
     <UCheckbox v-model="prefs.notifyBlocked" label="Blocked or failed" class="my-1" />
     <label for="close">When the window is closed while listening</label>
     <USelect id="close" v-model="prefs.closeBehavior" :items="CLOSE" class="w-full" />
+    <label for="extra-path">Extra program folders (one absolute folder per line)</label>
+    <UTextarea id="extra-path" v-model="extraPath" class="w-full" :rows="2" spellcheck="false" placeholder="/opt/tools/bin" />
+    <small>Searched for git, gh and the agent clients, after the usual locations. Takes effect at the next start of the application.</small>
     <div class="bar"><UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="savePrefs">Save preferences</UButton></div>
   </div>
 

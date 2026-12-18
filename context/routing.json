@@ -141,6 +141,40 @@
         "bun test --isolate packages/dispatch/test packages/cli/test/dispatch.test.ts packages/cli/test/toolPolicy.test.ts"
       ]
     },
+    "desktop": {
+      "label": "apps/desktop: Comforge Dispatcher Desktop (Tauri shell, Vue window, bundled engine)",
+      "triggers": [
+        "desktop application",
+        "desktop app",
+        "dispatcher desktop",
+        "tauri",
+        "native shell",
+        "engine bridge",
+        "desktop release",
+        "installer"
+      ],
+      "files": [
+        "apps/desktop/engine",
+        "apps/desktop/ui",
+        "apps/desktop/src-tauri/src",
+        "apps/desktop/scripts",
+        ".github/workflows/desktop-release.yml"
+      ],
+      "skills": [
+        "contributor-security-changes"
+      ],
+      "docs": [
+        "docs/guides/dispatcher-desktop.md",
+        "docs/decisions/0015-dispatcher-desktop.md",
+        "docs/reports/desktop-001.md",
+        "docs/contributing/website-frontend.md"
+      ],
+      "validation": [
+        "cd apps/desktop && bun install --frozen-lockfile && bun run check:types && bun run test && bun run test:e2e",
+        "cd apps/desktop && bun run engine:build && bun run ui:build && bun run test:native",
+        "bun test --isolate tests/release/desktopRelease.test.ts tests/ci"
+      ]
+    },
     "cli-lifecycle": {
       "label": "@comforge/cli lifecycle",
       "triggers": [
