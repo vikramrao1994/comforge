@@ -335,6 +335,78 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     expect(await openContext(world.rt()).state.get(TICKET)).toBeNull();
   }, 60_000);
 
+  test("issue #178: secret names shown before launch, checked by doctor, bound by a local authorization", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          agentPolicy: {
+            secrets: {
+              acknowledge: "agent-reads-values",
+              pass: [
+                { name: "OPENROUTER_API_KEY" },
+                { name: "OPENAI_API_KEY", from: "DEV_OPENAI_KEY" },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const shown = await world.cli(["dispatch", "policy", "--config", cfg, "--json"]);
+    expect(shown.code).toBe(0);
+    expect(shown.json.policies[0].secrets).toMatchObject({
+      names: ["OPENAI_API_KEY", "OPENROUTER_API_KEY"],
+      source: "environment",
+      client: "supported",
+    });
+    const text = renderDispatch(shown.json);
+    expect(text).toContain(
+      "secrets OPENAI_API_KEY, OPENROUTER_API_KEY from environment: supported",
+    );
+
+    // Missing: doctor names the variables and their sources, never a value.
+    const missing = await world.cli(["dispatch", "doctor", "--offline", "--config", cfg, "--json"]);
+    const check = (r: typeof missing) =>
+      (r.json.checks as { id: string; status: string; detail: string }[]).find((c) =>
+        c.id.startsWith("secrets:"),
+      );
+    expect(check(missing)).toMatchObject({ status: "fail" });
+    expect(check(missing)?.detail).toContain("DEV_OPENAI_KEY");
+    const value = `dummy-cli-${"0123456789abcdef".repeat(2)}`;
+    world.env.OPENROUTER_API_KEY = value;
+    world.env.DEV_OPENAI_KEY = `dummy-openai-cli-${"0123456789abcdef".repeat(2)}`;
+    const present = await world.cli(["dispatch", "doctor", "--offline", "--config", cfg, "--json"]);
+    expect(check(present)).toMatchObject({ status: "warn" });
+    expect(check(present)?.detail).toContain("can read these values");
+    expect(present.out).not.toContain(value);
+
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    const authorized = await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--expect-digest",
+      digest,
+      "--config",
+      cfg,
+    ]);
+    expect(authorized.json.secrets).toEqual(["OPENAI_API_KEY", "OPENROUTER_API_KEY"]);
+    expect(renderDispatch(authorized.json)).toContain(
+      "secrets: OPENAI_API_KEY, OPENROUTER_API_KEY",
+    );
+    const status = await world.cli(["dispatch", "status", "--config", cfg, "--json"]);
+    expect(status.json.jobs[0].secrets).toMatchObject({ approved: true });
+    expect(JSON.stringify(status.json)).not.toContain(value);
+  }, 60_000);
+
   test("issue #175 revision: policy shown before launch; the repository's own validation command checked against it", async () => {
     world = createWorld();
     withRepository(world);

@@ -1507,6 +1507,21 @@ export function renderDispatch(result: Record<string, unknown>): string {
         `  MCP ${m.enforcement}: ${m.servers.length > 0 ? m.servers.map((x) => x.id).join(", ") : "none"}; user settings ${p.userSettings}`,
         `  digest ${String(p.digest).slice(0, 16)}`,
       );
+      // 0.24.1 (issue #178): the named secrets this client would be given, never their values.
+      const sec = p.secrets as
+        | {
+            names: string[];
+            source: string | null;
+            scope: string | null;
+            client: string;
+            conflicts: string[];
+          }
+        | undefined;
+      if (sec && sec.names.length > 0)
+        lines.push(
+          `  secrets ${sec.names.join(", ")} from ${sec.source}: ${sec.client}${sec.conflicts.length > 0 ? ` (${sec.conflicts.join(", ")} would change ${p.agent}'s own sign-in)` : ""}; scope ${String(sec.scope).slice(0, 16)}`,
+          "  the agent and every command it runs can read these values",
+        );
     }
     return lines.join("\n");
   }
@@ -1677,7 +1692,10 @@ export function renderDispatch(result: Record<string, unknown>): string {
   }
   lines.push(`comforge dispatch ${String(action)}`);
   for (const [key, value] of Object.entries(result))
-    if (key !== "action" && value !== undefined)
+    if (key === "secrets" && Array.isArray(value))
+      // Issue #178: the secret names an authorization lets the agent have.
+      lines.push(`  secrets: ${value.length > 0 ? value.join(", ") : "none"}`);
+    else if (key !== "action" && value !== undefined)
       lines.push(
         `  ${key}: ${typeof value === "object" && value !== null ? JSON.stringify(value) : String(value)}`,
       );
