@@ -1151,7 +1151,8 @@ would hand a new contributor for a day:
 - **`pass`** names each variable the agent sees. `from` reads it from another variable of the
   source, so a dedicated key (`WIDGETS_DEV_OPENAI_KEY`) reaches the name the application expects
   (`OPENAI_API_KEY`). `"required": false` lets the launch go ahead without it; by default a
-  missing value blocks the launch.
+  missing value blocks the launch. `phases` says where it is used: `["agent"]` (the default),
+  `["verify"]` or `["agent", "verify"]` ([verification's credentials](#give-verification-its-own-credentials)).
 - **`source`** is where values are read, fresh at every launch:
   - `environment` (the default): the dispatcher's own environment.
   - `file`: an env file you keep outside every checkout, named by `file` (an absolute path).
@@ -1198,16 +1199,50 @@ A repository's secret scope is its names and where each is read, with a digest (
 policy` and `status` show both; never a value). An authorization approves one scope:
 
 - `dispatch authorize` binds the scope configured when you run it, and prints its names.
-- A signed authorization names it: `"secrets": { "scope": "<digest>", "names": ["OPENROUTER_API_KEY"] }`.
-  A host reads both from the job (`status --json`, the job's `secrets`) and shows them to the
-  owner before asking for a signature; the host never needs a value to do that. With
-  `@comforge/mcp`'s dispatch control, pass the same `secrets` in the `authorize` request.
+- A signed authorization names it: `"secrets": { "scope": "<digest>", "names": ["OPENROUTER_API_KEY"], "verify": ["OPENROUTER_API_KEY"] }`.
+  `verify` lists the names verification is given too, and is left out when there are none.
+  A host reads all three from the job (`status --json`, the job's `secrets`: `names`, `agent`,
+  `verify`, `scope`) and shows them to the owner before asking for a signature; the host never
+  needs a value to do that. With `@comforge/mcp`'s dispatch control, pass the same `secrets` in
+  the `authorize` request.
 
 A repository that passes secrets refuses a grant that does not name its current scope
 (`secrets-unapproved`). If you change the scope after a job was authorized (a name added, another
 source), its next launch is blocked with `secrets-unapproved` and spends nothing (`nextAction:
 authorize-again`); authorize it again for the new scope, then `dispatch retry JOB`. The old grant
 can never launch, so the new one is not a conflict with it.
+
+### Give verification its own credentials
+
+The dispatcher verifies the agent's work itself, with the repository's validation commands, before
+anything is delivered. A live integration test there needs its key too. Name it for that phase:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+"pass": [
+  { "name": "OPENROUTER_API_KEY", "phases": ["agent", "verify"] },
+  { "name": "OPENAI_API_KEY", "from": "WIDGETS_DEV_OPENAI_KEY" }
+]
+```
+
+What a verification command gets, when the dispatcher runs it: the dispatcher's environment
+without any secret-looking variable (a name with `TOKEN`, `SECRET`, `KEY`, `PASSWORD`,
+`CREDENTIAL` or `AUTH` in it), any control-plane one (GitHub, publication, signing, Comforge,
+`GIT_*`, `SSH_*`) or any variable a repository's `secrets` names as a name or a source, plus
+exactly the `verify` values the job's grant approves, read fresh. Never the agent's values, never
+a webhook secret, never the dispatcher's own credentials. A credential kept under a name that
+looks like none of these (`DATABASE_URL`) would still pass through: do not keep one in the
+dispatcher's environment, or name it in a `secrets` policy, which removes it. Verification
+started by hand (`comforge verify`) keeps your own environment, as before.
+
+- Verification is still the gate: the agent's own report of passing tests never replaces it, and
+  nothing is retried with a wider environment.
+- A `verify` value that is missing, refused or unapproved when the job starts blocks it before
+  the launch, spending nothing (`secrets-missing`, `secrets-refused`, `secrets-unapproved`).
+- One that is gone after the agent's work blocks the job at verification, with the same reasons.
+  The work is kept: fix the value and `dispatch retry JOB`, which verifies the same head again
+  without launching the agent.
+- Exact values are masked in what verification keeps (its reason, note and summary file). Its
+  commands' output is not kept.
 
 ### Check it before a launch
 
@@ -1239,12 +1274,22 @@ output is shortened. A value shorter than 8 characters cannot be masked reliably
 
 ### Where to keep the keys
 
-- **Your own machine.** Export them in the environment the dispatcher runs in (the service
-  definition of `watch`), or keep an owner-only file outside your checkouts and use
-  `"source": "file"`.
-- **A container.** Pass them as the container's environment, or mount a secret file outside the
-  repository mount, owned by the container's user with mode `600`.
-- **A hosted dispatcher.** Embed it with a `secretProvider` that reads your secret manager.
+A job's environment is scoped: only its repository's approved names reach its agent and its
+verification. Access on the machine is not: everything that runs as the dispatcher's user can
+read what that user can read, including another repository's secrets file and the dispatcher's
+own environment (on Linux, `/proc/<pid>/environ`). A command allowlist does not limit network
+egress, and same-user execution does not stop an agent that sets out to read a credential. So:
+
+- **Your own machine, attended.** One owner-only file per repository (`chmod 600`), outside every
+  checkout, with `"source": "file"`; or the variables in the environment `watch` runs in. Use
+  dedicated development keys with a provider spend limit, never production ones.
+- **Unattended.** A dedicated user per trust level, or a container per repository, holding only
+  that repository's keys (`isolation.deployment`: `dedicated-user` or `container`). A shared
+  secrets file is not an isolation boundary.
+- **A container.** Pass the keys as that container's environment, or mount a secret file outside
+  the repository mount, owned by the container's user with mode `600`.
+- **A hosted dispatcher.** Embed it with a `secretProvider` that reads your secret manager,
+  scoped per repository.
 
 A repository whose developers already run `bun run test:llm` and `bun commit` with keys in their
 shell needs no change to its scripts: add the repository's `secrets`, run `doctor`, authorize the
