@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Source comments name cli 0.25.0 as the release of the dispatcher's scoped verification; no API change.",
+  "breaking": null,
+  "covers": [
+    "52283d8844d231da30520babf4d1496a7df66179"
+  ]
+}
