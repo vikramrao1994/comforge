@@ -1,0 +1,120 @@
+# Dispatch secrets 001: named development credentials for a dispatched agent (issue #178)
+
+A dispatched agent could not run a repository's live LLM tests or an AI-assisted commit script,
+because its environment never carried a model API key. This change lets the owner name, per
+repository, the development credentials the agent is given, puts exactly those values in the
+agent's own process environment, and keeps every other secret out. It is passthrough, not a
+broker: the agent and everything it runs can read the values. Specification: issue #178 (digest
+`f2ce71a9…`) and the owner's release follow-up comment on it.
+
+| State | candidate versions: `@comforge/dispatch` 0.4.0, `@comforge/cli` 0.24.0, `@comforge/mcp` 0.20.0, folded by the release planner into the unpublished round of #175 |
+|---|---|
+| candidate | yes: this branch, with a release intent per affected package and the round's refreshed version commits |
+| merged | no: the owner's decision |
+| published | no: `release.yml` publishes only a CI-proved `main` commit, after the owner approves the `comforge-release` environment |
+| adopted | no: this repository's harness adopts only a published, read-back release |
+| enabled | no: a repository passes nothing until its `agentPolicy.secrets` names something |
+
+## Audit
+
+Read before any change, at base `a7f6d37` (#175 merged, its round unpublished):
+
+- The agent's environment was a fixed allowlist (`agentEnvironment`): every name matching
+  `SECRET_ENV` was dropped, from the client's `passEnv`, from `agentPolicy.env` and from MCP
+  server variables. Configuration refused secret-looking names outright.
+- Clients sign in with their own stored login; the dispatcher never passed `ANTHROPIC_API_KEY`
+  or similar, and `auth status` must report a subscription.
+- The checkout boundary refused a linked or untracked `.env` (`checkout-unsafe`).
+- The supervisor masked known token shapes and labelled values in kept output.
+- Grants bound the work's identity, agents, launches and delivery; nothing about the agent's
+  environment.
+
+## What changed
+
+| Part | Change |
+|---|---|
+| configuration | `repositories.<key>.agentPolicy.secrets`: `acknowledge: "agent-reads-values"` (required), `source` (`environment`, `file`, `provider`), `file`, `pass: [{ name, from, required }]`, at most 16. Names are single variables; control-plane, publication, signing, webhook, Git, SSH and Comforge variables are refused as names and as sources, process-configuring ones as either; duplicates refused; a file inside a configured checkout refused |
+| scope | `secretScope`: names, sources and the repository, as a SHA-256 over canonical JSON in one code-unit order. No value is ever an input |
+| authorization | optional `secrets: { scope, names }` in the signed and local authorization (strict: an older dispatcher refuses it). Refused at acceptance when it does not name a non-empty current scope; such a grant is not live, so its replacement is no conflict; checked again before every launch. `dispatch authorize` binds the scope it sees |
+| adapters | capability `secrets: { clientLogin }`. Claude Code (`ANTHROPIC_*`, `CLAUDE_*` refused) and Codex (`OPENAI_*`, `CODEX_*` refused), as a name and as a source; OpenCode and declared adapters refused any secret, before a checkout is made |
+| launch | preflight check `secrets`, after the existing ones and before a launch is recorded: `secrets-unapproved`, `secrets-refused` (client, control-plane value, unsafe file, value under 8 characters), `secrets-missing` (named, with its source). Values are resolved fresh at each launch and merged into that one spawn's environment |
+| masking | the launch's exact values are masked in the run result whatever process port ran it, in the outcome (Codex's outcome file included) and so in everything derived from it |
+| views | `dispatch policy`, `doctor`, `status` (job `secrets: { names, source, scope, approved }`) and the CLI text show names and the digest only |
+| host | `@comforge/mcp` dispatch control takes `secrets` in an `authorize` request and signs it in; prepared records bind it |
+| docs | guide section *Give the agent development credentials*, configuration and reason references, README, decision 0014 amendment |
+
+## Verification
+
+All of it deterministic and credential-free: dummy values built at runtime, a mock provider on
+localhost, no model.
+
+| What | Evidence |
+|---|---|
+| absent policy injects nothing; the approved name and an alias reach the agent, the alias's source does not; the dispatcher's own environment is untouched | `packages/dispatch/test/secrets.test.ts` |
+| another repository's job in the same dispatcher gets none; Codex gets a non-conflicting key | same |
+| wildcard, control-plane, publication, reserved and webhook names refused, as names and sources | same |
+| missing or empty value blocks with zero launches; setting it and retrying runs under the same grant; a rotated value is read at the next launch; an optional one may be absent | same |
+| a control-plane value under another name, a value too short to mask, an unsafe file (others can read it, a link, inside the governed checkout) refused before launch; a missing file is `secrets-missing` | same |
+| widened scope, and the same names from another source, block with zero launches; a grant for the new scope applies without a conflict and runs; a signed grant without the scope, or with names that disagree, is refused at acceptance | same |
+| the checkout's own files and an owner's answer asking for a key give the agent nothing | same |
+| values never in the store's writes, status, job view, provider error records; printed values masked in output and outcome | same |
+| a prepared record whose binding widens the names is refused | `packages/dispatch/test/prepared.test.ts` |
+| host flow: an approval without the scope is refused by the dispatcher's own poll; one naming the scope the job shows is applied and runs with the key; approvals and written comments carry no value | `tests/mcp/dispatchControl.test.ts` |
+| CLI: policy, doctor (fail when missing, warn when present, no value), authorize binding, status | `packages/cli/test/dispatch.test.ts` |
+| real child processes: the dispatcher's real supervisor launches a stand-in client that runs the checkout's unchanged `bun run test:llm` (Bun, and Node when installed) and `bun commit`; both reach the mock provider with the approved keys; the commit is made through a real pre-commit hook that needs the key, without `--no-verify`; no `.env` in the checkout; the key the client prints is kept as `[redacted]` | `packages/dispatch/test/secretsProcess.test.ts` |
+
+Test-first: the configuration, runtime, authorization, client, source and MCP host tests were
+written and seen failing before their code; the prepared-record and CLI text tests were written
+after it, and are backed by the mutation checks below.
+
+**Mutation checks.** 28 guards removed one at a time; 25 were caught at first. Two survivors were
+real gaps and now have tests (a grant naming the right names under another source; Codex's outcome
+file). The third is equivalent: without the link check, the next check refuses a link the same way.
+27 of 28 caught.
+
+**Blind reviews.** Three independent reviews, each from the code alone: environment isolation and
+adapters, authorization scope, logging and masking. Fixed from them, each with a failing test
+first:
+
+- scope names sorted by locale where made and by code unit where checked: two names whose order
+  differs (`APP_KEY`, `APPX_KEY`) could never be approved, and the digest could vary by host;
+- a source that is the client's own login credential (`from: "ANTHROPIC_API_KEY"` for Claude Code)
+  was accepted;
+- publication, signing and webhook credentials of other ecosystems, and tool-configuring
+  variables (CA bundles, JVM, Python, Go), were not refused;
+- a client that cannot carry secrets was refused only after a checkout was prepared;
+- a value under 8 characters was passed but could not be masked: now refused;
+- object keys were not masked.
+
+## Real GitHub and real providers
+
+Not run. The change needs no GitHub write to be exercised, and its real-process test runs the
+real supervisor and real Git. No OpenRouter-compatible inference was run: it needs a
+developer-supplied dedicated test key and a separate authorization, which this change did not
+have. No production key was read or used.
+
+## Limits
+
+- The agent and everything it runs (commands, interpreters, hooks, a declared MCP server) can
+  read and send the values; the command allowlist is not a sandbox and does not confine the
+  network. Same-user execution is not isolation: a secrets file shared by several repositories
+  is readable by each of their agents.
+- Masking finds exact text in what the dispatcher keeps: an escaped, encoded or split copy, part
+  of one cut where long output is shortened, or a value written into the checkout, a commit or a
+  pull request is not masked.
+- Returning a scope to one an earlier grant approved needs no new grant.
+- A signed grant read from a comment whose scope is wrong may first be receipted as deferred or
+  conflicting, before acceptance refuses it as `secrets-unapproved`.
+- `doctor` reads the file or asks the provider for every name each time it runs.
+- The lifecycle's own `verify` runs in the dispatcher's environment, not the agent's: a
+  validation command that needs a key does not get it from this feature.
+
+## Next
+
+- The owner decides the order of publication: this branch folds #178 into the round #175
+  prepared (dispatch 0.4.0, CLI 0.24.0, MCP 0.20.0). The release run queued for `a7f6d37`
+  would publish that round without #178; approving it first means this change needs a new
+  round (dispatch 0.5.0) before merge.
+- After publication: npm read-back, release records and the harness adoption, in one records PR.
+- A downstream repository: name its development keys in `agentPolicy.secrets`, run
+  `dispatch doctor`, authorize, run.

@@ -640,7 +640,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `AdapterDefinitionError` | class | — |
 | `AdapterDefinitionSchema` | schema | — |
 | `AgentEntrySchema` | schema | — |
-| `AgentPolicySchema` | schema | 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. |
+| `AgentPolicySchema` | schema | — |
 | `AgentRegistry` | class | — |
 | `AnswerRefusal` | class | — |
 | `AnswerSchema` | schema | — |
@@ -701,6 +701,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_INPUT_TOTAL_BYTES` | constant | — |
 | `MAX_LAUNCHES` | constant | — |
 | `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
+| `MAX_SECRETS` | constant | — |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `McpServerSchema` | schema | A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the agent's client from this exact program and arguments (`{checko… |
 | `NO_POLICY_SUPPORT` | constant | — |
@@ -725,8 +726,11 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REQUEST_TTL_MS` | constant | How long a request waits for its answer, and the longest an answer envelope may live. |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
 | `SEAL_ALG` | constant | Issue #175, owner revision 2 (R7): a payload sealed to one pinned recipient. |
+| `SECRETS_ACKNOWLEDGEMENT` | constant | — |
 | `SECRET_ENV` | constant | Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. |
+| `SECRET_SCOPE_SCHEMA` | constant | 0.4.0 (issue #178): explicit, repository-scoped secret passthrough. |
 | `SealError` | class | — |
+| `SecretsPolicySchema` | schema | 0.4.0 (issue #178): the development credentials one repository's agent is given, by name. |
 | `SignersSchema` | schema | 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one repository, pinned by the dispatcher's owner here (never read … |
 | `StoreConflict` | class | — |
 | `TERMINAL_STATES` | constant | States nothing leaves. |
@@ -745,6 +749,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
 | `claudePolicyTools` | function | — |
 | `clearStagedInputs` | function | Removes the staged input directories (and any half-staged one) under `parent`, and with `all` also the other files the dispatcher wrote there. |
+| `clientSecretSupport` | function | — |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
 | `commandAllowed` | function | Whether a command line (as words) is allowed by a policy's command prefixes. |
 | `commandSigningBytes` | function | — |
@@ -802,6 +807,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
 | `parseDispatchConfig` | function | — |
 | `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `parseEnvFile` | function | An env file as data: `NAME=value` lines, an optional `export `, `#` comments. |
 | `parseInterventionDetailEvent` | function | A detail event as the contract allows it (shape, subject, source, id); never opened here. |
 | `parseLifecycleEvent` | function | A lifecycle event as the published contract allows it, or the first field that is not. |
 | `parseLifecycleRefusalEvent` | function | A refusal event as the contract allows it; the id is recomputed from the data. |
@@ -815,6 +821,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `presentationMatches` | function | Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the extension: an image is an image, a text file is text. |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
+| `readSecretFile` | function | Reads an operator env file: a regular file (never a link), owned by this user, readable by nobody else, outside every configured and governed checkout. |
+| `redactDeep` | function | Masks every exact value in every string of a JSON-like structure. |
 | `refusalEventKey` | function | — |
 | `releaseRepositories` | function | Gives up what `stateDirectory` holds; another directory's entries are left as they are. |
 | `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
@@ -822,12 +830,17 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
 | `resolveProgram` | function | Where a program word resolves: on the agent's PATH, or (with a slash) in the checkout. |
+| `resolveSecrets` | function | The launch's secrets: checked against the client, the grant and the control plane, then resolved fresh from their source. |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `runPreflight` | function | — |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
 | `scanCheckoutBoundary` | function | — |
+| `scopeApproved` | function | Whether a grant approves exactly this scope (null scope: nothing needs approving). |
 | `sealAnswerText` | function | For a host (revision 2, R7): the answer's text sealed to the dispatcher's own answer key (`doctor` names it), so the answer never sits in a comment in plain … |
 | `sealKeyId` | function | The id of an X25519 public key: SHA-256 of its SPKI DER, first 16 hex digits. |
+| `secretClientRefusal` | function | Why this client cannot be given the repository's secrets, from the configuration alone, or null. |
+| `secretNameProblem` | function | Why a variable may not be passed, or null. |
+| `secretScope` | function | The secret scope of one configured repository, or null when it passes none. |
 | `signAnswerThrough` | function | Signs through a host's own signer; the result is checked against its public key. |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
