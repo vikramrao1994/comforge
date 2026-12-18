@@ -79,7 +79,7 @@ export interface EffectivePolicy {
   /** Parts this client cannot enforce and nobody acknowledged: the launch is refused. */
   refusals: PolicyRefusal[];
   /**
-   * 0.5.0 (issue #178): the development credentials this client would be given, by name only,
+   * 0.4.0 (issue #178): the development credentials this client would be given, by name only,
    * where they are read, the scope digest a grant must approve, and whether this client can carry
    * them (`conflict`: a name would change its own sign-in). Part of the digest only when it names
    * something, so a policy without secrets keeps its earlier digest.
@@ -229,7 +229,7 @@ export function policySummary(p: EffectivePolicy): Record<string, string | numbe
     mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
     mcpEnforcement: p.mcp.enforcement,
     userSettings: p.userSettings,
-    // 0.5.0 (issue #178): names and the scope, never a value; absent when none are passed.
+    // 0.4.0 (issue #178): names and the scope, never a value; absent when none are passed.
     ...(p.secrets.scope
       ? {
           secrets: p.secrets.names.length,

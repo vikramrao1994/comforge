@@ -14,7 +14,7 @@ import type { DispatchConfig } from "./config.ts";
 import type { Reason } from "./model.ts";
 
 /**
- * 0.5.0 (issue #178): explicit, repository-scoped secret passthrough. The operator names the
+ * 0.4.0 (issue #178): explicit, repository-scoped secret passthrough. The operator names the
  * development credentials one repository's dispatched agent may have (`agentPolicy.secrets`),
  * and the dispatcher puts exactly those values in the agent process's own environment at launch,
  * where the agent's permitted subprocesses (`bun run test:llm`, a commit hook) inherit them.

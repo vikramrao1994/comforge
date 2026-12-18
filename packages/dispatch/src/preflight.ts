@@ -36,7 +36,7 @@ export const PREFLIGHT_CHECKS = [
   /** An owner's answer to the agent's request can be handed to the next launch. */
   "answer-input",
   /**
-   * 0.5.0 (issue #178): the repository's named secrets: the client can carry them, the grant
+   * 0.4.0 (issue #178): the repository's named secrets: the client can carry them, the grant
    * approves their scope, none is a control-plane credential, each required one has a value.
    */
   "secrets",
@@ -54,7 +54,7 @@ export interface PreflightFinding {
     | "dispatch-config"
     | "repository"
     | "checkout-setup"
-    /** 0.5.0 (issue #178): the job's authorization does not cover it; a new grant does. */
+    /** 0.4.0 (issue #178): the job's authorization does not cover it; a new grant does. */
     | "authorization";
   /** True: fixing the named cause and retrying can succeed with the same authorization. */
   retryable: boolean;

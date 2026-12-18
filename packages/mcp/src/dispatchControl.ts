@@ -155,7 +155,7 @@ export const DispatchControlRequestSchema = z.union([
       hours: z.number().int().min(1).max(168).default(24),
       inputs: z.array(z.record(z.string(), z.unknown())).max(16).optional(),
       /**
-       * 0.21.0 (issue #178): the repository's secret scope the owner approves, as the dispatcher
+       * 0.20.0 (issue #178): the repository's secret scope the owner approves, as the dispatcher
        * reports it for the job (`secrets.scope` and `secrets.names`): names and a digest, never a
        * value. Signed into the authorization, so the owner sees exactly which credentials it lets
        * the agent have. The dispatcher refuses a grant that does not name its current scope.

@@ -48,7 +48,7 @@ export interface AgentCapabilities {
    */
   intervention?: "checkpoint" | "none";
   /**
-   * 0.5.0 (issue #178): this client can be given a repository's named development secrets in its
+   * 0.4.0 (issue #178): this client can be given a repository's named development secrets in its
    * process environment. `clientLogin`: patterns of the variables that would change the client's
    * own sign-in or provider (an API key that replaces its subscription login); a secret named by
    * one is refused for it. Absent: the client is refused any secret (a client that reads provider

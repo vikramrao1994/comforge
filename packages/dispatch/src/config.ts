@@ -105,7 +105,7 @@ export const McpServerSchema = z
  * sandbox: they do not confine the network or what a permitted command reads.
  */
 /**
- * 0.5.0 (issue #178): the development credentials one repository's agent is given, by name.
+ * 0.4.0 (issue #178): the development credentials one repository's agent is given, by name.
  * `acknowledge` is the operator's statement that the agent and everything it runs can read the
  * values (`agent-reads-values`): this is passthrough, not a broker. `source` is where values are
  * read at each launch: the dispatcher's environment (default), an operator env file (`file`,
@@ -189,7 +189,7 @@ export const AgentPolicySchema = z
           .strict(),
       )
       .default({}),
-    /** 0.5.0 (issue #178): named development credentials for this repository's agent. */
+    /** 0.4.0 (issue #178): named development credentials for this repository's agent. */
     secrets: SecretsPolicySchema.optional(),
   })
   .strict();

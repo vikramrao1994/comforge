@@ -1110,7 +1110,7 @@ use a `dedicated-user` or `container` deployment.
 ## Give the agent development credentials
 
 An agent that runs a repository's live integration tests, or a script that asks a model for a
-commit message, needs the same API keys a developer has in their shell. From dispatch 0.5.0 you
+commit message, needs the same API keys a developer has in their shell. From dispatch 0.4.0 you
 can name those keys for one repository, and the dispatcher puts exactly those values in the
 agent's process environment at each launch. The agent's commands inherit them, so
 `bun run test:llm` and `bun commit` run unchanged, through the repository's own hooks.

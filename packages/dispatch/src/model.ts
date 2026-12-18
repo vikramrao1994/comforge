@@ -331,7 +331,7 @@ export const REASONS = [
   /** A transition's reason: an authorized answer was recorded and the job continues. */
   "answered",
   /**
-   * 0.5.0, issue #178 (added, never renamed), all found before a launch is spent.
+   * 0.4.0, issue #178 (added, never renamed), all found before a launch is spent.
    * `secrets-missing`: a required secret of the repository's `agentPolicy.secrets` has no value
    * in its source (named, never shown); set it and retry. `secrets-refused`: the client cannot
    * carry the secrets or one would change its own sign-in, a value is one of the dispatcher's
