@@ -49,6 +49,22 @@ issue #181; the specification is issue #182 (digest `36e6133e…`), which made #
   must not be an owner signing key, must be Ed25519, outside every checkout, and mode 600.
 - **Item 10.** `authorize` keeps having no dry run; the flags are accepted, not given a meaning.
 
+## Owner revision of PR #184
+
+The owner's review of head `cbd177d0` asked for two security corrections to the detail-signing
+key, and for the consumer path to be written down. The candidate versions stay the same: the
+unpublished dispatch 0.6.0 version commit was withdrawn and dispatch was versioned as 0.6.0
+again, with the revision in it.
+
+| # | Request | Change | Test |
+|---|---|---|---|
+| R1 | containment misread a descendant named `..local` as outside the checkout | `within()` compares path components (`..` alone, or `..` plus a separator, and absolute results, are outside), on canonical paths, under POSIX and Windows semantics. The key's directory is resolved, so an alias is judged where it really is. Refused in any primary checkout, any governed worktree the dispatcher knows, and any Git work tree (an ancestor with `.git`, which a worktree's `.git` file also is). The file is opened without following a link, and its type, mode, owner and size are checked on that descriptor, which is then the one read | `interventionRemote.test.ts` (R1): descendant, `..local`, root, sibling `checkout2`, parent, other drive, alias directory, linked key, `.git` file |
+| R2 | only explicit pins were compared with the detail key | the key is compared with every owner key authorization would read, in every configured repository: pins, and the committed owner-grant keys where they count (no pins, or `lifecycleKeys`), before revocation. A source that cannot be read refuses the key (`owner-keys-unavailable`), so nothing is signed or sent; `doctor` names the remedy, and offline says what it did not read | `interventionRemote.test.ts` (R2): pins, fallback keys, `lifecycleKeys`, another repository, an unreadable source, a malformed key, a distinct key |
+| — | consumer path | the guide's host-first upgrade: upgrade the host, open at `intervention.head`, pin and require the dispatcher key, show legacy text as unauthenticated, then enable signing | contract fixture: a request made after a commit, signed and routed to the host only, opens at the request's head and not the job's; missing and bad signatures refused; an unsafe key sends no detail at all |
+
+Nine further mutants (component check, `.git` ancestry, no-follow open, alias resolution, the
+unreadable-source refusal, the fallback keys, every repository's keys) were each caught.
+
 ## How it was tested
 
 Audit first, then a regression test for each item. Credential-free and model-free: the dispatch
@@ -76,5 +92,6 @@ Code 2.1.276 (`Bash(bun run test:affected)` and `Bash(bun run test:affected *)` 
 - The owner merges, then approves `release.yml` for the merged `main` commit (validation, dispatch,
   cli, then mcp).
 - After publication: npm read-back, release records and the harness adoption of this round.
-- The consumer: pin the dispatcher's detail key in its host, take the request head from
-  `intervention.head`, and rewrite its `:*` rules.
+- A downstream host, in its own repository (not this library): upgrade to dispatch 0.6.0 first,
+  open details at `intervention.head`, pin and require the dispatcher's detail key, show
+  unsigned legacy text as unauthenticated, then enable `signingKeyFile`; rewrite its `:*` rules.
