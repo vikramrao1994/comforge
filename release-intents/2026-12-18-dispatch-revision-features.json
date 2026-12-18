@@ -1,0 +1,14 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #175 revision: repository agent policies (enforce/inherit, policies()), a typed launch preflight that spends nothing, grant receipts, intervention requests and owner answers (answer(), /control answer helpers), observeMerge port, actionable status and poll health.",
+  "breaking": null,
+  "covers": [
+    "982b6330de1ea7eb3849ab7121953a6a13b22754",
+    "f98289073cdd730156b755b1b3bd11b85e970738",
+    "1848a3f4399b5a3962659f5cae94cc07fa0dd106",
+    "83408e377114cb665ace138c322d6d6536b740c7",
+    "9567208a9883b8b4577419423ba2084df64e9aac"
+  ]
+}

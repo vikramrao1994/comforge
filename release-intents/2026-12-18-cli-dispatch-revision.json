@@ -1,0 +1,14 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "dispatch policy and dispatch answer; the dispatcher's lifecycle port reports validation commands and records an observed merge (verified on its own, removing nothing); lifecycle events project it; the producer projects once per delivery pass.",
+  "breaking": null,
+  "covers": [
+    "13dd80af35d2b46ad4b91e6cdb1e9accb2cd9fff",
+    "1848a3f4399b5a3962659f5cae94cc07fa0dd106",
+    "9567208a9883b8b4577419423ba2084df64e9aac",
+    "d3095714d894164d08c9522393f17285f18b97bb",
+    "d7afbccd692148987317c3def3a699be000300d1"
+  ]
+}
