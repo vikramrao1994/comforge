@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.1
+
+- Dispatch control types follow @comforge/dispatch 0.6.0 (issue #181): a job summary's intervention carries the head its request was made at, and request details may carry the dispatcher's signature.
+- Depends on @comforge/cli 0.26.0 and peers @comforge/dispatch 0.6.0 (issue #181: typed delivery stops, verification prerequisites, signed request details).
+
 ## 0.21.0
 
 - Dispatch control: an authorize request may name the job's secret scope (secrets: { scope, names }), signed into the authorization so the owner approves exactly which development credentials the agent may have; never a value.
