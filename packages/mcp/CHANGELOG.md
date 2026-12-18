@@ -5,6 +5,7 @@
 - Durable dispatch-control approvals: an optional host-owned PreparedStore persists the exact preparation, a read-only restore verifies it after a restart, and submit accepts it through the unchanged approval, signing and publication path. In-process preparation stays the default.
 - comforge_dispatch_events takes `order: "newest"` (never with `after`): the feed's newest events first with `resumeAfter` for a later replay; a host feed without `tail` is refused as `feed-unavailable` (`tail-unsupported`).
 - comforge_dispatch_intervention: a job's newest request detail from the host's feed, still sealed to the host's own key (never the text); refused as feed-unavailable (intervention-unsupported) for a feed without the query.
+- Dispatch control: an authorize request may name the job's secret scope (secrets: { scope, names }), signed into the authorization so the owner approves exactly which development credentials the agent may have; never a value.
 - comforge_dispatch_events: lifecycle event types are selectable, and a newest-first page shrinks to fit one result like an oldest-first one.
 - Depends on @comforge/cli 0.24.0, @comforge/core 0.5.0 and @comforge/github 0.8.0, and peers @comforge/dispatch 0.4.0 (durable prepared approvals and lifecycle-aware dispatch events).
 
