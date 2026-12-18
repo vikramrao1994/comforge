@@ -626,6 +626,12 @@ export function processes(world: World): ProcessPort {
         if (echoed !== undefined) {
           const o = JSON.parse(outcomeJson("completed"));
           o.structured_output.summary = `used the key ${echoed} for the tests`;
+          // Codex: its final message goes to a private file the dispatcher reads back.
+          const lastAt = spec.args.indexOf("--output-last-message");
+          if (agentId === "codex" && lastAt >= 0) {
+            writeFileSync(spec.args[lastAt + 1] as string, JSON.stringify(o.structured_output));
+            return result({ stdout: "done" });
+          }
           return result({ stdout: JSON.stringify(o), stderr: `key=${echoed}\n${echoed}` });
         }
         return result({ stdout: done("completed") });

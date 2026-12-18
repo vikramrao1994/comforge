@@ -266,6 +266,30 @@ describe("runtime: the approved values reach the agent's own environment, and no
     expect(everything).not.toContain(PRINTED);
   });
 
+  test("Codex's outcome file is masked too", async () => {
+    const r = rig({
+      config: config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/nonexistent/primary/widgets",
+            agentPolicy: { secrets: envSecrets([{ name: "APP_TEST_TOKEN" }]) },
+          },
+        },
+        agents: { default: "codex", allowed: ["codex"] },
+      }),
+      env: { APP_TEST_TOKEN: PRINTED },
+    });
+    r.world.agent.echoEnv = "APP_TEST_TOKEN";
+    const id = await queued(r);
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST });
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.attempts[0]?.outcome?.summary).toBe("used the key [redacted] for the tests");
+    expect(JSON.stringify(job)).not.toContain(PRINTED);
+  });
+
   test("a missing or empty required secret blocks before any launch; fixing it and retrying runs", async () => {
     const r = rig({ config: withSecrets(envSecrets()), env: { OPENROUTER_API_KEY: "" } });
     const id = await queued(r);
@@ -500,6 +524,31 @@ describe("authorization: a grant names the scope it approves; a changed scope ne
     job = (await r2.store.get(id)) as JobRecord;
     expect(job.state).toBe("completed");
     expect(agentRuns(r2)[0]?.env.EXTRA_API_KEY).toBe(OPENAI);
+  });
+
+  test("the same names read from another source are another scope: the old grant no longer launches", async () => {
+    const owner = signer();
+    const from = (source: string) =>
+      withSecrets(envSecrets([{ name: "OPENROUTER_API_KEY", from: source }]), {
+        signers: { keys: [owner.key] },
+      });
+    const before = from("TEAM_OPENROUTER_KEY");
+    const after = from("PERSONAL_OPENROUTER_KEY");
+    const env = { TEAM_OPENROUTER_KEY: KEY, PERSONAL_OPENROUTER_KEY: KEY_2 };
+    const r1 = rig({ config: before, env });
+    const id = await queued(r1);
+    const s1 = secretScope(before, "widgets");
+    await r1.dispatcher.authorize({
+      jobId: id,
+      envelope: signedAuthorization(owner as never, {
+        secrets: { scope: s1?.digest as string, names: ["OPENROUTER_API_KEY"] },
+      }),
+    });
+    const r2 = rig({ world: r1.world, config: after, env, ledger: r1.ledger, clock: r1.clock });
+    await r2.dispatcher.runOnce({ execute: true });
+    const job = (await r2.store.get(id)) as JobRecord;
+    expect(job.reason).toBe("secrets-unapproved");
+    expect(agentRuns(r2)).toHaveLength(0);
   });
 
   test("a signed grant that does not name the repository's scope is refused at acceptance", async () => {
