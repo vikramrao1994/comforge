@@ -3162,13 +3162,46 @@ export function createDispatcher(options: DispatcherOptions) {
     return () => clearInterval(timer);
   }
 
-  /** Issue #181 (9): the detail-signing key, checked against every checkout and owner key. */
-  function detailSignerOf(file: string) {
+  /**
+   * Revision R2: every owner signing key the dispatcher's authorization would read, from every
+   * repository: its pins, and its committed owner-grant keys where they count (no pins, or
+   * `lifecycleKeys`). Before revocation, so a revoked owner key is not reused either. Null when a
+   * source that counts could not be read: the separation cannot be shown, so nothing is signed.
+   * A good read is kept five minutes; a failed one is not kept.
+   */
+  let ownerKeyCache: { at: number; keys: string[] } | null = null;
+  async function allOwnerKeys(offline = false): Promise<string[] | null> {
+    if (!offline && ownerKeyCache && clock() - ownerKeyCache.at < 300_000)
+      return ownerKeyCache.keys;
+    const keys: string[] = [];
+    for (const [key, entry] of Object.entries(config.repositories)) {
+      const pinned = entry.signers?.keys ?? null;
+      for (const k of pinned ?? []) keys.push(k.publicKeyPem);
+      if (!offline && (pinned === null || entry.signers?.lifecycleKeys)) {
+        try {
+          for (const k of await portsFor(key, entry).tracker.trustedKeys())
+            keys.push(k.publicKeyPem);
+        } catch {
+          return null;
+        }
+      }
+    }
+    if (!offline) ownerKeyCache = { at: clock(), keys };
+    return keys;
+  }
+
+  /**
+   * Issue #181 (9), revision R1 and R2: the detail-signing key, refused inside any primary
+   * checkout, any governed worktree this dispatcher knows, or any Git work tree, and refused when
+   * it is, or cannot be shown not to be, an owner signing key.
+   */
+  async function detailSignerOf(file: string, offline = false) {
+    const governed = (await store.list())
+      .map((j) => j.checkout)
+      .filter((c): c is string => typeof c === "string" && c.length > 0);
     return loadDetailSigner(file, {
-      forbiddenRoots: Object.values(config.repositories).map((r) => r.checkout),
-      ownerKeys: Object.values(config.repositories).flatMap(
-        (r) => r.signers?.keys.map((k) => k.publicKeyPem) ?? [],
-      ),
+      forbiddenRoots: [...Object.values(config.repositories).map((r) => r.checkout), ...governed],
+      ownerKeys: await allOwnerKeys(offline),
     });
   }
 
@@ -3188,7 +3221,7 @@ export function createDispatcher(options: DispatcherOptions) {
       // detail is never sent unsigned in its place (`doctor` names the problem).
       let signer: { privateKeyPem: string } | undefined;
       if (recipient.signingKeyFile) {
-        const loaded = detailSignerOf(recipient.signingKeyFile);
+        const loaded = await detailSignerOf(recipient.signingKeyFile);
         if (!loaded.ok) return [];
         signer = { privateKeyPem: loaded.privateKeyPem };
       }
@@ -5425,18 +5458,29 @@ export function createDispatcher(options: DispatcherOptions) {
         });
         continue;
       }
-      const loaded = detailSignerOf(file);
+      const loaded = await detailSignerOf(file, opts.offline);
+      // Offline, a repository whose owner keys are read from GitHub is not compared: said so.
+      const unread =
+        opts.offline &&
+        Object.values(config.repositories).some(
+          (r) => !r.signers || r.signers.lifecycleKeys === true,
+        );
       checks.push(
         loaded.ok
           ? {
               id: `detail-signing:${t.id}`,
-              status: "pass",
-              detail: `request details are signed with key ${loaded.keyId}: the host must pin its public key`,
+              status: unread ? "warn" : "pass",
+              detail: unread
+                ? `request details are signed with key ${loaded.keyId}; its separation from the owner's committed owner-grant keys was not checked (--offline), and the dispatcher checks it before it signs`
+                : `request details are signed with key ${loaded.keyId}: the host must pin its public key`,
             }
           : {
               id: `detail-signing:${t.id}`,
               status: "fail",
-              detail: `interventionDetail.signingKeyFile cannot be used (${loaded.problem}): no request detail is sent until it can. It must be an Ed25519 private key in a regular file of this user's only (mode 600), outside every checkout, and not an owner signing key`,
+              detail:
+                loaded.problem === "owner-keys-unavailable"
+                  ? "the owner's signing keys could not be read (a repository without pinned signers reads its committed owner-grant keys): whether the detail key is distinct from them cannot be shown, so no request detail is sent. Check the repository's access, or pin its owner keys in repositories.<key>.signers"
+                  : `interventionDetail.signingKeyFile cannot be used (${loaded.problem}): no request detail is sent until it can. It must be an Ed25519 private key in a regular file (not a link) of this user's only (mode 600), outside every checkout and Git work tree, and not an owner signing key`,
             },
       );
     }

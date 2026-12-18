@@ -1460,10 +1460,15 @@ not sign.
 
    `generateDetailSigningKeys()` from `@comforge/dispatch/control` makes one too.
 3. Name it on the host's target as `"signingKeyFile"`, the key file's absolute path, beside
-   `recipientPublicKeyPem`. `doctor` checks it (`detail-signing:<target>`). A key that is
-   not Ed25519, that others can read, that lies in a checkout or that is one of the owner's
-   signing keys is refused, and no detail is sent until it is fixed; none is ever sent unsigned
-   in its place.
+   `recipientPublicKeyPem`. `doctor` checks it (`detail-signing:<target>`). The key is refused,
+   and no detail is sent until it is fixed (none is ever sent unsigned in its place), when it:
+   - is not Ed25519, is a link, is not a regular file, or is not yours alone (mode 600);
+   - lies in a primary checkout, a governed worktree, or any Git work tree, judged on the real
+     path (a directory alias is followed; `..local/` inside a checkout is inside it);
+   - is one of the owner's signing keys in any configured repository: the pinned `signers`, and
+     the committed owner-grant keys where authorization reads them (no pins, or
+     `lifecycleKeys`). If those keys cannot be read, the key is refused too, because the
+     separation cannot be shown. `doctor --offline` does not read them, and says so.
 4. The host pins the public key and passes it to every open:
    `openInterventionDetail(event, privateKey, expect, now, { dispatcherKeys: [publicKeyPem] })`.
    A detail without a signature (`detail-unsigned`), or signed by another key
@@ -1475,6 +1480,22 @@ The signature covers the detail's id, everything the seal binds (repository, job
 specification, head, expiry), the attempt and the sealed bytes. It never covers the plain text,
 which only the host can read. To rotate, pin the new public key beside the old, change the file,
 then unpin the old.
+
+#### Upgrade a host to signed details
+
+Order matters: a host older than dispatch 0.6.0 refuses a detail that carries a signature.
+
+1. Upgrade the host's `@comforge/dispatch` to 0.6.0 or later, and deploy it.
+2. Open details at the request's head: `expect.head` is `intervention.head` from the job
+   summary, never the job's `head`.
+3. Pin the dispatcher's public key in the host, and pass it as `trust.dispatcherKeys` to every
+   `openInterventionDetail` call. Once pinned, require it: refuse a detail that opens without
+   `authenticated: true`.
+4. Show text from a host that does not pin a key, or from before the switch, as unauthenticated.
+5. Only then set `signingKeyFile` on the dispatcher, and check `doctor`.
+
+A downstream host makes these changes in its own repository; nothing in this package changes
+them for it.
 
 Migrating an existing host:
 

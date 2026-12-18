@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync, type KeyObject, randomBytes, randomUUID, sign } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { keyIdFor } from "@comforge/core";
-import { loadDetailSigner } from "../src/detailSigner.ts";
+import { loadDetailSigner, within } from "../src/detailSigner.ts";
 import { type JobRecord, toCloudEvent, type WebhookState } from "../src/index.ts";
 import {
   ANSWER_SCHEMA,
@@ -13,6 +13,7 @@ import {
   answerSigningBytes,
   generateDetailSigningKeys,
   INTERVENTION_DETAIL_EVENT_TYPE,
+  type InterventionDetailEvent,
   interventionBinding,
   interventionDetailEvent,
   openInterventionDetail,
@@ -186,9 +187,14 @@ function delivered() {
   };
 }
 
-async function asking(host: ReturnType<typeof generateSealKeys>, owner: Signer, world?: World) {
+async function asking(
+  host: ReturnType<typeof generateSealKeys>,
+  owner: Signer,
+  world?: World,
+  extra: { signingKeyFile?: string; script?: World["agent"]["script"] } = {},
+) {
   const r0 = rig(world ? { world } : {});
-  r0.world.agent.script = ["ask", "commit"];
+  r0.world.agent.script = extra.script ?? ["ask", "commit"];
   r0.world.gitDir = mkdtempSync(path.join(tmpdir(), "comforge-gitdir-"));
   const o = delivered();
   const r = rig({
@@ -214,6 +220,7 @@ async function asking(host: ReturnType<typeof generateSealKeys>, owner: Signer, 
             interventionDetail: {
               recipientKeyId: host.keyId,
               recipientPublicKeyPem: host.publicKeyPem,
+              ...(extra.signingKeyFile ? { signingKeyFile: extra.signingKeyFile } : {}),
             },
           },
           { id: "logs", url: "http://127.0.0.1:9/logs", secretEnv: "HOOK", repositories: [REPO] },
@@ -707,10 +714,8 @@ describe("issue #181 (9): a request's detail is authenticated by the dispatcher"
     const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
     const file = path.join(dir, "detail.pem");
     writeFileSync(file, dispatcherKey.privateKeyPem, { mode: 0o600 });
-    expect(loadDetailSigner(file, { forbiddenRoots: [], ownerKeys: [] })).toMatchObject({
-      ok: true,
-      keyId: dispatcherKey.keyId,
-    });
+    const none = { forbiddenRoots: [], ownerKeys: [] };
+    expect(loadDetailSigner(file, none)).toMatchObject({ ok: true, keyId: dispatcherKey.keyId });
     expect(loadDetailSigner(file, { forbiddenRoots: [dir], ownerKeys: [] })).toEqual({
       ok: false,
       problem: "inside-checkout",
@@ -720,47 +725,286 @@ describe("issue #181 (9): a request's detail is authenticated by the dispatcher"
     ).toEqual({ ok: false, problem: "owner-key" });
     const open = path.join(dir, "open.pem");
     writeFileSync(open, dispatcherKey.privateKeyPem, { mode: 0o644 });
-    expect(loadDetailSigner(open, { forbiddenRoots: [], ownerKeys: [] })).toEqual({
-      ok: false,
-      problem: "permissions",
-    });
+    expect(loadDetailSigner(open, none)).toEqual({ ok: false, problem: "permissions" });
     const x = path.join(dir, "x25519.pem");
     writeFileSync(x, host.privateKeyPem, { mode: 0o600 });
-    expect(loadDetailSigner(x, { forbiddenRoots: [], ownerKeys: [] })).toEqual({
-      ok: false,
-      problem: "not-ed25519",
-    });
-    expect(
-      loadDetailSigner(path.join(dir, "missing.pem"), { forbiddenRoots: [], ownerKeys: [] }),
-    ).toEqual({
+    expect(loadDetailSigner(x, none)).toEqual({ ok: false, problem: "not-ed25519" });
+    expect(loadDetailSigner(path.join(dir, "missing.pem"), none)).toEqual({
       ok: false,
       problem: "unreadable",
     });
+    mkdirSync(path.join(dir, "sub"));
+    expect(loadDetailSigner(path.join(dir, "sub"), none)).toEqual({
+      ok: false,
+      problem: "not-a-file",
+    });
   });
 
-  test("doctor says whether a host target's details are signed", async () => {
+  test("revision R1: containment is by path components, on canonical paths", () => {
+    // POSIX semantics.
+    expect(within("/repo", "/repo")).toBe(true);
+    expect(within("/repo", "/repo/key.pem")).toBe(true);
+    expect(within("/repo", "/repo/..local/key.pem")).toBe(true);
+    expect(within("/repo", "/repo/a/../..b/key.pem")).toBe(true);
+    expect(within("/repo", "/repo2/key.pem")).toBe(false);
+    expect(within("/repo", "/key.pem")).toBe(false);
+    expect(within("/repo/a", "/repo/..")).toBe(false);
+    // Windows semantics: another drive is never inside; `..x` beneath is.
+    expect(within("C:\\repo", "C:\\repo\\..local\\k.pem", path.win32)).toBe(true);
+    expect(within("C:\\repo", "D:\\repo\\k.pem", path.win32)).toBe(false);
+    expect(within("C:\\repo", "C:\\repo2\\k.pem", path.win32)).toBe(false);
+  });
+
+  test("revision R1: a key under a dot-dot-named directory, a link or an alias into a checkout is refused", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "comforge-detail-root-"));
+    const checkout = path.join(root, "checkout");
+    mkdirSync(path.join(checkout, "..local"), { recursive: true });
+    const dotted = path.join(checkout, "..local", "key.pem");
+    writeFileSync(dotted, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    expect(loadDetailSigner(dotted, { forbiddenRoots: [checkout], ownerKeys: [] })).toEqual({
+      ok: false,
+      problem: "inside-checkout",
+    });
+    // A sibling whose name only starts like the checkout's is not inside it.
+    mkdirSync(path.join(root, "checkout2"));
+    const sibling = path.join(root, "checkout2", "key.pem");
+    writeFileSync(sibling, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    expect(loadDetailSigner(sibling, { forbiddenRoots: [checkout], ownerKeys: [] })).toMatchObject({
+      ok: true,
+    });
+    // An alias directory that leads into the checkout lands where it really is.
+    const alias = path.join(root, "alias");
+    symlinkSync(path.join(checkout, "..local"), alias);
+    expect(
+      loadDetailSigner(path.join(alias, "key.pem"), { forbiddenRoots: [checkout], ownerKeys: [] }),
+    ).toEqual({ ok: false, problem: "inside-checkout" });
+    // The key file itself a link, even to a safe key: refused.
+    const link = path.join(root, "checkout2", "link.pem");
+    symlinkSync(sibling, link);
+    expect(loadDetailSigner(link, { forbiddenRoots: [], ownerKeys: [] })).toEqual({
+      ok: false,
+      problem: "link",
+    });
+    // Any Git work tree (a governed worktree has a `.git` file), configured or not.
+    const tree = path.join(root, "worktree");
+    mkdirSync(path.join(tree, "keys"), { recursive: true });
+    writeFileSync(path.join(tree, ".git"), "gitdir: /elsewhere\n");
+    const inTree = path.join(tree, "keys", "key.pem");
+    writeFileSync(inTree, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    expect(loadDetailSigner(inTree, { forbiddenRoots: [], ownerKeys: [] })).toEqual({
+      ok: false,
+      problem: "inside-checkout",
+    });
+  });
+
+  test("revision R2: owner keys that cannot be read refuse the key, never assume none", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
     const file = path.join(dir, "detail.pem");
     writeFileSync(file, dispatcherKey.privateKeyPem, { mode: 0o600 });
-    const target = (signingKeyFile?: string) => ({
-      id: "host",
-      url: "https://host.example/hooks",
-      secretEnv: "HOST_SECRET",
-      repositories: [REPO],
-      interventionDetail: {
-        recipientKeyId: host.keyId,
-        recipientPublicKeyPem: host.publicKeyPem,
-        ...(signingKeyFile ? { signingKeyFile } : {}),
-      },
+    expect(loadDetailSigner(file, { forbiddenRoots: [], ownerKeys: null })).toEqual({
+      ok: false,
+      problem: "owner-keys-unavailable",
     });
-    const check = async (t: ReturnType<typeof target>) => {
-      const r = rig({ config: config({ events: { webhooks: [t] } }) });
-      return (await r.dispatcher.doctor({ offline: true })).checks.find(
-        (c) => c.id === "detail-signing:host",
-      );
+    // A malformed owner key is not this one; a distinct valid dispatcher key is accepted.
+    expect(
+      loadDetailSigner(file, {
+        forbiddenRoots: [],
+        ownerKeys: ["not a key", otherKey.publicKeyPem],
+      }),
+    ).toMatchObject({ ok: true });
+  });
+});
+
+describe("revision R2: the detail key is checked against every owner key source", () => {
+  const host = generateSealKeys();
+  const dispatcherKey = generateDetailSigningKeys();
+  const keyFile = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
+    const file = path.join(dir, "detail.pem");
+    writeFileSync(file, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    return file;
+  };
+  const target = (signingKeyFile: string) => ({
+    id: "host",
+    url: "https://host.example/hooks",
+    secretEnv: "HOST_SECRET",
+    repositories: [REPO],
+    interventionDetail: {
+      recipientKeyId: host.keyId,
+      recipientPublicKeyPem: host.publicKeyPem,
+      signingKeyFile,
+    },
+  });
+  const pinned = (keys: { keyId: string; publicKeyPem: string }[]) => ({
+    keys,
+    lifecycleKeys: false,
+  });
+  const asOwner = {
+    keyId: keyIdFor(dispatcherKey.publicKeyPem),
+    publicKeyPem: dispatcherKey.publicKeyPem,
+  };
+  const check = async (
+    repositories: Record<string, unknown>,
+    world?: Partial<World>,
+    offline = false,
+  ) => {
+    const r = rig({
+      config: config({ repositories, events: { webhooks: [target(keyFile())] } }),
+    });
+    Object.assign(r.world, world ?? {});
+    return (await r.dispatcher.doctor({ offline })).checks.find(
+      (c) => c.id === "detail-signing:host",
+    );
+  };
+  const repo = (over: Record<string, unknown> = {}, name = REPO, id = REPO_ID) => ({
+    repository: name,
+    repositoryId: id,
+    checkout: `/nonexistent/primary/${name}`,
+    ...over,
+  });
+
+  test("explicit pins: an owner key refuses it, a distinct key passes", async () => {
+    expect(await check({ widgets: repo({ signers: pinned([asOwner]) }) })).toMatchObject({
+      status: "fail",
+    });
+    const other = signer().key;
+    expect(await check({ widgets: repo({ signers: pinned([other]) }) })).toMatchObject({
+      status: "pass",
+    });
+  });
+
+  test("fallback: without pins, the committed owner-grant keys count too", async () => {
+    const failed = await check({ widgets: repo() }, { keys: [asOwner] });
+    expect(failed?.status).toBe("fail");
+    expect(failed?.detail).toContain("owner-key");
+    // With lifecycleKeys alongside pins, too.
+    expect(
+      (
+        await check(
+          { widgets: repo({ signers: { keys: [signer().key], lifecycleKeys: true } }) },
+          { keys: [asOwner] },
+        )
+      )?.status,
+    ).toBe("fail");
+  });
+
+  test("another repository's owner key counts as well", async () => {
+    expect(
+      (
+        await check({
+          widgets: repo({ signers: pinned([signer().key]) }),
+          gadgets: repo({ signers: pinned([asOwner]) }, "acme/gadgets", 4343),
+        })
+      )?.status,
+    ).toBe("fail");
+  });
+
+  test("an owner-key source that cannot be read: fail closed, with a remedy", async () => {
+    const r = rig({
+      config: config({
+        repositories: { widgets: repo() },
+        events: { webhooks: [target(keyFile())] },
+      }),
+    });
+    r.world.keys = new Proxy([], {
+      get() {
+        throw new Error("rate limited");
+      },
+    }) as never;
+    const c = (await r.dispatcher.doctor({ offline: false })).checks.find(
+      (x) => x.id === "detail-signing:host",
+    );
+    expect(c?.status).toBe("fail");
+    expect(c?.detail).toContain("could not be read");
+  });
+
+  test("offline, keys read from GitHub are not compared, and doctor says so", async () => {
+    expect(await check({ widgets: repo() }, {}, true)).toMatchObject({ status: "warn" });
+  });
+});
+
+describe("revision: consumer contract for signed details", () => {
+  test("a request after a commit, signed, reaches only the host; it opens at the request's head", async () => {
+    const host = generateSealKeys();
+    const dispatcherKey = generateDetailSigningKeys();
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
+    const file = path.join(dir, "detail.pem");
+    writeFileSync(file, dispatcherKey.privateKeyPem, { mode: 0o600 });
+    const { r, o, id, job } = await asking(host, signer(), undefined, {
+      signingKeyFile: file,
+      script: ["commit-then-ask"],
+    });
+    await r.dispatcher.deliverEvents();
+    const details = o.posted.filter((p) => p.body.type === INTERVENTION_DETAIL_EVENT_TYPE);
+    expect(details.map((p) => p.target)).toEqual(["http://127.0.0.1:9/host"]);
+    const detail = details[0]?.body as unknown as InterventionDetailEvent;
+    expect(detail.data.signature?.keyId).toBe(dispatcherKey.keyId);
+    // The request's head is the agent's commit; the job's own head is not (never verified).
+    const requestHead = job.intervention?.head as string;
+    const jobEvents = o.posted.filter(
+      (p) =>
+        p.target === "http://127.0.0.1:9/host" &&
+        p.body.type !== INTERVENTION_DETAIL_EVENT_TYPE &&
+        typeof p.body.data === "object",
+    );
+    const lastHead = [...jobEvents]
+      .reverse()
+      .map((p) => (p.body.data as { head?: string }).head)
+      .find((h) => h !== undefined);
+    expect(lastHead).toMatch(/^[0-9a-f]{40}$/);
+    expect(requestHead).toMatch(/^[0-9a-f]{40}$/);
+    expect(requestHead).not.toBe(lastHead);
+    const expect1 = {
+      repositoryId: REPO_ID,
+      jobId: id,
+      requestId: job.intervention?.requestId as string,
+      head: requestHead,
+      specDigest: DIGEST,
     };
-    expect(await check(target())).toMatchObject({ status: "warn" });
-    expect(await check(target(file))).toMatchObject({ status: "pass" });
-    expect((await check(target(path.join(dir, "missing.pem"))))?.status).toBe("fail");
+    const trust = { dispatcherKeys: [dispatcherKey.publicKeyPem] };
+    expect(
+      openInterventionDetail(detail, host.privateKeyPem, expect1, r.clock.now, trust),
+    ).toMatchObject({ ok: true, detail: { authenticated: true } });
+    // Bound to the job's head instead: the request made after the commit never matches.
+    expect(
+      openInterventionDetail(
+        detail,
+        host.privateKeyPem,
+        { ...expect1, head: lastHead as string },
+        r.clock.now,
+        trust,
+      ),
+    ).toEqual({ ok: false, reason: "detail-mismatch" });
+    // A missing or bad signature is refused under the pinned key.
+    const { signature: _s, ...unsigned } = detail.data;
+    expect(
+      openInterventionDetail(
+        { ...detail, data: unsigned },
+        host.privateKeyPem,
+        expect1,
+        r.clock.now,
+        trust,
+      ),
+    ).toEqual({ ok: false, reason: "detail-unsigned" });
+    const bad = { ...detail.data.signature, value: "A".repeat(86) };
+    expect(
+      openInterventionDetail(
+        { ...detail, data: { ...detail.data, signature: bad } },
+        host.privateKeyPem,
+        expect1,
+        r.clock.now,
+        trust,
+      ),
+    ).toEqual({ ok: false, reason: "detail-signature-invalid" });
+  });
+
+  test("an unsafe configured key sends no detail at all, never an unsigned one", async () => {
+    const host = generateSealKeys();
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-detail-key-"));
+    const file = path.join(dir, "detail.pem");
+    writeFileSync(file, generateDetailSigningKeys().privateKeyPem, { mode: 0o644 });
+    const { r, o } = await asking(host, signer(), undefined, { signingKeyFile: file });
+    await r.dispatcher.deliverEvents();
+    expect(o.posted.filter((p) => p.body.type === INTERVENTION_DETAIL_EVENT_TYPE)).toEqual([]);
   });
 });

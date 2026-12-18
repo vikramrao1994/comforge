@@ -64,7 +64,9 @@ export type Behaviour =
   | "spawn-error"
   /** 0.4.0 revision (R3): blocked, asking a question / for a permission (a credential in it). */
   | "ask"
-  | "ask-permission";
+  | "ask-permission"
+  /** Revision of #181: commits, then asks (a request made at a head the job never verified). */
+  | "commit-then-ask";
 export type DeliverStep =
   | "complete"
   | "incomplete"
@@ -609,7 +611,11 @@ export function processes(world: World): ProcessPort {
         const head = world.heads.get(spec.cwd);
         if (
           head &&
-          (b === "commit" || b === "no-outcome" || b === "dirty" || b === "fake-limit-text")
+          (b === "commit" ||
+            b === "no-outcome" ||
+            b === "dirty" ||
+            b === "fake-limit-text" ||
+            b === "commit-then-ask")
         ) {
           world.commits += 1;
           // A 40-hex head for every commit (single digits repeat, as the named HEAD_n do).
@@ -623,9 +629,9 @@ export function processes(world: World): ProcessPort {
           head.clean = b !== "dirty";
         }
         if (b === "blocked") return result({ stdout: done("blocked") });
-        if (b === "ask" || b === "ask-permission") {
+        if (b === "ask" || b === "ask-permission" || b === "commit-then-ask") {
           const request =
-            b === "ask"
+            b === "ask" || b === "commit-then-ask"
               ? {
                   kind: "question",
                   text: `Which colour should the widget be?\u0007 (token ghp_${"x".repeat(36)})`,
