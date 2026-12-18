@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Secret phases: agent, verify or both, bound into the scope digest and grants (secrets.verify). Dispatcher-run verification gets an environment without secret-looking, control-plane or policy-named variables, plus the approved verify values; it resumes without relaunching.",
+  "breaking": null,
+  "covers": [
+    "781596058858f2699d32c6cd47bccd21db247f09",
+    "75d22072192ef68d87c8c0665a56a391ed0ce208",
+    "422ccc3f57c02864b212d733286603018050332a"
+  ]
+}

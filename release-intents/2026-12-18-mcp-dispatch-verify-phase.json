@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Dispatch control: an authorize request's secrets may name the verification phase (secrets.verify), signed into the authorization the owner approves.",
+  "breaking": null,
+  "covers": [
+    "34f3630e81af8f9b33f46bf7adb9dc530d968c3a"
+  ]
+}

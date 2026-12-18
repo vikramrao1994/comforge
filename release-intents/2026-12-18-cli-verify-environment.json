@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "verify takes an embedder's environment (also for snapshot provisioning) and values to mask in its kept reason, note, summary and security result; the dispatcher's lifecycle port passes both. dispatch policy names the verification phase.",
+  "breaking": null,
+  "covers": [
+    "0e7e498b6642cf6a63ecdb7d8166b46230cbb830",
+    "75d22072192ef68d87c8c0665a56a391ed0ce208"
+  ]
+}
