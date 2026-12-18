@@ -153,6 +153,16 @@
       "keywords": ["dispatch", "dispatcher", "queue", "authorize", "claude code", "codex", "opencode", "unattended", "watch", "n8n"]
     },
     {
+      "source": "docs/guides/dispatcher-desktop.md",
+      "label": "Use the desktop application",
+      "group": "guides",
+      "type": "how-to",
+      "task": "dispatcher-desktop",
+      "audience": ["agent-user", "maintainer"],
+      "interfaces": ["cli"],
+      "keywords": ["desktop", "application", "gui", "tauri", "dispatcher", "inbox", "approve", "install", "tray", "unsigned"]
+    },
+    {
       "source": "docs/guides/exchange-artifacts.md",
       "label": "Exchange files",
       "group": "guides",
@@ -331,6 +341,7 @@
     { "source": "docs/decisions/0012-required-coverage-and-symbol-facts.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0013-mcp-protocol-eras-and-stateless-http.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0014-local-dispatch.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0015-dispatcher-desktop.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -359,6 +370,7 @@
     { "source": "docs/reports/dispatch-control-003.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-secrets-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/desktop-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-003.md", "group": "project", "sub": "reports", "type": "evidence" },

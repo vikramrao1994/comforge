@@ -1,0 +1,199 @@
+# Releases Comforge Dispatcher Desktop (apps/desktop) from a tag the repository owner pushes:
+# desktop/v<version>, on a commit that is already on main. Nothing here runs for a pull request,
+# a fork or a branch.
+#
+#   verify   the tag names the version in the three manifests, its commit is on main, and the
+#            owner pushed it. No secret, no environment.
+#   build    per supported target, in the protected environment `comforge-desktop-release`
+#            (the owner approves each run; the signing secrets exist only there): the same
+#            tests, native tests and packaged smoke test as CI, then the installers. With the
+#            Apple signing secrets present the macOS build is signed and notarized, and both are
+#            verified before the build may call itself signed. Without them the build is an
+#            unsigned preview and its file name, the application and the release notes all say so.
+#            Checksums and a software bill of materials are made for exactly the bytes that are
+#            uploaded.
+#   publish  verifies every asset against its recorded checksum again, then creates the GitHub
+#            release on the tag with the owner's release credential from that environment (a
+#            GitHub App installation token, or a fine-grained token). An unsigned build is
+#            published as a pre-release.
+#
+# The workflow's own token stays read-only in every job: no job widens `permissions`. A build
+# provenance attestation needs `id-token: write` and `attestations: write`, which the repository's
+# security policy does not let a change add; it is not made here (see the decision's
+# consequences).
+#
+# docs/decisions/0015-dispatcher-desktop.md, docs/guides/dispatcher-desktop.md#release.
+name: Release Comforge Dispatcher Desktop
+
+on:
+  push:
+    tags: ["desktop/v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comforge-desktop-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: The tag is a release of main by the owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # nothing here pushes or fetches with the token
+          fetch-depth: 0 # the check asks whether the tagged commit is an ancestor of main
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - name: The tag, the three version fields, the commit and the actor
+        id: check
+        run: bun apps/desktop/scripts/release.ts check
+
+  build:
+    name: Build, test and sign · ${{ matrix.target }}
+    needs: verify
+    environment: comforge-desktop-release
+    strategy:
+      fail-fast: true # one release, every supported target: a failed target publishes nothing
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/desktop
+    env:
+      TARGET: ${{ matrix.target }} # read from the environment: never spliced into a command
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # nothing here pushes or fetches with the token
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - name: System libraries of the Linux webview, tray and credential store
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev pkg-config patchelf xvfb
+      - name: Install (the application's own lockfile only)
+        run: bun install --frozen-lockfile
+      - name: Types and tests
+        run: |
+          bun run check:types
+          bun run test:engine
+          bun run test:ui
+      - name: Stage the bundled engine and build the window
+        run: |
+          bun run engine:build -- --target "$TARGET"
+          bun run ui:build
+      - name: Native tests (supervisor, locks, configuration writes, the real engine)
+        run: bun run test:native
+      # Signed only if the owner put a signing identity in this environment. The mode is decided
+      # once, here, and everything after it (the binary's own label, the file names, the notes)
+      # follows from it.
+      - name: Decide the signing mode
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$APPLE_CERTIFICATE" ]; then mode=signed; else mode=unsigned; fi
+          echo "COMFORGE_DESKTOP_SIGNING=$mode" >> "$GITHUB_ENV"
+          echo "signing mode: $mode"
+      - name: Build the installers (signed and notarized)
+        if: env.COMFORGE_DESKTOP_SIGNING == 'signed'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bunx tauri build --target "$TARGET"
+      - name: Build the installers (unsigned preview)
+        if: env.COMFORGE_DESKTOP_SIGNING != 'signed'
+        run: bunx tauri build --target "$TARGET"
+      # A build that calls itself signed must verify as signed and notarized, or the run fails.
+      - name: Verify the signature and the notarization
+        if: env.COMFORGE_DESKTOP_SIGNING == 'signed'
+        run: |
+          app="src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+          xcrun stapler validate "$app"
+      - name: Packaged smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --launch
+      - name: Packaged smoke test (Linux package, unpacked)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          dpkg-deb -x "src-tauri/target/$TARGET/release/bundle/deb/"*.deb "$RUNNER_TEMP/package"
+          xvfb-run -a bun run smoke -- "$RUNNER_TEMP/package/usr/bin/comforge-desktop" --root "$RUNNER_TEMP/package/usr" --launch
+      - name: Name the assets, write checksums, the bill of materials and the candidate record
+        run: bun scripts/release.ts collect "$TARGET" "$COMFORGE_DESKTOP_SIGNING"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-release-${{ matrix.target }}
+          path: apps/desktop/release-assets
+          retention-days: 30
+          if-no-files-found: error
+
+  publish:
+    name: Publish the GitHub release
+    needs: [verify, build]
+    environment: comforge-desktop-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # the release is created through the API, not with git
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Every asset still matches its recorded checksum; one version, one commit
+        run: |
+          bun apps/desktop/scripts/release.ts verify release-assets
+          bun apps/desktop/scripts/release.ts notes release-assets > release-notes.md
+      # The owner's release credential, as in release.yml: a GitHub App (preferred: a short-lived
+      # installation token for this repository) when COMFORGE_APP_ID is configured; otherwise the
+      # fine-grained token. This workflow's own token cannot create a release.
+      - name: Create GitHub App token
+        id: app-token
+        if: vars.COMFORGE_APP_ID != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.COMFORGE_APP_ID }}
+          private-key: ${{ secrets.COMFORGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+      - name: Create the release (a pre-release while any installer is unsigned)
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.COMFORGE_RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Publishing needs the owner's release credential in environment comforge-desktop-release (vars.COMFORGE_APP_ID + secrets.COMFORGE_APP_PRIVATE_KEY, or secrets.COMFORGE_RELEASE_TOKEN). The verified candidates are this run's artifacts."
+            exit 1
+          fi
+          flags=""
+          title="Comforge Dispatcher Desktop $VERSION"
+          if ls release-assets/*unsigned-preview* >/dev/null 2>&1; then
+            flags="--prerelease"
+            title="$title (unsigned preview)"
+          fi
+          gh release create "$TAG" --verify-tag --title "$title" --notes-file release-notes.md $flags release-assets/*

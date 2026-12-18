@@ -32,7 +32,8 @@ One task per page, with the steps, real output and fixes: [all guides](guides/RE
 - [Govern agent writes](guides/govern-writes.md) · [run an initiative test-first](guides/run-test-first.md) ·
   [verify evidence](guides/verify-evidence.md) ·
   [exchange files between agents](guides/exchange-artifacts.md) ·
-  [run authorized work with a local agent dispatcher](guides/local-dispatch.md)
+  [run authorized work with a local agent dispatcher](guides/local-dispatch.md) ·
+  [run it from the desktop application](guides/dispatcher-desktop.md)
 - Agent setup: [Claude Code](integrations/claude-code.md) · [Codex](integrations/codex.md) ·
   [OpenCode](integrations/opencode.md) · [Cursor](integrations/cursor.md) ·
   [other MCP clients](integrations/generic.md) · [MCP server](getting-started/quickstart-mcp.md) ·
@@ -167,6 +168,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [dispatch-control-003](reports/dispatch-control-003.md),
 [dispatch-hardening-001](reports/dispatch-hardening-001.md),
 [dispatch-secrets-001](reports/dispatch-secrets-001.md),
+[desktop-001](reports/desktop-001.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

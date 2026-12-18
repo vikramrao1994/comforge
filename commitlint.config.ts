@@ -17,6 +17,7 @@ const AREAS = [
   "ci",
   "config",
   "deps",
+  "desktop",
   "docs",
   "examples",
   "harness",

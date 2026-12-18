@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-runtime-pause"
+description = "Enables the runtime_pause command without any pre-configured scope."
+commands.allow = ["runtime_pause"]
+
+[[permission]]
+identifier = "deny-runtime-pause"
+description = "Denies the runtime_pause command without any pre-configured scope."
+commands.deny = ["runtime_pause"]

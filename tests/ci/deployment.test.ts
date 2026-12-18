@@ -15,8 +15,11 @@ const GRAPH = loadGraph(REPO);
 const onMain = (files: string[]) => decide({ event: "push", ref: "refs/heads/main", base: "a".repeat(40), head: "b".repeat(40), files, graph: GRAPH });
 
 describe("publication", () => {
-  test("main carries two workflows; neither publishes a package, and CI deploys only the knowledge host", () => {
-    expect(readdirSync(path.join(REPO, ".github/workflows")).sort()).toEqual(["ci.yml", "release.yml"]);
+  test("main carries three workflows; none publishes a package from CI, and CI deploys only the knowledge host", () => {
+    // desktop-release.yml publishes the desktop installers, from an owner's tag only (tests/release/desktopRelease.test.ts).
+    expect(readdirSync(path.join(REPO, ".github/workflows")).sort()).toEqual(["ci.yml", "desktop-release.yml", "release.yml"]);
+    const desktop = readFileSync(path.join(REPO, ".github/workflows/desktop-release.yml"), "utf8");
+    for (const word of ["npm publish", "bun publish", "wrangler", "NPM_TOKEN", "NODE_AUTH_TOKEN", "CLOUDFLARE"]) expect(desktop).not.toContain(word);
     const ci = readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8");
     for (const word of ["npm publish", "bun publish", "wrangler deploy", "wrangler pages", "NPM_TOKEN", "NODE_AUTH_TOKEN"]) expect(ci).not.toContain(word);
     // The one secret is the knowledge host's Cloudflare token, in the knowledge-deploy job.
