@@ -7,9 +7,9 @@ relaunched an agent for nothing. One was a trust gap: an intervention detail was
 the host but not shown to come from the dispatcher. This change fixes all ten. The findings are in
 issue #181; the specification is issue #182 (digest `36e6133e…`), which made #181 governed work.
 
-| State | candidate versions: `@comforge/validation` 0.7.1, `@comforge/dispatch` 0.6.0, `@comforge/cli` 0.26.0, `@comforge/mcp` 0.22.0 — unreleased |
+| State | candidate versions: `@comforge/validation` 0.7.1, `@comforge/dispatch` 0.6.0, `@comforge/cli` 0.26.0, `@comforge/mcp` 0.21.1 — unreleased; core 0.5.0, github 0.8.0, ledger, knowledge and artifacts held |
 |---|---|
-| candidate | yes: this branch, with a release intent per affected package, the round's pins and the version commits |
+| candidate | yes: this branch, with a release intent per affected package, the round's pins, the version commits and campaign `comforge-dispatch-findings-001` (rehearsal: every member PASS, nothing published) |
 | merged | no: the owner's decision |
 | published | no: `release.yml` publishes only a CI-proved `main` commit, after the owner approves the `comforge-release` environment |
 | enabled | signing is off until an operator names `interventionDetail.signingKeyFile` and the host pins its key; everything else applies on upgrade |
