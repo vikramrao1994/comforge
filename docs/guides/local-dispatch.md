@@ -1234,13 +1234,27 @@ looks like none of these (`DATABASE_URL`) would still pass through: do not keep 
 dispatcher's environment, or name it in a `secrets` policy, which removes it. Verification
 started by hand (`comforge verify`) keeps your own environment, as before.
 
+From dispatch 0.5.0 this applies to every verification the dispatcher runs, in every
+repository, with or without `secrets`: a validation command that read `NPM_TOKEN` or another
+secret-looking variable from the dispatcher's environment no longer gets it. Name such a value
+in the repository's `secrets` with `"phases": ["verify"]`, so it is approved like any other.
+
+A `verify` value is not hidden from the agent's work. Verification runs the repository's
+validation commands on the agent's commit, so code the agent wrote (a test, a script) runs with
+the value and can read or send it, or leave it in a file. `verification.snapshot` (a fresh clone
+for each verification) keeps such files out of the agent's checkout. A verification entry may
+not read a client's login credential under another name (`secrets-refused`), and the job's
+`secrets.sources` shows what each name is read from.
+
 - Verification is still the gate: the agent's own report of passing tests never replaces it, and
   nothing is retried with a wider environment.
 - A `verify` value that is missing, refused or unapproved when the job starts blocks it before
   the launch, spending nothing (`secrets-missing`, `secrets-refused`, `secrets-unapproved`).
 - One that is gone after the agent's work blocks the job at verification, with the same reasons.
   The work is kept: fix the value and `dispatch retry JOB`, which verifies the same head again
-  without launching the agent.
+  without launching the agent. If the checkout's head moved meanwhile, the job is blocked
+  (`head-moved`) instead. A grant that expired or was revoked while the agent ran releases no
+  verification secret.
 - Exact values are masked in what verification keeps (its reason, note and summary file). Its
   commands' output is not kept.
 

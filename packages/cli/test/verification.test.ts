@@ -162,6 +162,32 @@ describe("R5: snapshot verification", () => {
     expect(inherited.ok ? inherited.value.status : "error").toBe("FAIL");
   });
 
+  test("issue #178 revision review: snapshot provisioning gets the embedder's environment too", async () => {
+    const w = createWorld({
+      config: baseConfig({
+        checkout: {
+          // The provisioning step fails if it inherited this process's variable.
+          provision: [["sh", "-c", 'test -z "$INHERITED_SECRET"']],
+        },
+        verification: { snapshot: true },
+      }),
+    });
+    world = w;
+    await committed(w);
+    const services = createLifecycleServices({
+      runtime: {
+        ...w.rt(w.primary),
+        env: { ...w.env, INHERITED_SECRET: `from-the-process-${"0".repeat(4)}` },
+      },
+      repository: { root: w.primary, commonDir: path.join(w.primary, ".git") },
+      credentials: () => TOKEN,
+    });
+    const embedded = await services.verify({ id: TICKET, environment: { ...w.env } });
+    expect(embedded.ok ? embedded.value.status : "error").toBe("PASS");
+    const inherited = await services.verify({ id: TICKET });
+    expect(inherited.ok ? inherited.value.status : "error").toBe("UNAVAILABLE");
+  });
+
   test("optional commands run only when named; --keep keeps the snapshot", async () => {
     world = snapshotWorld({ optional: [cmd("e2e", "exit 1")] });
     await committed(world);

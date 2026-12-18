@@ -1414,6 +1414,13 @@ export function createDispatcher(options: DispatcherOptions) {
    * grant never silently takes its place (issue #175): budgets are never merged or reset by a
    * second grant, and only an explicit replace (the owner's `authorize --replace`) supersedes it.
    */
+  /** Issue #178 revision review: the login variable patterns of every allowed client. */
+  function loginPatterns(): string[] {
+    return config.agents.allowed.flatMap(
+      (id) => options.agents.get(id)?.capabilities.secrets?.clientLogin ?? [],
+    );
+  }
+
   /** Issue #178: the current secret scope of a job's repository (null: it passes none). */
   function scopeOf(j: JobRecord) {
     const found = Object.entries(config.repositories).find(
@@ -3561,6 +3568,8 @@ export function createDispatcher(options: DispatcherOptions) {
       const answering = answerPending(job);
       // Only verification left (its credentials were missing after the agent's work): resumed there.
       const verifyLeft = job.resumeAt === "verify";
+      // The head the agent left, which a resumed verification must still find.
+      const resumeHead = verifyLeft ? job.head : null;
       const resumed =
         (rc.enabled || answering || verifyLeft) && job.initiative !== null && job.checkout !== null;
       const continued = resumed && job.attempts.length > 0;
@@ -3773,6 +3782,7 @@ export function createDispatcher(options: DispatcherOptions) {
           ],
           controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
           phase: "verify",
+          loginPatterns: loginPatterns(),
         });
         if (!forVerify.ok)
           return await preflightFailed({
@@ -4261,10 +4271,28 @@ export function createDispatcher(options: DispatcherOptions) {
       if (after.sha === baseHead) return await move("blocked", "no-change");
       await guarded((j) => ({ ...j, head: after.sha }));
       // A head that already passed is not verified again; any other head is.
+      // A resumed verification is of the head the agent left, and of nothing else.
+      if (resumeHead && after.sha !== resumeHead)
+        return await move("blocked", "head-moved", { problem: "resumed-head" });
       if (job.verifiedHead !== after.sha) {
         // Issue #178 revision: verification's own scope, resolved fresh now. A missing, refused or
         // unapproved credential keeps the agent's work: the job waits for a retry that verifies.
         const current = (await store.get(id)) ?? job;
+        // The grant is checked again before its verification secrets are released: it may have
+        // expired or been revoked while the agent ran.
+        if (secretScope(config, key)?.verifyNames.length && current.authorization) {
+          try {
+            bindAuthorization(current.authorization, current.candidate, {
+              now: new Date(clock()),
+              revoked: revokedFor(current),
+              launches: false,
+            });
+          } catch (error) {
+            if (error instanceof AuthorizationRefusal)
+              return await move("blocked", error.reason, { check: "secrets", phase: "verify" });
+            throw error;
+          }
+        }
         const verifySecrets = await resolveSecrets({
           scope: secretScope(config, key),
           support: { client: "none", conflicts: [] },
@@ -4278,6 +4306,7 @@ export function createDispatcher(options: DispatcherOptions) {
           ],
           controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
           phase: "verify",
+          loginPatterns: loginPatterns(),
         });
         if (!verifySecrets.ok) {
           await guarded((j) => ({
@@ -4305,6 +4334,8 @@ export function createDispatcher(options: DispatcherOptions) {
           });
         }
         const verifyValues = Object.values(verifySecrets.values);
+        // Verification runs now: whatever it says, the next retry is not a resumed verification.
+        await guarded((j) => ({ ...j, resumeAt: null }));
         let verified: { status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string };
         try {
           verified = await ports.lifecycle.verify(prepared.initiative, {
@@ -4864,6 +4895,8 @@ export function createDispatcher(options: DispatcherOptions) {
               names: scope.names,
               agent: scope.agentNames,
               verify: scope.verifyNames,
+              // What each name is read from (variable names, never values).
+              sources: Object.fromEntries(scope.entries.map((e) => [e.name, e.from])),
               source: scope.source,
               scope: scope.digest,
               approved: j.authorization

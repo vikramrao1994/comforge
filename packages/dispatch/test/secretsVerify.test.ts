@@ -381,3 +381,85 @@ describe("R2: per-job scoping across repositories with their own files", () => {
     expect(JSON.stringify(envOf("acme/gadgets"))).not.toContain(KEY);
   });
 });
+
+describe("revision review: verification boundary", () => {
+  test("a verification entry may not read a client's login credential under another name", async () => {
+    const r = rig({
+      config: cfg([{ name: "LLM_TEST_KEY", from: "ANTHROPIC_API_KEY", phases: ["verify"] }]),
+      env: BASE_ENV,
+    });
+    const id = await run(r);
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.reason).toBe("secrets-refused");
+    expect(agentRuns(r)).toHaveLength(0);
+    expect(r.world.verifyOptions ?? []).toHaveLength(0);
+  });
+
+  test("the job view names each secret's source, so an owner sees what a name is read from", async () => {
+    const r = rig({
+      config: cfg([{ name: "OPENAI_API_KEY", from: "DEV_OPENAI_SOURCE", phases: ["verify"] }]),
+      env: { ...BASE_ENV, DEV_OPENAI_SOURCE: KEY_2 },
+    });
+    await r.dispatcher.scan({ record: true });
+    const view = ((await r.dispatcher.status()) as { jobs: Record<string, unknown>[] }).jobs[0] as {
+      secrets: { sources: Record<string, string> };
+    };
+    expect(view.secrets.sources).toEqual({ OPENAI_API_KEY: "DEV_OPENAI_SOURCE" });
+  });
+
+  test("a resumed verification refuses a head that moved; the marker does not outlive a verification", async () => {
+    const r = rig({
+      config: cfg([{ name: "OPENROUTER_API_KEY", phases: ["verify"] }]),
+      env: BASE_ENV,
+    });
+    r.world.agent.beforeExit = () => {
+      r.env.OPENROUTER_API_KEY = "";
+    };
+    const id = await run(r);
+    let job = (await r.store.get(id)) as JobRecord;
+    expect(job.reason).toBe("secrets-missing");
+    expect(job.resumeAt).toBe("verify");
+    // Someone commits in the checkout while the job waits.
+    const head = r.world.heads.get(job.checkout as string);
+    if (head) head.sha = "e".repeat(40);
+    r.world.agent.beforeExit = undefined;
+    r.env.OPENROUTER_API_KEY = KEY;
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    job = (await r.store.get(id)) as JobRecord;
+    expect([job.state, job.reason]).toEqual(["blocked", "head-moved"]);
+    expect(r.world.verifyOptions ?? []).toHaveLength(0);
+
+    // A verification that runs and fails clears the marker: the next retry is a new launch.
+    const r2 = rig({
+      config: cfg([{ name: "OPENROUTER_API_KEY", phases: ["verify"] }]),
+      env: BASE_ENV,
+    });
+    r2.world.agent.beforeExit = () => {
+      r2.env.OPENROUTER_API_KEY = "";
+    };
+    const id2 = await run(r2);
+    r2.world.agent.beforeExit = undefined;
+    r2.env.OPENROUTER_API_KEY = KEY;
+    r2.world.lifecycle.verify = "FAIL";
+    await r2.dispatcher.retry(id2, { execute: true });
+    await r2.dispatcher.runOnce({ execute: true });
+    const failed = (await r2.store.get(id2)) as JobRecord;
+    expect([failed.state, failed.reason]).toEqual(["failed", "verify-failed"]);
+    expect(failed.resumeAt ?? null).toBeNull();
+  });
+
+  test("a grant that expires while the agent runs releases no verification secret", async () => {
+    const r = rig({
+      config: cfg([{ name: "OPENROUTER_API_KEY", phases: ["verify"] }]),
+      env: BASE_ENV,
+    });
+    r.world.agent.beforeExit = () => {
+      r.clock.now += 25 * 3_600_000;
+    };
+    const id = await run(r);
+    const job = (await r.store.get(id)) as JobRecord;
+    expect([job.state, job.reason]).toEqual(["blocked", "authorization-expired"]);
+    expect(r.world.verifyOptions ?? []).toHaveLength(0);
+  });
+});

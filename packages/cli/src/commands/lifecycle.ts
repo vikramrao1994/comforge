@@ -1244,7 +1244,16 @@ export async function verify(
           chmodSync(scratch, 0o711);
           ctx.host.prepareCheckout(runDir);
         }
-        provision(rt, trusted, runDir, ctx.repo.root, credentialVariables(trusted), "snapshot");
+        // An embedder's environment applies to the snapshot's provisioning as well: it may run
+        // the candidate's own code (an install script).
+        provision(
+          options.environment ? { ...rt, env: options.environment } : rt,
+          trusted,
+          runDir,
+          ctx.repo.root,
+          credentialVariables(trusted),
+          "snapshot",
+        );
       } catch (error) {
         throw new Unavailable(
           `the snapshot could not be prepared: ${error instanceof Error ? error.message : String(error)}`,
@@ -1366,6 +1375,7 @@ export async function verify(
   if (reason) reason = mask(reason);
   if (summary) summary = mask(summary);
   if (note) note = mask(note);
+  if (securityResult) securityResult = mask(securityResult);
   const validation: Validation = {
     commit: head,
     tree,

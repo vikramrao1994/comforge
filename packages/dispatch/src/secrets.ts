@@ -419,6 +419,11 @@ export async function resolveSecrets(input: {
   controlPlaneNames: readonly string[];
   /** Which phase's entries to resolve (default `agent`). The approval is always the whole scope's. */
   phase?: SecretPhase;
+  /**
+   * Revision review: the allowed clients' login patterns. A verification entry may not read one
+   * of those variables under another name (the dispatcher's provider login, renamed).
+   */
+  loginPatterns?: readonly string[];
 }): Promise<SecretResolution> {
   const phase = input.phase ?? "agent";
   const { scope } = input;
@@ -432,6 +437,20 @@ export async function resolveSecrets(input: {
   if (phase === "agent") {
     const client = secretClientRefusal(input.support, input.agent);
     if (client) return client;
+  } else {
+    const login = (input.loginPatterns ?? []).map((p) => new RegExp(p));
+    const renamed = (scope?.entries ?? []).filter(
+      (e) =>
+        e.phases.includes("verify") && e.from !== e.name && login.some((re) => re.test(e.from)),
+    );
+    if (renamed.length > 0)
+      return {
+        ok: false,
+        reason: "secrets-refused",
+        remediation: `${renamed.map((e) => e.name).join(", ")} would hand verification a client's login credential under another name: pass a dedicated development key`,
+        detail: { problem: "login-renamed", names: renamed.map((e) => e.name).join(","), phase },
+        values: {},
+      };
   }
   if (!scopeApproved(scope, input.approved))
     return refuse(
