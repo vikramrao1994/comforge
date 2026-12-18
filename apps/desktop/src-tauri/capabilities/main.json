@@ -1,0 +1,34 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The only window. It may call the application's own typed commands and nothing else: no shell, no filesystem, no HTTP, no plugin command.",
+  "windows": [
+    "main"
+  ],
+  "local": true,
+  "permissions": [
+    "allow-bootstrap",
+    "allow-engine-read",
+    "allow-runtime-state",
+    "allow-runtime-start",
+    "allow-runtime-pause",
+    "allow-runtime-stop",
+    "allow-control-submit",
+    "allow-config-save",
+    "allow-repository-pick",
+    "allow-repository-open",
+    "allow-repository-identity",
+    "allow-repository-read",
+    "allow-repository-preview",
+    "allow-repository-apply",
+    "allow-repository-rebuild-knowledge",
+    "allow-secret-set",
+    "allow-secret-status",
+    "allow-secret-delete",
+    "allow-open-link",
+    "allow-notify-attention",
+    "allow-prefs-save",
+    "allow-github-identity",
+    "allow-export-diagnostics"
+  ]
+}

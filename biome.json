@@ -36,6 +36,11 @@
       "apps/website/tests/**/*.ts",
       "apps/website/*.config.ts",
       "apps/knowledge-mcp/**/*.ts",
+      "apps/desktop/engine/**/*.ts",
+      "apps/desktop/ui/**/*.ts",
+      "apps/desktop/scripts/**/*.ts",
+      "apps/desktop/e2e/**/*.ts",
+      "apps/desktop/*.config.ts",
       "!!packages/mcp/src/apps/reviewDashboardView.ts",
       "!!packages/mcp/src/apps/knowledgeExplorerView.ts",
       "!!apps/knowledge-mcp/dist",
@@ -52,7 +57,13 @@
   },
   "overrides": [
     {
-      "includes": ["tests/**"],
+      "includes": [
+        "tests/**",
+        "apps/desktop/engine/test/**",
+        "apps/desktop/ui/test/**",
+        "apps/desktop/e2e/**",
+        "apps/desktop/scripts/**"
+      ],
       "formatter": {
         "lineWidth": 160
       }

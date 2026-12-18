@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-preview/
+test-results/
+auto-imports.d.ts
+components.d.ts

@@ -1,0 +1,54 @@
+{
+  "name": "comforge-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Comforge Dispatcher Desktop: a local-first desktop control plane for the Comforge dispatcher. Outside the package workspace (own lockfile), never published to npm.",
+  "license": "Apache-2.0",
+  "engines": {
+    "bun": ">=1.4.1"
+  },
+  "scripts": {
+    "dev": "tauri dev",
+    "ui:dev": "vite",
+    "ui:build": "vite build",
+    "engine:build": "bun scripts/build-engine.ts",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "bun run test:engine && bun run test:ui",
+    "test:native": "cd src-tauri && cargo test --locked",
+    "build": "bun run engine:build && tauri build",
+    "smoke": "bun scripts/smoke.ts",
+    "test:engine": "bun test --isolate engine",
+    "test:ui": "vitest run"
+  },
+  "dependencies": {
+    "@comforge/cli": "0.25.0",
+    "@comforge/dispatch": "0.5.0",
+    "@comforge/knowledge": "0.1.2",
+    "@comforge/validation": "0.7.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@iconify-json/lucide": "1.2.168",
+    "@iconify/vue": "5.0.6",
+    "@nuxt/ui": "4.13.1",
+    "@playwright/test": "1.65.2",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/bun": "^1.4.5",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vue/test-utils": "2.6.0",
+    "happy-dom": "21.0.4",
+    "pinia": "4.1.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "vue": "3.5.47",
+    "vue-tsc": "3.4.0"
+  },
+  "comforge": {
+    "runtime": "1.4.1"
+  }
+}
