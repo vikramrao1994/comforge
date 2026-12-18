@@ -115,6 +115,7 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "preflight-failed": "permanent",
   // A person answers: never retried by itself.
   "awaiting-answer": "permanent",
+  answered: "permanent",
 };
 
 /**

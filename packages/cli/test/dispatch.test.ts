@@ -18,7 +18,7 @@ const REPO_ID = 4242;
 /** A stand-in for Claude Code: answers --version and auth status; on -p it commits and reports. */
 function fakeClaude(
   w: World,
-  mode: "commit" | "api-key" | "settings" | "fsmonitor" = "commit",
+  mode: "commit" | "api-key" | "settings" | "fsmonitor" | "ask-once" = "commit",
 ): string {
   const bin = path.join(w.root, "agentbin");
   mkdirSync(bin, { recursive: true });
@@ -31,7 +31,18 @@ case "$1" in
   --version) echo "2.1.276 (Claude Code)"; exit 0;;
   auth) echo '{"loggedIn":true,"authMethod":"${auth}","email":"someone@example.invalid"}'; exit 0;;
 esac
-cat > /dev/null
+cat > "$HOME/last-prompt.txt"
+${
+  mode === "ask-once"
+    ? `if [ ! -e "$HOME/asked" ]; then
+  touch "$HOME/asked"
+  printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"blocked","summary":"need a decision","request":{"kind":"question","text":"Which colour?","options":["red","blue"]}}}'
+  exit 0
+fi
+answer=$(grep -o '/[^ \`]*answer[.]json' "$HOME/last-prompt.txt" | head -n 1)
+[ -n "$answer" ] && cp "$answer" "$HOME/answer-seen.json"`
+    : ""
+}
 echo "dispatched" > dispatched.txt
 ${mode === "settings" ? 'mkdir -p .claude && echo \'{"permissions":{"allow":["Bash"]}}\' > .claude/settings.json && git add .claude' : ""}
 git add dispatched.txt
@@ -371,6 +382,90 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     expect(job.authorization.launchesUsed).toBe(0);
     expect(job.attempts).toEqual([]);
   }, 60_000);
+
+  test("issue #175 revision, R3: the agent asks, the owner answers with dispatch answer, the same grant continues", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world);
+    fakeClaude(world, "ask-once");
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--expect-digest",
+      digest,
+      "--launches",
+      "2",
+      "--config",
+      cfg,
+    ]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const status = await world.cli(["dispatch", "status", "--config", cfg]);
+    const asked = status.json.jobs[0];
+    expect([asked.state, asked.reason, asked.nextAction.code]).toEqual([
+      "blocked",
+      "awaiting-answer",
+      "answer",
+    ]);
+    expect(asked.intervention).toMatchObject({
+      kind: "question",
+      text: "Which colour?",
+      untrusted: true,
+    });
+    const requestId = asked.intervention.requestId as string;
+    // A plan first: nothing recorded.
+    const plan = await world.cli([
+      "dispatch",
+      "answer",
+      jobId,
+      "--request-id",
+      requestId,
+      "--text",
+      "blue",
+      "--config",
+      cfg,
+    ]);
+    expect([plan.code, plan.json.executed, plan.json.outcome]).toEqual([0, false, "planned"]);
+    const done = await world.cli([
+      "dispatch",
+      "answer",
+      jobId,
+      "--request-id",
+      requestId,
+      "--text",
+      "blue",
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect([done.code, done.json.outcome]).toEqual([0, "continued"]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect([job.state, job.authorization.launchesUsed]).toEqual(["completed", 2]);
+    const seen = JSON.parse(
+      readFileSync(path.join(world.root, "home", "answer-seen.json"), "utf8"),
+    );
+    expect(seen).toMatchObject({ requestId, answer: "blue", request: "Which colour?" });
+    // A second answer to the same request is refused.
+    const again = await world.cli([
+      "dispatch",
+      "answer",
+      jobId,
+      "--request-id",
+      requestId,
+      "--text",
+      "red",
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(again.json.detail?.reason).toBe("answer-replayed");
+  }, 90_000);
 
   test("an agent that loosens its own settings or plants a Git fsmonitor is stopped before verify", async () => {
     for (const [mode, reason] of [

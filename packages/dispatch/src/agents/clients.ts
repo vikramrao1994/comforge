@@ -113,6 +113,7 @@ export const claudeCode: AgentAdapter = {
     hooks: "always",
     cancellation: "process-group",
     interactive: false,
+    intervention: "checkpoint",
     // `--allowedTools` with `dontAsk`, `--strict-mcp-config`, `--setting-sources project`.
     policy: { commands: "allowlist", mcp: "strict-config", userSettings: "excludable" },
   },
@@ -224,6 +225,7 @@ export const codex: AgentAdapter = {
     hooks: "trusted-only",
     cancellation: "process-group",
     interactive: false,
+    intervention: "checkpoint",
     // Its own OS sandbox (`workspace-write`), no per-command list; its MCP and user config apply.
     policy: { commands: "sandbox", mcp: "none", userSettings: "always" },
   },
@@ -301,6 +303,7 @@ export const opencode: AgentAdapter = {
     hooks: "plugin",
     cancellation: "process-group",
     interactive: false,
+    intervention: "checkpoint",
   },
   versionArgs: ["--version"],
   parseVersion: firstSemver,

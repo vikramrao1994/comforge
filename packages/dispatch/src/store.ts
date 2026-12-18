@@ -154,6 +154,37 @@ export interface CleanupState {
   updatedAt: string;
 }
 
+/**
+ * 0.4.0 (issue #175 revision, R3): a request an agent made, and its answer. The texts are
+ * untrusted, sanitized and bounded; the journal carries only ids and digests.
+ */
+export interface InterventionRecord {
+  requestId: string;
+  kind: "question" | "permission";
+  text: string;
+  options: string[];
+  capability: string | null;
+  attempt: number;
+  specDigest: string;
+  head: string;
+  createdAt: string;
+  expiresAt: string;
+  state: "pending" | "answered" | "expired" | "cancelled" | "superseded";
+  answer: {
+    answerId: string;
+    text: string;
+    digest: string;
+    by: {
+      source: "local" | "signed";
+      keyId: string | null;
+      via: "local" | "file" | "issue-comment";
+    };
+    at: string;
+    /** The launch that was given it; absent until one was. */
+    consumedBy?: number;
+  } | null;
+}
+
 /** 0.4.0: what one grant did for a job (identifiers and closed codes only). */
 export interface GrantReceipt {
   authorizationId: string;
@@ -237,6 +268,9 @@ export interface JobRecord extends LedgerRecord {
    * reason) or deferred. Newest last, bounded. A grant signed by an untrusted key gets none.
    */
   grantLog?: GrantReceipt[];
+  /** 0.4.0 (revision, R3): the newest intervention request (pending or settled), and the last 10. */
+  intervention?: InterventionRecord | null;
+  interventions?: InterventionRecord[];
   /**
    * 0.4.0 (issue #175 revision, R2): the launch preflight's last failure and how many there were.
    * None spent a launch; an owner fixes the named cause and retries with the same grant.

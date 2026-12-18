@@ -33,6 +33,8 @@ export const PREFLIGHT_CHECKS = [
   "env-files",
   /** The checkout's client settings do not allow more than an enforced policy. */
   "client-settings",
+  /** An owner's answer to the agent's request can be handed to the next launch. */
+  "answer-input",
 ] as const;
 export type PreflightCheckId = (typeof PREFLIGHT_CHECKS)[number];
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { keyIdFor, type PublisherIdentity } from "@comforge/core";
 import { createMemoryLedger, type Ledger } from "@comforge/ledger";
 import {
+  type AgentAdapter,
   AgentRegistry,
   type ArtifactRead,
   type Authorization,
@@ -60,7 +61,10 @@ export type Behaviour =
   | "outage"
   | "fake-limit-text"
   /** The spawn itself fails (the executable vanished): nothing runs. */
-  | "spawn-error";
+  | "spawn-error"
+  /** 0.4.0 revision (R3): blocked, asking a question / for a permission (a credential in it). */
+  | "ask"
+  | "ask-permission";
 export type DeliverStep =
   | "complete"
   | "incomplete"
@@ -587,6 +591,31 @@ export function processes(world: World): ProcessPort {
           head.clean = b !== "dirty";
         }
         if (b === "blocked") return result({ stdout: done("blocked") });
+        if (b === "ask" || b === "ask-permission") {
+          const request =
+            b === "ask"
+              ? {
+                  kind: "question",
+                  text: `Which colour should the widget be?\u0007 (token ghp_${"x".repeat(36)})`,
+                  options: ["red", "blue"],
+                }
+              : {
+                  kind: "permission",
+                  text: "I need to run the release script.",
+                  capability: "Bash(sh release.sh:*)",
+                };
+          return result({
+            stdout: JSON.stringify({
+              type: "result",
+              structured_output: {
+                schema: SCHEMAS.outcome,
+                status: "blocked",
+                summary: "need a decision",
+                request,
+              },
+            }),
+          });
+        }
         if (b === "no-outcome") return result({ stdout: "{}" });
         // Words of a provider refusal in a run that succeeded: never read as one.
         if (b === "fake-limit-text")
@@ -660,6 +689,7 @@ export function rig(
     host?: HostFacts;
     fraction?: () => number;
     observability?: DispatcherOptions["observability"];
+    agents?: readonly AgentAdapter[];
   } = {},
 ): Rig {
   const world = options.world ?? newWorld();
@@ -680,7 +710,7 @@ export function rig(
   const dispatcher = createDispatcher({
     config: options.config ?? config(),
     store,
-    agents: new AgentRegistry(BUILT_IN_AGENTS),
+    agents: new AgentRegistry(options.agents ?? BUILT_IN_AGENTS),
     repositories: () => ({ tracker: tracker(world), lifecycle: lifecycle(world) }),
     processes: processes(world),
     clock: () => clock.now,

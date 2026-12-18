@@ -40,6 +40,13 @@ export interface AgentCapabilities {
    * enforce. Absent: none (a repository in `enforce` mode refuses it unless acknowledged).
    */
   policy?: PolicySupport;
+  /**
+   * 0.4.0 (issue #175 revision, R3): how a person's answer reaches the agent. `checkpoint`: the
+   * run ends blocked with a typed request in its outcome, and an answer continues it as a new
+   * launch. Absent (`none`): a request in the outcome is not acted on (the job is `agent-blocked`).
+   * No adapter offers live pause and resume.
+   */
+  intervention?: "checkpoint" | "none";
 }
 
 export interface LaunchInput {

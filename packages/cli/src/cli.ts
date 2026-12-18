@@ -165,6 +165,8 @@ const VALUE_FLAGS = new Set([
   "--max-cycles",
   "--since",
   "--request",
+  "--request-id",
+  "--text",
   "--register",
 ]);
 
@@ -321,6 +323,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--hours",
     "--launches",
     "--replace",
+    "--request-id",
+    "--text",
     "--once",
     "--scan",
     "--attended",
@@ -701,6 +705,8 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         once: p.flags.has("--once"),
         execute: p.flags.has("--execute"),
         replace: p.flags.has("--replace"),
+        ...(str(p, "--request-id") !== undefined ? { requestId: str(p, "--request-id") } : {}),
+        ...(str(p, "--text") !== undefined ? { text: str(p, "--text") } : {}),
         scan: p.flags.has("--scan"),
         attended: p.flags.has("--attended"),
         ...(int("--max-cycles") !== undefined ? { maxCycles: int("--max-cycles") } : {}),

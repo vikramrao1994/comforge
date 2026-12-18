@@ -42,6 +42,7 @@ export const DISPATCH_ACTIONS = [
   "policy",
   "scan",
   "authorize",
+  "answer",
   "run",
   "watch",
   "status",
@@ -75,6 +76,7 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
     "--launches",
     "--replace",
   ],
+  answer: ["--request-id", "--text", "--grant", "--execute"],
   run: ["--once", "--execute", "--scan"],
   watch: ["--execute", "--max-cycles", "--attended"],
   status: [],
@@ -128,6 +130,9 @@ export interface DispatchOptions {
   expectDigest?: string;
   expectHead?: string;
   grant?: string;
+  /** 0.4.0 revision: `answer`'s request id and local answer text. */
+  requestId?: string;
+  text?: string;
   client?: string;
   delivery?: string;
   hours?: number;
@@ -865,6 +870,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const writes =
     (options.action === "scan" && options.record === true) ||
     options.action === "authorize" ||
+    (options.action === "answer" && options.execute === true) ||
     options.action === "enqueue" ||
     options.action === "watch" ||
     options.action === "cancel" ||
@@ -945,6 +951,34 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
             ...(options.repository ? { repository: options.repository } : {}),
             ...(options.client ? { agent: options.client } : {}),
           }),
+        };
+      }
+      case "answer": {
+        // 0.4.0 (issue #175 revision, R3): the owner's answer to the agent's request. A signed
+        // envelope (--grant FILE), or local text (--text) where local authorization is allowed.
+        if (typeof (dispatcher as { answer?: unknown }).answer !== "function")
+          return fail("usage", "this @comforge/dispatch has no answers: 0.4.0 or later");
+        if (options.grant && options.text !== undefined)
+          return fail("usage", "--grant (a signed answer) or --text (a local one), not both");
+        let envelope: unknown;
+        if (options.grant)
+          try {
+            envelope = JSON.parse(readFileSync(options.grant, "utf8"));
+          } catch {
+            return fail("usage", `${options.grant} is not a readable JSON answer`);
+          }
+        else if (!options.requestId || options.text === undefined)
+          return fail("usage", "dispatch answer JOB --request-id ID --text TEXT (or --grant FILE)");
+        return {
+          action: "answer",
+          ...(await dispatcher.answer({
+            jobId: needJob(),
+            execute: options.execute === true,
+            ...(envelope !== undefined
+              ? { envelope, via: "file" as const }
+              : { requestId: options.requestId as string, text: options.text as string }),
+          })),
+          ...(options.execute ? {} : { next: "add --execute to record it" }),
         };
       }
       case "scan":

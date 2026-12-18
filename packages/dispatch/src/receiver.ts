@@ -744,6 +744,11 @@ export interface JobSummary {
     outcome: "applied" | "refused" | "deferred";
     reason: string | null;
   }[];
+  /**
+   * 0.4.0 (issue #175 revision, R3): the agent's latest request, by id and state only (its text
+   * stays with the dispatcher: events carry no free text). Null when none was reported.
+   */
+  intervention: { requestId: string; kind: string | null; state: string } | null;
 }
 
 export const FEED_SCHEMA = "comforge-dispatch-feed/v1";
@@ -845,6 +850,7 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       attempts: 0,
       launches: 0,
       grants: [],
+      intervention: null,
       verification: null,
       published: false,
       ci: null,
@@ -892,6 +898,21 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
             },
           ].slice(-10);
       }
+      if (
+        e.type === CLOUD_EVENT_TYPES.note &&
+        typeof d.detail?.intervention === "string" &&
+        typeof d.detail.state === "string"
+      )
+        j.intervention = {
+          requestId: d.detail.intervention,
+          kind:
+            typeof d.detail.kind === "string"
+              ? d.detail.kind
+              : j.intervention?.requestId === d.detail.intervention
+                ? j.intervention.kind
+                : null,
+          state: d.detail.state,
+        };
       if (d.head) j.head = d.head;
       if (d.pullRequest !== undefined) j.pullRequest = d.pullRequest;
       if (d.reason === "ci-passing") j.ci = "passing";

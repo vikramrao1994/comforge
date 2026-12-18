@@ -328,6 +328,8 @@ export const REASONS = [
    * new launch under the same grant's remaining budget, never a grant of anything.
    */
   "awaiting-answer",
+  /** A transition's reason: an authorized answer was recorded and the job continues. */
+  "answered",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
@@ -357,6 +359,19 @@ export const OutcomeSchema = z
       .record(z.string(), z.unknown())
       .refine((c) => JSON.stringify(c).length <= 65_536, "at most 64 KiB")
       .optional(),
+    /**
+     * 0.4.0 (issue #175 revision, R3): with status `blocked`, what the agent needs from a person:
+     * a `question`, or a `permission` it lacks. Untrusted text; it grants nothing.
+     */
+    request: z
+      .object({
+        kind: z.enum(["question", "permission"]),
+        text: z.string().min(1).max(2000),
+        options: z.array(z.string().min(1).max(200)).max(8).optional(),
+        capability: z.string().min(1).max(200).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type AgentOutcome = z.infer<typeof OutcomeSchema>;
@@ -372,6 +387,21 @@ export const OUTCOME_JSON_SCHEMA = {
     summary: { type: "string", minLength: 1, maxLength: 2000 },
     title: { type: "string", minLength: 1, maxLength: 120 },
     completion: { type: "object" },
+    request: {
+      type: "object",
+      additionalProperties: false,
+      required: ["kind", "text"],
+      properties: {
+        kind: { type: "string", enum: ["question", "permission"] },
+        text: { type: "string", minLength: 1, maxLength: 2000 },
+        options: {
+          type: "array",
+          maxItems: 8,
+          items: { type: "string", minLength: 1, maxLength: 200 },
+        },
+        capability: { type: "string", minLength: 1, maxLength: 200 },
+      },
+    },
   },
 } as const;
 

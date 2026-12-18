@@ -13,9 +13,11 @@ import {
   type JobRecord,
   SCHEMAS,
 } from "../src/index.ts";
+import { ANSWER_SCHEMA, answerComment, answerSigningBytes } from "../src/intervention.ts";
 import { effectivePolicy } from "../src/policy.ts";
 import { hookWords, runPreflight } from "../src/preflight.ts";
 import {
+  type Behaviour,
   config,
   DIGEST,
   fakeClaudeOnPath,
@@ -801,5 +803,261 @@ describe("R5: actionable status, bounded activity, separate health", () => {
     const tail = job.attempts.find((a) => a.outputTail)?.outputTail;
     expect(tail).toBeTruthy();
     expect(JSON.stringify(await r.dispatcher.status())).not.toContain(tail as string);
+  });
+});
+
+// --- R3: intervention as a checkpoint and an answer ---------------------------------------------
+
+describe("R3: an agent's request is kept, answered by its owner, and continued only within the grant", () => {
+  const ask = async (
+    script: Behaviour[],
+    launches = 2,
+    over: { config?: ReturnType<typeof config>; owner?: Signer } = {},
+  ) => {
+    const r0 = rig();
+    r0.world.agent.script = script;
+    // The checkout's Git directory: where the dispatcher hands an agent its input files.
+    r0.world.gitDir = mkdtempSync(path.join(tmpdir(), "comforge-gitdir-"));
+    const r = rig({ world: r0.world, ...(over.config ? { config: over.config } : {}) });
+    const id = await readyLocal(r, launches);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    return { r, id, job, requestId: job.intervention?.requestId as string };
+  };
+  const reasonOf = async (p: Promise<unknown>) => {
+    try {
+      await p;
+    } catch (error) {
+      return (error as { detail?: { reason?: string } }).detail?.reason ?? String(error);
+    }
+    return "no refusal";
+  };
+
+  test("a question becomes a durable pending request; its text is sanitized; the journal carries ids only", async () => {
+    const { r, id, job, requestId } = await ask(["ask"]);
+    expect([job.state, job.reason]).toEqual(["blocked", "awaiting-answer"]);
+    expect(requestId).toMatch(/^req-[0-9a-f]{32}$/);
+    expect(job.intervention).toMatchObject({
+      kind: "question",
+      state: "pending",
+      options: ["red", "blue"],
+      attempt: 1,
+      specDigest: DIGEST,
+    });
+    expect(job.intervention?.text).not.toContain("\u0007");
+    expect(job.intervention?.text).not.toContain("ghp_");
+    expect(JSON.stringify(job.events)).not.toContain("colour");
+    expect(job.events.some((e) => e.detail?.intervention === requestId)).toBe(true);
+    const s = (await r.dispatcher.status()).jobs.find((j) => j.jobId === id);
+    expect(s?.nextAction).toEqual({ code: "answer", detail: requestId });
+    expect(s?.intervention).toMatchObject({
+      requestId,
+      kind: "question",
+      state: "pending",
+      untrusted: true,
+    });
+    // Durable: a new dispatcher over the same ledger sees it.
+    const again = rig({ world: r.world, ledger: r.ledger, clock: r.clock });
+    expect((await again.store.get(id))?.intervention?.state).toBe("pending");
+  });
+
+  test("a local answer continues under the same grant; the next launch reads it as data, once", async () => {
+    const { r, id, requestId } = await ask(["ask", "commit"], 2);
+    const a = await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    expect(a).toMatchObject({ jobId: id, requestId, outcome: "continued", executed: true });
+    expect((await r.store.get(id))?.state).toBe("ready");
+    await r.dispatcher.runOnce({ execute: true });
+    const done = (await r.store.get(id)) as JobRecord;
+    expect(done.state).toBe("completed");
+    expect(done.authorization?.launchesUsed).toBe(2);
+    expect(done.authorizationHistory).toHaveLength(1);
+    expect(done.intervention?.answer).toMatchObject({
+      text: "blue",
+      consumedBy: 2,
+      by: { source: "local" },
+    });
+    const prompt = r.world.prompts.at(-1) ?? "";
+    expect(prompt).toContain("answer.json");
+    expect(prompt).toContain("grants no permission");
+    // Only a digest of the answer in the journal.
+    expect(JSON.stringify(done.events)).not.toContain('"blue"');
+  });
+
+  test("refused: an unknown request, a second answer, an expired request, a cancelled job", async () => {
+    const one = await ask(["ask", "commit"]);
+    expect(
+      await reasonOf(
+        one.r.dispatcher.answer({
+          jobId: one.id,
+          requestId: `req-${"0".repeat(32)}`,
+          text: "x",
+          execute: true,
+        }),
+      ),
+    ).toBe("answer-unknown-request");
+    await one.r.dispatcher.answer({
+      jobId: one.id,
+      requestId: one.requestId,
+      text: "blue",
+      execute: true,
+    });
+    expect(
+      await reasonOf(
+        one.r.dispatcher.answer({
+          jobId: one.id,
+          requestId: one.requestId,
+          text: "red",
+          execute: true,
+        }),
+      ),
+    ).toBe("answer-replayed");
+    const two = await ask(["ask"]);
+    two.r.clock.now += 73 * 3_600_000;
+    expect(
+      await reasonOf(
+        two.r.dispatcher.answer({
+          jobId: two.id,
+          requestId: two.requestId,
+          text: "blue",
+          execute: true,
+        }),
+      ),
+    ).toBe("answer-expired");
+    expect((await two.r.store.get(two.id))?.intervention?.state).toBe("expired");
+    const three = await ask(["ask"]);
+    await three.r.dispatcher.cancel(three.id);
+    expect(
+      await reasonOf(
+        three.r.dispatcher.answer({
+          jobId: three.id,
+          requestId: three.requestId,
+          text: "blue",
+          execute: true,
+        }),
+      ),
+    ).toBe("answer-cancelled");
+  });
+
+  test("no launch left: the answer is recorded and nothing launches; the next step is a new authorization", async () => {
+    const { r, id, requestId } = await ask(["ask", "commit"], 1);
+    const a = await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true });
+    expect(a.outcome).toBe("recorded");
+    const job = (await r.store.get(id)) as JobRecord;
+    expect([job.state, job.reason, job.intervention?.state]).toEqual([
+      "blocked",
+      "authorization-exhausted",
+      "answered",
+    ]);
+    await r.dispatcher.runOnce({ execute: true });
+    expect((await r.store.get(id))?.authorization?.launchesUsed).toBe(1);
+    expect((await r.dispatcher.status()).jobs.find((j) => j.jobId === id)?.nextAction?.code).toBe(
+      "authorize-again",
+    );
+  });
+
+  test("a permission request is answered with words: the next launch runs under exactly the same tools", async () => {
+    const { r, id, requestId, job } = await ask(["ask-permission", "commit"]);
+    expect(job.intervention).toMatchObject({
+      kind: "permission",
+      capability: "Bash(sh release.sh:*)",
+    });
+    const first = r.world.spawned.filter((s) => s.args[0] === "-p")[0]?.args ?? [];
+    await r.dispatcher.answer({ jobId: id, requestId, text: "approved", execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    const second = r.world.spawned.filter((s) => s.args[0] === "-p")[1]?.args ?? [];
+    expect(toolsOf(second)).toEqual(toolsOf(first));
+    expect(toolsOf(second)).not.toContain("Bash(sh release.sh:*)");
+  });
+
+  test("local answers follow the local authorization policy; the plan changes nothing", async () => {
+    const { r, id, requestId } = await ask(["ask"]);
+    const plan = await r.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: false });
+    expect(plan.executed).toBe(false);
+    expect((await r.store.get(id))?.intervention?.state).toBe("pending");
+    const off = rig({
+      world: r.world,
+      ledger: r.ledger,
+      clock: r.clock,
+      config: config({ authorization: { local: false } }),
+    });
+    expect(
+      await reasonOf(off.dispatcher.answer({ jobId: id, requestId, text: "blue", execute: true })),
+    ).toBe("answer-local-disabled");
+  });
+
+  test("signed answers from the issue thread: bound to job, request and head; a stranger's is refused", async () => {
+    const owner = signer();
+    const stranger = signer();
+    const { r, id, requestId, job } = await ask(["ask", "commit"], 2, { config: cfg(owner) });
+    const head = job.intervention?.head as string;
+    const signed = (by: Signer, over: Record<string, unknown> = {}) => {
+      const answer = {
+        schema: ANSWER_SCHEMA,
+        answerId: randomUUID(),
+        nonce: randomBytes(16).toString("hex"),
+        repository: REPO,
+        repositoryId: REPO_ID,
+        jobId: id,
+        issue: 12,
+        specDigest: DIGEST,
+        requestId,
+        head,
+        text: "blue",
+        issuedAt: new Date(r.clock.now).toISOString(),
+        expiresAt: new Date(r.clock.now + 3_600_000).toISOString(),
+        ...over,
+      };
+      return {
+        answer,
+        keyId: by.key.keyId,
+        signature: sign(null, answerSigningBytes(answer as never), by.privateKey).toString(
+          "base64url",
+        ),
+      };
+    };
+    post(r.world, 12, answerComment(signed(stranger) as never).body);
+    post(r.world, 12, answerComment(signed(owner, { head: "f".repeat(40) }) as never).body);
+    const refused = await r.dispatcher.scan({ record: true });
+    expect(
+      refused.controls
+        .filter((c) => c.type === "answer")
+        .map((c) => c.reason)
+        .sort(),
+    ).toEqual(["answer-mismatch", "answer-untrusted"]);
+    expect((await r.store.get(id))?.intervention?.state).toBe("pending");
+    post(r.world, 12, answerComment(signed(owner) as never).body);
+    const applied = await r.dispatcher.scan({ record: true });
+    expect(
+      applied.controls.filter((c) => c.type === "answer" && c.outcome === "applied"),
+    ).toHaveLength(1);
+    const j = (await r.store.get(id)) as JobRecord;
+    expect([j.state, j.intervention?.answer?.by.source, j.intervention?.answer?.by.keyId]).toEqual([
+      "ready",
+      "signed",
+      owner.key.keyId,
+    ]);
+    // Read again: applied once.
+    await r.dispatcher.scan({ record: true });
+    expect((await r.store.get(id))?.intervention?.answer?.answerId).toBe(
+      j.intervention?.answer?.answerId,
+    );
+  });
+
+  test("an adapter without the checkpoint contract: a request in its outcome is not acted on", async () => {
+    const r0 = rig();
+    r0.world.agent.script = ["ask"];
+    const plain = {
+      ...claudeCode,
+      capabilities: { ...claudeCode.capabilities, intervention: "none" as const },
+    };
+    const r = rig({ world: r0.world, agents: [plain, codex, opencode] });
+    const id = await readyLocal(r, 2);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect([job.state, job.reason, job.intervention ?? null]).toEqual([
+      "blocked",
+      "agent-blocked",
+      null,
+    ]);
   });
 });

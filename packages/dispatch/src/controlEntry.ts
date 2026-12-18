@@ -53,6 +53,25 @@ export {
   MAX_INPUT_TOTAL_BYTES,
   safeInputName,
 } from "./inputs.ts";
+// 0.4.0 (issue #175 revision, R3): answers to an agent's request, for a host that composes them.
+export {
+  ANSWER_MARKER,
+  ANSWER_REFUSALS,
+  ANSWER_SCHEMA,
+  type Answer,
+  type AnswerEnvelope,
+  AnswerRefusal,
+  type AnswerRefusalReason,
+  AnswerSchema,
+  answerComment,
+  answerSigningBytes,
+  answersInComment,
+  INTERVENTION_KINDS,
+  MAX_ANSWER_LIFETIME_MS,
+  prepareAnswer,
+  signAnswerThrough,
+  verifyAnswer,
+} from "./intervention.ts";
 export { JOB_ID, jobIdFor, jobIdOf, type Reason, SCHEMAS } from "./model.ts";
 export {
   type ExportPreparedInput,
