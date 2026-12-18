@@ -10,6 +10,7 @@ import {
   type CommandAction,
   commandSigningBytes,
   controlComment,
+  fileWebhookState,
   type JobRecord,
   SCHEMAS,
 } from "../src/index.ts";
@@ -1059,5 +1060,15 @@ describe("R3: an agent's request is kept, answered by its owner, and continued o
       "agent-blocked",
       null,
     ]);
+  });
+});
+
+describe("R6: the lifecycle floor survives a restart", () => {
+  test("a file-backed webhook state keeps floorAt", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-webhook-state-"));
+    const store = fileWebhookState(dir);
+    const st = store.read("host--lifecycle");
+    store.write("host--lifecycle", { ...st, floorAt: "2026-12-15T09:03:00.000Z" });
+    expect(fileWebhookState(dir).read("host--lifecycle").floorAt).toBe("2026-12-15T09:03:00.000Z");
   });
 });

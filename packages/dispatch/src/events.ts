@@ -416,7 +416,16 @@ export interface WebhookState {
   /** Events the target refused permanently (409, 410, 413, 422) and that were passed over. */
   rejected: number;
   lastRejected: { id: string; status: number; at: string } | null;
+  /**
+   * 0.4.0 (issue #175 revision, R6), lifecycle streams only: facts older than this are not sent
+   * (the oldest delivered id still kept when the bounded set was trimmed). Absent: the retention
+   * alone is the floor.
+   */
+  floorAt?: string;
 }
+
+/** How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. */
+export const MAX_LIFECYCLE_SEEN = 20_000;
 
 const EMPTY: WebhookState = {
   cursor: null,
@@ -455,6 +464,8 @@ const WebhookStateFile = z.object({
     .object({ id: z.string().max(120), status: z.number().int(), at: Iso })
     .nullable()
     .default(null),
+  // 0.4.0 revision (R6): kept across restarts, or capped-out ids would be sent again.
+  floorAt: Iso.optional(),
 });
 
 /**
@@ -553,6 +564,8 @@ export async function deliverWebhooks(input: {
   lifecycle?: CloudEventProducer<LifecycleCloudEvent>;
   /** How long delivered lifecycle ids are remembered; an older fact is not sent again. Default 30 days. */
   lifecycleRetentionMs?: number;
+  /** 0.4.0 revision (R6): the bound on delivered lifecycle ids per target (default 20,000). */
+  lifecycleMaxSeen?: number;
   timeoutMs?: number;
   /** A whole pass over every target stops after this long; the rest waits for the next. Default 30 s. */
   passMs?: number;
@@ -695,11 +708,17 @@ export async function deliverWebhooks(input: {
     ) {
       const lid = `${target.id}--lifecycle`;
       const names = new Set(target.repositories.map((r) => r.toLowerCase()));
+      // The floor (issue #175 revision, R6): a fact older than the retention, or than the oldest
+      // delivered id still kept, is never sent. Without it a fact whose id was pruned would be
+      // sent again on every pass. Late facts newer than the floor are still sent.
+      const keepAfter = input.now() - (input.lifecycleRetentionMs ?? 30 * 86_400_000);
+      const floor = Math.max(keepAfter, ls.floorAt ? Date.parse(ls.floorAt) : 0);
       let cursor: string | null = null;
       outer: for (;;) {
         const page = await input.lifecycle.page(cursor, 200);
         for (const e of page.events) {
           if (ls.seen[e.id]) continue;
+          if (Date.parse(e.time) < floor) continue;
           const mine = names.has(
             String((e.data as { repository?: unknown }).repository).toLowerCase(),
           );
@@ -719,9 +738,18 @@ export async function deliverWebhooks(input: {
         if (!page.more || !last) break;
         cursor = lifecycleEventKey(last);
       }
-      const keepAfter = input.now() - (input.lifecycleRetentionMs ?? 30 * 86_400_000);
       for (const [id, t] of Object.entries(ls.seen))
         if (Date.parse(t) < keepAfter) delete ls.seen[id];
+      // Bounded: past the cap the oldest ids go, and the floor rises to the oldest one kept.
+      const cap = input.lifecycleMaxSeen ?? MAX_LIFECYCLE_SEEN;
+      const kept = Object.entries(ls.seen);
+      if (kept.length > cap) {
+        kept.sort((a, b) => a[1].localeCompare(b[1]));
+        const drop = kept.slice(0, kept.length - cap);
+        for (const [id] of drop) delete ls.seen[id];
+        const oldest = kept[kept.length - cap]?.[1];
+        if (oldest && (!ls.floorAt || oldest > ls.floorAt)) ls.floorAt = oldest;
+      }
       input.state.write(lid, ls);
     }
     if (!failed && report.delivered > 0) report.status = "ok";

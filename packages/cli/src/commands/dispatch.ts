@@ -763,6 +763,14 @@ function lifecycleProducer(
   rt: Runtime,
   config: DispatchModule.DispatchConfig,
 ): DispatchModule.CloudEventProducer<DispatchModule.LifecycleCloudEvent> {
+  // One projection per delivery pass (issue #175 revision, R6): the first page of a pass (no
+  // cursor) projects every record; the pages after it read that snapshot instead of projecting
+  // everything again for each page. A record whose version is unchanged is not projected again.
+  let snapshot: { at: number; events: DispatchModule.LifecycleCloudEvent[] } | null = null;
+  const projected = new Map<
+    string,
+    { version: number; events: DispatchModule.LifecycleCloudEvent[] }
+  >();
   const all = async (): Promise<DispatchModule.LifecycleCloudEvent[]> => {
     const out: DispatchModule.LifecycleCloudEvent[] = [];
     for (const entry of Object.values(config.repositories)) {
@@ -779,7 +787,14 @@ function lifecycleProducer(
         // An initiative id the contract cannot carry is left out, as is a record that cannot be
         // projected: each on its own, never the stream with it.
         if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.ticket)) continue;
+        const memo = `${entry.repositoryId}/${record.ticket}`;
+        const known = projected.get(memo);
+        if (known && known.version === record.version) {
+          out.push(...known.events);
+          continue;
+        }
         try {
+          const events: DispatchModule.LifecycleCloudEvent[] = [];
           for (const { attempt, facts } of lifecycleFacts(record))
             for (const fact of facts) {
               const e = d.lifecycleCloudEvent(fact, {
@@ -788,8 +803,10 @@ function lifecycleProducer(
                 initiative: record.ticket,
                 attempt,
               });
-              if (d.parseLifecycleEvent(e).ok) out.push(e);
+              if (d.parseLifecycleEvent(e).ok) events.push(e);
             }
+          projected.set(memo, { version: record.version, events });
+          out.push(...events);
         } catch {
           // A damaged record: its events wait until it is readable.
         }
@@ -800,7 +817,9 @@ function lifecycleProducer(
   return {
     types: [d.LIFECYCLE_EVENT_TYPE],
     async page(cursor, limit) {
-      const after = (await all()).filter((e) => !cursor || d.lifecycleEventKey(e) > cursor);
+      if (!cursor || !snapshot || rt.now() - snapshot.at > 60_000)
+        snapshot = { at: rt.now(), events: await all() };
+      const after = snapshot.events.filter((e) => !cursor || d.lifecycleEventKey(e) > cursor);
       const events = after.slice(0, limit);
       const last = events.at(-1);
       return {

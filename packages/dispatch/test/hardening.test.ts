@@ -831,6 +831,43 @@ describe("H: lifecycle events reach an opted-in webhook target, once, in scope",
     expect(quiet.posted).not.toContain(LIFECYCLE_EVENT_TYPE);
   });
 
+  test("issue #175 revision, R6: a fact older than the retention is never sent, and never resent each pass", async () => {
+    const o = observed();
+    const events = [
+      event("validations/0", REPO, REPO_ID, "2026-10-01T09:00:00.000Z"),
+      event("validations/1", REPO, REPO_ID, "2026-12-15T09:00:00.000Z"),
+    ];
+    const r = rig({
+      config: target(true),
+      observability: { ...o.observability, lifecycle: producer(events) } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    for (let i = 0; i < 3; i++) await r.dispatcher.deliverEvents();
+    // Only the recent one, once: the old one is below the floor (the retention), not resent.
+    expect(o.posted.filter((t) => t === LIFECYCLE_EVENT_TYPE).length).toBe(1);
+  });
+
+  test("issue #175 revision, R6: the delivered-id set is bounded; what falls out raises the floor, nothing is resent", async () => {
+    const o = observed();
+    const events = [1, 2, 3, 4].map((n) =>
+      event(`validations/${n}`, REPO, REPO_ID, `2026-12-15T09:0${n}:00.000Z`),
+    );
+    const r = rig({
+      config: target(true),
+      observability: {
+        ...o.observability,
+        lifecycle: producer(events),
+        lifecycleMaxSeen: 2,
+      } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    for (let i = 0; i < 3; i++) await r.dispatcher.deliverEvents();
+    expect(o.posted.filter((t) => t === LIFECYCLE_EVENT_TYPE).length).toBe(4);
+    const st = o.observability.webhookState.read("host--lifecycle");
+    expect(Object.keys(st.seen)).toHaveLength(2);
+    expect(st.floorAt).toBe("2026-12-15T09:03:00.000Z");
+  });
+
   test("a receiver that is down keeps the lifecycle cursor where it was; the event arrives later", async () => {
     const o = observed();
     let up = false;

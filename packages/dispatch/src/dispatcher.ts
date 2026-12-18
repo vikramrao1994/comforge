@@ -273,6 +273,8 @@ export interface DispatcherOptions {
      * delays it, and it stops with the dispatcher, so a dead supervisor never looks alive.
      */
     pulseMs?: number;
+    /** 0.4.0 revision (R6): the bound on delivered lifecycle ids per target. */
+    lifecycleMaxSeen?: number;
     /**
      * 0.4.0 (issue #175, H): the lifecycle's events (a producer over its own durable record),
      * delivered to webhook targets that set `lifecycle: true`, beside the journal's.
@@ -2942,7 +2944,11 @@ export function createDispatcher(options: DispatcherOptions) {
       fetch: o.fetch,
       now: clock,
       ...(o.lifecycle
-        ? { lifecycle: o.lifecycle, lifecycleRetentionMs: config.retention.days * 86_400_000 }
+        ? {
+            lifecycle: o.lifecycle,
+            lifecycleRetentionMs: config.retention.days * 86_400_000,
+            ...(o.lifecycleMaxSeen !== undefined ? { lifecycleMaxSeen: o.lifecycleMaxSeen } : {}),
+          }
         : {}),
     });
   }
