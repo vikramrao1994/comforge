@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1
+
+- Its optional @comforge/dispatch peer is 0.5.0, whose agentPolicy.secrets and job secret scope the dispatch commands show.
+- dispatch policy and authorize show the secret names a repository passes to its agent (agentPolicy.secrets), never their values.
+
 ## 0.24.0
 
 - dispatch: authorize --replace, run --once --scan, watch --attended, doctor --repository, events --lifecycle, a repository fence, and the cleanup port; cleanup names stepIds; start records startedAt and cleanup mergeObservedAt; lifecycleFacts.
