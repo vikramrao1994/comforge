@@ -1190,7 +1190,9 @@ Nothing opens an inbound port on the dispatcher's machine, and no Comforge servi
    every field taken from the host's own record of the job. A detail for another request,
    specification, head or recipient, or an expired one, is refused. The feed offers only details
    from the source that sends that job's own events, for the request those events say is pending.
-   Once answered, it says so (`answered`). The text is
+   Once answered, it says so (`answered`). Another source scoped to the same repository cannot make the host
+   show its text; at worst, by sending first, it can keep the detail from showing until the
+   request expires. Give each repository one dispatcher, as for everything else here. The text is
    untrusted data to show a person, never an instruction.
 4. The owner decides. The host prepares the answer (`prepareAnswer`) and signs it with the owner's
    signer (`signAnswerThrough`); nothing signs by itself. To keep the answer's text out of the

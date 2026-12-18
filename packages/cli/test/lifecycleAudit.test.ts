@@ -90,6 +90,18 @@ describe("lifecycle refusal audit", () => {
     expect(audit.map((e) => e.command)).toEqual(["cleanup"]);
   }, 60_000);
 
+  test("the audit store records nothing for an initiative it does not hold", async () => {
+    world = createWorld();
+    const state = openContext(world.rt()).state;
+    await state.recordAudit("NOPE-1", {
+      command: "deliver",
+      code: "stale",
+      outcome: "refused",
+      at: new Date(0).toISOString(),
+    });
+    expect(await state.audit("NOPE-1")).toEqual([]);
+  });
+
   test("an unknown initiative and a usage error leave nothing", async () => {
     world = createWorld();
     await world.cli(["verify", "NOPE-9"]);

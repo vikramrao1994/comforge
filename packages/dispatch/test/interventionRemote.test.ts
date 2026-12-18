@@ -531,6 +531,28 @@ describe("R7 review: a detail is owned by the job's own dispatcher and bound ful
       ok: false,
       reason: "detail-malformed",
     });
+    // Valid JSON of the wrong shape (an extra field, a non-string text): malformed too.
+    const shaped = {
+      ...e,
+      data: {
+        ...d,
+        sealed: seal(
+          host.publicKeyPem,
+          JSON.stringify({
+            requestId: REQ,
+            kind: "question",
+            text: 42,
+            options: [],
+            capability: null,
+          }),
+          interventionBinding(d),
+        ),
+      },
+    };
+    expect(openInterventionDetail(shaped, host.privateKeyPem, exp(), T0)).toEqual({
+      ok: false,
+      reason: "detail-malformed",
+    });
   });
 
   test("a second source scoped to the repository cannot plant a detail on another dispatcher's job", async () => {
@@ -570,11 +592,7 @@ describe("R7 review: a detail is owned by the job's own dispatcher and bound ful
         T0,
       ),
     );
-    const real = interventionDetailEvent(record(), ctx, host);
-    expect((await receiver.handle(await signedDelivery(real, "a".repeat(32), T0))).status).toBe(
-      200,
-    );
-    // The other source seals its own text for the same job and request, later.
+    // The other source seals its own text for the same job and request, and gets there first.
     const forged = interventionDetailEvent(
       record({ text: "Wire the money?", createdAt: new Date(T0 + 5000).toISOString() }),
       ctx,
@@ -582,9 +600,26 @@ describe("R7 review: a detail is owned by the job's own dispatcher and bound ful
     );
     await receiver.handle(await signedDelivery(forged, "b".repeat(32), T0));
     const feed = openStoreReader(dir, { sources: cfgR.sources, now: () => T0 }).feed(REPO);
-    const got = feed?.interventionDetail?.(JOB);
-    const opened = openInterventionDetail(got?.event, host.privateKeyPem, exp(), T0);
-    expect(opened.ok && opened.detail.text).toBe("Which colour?");
+    // Not the job's own dispatcher's: never offered (at worst the host sees none yet).
+    expect(feed?.interventionDetail?.(JOB)?.event ?? null).toBeNull();
+    // A detail from a source that did not opt in is refused outright.
+    const plain = ReceiverConfigSchema.parse({
+      schema: RECEIVER_CONFIG_SCHEMA,
+      sources: [{ id: "owner", secretEnv: "A", repositories: [REPO] }],
+    });
+    const strict = createDispatchReceiver({
+      config: plain,
+      store: openEventStore(
+        mkdtempSync(path.join(tmpdir(), "comforge-receiver-")),
+        plain.retention,
+      ),
+      env: { A: "a".repeat(32) },
+      now: () => T0,
+    });
+    const refusedDetail = await strict.handle(
+      await signedDelivery(interventionDetailEvent(record(), ctx, host), "a".repeat(32), T0),
+    );
+    expect(refusedDetail.status).toBe(422);
     // Once the job's own events say it was answered, the detail is no longer offered.
     await receiver.handle(
       await signedDelivery(
