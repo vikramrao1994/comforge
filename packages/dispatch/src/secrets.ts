@@ -53,6 +53,9 @@ const MAX_FILE = 65_536;
 
 export type SecretSource = "environment" | "file" | "provider";
 
+/** One order everywhere: by UTF-16 code unit, never by locale (a digest must not vary by host). */
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
  * Variables that belong to the dispatcher's control plane or its publication: refused as a name
  * and as a source (`from`), so no alias reaches them either.
@@ -68,6 +71,9 @@ const CONTROL_PLANE: readonly RegExp[] = [
   /^SSH_/,
   /^GIT_/,
   /^GPG_/,
+  // Publication and signing credentials of other ecosystems (blind review of #178).
+  /^(?:NPM|PYPI|TWINE|CARGO_REGISTRY|DOCKER|GITLAB|COSIGN|SIGSTORE)_/,
+  /SIGNING_KEY|WEBHOOK_SECRET/,
 ];
 
 /** Variables that configure the process rather than the work: never set through this feature. */
@@ -105,8 +111,28 @@ const RESERVED = new Set([
   "HTTPS_PROXY",
   "ALL_PROXY",
   "NO_PROXY",
+  "PYTHONHOME",
+  "RUBYLIB",
+  "JAVA_TOOL_OPTIONS",
+  "_JAVA_OPTIONS",
+  "JDK_JAVA_OPTIONS",
+  "GOFLAGS",
+  "RUSTC_WRAPPER",
+  "CARGO_HOME",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "CURL_CA_BUNDLE",
+  "REQUESTS_CA_BUNDLE",
+  "BUN_INSTALL",
+  "EDITOR",
+  "VISUAL",
+  "PAGER",
+  "CC",
+  "CXX",
+  "CDPATH",
+  "PS4",
 ]);
-const RESERVED_PREFIX = /^(?:LD_|DYLD_|LC_)/;
+const RESERVED_PREFIX = /^(?:LD_|DYLD_|LC_|XDG_|PIP_|UV_)/;
 
 /** Why a variable may not be passed, or null. `role`: the agent's name for it, or its source. */
 export function secretNameProblem(name: string, role: "name" | "from"): string | null {
@@ -148,7 +174,7 @@ export function secretScope(config: DispatchConfig, repositoryKey: string): Secr
   if (!entry || !policy || policy.pass.length === 0) return null;
   const entries = policy.pass
     .map((p) => ({ name: p.name, from: p.from ?? p.name, required: p.required }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => byCodeUnit(a.name, b.name));
   const file = policy.source === "file" ? (policy.file ?? null) : null;
   // What is approved: the repository, where values come from, and which name each becomes.
   // `required` is left out: it never widens what an agent can have.
@@ -186,7 +212,7 @@ export interface ApprovedSecrets {
 export function scopeApproved(scope: SecretScope | null, approved?: ApprovedSecrets): boolean {
   if (scope === null) return true;
   if (!approved || approved.scope !== scope.digest) return false;
-  const names = [...approved.names].sort();
+  const names = [...approved.names].sort(byCodeUnit);
   return names.length === scope.names.length && names.every((n, i) => n === scope.names[i]);
 }
 
@@ -204,7 +230,11 @@ export function clientSecretSupport(
   if (scope === null) return { client: "none", conflicts: [] };
   if (!capability) return { client: "unsupported", conflicts: [] };
   const login = capability.clientLogin.map((p) => new RegExp(p));
-  const conflicts = scope.names.filter((n) => login.some((re) => re.test(n)));
+  // A name that would change the client's sign-in, or a source that is its own login credential
+  // (the dispatcher's Anthropic key handed over as LLM_KEY): both refused for it.
+  const conflicts = scope.entries
+    .filter((e) => login.some((re) => re.test(e.name) || re.test(e.from)))
+    .map((e) => e.name);
   return conflicts.length > 0
     ? { client: "conflict", conflicts }
     : { client: "supported", conflicts: [] };
@@ -245,7 +275,7 @@ const realOr = (p: string) => {
 
 /**
  * Reads an operator env file: a regular file (never a link), owned by this user, readable by
- * nobody else, outside every checkout and the dispatcher's state. Problems carry codes only.
+ * nobody else, outside every configured and governed checkout. Problems carry codes only.
  */
 export function readSecretFile(
   file: string,
@@ -314,6 +344,34 @@ export interface SecretResolution {
 }
 
 /**
+ * Why this client cannot be given the repository's secrets, from the configuration alone, or
+ * null. Checked before a checkout is made, and again at launch.
+ */
+export function secretClientRefusal(
+  support: ClientSecretSupport,
+  agent: string,
+): SecretResolution | null {
+  const refused = (remediation: string, detail: SecretResolution["detail"]): SecretResolution => ({
+    ok: false,
+    reason: "secrets-refused",
+    remediation,
+    detail,
+    values: {},
+  });
+  if (support.client === "unsupported")
+    return refused(
+      `${agent} cannot be given this repository's secrets: use a client that supports secret passthrough (claude-code, codex), or remove agentPolicy.secrets`,
+      { agent, problem: "client-unsupported" },
+    );
+  if (support.client === "conflict")
+    return refused(
+      `${support.conflicts.join(", ")} would change ${agent}'s own sign-in, or is read from its own login credential: pass it to another client, or leave it out`,
+      { agent, problem: "client-login", names: support.conflicts.join(",") },
+    );
+  return null;
+}
+
+/**
  * The launch's secrets: checked against the client, the grant and the control plane, then
  * resolved fresh from their source. Pure except for the file read and the provider call.
  */
@@ -336,18 +394,8 @@ export async function resolveSecrets(input: {
     remediation: string,
     detail: SecretResolution["detail"],
   ): SecretResolution => ({ ok: false, reason, remediation, detail, ...none });
-  if (input.support.client === "unsupported")
-    return refuse(
-      "secrets-refused",
-      `${input.agent} cannot be given this repository's secrets: use a client that supports secret passthrough (claude-code, codex), or remove agentPolicy.secrets`,
-      { agent: input.agent, problem: "client-unsupported" },
-    );
-  if (input.support.client === "conflict")
-    return refuse(
-      "secrets-refused",
-      `${input.support.conflicts.join(", ")} would change ${input.agent}'s own sign-in: pass it to another client, or leave it out`,
-      { agent: input.agent, problem: "client-login", names: input.support.conflicts.join(",") },
-    );
+  const client = secretClientRefusal(input.support, input.agent);
+  if (client) return client;
   if (!scopeApproved(scope, input.approved))
     return refuse(
       "secrets-unapproved",
@@ -374,7 +422,7 @@ export async function resolveSecrets(input: {
         : refuse(
             "secrets-refused",
             file.problem === "inside-checkout"
-              ? "the secrets file lies inside a checkout or the dispatcher's state: keep it elsewhere"
+              ? "the secrets file lies inside a checkout: keep it elsewhere"
               : file.problem === "readable-by-others"
                 ? "the secrets file is readable by others: chmod 600 it"
                 : `the secrets file is unsafe (${file.problem}): use a regular file you own, not a link`,

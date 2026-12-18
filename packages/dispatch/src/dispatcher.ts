@@ -135,6 +135,7 @@ import {
   resolveSecrets,
   type SecretProvider,
   scopeApproved,
+  secretClientRefusal,
   secretScope,
 } from "./secrets.ts";
 import {
@@ -3626,6 +3627,21 @@ export function createDispatcher(options: DispatcherOptions) {
             retryable: true,
             remediation: `${agentId} cannot enforce this repository's ${refused.capability} policy: use a client that can, or acknowledge it in agentPolicy.unenforced.${agentId}`,
             detail: { capability: refused.capability, agent: agentId },
+          });
+        // Issue #178: a client that cannot be given this repository's secrets, also before a checkout.
+        const secretsRefused = secretClientRefusal(
+          { client: policy.secrets.client, conflicts: policy.secrets.conflicts },
+          agentId,
+        );
+        if (secretsRefused)
+          return await preflightFailed({
+            check: "secrets",
+            ok: false,
+            reason: secretsRefused.reason,
+            source: "dispatch-config",
+            retryable: true,
+            remediation: secretsRefused.remediation,
+            detail: secretsRefused.detail,
           });
       }
 

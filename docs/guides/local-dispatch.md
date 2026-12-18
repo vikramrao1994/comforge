@@ -1164,11 +1164,13 @@ would hand a new contributor for a day:
 What is refused, in the configuration and again at launch:
 
 - wildcards and prefixes: each variable is named;
-- GitHub and publication tokens (`GH_*`, `GITHUB_*`, anything with `GITHUB_TOKEN`, `NPM_TOKEN`,
-  `NODE_AUTH_TOKEN`), Comforge's own variables (`COMFORGE_*`), Git and SSH variables, and every
-  webhook's `secretEnv`, as a name and as a `from`;
+- GitHub and publication tokens (`GH_*`, `GITHUB_*`, anything with `GITHUB_TOKEN`, `NPM_*`,
+  `NODE_AUTH_TOKEN`, `PYPI_*`, `TWINE_*`, `CARGO_REGISTRY_*`, `DOCKER_*`, `GITLAB_*`), signing
+  keys (`COSIGN_*`, `GPG_*`, anything with `SIGNING_KEY`), webhook secrets (anything with
+  `WEBHOOK_SECRET`, and every webhook's `secretEnv`), Comforge's own variables (`COMFORGE_*`) and
+  Git and SSH variables, as a name and as a `from`;
 - variables that configure the process rather than the work (`PATH`, `HOME`, `NODE_OPTIONS`,
-  `LD_*`, `DYLD_*`, proxies);
+  `LD_*`, `DYLD_*`, `XDG_*`, proxies, CA bundles, JVM, Python, Go and compiler options);
 - a value equal to one of the dispatcher's own control-plane credentials, whatever it is called
   (`secrets-refused`): use a key made for development;
 - a secrets file inside a checkout, linked, or readable by others.
@@ -1185,8 +1187,9 @@ server's descriptions are never read for it.
 | Codex | yes | `OPENAI_*`, `CODEX_*`: they could replace its ChatGPT sign-in |
 | OpenCode, declared adapters | no | they read provider keys from their environment for their own model calls |
 
-A client that cannot be given a repository's secrets, or one a name would sign in differently, is
-refused for that repository (`secrets-refused`) before any launch. Pass `OPENAI_API_KEY` to a
+A client that cannot be given a repository's secrets, one a name would sign in differently, or one
+whose own login credential a `from` would read (`{ "name": "LLM_KEY", "from": "ANTHROPIC_API_KEY" }`
+for Claude Code) is refused for that repository (`secrets-refused`), before a checkout is made. Pass `OPENAI_API_KEY` to a
 repository whose agent is Claude Code, not Codex.
 
 ### Approve the scope
@@ -1219,6 +1222,13 @@ is read, and warns that the agent can read the values. At launch, a missing or e
 value blocks the job before any launch is spent (`secrets-missing`, naming the variable and its
 source); set it and `dispatch retry JOB`, under the same authorization. Rotating a key needs
 nothing more: the next launch reads the new value.
+
+What else can read the values: everything that runs as the agent's user. An MCP server the policy
+declares (`"mode": "declared"`) is started by the client with the client's environment, secrets
+included; a `proxied` one gets only its own `env`. A secrets file shared by several repositories
+is readable by each of their agents (they run as the same user): keep one file per repository, and
+run unattended dispatch as a dedicated user or in a container. `doctor` reads the file or asks the
+provider for every name each time it runs, to check presence.
 
 What the dispatcher keeps: names, the scope digest and the outcome, never a value. Exact values
 the agent prints are masked (`[redacted]`) in the output and outcome it keeps, and in what it

@@ -367,6 +367,7 @@ export {
   type SecretScope,
   type SecretSource,
   scopeApproved,
+  secretClientRefusal,
   secretNameProblem,
   secretScope,
 } from "./secrets.ts";

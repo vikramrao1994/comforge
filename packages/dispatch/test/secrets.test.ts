@@ -137,6 +137,21 @@ describe("configuration: explicit, named, never a wildcard or a control-plane cr
       "DYLD_INSERT_LIBRARIES",
       "GIT_ASKPASS",
       "SSH_AUTH_SOCK",
+      // From the blind environment review: publication, signing and tool-configuring variables.
+      "NPM_PUBLISH_TOKEN",
+      "PYPI_TOKEN",
+      "TWINE_PASSWORD",
+      "CARGO_REGISTRY_TOKEN",
+      "DOCKER_PASSWORD",
+      "GITLAB_TOKEN",
+      "COSIGN_PRIVATE_KEY",
+      "RELEASE_SIGNING_KEY",
+      "SLACK_WEBHOOK_SECRET",
+      "SSL_CERT_FILE",
+      "REQUESTS_CA_BUNDLE",
+      "JAVA_TOOL_OPTIONS",
+      "XDG_CONFIG_HOME",
+      "PYTHONHOME",
     ]) {
       expect(parse(envSecrets([{ name }]))).toThrow();
       if (/^[A-Z][A-Z0-9_]*$/.test(name))
@@ -358,6 +373,25 @@ describe("runtime: the approved values reach the agent's own environment, and no
     expect(job.reason).toBe("secrets-refused");
     expect(job.authorization?.launchesUsed).toBe(0);
     expect(agentRuns(r)).toHaveLength(0);
+  });
+});
+
+describe("ordering: names sort the same way when made and when checked", () => {
+  test("names whose order differs by locale (APP_KEY, APPX_KEY) are still approvable", async () => {
+    const r = rig({
+      config: withSecrets(envSecrets([{ name: "APP_KEY" }, { name: "APPX_KEY" }])),
+      env: { APP_KEY: KEY, APPX_KEY: KEY_2 },
+    });
+    const id = await queued(r);
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST });
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect([job.state, job.reason]).toEqual(["completed", null]);
+    expect(agentRuns(r)[0]?.env.APPX_KEY).toBe(KEY_2);
+    expect(
+      secretScope(withSecrets(envSecrets([{ name: "APP_KEY" }, { name: "APPX_KEY" }])), "widgets")
+        ?.names,
+    ).toEqual(["APPX_KEY", "APP_KEY"]);
   });
 });
 
@@ -627,6 +661,20 @@ describe("clients: feature-negotiated, never claimed", () => {
     const job = (await r.store.get(id)) as JobRecord;
     expect(job.reason).toBe("secrets-refused");
     expect(agentRuns(r)).toHaveLength(0);
+    // Refused from the configuration alone: before a checkout is made.
+    expect(r.world.initiatives.size).toBe(0);
+  });
+
+  test("a source that is the client's own login credential is refused, under any name", () => {
+    const claude = BUILT_IN_AGENTS.find((a) => a.id === "claude-code");
+    for (const from of ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]) {
+      const c = withSecrets(envSecrets([{ name: "LLM_KEY", from }]));
+      expect(effectivePolicy(c, "widgets", claude as never).secrets.client).toBe("conflict");
+    }
+    const viaOpenai = withSecrets(envSecrets([{ name: "LLM_KEY", from: "OPENAI_API_KEY" }]));
+    expect(effectivePolicy(viaOpenai, "widgets", codex).secrets.client).toBe("conflict");
+    // For Claude Code, an OpenAI key is just a development key.
+    expect(effectivePolicy(viaOpenai, "widgets", claude as never).secrets.client).toBe("supported");
   });
 
   test("a policy without secrets keeps its earlier digest", () => {
