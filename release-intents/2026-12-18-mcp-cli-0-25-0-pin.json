@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.25.0, whose verify takes the dispatcher's scoped verification environment.",
+  "breaking": null,
+  "covers": [
+    "689e2449f02b09b512afdd7ad02a84232e6099b3"
+  ]
+}
