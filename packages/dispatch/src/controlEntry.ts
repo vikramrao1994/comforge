@@ -54,6 +54,7 @@ export {
   safeInputName,
 } from "./inputs.ts";
 // 0.4.0 (issue #175 revision, R3): answers to an agent's request, for a host that composes them.
+// Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export {
   ANSWER_MARKER,
   ANSWER_REFUSALS,
@@ -63,12 +64,22 @@ export {
   AnswerRefusal,
   type AnswerRefusalReason,
   AnswerSchema,
+  answerBinding,
   answerComment,
   answerSigningBytes,
   answersInComment,
+  type DetailRefusal,
+  detailEventKey,
+  INTERVENTION_DETAIL_EVENT_TYPE,
   INTERVENTION_KINDS,
+  type InterventionDetailEvent,
+  interventionBinding,
+  interventionDetailEvent,
   MAX_ANSWER_LIFETIME_MS,
+  openInterventionDetail,
+  parseInterventionDetailEvent,
   prepareAnswer,
+  sealAnswerText,
   signAnswerThrough,
   verifyAnswer,
 } from "./intervention.ts";
@@ -93,3 +104,4 @@ export {
   type RestorePreparedOptions,
   restorePrepared,
 } from "./prepared.ts";
+export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";

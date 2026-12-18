@@ -559,6 +559,12 @@ export const INPUTS = {
       events: z.number().int().min(1).max(100).optional().describe("Newest events to include (20)"),
     })
     .strict(),
+  comforge_dispatch_intervention: z
+    .object({
+      repository: RepositoryId,
+      job: DispatchJobId,
+    })
+    .strict(),
   comforge_dispatch_events: z
     .object({
       repository: RepositoryId,
@@ -891,6 +897,16 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     writes: false,
     destructive: false,
   },
+  comforge_dispatch_intervention: {
+    name: "comforge_dispatch_intervention",
+    title: "Dispatch request detail",
+    description:
+      "The newest request a dispatched agent made on one job (available, expired or missing), with its detail still sealed to the host's own key: open it with openInterventionDetail. Never the plain text; answering is a signed answer the owner decides.",
+    profiles: READ,
+    executes: false,
+    writes: false,
+    destructive: false,
+  },
   comforge_dispatch_events: {
     name: "comforge_dispatch_events",
     title: "Dispatch events",
@@ -965,6 +981,7 @@ export const TOOLSETS = {
     "comforge_dispatch_status",
     "comforge_dispatch_jobs",
     "comforge_dispatch_job",
+    "comforge_dispatch_intervention",
     "comforge_dispatch_events",
   ],
   maintenance: [
@@ -1005,6 +1022,7 @@ export const DISPATCH_TOOLS: readonly ToolName[] = [
   "comforge_dispatch_status",
   "comforge_dispatch_jobs",
   "comforge_dispatch_job",
+  "comforge_dispatch_intervention",
   "comforge_dispatch_events",
 ];
 

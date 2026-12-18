@@ -1337,6 +1337,7 @@ export const HANDLERS: {
   comforge_dispatch_status: (c) => dispatchStatus(c),
   comforge_dispatch_jobs: (c, input) => dispatchJobs(c, input),
   comforge_dispatch_job: (c, input) => dispatchJob(c, input),
+  comforge_dispatch_intervention: (c, input) => dispatchIntervention(c, input),
   comforge_dispatch_events: (c, input) => dispatchEvents(c, input),
 };
 
@@ -1437,6 +1438,30 @@ async function dispatchJob(
   return success(
     "comforge_dispatch_job",
     `${String(job.ticket ?? input.job)}: ${String(job.state ?? "unknown")}`,
+    data,
+  );
+}
+
+/**
+ * Revision 2 (R7): a job's newest request detail, as the feed received it: still sealed to the
+ * host's recipient key (this server never holds it). A feed without the query is refused.
+ */
+async function dispatchIntervention(
+  c: CallContext,
+  input: { job: string },
+): Promise<HandlerOutcome> {
+  const feed = c.dispatch as DispatchFeed | undefined;
+  if (feed && typeof feed.interventionDetail !== "function")
+    throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, {
+      repository: c.binding?.id ?? c.remote?.id ?? null,
+      reason: "intervention-unsupported",
+    });
+  const data = await dispatchRead(c, "comforge_dispatch_intervention", (f) =>
+    (f.interventionDetail as (job: string) => unknown)(input.job),
+  );
+  return success(
+    "comforge_dispatch_intervention",
+    `${input.job}: request detail ${String(data.state ?? "missing")}`,
     data,
   );
 }

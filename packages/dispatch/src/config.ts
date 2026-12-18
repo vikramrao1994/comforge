@@ -408,6 +408,12 @@ export const DispatchConfigSchema = z
           .array(z.string().regex(/^[0-9a-f]{16}$/))
           .max(100)
           .default([]),
+        /**
+         * Revision 2 (R7): this dispatcher's X25519 private key (PKCS#8 PEM), for answers a host
+         * sealed to it. A regular file you own that nobody else can read; `doctor` shows its
+         * public key and id for hosts to pin. Absent: sealed answers are refused.
+         */
+        answerKeyFile: AbsolutePath.optional(),
       })
       .strict()
       .default({

@@ -130,6 +130,11 @@ export interface DispatchFeed {
    * resumes after. A feed without it is refused for `order: "newest"`, never re-sorted here.
    */
   tail?(options: { limit?: number; types?: readonly string[] }): unknown;
+  /**
+   * Optional (revision 2, R7): a job's newest request detail, sealed to the host's key
+   * (`{ state, requestId, event }`). Without it `comforge_dispatch_intervention` is refused.
+   */
+  interventionDetail?(jobId: string): unknown;
   /** Changes when the feed's events or heartbeat change: what a resource subscription watches. */
   version?(): string;
 }

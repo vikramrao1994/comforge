@@ -49,6 +49,7 @@ import {
   webhookKey,
   writeAtomic,
 } from "./events.ts";
+import { INTERVENTION_DETAIL_EVENT_TYPE, parseInterventionDetailEvent } from "./intervention.ts";
 import {
   LIFECYCLE_EVENT_TYPE,
   LIFECYCLE_REFUSAL_EVENT_TYPE,
@@ -79,6 +80,8 @@ export const ReceiverSourceSchema = z
     lifecycle: z.boolean().optional(),
     /** Revision 2 (R9): also accept this sender's refused lifecycle actions. */
     lifecycleRefusals: z.boolean().optional(),
+    /** Revision 2 (R7): also keep this sender's sealed request details (never opened here). */
+    interventionDetail: z.boolean().optional(),
   })
   .strict();
 export type ReceiverSource = z.infer<typeof ReceiverSourceSchema>;
@@ -584,7 +587,13 @@ export function createDispatchReceiver(input: {
         const lifecycleType = typeOf === LIFECYCLE_EVENT_TYPE;
         let event: DispatchCloudEvent;
         let kind: "job" | "heartbeat" | "lifecycle";
-        if (typeOf === LIFECYCLE_REFUSAL_EVENT_TYPE) {
+        if (typeOf === INTERVENTION_DETAIL_EVENT_TYPE) {
+          if (!sender.interventionDetail) return refuse(422, "invalid:type");
+          const l = parseInterventionDetailEvent(JSON.parse(body));
+          if (!l.ok) return refuse(422, `invalid:${l.field}`);
+          event = l.event as unknown as DispatchCloudEvent;
+          kind = "lifecycle";
+        } else if (typeOf === LIFECYCLE_REFUSAL_EVENT_TYPE) {
           if (!sender.lifecycleRefusals) return refuse(422, "invalid:type");
           const l = parseLifecycleRefusalEvent(JSON.parse(body));
           if (!l.ok) return refuse(422, `invalid:${l.field}`);
@@ -827,6 +836,17 @@ export interface RepositoryFeed {
     events: EventsPage["events"];
     resumeAfter: number | null;
   };
+  /**
+   * Revision 2 (R7): the newest sealed detail of a job's request, as received (never opened: the
+   * host opens it with its own key, `openInterventionDetail`). `missing` when none arrived,
+   * `expired` once its request expired. The caller authorizes its principal for this repository
+   * and job first; the feed itself is already scoped to one repository.
+   */
+  interventionDetail?(jobId: string): {
+    state: "available" | "expired" | "missing";
+    requestId: string | null;
+    event: unknown | null;
+  };
   /** Changes whenever the repository's stored events or the sender's heartbeat change. */
   version(): string;
 }
@@ -840,8 +860,14 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
   // Arrival order is not journal order (at-least-once, lookback): each job folds by sequence.
   const byJob = new Map<string, DispatchCloudEvent[]>();
   for (const { event } of events) {
-    // Lifecycle events are an initiative's, never a job's: not folded into a job.
-    if ((event.type as string) === LIFECYCLE_EVENT_TYPE) continue;
+    // Lifecycle events are an initiative's, never a job's: not folded into a job. Nor is a sealed
+    // request detail (its own query), nor a refused lifecycle action.
+    if (
+      (event.type as string) === LIFECYCLE_EVENT_TYPE ||
+      (event.type as string) === LIFECYCLE_REFUSAL_EVENT_TYPE ||
+      (event.type as string) === INTERVENTION_DETAIL_EVENT_TYPE
+    )
+      continue;
     const list = byJob.get(event.data.jobId) ?? [];
     list.push(event);
     byJob.set(event.data.jobId, list);
@@ -1173,6 +1199,22 @@ export function createFeedReader(
             out.push({ seq: l.seq, receivedAt: l.receivedAt, event: l.event });
           }
           return { events: out, nextCursor: cursor, more, gap, ahead: null };
+        },
+        interventionDetail(jobId) {
+          let newest: StoredEvent | null = null;
+          for (const l of lines())
+            if (
+              (l.event.type as string) === INTERVENTION_DETAIL_EVENT_TYPE &&
+              l.event.data.jobId === jobId
+            )
+              newest = l;
+          if (!newest) return { state: "missing" as const, requestId: null, event: null };
+          const d = newest.event.data as unknown as { requestId: string; expiresAt: string };
+          return {
+            state: Date.parse(d.expiresAt) <= now() ? ("expired" as const) : ("available" as const),
+            requestId: d.requestId,
+            event: newest.event,
+          };
         },
         tail(o = {}) {
           const all = lines();

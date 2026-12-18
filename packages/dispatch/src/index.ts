@@ -391,6 +391,19 @@ export function agentRegistryFor(
     registry.register(makeDeclared(id, definition));
   return registry;
 }
+// Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
+export {
+  answerBinding,
+  type DetailRefusal,
+  detailEventKey,
+  INTERVENTION_DETAIL_EVENT_TYPE,
+  type InterventionDetailEvent,
+  interventionBinding,
+  interventionDetailEvent,
+  openInterventionDetail,
+  parseInterventionDetailEvent,
+  sealAnswerText,
+} from "./intervention.ts";
 // Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
 export {
   createMcpProxy,
@@ -399,3 +412,4 @@ export {
   PROXY_REFUSAL,
   toolSchemaDigest,
 } from "./mcpProxy.ts";
+export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";

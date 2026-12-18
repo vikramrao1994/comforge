@@ -28,6 +28,7 @@ import path from "node:path";
 import { z } from "zod";
 import { type LifecycleCloudEvent, lifecycleEventKey } from "./lifecycle.ts";
 import { JOB_ID, JOB_STATES, type JobState, TicketId } from "./model.ts";
+import { sealKeyId } from "./seal.ts";
 import type { DispatchEvent } from "./store.ts";
 
 export const CLOUD_EVENTS_SPEC = "1.0";
@@ -341,6 +342,31 @@ export const WebhookTargetSchema = z
      * of these repositories. Off unless set.
      */
     lifecycleRefusals: z.boolean().optional(),
+    /**
+     * Revision 2 (R7): this target is a host that answers agents' requests. Each pending
+     * request's detail (its text, options and capability) is sealed to this pinned X25519 key and
+     * sent to it alone; nothing else ever carries that text. Absent: ids and states only.
+     */
+    interventionDetail: z
+      .object({
+        recipientKeyId: z.string().regex(/^[0-9a-f]{16}$/),
+        recipientPublicKeyPem: z.string().min(40).max(1024),
+      })
+      .strict()
+      .superRefine((r, ctx) => {
+        let id: string | null = null;
+        try {
+          id = sealKeyId(r.recipientPublicKeyPem);
+        } catch {
+          id = null;
+        }
+        if (id !== r.recipientKeyId)
+          ctx.addIssue({
+            code: "custom",
+            message: "recipientKeyId is not the id of an X25519 recipientPublicKeyPem",
+          });
+      })
+      .optional(),
   })
   .strict();
 export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;

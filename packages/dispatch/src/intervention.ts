@@ -2,6 +2,7 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { canonicalJson, keyIdFor } from "@comforge/core";
 import { z } from "zod";
 import { GitHubId, IsoTime, Positive, RepositoryName, Sha40, Sha64 } from "./model.ts";
+import { openSeal, SealError, type Sealed, SealedSchema, seal } from "./seal.ts";
 import { redact } from "./supervisor.ts";
 
 /**
@@ -44,6 +45,8 @@ export const ANSWER_REFUSALS = [
   "answer-local-disabled",
   /** A signed answer where signed authorization is off (`authorization.signed`). */
   "answer-signed-disabled",
+  /** A sealed answer this dispatcher cannot open (no answer key, or another one). */
+  "answer-sealed-unreadable",
 ] as const;
 export type AnswerRefusalReason = (typeof ANSWER_REFUSALS)[number];
 
@@ -117,7 +120,9 @@ export const AnswerSchema = z
     requestId: RequestId,
     /** The checkout head the request was made at: an answer to another state is refused. */
     head: Sha40,
-    text: z.string().min(1).max(4000),
+    /** The answer in plain text, or (revision 2, R7) `sealedText`: one of them, never both. */
+    text: z.string().min(1).max(4000).optional(),
+    sealedText: SealedSchema.optional(),
     issuedAt: IsoTime,
     expiresAt: IsoTime,
   })
@@ -126,7 +131,41 @@ export const AnswerSchema = z
     (a) => Date.parse(a.expiresAt) - Date.parse(a.issuedAt) <= MAX_ANSWER_LIFETIME_MS,
     "an answer lives at most 7 days",
   )
-  .refine((a) => Date.parse(a.expiresAt) > Date.parse(a.issuedAt), "expires after it is issued");
+  .refine((a) => Date.parse(a.expiresAt) > Date.parse(a.issuedAt), "expires after it is issued")
+  .refine(
+    (a) => (a.text === undefined) !== (a.sealedText === undefined),
+    "text or sealedText, one of them",
+  );
+
+/** What a sealed answer's seal binds: the request it answers and the answer's own id. */
+export function answerBinding(a: {
+  repositoryId: number | string;
+  jobId: string;
+  requestId: string;
+  head: string;
+  answerId: string;
+}): string {
+  return [
+    "comforge-dispatch-answer/v1",
+    String(a.repositoryId),
+    a.jobId,
+    a.requestId,
+    a.head,
+    a.answerId,
+  ].join("\n");
+}
+
+/**
+ * For a host (revision 2, R7): the answer's text sealed to the dispatcher's own answer key
+ * (`doctor` names it), so the answer never sits in a comment in plain text.
+ */
+export function sealAnswerText(
+  dispatcherPublicKeyPem: string,
+  text: string,
+  answer: Parameters<typeof answerBinding>[0],
+): Sealed {
+  return seal(dispatcherPublicKeyPem, text, answerBinding(answer));
+}
 export type Answer = z.infer<typeof AnswerSchema>;
 
 export const AnswerEnvelopeSchema = z
@@ -243,3 +282,247 @@ export function answersInComment(body: string): unknown[] {
 
 /** The answer's digest: what the journal records instead of its text. */
 export const answerDigest = (text: string) => createHash("sha256").update(text).digest("hex");
+
+// --- Remote delivery of a request's detail (issue #175, owner revision 2, R7) ------------------
+
+/**
+ * A request's detail (its sanitized text, options and capability), sealed to one host's pinned
+ * recipient key and sent only to a webhook target that names that key. Everything else that
+ * leaves the dispatcher about a request (events, the feed) carries its id, kind and state only.
+ * The seal's binding is the request's exact identity, so a detail cannot be moved to another
+ * request, job, repository, head or expiry; the event id is derived from the request and the
+ * recipient, so a repeat is a duplicate.
+ */
+export const INTERVENTION_DETAIL_EVENT_TYPE = "io.comforge.dispatch.intervention.detail.v1";
+
+export interface InterventionDetailEvent {
+  specversion: "1.0";
+  id: string;
+  source: string;
+  type: typeof INTERVENTION_DETAIL_EVENT_TYPE;
+  subject: string;
+  time: string;
+  datacontenttype: "application/json";
+  data: {
+    schemaVersion: 1;
+    repositoryId: string;
+    repository: string;
+    jobId: string;
+    requestId: string;
+    kind: InterventionKind;
+    specDigest: string;
+    head: string;
+    attempt: number;
+    expiresAt: string;
+    sealed: Sealed;
+  };
+}
+
+/** What the seal binds: every identity the detail belongs to. */
+export function interventionBinding(d: {
+  repositoryId: string | number;
+  jobId: string;
+  requestId: string;
+  kind: string;
+  specDigest: string;
+  head: string;
+  expiresAt: string;
+}): string {
+  return [
+    "comforge-dispatch-intervention/v1",
+    String(d.repositoryId),
+    d.jobId,
+    d.requestId,
+    d.kind,
+    d.specDigest,
+    d.head,
+    d.expiresAt,
+  ].join("\n");
+}
+
+const detailId = (requestId: string, recipientKeyId: string) =>
+  `detail-${createHash("sha256").update(`${requestId}\n${recipientKeyId}`).digest("hex").slice(0, 40)}`;
+
+export function interventionDetailEvent(
+  r: {
+    requestId: string;
+    kind: InterventionKind;
+    text: string;
+    options: readonly string[];
+    capability: string | null;
+    attempt: number;
+    specDigest: string;
+    head: string;
+    createdAt: string;
+    expiresAt: string;
+  },
+  context: { repositoryId: number; repository: string; jobId: string },
+  recipient: { publicKeyPem: string },
+): InterventionDetailEvent {
+  const data = {
+    schemaVersion: 1 as const,
+    repositoryId: String(context.repositoryId),
+    repository: context.repository,
+    jobId: context.jobId,
+    requestId: r.requestId,
+    kind: r.kind,
+    specDigest: r.specDigest,
+    head: r.head,
+    attempt: r.attempt,
+    expiresAt: r.expiresAt,
+  };
+  const plaintext = JSON.stringify({
+    requestId: r.requestId,
+    kind: r.kind,
+    text: sanitizeText(r.text, 2000),
+    options: r.options.map((o) => sanitizeText(o, 200)).slice(0, 8),
+    capability: r.capability ? sanitizeText(r.capability, 200) : null,
+  });
+  const sealed = seal(recipient.publicKeyPem, plaintext, interventionBinding(data));
+  return {
+    specversion: "1.0",
+    id: detailId(r.requestId, sealed.recipientKeyId),
+    source: `urn:comforge:repository:${context.repositoryId}:dispatcher`,
+    type: INTERVENTION_DETAIL_EVENT_TYPE,
+    subject: `jobs/${context.jobId}`,
+    time: r.createdAt,
+    datacontenttype: "application/json",
+    data: { ...data, sealed },
+  };
+}
+
+export const detailEventKey = (e: Pick<InterventionDetailEvent, "time" | "id">): string =>
+  `${e.time}|00|${e.id}`;
+
+const DetailEnvelope = z
+  .object({
+    specversion: z.literal("1.0"),
+    id: z.string().regex(/^detail-[0-9a-f]{40}$/),
+    source: z.string().max(120),
+    type: z.literal(INTERVENTION_DETAIL_EVENT_TYPE),
+    subject: z.string().max(100),
+    time: IsoTime,
+    datacontenttype: z.literal("application/json"),
+    data: z
+      .object({
+        schemaVersion: z.literal(1),
+        repositoryId: z.string().regex(/^[1-9]\d{0,15}$/),
+        repository: RepositoryName,
+        jobId: z.string().regex(/^job-[0-9a-f]{32}$/),
+        requestId: RequestId,
+        kind: z.enum(INTERVENTION_KINDS),
+        specDigest: Sha64,
+        head: Sha40,
+        attempt: z.number().int().min(1).max(100),
+        expiresAt: IsoTime,
+        sealed: SealedSchema,
+      })
+      .strict(),
+  })
+  .strict();
+
+/** A detail event as the contract allows it (shape, subject, source, id); never opened here. */
+export function parseInterventionDetailEvent(
+  raw: unknown,
+): { ok: true; event: InterventionDetailEvent } | { ok: false; field: string } {
+  const r = DetailEnvelope.safeParse(raw);
+  if (!r.success) {
+    const p = r.error.issues[0]?.path ?? [];
+    return {
+      ok: false,
+      field: p[0] === "data" ? `data.${String(p[1] ?? "")}` : String(p[0] ?? "envelope"),
+    };
+  }
+  const e = r.data;
+  if (e.source !== `urn:comforge:repository:${e.data.repositoryId}:dispatcher`)
+    return { ok: false, field: "source" };
+  if (e.subject !== `jobs/${e.data.jobId}`) return { ok: false, field: "subject" };
+  if (e.id !== detailId(e.data.requestId, e.data.sealed.recipientKeyId))
+    return { ok: false, field: "id" };
+  return { ok: true, event: e as InterventionDetailEvent };
+}
+
+/** Why a host could not read a request's detail (closed codes). */
+export type DetailRefusal =
+  | "detail-malformed"
+  | "detail-mismatch"
+  | "detail-expired"
+  | "detail-wrong-recipient"
+  | "detail-undecryptable";
+
+/**
+ * The host's side: checks a detail event against the request it expects (repository, job,
+ * request, and the head when it knows it), refuses an expired one, opens the seal with its own
+ * private key under the exact binding, and returns the request's text as untrusted, bounded,
+ * sanitized data. Never an instruction.
+ */
+export function openInterventionDetail(
+  raw: unknown,
+  recipientPrivateKeyPem: string,
+  expect: { repositoryId: number | string; jobId: string; requestId: string; head?: string },
+  now: number,
+):
+  | {
+      ok: true;
+      detail: {
+        requestId: string;
+        kind: InterventionKind;
+        text: string;
+        options: string[];
+        capability: string | null;
+        head: string;
+        expiresAt: string;
+        untrusted: true;
+      };
+    }
+  | { ok: false; reason: DetailRefusal } {
+  const p = parseInterventionDetailEvent(raw);
+  if (!p.ok) return { ok: false, reason: "detail-malformed" };
+  const d = p.event.data;
+  if (
+    d.repositoryId !== String(expect.repositoryId) ||
+    d.jobId !== expect.jobId ||
+    d.requestId !== expect.requestId ||
+    (expect.head !== undefined && d.head !== expect.head)
+  )
+    return { ok: false, reason: "detail-mismatch" };
+  if (Date.parse(d.expiresAt) <= now) return { ok: false, reason: "detail-expired" };
+  let text: string;
+  try {
+    text = openSeal(d.sealed, recipientPrivateKeyPem, interventionBinding(d));
+  } catch (error) {
+    if (error instanceof SealError)
+      return {
+        ok: false,
+        reason:
+          error.reason === "seal-wrong-recipient"
+            ? "detail-wrong-recipient"
+            : "detail-undecryptable",
+      };
+    throw error;
+  }
+  const body = JSON.parse(text) as {
+    requestId?: unknown;
+    kind?: unknown;
+    text?: unknown;
+    options?: unknown;
+    capability?: unknown;
+  };
+  if (body.requestId !== d.requestId || body.kind !== d.kind)
+    return { ok: false, reason: "detail-mismatch" };
+  return {
+    ok: true,
+    detail: {
+      requestId: d.requestId,
+      kind: d.kind,
+      text: sanitizeText(String(body.text ?? ""), 2000),
+      options: (Array.isArray(body.options) ? body.options : [])
+        .slice(0, 8)
+        .map((o) => sanitizeText(String(o), 200)),
+      capability: typeof body.capability === "string" ? sanitizeText(body.capability, 200) : null,
+      head: d.head,
+      expiresAt: d.expiresAt,
+      untrusted: true,
+    },
+  };
+}

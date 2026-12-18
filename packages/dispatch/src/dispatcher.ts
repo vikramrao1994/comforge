@@ -1,4 +1,10 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
 import {
   closeSync,
   constants as fsConstants,
@@ -67,8 +73,12 @@ import { clearStagedInputs, inputSetDigest, stageInputs } from "./inputs.ts";
 import {
   AnswerRefusal,
   type AnswerRefusalReason,
+  answerBinding,
   answerDigest,
   answersInComment,
+  detailEventKey,
+  INTERVENTION_DETAIL_EVENT_TYPE,
+  interventionDetailEvent,
   REQUEST_TTL_MS,
   requestIdFor,
   sanitizeText,
@@ -119,6 +129,7 @@ import {
   type RecoveryAction,
   type RecoveryState,
 } from "./recovery.ts";
+import { openSeal, sealKeyId } from "./seal.ts";
 import {
   type Attempt,
   type CleanupState,
@@ -2501,6 +2512,21 @@ export function createDispatcher(options: DispatcherOptions) {
     });
   }
 
+  /** Revision 2 (R7): the answer key's PEM, read only from a private regular file of this user's. */
+  function answerKey(): string | null {
+    const file = config.authorization.answerKeyFile;
+    if (!file) return null;
+    try {
+      const st = lstatSync(file);
+      const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
+      if (!st.isFile() || (st.mode & 0o077) !== 0 || (uid !== undefined && st.uid !== uid))
+        return null;
+      return readRegular(file, 16_384);
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * An answered request whose answer no launch that actually started has received yet: handed
    * to the next launch. A launch that recorded it but never started (a failed spawn) or never
@@ -2598,7 +2624,17 @@ export function createDispatcher(options: DispatcherOptions) {
       ] as const)
         if (!ok) refuse("answer-mismatch", `the answer names another ${field}`, { field });
       requestId = a.requestId;
-      text = a.text;
+      if (a.sealedText !== undefined) {
+        // Opened only with this dispatcher's own answer key, under the request it answers.
+        const key = answerKey();
+        if (!key)
+          return refuse("answer-sealed-unreadable", "no answer key to open a sealed answer");
+        try {
+          text = openSeal(a.sealedText, key, answerBinding(a));
+        } catch {
+          return refuse("answer-sealed-unreadable", "the sealed answer does not open here");
+        }
+      } else text = a.text as string;
       answerId = a.answerId;
       nonce = a.nonce;
       head = a.head;
@@ -3041,6 +3077,52 @@ export function createDispatcher(options: DispatcherOptions) {
   }
 
   /** One delivery pass to every configured webhook (also `dispatch events --deliver`). */
+  /**
+   * Revision 2 (R7): the pending, unexpired requests of every job, each sealed to one recipient.
+   * Answered, expired, superseded and cancelled requests produce nothing.
+   */
+  function detailProducer(recipient: {
+    recipientPublicKeyPem: string;
+  }): CloudEventProducer<CloudEventLike> {
+    const all = async (): Promise<CloudEventLike[]> => {
+      const out: CloudEventLike[] = [];
+      for (const j of await store.list()) {
+        const r = j.intervention;
+        if (!r || r.state !== "pending" || Date.parse(r.expiresAt) <= clock()) continue;
+        if (j.state !== "blocked" || j.reason !== "awaiting-answer") continue;
+        out.push(
+          interventionDetailEvent(
+            r,
+            {
+              repositoryId: j.candidate.repositoryId,
+              repository: j.candidate.repository,
+              jobId: j.operationId,
+            },
+            { publicKeyPem: recipient.recipientPublicKeyPem },
+          ) as unknown as CloudEventLike,
+        );
+      }
+      return out.sort((a, b) => {
+        const x = detailEventKey(a as never);
+        const y = detailEventKey(b as never);
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
+    };
+    return {
+      types: [INTERVENTION_DETAIL_EVENT_TYPE],
+      async page(cursor, limit) {
+        const after = (await all()).filter((e) => !cursor || detailEventKey(e as never) > cursor);
+        const events = after.slice(0, limit);
+        const last = events.at(-1);
+        return {
+          events,
+          nextCursor: last ? detailEventKey(last as never) : cursor,
+          more: after.length > events.length,
+        };
+      },
+    };
+  }
+
   async function deliverEvents(): Promise<DeliveryReport[]> {
     const o = options.observability;
     if (!o || config.events.webhooks.length === 0) return [];
@@ -3059,6 +3141,17 @@ export function createDispatcher(options: DispatcherOptions) {
           }
         : {}),
       streams: [
+        // Revision 2 (R7): each host target's sealed request details, its own stream.
+        ...config.events.webhooks
+          .filter((t) => t.interventionDetail)
+          .map((t) => ({
+            id: "intervention-detail",
+            producer: detailProducer(t.interventionDetail as { recipientPublicKeyPem: string }),
+            keyOf: (e: CloudEventLike) => detailEventKey(e as never),
+            wants: (x: { id: string }) => x.id === t.id,
+            retentionMs: REQUEST_TTL_MS,
+            maxSeen: 1000,
+          })),
         ...(o.lifecycleRefusals
           ? [
               {
@@ -4786,6 +4879,34 @@ export function createDispatcher(options: DispatcherOptions) {
         ? `automatic: per job at most ${rc.maxAutomatic} steps, of which at most ${Math.min(config.limits.maxAttempts, 3) - 1} relaunch(es) (limits.maxAttempts ${config.limits.maxAttempts}, an authorization covers at most 3 launches), for ${rc.giveUpAfterHours} h after the first failure; backoff ${rc.baseSeconds}-${rc.capSeconds} s; switch agents: ${rc.switchAgents ? "yes" : "no"}; give up unfound writes: ${rc.abandonUnfoundWrites ? "yes" : "no"}; checks watched: ${rc.ciWatchHours} h`
         : "off: a failed, blocked or uncertain job waits for retry or recover",
     });
+    // Revision 2 (R7): the key hosts seal answers to, by its public half and id (never the key).
+    if (config.authorization.answerKeyFile) {
+      const pem = answerKey();
+      let pub: string | null = null;
+      try {
+        pub = pem
+          ? createPublicKey(createPrivateKey(pem))
+              .export({ type: "spki", format: "pem" })
+              .toString()
+          : null;
+      } catch {
+        pub = null;
+      }
+      checks.push(
+        pub
+          ? {
+              id: "answer-key",
+              status: "pass",
+              detail: `sealed answers open with key ${sealKeyId(pub)}; hosts pin this public key: ${pub.replace(/\n/g, "\\n")}`,
+            }
+          : {
+              id: "answer-key",
+              status: "fail",
+              detail:
+                "authorization.answerKeyFile is not a private X25519 key file of yours (a regular file, mode 0600): sealed answers are refused",
+            },
+      );
+    }
     // 0.4.0 (issue #175 revision): each repository's agent policy per allowed client, and the
     // programs it declares on that client's PATH: what the launch preflight would refuse first.
     for (const p of policies(opts.repository !== undefined ? { repository: opts.repository } : {})

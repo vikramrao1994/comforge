@@ -277,6 +277,37 @@ describe("reads", () => {
     await s.close();
   });
 
+  test("revision 2, R7: a job's request detail is returned still sealed; a feed without the query says so", async () => {
+    world = createWorld();
+    const sealed = { alg: "x25519-hkdf-sha256-aes-256-gcm", ciphertext: "opaque" };
+    const job = `job-${"a".repeat(32)}`;
+    const withDetail: DispatchFeed = {
+      ...feed("gadgets"),
+      interventionDetail: (id: string) =>
+        id === job
+          ? { state: "available", requestId: `req-${"b".repeat(32)}`, event: { data: { sealed } } }
+          : { state: "missing", requestId: null, event: null },
+    };
+    const s = await server(hostOf({ gadgets: withDetail }));
+    const r = await s.call("comforge_dispatch_intervention", { repository: "gadgets", job });
+    expect(r.isError).toBe(false);
+    expect(r.body.data).toMatchObject({ state: "available", event: { data: { sealed } } });
+    const other = await s.call("comforge_dispatch_intervention", {
+      repository: "gadgets",
+      job: `job-${"c".repeat(32)}`,
+    });
+    expect(other.body.data.state).toBe("missing");
+    await s.close();
+    const old = await server(hostOf({ gadgets: feed("gadgets") }));
+    const refused = await old.call("comforge_dispatch_intervention", {
+      repository: "gadgets",
+      job,
+    });
+    expect([refused.isError, refused.body.code]).toEqual([true, "feed-unavailable"]);
+    expect(JSON.stringify(refused.body)).toContain("intervention-unsupported");
+    await old.close();
+  });
+
   test("a page too large for one result is read again smaller, never refused", async () => {
     world = createWorld();
     const limits: number[] = [];
