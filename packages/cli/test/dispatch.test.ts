@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { renderDispatch } from "../src/commands/dispatch.ts";
 import { openContext } from "../src/context.ts";
 import { createWorld, type World } from "./harness.ts";
 
@@ -321,6 +322,54 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
     expect([job.state, job.reason]).toEqual(["blocked", "agent-auth-unaccepted"]);
     expect(await openContext(world.rt()).state.get(TICKET)).toBeNull();
+  }, 60_000);
+
+  test("issue #175 revision: policy shown before launch; the repository's own validation command checked against it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    // An enforced policy that forgot the repository's validation command (sh check.sh).
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          agentPolicy: { mode: "enforce", commands: ["git status"] },
+        },
+      },
+    });
+    const shown = await world.cli(["dispatch", "policy", "--config", cfg, "--json"]);
+    expect(shown.code).toBe(0);
+    expect(shown.json.policies).toMatchObject([
+      {
+        repository: "widgets",
+        agent: "claude-code",
+        mode: "enforce",
+        launchable: true,
+        commands: { allowed: ["git status"], enforcement: "enforced" },
+        mcp: { enforcement: "enforced", servers: [] },
+      },
+    ]);
+    expect(renderDispatch(shown.json)).toContain("widgets · claude-code: enforce (repository)");
+    expect((await world.cli(["dispatch", "policy", "--offline", "--config", cfg])).json.error).toBe(
+      "usage",
+    );
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect([job.state, job.reason, job.reasonDetail.check, job.reasonDetail.problem]).toEqual([
+      "blocked",
+      "preflight-failed",
+      "validation-commands",
+      "denied-by-policy",
+    ]);
+    expect(job.authorization.launchesUsed).toBe(0);
+    expect(job.attempts).toEqual([]);
   }, 60_000);
 
   test("an agent that loosens its own settings or plants a Git fsmonitor is stopped before verify", async () => {

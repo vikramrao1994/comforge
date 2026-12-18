@@ -179,7 +179,7 @@ export const COMMANDS = [
   {
     name: "dispatch",
     usage:
-      "dispatch <doctor|scan|authorize|run|watch|status|inspect|events|pause|resume|cancel|recover|retry|enqueue> [JOB] [--config FILE] [--record] [--repository OWNER/NAME] [--issue N] [--pr N] [--expect-digest HEX] [--expect-head SHA] [--grant FILE] [--client ID] [--delivery none|draft|ready] [--hours N] [--launches N] [--once] [--execute] [--max-cycles N] [--since CURSOR] [--limit N] [--terminate] [--confirm] [--offline] [--request FILE]",
+      "dispatch <doctor|policy|scan|authorize|run|watch|status|inspect|events|pause|resume|cancel|recover|retry|enqueue> [JOB] [--config FILE] [--record] [--repository OWNER/NAME] [--issue N] [--pr N] [--expect-digest HEX] [--expect-head SHA] [--grant FILE] [--client ID] [--delivery none|draft|ready] [--hours N] [--launches N] [--once] [--execute] [--max-cycles N] [--since CURSOR] [--limit N] [--terminate] [--confirm] [--offline] [--request FILE]",
     summary:
       "The optional local dispatcher (@comforge/dispatch): queue owner-authorized issues and revisions, run a locally signed-in agent in the governed checkout, verify and deliver through this lifecycle. Off until its local configuration enables it; never merges.",
     writes:

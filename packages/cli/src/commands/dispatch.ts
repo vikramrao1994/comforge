@@ -14,7 +14,7 @@ import {
 import path from "node:path";
 import type * as DispatchModule from "@comforge/dispatch";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
-import { openContext } from "../context.ts";
+import { loadInitiative, openContext } from "../context.ts";
 import { CliError, ERROR_CODES, type ErrorCode, EXIT, fail } from "../errors.ts";
 import { lifecycleFacts } from "../lifecycleEvents.ts";
 import { specificationProtocol } from "../protocols.ts";
@@ -39,6 +39,7 @@ import type { CommandResult } from "./lifecycle.ts";
 
 export const DISPATCH_ACTIONS = [
   "doctor",
+  "policy",
   "scan",
   "authorize",
   "run",
@@ -59,6 +60,7 @@ export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 /** The flags each action takes (besides `--config` and the global ones). */
 export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>> = {
   doctor: ["--offline", "--repository"],
+  policy: ["--repository", "--client"],
   scan: ["--record"],
   authorize: [
     "--repository",
@@ -528,6 +530,12 @@ function ports(
         throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
       return [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean))];
     },
+    // 0.4.0 (issue #175 revision): the validation commands the agent is told to run, from the
+    // initiative's trusted configuration, for the launch preflight to check before a launch.
+    async validationCommands(initiative) {
+      const { trusted } = await loadInitiative(ctx, initiative);
+      return trusted.validation.commands.map((c) => ({ name: c.name, run: [...c.run] }));
+    },
     async completionTemplate() {
       const t = completionTemplate(ctx, { issueType: "implementation", outcome: "completed" })
         .result as Record<string, unknown>;
@@ -901,6 +909,19 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           offline: options.offline === true,
           ...(options.repository ? { repository: options.repository } : {}),
         });
+      case "policy": {
+        // 0.4.0 (issue #175 revision): each repository's effective agent policy per client,
+        // before any launch. Read-only, from the configuration alone.
+        if (typeof (dispatcher as { policies?: unknown }).policies !== "function")
+          return fail("usage", "this @comforge/dispatch has no agent policies: 0.4.0 or later");
+        return {
+          action: "policy",
+          ...dispatcher.policies({
+            ...(options.repository ? { repository: options.repository } : {}),
+            ...(options.client ? { agent: options.client } : {}),
+          }),
+        };
+      }
       case "scan":
         return dispatcher.scan({ record: options.record === true });
       case "status":
@@ -1316,6 +1337,20 @@ export function renderDispatch(result: Record<string, unknown>): string {
   const lines: string[] = [];
   const rows = (items: unknown) =>
     Array.isArray(items) ? (items as Record<string, unknown>[]) : [];
+  if (action === "policy") {
+    for (const p of rows(result.policies)) {
+      const c = p.commands as { allowed: string[]; enforcement: string };
+      const m = p.mcp as { servers: { id: string }[]; enforcement: string };
+      const refusals = rows(p.refusals).map((r) => r.capability);
+      lines.push(
+        `${p.repository} · ${p.agent}: ${p.mode} (${p.source})${refusals.length > 0 ? ` — refused: cannot enforce ${refusals.join(", ")}` : ""}`,
+        `  commands ${c.enforcement}: ${c.allowed.length > 0 ? c.allowed.join(", ") : "(the client's own)"}`,
+        `  MCP ${m.enforcement}: ${m.servers.length > 0 ? m.servers.map((x) => x.id).join(", ") : "none"}; user settings ${p.userSettings}`,
+        `  digest ${String(p.digest).slice(0, 16)}`,
+      );
+    }
+    return lines.join("\n");
+  }
   if (action === "status") {
     const limits = result.limits as { globalConcurrent?: number } | undefined;
     const counts = Object.entries((result.counts as Record<string, number>) ?? {})

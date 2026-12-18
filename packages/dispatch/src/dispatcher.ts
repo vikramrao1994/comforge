@@ -92,7 +92,7 @@ import {
   type RepositoryPorts,
   type TriggerSource,
 } from "./ports.ts";
-import { firstFailure, type PreflightFinding, runPreflight } from "./preflight.ts";
+import { firstFailure, type PreflightFinding, resolveProgram, runPreflight } from "./preflight.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
 import {
   backoffMs,
@@ -4065,6 +4065,30 @@ export function createDispatcher(options: DispatcherOptions) {
     };
   }
 
+  /**
+   * 0.4.0 (issue #175 revision, R1): the effective agent policy of each repository for each
+   * allowed client, as a launch would apply it (MCP arguments with `{checkout}` unfilled), and
+   * whether that client may launch under it. Read-only: from the configuration alone.
+   */
+  function policies(opts: { repository?: string; agent?: string } = {}) {
+    if (opts.repository !== undefined && !config.repositories[opts.repository])
+      fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
+        repository: opts.repository,
+      });
+    const out: (EffectivePolicy & { launchable: boolean })[] = [];
+    for (const key of Object.keys(config.repositories).sort()) {
+      if (opts.repository !== undefined && key !== opts.repository) continue;
+      for (const id of [...config.agents.allowed].sort()) {
+        if (opts.agent !== undefined && id !== opts.agent) continue;
+        const adapter = options.agents.get(id);
+        if (!adapter) continue;
+        const p = effectivePolicy(config, key, adapter);
+        out.push({ ...p, launchable: p.refusals.length === 0 });
+      }
+    }
+    return { schema: SCHEMAS.result, policies: out, at: now() };
+  }
+
   async function doctor(opts: { offline: boolean; repository?: string }) {
     if (opts.repository !== undefined && !config.repositories[opts.repository])
       fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
@@ -4124,6 +4148,44 @@ export function createDispatcher(options: DispatcherOptions) {
         ? `automatic: per job at most ${rc.maxAutomatic} steps, of which at most ${Math.min(config.limits.maxAttempts, 3) - 1} relaunch(es) (limits.maxAttempts ${config.limits.maxAttempts}, an authorization covers at most 3 launches), for ${rc.giveUpAfterHours} h after the first failure; backoff ${rc.baseSeconds}-${rc.capSeconds} s; switch agents: ${rc.switchAgents ? "yes" : "no"}; give up unfound writes: ${rc.abandonUnfoundWrites ? "yes" : "no"}; checks watched: ${rc.ciWatchHours} h`
         : "off: a failed, blocked or uncertain job waits for retry or recover",
     });
+    // 0.4.0 (issue #175 revision): each repository's agent policy per allowed client, and the
+    // programs it declares on that client's PATH: what the launch preflight would refuse first.
+    for (const p of policies(opts.repository !== undefined ? { repository: opts.repository } : {})
+      .policies) {
+      checks.push({
+        id: `policy:${p.repository}:${p.agent}`,
+        status: p.refusals.length > 0 ? "fail" : "pass",
+        detail:
+          p.refusals.length > 0
+            ? `policy-unenforceable: ${p.agent} cannot enforce ${p.refusals.map((r) => r.capability).join(", ")} (acknowledge in agentPolicy.unenforced.${p.agent}, or use a client that can)`
+            : `${p.mode} (${p.source}): commands ${p.commands.enforcement} (${p.commands.allowed.length}), MCP ${p.mcp.enforcement} (${p.mcp.servers.length}), user settings ${p.userSettings}; digest ${p.digest.slice(0, 16)}`,
+      });
+      if (p.requires.length > 0) {
+        const adapter = options.agents.get(p.agent);
+        const client = entryUnder(
+          config.agents.clients[p.agent] ?? AgentEntrySchema.parse({}),
+          p as EffectivePolicy,
+        );
+        let exe = "/nonexistent/agent";
+        try {
+          if (adapter)
+            exe = resolveExecutable(adapter, client, {
+              pathVariable: options.env.PATH ?? "",
+              forbiddenRoots: [],
+            });
+        } catch {}
+        const agentPath = agentEnvironment(options.env, exe, client).PATH ?? "";
+        const missing = p.requires.filter((r) => !resolveProgram(r, "/", agentPath));
+        checks.push({
+          id: `requires:${p.repository}:${p.agent}`,
+          status: missing.length > 0 ? "fail" : "pass",
+          detail:
+            missing.length > 0
+              ? `not on the agent's PATH: ${missing.join(", ")} (agentPolicy.path or agents.clients.${p.agent}.path)`
+              : `on the agent's PATH: ${p.requires.join(", ")}`,
+        });
+      }
+    }
     for (const [key, entry] of Object.entries(config.repositories)) {
       if (opts.repository !== undefined && key !== opts.repository) continue;
       // The primary checkout's secrets: names only. A governed checkout that links one of these
@@ -4358,6 +4420,7 @@ export function createDispatcher(options: DispatcherOptions) {
     events,
     deliverEvents,
     doctor,
+    policies,
     isolation: () => isolationReport(config, host),
     pause: async () => {
       await store.setPaused(true);
