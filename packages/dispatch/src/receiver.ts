@@ -820,6 +820,7 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
   const jobs = new Map<string, JobSummary>();
   for (const [jobId, list] of byJob) {
     const launched = new Set<string>();
+    const notStarted = new Set<string>();
     list.sort((a, b) => a.data.sequence - b.data.sequence);
     const first = list[0] as DispatchCloudEvent;
     const j: JobSummary = {
@@ -846,8 +847,13 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       j.updatedAt = e.time;
       if (e.type === CLOUD_EVENT_TYPES.attempt) {
         j.attempts++;
-        if (d.attemptId) launched.add(d.attemptId);
-        j.launches = launched.size;
+        if (d.attemptId) {
+          // 0.4.0 (revision, R2): an attempt whose spawn failed reports `started: false`; it
+          // spent no launch, so it is not one, whichever of its two events arrives first.
+          if (d.detail?.started === false) notStarted.add(d.attemptId);
+          else launched.add(d.attemptId);
+        }
+        j.launches = [...launched].filter((a) => !notStarted.has(a)).length;
       }
       if (d.head) j.head = d.head;
       if (d.pullRequest !== undefined) j.pullRequest = d.pullRequest;

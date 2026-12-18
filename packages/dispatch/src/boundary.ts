@@ -28,11 +28,18 @@ export interface BoundaryReport {
   problems: BoundaryProblem[];
   /** Entries examined. */
   scanned: number;
+  /**
+   * 0.4.0 (revision, R2): regular `.env*` files in the checkout, by name (at most 50; templates
+   * such as `.env.example` left out). Whether each is committed is the caller's question: one the
+   * repository does not track was provisioned into the checkout.
+   */
+  envFiles: string[];
 }
 
 export const DEFAULT_MAX_ENTRIES = 200_000;
 
 const ENV_NAME = /^\.env(?:$|[.-])/i;
+const ENV_TEMPLATE = /\.(?:example|sample|template|dist|defaults?)$/i;
 
 function inside(root: string, target: string): boolean {
   const rel = path.relative(root, target);
@@ -55,6 +62,7 @@ export function scanCheckoutBoundary(
   const max = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
   const root = realpathSync(checkout);
   const problems: BoundaryProblem[] = [];
+  const envFiles: string[] = [];
   let scanned = 0;
   const name = (abs: string) => path.relative(root, abs).split(path.sep).join("/").slice(0, 160);
   // Depth-first over the whole tree, installed packages included: a link one level down is a
@@ -73,7 +81,7 @@ export function scanCheckoutBoundary(
       scanned += 1;
       if (scanned > max) {
         problems.push({ problem: "scan-incomplete", name: "." });
-        return { ok: false, problems: problems.slice(0, 20), scanned: max };
+        return { ok: false, problems: problems.slice(0, 20), scanned: max, envFiles };
       }
       // The checkout's own Git metadata is watched separately (its config and hooks).
       if (dir === root && entry === ".git") continue;
@@ -101,7 +109,14 @@ export function scanCheckoutBoundary(
         continue;
       }
       if (st.isDirectory()) stack.push(abs);
+      else if (
+        st.isFile() &&
+        ENV_NAME.test(entry) &&
+        !ENV_TEMPLATE.test(entry) &&
+        envFiles.length < 50
+      )
+        envFiles.push(name(abs));
     }
   }
-  return { ok: problems.length === 0, problems: problems.slice(0, 20), scanned };
+  return { ok: problems.length === 0, problems: problems.slice(0, 20), scanned, envFiles };
 }

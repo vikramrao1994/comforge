@@ -93,7 +93,19 @@ export interface Attempt {
   failure?: ProviderFailure | null;
   /** Whether this launch continued earlier work in the same checkout. */
   continuation?: boolean;
+  /**
+   * 0.4.0 (issue #175 revision, R2): false when the spawn itself failed (missing executable,
+   * permission): nothing ran, so it spent no launch and is no attempt. Absent: it started (or,
+   * while `launching`, may have: uncertain, never counted as unrun).
+   */
+  started?: boolean;
+  /** 0.4.0: the digest of the agent policy it ran under (`effectivePolicy`). */
+  policy?: string;
 }
+
+/** Attempts that actually started (a failed spawn is not one): what the attempt limit counts. */
+export const startedAttempts = (j: { attempts: readonly Attempt[] }): number =>
+  j.attempts.filter((a) => a.started !== false).length;
 
 /** A verified owner-signed command, reserved on its job until it is applied or refused. */
 export interface PendingCommand {
@@ -220,6 +232,21 @@ export interface JobRecord extends LedgerRecord {
    * reason) or deferred. Newest last, bounded. A grant signed by an untrusted key gets none.
    */
   grantLog?: GrantReceipt[];
+  /**
+   * 0.4.0 (issue #175 revision, R2): the launch preflight's last failure and how many there were.
+   * None spent a launch; an owner fixes the named cause and retries with the same grant.
+   */
+  preflight?: {
+    failures: number;
+    last: {
+      check: string;
+      reason: string;
+      source: string;
+      retryable: boolean;
+      remediation: string;
+      at: string;
+    } | null;
+  } | null;
   /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
   inputs?: { digest: string; staged: number; missing: number } | null;
   /**

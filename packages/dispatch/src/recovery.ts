@@ -109,6 +109,10 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "publisher-untrusted": "security-sensitive",
   "authorization-conflict": "permanent",
   "checkout-unsafe": "security-sensitive",
+  // Found before any launch: an owner fixes the configuration and retries (no launch was spent).
+  "policy-unenforceable": "permanent",
+  "policy-widened": "security-sensitive",
+  "preflight-failed": "permanent",
 };
 
 /**

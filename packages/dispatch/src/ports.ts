@@ -216,6 +216,12 @@ export interface LifecyclePort {
    * lifecycle states itself. Handed to the agent as a file, so it need not discover the contract.
    */
   completionTemplate?(initiative: string): Promise<Record<string, unknown>>;
+  /**
+   * Optional (0.4.0, issue #175 revision): the repository's validation commands as its trusted
+   * configuration declares them (name and argument list). The launch preflight checks each is
+   * on the agent's PATH and allowed by an enforced policy. Absent: not checked.
+   */
+  validationCommands?(initiative: string): Promise<{ name: string; run: string[] }[]>;
   verify(initiative: string): Promise<{ status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string }>;
   deliver(input: {
     initiative: string;

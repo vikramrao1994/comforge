@@ -24,6 +24,7 @@ import {
   resolveExecutable,
   versionAtLeast,
 } from "./agents/adapter.ts";
+import { claudePolicyTools } from "./agents/clients.ts";
 import {
   type AcceptedAuthorization,
   type Authorization,
@@ -79,6 +80,7 @@ import {
   TERMINAL_STATES,
   transitionTable,
 } from "./model.ts";
+import { type EffectivePolicy, effectivePolicy, entryUnder, policySummary } from "./policy.ts";
 import {
   type CandidateRef,
   type EventSink,
@@ -90,6 +92,7 @@ import {
   type RepositoryPorts,
   type TriggerSource,
 } from "./ports.ts";
+import { firstFailure, type PreflightFinding, runPreflight } from "./preflight.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
 import {
   backoffMs,
@@ -111,6 +114,7 @@ import {
   LeaseLost,
   type PendingCommand,
   StoreConflict,
+  startedAttempts,
   transition,
   withEvent,
 } from "./store.ts";
@@ -1307,7 +1311,7 @@ export function createDispatcher(options: DispatcherOptions) {
       throw error;
     }
     // And the job itself can still launch: attempts left, and an agent the grant names allowed.
-    if (j.attempts.length >= config.limits.maxAttempts) return null;
+    if (startedAttempts(j) >= config.limits.maxAttempts) return null;
     if (!a.agents.some((agent) => config.agents.allowed.includes(agent))) return null;
     return a.authorizationId;
   }
@@ -1582,7 +1586,7 @@ export function createDispatcher(options: DispatcherOptions) {
         if (!(error instanceof AuthorizationRefusal)) throw error;
         stop = error.reason;
       }
-    if (!stop && r.action === "launch" && job.attempts.length >= config.limits.maxAttempts)
+    if (!stop && r.action === "launch" && startedAttempts(job) >= config.limits.maxAttempts)
       stop = "max-attempts";
     await store.index(job.operationId);
     await write(job.operationId, (j) => {
@@ -2921,6 +2925,29 @@ export function createDispatcher(options: DispatcherOptions) {
           { step, ...(verification !== null ? { verification } : {}) },
         );
       });
+    /** A preflight failure: recorded on the job (no launch spent), then the job stops for its owner. */
+    const preflightFailed = async (f: PreflightFinding) => {
+      await guarded((j) => ({
+        ...j,
+        preflight: {
+          failures: (j.preflight?.failures ?? 0) + 1,
+          last: {
+            check: f.check,
+            reason: f.reason ?? "preflight-failed",
+            source: f.source,
+            retryable: f.retryable,
+            remediation: f.remediation,
+            at: now(),
+          },
+        },
+      }));
+      return await move("blocked", f.reason ?? "preflight-failed", {
+        check: f.check,
+        source: f.source,
+        retryable: f.retryable,
+        ...f.detail,
+      });
+    };
     // What this run is doing, and the last verification result: both shape the recovery plan.
     let step: RecoveryAction = "launch";
     let verification: RecoveryState["verification"] = null;
@@ -3014,7 +3041,7 @@ export function createDispatcher(options: DispatcherOptions) {
         );
       let pre: Extract<Awaited<ReturnType<typeof preflight>>, { ok: true }> | null = null;
       if (agentId !== null) {
-        if (job.attempts.length >= config.limits.maxAttempts)
+        if (startedAttempts(job) >= config.limits.maxAttempts)
           return await move("blocked", "max-attempts", { attempts: job.attempts.length });
         const checked = await preflight(agentId, [entry.checkout]);
         if (!checked.ok) {
@@ -3024,6 +3051,20 @@ export function createDispatcher(options: DispatcherOptions) {
           return await move("blocked", checked.reason, checked.detail);
         }
         pre = checked;
+        // The repository's agent policy for this client, from the trusted configuration only: a
+        // part the client cannot enforce (and nobody acknowledged) stops here, before a checkout.
+        const policy = effectivePolicy(config, key, checked.adapter);
+        const refused = policy.refusals[0];
+        if (refused)
+          return await preflightFailed({
+            check: "policy",
+            ok: false,
+            reason: "policy-unenforceable",
+            source: "repository-policy",
+            retryable: true,
+            remediation: `${agentId} cannot enforce this repository's ${refused.capability} policy: use a client that can, or acknowledge it in agentPolicy.unenforced.${agentId}`,
+            detail: { capability: refused.capability, agent: agentId },
+          });
       }
 
       // 2. The governed checkout, through the lifecycle (or the one this job already has).
@@ -3075,6 +3116,31 @@ export function createDispatcher(options: DispatcherOptions) {
           name: first.name,
           count: boundary.problems.length,
         });
+      }
+      // The launch's own preflight (issue #175 revision, R2), in the context it will run in: this
+      // checkout, the policy and PATH the agent gets. Before anything is spent.
+      let policyAt: EffectivePolicy | null = null;
+      if (pre !== null) {
+        policyAt = effectivePolicy(config, key, pre.adapter, prepared.checkout);
+        const under = entryUnder(pre.client, policyAt);
+        const agentPath = agentEnvironment(options.env, pre.executable, under).PATH ?? "";
+        const validation = ports.lifecycle.validationCommands
+          ? await ports.lifecycle.validationCommands(prepared.initiative).catch(() => null)
+          : null;
+        const findings = runPreflight({
+          checkout: prepared.checkout,
+          policy: policyAt,
+          agentPath,
+          projectHooks: pre.adapter.capabilities.hooks === "always",
+          ...(pre.adapter.id === "claude-code"
+            ? { allowedTools: claudePolicyTools(policyAt) }
+            : {}),
+          validation,
+          envFiles: boundary.envFiles,
+          forbiddenRoots: [entry.checkout, prepared.checkout],
+        });
+        const failed = firstFailure(findings);
+        if (failed) return await preflightFailed(failed);
       }
       const before = await ports.lifecycle.head(prepared.checkout);
       if (!continued) {
@@ -3236,7 +3302,17 @@ export function createDispatcher(options: DispatcherOptions) {
         };
         // Built first: a prompt or launch that cannot be made spends no launch.
         scratch = mkdtempSync(path.join(options.scratchParent ?? tmpdir(), "comforge-dispatch-"));
+        const policy = policyAt ?? effectivePolicy(config, key, pre.adapter, prepared.checkout);
+        const client = entryUnder(pre.client, policy);
+        const mcpEnv = Object.fromEntries(
+          policy.mcp.servers
+            .flatMap((sv) => sv.env)
+            .filter((n) => !SECRET_ENV.test(n) && typeof options.env[n] === "string")
+            .map((n) => [n, options.env[n] as string]),
+        );
         const launch = pre.adapter.launch({
+          policy,
+          mcpEnv,
           prompt: agentPrompt(c, {
             initiative: prepared.initiative,
             structuredOutput: pre.adapter.capabilities.structuredOutput,
@@ -3245,7 +3321,7 @@ export function createDispatcher(options: DispatcherOptions) {
           }),
           cwd: prepared.checkout,
           scratch,
-          entry: pre.client,
+          entry: client,
           ...(before.gitWritable ? { gitWritable: before.gitWritable } : {}),
         });
         for (const [name, content] of Object.entries(launch.files ?? {}))
@@ -3273,7 +3349,13 @@ export function createDispatcher(options: DispatcherOptions) {
           return withEvent(next, now(), {
             type: "attempt",
             attemptId,
-            detail: { agent, n, continuation: continuation !== undefined },
+            // The policy it runs under, by digest and shape (issue #175 revision, R1).
+            detail: {
+              agent,
+              n,
+              continuation: continuation !== undefined,
+              ...policySummary(policy),
+            },
           });
         });
         if (veto) {
@@ -3287,7 +3369,7 @@ export function createDispatcher(options: DispatcherOptions) {
           executable,
           args: launch.args,
           cwd: prepared.checkout,
-          env: agentEnvironment(options.env, executable, pre.client, {
+          env: agentEnvironment(options.env, executable, client, {
             COMFORGE_DISPATCH_JOB: id,
             COMFORGE_DISPATCH_ATTEMPT: attemptId,
           }),
@@ -3341,9 +3423,20 @@ export function createDispatcher(options: DispatcherOptions) {
                       outputDigest: result.outputDigest,
                       outputTail: tail.length > 0 ? tail : null,
                       ...(failure ? { failure } : {}),
+                      // The spawn failed: nothing ran (issue #175 revision, R2).
+                      ...(result.spawnError ? { started: false } : {}),
                     }
                   : a,
               ),
+              // A spawn that failed spent no launch: the grant gets it back in the same write.
+              ...(result.spawnError && j.authorization
+                ? {
+                    authorization: {
+                      ...j.authorization,
+                      launchesUsed: Math.max(0, j.authorization.launchesUsed - 1),
+                    },
+                  }
+                : {}),
             },
             now(),
             {
@@ -3356,6 +3449,7 @@ export function createDispatcher(options: DispatcherOptions) {
                 cancelled: result.cancelled,
                 outcome: reported?.status ?? null,
                 failure,
+                ...(result.spawnError ? { started: false } : {}),
               },
             },
           ),
@@ -3648,7 +3742,7 @@ export function createDispatcher(options: DispatcherOptions) {
         reason: problem.reason,
         ...checks,
       });
-    if (job.attempts.length >= config.limits.maxAttempts)
+    if (startedAttempts(job) >= config.limits.maxAttempts)
       fail("policy-denied", "no attempts left (limits.maxAttempts)", checks);
     if (!opts.execute) return { jobId, executed: false, checks };
     await store.index(jobId);
@@ -3833,7 +3927,7 @@ export function createDispatcher(options: DispatcherOptions) {
               0,
               Math.min(
                 j.authorization.authorization.maxLaunches - j.authorization.launchesUsed,
-                config.limits.maxAttempts - j.attempts.length,
+                config.limits.maxAttempts - startedAttempts(j),
               ),
             ),
             limit: config.limits.maxAttempts,

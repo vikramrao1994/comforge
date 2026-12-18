@@ -37,6 +37,8 @@ export {
   BUILT_IN_AGENTS,
   CLAUDE_DEFAULT_TOOLS,
   claudeCode,
+  claudeMcpConfig,
+  claudePolicyTools,
   codex,
   opencode,
 } from "./agents/clients.ts";
@@ -78,11 +80,15 @@ export {
 export {
   type AgentEntry,
   AgentEntrySchema,
+  type AgentPolicy,
+  AgentPolicySchema,
+  CommandRule,
   ConfigError,
   type DispatchConfig,
   DispatchConfigSchema,
   defaultPaths,
   loadDispatchConfig,
+  McpServerSchema,
   PinnedKeySchema,
   parseDispatchConfig,
   type RecoveryConfig,
@@ -242,6 +248,18 @@ export {
   type WorkKind,
 } from "./model.ts";
 export {
+  commandAllowed,
+  type EffectiveMcpServer,
+  type EffectivePolicy,
+  type Enforcement,
+  effectivePolicy,
+  entryUnder,
+  NO_POLICY_SUPPORT,
+  type PolicyRefusal,
+  type PolicySupport,
+  policySummary,
+} from "./policy.ts";
+export {
   type CandidateRef,
   type ChecksState,
   type EventSink,
@@ -259,6 +277,17 @@ export {
   type TrackerPort,
   type TriggerSource,
 } from "./ports.ts";
+export {
+  firstFailure,
+  gitTracked,
+  hookWords,
+  PREFLIGHT_CHECKS,
+  type PreflightCheckId,
+  type PreflightFinding,
+  type PreflightInput,
+  resolveProgram,
+  runPreflight,
+} from "./preflight.ts";
 export {
   type ExportPreparedInput,
   exportPrepared,
@@ -300,11 +329,13 @@ export {
   createDispatchStore,
   type DispatchEvent,
   type DispatchStore,
+  type GrantReceipt,
   type JobRecord,
   LeaseLost,
   type PendingCommand,
   StoreConflict,
   type StoredRecord,
+  startedAttempts,
 } from "./store.ts";
 export type {
   ProcessResult,

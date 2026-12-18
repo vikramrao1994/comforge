@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { keyIdFor, type PublisherIdentity } from "@comforge/core";
@@ -58,7 +58,9 @@ export type Behaviour =
   | "usage-limit"
   | "auth-lost"
   | "outage"
-  | "fake-limit-text";
+  | "fake-limit-text"
+  /** The spawn itself fails (the executable vanished): nothing runs. */
+  | "spawn-error";
 export type DeliverStep =
   | "complete"
   | "incomplete"
@@ -71,6 +73,11 @@ export type DeliverStep =
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
+  /** 0.4.0 revision: the repository's validation commands, as the lifecycle reports them. */
+  validation?: { name: string; run: string[] }[];
+  spawnErrors?: number;
+  /** The `--mcp-config` file each launch was given, read when it was spawned. */
+  mcpConfigs?: string[];
   issues: Map<
     number,
     {
@@ -329,6 +336,9 @@ export function lifecycle(world: World): LifecyclePort {
     async agentSettingsChanged() {
       return world.settingsChanged.shift() ?? [];
     },
+    ...(world.validation !== undefined
+      ? { validationCommands: async () => world.validation ?? [] }
+      : {}),
     async head(checkout) {
       return {
         ...(world.heads.get(checkout) ?? { sha: HEAD, clean: true }),
@@ -484,10 +494,23 @@ export function processes(world: World): ProcessPort {
             email: "someone@example.com",
           }),
         });
+      const agentId = path.basename(spec.executable) === "codex" ? "codex" : "claude-code";
+      const next =
+        world.agent.scripts?.[agentId]?.[0] ?? world.agent.script?.[0] ?? world.agent.behaviour;
+      if (next === "spawn-error") {
+        if (world.agent.scripts?.[agentId]?.length) world.agent.scripts[agentId]?.shift();
+        else if (world.agent.script?.length) world.agent.script.shift();
+        world.spawnErrors = (world.spawnErrors ?? 0) + 1;
+        return result({ code: null, spawnError: "ENOENT" });
+      }
+      const mcpAt = spec.args.indexOf("--mcp-config");
+      if (mcpAt >= 0) {
+        world.mcpConfigs = world.mcpConfigs ?? [];
+        world.mcpConfigs.push(readFileSync(spec.args[mcpAt + 1] as string, "utf8"));
+      }
       const pid = nextPid++;
       world.alive.add(pid);
       await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
-      const agentId = path.basename(spec.executable) === "codex" ? "codex" : "claude-code";
       const b =
         world.agent.scripts?.[agentId]?.shift() ??
         world.agent.script?.shift() ??

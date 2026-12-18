@@ -31,6 +31,105 @@ const ToolRule = z
 
 export { SECRET_ENV };
 
+/**
+ * A command an agent may run, as words (`bun test`, `sh check.sh`): the first word is the program,
+ * then at most seven fixed arguments, matched as a prefix. No shell syntax: no pipes, redirects,
+ * substitutions, globs or quotes, so an allowed prefix cannot smuggle another command.
+ */
+export const CommandRule = z
+  .string()
+  .max(200)
+  .regex(
+    /^[A-Za-z0-9_./-]+(?: [A-Za-z0-9_./:=@,+-]+){0,7}$/,
+    "a command as plain words (no shell syntax)",
+  );
+
+/**
+ * A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the
+ * agent's client from this exact program and arguments (`{checkout}` is the governed checkout),
+ * never from the checkout's own MCP configuration. `readOnly` is the operator's declaration, which
+ * the dispatcher cannot verify: declare only a server whose tools only read (for example
+ * `comforge-mcp --profile read-only`).
+ */
+export const McpServerSchema = z
+  .object({
+    command: AbsolutePath,
+    args: z
+      .array(
+        z
+          .string()
+          .max(500)
+          .refine((a) => !a.includes("\0"), "an argument"),
+      )
+      .max(32)
+      .default([]),
+    /** Variable names passed to the server from the dispatcher's environment; secrets refused. */
+    env: z
+      .array(EnvName)
+      .max(16)
+      .default([])
+      .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    /** Tools the agent may call without a prompt; empty: every tool the server offers. */
+    tools: z
+      .array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/))
+      .max(64)
+      .default([]),
+    readOnly: z.literal(true),
+  })
+  .strict();
+
+/**
+ * 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. `inherit` (the
+ * default) keeps 0.3.0's behaviour: each client's global `agents.clients` settings. `enforce`
+ * makes this the whole policy: commands not listed are denied, only these MCP servers are given
+ * (the checkout's and the user's own are not loaded), only these variables and PATH directories
+ * reach the agent. A client that cannot enforce a part is refused for that repository unless
+ * `unenforced` acknowledges it explicitly. Nothing read from a checkout, a specification, an
+ * issue or an agent widens it. These are checks inside the agent's client, not an operating-system
+ * sandbox: they do not confine the network or what a permitted command reads.
+ */
+export const AgentPolicySchema = z
+  .object({
+    mode: z.enum(["inherit", "enforce"]).default("inherit"),
+    commands: z.array(CommandRule).max(32).default([]),
+    mcp: z
+      .record(z.string().regex(/^[a-z][a-z0-9-]{0,31}$/), McpServerSchema)
+      .default({})
+      .refine((m) => Object.keys(m).length <= 8, "at most 8 MCP servers"),
+    env: z
+      .array(EnvName)
+      .max(32)
+      .default([])
+      .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    path: z.array(AbsolutePath).max(16).default([]),
+    /**
+     * Programs the agent's work needs on its PATH (`bun`, `node`), checked before a launch in
+     * either mode, for what the preflight cannot see (a hook script that calls them).
+     */
+    requires: z
+      .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/, "a program name"))
+      .max(16)
+      .default([]),
+    /**
+     * Per client, what the operator accepts it cannot enforce: `commands` (it runs any command
+     * its own sandbox allows) or `mcp` (its own MCP configuration applies; the policy's servers
+     * are not given to it). Absent: such a client is refused (`policy-unenforceable`).
+     */
+    unenforced: z
+      .record(
+        AgentId,
+        z
+          .object({
+            commands: z.literal("acknowledged").optional(),
+            mcp: z.literal("acknowledged").optional(),
+          })
+          .strict(),
+      )
+      .default({}),
+  })
+  .strict();
+export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
+
 /** An Ed25519 public key the owner pinned, by its Comforge key id. */
 export const PinnedKeySchema = z
   .object({
@@ -95,6 +194,8 @@ export const RepositoryEntrySchema = z
     revisions: z.boolean().default(true),
     /** This repository's agent, when not `agents.default`. */
     agent: AgentId.optional(),
+    /** 0.4.0 (issue #175 revision): this repository's agent policy (absent: `inherit`). */
+    agentPolicy: AgentPolicySchema.optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
     /**

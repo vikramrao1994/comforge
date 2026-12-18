@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync, type KeyObject, randomBytes, randomUUID, sign } from "node:crypto";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { keyIdFor } from "@comforge/core";
+import { claudeCode, claudePolicyTools, codex, opencode } from "../src/agents/clients.ts";
 import {
   type Command,
   type CommandAction,
@@ -9,7 +13,18 @@ import {
   type JobRecord,
   SCHEMAS,
 } from "../src/index.ts";
-import { config, DIGEST, REPO, REPO_ID, rig, signedAuthorization, type World } from "./harness.ts";
+import { effectivePolicy } from "../src/policy.ts";
+import { hookWords, runPreflight } from "../src/preflight.ts";
+import {
+  config,
+  DIGEST,
+  fakeClaudeOnPath,
+  REPO,
+  REPO_ID,
+  rig,
+  signedAuthorization,
+  type World,
+} from "./harness.ts";
 
 // The owner's revision of issue #175 (R1 to R6), one describe block per item and finding.
 // Deterministic doubles throughout: no network, no model, no credential.
@@ -168,5 +183,482 @@ describe("R5 and the real run's AUTH-06: every signed grant read gets a durable 
     expect((await r.store.get(id))?.grantLog).toMatchObject([
       { authorizationId: a.authorizationId, outcome: "applied", via: "local", keyId: null },
     ]);
+  });
+});
+
+// --- R1: repository-scoped agent policy ----------------------------------------------------------
+
+const CHECK = ["sh check.sh"];
+
+/** A rig whose repository carries `agentPolicy`, with a fake client bin on the agent's PATH. */
+function policyRig(
+  agentPolicy: Record<string, unknown> | undefined,
+  over: { agents?: Record<string, unknown>; world?: World } = {},
+) {
+  const r0 = rig(over.world ? { world: over.world } : {});
+  const r = rig({
+    world: r0.world,
+    config: config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/nonexistent/primary/widgets",
+          ...(agentPolicy ? { agentPolicy } : {}),
+        },
+      },
+      ...(over.agents ? { agents: over.agents } : {}),
+    }),
+  });
+  return r;
+}
+
+const checkoutOf = (r: ReturnType<typeof rig>) => path.join(r.world.root, "agents", "acme-101");
+const launchArgs = (r: ReturnType<typeof rig>) =>
+  r.world.spawned.find((s) => s.args[0] === "-p" || s.args[0] === "exec")?.args ?? [];
+const toolsOf = (args: readonly string[]) => args.slice(args.indexOf("--allowedTools") + 1);
+
+async function readyLocal(r: ReturnType<typeof rig>, maxLaunches = 1) {
+  await r.dispatcher.scan({ record: true });
+  const id = ((await r.store.list())[0] as JobRecord).operationId;
+  const agents = r.world.agent;
+  void agents;
+  await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST, maxLaunches });
+  return id;
+}
+
+describe("R1: a repository's enforced agent policy is the whole policy", () => {
+  test("enforced on Claude Code: only the policy's commands, strict MCP, project settings only", async () => {
+    // The global client settings allow an unrestricted shell: an enforced policy never inherits it.
+    const r = policyRig(
+      { mode: "enforce", commands: CHECK },
+      {
+        agents: {
+          default: "claude-code",
+          allowed: ["claude-code"],
+          clients: { "claude-code": { allowedTools: ["Read", "Bash(*)"] } },
+        },
+      },
+    );
+    await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const args = launchArgs(r);
+    expect(args).toContain("--strict-mcp-config");
+    expect(
+      args.slice(args.indexOf("--setting-sources"), args.indexOf("--setting-sources") + 2),
+    ).toEqual(["--setting-sources", "project"]);
+    const tools = toolsOf(args);
+    expect(tools).toContain("Bash(sh check.sh:*)");
+    expect(tools).not.toContain("Bash(*)");
+    expect(tools.filter((t) => t.startsWith("Bash(") && !/^Bash\((git|comforge) /.test(t))).toEqual(
+      ["Bash(sh check.sh:*)"],
+    );
+    // Exactly the policy's MCP servers: none.
+    expect(JSON.parse(r.world.mcpConfigs?.[0] ?? "{}")).toEqual({ mcpServers: {} });
+    const job = (await r.store.list())[0] as JobRecord;
+    const attempt = job.events.find((e) => e.type === "attempt");
+    expect(attempt?.detail).toMatchObject({ mode: "enforce", commands: 1, mcpServers: 0 });
+  });
+
+  test("inherit (absent) keeps the client's global settings exactly as before", async () => {
+    const r = policyRig(undefined, {
+      agents: {
+        default: "claude-code",
+        allowed: ["claude-code"],
+        clients: { "claude-code": { allowedTools: ["Read", "Bash(bun test:*)"] } },
+      },
+    });
+    await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const args = launchArgs(r);
+    expect(args).not.toContain("--strict-mcp-config");
+    expect(args).not.toContain("--setting-sources");
+    expect(toolsOf(args)).toEqual(["Read", "Bash(bun test:*)"]);
+  });
+
+  test("two repositories' policies are disjoint: neither's commands reach the other", () => {
+    const c = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/nonexistent/a",
+          agentPolicy: { mode: "enforce", commands: ["sh check.sh"] },
+        },
+        gadgets: {
+          repository: "acme/gadgets",
+          repositoryId: 4343,
+          checkout: "/nonexistent/b",
+          agentPolicy: { mode: "enforce", commands: ["make test"] },
+        },
+      },
+    });
+    const a = claudePolicyTools(effectivePolicy(c, "widgets", claudeCode));
+    const b = claudePolicyTools(effectivePolicy(c, "gadgets", claudeCode));
+    expect(a).toContain("Bash(sh check.sh:*)");
+    expect(a).not.toContain("Bash(make test:*)");
+    expect(b).toContain("Bash(make test:*)");
+    expect(b).not.toContain("Bash(sh check.sh:*)");
+    expect(effectivePolicy(c, "widgets", claudeCode).digest).not.toBe(
+      effectivePolicy(c, "gadgets", claudeCode).digest,
+    );
+  });
+
+  test("a client that cannot enforce it is refused before a checkout, unless acknowledged", async () => {
+    const agents = { default: "codex", allowed: ["codex"] };
+    const r = policyRig({ mode: "enforce", commands: CHECK }, { agents });
+    const id = await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.state).toBe("blocked");
+    expect(job.reason).toBe("policy-unenforceable");
+    expect(job.reasonDetail).toMatchObject({
+      check: "policy",
+      capability: "commands",
+      agent: "codex",
+    });
+    expect(job.authorization?.launchesUsed).toBe(0);
+    expect(r.world.calls.some((c) => c.startsWith("prepare:"))).toBe(false);
+    expect(job.preflight?.last).toMatchObject({ check: "policy", retryable: true });
+
+    const ok = policyRig(
+      {
+        mode: "enforce",
+        commands: CHECK,
+        unenforced: { codex: { commands: "acknowledged", mcp: "acknowledged" } },
+      },
+      { agents },
+    );
+    const okId = await readyLocal(ok);
+    await ok.dispatcher.runOnce({ execute: true });
+    expect((await ok.store.get(okId))?.authorization?.launchesUsed).toBe(1);
+    const p = effectivePolicy(
+      config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/x",
+            agentPolicy: {
+              mode: "enforce",
+              unenforced: { codex: { commands: "acknowledged", mcp: "acknowledged" } },
+            },
+          },
+        },
+      }),
+      "widgets",
+      codex,
+    );
+    expect(p).toMatchObject({
+      commands: { enforcement: "acknowledged-unenforced" },
+      mcp: { enforcement: "acknowledged-unenforced", servers: [] },
+      refusals: [],
+    });
+  });
+
+  test("an unsupported adapter (no declared support) is refused for each part, never silently run", () => {
+    const c = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/x",
+          agentPolicy: { mode: "enforce" },
+        },
+      },
+    });
+    const p = effectivePolicy(c, "widgets", opencode);
+    expect(p.refusals.map((x) => x.capability).sort()).toEqual(["commands", "mcp"]);
+  });
+
+  test("the checkout's own settings cannot widen an enforced policy", async () => {
+    const r = policyRig({ mode: "enforce", commands: CHECK });
+    const dir = path.join(checkoutOf(r), ".claude");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, "settings.json"),
+      JSON.stringify({ permissions: { allow: ["Bash(curl:*)"] } }),
+    );
+    const id = await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.reason).toBe("policy-widened");
+    expect(job.reasonDetail).toMatchObject({ check: "client-settings", allowRules: 1 });
+    expect(job.authorization?.launchesUsed).toBe(0);
+  });
+
+  test("an MCP server is given exactly as declared, with {checkout} filled in", async () => {
+    const r = policyRig({ mode: "enforce", commands: CHECK });
+    const server = path.join(r.world.root, "tools", "knowledge-mcp");
+    mkdirSync(path.dirname(server), { recursive: true });
+    writeFileSync(server, "#!/bin/sh\nexit 0\n");
+    chmodSync(server, 0o755);
+    const r2 = policyRig(
+      {
+        mode: "enforce",
+        commands: CHECK,
+        mcp: {
+          knowledge: {
+            command: server,
+            args: ["--profile", "read-only", "--repository", "{checkout}"],
+            tools: ["comforge_knowledge_search"],
+            readOnly: true,
+          },
+        },
+      },
+      { world: r.world },
+    );
+    await readyLocal(r2);
+    await r2.dispatcher.runOnce({ execute: true });
+    expect(JSON.parse(r2.world.mcpConfigs?.at(-1) ?? "{}")).toEqual({
+      mcpServers: {
+        knowledge: {
+          type: "stdio",
+          command: server,
+          args: ["--profile", "read-only", "--repository", checkoutOf(r2)],
+          env: {},
+        },
+      },
+    });
+    expect(toolsOf(launchArgs(r2))).toContain("mcp__knowledge__comforge_knowledge_search");
+  });
+
+  test("a policy that is not read-only, or names a secret variable, is refused by the schema", () => {
+    const bad = (agentPolicy: unknown) => () =>
+      config({
+        repositories: {
+          widgets: { repository: REPO, repositoryId: REPO_ID, checkout: "/x", agentPolicy },
+        },
+      });
+    expect(bad({ mcp: { w: { command: "/bin/x", readOnly: false } } })).toThrow();
+    expect(bad({ env: ["GH_TOKEN"] })).toThrow();
+    expect(bad({ commands: ["bun test; curl x"] })).toThrow();
+    expect(bad({ commands: ["$(curl x)"] })).toThrow();
+  });
+});
+
+// --- R2: one preflight on the launch path, and launch accounting ---------------------------------
+
+describe("R2: the launch preflight runs in the launch's context and spends nothing", () => {
+  test("a project hook whose program is not on the agent's PATH blocks before a launch; fixed, the same grant runs", async () => {
+    const r = policyRig(undefined);
+    const dir = path.join(checkoutOf(r), ".claude");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, "settings.json"),
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: "*", hooks: [{ type: "command", command: "comforge-e2e-hook pre" }] },
+          ],
+        },
+      }),
+    );
+    const id = await readyLocal(r, 1);
+    await r.dispatcher.runOnce({ execute: true });
+    const blocked = (await r.store.get(id)) as JobRecord;
+    expect(blocked.reason).toBe("preflight-failed");
+    expect(blocked.reasonDetail).toMatchObject({
+      check: "hook-commands",
+      hook: "PreToolUse",
+      program: "comforge-e2e-hook",
+      retryable: true,
+    });
+    expect(blocked.authorization?.launchesUsed).toBe(0);
+    expect(blocked.attempts).toHaveLength(0);
+    expect(blocked.preflight?.failures).toBe(1);
+    // The operator puts the program on the agent's PATH (the client's own directory) and retries.
+    const program = path.join(fakeClaudeOnPath(r.world), "comforge-e2e-hook");
+    writeFileSync(program, "#!/bin/sh\nexit 0\n");
+    chmodSync(program, 0o755);
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    const ran = (await r.store.get(id)) as JobRecord;
+    expect(ran.authorization?.launchesUsed).toBe(1);
+    expect(ran.authorizationHistory).toHaveLength(1);
+    expect(ran.state).toBe("completed");
+  });
+
+  test("a validation command the enforced policy denies blocks before a launch", async () => {
+    const r = policyRig({ mode: "enforce", commands: CHECK });
+    r.world.validation = [{ name: "test", run: ["sh", "-c", "true"] }];
+    const id = await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.reason).toBe("preflight-failed");
+    expect(job.reasonDetail).toMatchObject({
+      check: "validation-commands",
+      command: "test",
+      problem: "denied-by-policy",
+    });
+    expect(job.authorization?.launchesUsed).toBe(0);
+  });
+
+  test("a missing declared program and a missing MCP server are named before a launch", async () => {
+    const missingTool = policyRig({ requires: ["comforge-e2e-missing-tool"] });
+    const a = await readyLocal(missingTool);
+    await missingTool.dispatcher.runOnce({ execute: true });
+    expect((await missingTool.store.get(a))?.reasonDetail).toMatchObject({
+      check: "required-programs",
+      missing: "comforge-e2e-missing-tool",
+    });
+    const missingMcp = policyRig({
+      mode: "enforce",
+      commands: CHECK,
+      mcp: { knowledge: { command: "/nonexistent/knowledge-mcp", readOnly: true } },
+    });
+    const b = await readyLocal(missingMcp);
+    await missingMcp.dispatcher.runOnce({ execute: true });
+    const job = (await missingMcp.store.get(b)) as JobRecord;
+    expect(job.reasonDetail).toMatchObject({
+      check: "mcp-servers",
+      server: "knowledge",
+      problem: "unavailable",
+    });
+    expect(job.authorization?.launchesUsed).toBe(0);
+  });
+
+  test("a failed spawn spends no launch and is no attempt; the next launch runs under the same grant", async () => {
+    const r = policyRig(undefined);
+    r.world.agent.script = ["spawn-error", "commit"];
+    const id = await readyLocal(r, 1);
+    await r.dispatcher.runOnce({ execute: true });
+    const failed = (await r.store.get(id)) as JobRecord;
+    expect(failed.reason).toBe("agent-unavailable");
+    expect(failed.authorization?.launchesUsed).toBe(0);
+    expect(failed.attempts.map((x) => x.started)).toEqual([false]);
+    const exit = failed.events.filter((e) => e.type === "attempt").at(-1);
+    expect(exit?.detail?.started).toBe(false);
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    const ran = (await r.store.get(id)) as JobRecord;
+    expect(ran.state).toBe("completed");
+    expect(ran.authorization?.launchesUsed).toBe(1);
+    expect(ran.attempts.map((x) => x.started ?? true)).toEqual([false, true]);
+    // Attempt ids stay unique: the next launch is a2, never a reused a1.
+    expect(
+      new Set(ran.events.filter((e) => e.type === "attempt").map((e) => e.attemptId)).size,
+    ).toBe(2);
+  });
+});
+
+describe("R2 review of the tests: limits count launches; an enforced policy sets the agent's PATH", () => {
+  test("failed spawns do not use up limits.maxAttempts", async () => {
+    const r0 = rig();
+    const r = rig({
+      world: r0.world,
+      config: config({ limits: { maxAttempts: 2 } }),
+    });
+    r.world.agent.script = ["spawn-error", "spawn-error", "commit"];
+    const id = await readyLocal(r, 1);
+    for (let i = 0; i < 2; i++) {
+      await r.dispatcher.runOnce({ execute: true });
+      expect((await r.store.get(id))?.reason).toBe("agent-unavailable");
+      await r.dispatcher.retry(id, { execute: true });
+    }
+    await r.dispatcher.runOnce({ execute: true });
+    const ran = (await r.store.get(id)) as JobRecord;
+    expect(ran.state).toBe("completed");
+    expect(ran.attempts).toHaveLength(3);
+    expect(ran.authorization?.launchesUsed).toBe(1);
+  });
+
+  test("enforced: the agent's PATH is the policy's, never the client's global directories", async () => {
+    const r = policyRig(
+      { mode: "enforce", commands: CHECK, path: ["/opt/policy-bin"] },
+      {
+        agents: {
+          default: "claude-code",
+          allowed: ["claude-code"],
+          clients: { "claude-code": { path: ["/opt/client-bin"] } },
+        },
+      },
+    );
+    await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const spec = r.world.spawned.find((s) => s.args[0] === "-p");
+    const dirs = (spec?.env.PATH ?? "").split(":");
+    expect(dirs).toContain("/opt/policy-bin");
+    expect(dirs).not.toContain("/opt/client-bin");
+  });
+});
+
+describe("R2: the preflight checks, one by one", () => {
+  const base = (over: Partial<Parameters<typeof runPreflight>[0]> = {}) => {
+    const c = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/x",
+          agentPolicy: { mode: "enforce", commands: ["sh check.sh"] },
+        },
+      },
+    });
+    const checkout = mkdtempSync(path.join(tmpdir(), "comforge-preflight-"));
+    writeFileSync(path.join(checkout, "check.sh"), "exit 0\n");
+    return {
+      checkout,
+      policy: effectivePolicy(c, "widgets", claudeCode),
+      agentPath: "/usr/bin:/bin",
+      projectHooks: true,
+      validation: [{ name: "check", run: ["sh", "check.sh"] }],
+      envFiles: [],
+      forbiddenRoots: [checkout],
+      ...over,
+    };
+  };
+  const failures = (f: ReturnType<typeof runPreflight>) =>
+    f.filter((x) => !x.ok).map((x) => [x.check, x.reason, x.detail.problem ?? null]);
+
+  test("everything in order: no failure", () => {
+    expect(failures(runPreflight(base()))).toEqual([]);
+  });
+  test("a provisioned .env fails; a committed one passes; unknown fails closed", () => {
+    expect(failures(runPreflight(base({ envFiles: [".env"], tracked: () => new Set() })))).toEqual([
+      ["env-files", "checkout-unsafe", "env-file"],
+    ]);
+    expect(
+      failures(runPreflight(base({ envFiles: [".env"], tracked: () => new Set([".env"]) }))),
+    ).toEqual([]);
+    expect(failures(runPreflight(base({ envFiles: [".env"], tracked: () => null })))).toEqual([
+      ["env-files", "checkout-unsafe", "env-file-unverifiable"],
+    ]);
+  });
+  test("a validation script the checkout does not hold, and a program not on PATH", () => {
+    expect(
+      failures(runPreflight(base({ validation: [{ name: "check", run: ["sh", "gone.sh"] }] }))),
+    ).toEqual([["validation-commands", "preflight-failed", "script-missing"]]);
+    expect(
+      failures(
+        runPreflight(base({ validation: [{ name: "t", run: ["comforge-e2e-absent", "x"] }] })),
+      ),
+    ).toEqual([["validation-commands", "preflight-failed", "program-unavailable"]]);
+  });
+  test("hook commands: the project directory variable and assignments are understood", () => {
+    const b = base();
+    expect(hookWords('"$CLAUDE_PROJECT_DIR"/tooling/hook.sh pre', b.checkout)).toEqual([
+      `${b.checkout}/tooling/hook.sh`,
+      "pre",
+    ]);
+    expect(hookWords("FOO=1 bun run hook", b.checkout)).toEqual(["bun", "run", "hook"]);
+    expect(hookWords("$(curl x)", b.checkout)).toBeNull();
+  });
+  test("an allowed command whose program is missing is named", () => {
+    const c = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/x",
+          agentPolicy: { mode: "enforce", commands: ["comforge-e2e-absent run"] },
+        },
+      },
+    });
+    expect(
+      failures(
+        runPreflight(base({ policy: effectivePolicy(c, "widgets", claudeCode), validation: null })),
+      ),
+    ).toEqual([["policy-commands", "preflight-failed", null]]);
   });
 });

@@ -309,6 +309,19 @@ export const REASONS = [
    */
   "authorization-conflict",
   "checkout-unsafe",
+  /**
+   * 0.4.0, issue #175 revision (added, never renamed), all found before a launch is spent.
+   * `policy-unenforceable`: the repository's agent policy has a part this client cannot enforce,
+   * and nobody acknowledged it. `policy-widened`: the checkout's own client settings would allow
+   * more than the policy (an allow rule outside it, a permission-bypassing mode).
+   * `preflight-failed`: the launch's environment cannot do the job as configured: a hook,
+   * validation or allowed command whose program is not on the agent's PATH, a validation command
+   * the policy denies, an MCP server that is missing or unsafe, a `.env` file provisioned into
+   * the checkout. The job's detail names the check; fixing it and retrying spends nothing more.
+   */
+  "policy-unenforceable",
+  "policy-widened",
+  "preflight-failed",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
