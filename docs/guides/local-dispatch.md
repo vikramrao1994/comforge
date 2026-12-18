@@ -1026,11 +1026,14 @@ mode that policy is the whole of what the agent gets:
 - **MCP.** Only the servers listed, started from that program with those arguments (`{checkout}` is
   the governed checkout). The checkout's own `.mcp.json` and your user-level servers are not
   loaded. `readOnly` is your declaration: list only servers whose tools only read.
-- **Variables and PATH.** Only `env` and `path` here, besides the dispatcher's small base set.
-  Secret-looking names are refused.
+- **Variables and PATH.** Only `env` here, besides the dispatcher's small base set; secret-looking
+  names are refused. PATH is `path` here, plus the client's own directory and the system
+  directories (`/usr/local/bin`, `/opt/homebrew/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`).
 - **Settings.** User and local settings files are not loaded, so they cannot widen the list. The
   repository's committed `.claude/settings.json` still applies (its hooks run), and a launch is
-  refused (`policy-widened`) if it allows more than the policy.
+  refused (`policy-widened`) if it allows more than the policy, holds any key besides `hooks`,
+  `permissions` and `$schema` (`env`, helper commands and plugins change what runs), or cannot be
+  read. The agent may not edit `.claude/` or `.mcp.json` during the run.
 
 Each client enforces what it can:
 
@@ -1052,7 +1055,10 @@ npx comforge dispatch policy --repository widgets
 
 What a policy is not: the client's own permission checks, configured by the dispatcher. It is not
 an operating-system sandbox, does not confine the network, and does not limit what an allowed
-command reads. For that, use a `dedicated-user` or `container` deployment.
+command reads. A command that runs code from the checkout (`bun test`, `sh check.sh`, `make`, an
+interpreter) runs whatever the agent wrote there: such a rule narrows the list, it does not confine
+the agent. The repository's hooks are its own commands and run outside the list. For confinement,
+use a `dedicated-user` or `container` deployment.
 
 ## What is checked before a launch
 

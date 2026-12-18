@@ -58,6 +58,15 @@ export const CLAUDE_DEFAULT_TOOLS = [
  * Comforge commands every job needs, the policy's commands as `Bash(<words>:*)` prefixes, and the
  * policy's MCP tools. Nothing from `agents.clients.claude-code.allowedTools`.
  */
+export const CLAUDE_PROTECTED = [
+  "Edit(.claude/**)",
+  "Write(.claude/**)",
+  "MultiEdit(.claude/**)",
+  "Edit(.mcp.json)",
+  "Write(.mcp.json)",
+  "MultiEdit(.mcp.json)",
+] as const;
+
 export function claudePolicyTools(policy: EffectivePolicy): string[] {
   const rules = [
     ...CLAUDE_DEFAULT_TOOLS,
@@ -166,6 +175,9 @@ export const claudeCode: AgentAdapter = {
               "--mcp-config",
               `${input.scratch}/mcp.json`,
               "--strict-mcp-config",
+              // The agent cannot rewrite what its own client loads mid-run.
+              "--disallowedTools",
+              ...CLAUDE_PROTECTED,
             ]
           : []),
         // Variadic: last, so it consumes only the rules.

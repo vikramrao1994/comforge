@@ -1079,3 +1079,144 @@ describe("R6: the lifecycle floor survives a restart", () => {
     expect(fileWebhookState(dir).read("host--lifecycle").floorAt).toBe("2026-12-15T09:03:00.000Z");
   });
 });
+
+describe("review: policy and preflight findings", () => {
+  const settingsRig = async (settings: string) => {
+    const r = policyRig({ mode: "enforce", commands: CHECK });
+    const dir = path.join(checkoutOf(r), ".claude");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "settings.json"), settings);
+    const id = await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    return (await r.store.get(id)) as JobRecord;
+  };
+
+  test("enforced: settings keys that widen (env, helper commands, plugins) are refused", async () => {
+    for (const settings of [
+      { env: { PATH: "/tmp/evil" } },
+      { apiKeyHelper: "/bin/echo key" },
+      { enabledPlugins: { "x@y": true } },
+    ]) {
+      const job = await settingsRig(JSON.stringify(settings));
+      expect([job.reason, job.reasonDetail?.check]).toEqual(["policy-widened", "client-settings"]);
+      expect(job.authorization?.launchesUsed).toBe(0);
+    }
+  });
+
+  test("enforced: hooks and deny rules are fine; an unreadable settings file fails closed", async () => {
+    const ok = await settingsRig(
+      JSON.stringify({
+        permissions: { deny: ["Bash(curl:*)"] },
+        $schema: "https://json.schemastore.org/claude-code-settings.json",
+      }),
+    );
+    expect(ok.state).toBe("completed");
+    const bad = await settingsRig("{ not json");
+    expect([bad.reason, bad.reasonDetail?.problem]).toEqual(["policy-widened", "unreadable"]);
+  });
+
+  test("enforced: the agent cannot edit its own client settings or MCP configuration during a run", async () => {
+    const r = policyRig({ mode: "enforce", commands: CHECK });
+    await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const args = launchArgs(r);
+    const at = args.indexOf("--disallowedTools");
+    expect(at).toBeGreaterThan(0);
+    const denied = args.slice(at + 1, args.indexOf("--allowedTools"));
+    for (const rule of [
+      "Edit(.claude/**)",
+      "Write(.claude/**)",
+      "Edit(.mcp.json)",
+      "Write(.mcp.json)",
+    ])
+      expect(denied).toContain(rule);
+  });
+
+  test("an MCP server whose arguments name a file inside a checkout is refused", () => {
+    const checkout = mkdtempSync(path.join(tmpdir(), "comforge-preflight-"));
+    const c = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/x",
+          agentPolicy: {
+            mode: "enforce",
+            mcp: { srv: { command: "/bin/sh", args: ["{checkout}/srv.sh"], readOnly: true } },
+          },
+        },
+      },
+    });
+    const ok = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/x",
+          agentPolicy: {
+            mode: "enforce",
+            mcp: { srv: { command: "/bin/sh", args: ["--root", "{checkout}"], readOnly: true } },
+          },
+        },
+      },
+    });
+    const run = (cfgx: ReturnType<typeof config>) =>
+      runPreflight({
+        checkout,
+        policy: effectivePolicy(cfgx, "widgets", claudeCode, checkout),
+        agentPath: "/usr/bin:/bin",
+        projectHooks: false,
+        validation: null,
+        envFiles: [],
+        forbiddenRoots: [checkout],
+      }).filter((f) => !f.ok);
+    // A whole argument is replaced; a path built on it stays literal, and is refused.
+    expect(effectivePolicy(c, "widgets", claudeCode, checkout).mcp.servers[0]?.args).toEqual([
+      "{checkout}/srv.sh",
+    ]);
+    expect(run(ok)).toEqual([]);
+    const inside = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/x",
+          agentPolicy: {
+            mode: "enforce",
+            mcp: {
+              srv: { command: "/bin/sh", args: [path.join(checkout, "srv.sh")], readOnly: true },
+            },
+          },
+        },
+      },
+    });
+    expect(run(inside).map((f) => [f.check, f.detail.problem])).toEqual([
+      ["mcp-servers", "args-inside-checkout"],
+    ]);
+  });
+
+  test("hook parsing: shell built-ins are not programs; a checkout path with spaces stays one word", () => {
+    const spaced = path.join(mkdtempSync(path.join(tmpdir(), "comforge pre ")), "x y");
+    expect(hookWords('cd "$CLAUDE_PROJECT_DIR" && bun run hook', spaced)).toBeNull();
+    expect(hookWords('"$CLAUDE_PROJECT_DIR"/tooling/hook.sh pre', spaced)).toEqual([
+      `${spaced}/tooling/hook.sh`,
+      "pre",
+    ]);
+  });
+
+  test("a hook program name from the repository is bounded in diagnostics", async () => {
+    const r = policyRig(undefined);
+    const dir = path.join(checkoutOf(r), ".claude");
+    mkdirSync(dir, { recursive: true });
+    const long = `x${"y".repeat(300)}`;
+    writeFileSync(
+      path.join(dir, "settings.json"),
+      JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command: long }] }] } }),
+    );
+    const id = await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.reasonDetail?.program).toBe("unnamed");
+    expect(JSON.stringify(job)).not.toContain(long);
+  });
+});

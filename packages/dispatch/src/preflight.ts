@@ -116,28 +116,78 @@ function fileIn(checkout: string, rel: string): boolean {
 
 /** A hook's command as words: the project-dir variable filled in, quotes and assignments dropped. */
 export function hookWords(command: string, checkout: string): string[] | null {
-  const filled = command
-    .replace(/"\$\{?CLAUDE_PROJECT_DIR\}?"/g, checkout)
-    .replace(/\$\{?CLAUDE_PROJECT_DIR\}?/g, checkout);
-  const words = filled
+  // Split first, then fill the project directory in: a checkout path with spaces stays one word.
+  const words = command
     .trim()
     .split(/\s+/)
-    .map((w) => w.replace(/^['"]|['"]$/g, ""))
+    .map((w) =>
+      w
+        .replace(/"\$\{?CLAUDE_PROJECT_DIR\}?"/g, checkout)
+        .replace(/\$\{?CLAUDE_PROJECT_DIR\}?/g, checkout)
+        .replace(/^['"]|['"]$/g, ""),
+    )
     .filter((w) => w.length > 0);
   while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] as string)) words.shift();
-  if (words.length === 0 || META.test(words[0] as string) || (words[0] as string).includes("$"))
-    return null;
+  const first = words[0];
+  // A shell built-in is no program to find, and a line built from several commands is not read.
+  if (!first || META.test(first) || first.includes("$") || SHELL_BUILTINS.has(first)) return null;
   return words;
 }
 
+const SHELL_BUILTINS = new Set([
+  "cd",
+  "export",
+  "true",
+  "false",
+  "test",
+  "[",
+  "echo",
+  "exit",
+  "set",
+  "source",
+  ".",
+  ":",
+  "exec",
+]);
+
+/** A name from the repository, as diagnostics carry it: bounded, or a closed placeholder. */
+const safeName = (s: string) => (/^[A-Za-z0-9._+-]{1,64}$/.test(s) ? s : "unnamed");
+
 function readJson(file: string): unknown {
+  return readSettings(file).value;
+}
+
+/** A settings file: absent, read, or present but unreadable (too large, not JSON, not an object). */
+function readSettings(file: string): { state: "absent" | "ok" | "unreadable"; value: unknown } {
+  let size: number;
   try {
-    const text = readFileSync(file, "utf8");
-    return text.length > 1_048_576 ? null : JSON.parse(text);
+    size = statSync(file).size;
+  } catch (error) {
+    return (error as { code?: string }).code === "ENOENT"
+      ? { state: "absent", value: null }
+      : { state: "unreadable", value: null };
+  }
+  if (size > 1_048_576) return { state: "unreadable", value: null };
+  try {
+    const value: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? { state: "ok", value }
+      : { state: "unreadable", value: null };
   } catch {
-    return null;
+    return { state: "unreadable", value: null };
   }
 }
+
+/** Under an enforced policy, the only settings keys a repository may commit (anything else widens). */
+const ENFORCED_SETTINGS_KEYS = new Set(["$schema", "hooks", "permissions"]);
+const ENFORCED_PERMISSION_KEYS = new Set([
+  "allow",
+  "deny",
+  "ask",
+  "defaultMode",
+  "disableBypassPermissionsMode",
+  "additionalDirectories",
+]);
 
 /** The project hooks' commands in a Claude Code settings object, with the event each is for. */
 function hookCommands(settings: unknown): { event: string; command: string }[] {
@@ -162,11 +212,25 @@ function hookCommands(settings: unknown): { event: string; command: string }[] {
 /** Git's own answer, in the fresh checkout, with a minimal environment. */
 export function gitTracked(checkout: string, names: readonly string[]): Set<string> | null {
   if (names.length === 0) return new Set();
-  const r = spawnSync("git", ["-C", checkout, "ls-files", "-z", "--", ...names], {
-    encoding: "utf8",
-    env: { PATH: "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1" },
-    timeout: 30_000,
-  });
+  const r = spawnSync(
+    "git",
+    [
+      "-c",
+      "core.fsmonitor=false",
+      "--literal-pathspecs",
+      "-C",
+      checkout,
+      "ls-files",
+      "-z",
+      "--",
+      ...names,
+    ],
+    {
+      encoding: "utf8",
+      env: { PATH: "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1" },
+      timeout: 30_000,
+    },
+  );
   if (r.status !== 0) return null;
   return new Set(r.stdout.split("\0").filter((n) => n.length > 0));
 }
@@ -228,9 +292,9 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
         const program = words[0] as string;
         const script = scriptOf(words);
         if (!resolveProgram(program, checkout, agentPath))
-          missing.push({ event: h.event, program: path.basename(program) });
+          missing.push({ event: h.event, program: safeName(path.basename(program)) });
         else if (script && !fileIn(checkout, script))
-          missing.push({ event: h.event, program: path.basename(script) });
+          missing.push({ event: h.event, program: safeName(path.basename(script)) });
       }
     }
     if (missing.length > 0)
@@ -332,6 +396,15 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
     } catch {
       problem = "unavailable";
     }
+    // Its arguments must not name a file inside a checkout either (the checkout itself, as a
+    // whole argument, is fine): a server must not run the repository's own code.
+    if (!problem)
+      for (const arg of s.args)
+        for (const root of input.forbiddenRoots) {
+          if (!path.isAbsolute(arg) || path.resolve(arg) === path.resolve(root)) continue;
+          const rel = path.relative(path.resolve(root), path.resolve(arg));
+          if (!rel.startsWith("..") && !path.isAbsolute(rel)) problem = "args-inside-checkout";
+        }
     if (problem) {
       fail({
         check: "mcp-servers",
@@ -372,9 +445,17 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
   // 8. Under an enforced allowlist the checkout's own settings must not allow more.
   if (allowlisted && input.allowedTools) {
     const allowed = new Set(input.allowedTools);
-    const settings = readJson(path.join(checkout, ".claude", "settings.json")) as {
+    const read = readSettings(path.join(checkout, ".claude", "settings.json"));
+    const settings = read.value as {
       permissions?: { allow?: unknown; additionalDirectories?: unknown };
     } | null;
+    // Keys that would change what the session runs or loads (env, helper commands, plugins...).
+    const otherKeys = settings
+      ? Object.keys(settings).filter((k) => !ENFORCED_SETTINGS_KEYS.has(k)).length +
+        (settings.permissions && typeof settings.permissions === "object"
+          ? Object.keys(settings.permissions).filter((k) => !ENFORCED_PERMISSION_KEYS.has(k)).length
+          : 0)
+      : 0;
     const extra = Array.isArray(settings?.permissions?.allow)
       ? (settings?.permissions?.allow as unknown[]).filter(
           (r): r is string => typeof r === "string" && !allowed.has(r),
@@ -383,15 +464,25 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
     const dirs = Array.isArray(settings?.permissions?.additionalDirectories)
       ? (settings?.permissions?.additionalDirectories as unknown[]).length
       : 0;
-    if (extra.length > 0 || dirs > 0)
+    if (read.state === "unreadable")
       fail({
         check: "client-settings",
         reason: "policy-widened",
         source: "repository",
         retryable: false,
         remediation:
-          "the repository's .claude/settings.json allows more than its agent policy: add those commands to agentPolicy.commands, or remove them from the settings on the base branch",
-        detail: { allowRules: extra.length, additionalDirectories: dirs },
+          "the repository's .claude/settings.json cannot be read as settings (too large or not JSON): under an enforced policy it is refused rather than trusted",
+        detail: { problem: "unreadable" },
+      });
+    else if (extra.length > 0 || dirs > 0 || otherKeys > 0)
+      fail({
+        check: "client-settings",
+        reason: "policy-widened",
+        source: "repository",
+        retryable: false,
+        remediation:
+          "the repository's .claude/settings.json allows more than its agent policy (allow rules, directories, or keys such as env, helper commands or plugins): change the policy, or the settings on the base branch",
+        detail: { allowRules: extra.length, additionalDirectories: dirs, otherKeys },
       });
     else pass("client-settings");
   }
