@@ -35,6 +35,11 @@ export const PREFLIGHT_CHECKS = [
   "client-settings",
   /** An owner's answer to the agent's request can be handed to the next launch. */
   "answer-input",
+  /**
+   * 0.5.0 (issue #178): the repository's named secrets: the client can carry them, the grant
+   * approves their scope, none is a control-plane credential, each required one has a value.
+   */
+  "secrets",
 ] as const;
 export type PreflightCheckId = (typeof PREFLIGHT_CHECKS)[number];
 
@@ -44,7 +49,13 @@ export interface PreflightFinding {
   /** The job's reason when it fails. */
   reason: Reason | null;
   /** Where the fix belongs. */
-  source: "repository-policy" | "dispatch-config" | "repository" | "checkout-setup";
+  source:
+    | "repository-policy"
+    | "dispatch-config"
+    | "repository"
+    | "checkout-setup"
+    /** 0.5.0 (issue #178): the job's authorization does not cover it; a new grant does. */
+    | "authorization";
   /** True: fixing the named cause and retrying can succeed with the same authorization. */
   retryable: boolean;
   /** One sentence for a person. */

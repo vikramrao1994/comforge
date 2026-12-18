@@ -5,6 +5,12 @@ import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
 import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
+import {
+  MAX_SECRETS,
+  SECRET_PHASES,
+  SECRETS_ACKNOWLEDGEMENT,
+  secretNameProblem,
+} from "./secrets.ts";
 
 /**
  * The dispatcher's configuration: a local file on the machine that runs it, owned by the person
@@ -103,6 +109,63 @@ export const McpServerSchema = z
  * issue or an agent widens it. These are checks inside the agent's client, not an operating-system
  * sandbox: they do not confine the network or what a permitted command reads.
  */
+/**
+ * 0.5.0 (issue #178): the development credentials one repository's agent is given, by name.
+ * `acknowledge` is the operator's statement that the agent and everything it runs can read the
+ * values (`agent-reads-values`): this is passthrough, not a broker. `source` is where values are
+ * read at each launch: the dispatcher's environment (default), an operator env file (`file`,
+ * read as data, outside every checkout), or the embedding host's provider. Each entry names the
+ * variable the agent sees and, when it differs, the source variable it is read from.
+ */
+export const SecretsPolicySchema = z
+  .object({
+    acknowledge: z.literal(SECRETS_ACKNOWLEDGEMENT),
+    source: z.enum(["environment", "file", "provider"]).default("environment"),
+    file: AbsolutePath.optional(),
+    pass: z
+      .array(
+        z
+          .object({
+            name: z.string().max(64),
+            from: z.string().max(64).optional(),
+            required: z.boolean().default(true),
+            /**
+             * 0.5.0 (issue #178 revision): where it may be used. `agent` (the default) is the
+             * agent's process; `verify` is the dispatcher's independent verification of its work.
+             */
+            phases: z
+              .array(z.enum(SECRET_PHASES))
+              .min(1)
+              .max(2)
+              .default(["agent"])
+              .refine((p) => new Set(p).size === p.length, "a phase is listed twice"),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_SECRETS),
+  })
+  .strict()
+  .superRefine((s, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    if ((s.source === "file") !== (s.file !== undefined))
+      issue("a file source, and only a file source, names its file (an absolute path)");
+    const names = new Set<string>();
+    const froms = new Set<string>();
+    for (const p of s.pass) {
+      const from = p.from ?? p.name;
+      const n = secretNameProblem(p.name, "name");
+      if (n) issue(`secrets: ${p.name} cannot be passed: ${n}`);
+      const f = from === p.name ? null : secretNameProblem(from, "from");
+      if (f) issue(`secrets: ${from} cannot be a source: ${f}`);
+      if (names.has(p.name)) issue(`secrets: ${p.name} is listed twice`);
+      if (froms.has(from)) issue(`secrets: ${from} is the source of two names`);
+      names.add(p.name);
+      froms.add(from);
+    }
+  });
+export type SecretsPolicy = z.infer<typeof SecretsPolicySchema>;
+
 export const AgentPolicySchema = z
   .object({
     mode: z.enum(["inherit", "enforce"]).default("inherit"),
@@ -141,6 +204,8 @@ export const AgentPolicySchema = z
           .strict(),
       )
       .default({}),
+    /** 0.5.0 (issue #178): named development credentials for this repository's agent. */
+    secrets: SecretsPolicySchema.optional(),
   })
   .strict();
 export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
@@ -505,6 +570,22 @@ export const DispatchConfigSchema = z
           issue(
             `agents.clients.${id}.passEnv would give an agent the webhook secret ${t.secretEnv}`,
           );
+      for (const [key, r] of Object.entries(c.repositories))
+        for (const p of r.agentPolicy?.secrets?.pass ?? [])
+          if (p.name === t.secretEnv || (p.from ?? p.name) === t.secretEnv)
+            issue(
+              `repositories.${key}.agentPolicy.secrets would give an agent the webhook secret ${t.secretEnv}`,
+            );
+    }
+    // A secrets file is the operator's: never inside a repository's checkout.
+    for (const [key, r] of Object.entries(c.repositories)) {
+      const file = r.agentPolicy?.secrets?.file;
+      if (!file) continue;
+      for (const other of Object.values(c.repositories)) {
+        const rel = path.relative(other.checkout, file);
+        if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+          issue(`repositories.${key}.agentPolicy.secrets.file lies inside a repository checkout`);
+      }
     }
     for (const id of Object.keys(c.agents.adapters)) {
       if ((BUILT_IN_AGENT_IDS as readonly string[]).includes(id))

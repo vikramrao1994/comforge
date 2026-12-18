@@ -74,6 +74,11 @@ export declare const AuthorizationSchema: z.ZodObject<{
         }, z.core.$strict>;
         required: z.ZodBoolean;
     }, z.core.$strict>>>;
+    secrets: z.ZodOptional<z.ZodObject<{
+        scope: z.ZodString;
+        names: z.ZodArray<z.ZodString>;
+        verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type Authorization = z.infer<typeof AuthorizationSchema>;
 export declare const EnvelopeSchema: z.ZodObject<{
@@ -145,6 +150,12 @@ export declare function localAuthorization(candidate: Candidate, options: {
     delivery: DeliveryMode;
     now: Date;
     hours: number;
+    /** 0.5.0 (issue #178): the secret scope the person authorizing saw (names and digest only). */
+    secrets?: {
+        scope: string;
+        names: readonly string[];
+        verify?: readonly string[];
+    };
 }): Authorization;
 /** The marker of a signed authorization posted as an issue comment. */
 export declare const COMMENT_MARKER = "comforge-dispatch-authorization:v1";

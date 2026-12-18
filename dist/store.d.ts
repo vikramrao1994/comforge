@@ -253,6 +253,11 @@ export interface JobRecord extends LedgerRecord {
      * 0.4.0 (issue #175 revision, R2): the launch preflight's last failure and how many there were.
      * None spent a launch; an owner fixes the named cause and retries with the same grant.
      */
+    /**
+     * 0.5.0 (issue #178 revision): the step a retry resumes at, when the agent's work is done and
+     * only its verification is left (verification credentials were missing after the launch).
+     */
+    resumeAt?: "verify" | null;
     preflight?: {
         failures: number;
         last: {

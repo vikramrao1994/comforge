@@ -137,6 +137,25 @@ export const PreparedBindingSchema = z
     delivery: z.enum(DELIVERY_MODES),
     /** The exact artifact inputs the authorization binds, when it binds any. */
     inputs: z.array(InputSchema).max(16).optional(),
+    /** 0.5.0 (issue #178): the secret scope the authorization approves (names, never values). */
+    secrets: z
+      .object({
+        scope: Sha64,
+        names: z
+          .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+          .min(1)
+          .max(16),
+        /**
+         * 0.5.0 (issue #178 revision): the names also approved for the dispatcher's independent
+         * verification. Absent: none (the scope must name no verification phase).
+         */
+        verify: z
+          .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+          .max(16)
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((b, ctx) => {
@@ -288,6 +307,7 @@ export function exportPrepared(input: ExportPreparedInput): {
             maxLaunches: p.maxLaunches,
             delivery: p.delivery,
             ...(p.inputs === undefined ? {} : { inputs: p.inputs }),
+            ...(p.secrets === undefined ? {} : { secrets: p.secrets }),
           },
         }),
     requestedBy: input.requestedBy,
@@ -391,7 +411,8 @@ export function restorePrepared(raw: unknown, options: RestorePreparedOptions): 
         p.delivery === record.binding?.delivery &&
         canonicalJson(p.revision ?? null) === canonicalJson(record.binding?.revision ?? null) &&
         canonicalJson(p.agents ?? null) === canonicalJson(record.binding?.agents ?? null) &&
-        canonicalJson(p.inputs ?? null) === canonicalJson(record.binding?.inputs ?? null)
+        canonicalJson(p.inputs ?? null) === canonicalJson(record.binding?.inputs ?? null) &&
+        canonicalJson(p.secrets ?? null) === canonicalJson(record.binding?.secrets ?? null)
       : p.commandId === record.payloadId &&
         p.action === record.action &&
         p.authorizationId === record.authorizationId);

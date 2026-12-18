@@ -83,6 +83,9 @@ export declare const ContinuationSchema: z.ZodObject<{
         "review-changed": "review-changed";
         "review-missing": "review-missing";
         "review-not-actionable": "review-not-actionable";
+        "secrets-missing": "secrets-missing";
+        "secrets-refused": "secrets-refused";
+        "secrets-unapproved": "secrets-unapproved";
         "specification-changed": "specification-changed";
         "specification-closed": "specification-closed";
         superseded: "superseded";

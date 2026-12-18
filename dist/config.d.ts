@@ -36,6 +36,33 @@ export declare const McpServerSchema: z.ZodObject<{
  * issue or an agent widens it. These are checks inside the agent's client, not an operating-system
  * sandbox: they do not confine the network or what a permitted command reads.
  */
+/**
+ * 0.5.0 (issue #178): the development credentials one repository's agent is given, by name.
+ * `acknowledge` is the operator's statement that the agent and everything it runs can read the
+ * values (`agent-reads-values`): this is passthrough, not a broker. `source` is where values are
+ * read at each launch: the dispatcher's environment (default), an operator env file (`file`,
+ * read as data, outside every checkout), or the embedding host's provider. Each entry names the
+ * variable the agent sees and, when it differs, the source variable it is read from.
+ */
+export declare const SecretsPolicySchema: z.ZodObject<{
+    acknowledge: z.ZodLiteral<"agent-reads-values">;
+    source: z.ZodDefault<z.ZodEnum<{
+        environment: "environment";
+        file: "file";
+        provider: "provider";
+    }>>;
+    file: z.ZodOptional<z.ZodString>;
+    pass: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        from: z.ZodOptional<z.ZodString>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        phases: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+            agent: "agent";
+            verify: "verify";
+        }>>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type SecretsPolicy = z.infer<typeof SecretsPolicySchema>;
 export declare const AgentPolicySchema: z.ZodObject<{
     mode: z.ZodDefault<z.ZodEnum<{
         enforce: "enforce";
@@ -61,6 +88,24 @@ export declare const AgentPolicySchema: z.ZodObject<{
         commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
         mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
     }, z.core.$strict>>>;
+    secrets: z.ZodOptional<z.ZodObject<{
+        acknowledge: z.ZodLiteral<"agent-reads-values">;
+        source: z.ZodDefault<z.ZodEnum<{
+            environment: "environment";
+            file: "file";
+            provider: "provider";
+        }>>;
+        file: z.ZodOptional<z.ZodString>;
+        pass: z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            from: z.ZodOptional<z.ZodString>;
+            required: z.ZodDefault<z.ZodBoolean>;
+            phases: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+                agent: "agent";
+                verify: "verify";
+            }>>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
 /** An Ed25519 public key the owner pinned, by its Comforge key id. */
@@ -119,6 +164,24 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
             commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
             mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
         }, z.core.$strict>>>;
+        secrets: z.ZodOptional<z.ZodObject<{
+            acknowledge: z.ZodLiteral<"agent-reads-values">;
+            source: z.ZodDefault<z.ZodEnum<{
+                environment: "environment";
+                file: "file";
+                provider: "provider";
+            }>>;
+            file: z.ZodOptional<z.ZodString>;
+            pass: z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                from: z.ZodOptional<z.ZodString>;
+                required: z.ZodDefault<z.ZodBoolean>;
+                phases: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+                    agent: "agent";
+                    verify: "verify";
+                }>>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     signers: z.ZodOptional<z.ZodObject<{
         keys: z.ZodArray<z.ZodObject<{
@@ -266,6 +329,24 @@ export declare const DispatchConfigSchema: z.ZodObject<{
                 commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
                 mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
             }, z.core.$strict>>>;
+            secrets: z.ZodOptional<z.ZodObject<{
+                acknowledge: z.ZodLiteral<"agent-reads-values">;
+                source: z.ZodDefault<z.ZodEnum<{
+                    environment: "environment";
+                    file: "file";
+                    provider: "provider";
+                }>>;
+                file: z.ZodOptional<z.ZodString>;
+                pass: z.ZodArray<z.ZodObject<{
+                    name: z.ZodString;
+                    from: z.ZodOptional<z.ZodString>;
+                    required: z.ZodDefault<z.ZodBoolean>;
+                    phases: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+                        agent: "agent";
+                        verify: "verify";
+                    }>>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
         signers: z.ZodOptional<z.ZodObject<{
             keys: z.ZodArray<z.ZodObject<{

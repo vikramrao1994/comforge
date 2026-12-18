@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { clientSecretSupport, secretScope } from "./secrets.js";
 export const NO_POLICY_SUPPORT = {
     commands: "none",
     mcp: "none",
@@ -15,10 +16,20 @@ const INHERIT = {
 };
 /** The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. */
 export function effectivePolicy(config, repositoryKey, adapter, checkout = null) {
+    const scope = secretScope(config, repositoryKey);
+    const support = clientSecretSupport(scope, adapter.capabilities.secrets);
+    const secrets = {
+        names: scope?.names ?? [],
+        verify: scope?.verifyNames ?? [],
+        source: scope?.source ?? null,
+        scope: scope?.digest ?? null,
+        client: support.client,
+        conflicts: support.conflicts,
+    };
     const entry = config.repositories[repositoryKey];
     const policy = entry?.agentPolicy ?? INHERIT;
     const client = config.agents.clients[adapter.id] ?? {};
-    const support = adapter.capabilities.policy ?? NO_POLICY_SUPPORT;
+    const enforcement = adapter.capabilities.policy ?? NO_POLICY_SUPPORT;
     const refusals = [];
     const ack = policy.unenforced[adapter.id] ?? {};
     const servers = Object.entries(policy.mcp)
@@ -58,11 +69,11 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
             refusals.push({ capability, reason: "policy-unenforceable", agent: adapter.id });
             return "unenforceable";
         };
-        const commands = decide(support.commands === "allowlist", ack.commands === "acknowledged", "commands");
-        const mcp = decide(support.mcp === "strict-config", ack.mcp === "acknowledged", "mcp");
+        const commands = decide(enforcement.commands === "allowlist", ack.commands === "acknowledged", "commands");
+        const mcp = decide(enforcement.mcp === "strict-config", ack.mcp === "acknowledged", "mcp");
         // A client whose user settings always apply could widen the command list through them:
         // covered by the same acknowledgement as its commands (and refused once with them).
-        const userSettings = support.userSettings === "excludable"
+        const userSettings = enforcement.userSettings === "excludable"
             ? "enforced"
             : ack.commands === "acknowledged"
                 ? "acknowledged-unenforced"
@@ -85,8 +96,10 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
         };
     }
     const { refusals: _r, ...hashed } = out;
-    const digest = createHash("sha256").update(JSON.stringify(hashed)).digest("hex");
-    return { ...out, digest };
+    const digest = createHash("sha256")
+        .update(JSON.stringify(scope ? { ...hashed, secrets } : hashed))
+        .digest("hex");
+    return { ...out, secrets, digest };
 }
 /** The client settings a launch uses under a policy: `enforce` replaces PATH and variables. */
 export function entryUnder(entry, policy) {
@@ -112,5 +125,13 @@ export function policySummary(p) {
         mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
         mcpEnforcement: p.mcp.enforcement,
         userSettings: p.userSettings,
+        // 0.5.0 (issue #178): names and the scope, never a value; absent when none are passed.
+        ...(p.secrets.scope
+            ? {
+                secrets: p.secrets.names.length,
+                secretNames: p.secrets.names.join(","),
+                secretScope: p.secrets.scope.slice(0, 16),
+            }
+            : {}),
     };
 }

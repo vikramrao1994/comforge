@@ -13,7 +13,7 @@ export { BUILT_IN_AGENTS, CLAUDE_DEFAULT_TOOLS, claudeCode, claudeMcpConfig, cla
 export { ADAPTER_PLACEHOLDERS, ADAPTER_SCHEMA, AdapterDefinitionError, AdapterDefinitionSchema, BUILT_IN_AGENT_IDS, declaredAdapter, parseAdapterDefinition, } from "./agents/declared.js";
 export { AuthorizationRefusal, AuthorizationSchema, bindAuthorization, COMMENT_MARKER, DELIVERY_MODES, envelopeDigestOf, envelopesInComment, MAX_AUTHORIZATION_LIFETIME_MS, MAX_LAUNCHES, signingBytes, verifyEnvelope, } from "./authorization.js";
 export { DEFAULT_MAX_ENTRIES as BOUNDARY_MAX_ENTRIES, scanCheckoutBoundary, } from "./boundary.js";
-export { AgentEntrySchema, AgentPolicySchema, CommandRule, ConfigError, DispatchConfigSchema, defaultPaths, loadDispatchConfig, McpServerSchema, PinnedKeySchema, parseDispatchConfig, repositoryEntry, SECRET_ENV, SignersSchema, stateDirectoryOf, } from "./config.js";
+export { AgentEntrySchema, AgentPolicySchema, CommandRule, ConfigError, DispatchConfigSchema, defaultPaths, loadDispatchConfig, McpServerSchema, PinnedKeySchema, parseDispatchConfig, repositoryEntry, SECRET_ENV, SecretsPolicySchema, SignersSchema, stateDirectoryOf, } from "./config.js";
 export { COMMAND_ACTIONS, COMMAND_MARKER, CONTROL_OPERATION_MARKER, CommandSchema, commandSigningBytes, commandsInComment, controlComment, controlOperationId, controlOperationOf, MAX_COMMAND_LIFETIME_MS, MAX_ENVELOPES_PER_COMMENT, prepareAuthorization, prepareCommand, resolveDispatchKeys, signThrough, validateEnvelope, verifyCommand, } from "./control.js";
 export { createDispatcher, DISPATCH_ERROR_CODES, DispatchError, MAX_CONTROL_ISSUES, readRegular, withOutcomeDefaults, } from "./dispatcher.js";
 export { CLOUD_EVENT_TYPES, CLOUD_EVENTS_SPEC, deliverWebhooks, EVENT_DATA_VERSION, eventKey, fileWebhookState, heartbeatEvent, journalProducer, LOOKBACK_MS, lookbackKey, MIN_WEBHOOK_KEY_BYTES, matches as eventMatches, parseDispatchEvent, signWebhook, subscribe, toCloudEvent, verifyWebhook, WebhookTargetSchema, webhookBackoffMs, webhookKey, writeAtomic, } from "./events.js";
@@ -29,6 +29,7 @@ export { firstFailure, gitTracked, hookWords, PREFLIGHT_CHECKS, resolveProgram, 
 export { exportPrepared, MAX_PREPARED_LIFETIME_MS, PREPARED_ACTIONS, PREPARED_REFUSALS, PREPARED_SCHEMA, PREPARED_VERSION, PreparedBindingSchema, PreparedRequesterSchema, PreparedRequestSchema, preparedBytes, preparedDigestOf, restorePrepared, } from "./prepared.js";
 export { agentPrompt, ContinuationSchema } from "./prompt.js";
 export { backoffMs, CHECKPOINTS, FAILURE_CLASSES, failureClassOf, planRecovery, RECOVERY_ACTIONS, } from "./recovery.js";
+export { clientSecretSupport, MAX_SECRETS, parseEnvFile, readSecretFile, redactDeep, resolveSecrets, SECRET_SCOPE_SCHEMA, SECRETS_ACKNOWLEDGEMENT, scopeApproved, secretClientRefusal, secretNameProblem, secretScope, } from "./secrets.js";
 export { CLEANUP_STATES, createDispatchStore, LeaseLost, StoreConflict, startedAttempts, } from "./store.js";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export const systemProcesses = {
@@ -36,7 +37,7 @@ export const systemProcesses = {
     alive,
     terminate: (pid) => terminate(pid),
 };
-export const DISPATCH_VERSION = "0.4.0";
+export const DISPATCH_VERSION = "0.5.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.

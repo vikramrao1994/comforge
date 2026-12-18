@@ -1,5 +1,6 @@
 import type { AgentAdapter } from "./agents/adapter.ts";
 import type { AgentEntry, AgentPolicy, DispatchConfig } from "./config.ts";
+import { type SecretSource } from "./secrets.ts";
 /**
  * 0.4.0 (issue #175 revision, R1): the agent policy in force for one repository and one client,
  * computed from the trusted local configuration only. Nothing read from a checkout, a
@@ -71,6 +72,21 @@ export interface EffectivePolicy {
     requires: string[];
     /** Parts this client cannot enforce and nobody acknowledged: the launch is refused. */
     refusals: PolicyRefusal[];
+    /**
+     * 0.5.0 (issue #178): the development credentials this client would be given, by name only,
+     * where they are read, the scope digest a grant must approve, and whether this client can carry
+     * them (`conflict`: a name would change its own sign-in). Part of the digest only when it names
+     * something, so a policy without secrets keeps its earlier digest.
+     */
+    secrets: {
+        names: string[];
+        /** 0.5.0 (issue #178 revision): the names verification is given too (the rest: agent only). */
+        verify: string[];
+        source: SecretSource | null;
+        scope: string | null;
+        client: "none" | "supported" | "unsupported" | "conflict";
+        conflicts: string[];
+    };
     /** A digest of everything above but `refusals`: recorded with each launch. */
     digest: string;
 }

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AgentAdapter } from "./agents/adapter.ts";
 import type { AgentEntry, AgentPolicy, DispatchConfig } from "./config.ts";
+import { clientSecretSupport, type SecretSource, secretScope } from "./secrets.ts";
 
 /**
  * 0.4.0 (issue #175 revision, R1): the agent policy in force for one repository and one client,
@@ -77,6 +78,21 @@ export interface EffectivePolicy {
   requires: string[];
   /** Parts this client cannot enforce and nobody acknowledged: the launch is refused. */
   refusals: PolicyRefusal[];
+  /**
+   * 0.5.0 (issue #178): the development credentials this client would be given, by name only,
+   * where they are read, the scope digest a grant must approve, and whether this client can carry
+   * them (`conflict`: a name would change its own sign-in). Part of the digest only when it names
+   * something, so a policy without secrets keeps its earlier digest.
+   */
+  secrets: {
+    names: string[];
+    /** 0.5.0 (issue #178 revision): the names verification is given too (the rest: agent only). */
+    verify: string[];
+    source: SecretSource | null;
+    scope: string | null;
+    client: "none" | "supported" | "unsupported" | "conflict";
+    conflicts: string[];
+  };
   /** A digest of everything above but `refusals`: recorded with each launch. */
   digest: string;
 }
@@ -98,10 +114,20 @@ export function effectivePolicy(
   adapter: Pick<AgentAdapter, "id" | "capabilities">,
   checkout: string | null = null,
 ): EffectivePolicy {
+  const scope = secretScope(config, repositoryKey);
+  const support = clientSecretSupport(scope, adapter.capabilities.secrets);
+  const secrets: EffectivePolicy["secrets"] = {
+    names: scope?.names ?? [],
+    verify: scope?.verifyNames ?? [],
+    source: scope?.source ?? null,
+    scope: scope?.digest ?? null,
+    client: support.client,
+    conflicts: support.conflicts,
+  };
   const entry = config.repositories[repositoryKey];
   const policy = entry?.agentPolicy ?? INHERIT;
   const client: Partial<AgentEntry> = config.agents.clients[adapter.id] ?? {};
-  const support = adapter.capabilities.policy ?? NO_POLICY_SUPPORT;
+  const enforcement = adapter.capabilities.policy ?? NO_POLICY_SUPPORT;
   const refusals: PolicyRefusal[] = [];
   const ack = policy.unenforced[adapter.id] ?? {};
   const servers: EffectiveMcpServer[] = Object.entries(policy.mcp)
@@ -115,7 +141,7 @@ export function effectivePolicy(
       mode: s.mode,
       pins: { ...(s.pins ?? {}) },
     }));
-  let out: Omit<EffectivePolicy, "digest">;
+  let out: Omit<EffectivePolicy, "digest" | "secrets">;
   if (policy.mode === "inherit") {
     out = {
       repository: repositoryKey,
@@ -143,15 +169,15 @@ export function effectivePolicy(
       return "unenforceable";
     };
     const commands = decide(
-      support.commands === "allowlist",
+      enforcement.commands === "allowlist",
       ack.commands === "acknowledged",
       "commands",
     );
-    const mcp = decide(support.mcp === "strict-config", ack.mcp === "acknowledged", "mcp");
+    const mcp = decide(enforcement.mcp === "strict-config", ack.mcp === "acknowledged", "mcp");
     // A client whose user settings always apply could widen the command list through them:
     // covered by the same acknowledgement as its commands (and refused once with them).
     const userSettings =
-      support.userSettings === "excludable"
+      enforcement.userSettings === "excludable"
         ? "enforced"
         : ack.commands === "acknowledged"
           ? "acknowledged-unenforced"
@@ -174,8 +200,10 @@ export function effectivePolicy(
     };
   }
   const { refusals: _r, ...hashed } = out;
-  const digest = createHash("sha256").update(JSON.stringify(hashed)).digest("hex");
-  return { ...out, digest };
+  const digest = createHash("sha256")
+    .update(JSON.stringify(scope ? { ...hashed, secrets } : hashed))
+    .digest("hex");
+  return { ...out, secrets, digest };
 }
 
 /** The client settings a launch uses under a policy: `enforce` replaces PATH and variables. */
@@ -204,5 +232,13 @@ export function policySummary(p: EffectivePolicy): Record<string, string | numbe
     mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
     mcpEnforcement: p.mcp.enforcement,
     userSettings: p.userSettings,
+    // 0.5.0 (issue #178): names and the scope, never a value; absent when none are passed.
+    ...(p.secrets.scope
+      ? {
+          secrets: p.secrets.names.length,
+          secretNames: p.secrets.names.join(","),
+          secretScope: p.secrets.scope.slice(0, 16),
+        }
+      : {}),
   };
 }

@@ -227,7 +227,16 @@ export interface LifecyclePort {
         name: string;
         run: string[];
     }[]>;
-    verify(initiative: string): Promise<{
+    /**
+     * The lifecycle's independent verification of the head. 0.5.0 (issue #178 revision):
+     * `environment` is the exact environment its commands get (the dispatcher's, without any
+     * secret, plus the verification-phase secrets the grant approves); `redact` are values to mask
+     * in what it keeps. Absent: the lifecycle's own environment, as before.
+     */
+    verify(initiative: string, options?: {
+        environment?: Record<string, string>;
+        redact?: string[];
+    }): Promise<{
         status: "PASS" | "FAIL" | "UNAVAILABLE";
         commit: string;
     }>;

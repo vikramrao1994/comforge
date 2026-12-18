@@ -65,6 +65,30 @@ export const AuthorizationSchema = z
      * agent. A dispatcher before 0.3.0 refuses an authorization that names inputs (unknown key).
      */
     inputs: InputSetSchema.optional(),
+    /**
+     * 0.5.0 (issue #178), optional: the repository's secret scope this grant approves, by its
+     * digest and the variable names in it (never a value). Absent: no secret. A repository whose
+     * agent policy passes secrets refuses a grant that does not name its current scope, and a
+     * changed scope needs a new grant. A dispatcher before 0.5.0 refuses it (unknown key).
+     */
+    secrets: z
+        .object({
+        scope: Sha64,
+        names: z
+            .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+            .min(1)
+            .max(16),
+        /**
+         * 0.5.0 (issue #178 revision): the names also approved for the dispatcher's independent
+         * verification. Absent: none (the scope must name no verification phase).
+         */
+        verify: z
+            .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+            .max(16)
+            .optional(),
+    })
+        .strict()
+        .optional(),
 })
     .strict()
     .superRefine((a, ctx) => {
@@ -75,6 +99,8 @@ export const AuthorizationSchema = z
         });
     if (new Set(a.agents).size !== a.agents.length)
         ctx.addIssue({ code: "custom", message: "duplicate agent" });
+    if (a.secrets && new Set(a.secrets.names).size !== a.secrets.names.length)
+        ctx.addIssue({ code: "custom", message: "a secret name is listed twice" });
     const life = Date.parse(a.expiresAt) - Date.parse(a.issuedAt);
     if (!(life > 0 && life <= MAX_AUTHORIZATION_LIFETIME_MS))
         ctx.addIssue({
@@ -230,6 +256,17 @@ export function localAuthorization(candidate, options) {
         delivery: options.delivery,
         issuedAt: options.now.toISOString(),
         expiresAt: new Date(options.now.getTime() + hours * 3_600_000).toISOString(),
+        ...(options.secrets
+            ? {
+                secrets: {
+                    scope: options.secrets.scope,
+                    names: [...options.secrets.names],
+                    ...(options.secrets.verify && options.secrets.verify.length > 0
+                        ? { verify: [...options.secrets.verify] }
+                        : {}),
+                },
+            }
+            : {}),
     };
     const parsed = AuthorizationSchema.safeParse(value);
     if (!parsed.success)

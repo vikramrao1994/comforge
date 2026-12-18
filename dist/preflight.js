@@ -32,6 +32,11 @@ export const PREFLIGHT_CHECKS = [
     "client-settings",
     /** An owner's answer to the agent's request can be handed to the next launch. */
     "answer-input",
+    /**
+     * 0.5.0 (issue #178): the repository's named secrets: the client can carry them, the grant
+     * approves their scope, none is a control-plane credential, each required one has a value.
+     */
+    "secrets",
 ];
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 const META = /[|&;<>()`\\*?[\]{}]/;

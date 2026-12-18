@@ -127,6 +127,11 @@ export declare const PreparedBindingSchema: z.ZodObject<{
         }, z.core.$strict>;
         required: z.ZodBoolean;
     }, z.core.$strict>>>;
+    secrets: z.ZodOptional<z.ZodObject<{
+        scope: z.ZodString;
+        names: z.ZodArray<z.ZodString>;
+        verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 /**
  * One prepared control request, as a record any host can store. It carries the request and its
@@ -190,6 +195,11 @@ export declare const PreparedRequestSchema: z.ZodObject<{
             }, z.core.$strict>;
             required: z.ZodBoolean;
         }, z.core.$strict>>>;
+        secrets: z.ZodOptional<z.ZodObject<{
+            scope: z.ZodString;
+            names: z.ZodArray<z.ZodString>;
+            verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
     authorizationId: z.ZodOptional<z.ZodString>;
     requestedBy: z.ZodObject<{
