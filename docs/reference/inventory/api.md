@@ -736,8 +736,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `canTransition` | function | — |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
-| `claudeMcpConfig` | function | The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). |
-| `claudePolicyTools` | function | 0.4.0: Claude Code's allowlist under an enforced repository policy: file tools, the Git and Comforge commands every job needs, the policy's commands as `Bash… |
+| `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
+| `claudePolicyTools` | function | — |
 | `clearStagedInputs` | function | Removes the staged input directories (and any half-staged one) under `parent`, and with `all` also the other files the dispatcher wrote there. |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
 | `commandAllowed` | function | Whether a command line (as words) is allowed by a policy's command prefixes. |
@@ -997,7 +997,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `capabilities` | function | — |
 | `checkManifest` | function | The generic checks: schema, triggers unique across categories, referenced files present. |
 | `classifyIntent` | function | Classifies a task. |
-| `cleanup` | function | R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable. |
+| `cleanup` | function | — |
 | `complete` | function | — |
 | `completionLinkBlock` | function | The completion-link block of a body, or null. |
 | `completionProtocol` | function | — |

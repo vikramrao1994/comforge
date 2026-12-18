@@ -226,6 +226,85 @@ than the limit allows. Two scenarios did not go as written:
 - **The unknown key's issue was queued later.** A later scan queued it as
   `awaiting_authorization` (`authorization-missing`). It was never launched.
 
+## The owner's revision (R1 to R6)
+
+The owner reviewed the partial completion at `daac35c` and asked for six items in the same pull
+request and release round. Each was implemented in this branch. Its dispositions:
+
+| Item | Disposition | What it is now |
+|---|---|---|
+| R1, repository-scoped agent policy | resolved (enforced by Claude Code; refused or acknowledged elsewhere) | `repositories.KEY.agentPolicy` in `inherit` (the 0.3.0 behaviour) or `enforce` mode: commands, read-only MCP servers, variables, PATH and required programs per repository. Under `enforce`, Claude Code gets the policy's allowlist, a strict MCP configuration, project settings only, and no edits to `.claude/` or `.mcp.json`. The committed settings may hold only `hooks` and `permissions` within the policy. Codex, OpenCode and declared adapters cannot enforce a command list or MCP set, so they are refused (`policy-unenforceable`) unless the operator acknowledges it per client. `dispatch policy` and `doctor` show the effective policy before a launch |
+| R2, preflight and launch accounting | resolved | one typed preflight on the launch path, in the launch's context (its checkout, PATH and policy): required programs, project hooks, the repository's validation commands (present, and allowed by an enforced policy), allowed commands, MCP servers (program and arguments outside any checkout), provisioned `.env` files, widening settings. Each finding names its check, source, remediation and whether a retry can succeed. A failure spends nothing; the same grant runs after the fix. A spawn that never started refunds its launch and is no attempt |
+| R3, portable intervention | resolved as checkpoint and answer (no live pause or resume: no client offers one) | typed requests in a `blocked` outcome, kept bound to job, specification, head and attempt with an expiry. Answers come from the owner locally or as signed envelopes (`comforge-dispatch-answer/v1`, a file or an issue comment). Each is verified, bound and used once. The work continues as a new launch only within the grant's remaining budget and the answer's own deadline, and only at the head the request was made at. An answer grants nothing. Hosts get prepare, sign and comment helpers in `@comforge/dispatch/control` |
+| R4, audit stream and cleanup status | resolved for merges, grants, preflight, interventions and cleanup | the merge is recorded in the lifecycle in every cleanup mode, verified on its own and removing nothing. Grant receipts, preflight failures, intervention states and cleanup states (including a resumed stale claim) are journal events with stable ids. Recording a partial completion is kept apart from task success (`detail.completion`) |
+| R5, observability and acknowledgements | resolved | grant receipts (`applied`, `refused`, `deferred`) in `status` and in the receiver's feed, so a host can tell published-not-observed from the rest. `nextAction` per job, bounded `activity` (never agent output), launches started versus attempts. Each repository's poll health is reported apart from the heartbeat and the webhooks |
+| R6, bounds | resolved | the producer projects each record once per delivery pass, and only when its version changed. Lifecycle delivery has a floor: below the retention, or at or before the newest id trimmed from the bounded set (20,000), nothing is sent again. The floor survives restarts. Per-account fence: an accepted limit (below) |
+
+The audit for R6 found a real defect, fixed with a failing test first: a fact older than the
+retention had its delivered id pruned and was sent again on every pass.
+
+**Tests.** `packages/dispatch/test/revision.test.ts` covers R1 to R6 and every review finding below.
+Additions to `hardening.test.ts` (floor and ties), `receiver.test.ts` (failed spawns, receipts),
+`packages/cli/test/dispatch.test.ts` (a real Git fixture each for `dispatch policy` with the
+repository's own validation command denied, `dispatch answer` with the agent asking and continuing
+under one grant, and the merge recorded in `manual` mode with a dirty checkout) and
+`lifecycleEvents.test.ts`. At the revision's head: dispatch 443 tests, CLI dispatch and lifecycle
+event suites 32, all passing.
+
+**Test-first.** R3, R4's dispatcher side, R5's poll health, R6 and every review fix were written
+failing first. R1 and R2 were written with their code and then checked by mutation.
+
+**Mutation checks.** 31 guards were removed one at a time; 30 were killed:
+
+- R1, R2 and R5 (16 of 16 killed): the policy refusal, enforced tools, strict MCP, setting
+  sources, entryUnder, provisioned `.env`, denied validation, hooks, required programs, settings
+  widening, MCP availability, the spawn refund, started attempts, grant observation and lasting
+  conflict refusals. Two of these first survived, and the tests that kill them were added.
+- R3 to R5 (14 of 15 killed): checkpoint negotiation, continuation within the grant, the head
+  binding, single use, expiry, cancel precedence, the local policy, text redaction, single
+  consumption, the merge observation, poll failures, the next-action remediation and receiver
+  launches.
+- The survivor is the answer's key lookup, which is redundant: the signature check refuses the
+  same stranger with the same reason.
+
+**Independent review.** Three blind subagent reviews read the revised code without the author's
+conclusions: policy and preflight; intervention; audit, events and bounds. Every actionable
+finding was reproduced by a failing test and fixed:
+
+- the committed settings could widen an enforced policy through `env`, helper commands or plugins,
+  or by being unreadable;
+- the agent could edit its client's settings mid-run;
+- an MCP server could take repository code as an argument;
+- a hook parsed a shell built-in or a path with spaces wrongly;
+- a hook name was unbounded in diagnostics;
+- an error after a process started was refunded;
+- an answer was dropped by a failed spawn;
+- a continuation ignored a moved head;
+- an answer had no deadline of its own, and a late one could never continue (the recovery clock);
+- the journal held a guessable answer digest;
+- signed answers ignored `authorization.signed`;
+- a recorded answer showed a misleading reason;
+- bidi controls passed;
+- facts at the floor's instant were resent;
+- the merge observation depended on unrelated cleanup checks;
+- poll health said healthy when grants could not be read;
+- one grant could get two receipts;
+- a conflict refusal could age out.
+
+Accepted, documented:
+
+- Interpreter-style allowed commands (`bun test`, `sh check.sh`) run code the agent writes. A rule
+  narrows the list; it does not confine the agent.
+- The repository's own hooks run outside the list.
+- PATH also holds the client's own and the system directories.
+- `status` shows the agent's request text, sanitized and marked untrusted, on the dispatcher's
+  machine only (events carry ids).
+- Poll health is a last-writer-wins marker.
+
+**Not repeated.** The real end-to-end run on GitHub ran at `daac35c`, before this revision. The
+owner's revision asked not to repeat it, so R1 to R6 are proven by deterministic tests and real-Git
+fixtures, not on GitHub.
+
 ## What was not run
 
 - **The hosted owner screen and the rest of the real matrix.** The [real run](#real-github)
@@ -240,13 +319,13 @@ than the limit allows. Two scenarios did not go as written:
   checkout setup must stop linking `.env` before its next real run: from 0.4.0 the dispatcher
   refuses it (`checkout-unsafe`), and the guide's [Keep the agent inside its checkout](../guides/local-dispatch.md#keep-the-agent-inside-its-checkout)
   is the recipe.
-- **Intervention (D).** No vendor-neutral clarification or permission request contract was built.
-  It needs adapter feature negotiation and a resumable agent session, and none of the three
-  clients' non-interactive modes offers one that can be verified here. An agent that needs an
-  answer still ends `blocked`; a new launch needs a new authorization. Proposed as follow-up work.
-- **Per-repository command and MCP policy (B).** Agent permissions stay per client, as in 0.3.0.
-  Repository-scoped command, tool and MCP allowlists, and preflight inside the agent's own sandbox,
-  are not in this change.
+- **Live pause and resume (R3).** No supported client offers a headless session that can pause and
+  be resumed with a verified answer, so the contract is checkpoint and answer (see the revision
+  above), not a live conversation.
+- **OS isolation and egress control (R1, R2).** Policies and the preflight are checks in the
+  client and on the launch path. Egress and filesystem confinement remain the `dedicated-user` or
+  `container` deployment's.
+- **The revision on real GitHub.** See the revision's last paragraph above.
 
 ## Limits
 
@@ -266,7 +345,8 @@ than the limit allows. Two scenarios did not go as written:
   - The first event a receiver stores under an id wins, so a sender holding that repository's
     secret could pre-empt an id.
   - Lifecycle and job events share the receiver's per-repository retention.
-  - The producer reads each repository's whole lifecycle state on every pass.
+  - The producer reads each repository's lifecycle records on every pass, and projects only
+    the changed ones. A host with thousands of initiatives pays a directory read per pass.
 - **Cleanup.** A plan and an execute are two lifecycle calls. A base that changes between them is
   caught by `allowSteps`, not prevented.
 
@@ -278,4 +358,5 @@ than the limit allows. Two scenarios did not go as written:
    core first; then the records pull request and the harness adoption.
 3. Downstream: stop linking `.env`, adopt `run --once --scan` or `watch --attended`, and enable
    `cleanup` and lifecycle delivery where wanted.
-4. Propose the intervention contract and per-repository agent policy as their own specification.
+4. Before enforcing a repository policy downstream, run `dispatch policy` and `doctor`. Add the
+   repository's validation commands and the programs its hooks need.
