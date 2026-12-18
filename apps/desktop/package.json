@@ -14,12 +14,14 @@
     "ui:build": "vite build",
     "engine:build": "bun scripts/build-engine.ts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "check:types": "bun run typecheck",
     "test": "bun run test:engine && bun run test:ui",
     "test:native": "cd src-tauri && cargo test --locked",
     "build": "bun run engine:build && tauri build",
     "smoke": "bun scripts/smoke.ts",
-    "test:engine": "bun test --isolate engine",
-    "test:ui": "vitest run"
+    "test:engine": "bun test --isolate engine scripts",
+    "test:ui": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@comforge/cli": "0.25.0",

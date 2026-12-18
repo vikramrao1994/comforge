@@ -27,6 +27,7 @@ function faithful(raw: string): Record<string, { result: string; outputs: Record
     rehearsal: { result: "success", outputs: { executed: d.jobs.rehearsal.run ? "full" : "none" } },
     website: { result: d.jobs.website.run ? "success" : "skipped", outputs: {} },
     "knowledge-host": { result: d.jobs.knowledgeHost.run ? "success" : "skipped", outputs: {} },
+    desktop: { result: d.jobs.desktop.run ? "success" : "skipped", outputs: {} },
     examples: { result: d.jobs.examples.run ? "success" : "skipped", outputs: {} },
     "mcp-view": { result: d.jobs.mcpView.run ? "success" : "skipped", outputs: {} },
   };

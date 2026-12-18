@@ -1,7 +1,7 @@
 /**
  * Packaged-app smoke test: runs the built application, not the sources.
  *
- *   bun scripts/smoke.ts <path to the app executable> [--launch]
+ *   bun scripts/smoke.ts <path to the app executable> [--root <bundle root>] [--launch]
  *
  * 1. `--self-check`: the bundled engine verifies and answers the pinned-version handshake.
  * 2. A copy with one changed, one added and one removed engine file each refuses to start it.
@@ -48,7 +48,9 @@ if (engine?.versions?.cli !== manifest.dependencies["@comforge/cli"] || engine?.
   fail("the bundled engine is not the pinned release");
 
 // 2. A tampered engine is refused. The bundle root is the nearest ancestor that holds it.
-const bundleRoot = exe.includes(".app/") ? exe.slice(0, exe.indexOf(".app/") + 4) : path.dirname(exe);
+const rootFlag = process.argv.indexOf("--root");
+const bundleRoot =
+  rootFlag > 0 ? realpathSync(String(process.argv[rootFlag + 1])) : exe.includes(".app/") ? exe.slice(0, exe.indexOf(".app/") + 4) : path.dirname(exe);
 const relative = path.relative(bundleRoot, exe);
 const engineDir = (root: string) => {
   const found = spawnSync("find", [root, "-name", "integrity.json", "-path", "*engine*"], { encoding: "utf8" }).stdout.trim().split("\n")[0];
