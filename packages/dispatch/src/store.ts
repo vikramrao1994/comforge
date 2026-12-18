@@ -137,6 +137,17 @@ export interface CleanupState {
   updatedAt: string;
 }
 
+/** 0.4.0: what one grant did for a job (identifiers and closed codes only). */
+export interface GrantReceipt {
+  authorizationId: string;
+  /** The signing key; null for a local grant. */
+  keyId: string | null;
+  via: "local" | "file" | "issue-comment";
+  outcome: "applied" | "refused" | "deferred";
+  reason: string | null;
+  at: string;
+}
+
 export interface JobRecord extends LedgerRecord {
   schema: typeof SCHEMAS.job;
   operationId: string;
@@ -203,6 +214,12 @@ export interface JobRecord extends LedgerRecord {
     reason: string | null;
     at: string;
   }[];
+  /**
+   * 0.4.0 (issue #175 revision, R5): a durable receipt for every grant this job was given or read
+   * whose signature verified (or that was given locally): applied, refused (with its closed
+   * reason) or deferred. Newest last, bounded. A grant signed by an untrusted key gets none.
+   */
+  grantLog?: GrantReceipt[];
   /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
   inputs?: { digest: string; staged: number; missing: number } | null;
   /**

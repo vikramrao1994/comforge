@@ -26,9 +26,11 @@ import {
 } from "./agents/adapter.ts";
 import {
   type AcceptedAuthorization,
+  type Authorization,
   AuthorizationRefusal,
   bindAuthorization,
   CLOCK_SKEW_MS,
+  checkLifetime,
   type DeliveryMode,
   envelopesInComment,
   localAuthorization,
@@ -103,6 +105,7 @@ import {
   type CleanupStateName,
   type DispatchEvent,
   type DispatchStore,
+  type GrantReceipt,
   isoAt,
   type JobRecord,
   LeaseLost,
@@ -663,11 +666,26 @@ export function createDispatcher(options: DispatcherOptions) {
     if (keys.length === 0) return false;
     // The whole thread, oldest first: a later comment never pushes an earlier grant out of view.
     const comments = read ?? (await ports.tracker.comments(job.candidate.issue));
+    const fresh = (await store.get(job.operationId)) ?? job;
     for (const comment of comments)
-      for (const raw of envelopesInComment(comment.body))
+      for (const raw of envelopesInComment(comment.body)) {
+        const named = (raw as { authorization?: { authorizationId?: unknown } }).authorization
+          ?.authorizationId;
+        if (typeof named === "string" && refusedForConflict(fresh, named)) {
+          report?.push({
+            repository: entry.repository,
+            jobId: job.operationId,
+            type: "authorization",
+            id: named,
+            outcome: "refused",
+            reason: "authorization-conflict",
+          });
+          continue;
+        }
+        const seen: { grant?: Authorization; keyId?: string } = {};
         try {
           const wrote = { value: false };
-          await acceptSigned(job.operationId, raw, keys, "issue-comment", wrote);
+          await acceptSigned(job.operationId, raw, keys, "issue-comment", wrote, { seen });
           // Another poller attached it first, or the job moved on: not this poll's doing.
           if (!wrote.value) return false;
           report?.push({
@@ -686,21 +704,101 @@ export function createDispatcher(options: DispatcherOptions) {
           // Another job's authorization, or one this job already carried, is not news.
           const reason = error instanceof AuthorizationRefusal ? error.reason : error.code;
           const field = (error as { detail?: { field?: unknown } }).detail?.field;
+          const ours = seen.grant !== undefined && grantNames(seen.grant, job.candidate);
+          if (ours && reason !== "authorization-replayed" && seen.grant)
+            await recordGrant(job.operationId, {
+              authorizationId: seen.grant.authorizationId,
+              keyId: seen.keyId ?? null,
+              via: "issue-comment",
+              outcome: "refused",
+              reason,
+            });
           if (
             report &&
             reason !== "authorization-replayed" &&
-            !(reason === "authorization-mismatch" && field !== undefined)
+            !(reason === "authorization-mismatch" && field !== undefined && !ours)
           )
             report.push({
               repository: entry.repository,
               jobId: job.operationId,
               type: "authorization",
-              id: null,
+              id: ours ? (seen.grant?.authorizationId ?? null) : null,
               outcome: "refused",
               reason,
             });
         }
+      }
     return false;
+  }
+
+  /**
+   * Grants read on the thread of a job that already holds one, or that is past waiting for one
+   * (issue #175 revision): each verified grant naming this job is observed and given a receipt,
+   * never applied here. While the effective grant can still launch it is refused
+   * (`authorization-conflict`) for good; otherwise it is deferred (`job-not-awaiting`): the owner
+   * applies a new grant explicitly (`authorize`, or a `retry`).
+   */
+  async function observeGrants(
+    job: JobRecord,
+    entry: RepositoryEntry,
+    comments: readonly { body: string }[],
+    keys: Awaited<ReturnType<typeof keysFor>>["keys"],
+    report: ControlItem[],
+  ): Promise<void> {
+    for (const comment of comments)
+      for (const raw of envelopesInComment(comment.body)) {
+        let grant: Authorization;
+        let keyId: string;
+        try {
+          const v = verifyEnvelope(raw, keys, new Date(clock()), { ignoreLifetime: true });
+          grant = v.authorization;
+          keyId = v.keyId;
+        } catch {
+          continue; // not verifiable against a trusted key: no receipt (anyone can comment)
+        }
+        const current = (await store.get(job.operationId)) ?? job;
+        if (!grantNames(grant, current.candidate)) continue;
+        if ((current.authorizationHistory ?? []).includes(grant.authorizationId)) continue;
+        if ((current.grantLog ?? []).some((x) => x.authorizationId === grant.authorizationId))
+          continue;
+        let reason: string;
+        let outcome: GrantReceipt["outcome"] = "refused";
+        try {
+          bindAuthorization(
+            { authorization: grant, source: { kind: "local", approvedAt: now() }, launchesUsed: 0 },
+            current.candidate,
+            {
+              now: new Date(clock()),
+              revoked: revokedFor(current),
+            },
+          );
+          if (liveGrant(current) !== null) reason = "authorization-conflict";
+          else {
+            outcome = "deferred";
+            reason = "job-not-awaiting";
+          }
+        } catch (error) {
+          if (!(error instanceof AuthorizationRefusal)) throw error;
+          reason = error.reason;
+        }
+        if (
+          await recordGrant(job.operationId, {
+            authorizationId: grant.authorizationId,
+            keyId,
+            via: "issue-comment",
+            outcome,
+            reason,
+          })
+        )
+          report.push({
+            repository: entry.repository,
+            jobId: job.operationId,
+            type: "authorization",
+            id: grant.authorizationId,
+            outcome,
+            reason,
+          });
+      }
   }
 
   type CommandOutcome = "applied" | "requested" | "refused" | "no-op";
@@ -1070,6 +1168,7 @@ export function createDispatcher(options: DispatcherOptions) {
       const current = (await store.get(job.operationId)) ?? job;
       if (current.state === "discovered" || current.state === "awaiting_authorization")
         await fromComments(current, entry, ports, comments, out);
+      else await observeGrants(current, entry, comments, keys, out);
     }
     for (const raw of commands.filter(isRetry)) {
       const r = await applyCommand(raw, keys, entry, ports, byId);
@@ -1094,10 +1193,16 @@ export function createDispatcher(options: DispatcherOptions) {
     keys: Awaited<ReturnType<RepositoryPorts["tracker"]["trustedKeys"]>>,
     via: "file" | "issue-comment",
     wrote?: { value: boolean },
-    opts: { replace?: boolean } = {},
+    opts: { replace?: boolean; seen?: { grant?: Authorization; keyId?: string } } = {},
   ): Promise<JobRecord> {
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
-    const verified = verifyEnvelope(raw, keys, new Date(clock()));
+    const verified = verifyEnvelope(raw, keys, new Date(clock()), { ignoreLifetime: true });
+    // Verified against a trusted key: from here on a refusal is worth a receipt.
+    if (opts.seen) {
+      opts.seen.grant = verified.authorization;
+      opts.seen.keyId = verified.keyId;
+    }
+    checkLifetime(verified.authorization, new Date(clock()));
     const accepted: AcceptedAuthorization = {
       authorization: verified.authorization,
       source: {
@@ -1120,6 +1225,70 @@ export function createDispatcher(options: DispatcherOptions) {
         );
     return attach(job, accepted, wrote, opts);
   }
+
+  /**
+   * Whether a verified grant names this job's work (repository, ticket, issue, digest, kind, job),
+   * whatever its lifetime: only then is a refusal of it this job's news (issue #175 revision, R5).
+   */
+  function grantNames(a: Authorization, c: JobRecord["candidate"]): boolean {
+    return (
+      a.repositoryId === c.repositoryId &&
+      a.ticket === c.ticket &&
+      a.issue === c.issue &&
+      a.specDigest === c.specDigest &&
+      a.kind === c.kind &&
+      (a.jobId === undefined || a.jobId === jobIdFor(c))
+    );
+  }
+
+  const RECEIPTS = 50;
+  const receiptOf = (
+    r: Omit<GrantReceipt, "at">,
+  ): Record<string, string | number | boolean | null> => ({
+    grant: r.authorizationId,
+    outcome: r.outcome,
+    via: r.via,
+    ...(r.reason ? { reason: r.reason } : {}),
+    ...(r.keyId ? { keyId: r.keyId } : {}),
+  });
+
+  /**
+   * A durable receipt of what one grant did for a job, written once: the same grant, outcome and
+   * reason read again on a later poll writes nothing. A refusal or deferral is also a journal
+   * note; an applied grant's record is its `authorized` event.
+   */
+  async function recordGrant(jobId: string, r: Omit<GrantReceipt, "at">): Promise<boolean> {
+    let wrote = false;
+    await write(jobId, (j) => {
+      wrote = false;
+      const log = j.grantLog ?? [];
+      if (
+        log.some(
+          (x) =>
+            x.authorizationId === r.authorizationId &&
+            x.outcome === r.outcome &&
+            x.reason === r.reason,
+        )
+      )
+        return null;
+      wrote = true;
+      return withEvent(
+        { ...j, grantLog: [...log, { ...r, at: now() }].slice(-RECEIPTS), updatedAt: now() },
+        now(),
+        { type: "note", detail: receiptOf(r) },
+      );
+    });
+    return wrote;
+  }
+
+  /** A grant this job refused for a conflict stays refused: it never applies later. */
+  const refusedForConflict = (j: JobRecord, id: string) =>
+    (j.grantLog ?? []).some(
+      (x) =>
+        x.authorizationId === id &&
+        x.outcome === "refused" &&
+        x.reason === "authorization-conflict",
+    );
 
   /**
    * The job's effective grant while it can still launch: unspent, unexpired, unrevoked. A different
@@ -1169,12 +1338,23 @@ export function createDispatcher(options: DispatcherOptions) {
       );
     // Refused before its nonce is spent: the same grant can still be applied by an explicit replace.
     const current = liveGrant(job);
-    if (current !== null && current !== a.authorizationId && !opts.replace)
+    const via: GrantReceipt["via"] =
+      accepted.source.kind === "local" ? "local" : accepted.source.via;
+    const keyId = accepted.source.kind === "signed" ? accepted.source.keyId : null;
+    if (current !== null && current !== a.authorizationId && !opts.replace) {
+      await recordGrant(job.operationId, {
+        authorizationId: a.authorizationId,
+        keyId,
+        via,
+        outcome: "refused",
+        reason: "authorization-conflict",
+      });
       throw new AuthorizationRefusal(
         "authorization-conflict",
         "the job already holds a live authorization; replace it explicitly (authorize --replace) or let it run out",
         { authorizationId: a.authorizationId, effective: current },
       );
+    }
     if (
       (await store.nonceSettled(a.nonce)) ||
       !(await store.useNonce(a.nonce, {
@@ -1205,6 +1385,17 @@ export function createDispatcher(options: DispatcherOptions) {
           ...j,
           authorization: accepted,
           authorizationHistory: [...(j.authorizationHistory ?? []), a.authorizationId].slice(-50),
+          grantLog: [
+            ...(j.grantLog ?? []),
+            {
+              authorizationId: a.authorizationId,
+              keyId,
+              via,
+              outcome: "applied" as const,
+              reason: null,
+              at: now(),
+            },
+          ].slice(-RECEIPTS),
           updatedAt: now(),
         },
         now(),
@@ -3666,6 +3857,8 @@ export function createDispatcher(options: DispatcherOptions) {
         : null,
       checks: j.ci ? j.ci.state : null,
       // 0.4.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
+      // 0.4.0 (revision, R5): the newest grant receipts: applied, refused or deferred, and why.
+      grants: (j.grantLog ?? []).slice(-10),
       cleanup: j.cleanup
         ? {
             state: j.cleanup.state,

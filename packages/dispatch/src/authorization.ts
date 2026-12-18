@@ -159,6 +159,8 @@ export function verifyEnvelope(
   raw: unknown,
   trusted: readonly TrustedKey[],
   now: Date,
+  /** 0.4.0: verify form, key and signature only; the caller checks the lifetime itself. */
+  options: { ignoreLifetime?: boolean } = {},
 ): { authorization: Authorization; keyId: string; envelopeDigest: string } {
   const envelope = EnvelopeSchema.safeParse(raw);
   if (!envelope.success)
@@ -190,7 +192,7 @@ export function verifyEnvelope(
     valid = false;
   }
   if (!valid) return refuse("authorization-mismatch", "the authorization signature is invalid");
-  checkLifetime(parsed.data, now);
+  if (!options.ignoreLifetime) checkLifetime(parsed.data, now);
   return {
     authorization: parsed.data,
     keyId: envelope.data.keyId,
