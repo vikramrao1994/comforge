@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Issue #178: agentPolicy.secrets puts named development credentials in the agent's own environment, per repository, approved by a grant's secret scope (names and digest, never values); control-plane credentials refused by name, alias and value; secrets-missing, -refused, -unapproved.
+
 ## 0.4.0
 
 - Per-repository `publishers` policy (enforce, observe or disabled; ids preferred to logins) weighed at every specification read, refusing as `publisher-untrusted`. /control adds `comforge-dispatch-prepared/v1` with exportPrepared and a non-mutating restorePrepared.

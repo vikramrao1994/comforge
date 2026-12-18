@@ -1,6 +1,6 @@
 {
   "name": "@comforge/dispatch",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Optional local dispatcher for Comforge: discovers owner-authorized specification issues and revision requests, queues them in a durable compare-and-swap job ledger, launches a locally signed-in coding agent (Claude Code, Codex, OpenCode) in the governed checkout, and verifies and delivers through the Comforge lifecycle. No daemon, no network listener, no hosted service.",
   "license": "Apache-2.0",
