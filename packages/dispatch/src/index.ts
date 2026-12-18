@@ -95,6 +95,8 @@ export {
   type RepositoryEntry,
   repositoryEntry,
   SECRET_ENV,
+  type SecretsPolicy,
+  SecretsPolicySchema,
   SignersSchema,
   stateDirectoryOf,
 } from "./config.ts";
@@ -348,6 +350,26 @@ export {
   type RecoveryAction,
   type RecoveryState,
 } from "./recovery.ts";
+export {
+  type ApprovedSecrets,
+  type ClientSecretSupport,
+  clientSecretSupport,
+  MAX_SECRETS,
+  parseEnvFile,
+  readSecretFile,
+  redactDeep,
+  resolveSecrets,
+  SECRET_SCOPE_SCHEMA,
+  SECRETS_ACKNOWLEDGEMENT,
+  type SecretEntry,
+  type SecretProvider,
+  type SecretResolution,
+  type SecretScope,
+  type SecretSource,
+  scopeApproved,
+  secretNameProblem,
+  secretScope,
+} from "./secrets.ts";
 export {
   type Attempt,
   CLEANUP_STATES,

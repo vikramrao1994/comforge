@@ -116,6 +116,10 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   // A person answers: never retried by itself.
   "awaiting-answer": "permanent",
   answered: "permanent",
+  // 0.5.0 (issue #178): a person fixes the source, the client or the grant; never retried alone.
+  "secrets-missing": "permanent",
+  "secrets-refused": "security-sensitive",
+  "secrets-unapproved": "permanent",
 };
 
 /**

@@ -144,6 +144,8 @@ export interface World {
     authMethod: string;
     version: string;
     beforeExit?: () => Promise<void> | void;
+    /** Issue #178: a variable the agent prints in its output and its outcome summary. */
+    echoEnv?: string;
   };
   lifecycle: {
     prepare?: () => never;
@@ -620,6 +622,12 @@ export function processes(world: World): ProcessPort {
         // Words of a provider refusal in a run that succeeded: never read as one.
         if (b === "fake-limit-text")
           return result({ stdout: done("completed"), stderr: "usage limit reached, 401, 529" });
+        const echoed = world.agent.echoEnv ? spec.env[world.agent.echoEnv] : undefined;
+        if (echoed !== undefined) {
+          const o = JSON.parse(outcomeJson("completed"));
+          o.structured_output.summary = `used the key ${echoed} for the tests`;
+          return result({ stdout: JSON.stringify(o), stderr: `key=${echoed}\n${echoed}` });
+        }
         return result({ stdout: done("completed") });
       } finally {
         world.alive.delete(pid);
@@ -690,6 +698,13 @@ export function rig(
     fraction?: () => number;
     observability?: DispatcherOptions["observability"];
     agents?: readonly AgentAdapter[];
+    /** Issue #178: more of the dispatcher's own environment (development secrets, for one). */
+    env?: Record<string, string>;
+    secretProvider?: DispatcherOptions["secretProvider"];
+    /** Issue #178: the real supervisor, for a test that runs real child processes. */
+    processes?: ProcessPort;
+    /** Issue #178: other repositories' trackers and lifecycles, by repository key. */
+    worlds?: Record<string, World>;
   } = {},
 ): Rig {
   const world = options.world ?? newWorld();
@@ -706,17 +721,22 @@ export function rig(
     GH_TOKEN: `ghp_${"canaryCANARY".repeat(3)}`,
     ANTHROPIC_API_KEY: `sk-ant-${"canary-".repeat(3)}`,
     COMFORGE_GRANT_KEY: "canary-signing-key",
-  };
+    ...(options.env ?? {}),
+  } as Record<string, string>;
   const dispatcher = createDispatcher({
     config: options.config ?? config(),
     store,
     agents: new AgentRegistry(options.agents ?? BUILT_IN_AGENTS),
-    repositories: () => ({ tracker: tracker(world), lifecycle: lifecycle(world) }),
-    processes: processes(world),
+    repositories: (key) => {
+      const w = options.worlds?.[key] ?? world;
+      return { tracker: tracker(w), lifecycle: lifecycle(w) };
+    },
+    processes: options.processes ?? processes(world),
     clock: () => clock.now,
     env,
     scratchParent: world.root,
     ...(options.observability ? { observability: options.observability } : {}),
+    ...(options.secretProvider ? { secretProvider: options.secretProvider } : {}),
     host: options.host ?? cleanHost(world.root),
     random: {
       uuid: () => randomUUID(),

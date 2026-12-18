@@ -72,6 +72,15 @@ read of a specification, prefers immutable provider ids to renameable logins, an
 candidate it cannot place (`publisher-untrusted`). Without a policy nothing is weighed, exactly as
 before. An accepted publisher is still not an authorization.
 
+Since 0.5.0 a repository may name the development credentials its agent is given
+(`agentPolicy.secrets`): exactly those values go into the agent process's environment at each
+launch, read fresh from the dispatcher's environment, an owner-only env file outside every
+checkout, or the embedding host's `secretProvider`. An authorization approves the repository's
+secret scope by digest and names, never values; a changed scope needs a new one. Control-plane
+credentials (GitHub and publication tokens, Comforge's own variables, webhook secrets) are refused
+by name, by alias and by value. This is passthrough, not a broker: the agent and everything it
+runs can read the values. [Development credentials](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/local-dispatch.md#give-the-agent-development-credentials)
+
 ## Job states
 
 ```mermaid
@@ -201,6 +210,8 @@ dispatcher's state from a remote MCP server, `@comforge/mcp` `createStoreDispatc
 - Unattended delivery needs the lifecycle's operator mode; with owner grants, it stops at verified
   work.
 - At most one active attempt per job on one machine; exactly-once is not claimed.
+- Development secrets (`agentPolicy.secrets`) are readable by the agent and everything it runs;
+  exact values are masked in kept output, which cannot catch encoded or deliberate leakage.
 - Recovery leaves for the owner what it cannot observe: a launch whose process was never recorded,
   a live process, a remote that is not at the verified head, a write that stays unknown. Provider
   refusals are recognised from the clients' wording, a heuristic.

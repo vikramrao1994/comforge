@@ -143,6 +143,30 @@ describe("exporting a prepared request", () => {
     if (!bad.ok) expect(bad.reason).toBe("prepared-payload-mismatch");
   });
 
+  test("issue #178: the secret scope an authorization approves is bound into its record", () => {
+    const secrets = { scope: "d".repeat(64), names: ["OPENROUTER_API_KEY"] };
+    const payload = authorization({ secrets });
+    const { record, recordDigest } = exported(payload);
+    expect(record.binding?.secrets).toEqual(secrets);
+    const r = expectOk(restorePrepared(record, { now: now(), recordDigest }));
+    expect(r.record.payload.secrets).toEqual(secrets);
+    // A store that widens the names beside an unchanged payload is caught.
+    const widened = {
+      ...record,
+      binding: {
+        ...record.binding,
+        secrets: { ...secrets, names: ["OPENROUTER_API_KEY", "MORE_KEY"] },
+      },
+    };
+    const bad = restorePrepared(widened as never, { now: now() });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.reason).toBe("prepared-payload-mismatch");
+    // And a record without the binding, for a payload that has one, as well.
+    const { secrets: _s, ...unbound } = record.binding as Record<string, unknown>;
+    const dropped = restorePrepared({ ...record, binding: unbound } as never, { now: now() });
+    expect(dropped.ok).toBe(false);
+  });
+
   test("a command record names the authorization it acts on and no binding", () => {
     const payload = command("revoke");
     const { record } = exportPrepared({

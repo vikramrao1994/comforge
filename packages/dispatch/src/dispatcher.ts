@@ -131,6 +131,13 @@ import {
 } from "./recovery.ts";
 import { openSeal, sealKeyId } from "./seal.ts";
 import {
+  redactDeep,
+  resolveSecrets,
+  type SecretProvider,
+  scopeApproved,
+  secretScope,
+} from "./secrets.ts";
+import {
   type Attempt,
   type CleanupState,
   type CleanupStateName,
@@ -269,6 +276,12 @@ export interface DispatcherOptions {
   clock: () => number;
   /** The dispatcher's own environment: the agent's is built from an allowlist of it. */
   env: Readonly<Record<string, string | undefined>>;
+  /**
+   * 0.5.0 (issue #178): the embedding host's secret provider, for repositories whose
+   * `agentPolicy.secrets.source` is `provider`: asked for each named secret at each launch.
+   * Its answer goes only into that launch's agent environment, never into a record.
+   */
+  secretProvider?: SecretProvider;
   sinks?: readonly EventSink[];
   /** `fraction` (a number in [0, 1)) spreads the recovery backoff; default `Math.random`. */
   random?: { uuid(): string; nonce(): string; fraction?(): number };
@@ -1399,6 +1412,14 @@ export function createDispatcher(options: DispatcherOptions) {
    * grant never silently takes its place (issue #175): budgets are never merged or reset by a
    * second grant, and only an explicit replace (the owner's `authorize --replace`) supersedes it.
    */
+  /** Issue #178: the current secret scope of a job's repository (null: it passes none). */
+  function scopeOf(j: JobRecord) {
+    const found = Object.entries(config.repositories).find(
+      ([, r]) => r.repositoryId === j.candidate.repositoryId,
+    );
+    return found ? secretScope(config, found[0]) : null;
+  }
+
   function liveGrant(j: JobRecord): string | null {
     const g = j.authorization;
     if (!g) return null;
@@ -1412,6 +1433,9 @@ export function createDispatcher(options: DispatcherOptions) {
     }
     // And the job itself can still launch: attempts left, and an agent the grant names allowed.
     if (startedAttempts(j) >= config.limits.maxAttempts) return null;
+    // Issue #178: a grant that does not approve the repository's current secret scope can never
+    // launch, so a grant that does is no conflict with it.
+    if (!scopeApproved(scopeOf(j), a.secrets)) return null;
     if (!a.agents.some((agent) => config.agents.allowed.includes(agent))) return null;
     return a.authorizationId;
   }
@@ -1440,6 +1464,27 @@ export function createDispatcher(options: DispatcherOptions) {
         "this job already carried this authorization",
         { authorizationId: a.authorizationId },
       );
+    // Issue #178: a repository that passes secrets takes only a grant naming its current scope.
+    // Refused before the nonce is spent: nothing is recorded as used.
+    const scope = scopeOf(job);
+    if (!scopeApproved(scope, a.secrets)) {
+      await recordGrant(job.operationId, {
+        authorizationId: a.authorizationId,
+        keyId: accepted.source.kind === "signed" ? accepted.source.keyId : null,
+        via: accepted.source.kind === "local" ? "local" : accepted.source.via,
+        outcome: "refused",
+        reason: "secrets-unapproved",
+      });
+      throw new AuthorizationRefusal(
+        "secrets-unapproved",
+        "the authorization does not approve this repository's secret scope",
+        {
+          authorizationId: a.authorizationId,
+          scope: scope?.digest ?? null,
+          names: scope?.names.join(",") ?? null,
+        },
+      );
+    }
     // Refused before its nonce is spent: the same grant can still be applied by an explicit replace.
     const current = liveGrant(job);
     const via: GrantReceipt["via"] =
@@ -2907,6 +2952,15 @@ export function createDispatcher(options: DispatcherOptions) {
           delivery: input.delivery ?? "draft",
           now: new Date(clock()),
           hours: input.hours ?? 24,
+          // Issue #178: the secret scope configured now, by digest and names.
+          ...(scopeOf(job)
+            ? {
+                secrets: {
+                  scope: scopeOf(job)?.digest as string,
+                  names: scopeOf(job)?.names ?? [],
+                },
+              }
+            : {}),
         });
         await store.index(job.operationId);
         job = await attach(
@@ -2930,6 +2984,8 @@ export function createDispatcher(options: DispatcherOptions) {
       state: job.state,
       authorizationId: job.authorization?.authorization.authorizationId ?? null,
       expiresAt: job.authorization?.authorization.expiresAt ?? null,
+      // Issue #178: the secret names this authorization lets the agent have (never values).
+      secrets: job.authorization?.authorization.secrets?.names ?? [],
     };
   }
 
@@ -3626,6 +3682,8 @@ export function createDispatcher(options: DispatcherOptions) {
       // The launch's own preflight (issue #175 revision, R2), in the context it will run in: this
       // checkout, the policy and PATH the agent gets. Before anything is spent.
       let policyAt: EffectivePolicy | null = null;
+      // Issue #178: this launch's secret values, by the agent's names. Memory only, never recorded.
+      let secretValues: Record<string, string> = {};
       if (pre !== null) {
         policyAt = effectivePolicy(config, key, pre.adapter, prepared.checkout);
         const under = entryUnder(pre.client, policyAt);
@@ -3648,6 +3706,35 @@ export function createDispatcher(options: DispatcherOptions) {
         });
         const failed = firstFailure(findings);
         if (failed) return await preflightFailed(failed);
+        // Issue #178: the repository's named secrets, checked against the client, the grant and
+        // the control plane, and read fresh from their source. Before anything is spent.
+        const resolved = await resolveSecrets({
+          scope: secretScope(config, key),
+          support: {
+            client: policyAt.secrets.client,
+            conflicts: policyAt.secrets.conflicts,
+          },
+          agent: pre.adapter.id,
+          approved: job.authorization?.authorization.secrets,
+          env: options.env,
+          ...(options.secretProvider ? { provider: options.secretProvider } : {}),
+          forbiddenRoots: [
+            prepared.checkout,
+            ...Object.values(config.repositories).map((r) => r.checkout),
+          ],
+          controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
+        });
+        if (!resolved.ok)
+          return await preflightFailed({
+            check: "secrets",
+            ok: false,
+            reason: resolved.reason,
+            source: resolved.reason === "secrets-unapproved" ? "authorization" : "dispatch-config",
+            retryable: true,
+            remediation: resolved.remediation,
+            detail: resolved.detail,
+          });
+        secretValues = resolved.values;
       }
       const before = await ports.lifecycle.head(prepared.checkout);
       // An answer is about the checkout as it was when the agent asked.
@@ -3933,21 +4020,28 @@ export function createDispatcher(options: DispatcherOptions) {
           });
         }
         const started = clock();
-        const result = await options.processes.run({
+        const ran = await options.processes.run({
           executable,
           args: launch.args,
           cwd: prepared.checkout,
-          env: agentEnvironment(options.env, executable, client, {
-            COMFORGE_DISPATCH_JOB: id,
-            COMFORGE_DISPATCH_ATTEMPT: attemptId,
-          }),
+          env: {
+            ...agentEnvironment(options.env, executable, client, {
+              COMFORGE_DISPATCH_JOB: id,
+              COMFORGE_DISPATCH_ATTEMPT: attemptId,
+            }),
+            // Issue #178: exactly the approved names (none reserved or the dispatcher's own).
+            ...secretValues,
+          },
           ...(launch.stdin !== undefined ? { stdin: launch.stdin } : {}),
           timeoutMs: config.limits.attemptTimeoutSeconds * 1000,
           maxOutputBytes: pre.client.maxOutputBytes,
           // The dispatcher's own credentials never reach the agent; masked anyway if echoed.
-          redact: Object.entries(options.env)
-            .filter(([k, v]) => SECRET_ENV.test(k) && typeof v === "string" && v.length >= 8)
-            .map(([, v]) => v as string),
+          redact: [
+            ...Object.entries(options.env)
+              .filter(([k, v]) => SECRET_ENV.test(k) && typeof v === "string" && v.length >= 8)
+              .map(([, v]) => v as string),
+            ...Object.values(secretValues),
+          ],
           signal: abort.signal,
           onSpawn: async (identity) => {
             await guarded((j) => ({
@@ -3959,10 +4053,24 @@ export function createDispatcher(options: DispatcherOptions) {
             }));
           },
         });
+        // Issue #178: the launch's secret values are masked in what is kept, whatever port ran it.
+        const masked = Object.values(secretValues);
+        const result =
+          masked.length > 0
+            ? {
+                ...ran,
+                stdout: redactDeep(ran.stdout, masked),
+                stderr: redactDeep(ran.stderr, masked),
+              }
+            : ran;
         const dir = scratch;
-        const reported = pre.adapter.readOutcome(result, (name) => {
-          return readRegular(path.join(dir, path.basename(name)), 1_048_576);
-        });
+        // What the agent reports is kept and shown: the launch's secret values are masked in it.
+        const reported = redactDeep(
+          pre.adapter.readOutcome(result, (name) => {
+            return readRegular(path.join(dir, path.basename(name)), 1_048_576);
+          }),
+          Object.values(secretValues),
+        );
         if (lost) return job;
         // Only a run that failed by itself is read for a provider refusal.
         const ownFailure =
@@ -4534,10 +4642,12 @@ export function createDispatcher(options: DispatcherOptions) {
             "agent-unsupported-version",
             "agent-auth-missing",
             "agent-auth-unaccepted",
+            "secrets-missing",
+            "secrets-refused",
           ].includes(r)
         )
           return { code: "fix-then-retry", detail: j.preflight?.last?.remediation ?? r };
-        if (r.startsWith("authorization-") || r === "max-attempts")
+        if (r.startsWith("authorization-") || r === "max-attempts" || r === "secrets-unapproved")
           return { code: "authorize-again", detail: r };
         if (r === "awaiting-answer")
           return { code: "answer", detail: j.intervention?.requestId ?? null };
@@ -4640,6 +4750,21 @@ export function createDispatcher(options: DispatcherOptions) {
             untrusted: true,
           }
         : null,
+      // Issue #178: the repository's secret scope (names and digest) and whether the grant approves it:
+      // what a host shows the owner before signing, and never a value.
+      secrets: (() => {
+        const scope = scopeOf(j);
+        return scope
+          ? {
+              names: scope.names,
+              source: scope.source,
+              scope: scope.digest,
+              approved: j.authorization
+                ? scopeApproved(scope, j.authorization.authorization.secrets)
+                : null,
+            }
+          : null;
+      })(),
       // 0.4.0 (revision, R5): what is needed next, and what the job last did (never its output).
       nextAction: nextAction(j),
       activity: activityOf(j),
@@ -4843,7 +4968,13 @@ export function createDispatcher(options: DispatcherOptions) {
         const adapter = options.agents.get(id);
         if (!adapter) continue;
         const p = effectivePolicy(config, key, adapter);
-        out.push({ ...p, launchable: p.refusals.length === 0 });
+        out.push({
+          ...p,
+          launchable:
+            p.refusals.length === 0 &&
+            p.secrets.client !== "unsupported" &&
+            p.secrets.client !== "conflict",
+        });
       }
     }
     return { schema: SCHEMAS.result, policies: out, at: now() };
@@ -4972,6 +5103,28 @@ export function createDispatcher(options: DispatcherOptions) {
             missing.length > 0
               ? `not on the agent's PATH: ${missing.join(", ")} (agentPolicy.path or agents.clients.${p.agent}.path)`
               : `on the agent's PATH: ${p.requires.join(", ")}`,
+        });
+      }
+      // Issue #178: the repository's named secrets for this client: names, source and presence,
+      // never a value. Approval is the grant's; doctor checks everything else a launch would.
+      const scope = secretScope(config, p.repository);
+      if (scope) {
+        const checked = await resolveSecrets({
+          scope,
+          support: { client: p.secrets.client, conflicts: p.secrets.conflicts },
+          agent: p.agent,
+          approved: { scope: scope.digest, names: scope.names },
+          env: options.env,
+          ...(options.secretProvider ? { provider: options.secretProvider } : {}),
+          forbiddenRoots: Object.values(config.repositories).map((r) => r.checkout),
+          controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
+        });
+        checks.push({
+          id: `secrets:${p.repository}:${p.agent}`,
+          status: checked.ok ? "warn" : "fail",
+          detail: checked.ok
+            ? `${scope.names.join(", ")} from ${scope.source}: present; scope ${scope.digest.slice(0, 16)}. The agent and every command it runs can read these values: use dedicated development keys with a spend limit`
+            : `${checked.reason}: ${checked.remediation}`,
         });
       }
     }
