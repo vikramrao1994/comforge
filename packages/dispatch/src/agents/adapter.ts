@@ -65,6 +65,8 @@ export interface LaunchInput {
   policy?: EffectivePolicy;
   /** Values of the variables the policy's MCP servers name (never a secret-looking name). */
   mcpEnv?: Readonly<Record<string, string>>;
+  /** Revision 2 (R8): how to start the dispatcher's MCP proxy (its runtime and script). */
+  mcpProxy?: { executable: string; script: string };
 }
 
 export interface Launch {

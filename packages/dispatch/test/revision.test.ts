@@ -25,7 +25,7 @@ import {
   answerSigningBytes,
   sanitizeText,
 } from "../src/intervention.ts";
-import { effectivePolicy } from "../src/policy.ts";
+import { effectivePolicy, policySummary } from "../src/policy.ts";
 import { hookWords, runPreflight } from "../src/preflight.ts";
 import {
   type Behaviour,
@@ -423,6 +423,7 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
             args: ["--profile", "read-only", "--repository", "{checkout}"],
             tools: ["comforge_knowledge_search"],
             readOnly: true,
+            mode: "declared",
           },
         },
       },
@@ -441,6 +442,70 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
       },
     });
     expect(toolsOf(launchArgs(r2))).toContain("mcp__knowledge__comforge_knowledge_search");
+  });
+
+  test("revision 2, R8: a proxied server starts behind the dispatcher's proxy with its allowlist and pins", async () => {
+    const pin = "a".repeat(64);
+    const r = policyRig({
+      mode: "enforce",
+      commands: CHECK,
+      mcp: {
+        knowledge: {
+          command: "/bin/cat",
+          args: ["--repository", "{checkout}"],
+          tools: ["search", "get"],
+          pins: { search: pin },
+          readOnly: true,
+        },
+      },
+    });
+    await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const cfgJson = JSON.parse(r.world.mcpConfigs?.at(-1) ?? "{}");
+    const k = cfgJson.mcpServers.knowledge;
+    expect(k.command).toBe(process.execPath);
+    expect(k.args[0]).toMatch(/mcpProxyBin\.(ts|js)$/);
+    expect(k.args.slice(1)).toEqual([
+      "--allow",
+      "search,get",
+      "--pin",
+      `search=${pin}`,
+      "--",
+      "/bin/cat",
+      "--repository",
+      checkoutOf(r),
+    ]);
+    // A proxied server without a tool list is refused by the schema; declared is shown as such.
+    expect(() =>
+      config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/x",
+            agentPolicy: { mode: "enforce", mcp: { k: { command: "/bin/cat", readOnly: true } } },
+          },
+        },
+      }),
+    ).toThrow();
+    const declared = effectivePolicy(
+      config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/x",
+            agentPolicy: {
+              mode: "enforce",
+              mcp: { k: { command: "/bin/cat", readOnly: true, mode: "declared" } },
+            },
+          },
+        },
+      }),
+      "widgets",
+      claudeCode,
+    );
+    expect(policySummary(declared).mcpDeclared).toBe(1);
   });
 
   test("a policy that is not read-only, or names a secret variable, is refused by the schema", () => {
@@ -525,7 +590,14 @@ describe("R2: the launch preflight runs in the launch's context and spends nothi
     const missingMcp = policyRig({
       mode: "enforce",
       commands: CHECK,
-      mcp: { knowledge: { command: "/nonexistent/knowledge-mcp", readOnly: true } },
+      mcp: {
+        knowledge: {
+          command: "/nonexistent/knowledge-mcp",
+          tools: ["search"],
+          readOnly: true,
+          mode: "declared",
+        },
+      },
     });
     const b = await readyLocal(missingMcp);
     await missingMcp.dispatcher.runOnce({ execute: true });
@@ -1301,7 +1373,14 @@ describe("review: policy and preflight findings", () => {
           checkout: "/x",
           agentPolicy: {
             mode: "enforce",
-            mcp: { srv: { command: "/bin/sh", args: ["{checkout}/srv.sh"], readOnly: true } },
+            mcp: {
+              srv: {
+                command: "/bin/sh",
+                args: ["{checkout}/srv.sh"],
+                readOnly: true,
+                mode: "declared",
+              },
+            },
           },
         },
       },
@@ -1314,7 +1393,14 @@ describe("review: policy and preflight findings", () => {
           checkout: "/x",
           agentPolicy: {
             mode: "enforce",
-            mcp: { srv: { command: "/bin/sh", args: ["--root", "{checkout}"], readOnly: true } },
+            mcp: {
+              srv: {
+                command: "/bin/sh",
+                args: ["--root", "{checkout}"],
+                readOnly: true,
+                mode: "declared",
+              },
+            },
           },
         },
       },
@@ -1343,7 +1429,12 @@ describe("review: policy and preflight findings", () => {
           agentPolicy: {
             mode: "enforce",
             mcp: {
-              srv: { command: "/bin/sh", args: [path.join(checkout, "srv.sh")], readOnly: true },
+              srv: {
+                command: "/bin/sh",
+                args: [path.join(checkout, "srv.sh")],
+                readOnly: true,
+                mode: "declared",
+              },
             },
           },
         },

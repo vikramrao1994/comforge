@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { type PublisherIdentity, verifySpecificationProvenance } from "@comforge/core";
 import {
   type AgentAdapter,
@@ -409,6 +410,18 @@ export function readRegular(file: string, max: number): string | null {
     if (fd !== null) closeSync(fd);
   }
 }
+
+/**
+ * Revision 2 (R8): the dispatcher's MCP proxy, run by this same runtime from this package (the
+ * compiled `.js` when published, the `.ts` source under Bun), never from a checkout.
+ */
+export const MCP_PROXY = (() => {
+  const here = fileURLToPath(import.meta.url);
+  return {
+    executable: process.execPath,
+    script: path.join(path.dirname(here), `mcpProxyBin${path.extname(here)}`),
+  };
+})();
 
 export function createDispatcher(options: DispatcherOptions) {
   const { config, store, clock } = options;
@@ -3755,6 +3768,7 @@ export function createDispatcher(options: DispatcherOptions) {
         const launch = pre.adapter.launch({
           policy,
           mcpEnv,
+          mcpProxy: MCP_PROXY,
           prompt: agentPrompt(c, {
             initiative: prepared.initiative,
             structuredOutput: pre.adapter.capabilities.structuredOutput,

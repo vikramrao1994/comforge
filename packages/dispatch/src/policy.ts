@@ -56,6 +56,9 @@ export interface EffectiveMcpServer {
   args: string[];
   env: string[];
   tools: string[];
+  /** Revision 2 (R8): behind the dispatcher's MCP proxy, or the operator's word only. */
+  mode: "proxied" | "declared";
+  pins: Record<string, string>;
 }
 
 export interface EffectivePolicy {
@@ -109,6 +112,8 @@ export function effectivePolicy(
       args: s.args.map((a) => (a === "{checkout}" && checkout !== null ? checkout : a)),
       env: [...s.env],
       tools: [...s.tools],
+      mode: s.mode,
+      pins: { ...(s.pins ?? {}) },
     }));
   let out: Omit<EffectivePolicy, "digest">;
   if (policy.mode === "inherit") {
@@ -196,6 +201,7 @@ export function policySummary(p: EffectivePolicy): Record<string, string | numbe
     commands: p.commands.allowed.length,
     commandsEnforcement: p.commands.enforcement,
     mcpServers: p.mcp.servers.length,
+    mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
     mcpEnforcement: p.mcp.enforcement,
     userSettings: p.userSettings,
   };

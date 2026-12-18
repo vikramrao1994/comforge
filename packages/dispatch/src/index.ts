@@ -391,3 +391,11 @@ export function agentRegistryFor(
     registry.register(makeDeclared(id, definition));
   return registry;
 }
+// Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
+export {
+  createMcpProxy,
+  type McpProxy,
+  type McpProxyPolicy,
+  PROXY_REFUSAL,
+  toolSchemaDigest,
+} from "./mcpProxy.ts";

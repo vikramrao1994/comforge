@@ -82,14 +82,32 @@ export function claudePolicyTools(policy: EffectivePolicy): string[] {
 export function claudeMcpConfig(
   policy: EffectivePolicy,
   env: Readonly<Record<string, string | undefined>> = {},
+  proxy?: { executable: string; script: string },
 ): string {
   const mcpServers = Object.fromEntries(
     policy.mcp.servers.map((s) => [
       s.id,
       {
         type: "stdio",
-        command: s.command,
-        args: s.args,
+        // Proxied (revision 2, R8): the dispatcher's proxy starts the server and filters it.
+        ...(s.mode === "proxied"
+          ? {
+              command:
+                proxy?.executable ??
+                (() => {
+                  throw new Error("a proxied MCP server needs the dispatcher's MCP proxy");
+                })(),
+              args: [
+                proxy?.script as string,
+                "--allow",
+                s.tools.join(","),
+                ...Object.entries(s.pins).flatMap(([t, d]) => ["--pin", `${t}=${d}`]),
+                "--",
+                s.command,
+                ...s.args,
+              ],
+            }
+          : { command: s.command, args: s.args }),
         env: Object.fromEntries(
           s.env.flatMap((n) => (typeof env[n] === "string" ? [[n, env[n] as string]] : [])),
         ),
@@ -151,7 +169,7 @@ export const claudeCode: AgentAdapter = {
     const tools = enforce
       ? claudePolicyTools(enforce)
       : (input.entry.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS]);
-    const mcp = enforce ? claudeMcpConfig(enforce, input.mcpEnv ?? {}) : null;
+    const mcp = enforce ? claudeMcpConfig(enforce, input.mcpEnv ?? {}, input.mcpProxy) : null;
     return {
       args: [
         "-p",

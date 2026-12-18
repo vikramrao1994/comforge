@@ -75,8 +75,23 @@ export const McpServerSchema = z
       .max(64)
       .default([]),
     readOnly: z.literal(true),
+    /**
+     * Revision 2 (R8). `proxied` (the default): started behind the dispatcher's own MCP proxy,
+     * which admits only `tools` from the server's inventory (never a tool it marks destructive,
+     * nor one whose input schema differs from its pin) and refuses every other call before it
+     * reaches the server. `declared`: started as is; `readOnly` and `tools` are then only the
+     * operator's word (shown as declared-unverified), so choose it knowingly.
+     */
+    mode: z.enum(["proxied", "declared"]).default("proxied"),
+    /** Proxied: tool name → SHA-256 of its input schema (canonical JSON); a change is refused. */
+    pins: z
+      .record(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), z.string().regex(/^[0-9a-f]{64}$/))
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((s) => s.mode !== "proxied" || s.tools.length > 0, {
+    message: "a proxied MCP server names the tools it may call (tools)",
+  });
 
 /**
  * 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. `inherit` (the
