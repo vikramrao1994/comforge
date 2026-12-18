@@ -11,7 +11,7 @@ npx comforge dispatch doctor     # what is missing before the first run; writes 
 
 ## Before you begin
 
-- **Status.** Published: `@comforge/dispatch` 0.3.0 with `@comforge/cli` 0.23.0. The outputs on
+- **Status.** Published: `@comforge/dispatch` 0.4.0 with `@comforge/cli` 0.24.0; development credentials need dispatch 0.5.0 (unreleased). The outputs on
   this page come from a run on a synthetic fixture: a fake GitHub and a stand-in agent.
 - **Packages.** `@comforge/cli` with the optional `@comforge/dispatch` beside it, both exact
   versions (`npm install --save-dev --save-exact @comforge/cli @comforge/dispatch`).

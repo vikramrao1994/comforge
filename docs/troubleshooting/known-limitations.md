@@ -101,7 +101,7 @@ Status labels: **published** (released on npm), **implemented** (on `main`, unre
 - **Candidate:** `@comforge/mcp` 0.18.0. It adds requests a framework builds, host tools as tasks,
   the knowledge explorer View and public View entry points ([report](../reports/mcp-followup-001.md)).
   It is not merged or published.
-- **Published:** `@comforge/mcp` 0.19.0 on the MCP TypeScript SDK v2 with protocol 2026-07-28,
+- **Published:** `@comforge/mcp` 0.20.0 on the MCP TypeScript SDK v2 with protocol 2026-07-28,
   the Tasks extension and the MCP Apps review dashboard
   ([decision 0013](../decisions/0013-mcp-protocol-eras-and-stateless-http.md)).
 - **Known gap:** the CLI's usage lines omit four accepted flags

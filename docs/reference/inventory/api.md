@@ -625,7 +625,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.4.0
+## `@comforge/dispatch` 0.5.0
 
 ### `@comforge/dispatch`
 
@@ -728,9 +728,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `SEAL_ALG` | constant | Issue #175, owner revision 2 (R7): a payload sealed to one pinned recipient. |
 | `SECRETS_ACKNOWLEDGEMENT` | constant | — |
 | `SECRET_ENV` | constant | Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. |
-| `SECRET_SCOPE_SCHEMA` | constant | 0.4.0 (issue #178): explicit, repository-scoped secret passthrough. |
+| `SECRET_SCOPE_SCHEMA` | constant | 0.5.0 (issue #178): explicit, repository-scoped secret passthrough. |
 | `SealError` | class | — |
-| `SecretsPolicySchema` | schema | 0.4.0 (issue #178): the development credentials one repository's agent is given, by name. |
+| `SecretsPolicySchema` | schema | 0.5.0 (issue #178): the development credentials one repository's agent is given, by name. |
 | `SignersSchema` | schema | 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one repository, pinned by the dispatcher's owner here (never read … |
 | `StoreConflict` | class | — |
 | `TERMINAL_STATES` | constant | States nothing leaves. |
@@ -1007,7 +1007,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.24.0
+## `@comforge/cli` 0.24.1
 
 ### `@comforge/cli`
 
@@ -1161,7 +1161,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.20.0
+## `@comforge/mcp` 0.21.0
 
 ### `@comforge/mcp`
 
