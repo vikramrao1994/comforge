@@ -9,27 +9,34 @@ import { BUILT_IN_AGENTS as BUILT_INS } from "./agents/clients.js";
 import { declaredAdapter as makeDeclared } from "./agents/declared.js";
 import { processAlive as alive, runSupervised as run, terminateGroup as terminate, } from "./supervisor.js";
 export { AgentRegistry, agentEnvironment, COMMON_PROVIDER_PATTERNS, ExecutableRefusal, firstSemver, OUTCOME_LINE, outcomeFromText, PROVIDER_FAILURES, providerFailureIn, resolveExecutable, validOutcome, versionAtLeast, } from "./agents/adapter.js";
-export { BUILT_IN_AGENTS, CLAUDE_DEFAULT_TOOLS, claudeCode, codex, opencode, } from "./agents/clients.js";
+export { BUILT_IN_AGENTS, CLAUDE_DEFAULT_TOOLS, claudeCode, claudeMcpConfig, claudePolicyTools, codex, opencode, } from "./agents/clients.js";
 export { ADAPTER_PLACEHOLDERS, ADAPTER_SCHEMA, AdapterDefinitionError, AdapterDefinitionSchema, BUILT_IN_AGENT_IDS, declaredAdapter, parseAdapterDefinition, } from "./agents/declared.js";
 export { AuthorizationRefusal, AuthorizationSchema, bindAuthorization, COMMENT_MARKER, DELIVERY_MODES, envelopeDigestOf, envelopesInComment, MAX_AUTHORIZATION_LIFETIME_MS, MAX_LAUNCHES, signingBytes, verifyEnvelope, } from "./authorization.js";
-export { AgentEntrySchema, ConfigError, DispatchConfigSchema, defaultPaths, loadDispatchConfig, PinnedKeySchema, parseDispatchConfig, repositoryEntry, SECRET_ENV, SignersSchema, stateDirectoryOf, } from "./config.js";
+export { DEFAULT_MAX_ENTRIES as BOUNDARY_MAX_ENTRIES, scanCheckoutBoundary, } from "./boundary.js";
+export { AgentEntrySchema, AgentPolicySchema, CommandRule, ConfigError, DispatchConfigSchema, defaultPaths, loadDispatchConfig, McpServerSchema, PinnedKeySchema, parseDispatchConfig, repositoryEntry, SECRET_ENV, SignersSchema, stateDirectoryOf, } from "./config.js";
 export { COMMAND_ACTIONS, COMMAND_MARKER, CONTROL_OPERATION_MARKER, CommandSchema, commandSigningBytes, commandsInComment, controlComment, controlOperationId, controlOperationOf, MAX_COMMAND_LIFETIME_MS, MAX_ENVELOPES_PER_COMMENT, prepareAuthorization, prepareCommand, resolveDispatchKeys, signThrough, validateEnvelope, verifyCommand, } from "./control.js";
 export { createDispatcher, DISPATCH_ERROR_CODES, DispatchError, MAX_CONTROL_ISSUES, readRegular, withOutcomeDefaults, } from "./dispatcher.js";
 export { CLOUD_EVENT_TYPES, CLOUD_EVENTS_SPEC, deliverWebhooks, EVENT_DATA_VERSION, eventKey, fileWebhookState, heartbeatEvent, journalProducer, LOOKBACK_MS, lookbackKey, MIN_WEBHOOK_KEY_BYTES, matches as eventMatches, parseDispatchEvent, signWebhook, subscribe, toCloudEvent, verifyWebhook, WebhookTargetSchema, webhookBackoffMs, webhookKey, writeAtomic, } from "./events.js";
+export { fenceRepositories, OWNER_SCHEMA, releaseRepositories, } from "./fence.js";
 export { clearStagedInputs, containsCredential, DISPATCH_INPUT_FILES, INPUT_EXTENSIONS, INPUT_SET_SCHEMA, INPUTS_SCHEMA, InputSchema, InputSetSchema, inputFromManifest, inputSetDigest, inputsBelongTo, MAX_INPUT_FILE_BYTES, MAX_INPUT_FILES, MAX_INPUT_TOTAL_BYTES, presentationMatches, safeInputName, stageInputs, } from "./inputs.js";
+export { ANSWER_MARKER, ANSWER_REFUSALS, ANSWER_SCHEMA, AnswerRefusal, AnswerSchema, answerComment, answerSigningBytes, answersInComment, INTERVENTION_KINDS, prepareAnswer, REQUEST_TTL_MS, requestIdFor, signAnswerThrough, verifyAnswer, } from "./intervention.js";
 export { isolationProblem, isolationReport, systemHost, } from "./isolation.js";
+export { LIFECYCLE_DATA_VERSION, LIFECYCLE_EVENT_TYPE, LIFECYCLE_OUTCOMES, LIFECYCLE_REFUSAL_EVENT_TYPE, LIFECYCLE_STEPS, LifecycleDataSchema, lifecycleCloudEvent, lifecycleEventId, lifecycleEventKey, lifecycleRefusalEvent, lifecycleRefusalId, parseLifecycleEvent, parseLifecycleRefusalEvent, refusalEventKey, } from "./lifecycle.js";
 export { ACTIVE_STATES, CandidateSchema, canTransition, EnqueueSchema, HELD_STATES, JOB_STATES, jobIdFor, jobIdOf, OUTCOME_JSON_SCHEMA, OutcomeSchema, REASONS, SCHEMAS, TERMINAL_STATES, } from "./model.js";
+export { commandAllowed, effectivePolicy, entryUnder, NO_POLICY_SUPPORT, policySummary, } from "./policy.js";
 export { fixtureSource, githubPollSource, LifecycleError, PORTS_VERSION, } from "./ports.js";
+export { firstFailure, gitTracked, hookWords, PREFLIGHT_CHECKS, resolveProgram, runPreflight, } from "./preflight.js";
+export { exportPrepared, MAX_PREPARED_LIFETIME_MS, PREPARED_ACTIONS, PREPARED_REFUSALS, PREPARED_SCHEMA, PREPARED_VERSION, PreparedBindingSchema, PreparedRequesterSchema, PreparedRequestSchema, preparedBytes, preparedDigestOf, restorePrepared, } from "./prepared.js";
 export { agentPrompt, ContinuationSchema } from "./prompt.js";
 export { backoffMs, CHECKPOINTS, FAILURE_CLASSES, failureClassOf, planRecovery, RECOVERY_ACTIONS, } from "./recovery.js";
-export { createDispatchStore, LeaseLost, StoreConflict, } from "./store.js";
+export { CLEANUP_STATES, createDispatchStore, LeaseLost, StoreConflict, startedAttempts, } from "./store.js";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export const systemProcesses = {
     run,
     alive,
     terminate: (pid) => terminate(pid),
 };
-export const DISPATCH_VERSION = "0.3.0";
+export const DISPATCH_VERSION = "0.4.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
@@ -40,3 +47,8 @@ export function agentRegistryFor(config) {
         registry.register(makeDeclared(id, definition));
     return registry;
 }
+// Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
+export { answerBinding, detailEventKey, INTERVENTION_DETAIL_EVENT_TYPE, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.js";
+// Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
+export { createMcpProxy, PROXY_REFUSAL, toolSchemaDigest, } from "./mcpProxy.js";
+export { generateSealKeys, openSeal, SEAL_ALG, SealError, sealKeyId } from "./seal.js";

@@ -183,7 +183,8 @@ export function runSupervised(spec) {
             spec.signal?.addEventListener("abort", onAbort, { once: true });
         child.stdout?.on("data", (c) => stdout.push(c));
         child.stderr?.on("data", (c) => stderr.push(c));
-        child.on("error", (error) => finish(null, null, error.message));
+        // A spawn failure is an error before any process existed; after one, it is that run's failure.
+        child.on("error", (error) => finish(null, null, child.pid === undefined ? error.message : null));
         child.on("close", (code, signal) => finish(code, signal, null));
         // A descendant that left the group may hold the output open: after the agent itself exits,
         // the streams get a bounded time to drain, then the run settles anyway.

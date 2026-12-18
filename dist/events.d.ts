@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type LifecycleCloudEvent } from "./lifecycle.ts";
 import { type JobState } from "./model.ts";
 import type { DispatchEvent } from "./store.ts";
 export declare const CLOUD_EVENTS_SPEC = "1.0";
@@ -115,6 +116,12 @@ export declare const WebhookTargetSchema: z.ZodObject<{
     repositories: z.ZodArray<z.ZodString>;
     types: z.ZodOptional<z.ZodArray<z.ZodString>>;
     heartbeatSeconds: z.ZodOptional<z.ZodNumber>;
+    lifecycle: z.ZodOptional<z.ZodBoolean>;
+    lifecycleRefusals: z.ZodOptional<z.ZodBoolean>;
+    interventionDetail: z.ZodOptional<z.ZodObject<{
+        recipientKeyId: z.ZodString;
+        recipientPublicKeyPem: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;
 /** Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. */
@@ -165,7 +172,46 @@ export interface WebhookState {
         status: number;
         at: string;
     } | null;
+    /**
+     * 0.4.0 (issue #175 revision, R6), lifecycle streams only: facts older than this are not sent
+     * (the oldest delivered id still kept when the bounded set was trimmed). Absent: the retention
+     * alone is the floor.
+     */
+    floorAt?: string;
+    /**
+     * Revision 2 (R10), produced streams only: facts that appeared at or below the floor after an
+     * earlier pass (late arrivals that are not sent), and when the last did. `belowFloor` is the
+     * last full pass's count, the baseline; `rebaseline` after the floor rose.
+     */
+    gap?: {
+        belowFloor: number;
+        lateBelowFloor: number;
+        lastAt: string | null;
+        rebaseline?: boolean;
+        /** The ids below the floor on the last full pass (bounded), and the scope they were read in. */
+        ids?: string[];
+        scope?: string;
+    };
 }
+/** A produced outbound stream: lifecycle events, and other opt-in streams. */
+export interface ProducedStream {
+    /** The suffix of its delivery state (`<target>--<id>`); `lifecycle` for lifecycle events. */
+    id: string;
+    producer: CloudEventProducer<CloudEventLike>;
+    keyOf(e: CloudEventLike): string;
+    wants(target: WebhookTarget): boolean;
+    retentionMs: number;
+    maxSeen: number;
+}
+/** The fields a produced event shares with every CloudEvent this sender signs and sends. */
+export interface CloudEventLike {
+    id: string;
+    time: string;
+    type: string;
+    data: unknown;
+}
+/** How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. */
+export declare const MAX_LIFECYCLE_SEEN = 20000;
 export interface WebhookStateStore {
     read(id: string): WebhookState;
     write(id: string, state: WebhookState): void;
@@ -191,6 +237,8 @@ export interface DeliveryReport {
     nextAttemptAt: string | null;
     lastStatus: number | null;
     heartbeat: boolean;
+    /** Revision 2 (R10): late facts this pass found at or below a stream's floor (not sent). */
+    gap?: number;
 }
 /** Bounded retry for a failing target: 30 s doubling, at most an hour. */
 export declare const webhookBackoffMs: (failures: number) => number;
@@ -208,6 +256,17 @@ export declare function deliverWebhooks(input: {
     now: () => number;
     /** At most this many events per target per pass. Default 200. */
     maxPerPass?: number;
+    /**
+     * 0.4.0: the lifecycle's events, delivered to targets with `lifecycle: true` after the
+     * journal's, from a cursor of their own (state id `<target>--lifecycle`).
+     */
+    lifecycle?: CloudEventProducer<LifecycleCloudEvent>;
+    /** How long delivered lifecycle ids are remembered; an older fact is not sent again. Default 30 days. */
+    lifecycleRetentionMs?: number;
+    /** 0.4.0 revision (R6): the bound on delivered lifecycle ids per target (default 20,000). */
+    lifecycleMaxSeen?: number;
+    /** Revision 2: further produced streams (each opted into per target). */
+    streams?: readonly ProducedStream[];
     timeoutMs?: number;
     /** A whole pass over every target stops after this long; the rest waits for the next. Default 30 s. */
     passMs?: number;
@@ -218,11 +277,14 @@ export declare function deliverWebhooks(input: {
  * is the one producer today (`journalProducer`); a lifecycle, validation, security or artifact
  * producer would implement the same interface, with its own `io.comforge.<area>.*.v1` types.
  */
-export interface CloudEventProducer {
+export interface CloudEventProducer<E extends {
+    id: string;
+    time: string;
+} = DispatchCloudEvent> {
     /** The CloudEvents types this producer emits; a consumer may refuse any other. */
     readonly types: readonly string[];
     page(cursor: string | null, limit: number): Promise<{
-        events: DispatchCloudEvent[];
+        events: E[];
         nextCursor: string | null;
         more: boolean;
     }>;

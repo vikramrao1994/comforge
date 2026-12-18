@@ -1,6 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { createFileLedger } from "@comforge/ledger/file";
 import { ACTIVE_STATES, candidateKey, canTransition, JOB_ID, JOB_STATES, jobIdFor, SCHEMAS, streamKey, TERMINAL_STATES, } from "./model.js";
+/** Attempts that actually started (a failed spawn is not one): what the attempt limit counts. */
+export const startedAttempts = (j) => j.attempts.filter((a) => a.started !== false).length;
+export const CLEANUP_STATES = [
+    "awaiting-merge",
+    "eligible",
+    "awaiting-authorization",
+    "cleaning",
+    "cleaned",
+    "skipped",
+    "blocked",
+    "failed",
+];
 /** Thrown to a holder whose lease is gone: it must stop, and touches nothing more. */
 export class LeaseLost extends Error {
     jobId;

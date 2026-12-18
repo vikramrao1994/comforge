@@ -113,7 +113,11 @@ export declare const envelopeDigestOf: (envelope: unknown) => string;
  * Verifies an envelope's form, key and signature, and its lifetime at `now`. Binding to a
  * candidate is `bindAuthorization`; replay (nonce) and launch accounting are the store's.
  */
-export declare function verifyEnvelope(raw: unknown, trusted: readonly TrustedKey[], now: Date): {
+export declare function verifyEnvelope(raw: unknown, trusted: readonly TrustedKey[], now: Date, 
+/** 0.4.0: verify form, key and signature only; the caller checks the lifetime itself. */
+options?: {
+    ignoreLifetime?: boolean;
+}): {
     authorization: Authorization;
     keyId: string;
     envelopeDigest: string;

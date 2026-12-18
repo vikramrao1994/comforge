@@ -17,7 +17,9 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { closeSync, constants as fsConstants, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { lifecycleEventKey } from "./lifecycle.js";
 import { JOB_ID, JOB_STATES, TicketId } from "./model.js";
+import { sealKeyId } from "./seal.js";
 export const CLOUD_EVENTS_SPEC = "1.0";
 /** The `data.schemaVersion` of every Comforge dispatch CloudEvent. */
 export const EVENT_DATA_VERSION = 1;
@@ -237,6 +239,43 @@ export const WebhookTargetSchema = z
         .optional(),
     /** Seconds; also send a heartbeat event at most this often. Absent: no heartbeats. */
     heartbeatSeconds: z.number().int().min(60).max(86_400).optional(),
+    /**
+     * 0.4.0 (issue #175): also deliver lifecycle events (`io.comforge.lifecycle.recorded.v1`) of
+     * this target's repositories, from their own cursor. Off by default: a receiver that does
+     * not know the type is never sent it.
+     */
+    lifecycle: z.boolean().optional(),
+    /**
+     * Revision 2 (R9): also send refused lifecycle actions (`io.comforge.lifecycle.refused.v1`)
+     * of these repositories. Off unless set.
+     */
+    lifecycleRefusals: z.boolean().optional(),
+    /**
+     * Revision 2 (R7): this target is a host that answers agents' requests. Each pending
+     * request's detail (its text, options and capability) is sealed to this pinned X25519 key and
+     * sent to it alone; nothing else ever carries that text. Absent: ids and states only.
+     */
+    interventionDetail: z
+        .object({
+        recipientKeyId: z.string().regex(/^[0-9a-f]{16}$/),
+        recipientPublicKeyPem: z.string().min(40).max(1024),
+    })
+        .strict()
+        .superRefine((r, ctx) => {
+        let id = null;
+        try {
+            id = sealKeyId(r.recipientPublicKeyPem);
+        }
+        catch {
+            id = null;
+        }
+        if (id !== r.recipientKeyId)
+            ctx.addIssue({
+                code: "custom",
+                message: "recipientKeyId is not the id of an X25519 recipientPublicKeyPem",
+            });
+    })
+        .optional(),
 })
     .strict();
 /** Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. */
@@ -289,6 +328,10 @@ export function verifyWebhook(input) {
     }
     return { ok: false, reason: "bad-signature" };
 }
+/** Ids below a stream's floor remembered for gap accounting; past it a pass only rebaselines. */
+const MAX_GAP_IDS = 5_000;
+/** How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. */
+export const MAX_LIFECYCLE_SEEN = 20_000;
 const EMPTY = {
     cursor: null,
     delivered: 0,
@@ -302,7 +345,10 @@ const EMPTY = {
     lastRejected: null,
 };
 const Iso = z.string().datetime({ offset: true });
-const CursorKey = z.string().regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z\|[a-z0-9-]{1,80}\|\d{10}$/);
+// The journal's key (time|job|sequence), or a lifecycle producer's (time|step|lifecycle-<hex>).
+const CursorKey = z
+    .string()
+    .regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z\|(?:[a-z0-9-]{1,80}\|\d{10}|\d{2}\|lifecycle-[0-9a-f]{40})$/);
 const WebhookStateFile = z.object({
     cursor: CursorKey.nullable().default(null),
     delivered: z.number().int().min(0).default(0),
@@ -317,6 +363,18 @@ const WebhookStateFile = z.object({
         .object({ id: z.string().max(120), status: z.number().int(), at: Iso })
         .nullable()
         .default(null),
+    // 0.4.0 revision (R6): kept across restarts, or capped-out ids would be sent again.
+    floorAt: Iso.optional(),
+    gap: z
+        .object({
+        belowFloor: z.number().int().min(0),
+        lateBelowFloor: z.number().int().min(0),
+        lastAt: Iso.nullable(),
+        rebaseline: z.boolean().optional(),
+        ids: z.array(z.string().max(120)).max(5_001).optional(),
+        scope: z.string().max(4_000).optional(),
+    })
+        .optional(),
 });
 /**
  * Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a
@@ -383,6 +441,22 @@ export const webhookBackoffMs = (failures) => Math.min(3_600_000, 30_000 * 2 ** 
 export async function deliverWebhooks(input) {
     const reports = [];
     const started = input.now();
+    // Lifecycle events are the first produced stream, for targets with `lifecycle: true`.
+    const streams = [
+        ...(input.lifecycle
+            ? [
+                {
+                    id: "lifecycle",
+                    producer: input.lifecycle,
+                    keyOf: (e) => lifecycleEventKey(e),
+                    wants: (t) => t.lifecycle === true,
+                    retentionMs: input.lifecycleRetentionMs ?? 30 * 86_400_000,
+                    maxSeen: input.lifecycleMaxSeen ?? MAX_LIFECYCLE_SEEN,
+                },
+            ]
+            : []),
+        ...(input.streams ?? []),
+    ];
     const overTime = () => input.now() - started >= (input.passMs ?? 30_000);
     for (const target of input.targets) {
         try {
@@ -428,7 +502,7 @@ export async function deliverWebhooks(input) {
         // retrying it would block every later event behind it, so it is recorded and passed over.
         // 401 and 403 are not here: they say the configuration is wrong, and that is retried.
         const PERMANENT = new Set([409, 410, 413, 422]);
-        const send = async (event) => {
+        const send = async (event, st = state, permanent = "pass-over") => {
             const body = JSON.stringify(event);
             const timestamp = Math.floor(input.now() / 1000);
             let status = null;
@@ -453,24 +527,24 @@ export async function deliverWebhooks(input) {
             catch (e) {
                 error = e instanceof Error ? e.name : "error";
             }
-            state.lastStatus = status;
-            if (status !== null && PERMANENT.has(status)) {
-                state.rejected++;
-                state.lastRejected = { id: event.id, status, at: new Date(input.now()).toISOString() };
+            st.lastStatus = status;
+            if (status !== null && PERMANENT.has(status) && permanent === "pass-over") {
+                st.rejected++;
+                st.lastRejected = { id: event.id, status, at: new Date(input.now()).toISOString() };
                 report.rejected++;
                 return "rejected";
             }
             if (status !== null && status >= 200 && status < 300) {
-                state.failures = 0;
-                state.nextAttemptAt = null;
-                state.lastError = null;
+                st.failures = 0;
+                st.nextAttemptAt = null;
+                st.lastError = null;
                 return true;
             }
-            state.failures++;
-            state.lastError = error ?? `http-${status}`;
-            state.nextAttemptAt = new Date(input.now() + webhookBackoffMs(state.failures)).toISOString();
+            st.failures++;
+            st.lastError = error ?? `http-${status}`;
+            st.nextAttemptAt = new Date(input.now() + webhookBackoffMs(st.failures)).toISOString();
             report.status = "failed";
-            report.nextAttemptAt = state.nextAttemptAt;
+            report.nextAttemptAt = st.nextAttemptAt;
             report.lastStatus = status;
             return false;
         };
@@ -504,6 +578,121 @@ export async function deliverWebhooks(input) {
             return true;
         });
         state.seen = pruneSeen(state.seen, state.cursor);
+        /**
+         * One produced stream to this target. No time cursor: facts can appear late, so each pass
+         * reads them all and sends every in-scope id not yet delivered, oldest first. Delivered ids
+         * are kept for the retention and bounded; past the bound the floor rises (issue #175
+         * revision, R6). A fact at or below the floor is not sent: one that appears there after an
+         * earlier pass is a late arrival, counted as a gap (revision 2, R10), never silently lost.
+         * A refusal holds the stream (with its own backoff) instead of passing over.
+         */
+        async function deliverStream(stream, share) {
+            const lid = `${target.id}--${stream.id}`;
+            // This stream's own share of the pass: one backlog never starves the others.
+            let left = share;
+            const ls = input.state.read(lid);
+            if (ls.nextAttemptAt && Date.parse(ls.nextAttemptAt) > input.now())
+                return false;
+            const names = new Set(target.repositories.map((r) => r.toLowerCase()));
+            const keepAfter = input.now() - stream.retentionMs;
+            const floorAt = ls.floorAt ? Date.parse(ls.floorAt) : Number.NEGATIVE_INFINITY;
+            // Ids below the floor this pass: a late arrival is one that was not below it last time.
+            const belowIds = [];
+            let stop = false;
+            let cursor = null;
+            outer: for (;;) {
+                const page = await stream.producer.page(cursor, 200);
+                for (const e of page.events) {
+                    if (ls.seen[e.id])
+                        continue;
+                    const mine = names.has(String(e.data.repository).toLowerCase());
+                    if (!mine)
+                        continue;
+                    const t = Date.parse(e.time);
+                    if (!(t >= keepAfter))
+                        continue;
+                    if (t <= floorAt) {
+                        if (belowIds.length <= MAX_GAP_IDS)
+                            belowIds.push(e.id);
+                        continue;
+                    }
+                    if (left-- <= 0 || budget-- <= 0 || overTime()) {
+                        stop = true;
+                        break outer;
+                    }
+                    const sent = await send(e, ls, "hold");
+                    if (sent !== true) {
+                        input.state.write(lid, ls);
+                        stop = true;
+                        break outer;
+                    }
+                    state.delivered++;
+                    report.delivered++;
+                    ls.seen[e.id] = e.time;
+                    input.state.write(lid, ls);
+                }
+                const last = page.events.at(-1);
+                if (!page.more || !last)
+                    break;
+                cursor = stream.keyOf(last);
+            }
+            // Late arrivals below the floor, by identity: ids below it now that were not below it on the
+            // last full pass. A raised floor, a changed scope or an overflowing set only sets a new
+            // baseline (review of revision 2), so none of them is reported as a gap.
+            if (!stop) {
+                const scope = [...names].sort().join(",");
+                const gap = ls.gap ?? { belowFloor: 0, lateBelowFloor: 0, lastAt: null, rebaseline: true };
+                const before = new Set(gap.ids ?? []);
+                const fresh = gap.rebaseline || gap.scope !== scope || belowIds.length > MAX_GAP_IDS || !gap.ids
+                    ? 0
+                    : belowIds.filter((id) => !before.has(id)).length;
+                if (fresh > 0) {
+                    gap.lateBelowFloor += fresh;
+                    gap.lastAt = new Date(input.now()).toISOString();
+                    report.gap = (report.gap ?? 0) + fresh;
+                }
+                ls.gap = {
+                    ...gap,
+                    belowFloor: belowIds.length,
+                    ids: belowIds.slice(0, MAX_GAP_IDS),
+                    scope,
+                    rebaseline: false,
+                };
+            }
+            for (const [id, t] of Object.entries(ls.seen))
+                if (Date.parse(t) < keepAfter)
+                    delete ls.seen[id];
+            const cap = stream.maxSeen;
+            const kept = Object.entries(ls.seen);
+            if (kept.length > cap) {
+                // By time value, not string order. Every id at or before the newest dropped time goes
+                // with it, so the floor never splits facts of one instant.
+                kept.sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+                const cut = Date.parse(kept[kept.length - cap - 1]?.[1] ?? "");
+                for (const [id, at] of kept)
+                    if (Date.parse(at) <= cut)
+                        delete ls.seen[id];
+                if (Number.isFinite(cut) && (!ls.floorAt || cut > Date.parse(ls.floorAt))) {
+                    ls.floorAt = new Date(cut).toISOString();
+                    // The ids just trimmed now sit below the floor: the next pass counts them as baseline.
+                    ls.gap = {
+                        ...(ls.gap ?? { belowFloor: 0, lateBelowFloor: 0, lastAt: null }),
+                        rebaseline: true,
+                    };
+                }
+            }
+            input.state.write(lid, ls);
+            return stop;
+        }
+        // Produced streams (lifecycle events, and other opt-in outbound streams): the same send,
+        // signing and backoff, each with its own delivered ids, floor and gap accounting.
+        const wanted = streams.filter((x) => x.wants(target));
+        for (const [i, stream] of wanted.entries()) {
+            if (failed || overTime())
+                break;
+            // An even share of what is left, so a later stream is never starved by an earlier one.
+            await deliverStream(stream, Math.max(1, Math.ceil(budget / (wanted.length - i))));
+        }
         if (!failed && report.delivered > 0)
             report.status = "ok";
         const hb = target.heartbeatSeconds;

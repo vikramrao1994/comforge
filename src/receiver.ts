@@ -49,6 +49,13 @@ import {
   webhookKey,
   writeAtomic,
 } from "./events.ts";
+import { INTERVENTION_DETAIL_EVENT_TYPE, parseInterventionDetailEvent } from "./intervention.ts";
+import {
+  LIFECYCLE_EVENT_TYPE,
+  LIFECYCLE_REFUSAL_EVENT_TYPE,
+  parseLifecycleEvent,
+  parseLifecycleRefusalEvent,
+} from "./lifecycle.ts";
 import type { JobState } from "./model.ts";
 
 export const RECEIVER_CONFIG_SCHEMA = "comforge-dispatch-receiver/v1";
@@ -66,6 +73,15 @@ export const ReceiverSourceSchema = z
     secretEnv: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
     /** `owner/name` of each repository this sender may report; at least one. */
     repositories: z.array(RepositoryName).min(1).max(64),
+    /**
+     * 0.4.0 (issue #175): also accept this sender's lifecycle events
+     * (`io.comforge.lifecycle.recorded.v1`), under the same repository scope and identity pins.
+     */
+    lifecycle: z.boolean().optional(),
+    /** Revision 2 (R9): also accept this sender's refused lifecycle actions. */
+    lifecycleRefusals: z.boolean().optional(),
+    /** Revision 2 (R7): also keep this sender's sealed request details (never opened here). */
+    interventionDetail: z.boolean().optional(),
   })
   .strict();
 export type ReceiverSource = z.infer<typeof ReceiverSourceSchema>;
@@ -560,12 +576,44 @@ export function createDispatchReceiver(input: {
           if (v.reason === "missing-headers") return refuse(400, "missing-headers");
         }
         if (!sender) return refuse(401, stale ? "stale" : "bad-signature");
-        const parsed = parseDispatchEvent(body);
-        if (!parsed.ok) return refuse(422, `invalid:${parsed.field}`);
-        const event = parsed.value.event;
+        // A lifecycle event, only from a sender declared for them; checked by its own contract.
+        const typeOf = (() => {
+          try {
+            return (JSON.parse(body) as { type?: unknown }).type;
+          } catch {
+            return undefined;
+          }
+        })();
+        const lifecycleType = typeOf === LIFECYCLE_EVENT_TYPE;
+        let event: DispatchCloudEvent;
+        let kind: "job" | "heartbeat" | "lifecycle";
+        if (typeOf === INTERVENTION_DETAIL_EVENT_TYPE) {
+          if (!sender.interventionDetail) return refuse(422, "invalid:type");
+          const l = parseInterventionDetailEvent(JSON.parse(body));
+          if (!l.ok) return refuse(422, `invalid:${l.field}`);
+          event = l.event as unknown as DispatchCloudEvent;
+          kind = "lifecycle";
+        } else if (typeOf === LIFECYCLE_REFUSAL_EVENT_TYPE) {
+          if (!sender.lifecycleRefusals) return refuse(422, "invalid:type");
+          const l = parseLifecycleRefusalEvent(JSON.parse(body));
+          if (!l.ok) return refuse(422, `invalid:${l.field}`);
+          event = l.event as unknown as DispatchCloudEvent;
+          kind = "lifecycle";
+        } else if (lifecycleType) {
+          if (!sender.lifecycle) return refuse(422, "invalid:type");
+          const l = parseLifecycleEvent(JSON.parse(body));
+          if (!l.ok) return refuse(422, `invalid:${l.field}`);
+          event = l.event as unknown as DispatchCloudEvent;
+          kind = "lifecycle";
+        } else {
+          const parsed = parseDispatchEvent(body);
+          if (!parsed.ok) return refuse(422, `invalid:${parsed.field}`);
+          event = parsed.value.event;
+          kind = parsed.value.kind;
+        }
         if (request.headers.get("webhook-id") !== event.id) return refuse(422, "id-mismatch");
         const receivedAt = new Date(now()).toISOString();
-        if (parsed.value.kind === "heartbeat") {
+        if (kind === "heartbeat") {
           input.store.heartbeat(sender.id, event.time, receivedAt);
           stats.heartbeats++;
           return ok({ accepted: "heartbeat" });
@@ -686,7 +734,16 @@ export interface JobSummary {
   severity: "info" | "warning" | "error";
   head: string | null;
   pullRequest: number | null;
+  /**
+   * `agent.attempt` events received: a launch writes one when it is recorded and one when its
+   * process exits, so this is not a launch count (kept for compatibility). Read `launches`.
+   */
   attempts: number;
+  /**
+   * 0.4.0 (issue #175): distinct agent launches, counted by attempt id, so duplicates, a lost exit
+   * event and retention never inflate or double it. A lower bound when `partial`.
+   */
+  launches: number;
   /**
    * Three separate facts, never one: the lifecycle's verification of the agent's head; the
    * pull request published at the verified head; the CI the dispatcher last read on it. A
@@ -700,6 +757,21 @@ export interface JobSummary {
   updatedAt: string;
   /** Events for this job before the oldest retained one were dropped by retention. */
   partial: boolean;
+  /**
+   * 0.4.0 (issue #175 revision, R5): what each grant the dispatcher read did, newest last (at
+   * most 10): `applied` from its `authorized` event, `refused` or `deferred` from its receipt
+   * note. A grant a host published that is in none of these has not been observed (yet).
+   */
+  grants: {
+    authorizationId: string;
+    outcome: "applied" | "refused" | "deferred";
+    reason: string | null;
+  }[];
+  /**
+   * 0.4.0 (issue #175 revision, R3): the agent's latest request, by id and state only (its text
+   * stays with the dispatcher: events carry no free text). Null when none was reported.
+   */
+  intervention: { requestId: string; kind: string | null; state: string } | null;
 }
 
 export const FEED_SCHEMA = "comforge-dispatch-feed/v1";
@@ -755,6 +827,26 @@ export interface RepositoryFeed {
     events: EventsPage["events"];
   } | null;
   events(options?: { after?: number; limit?: number; types?: readonly string[] }): EventsPage;
+  /**
+   * 0.4.0 (issue #175): the newest events first, for a person reading what just happened. It
+   * never changes `events`' oldest-first cursor: `resumeAfter` is the `after` a replay continues
+   * from (the newest sequence retained), null when nothing was retained.
+   */
+  tail?(options?: { limit?: number; types?: readonly string[] }): {
+    events: EventsPage["events"];
+    resumeAfter: number | null;
+  };
+  /**
+   * Revision 2 (R7): the newest sealed detail of a job's request, as received (never opened: the
+   * host opens it with its own key, `openInterventionDetail`). `missing` when none arrived,
+   * `expired` once its request expired. The caller authorizes its principal for this repository
+   * and job first; the feed itself is already scoped to one repository.
+   */
+  interventionDetail?(jobId: string): {
+    state: "available" | "expired" | "answered" | "missing";
+    requestId: string | null;
+    event: unknown | null;
+  };
   /** Changes whenever the repository's stored events or the sender's heartbeat change. */
   version(): string;
 }
@@ -768,12 +860,22 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
   // Arrival order is not journal order (at-least-once, lookback): each job folds by sequence.
   const byJob = new Map<string, DispatchCloudEvent[]>();
   for (const { event } of events) {
+    // Lifecycle events are an initiative's, never a job's: not folded into a job. Nor is a sealed
+    // request detail (its own query), nor a refused lifecycle action.
+    if (
+      (event.type as string) === LIFECYCLE_EVENT_TYPE ||
+      (event.type as string) === LIFECYCLE_REFUSAL_EVENT_TYPE ||
+      (event.type as string) === INTERVENTION_DETAIL_EVENT_TYPE
+    )
+      continue;
     const list = byJob.get(event.data.jobId) ?? [];
     list.push(event);
     byJob.set(event.data.jobId, list);
   }
   const jobs = new Map<string, JobSummary>();
   for (const [jobId, list] of byJob) {
+    const launched = new Set<string>();
+    const notStarted = new Set<string>();
     list.sort((a, b) => a.data.sequence - b.data.sequence);
     const first = list[0] as DispatchCloudEvent;
     const j: JobSummary = {
@@ -786,6 +888,9 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       head: null,
       pullRequest: null,
       attempts: 0,
+      launches: 0,
+      grants: [],
+      intervention: null,
       verification: null,
       published: false,
       ci: null,
@@ -797,7 +902,57 @@ function summarize(events: readonly StoredEvent[]): Map<string, JobSummary> {
       const d = e.data;
       j.sequence = d.sequence;
       j.updatedAt = e.time;
-      if (e.type === CLOUD_EVENT_TYPES.attempt) j.attempts++;
+      if (e.type === CLOUD_EVENT_TYPES.attempt) {
+        j.attempts++;
+        if (d.attemptId) {
+          // 0.4.0 (revision, R2): an attempt whose spawn failed reports `started: false`; it
+          // spent no launch, so it is not one, whichever of its two events arrives first.
+          if (d.detail?.started === false) notStarted.add(d.attemptId);
+          else launched.add(d.attemptId);
+        }
+        j.launches = [...launched].filter((a) => !notStarted.has(a)).length;
+      }
+      // Grant receipts: the identifiers the dispatcher's events carry, nothing else.
+      const grantId =
+        e.type === CLOUD_EVENT_TYPES.authorized
+          ? d.detail?.authorizationId
+          : e.type === CLOUD_EVENT_TYPES.note
+            ? d.detail?.grant
+            : undefined;
+      if (typeof grantId === "string") {
+        const outcome: JobSummary["grants"][number]["outcome"] | null =
+          e.type === CLOUD_EVENT_TYPES.authorized
+            ? "applied"
+            : d.detail?.outcome === "refused"
+              ? "refused"
+              : d.detail?.outcome === "deferred"
+                ? "deferred"
+                : null;
+        if (outcome)
+          j.grants = [
+            ...j.grants.filter((g) => !(g.authorizationId === grantId && g.outcome === outcome)),
+            {
+              authorizationId: grantId,
+              outcome,
+              reason: typeof d.detail?.reason === "string" ? d.detail.reason : null,
+            },
+          ].slice(-10);
+      }
+      if (
+        e.type === CLOUD_EVENT_TYPES.note &&
+        typeof d.detail?.intervention === "string" &&
+        typeof d.detail.state === "string"
+      )
+        j.intervention = {
+          requestId: d.detail.intervention,
+          kind:
+            typeof d.detail.kind === "string"
+              ? d.detail.kind
+              : j.intervention?.requestId === d.detail.intervention
+                ? j.intervention.kind
+                : null,
+          state: d.detail.state,
+        };
       if (d.head) j.head = d.head;
       if (d.pullRequest !== undefined) j.pullRequest = d.pullRequest;
       if (d.reason === "ci-passing") j.ci = "passing";
@@ -1044,6 +1199,69 @@ export function createFeedReader(
             out.push({ seq: l.seq, receivedAt: l.receivedAt, event: l.event });
           }
           return { events: out, nextCursor: cursor, more, gap, ahead: null };
+        },
+        interventionDetail(jobId) {
+          const all = lines();
+          // The job's own dispatcher: the source of its journal events. Only its details count,
+          // so another source scoped to the repository cannot plant one (review of revision 2).
+          const owner = all.find(
+            (l) =>
+              (l.event.type as string) !== INTERVENTION_DETAIL_EVENT_TYPE &&
+              (l.event.type as string) !== LIFECYCLE_EVENT_TYPE &&
+              (l.event.type as string) !== LIFECYCLE_REFUSAL_EVENT_TYPE &&
+              l.event.data?.jobId === jobId,
+          )?.source;
+          if (!owner) return { state: "missing" as const, requestId: null, event: null };
+          // The request its own events say is current, and its state.
+          let current: { requestId: string; state: string } | null = null;
+          for (const l of all) {
+            if (l.source !== owner || l.event.data?.jobId !== jobId) continue;
+            const det = l.event.data.detail as
+              | { intervention?: unknown; state?: unknown }
+              | undefined;
+            if (typeof det?.intervention === "string" && typeof det.state === "string")
+              current = { requestId: det.intervention, state: det.state };
+          }
+          if (current && current.state !== "pending")
+            return {
+              state: current.state === "answered" ? ("answered" as const) : ("expired" as const),
+              requestId: current.requestId,
+              event: null,
+            };
+          let newest: StoredEvent | null = null;
+          for (const l of all)
+            if (
+              l.source === owner &&
+              (l.event.type as string) === INTERVENTION_DETAIL_EVENT_TYPE &&
+              l.event.data.jobId === jobId &&
+              (!current ||
+                (l.event.data as unknown as { requestId: string }).requestId === current.requestId)
+            )
+              newest = l;
+          if (!newest)
+            return {
+              state: "missing" as const,
+              requestId: current?.requestId ?? null,
+              event: null,
+            };
+          const d = newest.event.data as unknown as { requestId: string; expiresAt: string };
+          return {
+            state: Date.parse(d.expiresAt) <= now() ? ("expired" as const) : ("available" as const),
+            requestId: d.requestId,
+            event: newest.event,
+          };
+        },
+        tail(o = {}) {
+          const all = lines();
+          const limit = Math.min(Math.max(o.limit ?? 20, 1), 200);
+          const types = o.types?.length ? new Set(o.types) : null;
+          const out: EventsPage["events"] = [];
+          for (let i = all.length - 1; i >= 0 && out.length < limit; i--) {
+            const l = all[i] as StoredEvent;
+            if (types && !types.has(l.event.type)) continue;
+            out.push({ seq: l.seq, receivedAt: l.receivedAt, event: l.event });
+          }
+          return { events: out, resumeAfter: all.at(-1)?.seq ?? null };
         },
         version() {
           // The freshness is part of it: a dispatcher going quiet changes the status by itself.

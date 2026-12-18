@@ -110,7 +110,40 @@ export declare function transitionTable(): Readonly<Record<JobState, readonly Jo
  * Stable reason codes on a job, an event or a refusal. A code is never renamed or reused for
  * another meaning; `detail` carries sanitized, bounded identifiers only, never output text.
  */
-export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "completion-invalid", "authorization-invalid", "command-invalid", "input-missing", "input-changed", "input-revoked", "input-unsafe", "input-unavailable"];
+export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "completion-invalid", "authorization-invalid", "command-invalid", "input-missing", "input-changed", "input-revoked", "input-unsafe", "input-unavailable", 
+/**
+ * 0.4.0, publisher provenance (added, never renamed): the specification's digest matches, and
+ * the account or app the tracker says published it is not one this repository's `publishers`
+ * policy pins (or the tracker stated no identity to weigh, under an enforcing policy).
+ */
+"publisher-untrusted", 
+/**
+ * 0.4.0, issue #175 (added, never renamed). `authorization-conflict`: a different grant arrived
+ * while the job's effective grant is still live (unspent, unexpired, unrevoked); it is never
+ * silently substituted or merged, and only an explicit replace supersedes it.
+ * `checkout-unsafe`: the governed checkout holds a link that resolves outside it (a linked
+ * `.env`, a link into the primary checkout or the home directory), found before any launch.
+ */
+"authorization-conflict", "checkout-unsafe", 
+/**
+ * 0.4.0, issue #175 revision (added, never renamed), all found before a launch is spent.
+ * `policy-unenforceable`: the repository's agent policy has a part this client cannot enforce,
+ * and nobody acknowledged it. `policy-widened`: the checkout's own client settings would allow
+ * more than the policy (an allow rule outside it, a permission-bypassing mode).
+ * `preflight-failed`: the launch's environment cannot do the job as configured: a hook,
+ * validation or allowed command whose program is not on the agent's PATH, a validation command
+ * the policy denies, an MCP server that is missing or unsafe, a `.env` file provisioned into
+ * the checkout. The job's detail names the check; fixing it and retrying spends nothing more.
+ */
+"policy-unenforceable", "policy-widened", "preflight-failed", 
+/**
+ * 0.4.0, issue #175 revision (R3): the agent stopped with a question or a permission request
+ * (an intervention request); the job waits for an authorized answer. The answer is data for a
+ * new launch under the same grant's remaining budget, never a grant of anything.
+ */
+"awaiting-answer", 
+/** A transition's reason: an authorized answer was recorded and the job continues. */
+"answered"];
 export type Reason = (typeof REASONS)[number];
 /**
  * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.
@@ -125,6 +158,15 @@ export declare const OutcomeSchema: z.ZodObject<{
     summary: z.ZodString;
     title: z.ZodOptional<z.ZodString>;
     completion: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    request: z.ZodOptional<z.ZodObject<{
+        kind: z.ZodEnum<{
+            permission: "permission";
+            question: "question";
+        }>;
+        text: z.ZodString;
+        options: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        capability: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type AgentOutcome = z.infer<typeof OutcomeSchema>;
 /** The JSON Schema an agent client validates its final answer against. */
@@ -153,6 +195,36 @@ export declare const OUTCOME_JSON_SCHEMA: {
         };
         readonly completion: {
             readonly type: "object";
+        };
+        readonly request: {
+            readonly type: "object";
+            readonly additionalProperties: false;
+            readonly required: readonly ["kind", "text"];
+            readonly properties: {
+                readonly kind: {
+                    readonly type: "string";
+                    readonly enum: readonly ["question", "permission"];
+                };
+                readonly text: {
+                    readonly type: "string";
+                    readonly minLength: 1;
+                    readonly maxLength: 2000;
+                };
+                readonly options: {
+                    readonly type: "array";
+                    readonly maxItems: 8;
+                    readonly items: {
+                        readonly type: "string";
+                        readonly minLength: 1;
+                        readonly maxLength: 200;
+                    };
+                };
+                readonly capability: {
+                    readonly type: "string";
+                    readonly minLength: 1;
+                    readonly maxLength: 200;
+                };
+            };
         };
     };
 };

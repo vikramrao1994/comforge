@@ -1,4 +1,5 @@
 import { OUTCOME_JSON_SCHEMA } from "../model.ts";
+import type { EffectivePolicy } from "../policy.ts";
 import type { ProcessResult } from "../supervisor.ts";
 import {
   type AgentAdapter,
@@ -53,6 +54,72 @@ export const CLAUDE_DEFAULT_TOOLS = [
 ] as const;
 
 /**
+ * 0.4.0: Claude Code's allowlist under an enforced repository policy: file tools, the Git and
+ * Comforge commands every job needs, the policy's commands as `Bash(<words>:*)` prefixes, and the
+ * policy's MCP tools. Nothing from `agents.clients.claude-code.allowedTools`.
+ */
+export const CLAUDE_PROTECTED = [
+  "Edit(.claude/**)",
+  "Write(.claude/**)",
+  "MultiEdit(.claude/**)",
+  "Edit(.mcp.json)",
+  "Write(.mcp.json)",
+  "MultiEdit(.mcp.json)",
+] as const;
+
+export function claudePolicyTools(policy: EffectivePolicy): string[] {
+  const rules = [
+    ...CLAUDE_DEFAULT_TOOLS,
+    ...policy.commands.allowed.map((c) => `Bash(${c}:*)`),
+    ...policy.mcp.servers.flatMap((s) =>
+      s.tools.length > 0 ? s.tools.map((t) => `mcp__${s.id}__${t}`) : [`mcp__${s.id}`],
+    ),
+  ];
+  return [...new Set(rules)];
+}
+
+/** The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). */
+export function claudeMcpConfig(
+  policy: EffectivePolicy,
+  env: Readonly<Record<string, string | undefined>> = {},
+  proxy?: { executable: string; script: string },
+): string {
+  const mcpServers = Object.fromEntries(
+    policy.mcp.servers.map((s) => [
+      s.id,
+      {
+        type: "stdio",
+        // Proxied (revision 2, R8): the dispatcher's proxy starts the server and filters it.
+        ...(s.mode === "proxied"
+          ? {
+              command:
+                proxy?.executable ??
+                (() => {
+                  throw new Error("a proxied MCP server needs the dispatcher's MCP proxy");
+                })(),
+              args: [
+                proxy?.script as string,
+                "--allow",
+                s.tools.join(","),
+                // Only these variables reach the server (not the agent's whole environment).
+                ...s.env.flatMap((n) => ["--env", n]),
+                ...Object.entries(s.pins).flatMap(([t, d]) => ["--pin", `${t}=${d}`]),
+                "--",
+                s.command,
+                ...s.args,
+              ],
+            }
+          : { command: s.command, args: s.args }),
+        env: Object.fromEntries(
+          s.env.flatMap((n) => (typeof env[n] === "string" ? [[n, env[n] as string]] : [])),
+        ),
+      },
+    ]),
+  );
+  return `${JSON.stringify({ mcpServers }, null, 2)}\n`;
+}
+
+/**
  * Claude Code, headless (`-p`), signed in with the person's own Claude subscription.
  *
  * - `--permission-mode dontAsk` with `--permission-prompts none`: a tool the allowlist and the
@@ -75,6 +142,9 @@ export const claudeCode: AgentAdapter = {
     hooks: "always",
     cancellation: "process-group",
     interactive: false,
+    intervention: "checkpoint",
+    // `--allowedTools` with `dontAsk`, `--strict-mcp-config`, `--setting-sources project`.
+    policy: { commands: "allowlist", mcp: "strict-config", userSettings: "excludable" },
   },
   versionArgs: ["--version"],
   parseVersion: firstSemver,
@@ -96,7 +166,12 @@ export const claudeCode: AgentAdapter = {
     return { ok: true, method };
   },
   launch(input) {
-    const tools = input.entry.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS];
+    const enforce = input.policy?.mode === "enforce" ? input.policy : null;
+    // Enforced: the repository's policy is the whole list, whatever the global client settings say.
+    const tools = enforce
+      ? claudePolicyTools(enforce)
+      : (input.entry.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS]);
+    const mcp = enforce ? claudeMcpConfig(enforce, input.mcpEnv ?? {}, input.mcpProxy) : null;
     return {
       args: [
         "-p",
@@ -110,11 +185,27 @@ export const claudeCode: AgentAdapter = {
         "--json-schema",
         JSON.stringify(OUTCOME_JSON_SCHEMA),
         ...(input.entry.model ? ["--model", input.entry.model] : []),
+        // Enforced: the project's settings (the base's own, checked unchanged; its hooks run),
+        // never the user's or a local file's; exactly the policy's MCP servers, none of the
+        // checkout's or the user's.
+        ...(enforce
+          ? [
+              "--setting-sources",
+              "project",
+              "--mcp-config",
+              `${input.scratch}/mcp.json`,
+              "--strict-mcp-config",
+              // The agent cannot rewrite what its own client loads mid-run.
+              "--disallowedTools",
+              ...CLAUDE_PROTECTED,
+            ]
+          : []),
         // Variadic: last, so it consumes only the rules.
         "--allowedTools",
         ...tools,
       ],
       stdin: input.prompt,
+      ...(mcp ? { files: { "mcp.json": mcp } } : {}),
     };
   },
   readOutcome(result) {
@@ -166,6 +257,9 @@ export const codex: AgentAdapter = {
     hooks: "trusted-only",
     cancellation: "process-group",
     interactive: false,
+    intervention: "checkpoint",
+    // Its own OS sandbox (`workspace-write`), no per-command list; its MCP and user config apply.
+    policy: { commands: "sandbox", mcp: "none", userSettings: "always" },
   },
   versionArgs: ["--version"],
   parseVersion: firstSemver,
@@ -241,6 +335,7 @@ export const opencode: AgentAdapter = {
     hooks: "plugin",
     cancellation: "process-group",
     interactive: false,
+    intervention: "checkpoint",
   },
   versionArgs: ["--version"],
   parseVersion: firstSemver,

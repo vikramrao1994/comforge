@@ -1,3 +1,4 @@
+import type { EffectivePolicy } from "../policy.ts";
 import { type AgentAdapter } from "./adapter.ts";
 /**
  * The three clients' headless contracts, as their installed command-line help documents them.
@@ -10,6 +11,18 @@ import { type AgentAdapter } from "./adapter.ts";
  * own build and test commands (`"Bash(bun test:*)"`) to `agents.clients.claude-code.allowedTools`.
  */
 export declare const CLAUDE_DEFAULT_TOOLS: readonly ["Read", "Glob", "Grep", "Edit", "Write", "MultiEdit", "NotebookEdit", "TodoWrite", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(comforge context:*)", "Bash(comforge status:*)", "Bash(comforge artifacts list:*)", "Bash(comforge artifacts pull:*)", "Bash(comforge review get:*)", "Bash(comforge complete --template:*)"];
+/**
+ * 0.4.0: Claude Code's allowlist under an enforced repository policy: file tools, the Git and
+ * Comforge commands every job needs, the policy's commands as `Bash(<words>:*)` prefixes, and the
+ * policy's MCP tools. Nothing from `agents.clients.claude-code.allowedTools`.
+ */
+export declare const CLAUDE_PROTECTED: readonly ["Edit(.claude/**)", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)"];
+export declare function claudePolicyTools(policy: EffectivePolicy): string[];
+/** The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). */
+export declare function claudeMcpConfig(policy: EffectivePolicy, env?: Readonly<Record<string, string | undefined>>, proxy?: {
+    executable: string;
+    script: string;
+}): string;
 /**
  * Claude Code, headless (`-p`), signed in with the person's own Claude subscription.
  *

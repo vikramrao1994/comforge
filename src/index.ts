@@ -37,6 +37,8 @@ export {
   BUILT_IN_AGENTS,
   CLAUDE_DEFAULT_TOOLS,
   claudeCode,
+  claudeMcpConfig,
+  claudePolicyTools,
   codex,
   opencode,
 } from "./agents/clients.ts";
@@ -70,13 +72,23 @@ export {
   verifyEnvelope,
 } from "./authorization.ts";
 export {
+  type BoundaryProblem,
+  type BoundaryReport,
+  DEFAULT_MAX_ENTRIES as BOUNDARY_MAX_ENTRIES,
+  scanCheckoutBoundary,
+} from "./boundary.ts";
+export {
   type AgentEntry,
   AgentEntrySchema,
+  type AgentPolicy,
+  AgentPolicySchema,
+  CommandRule,
   ConfigError,
   type DispatchConfig,
   DispatchConfigSchema,
   defaultPaths,
   loadDispatchConfig,
+  McpServerSchema,
   PinnedKeySchema,
   parseDispatchConfig,
   type RecoveryConfig,
@@ -160,6 +172,13 @@ export {
   writeAtomic,
 } from "./events.ts";
 export {
+  type FenceConflict,
+  type FencedRepository,
+  fenceRepositories,
+  OWNER_SCHEMA,
+  releaseRepositories,
+} from "./fence.ts";
+export {
   type ArtifactFacts,
   type ArtifactRead,
   type ArtifactRequest,
@@ -186,12 +205,54 @@ export {
   stageInputs,
 } from "./inputs.ts";
 export {
+  ANSWER_MARKER,
+  ANSWER_REFUSALS,
+  ANSWER_SCHEMA,
+  type Answer,
+  type AnswerEnvelope,
+  AnswerRefusal,
+  type AnswerRefusalReason,
+  AnswerSchema,
+  answerComment,
+  answerSigningBytes,
+  answersInComment,
+  INTERVENTION_KINDS,
+  type InterventionKind,
+  prepareAnswer,
+  REQUEST_TTL_MS,
+  requestIdFor,
+  signAnswerThrough,
+  verifyAnswer,
+} from "./intervention.ts";
+export {
   type HostFacts,
   type IsolationReport,
   isolationProblem,
   isolationReport,
   systemHost,
 } from "./isolation.ts";
+export {
+  LIFECYCLE_DATA_VERSION,
+  LIFECYCLE_EVENT_TYPE,
+  LIFECYCLE_OUTCOMES,
+  LIFECYCLE_REFUSAL_EVENT_TYPE,
+  LIFECYCLE_STEPS,
+  type LifecycleCloudEvent,
+  LifecycleDataSchema,
+  type LifecycleFact,
+  type LifecycleOutcome,
+  type LifecycleRefusal,
+  type LifecycleRefusalCloudEvent,
+  type LifecycleStep,
+  lifecycleCloudEvent,
+  lifecycleEventId,
+  lifecycleEventKey,
+  lifecycleRefusalEvent,
+  lifecycleRefusalId,
+  parseLifecycleEvent,
+  parseLifecycleRefusalEvent,
+  refusalEventKey,
+} from "./lifecycle.ts";
 export {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -214,6 +275,18 @@ export {
   type WorkKind,
 } from "./model.ts";
 export {
+  commandAllowed,
+  type EffectiveMcpServer,
+  type EffectivePolicy,
+  type Enforcement,
+  effectivePolicy,
+  entryUnder,
+  NO_POLICY_SUPPORT,
+  type PolicyRefusal,
+  type PolicySupport,
+  policySummary,
+} from "./policy.ts";
+export {
   type CandidateRef,
   type ChecksState,
   type EventSink,
@@ -231,6 +304,37 @@ export {
   type TrackerPort,
   type TriggerSource,
 } from "./ports.ts";
+export {
+  firstFailure,
+  gitTracked,
+  hookWords,
+  PREFLIGHT_CHECKS,
+  type PreflightCheckId,
+  type PreflightFinding,
+  type PreflightInput,
+  resolveProgram,
+  runPreflight,
+} from "./preflight.ts";
+export {
+  type ExportPreparedInput,
+  exportPrepared,
+  MAX_PREPARED_LIFETIME_MS,
+  PREPARED_ACTIONS,
+  PREPARED_REFUSALS,
+  PREPARED_SCHEMA,
+  PREPARED_VERSION,
+  type PreparedAction,
+  PreparedBindingSchema,
+  type PreparedRefusal,
+  type PreparedRequest,
+  PreparedRequesterSchema,
+  PreparedRequestSchema,
+  preparedBytes,
+  preparedDigestOf,
+  type RestoredPrepared,
+  type RestorePreparedOptions,
+  restorePrepared,
+} from "./prepared.ts";
 export { agentPrompt, type Continuation, ContinuationSchema } from "./prompt.ts";
 export {
   backoffMs,
@@ -246,14 +350,20 @@ export {
 } from "./recovery.ts";
 export {
   type Attempt,
+  CLEANUP_STATES,
+  type CleanupState,
+  type CleanupStateName,
   createDispatchStore,
   type DispatchEvent,
   type DispatchStore,
+  type GrantReceipt,
+  type InterventionRecord,
   type JobRecord,
   LeaseLost,
   type PendingCommand,
   StoreConflict,
   type StoredRecord,
+  startedAttempts,
 } from "./store.ts";
 export type {
   ProcessResult,
@@ -267,7 +377,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.3.0";
+export const DISPATCH_VERSION = "0.4.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
@@ -281,3 +391,25 @@ export function agentRegistryFor(
     registry.register(makeDeclared(id, definition));
   return registry;
 }
+// Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
+export {
+  answerBinding,
+  type DetailRefusal,
+  detailEventKey,
+  INTERVENTION_DETAIL_EVENT_TYPE,
+  type InterventionDetailEvent,
+  interventionBinding,
+  interventionDetailEvent,
+  openInterventionDetail,
+  parseInterventionDetailEvent,
+  sealAnswerText,
+} from "./intervention.ts";
+// Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
+export {
+  createMcpProxy,
+  type McpProxy,
+  type McpProxyPolicy,
+  PROXY_REFUSAL,
+  toolSchemaDigest,
+} from "./mcpProxy.ts";
+export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";

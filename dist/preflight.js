@@ -1,0 +1,489 @@
+import { spawnSync } from "node:child_process";
+import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import path from "node:path";
+import { commandAllowed } from "./policy.js";
+/**
+ * 0.4.0 (issue #175 revision, R2): the launch preflight, in the launch's own context: the
+ * governed checkout the agent will work in, the PATH and policy it will have. The dispatcher runs
+ * it on the launch path after the checkout is prepared and before a launch is recorded, so a
+ * failure here spends nothing; `doctor` reports the parts it can check without a checkout.
+ *
+ * Passive only: programs are resolved on the agent's PATH (never run), the checkout's committed
+ * client settings are read as data, and the one probe is `git ls-files` in the fresh checkout,
+ * run by the supervisor, never by the agent. Nothing from the repository is executed. Findings
+ * carry names and closed codes, never file contents, values or paths outside the checkout.
+ */
+export const PREFLIGHT_CHECKS = [
+    /** The repository's agent policy can be enforced by this client (or is acknowledged). */
+    "policy",
+    /** Programs the operator declared the agent's work needs (`agentPolicy.requires`). */
+    "required-programs",
+    /** The client's project hooks: each hook's program resolves on the agent's PATH. */
+    "hook-commands",
+    /** The repository's validation commands: present, and allowed by an enforced policy. */
+    "validation-commands",
+    /** Each command an enforced policy allows: its program resolves. */
+    "policy-commands",
+    /** Each MCP server the policy gives: a regular executable outside any checkout. */
+    "mcp-servers",
+    /** No `.env` file provisioned into the checkout (a committed one is the repository's own). */
+    "env-files",
+    /** The checkout's client settings do not allow more than an enforced policy. */
+    "client-settings",
+    /** An owner's answer to the agent's request can be handed to the next launch. */
+    "answer-input",
+];
+const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+const META = /[|&;<>()`\\*?[\]{}]/;
+function isExecutableFile(file) {
+    try {
+        const real = realpathSync(file);
+        accessSync(real, constants.X_OK);
+        return statSync(real).isFile();
+    }
+    catch {
+        return false;
+    }
+}
+/** Where a program word resolves: on the agent's PATH, or (with a slash) in the checkout. */
+export function resolveProgram(word, checkout, agentPath) {
+    if (word.includes("/")) {
+        const file = path.isAbsolute(word) ? word : path.resolve(checkout, word);
+        return isExecutableFile(file) ? file : null;
+    }
+    for (const dir of agentPath.split(path.delimiter)) {
+        if (!path.isAbsolute(dir))
+            continue;
+        const file = path.join(dir, word);
+        if (isExecutableFile(file))
+            return file;
+    }
+    return null;
+}
+/** A script a shell is asked to run (`sh check.sh`): it must exist in the checkout. */
+function scriptOf(words) {
+    const [program, next] = words;
+    if (!program || !SHELLS.has(path.basename(program)) || !next || next.startsWith("-"))
+        return null;
+    return next;
+}
+function fileIn(checkout, rel) {
+    try {
+        return statSync(path.resolve(checkout, rel)).isFile();
+    }
+    catch {
+        return false;
+    }
+}
+/** A hook's command as words: the project-dir variable filled in, quotes and assignments dropped. */
+export function hookWords(command, checkout) {
+    // Split first, then fill the project directory in: a checkout path with spaces stays one word.
+    const words = command
+        .trim()
+        .split(/\s+/)
+        .map((w) => w
+        .replace(/"\$\{?CLAUDE_PROJECT_DIR\}?"/g, checkout)
+        .replace(/\$\{?CLAUDE_PROJECT_DIR\}?/g, checkout)
+        .replace(/^['"]|['"]$/g, ""))
+        .filter((w) => w.length > 0);
+    while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]))
+        words.shift();
+    const first = words[0];
+    // A shell built-in is no program to find, and a line built from several commands is not read.
+    if (!first || META.test(first) || first.includes("$") || SHELL_BUILTINS.has(first))
+        return null;
+    return words;
+}
+const SHELL_BUILTINS = new Set([
+    "cd",
+    "export",
+    "true",
+    "false",
+    "test",
+    "[",
+    "echo",
+    "exit",
+    "set",
+    "source",
+    ".",
+    ":",
+    "exec",
+]);
+/** A name from the repository, as diagnostics carry it: bounded, or a closed placeholder. */
+const safeName = (s) => (/^[A-Za-z0-9._+-]{1,64}$/.test(s) ? s : "unnamed");
+function readJson(file) {
+    return readSettings(file).value;
+}
+/** A settings file: absent, read, or present but unreadable (too large, not JSON, not an object). */
+function readSettings(file) {
+    let size;
+    try {
+        size = statSync(file).size;
+    }
+    catch (error) {
+        return error.code === "ENOENT"
+            ? { state: "absent", value: null }
+            : { state: "unreadable", value: null };
+    }
+    if (size > 1_048_576)
+        return { state: "unreadable", value: null };
+    try {
+        const value = JSON.parse(readFileSync(file, "utf8"));
+        return value && typeof value === "object" && !Array.isArray(value)
+            ? { state: "ok", value }
+            : { state: "unreadable", value: null };
+    }
+    catch {
+        return { state: "unreadable", value: null };
+    }
+}
+/** Under an enforced policy, the only settings keys a repository may commit (anything else widens). */
+const ENFORCED_SETTINGS_KEYS = new Set(["$schema", "hooks", "permissions"]);
+const ENFORCED_PERMISSION_KEYS = new Set([
+    "allow",
+    "deny",
+    "ask",
+    "defaultMode",
+    "disableBypassPermissionsMode",
+    "additionalDirectories",
+]);
+/** The project hooks' commands in a Claude Code settings object, with the event each is for. */
+function hookCommands(settings) {
+    const hooks = settings?.hooks;
+    if (!hooks || typeof hooks !== "object")
+        return [];
+    const out = [];
+    for (const [event, groups] of Object.entries(hooks)) {
+        if (!Array.isArray(groups))
+            continue;
+        for (const g of groups)
+            for (const h of Array.isArray(g?.hooks)
+                ? g.hooks
+                : [])
+                if (h?.type === "command" &&
+                    typeof h.command === "string")
+                    out.push({ event, command: h.command });
+    }
+    return out.slice(0, 64);
+}
+/** Git's own answer, in the fresh checkout, with a minimal environment. */
+export function gitTracked(checkout, names) {
+    if (names.length === 0)
+        return new Set();
+    const r = spawnSync("git", [
+        "-c",
+        "core.fsmonitor=false",
+        "--literal-pathspecs",
+        "-C",
+        checkout,
+        "ls-files",
+        "-z",
+        "--",
+        ...names,
+    ], {
+        encoding: "utf8",
+        env: { PATH: "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1" },
+        timeout: 30_000,
+    });
+    if (r.status !== 0)
+        return null;
+    return new Set(r.stdout.split("\0").filter((n) => n.length > 0));
+}
+export function runPreflight(input) {
+    const out = [];
+    const { checkout, policy, agentPath } = input;
+    const fail = (f) => out.push({ ...f, ok: false });
+    const pass = (check) => out.push({
+        check,
+        ok: true,
+        reason: null,
+        source: "repository-policy",
+        retryable: true,
+        remediation: "",
+        detail: {},
+    });
+    const enforced = policy.mode === "enforce";
+    const allowlisted = enforced && policy.commands.enforcement === "enforced";
+    // 1. The policy itself.
+    const refusal = policy.refusals[0];
+    if (refusal)
+        fail({
+            check: "policy",
+            reason: "policy-unenforceable",
+            source: "repository-policy",
+            retryable: true,
+            remediation: `${policy.agent} cannot enforce this repository's ${refusal.capability} policy: use a client that can, or acknowledge it in agentPolicy.unenforced.${policy.agent}`,
+            detail: { capability: refusal.capability, agent: policy.agent },
+        });
+    else
+        pass("policy");
+    // 2. Programs the operator declared.
+    const missingRequired = policy.requires.filter((p) => !resolveProgram(p, checkout, agentPath));
+    if (missingRequired.length > 0)
+        fail({
+            check: "required-programs",
+            reason: "preflight-failed",
+            source: "repository-policy",
+            retryable: true,
+            remediation: `add the directory of ${missingRequired.join(", ")} to the agent's PATH (agentPolicy.path, or agents.clients.<id>.path)`,
+            detail: { missing: missingRequired.slice(0, 8).join(","), count: missingRequired.length },
+        });
+    else
+        pass("required-programs");
+    // 3. Project hooks run on every tool call: a hook whose program is missing denies every call.
+    if (input.projectHooks) {
+        const missing = [];
+        let unanalyzable = 0;
+        for (const file of [".claude/settings.json"]) {
+            for (const h of hookCommands(readJson(path.join(checkout, file)))) {
+                const words = hookWords(h.command, checkout);
+                if (!words) {
+                    unanalyzable += 1;
+                    continue;
+                }
+                const program = words[0];
+                const script = scriptOf(words);
+                if (!resolveProgram(program, checkout, agentPath))
+                    missing.push({ event: h.event, program: safeName(path.basename(program)) });
+                else if (script && !fileIn(checkout, script))
+                    missing.push({ event: h.event, program: safeName(path.basename(script)) });
+            }
+        }
+        if (missing.length > 0)
+            fail({
+                check: "hook-commands",
+                reason: "preflight-failed",
+                source: "dispatch-config",
+                retryable: true,
+                remediation: `the project hook for ${missing[0]?.event} runs ${missing[0]?.program}, which is not on the agent's PATH: add its directory (agentPolicy.path or agents.clients.<id>.path)`,
+                detail: {
+                    hook: missing[0]?.event ?? null,
+                    program: missing[0]?.program ?? null,
+                    count: missing.length,
+                    unanalyzable,
+                },
+            });
+        else
+            out.push({ ...okFinding("hook-commands"), detail: { unanalyzable } });
+    }
+    // 4. The repository's validation commands: the agent is told to run them before it reports.
+    if (input.validation) {
+        for (const v of input.validation) {
+            const words = [...v.run];
+            const program = words[0];
+            const script = scriptOf(words);
+            if (!program || !resolveProgram(program, checkout, agentPath)) {
+                fail({
+                    check: "validation-commands",
+                    reason: "preflight-failed",
+                    source: "dispatch-config",
+                    retryable: true,
+                    remediation: `the validation command ${v.name} runs ${program ? path.basename(program) : "nothing"}, which is not on the agent's PATH: add its directory`,
+                    detail: { command: v.name, problem: "program-unavailable" },
+                });
+                break;
+            }
+            if (script && !fileIn(checkout, script)) {
+                fail({
+                    check: "validation-commands",
+                    reason: "preflight-failed",
+                    source: "repository",
+                    retryable: true,
+                    remediation: `the validation command ${v.name} runs a script the checkout does not hold`,
+                    detail: { command: v.name, problem: "script-missing" },
+                });
+                break;
+            }
+            if (allowlisted && !commandAllowed(words, policy.commands.allowed)) {
+                fail({
+                    check: "validation-commands",
+                    reason: "preflight-failed",
+                    source: "repository-policy",
+                    retryable: true,
+                    remediation: `the repository's validation command ${v.name} is not allowed by its agent policy: add it to agentPolicy.commands`,
+                    detail: { command: v.name, problem: "denied-by-policy" },
+                });
+                break;
+            }
+        }
+        if (!out.some((f) => f.check === "validation-commands"))
+            pass("validation-commands");
+    }
+    // 5. The commands an enforced policy allows: a typo here would deny the agent its own tools.
+    if (allowlisted) {
+        const missing = policy.commands.allowed.filter((c) => !resolveProgram(c.split(" ")[0], checkout, agentPath));
+        if (missing.length > 0)
+            fail({
+                check: "policy-commands",
+                reason: "preflight-failed",
+                source: "repository-policy",
+                retryable: true,
+                remediation: `the allowed command "${missing[0]}" names a program not on the agent's PATH`,
+                detail: { command: missing[0] ?? null, count: missing.length },
+            });
+        else
+            pass("policy-commands");
+    }
+    // 6. MCP servers the policy gives: a program the repository cannot have chosen.
+    for (const s of policy.mcp.servers) {
+        let problem = null;
+        try {
+            const real = realpathSync(s.command);
+            const st = statSync(real);
+            accessSync(real, constants.X_OK);
+            if (!st.isFile())
+                problem = "not-a-file";
+            else if ((st.mode & 0o022) !== 0)
+                problem = "writable-by-others";
+            else
+                for (const root of input.forbiddenRoots) {
+                    let r = root;
+                    try {
+                        r = realpathSync(root);
+                    }
+                    catch { }
+                    const rel = path.relative(r, real);
+                    if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+                        problem = "inside-checkout";
+                }
+        }
+        catch {
+            problem = "unavailable";
+        }
+        // A relative path-like argument would resolve against wherever the server runs.
+        if (!problem &&
+            s.args.some((a) => !path.isAbsolute(a) && (a.includes("/") || a.startsWith("."))))
+            problem = "relative-path-argument";
+        // The proxy that would start it: the same checks as a server's own program.
+        if (!problem && s.mode === "proxied" && input.mcpProxy)
+            for (const file of [input.mcpProxy.executable, input.mcpProxy.script]) {
+                const why = unsafeProgram(file, input.forbiddenRoots);
+                if (why)
+                    problem = `proxy-${why}`;
+            }
+        // Its arguments must not name a file inside a checkout either (the checkout itself, as a
+        // whole argument, is fine): a server must not run the repository's own code.
+        if (!problem)
+            for (const arg of s.args)
+                for (const root of input.forbiddenRoots) {
+                    if (!path.isAbsolute(arg) || path.resolve(arg) === path.resolve(root))
+                        continue;
+                    const rel = path.relative(path.resolve(root), path.resolve(arg));
+                    if (!rel.startsWith("..") && !path.isAbsolute(rel))
+                        problem = "args-inside-checkout";
+                }
+        if (problem) {
+            fail({
+                check: "mcp-servers",
+                reason: "preflight-failed",
+                source: "repository-policy",
+                retryable: true,
+                remediation: `the MCP server ${s.id} cannot be started safely (${problem}): fix agentPolicy.mcp.${s.id}.command`,
+                detail: { server: s.id, problem },
+            });
+            break;
+        }
+    }
+    if (policy.mcp.servers.length > 0 && !out.some((f) => f.check === "mcp-servers"))
+        pass("mcp-servers");
+    // 7. A `.env` file the repository does not track was provisioned into the checkout.
+    if (input.envFiles.length > 0) {
+        const tracked = (input.tracked ?? gitTracked)(checkout, input.envFiles);
+        const provisioned = tracked === null ? [...input.envFiles] : input.envFiles.filter((n) => !tracked.has(n));
+        if (provisioned.length > 0)
+            fail({
+                check: "env-files",
+                reason: "checkout-unsafe",
+                source: "checkout-setup",
+                retryable: true,
+                remediation: "the checkout setup copied a .env file into the governed checkout: give secrets to the processes that need them outside it",
+                detail: {
+                    problem: tracked === null ? "env-file-unverifiable" : "env-file",
+                    name: provisioned[0] ?? null,
+                    count: provisioned.length,
+                },
+            });
+        else
+            pass("env-files");
+    }
+    else
+        pass("env-files");
+    // 8. Under an enforced allowlist the checkout's own settings must not allow more.
+    if (allowlisted && input.allowedTools) {
+        const allowed = new Set(input.allowedTools);
+        const read = readSettings(path.join(checkout, ".claude", "settings.json"));
+        const settings = read.value;
+        // Keys that would change what the session runs or loads (env, helper commands, plugins...).
+        const otherKeys = settings
+            ? Object.keys(settings).filter((k) => !ENFORCED_SETTINGS_KEYS.has(k)).length +
+                (settings.permissions && typeof settings.permissions === "object"
+                    ? Object.keys(settings.permissions).filter((k) => !ENFORCED_PERMISSION_KEYS.has(k)).length
+                    : 0)
+            : 0;
+        const extra = Array.isArray(settings?.permissions?.allow)
+            ? (settings?.permissions?.allow).filter((r) => typeof r === "string" && !allowed.has(r))
+            : [];
+        const dirs = Array.isArray(settings?.permissions?.additionalDirectories)
+            ? (settings?.permissions?.additionalDirectories).length
+            : 0;
+        if (read.state === "unreadable")
+            fail({
+                check: "client-settings",
+                reason: "policy-widened",
+                source: "repository",
+                retryable: false,
+                remediation: "the repository's .claude/settings.json cannot be read as settings (too large or not JSON): under an enforced policy it is refused rather than trusted",
+                detail: { problem: "unreadable" },
+            });
+        else if (extra.length > 0 || dirs > 0 || otherKeys > 0)
+            fail({
+                check: "client-settings",
+                reason: "policy-widened",
+                source: "repository",
+                retryable: false,
+                remediation: "the repository's .claude/settings.json allows more than its agent policy (allow rules, directories, or keys such as env, helper commands or plugins): change the policy, or the settings on the base branch",
+                detail: { allowRules: extra.length, additionalDirectories: dirs, otherKeys },
+            });
+        else
+            pass("client-settings");
+    }
+    return out;
+}
+/** Why a program cannot be trusted to run (null when it can): missing, shared or in a checkout. */
+function unsafeProgram(file, roots) {
+    try {
+        const real = realpathSync(file);
+        const st = statSync(real);
+        if (!st.isFile())
+            return "not-a-file";
+        if ((st.mode & 0o022) !== 0)
+            return "writable-by-others";
+        for (const root of roots) {
+            let r = root;
+            try {
+                r = realpathSync(root);
+            }
+            catch { }
+            const rel = path.relative(r, real);
+            if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+                return "inside-checkout";
+        }
+        return null;
+    }
+    catch {
+        return "unavailable";
+    }
+}
+function okFinding(check) {
+    return {
+        check,
+        ok: true,
+        reason: null,
+        source: "repository-policy",
+        retryable: true,
+        remediation: "",
+        detail: {},
+    };
+}
+/** The first failure, which decides the job's reason; null when every check passed. */
+export const firstFailure = (findings) => findings.find((f) => !f.ok) ?? null;

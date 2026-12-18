@@ -109,7 +109,9 @@ export const envelopeDigestOf = (envelope) => createHash("sha256").update(canoni
  * Verifies an envelope's form, key and signature, and its lifetime at `now`. Binding to a
  * candidate is `bindAuthorization`; replay (nonce) and launch accounting are the store's.
  */
-export function verifyEnvelope(raw, trusted, now) {
+export function verifyEnvelope(raw, trusted, now, 
+/** 0.4.0: verify form, key and signature only; the caller checks the lifetime itself. */
+options = {}) {
     const envelope = EnvelopeSchema.safeParse(raw);
     if (!envelope.success)
         return refuse("authorization-mismatch", "the authorization envelope is malformed");
@@ -139,7 +141,8 @@ export function verifyEnvelope(raw, trusted, now) {
     }
     if (!valid)
         return refuse("authorization-mismatch", "the authorization signature is invalid");
-    checkLifetime(parsed.data, now);
+    if (!options.ignoreLifetime)
+        checkLifetime(parsed.data, now);
     return {
         authorization: parsed.data,
         keyId: envelope.data.keyId,

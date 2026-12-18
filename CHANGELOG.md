@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- Per-repository `publishers` policy (enforce, observe or disabled; ids preferred to logins) weighed at every specification read, refusing as `publisher-untrusted`. /control adds `comforge-dispatch-prepared/v1` with exportPrepared and a non-mutating restorePrepared.
+- Issue #175: signed backlog approvals; one effective grant (authorization-conflict, explicit replace); scan-and-run and attended watch; pulse heartbeat; checkout-unsafe links; repository fence; doctor keys; launches and tail; opt-in post-merge cleanup; lifecycle events.
+- The dispatcher exposes policies() (each repository's effective agent policy per allowed client) and doctor reports policy:KEY:ID and requires:KEY:ID checks.
+- Issue #175 revision: repository agent policies (enforce/inherit, policies()), a typed launch preflight that spends nothing, grant receipts, intervention requests and owner answers (answer(), /control answer helpers), observeMerge port, actionable status and poll health.
+- Revision 2 of #175: produced streams with explicit gaps; refused lifecycle actions as their own opt-in event type; an MCP proxy enforcing tool allowlists; request details sealed to a host's pinned key, sealed answers, host open and feed query.
+- Review fixes: stale cleanup claims retaken and outcomes bound to their claim; cleanup only from automatic reconciles and bound to approved steps; unlaunchable grants not live; boundary walks packages; progress-gated heartbeat; lifecycle delivery by delivered ids; RepositoryFeed.tail optional.
+- status reports launches.remaining as what can still launch: the grant's budget, never more than limits.maxAttempts allows (found on real GitHub).
+- Lifecycle delivery never resends a fact past the retention or at the floor's instant; bounded delivered ids. Review fixes: enforced settings keys, protected client files, MCP argument roots, answers bound to head and time, one receipt per observed grant, honest poll health.
+- Review fixes: the MCP proxy forwards single well-formed messages, resets inventories, contains its server; details owned by the job's dispatcher and fully bound; gaps by identity; fair stream budgets; every stream in status.
+- Depends on @comforge/core 0.5.0, whose provenance contract the publisher gate weighs.
+
 ## 0.3.0
 
 - Remote signed control: per-repository pinned dispatch keys; signed authorizations and cancel/revoke/retry commands read by the existing poll and applied once; authorizations may bind job id and exact artifact inputs, staged read-only after verification; host contracts at /control.

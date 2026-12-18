@@ -103,6 +103,19 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "input-unsafe": "security-sensitive",
   // The read failed before anything was started: the environment, not an unknown outcome.
   "input-unavailable": "transient",
+  // Who published the specification did not match the owner's pinned policy: never retried by
+  // the dispatcher, whatever the budget, because retrying cannot change the answer and because
+  // an untrusted publisher is exactly the case a person should see.
+  "publisher-untrusted": "security-sensitive",
+  "authorization-conflict": "permanent",
+  "checkout-unsafe": "security-sensitive",
+  // Found before any launch: an owner fixes the configuration and retries (no launch was spent).
+  "policy-unenforceable": "permanent",
+  "policy-widened": "security-sensitive",
+  "preflight-failed": "permanent",
+  // A person answers: never retried by itself.
+  "awaiting-answer": "permanent",
+  answered: "permanent",
 };
 
 /**

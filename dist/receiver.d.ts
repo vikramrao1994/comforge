@@ -6,6 +6,9 @@ export declare const ReceiverSourceSchema: z.ZodObject<{
     id: z.ZodString;
     secretEnv: z.ZodString;
     repositories: z.ZodArray<z.ZodString>;
+    lifecycle: z.ZodOptional<z.ZodBoolean>;
+    lifecycleRefusals: z.ZodOptional<z.ZodBoolean>;
+    interventionDetail: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type ReceiverSource = z.infer<typeof ReceiverSourceSchema>;
 export declare const ReceiverConfigSchema: z.ZodObject<{
@@ -14,6 +17,9 @@ export declare const ReceiverConfigSchema: z.ZodObject<{
         id: z.ZodString;
         secretEnv: z.ZodString;
         repositories: z.ZodArray<z.ZodString>;
+        lifecycle: z.ZodOptional<z.ZodBoolean>;
+        lifecycleRefusals: z.ZodOptional<z.ZodBoolean>;
+        interventionDetail: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
     retention: z.ZodDefault<z.ZodObject<{
         maxEventsPerRepository: z.ZodDefault<z.ZodNumber>;
@@ -111,7 +117,16 @@ export interface JobSummary {
     severity: "info" | "warning" | "error";
     head: string | null;
     pullRequest: number | null;
+    /**
+     * `agent.attempt` events received: a launch writes one when it is recorded and one when its
+     * process exits, so this is not a launch count (kept for compatibility). Read `launches`.
+     */
     attempts: number;
+    /**
+     * 0.4.0 (issue #175): distinct agent launches, counted by attempt id, so duplicates, a lost exit
+     * event and retention never inflate or double it. A lower bound when `partial`.
+     */
+    launches: number;
     /**
      * Three separate facts, never one: the lifecycle's verification of the agent's head; the
      * pull request published at the verified head; the CI the dispatcher last read on it. A
@@ -125,6 +140,25 @@ export interface JobSummary {
     updatedAt: string;
     /** Events for this job before the oldest retained one were dropped by retention. */
     partial: boolean;
+    /**
+     * 0.4.0 (issue #175 revision, R5): what each grant the dispatcher read did, newest last (at
+     * most 10): `applied` from its `authorized` event, `refused` or `deferred` from its receipt
+     * note. A grant a host published that is in none of these has not been observed (yet).
+     */
+    grants: {
+        authorizationId: string;
+        outcome: "applied" | "refused" | "deferred";
+        reason: string | null;
+    }[];
+    /**
+     * 0.4.0 (issue #175 revision, R3): the agent's latest request, by id and state only (its text
+     * stays with the dispatcher: events carry no free text). Null when none was reported.
+     */
+    intervention: {
+        requestId: string;
+        kind: string | null;
+        state: string;
+    } | null;
 }
 export declare const FEED_SCHEMA = "comforge-dispatch-feed/v1";
 export interface FeedStatus {
@@ -199,6 +233,29 @@ export interface RepositoryFeed {
         limit?: number;
         types?: readonly string[];
     }): EventsPage;
+    /**
+     * 0.4.0 (issue #175): the newest events first, for a person reading what just happened. It
+     * never changes `events`' oldest-first cursor: `resumeAfter` is the `after` a replay continues
+     * from (the newest sequence retained), null when nothing was retained.
+     */
+    tail?(options?: {
+        limit?: number;
+        types?: readonly string[];
+    }): {
+        events: EventsPage["events"];
+        resumeAfter: number | null;
+    };
+    /**
+     * Revision 2 (R7): the newest sealed detail of a job's request, as received (never opened: the
+     * host opens it with its own key, `openInterventionDetail`). `missing` when none arrived,
+     * `expired` once its request expired. The caller authorizes its principal for this repository
+     * and job first; the feed itself is already scoped to one repository.
+     */
+    interventionDetail?(jobId: string): {
+        state: "available" | "expired" | "answered" | "missing";
+        requestId: string | null;
+        event: unknown | null;
+    };
     /** Changes whenever the repository's stored events or the sender's heartbeat change. */
     version(): string;
 }

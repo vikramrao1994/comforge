@@ -1,6 +1,6 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { keyIdFor } from "@comforge/core";
+import { keyIdFor, PublisherPolicySchema } from "@comforge/core";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
@@ -30,6 +30,120 @@ const ToolRule = z
   .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}(?:\([^\n()]{1,200}\))?$/, "a tool permission rule");
 
 export { SECRET_ENV };
+
+/**
+ * A command an agent may run, as words (`bun test`, `sh check.sh`): the first word is the program,
+ * then at most seven fixed arguments, matched as a prefix. No shell syntax: no pipes, redirects,
+ * substitutions, globs or quotes, so an allowed prefix cannot smuggle another command.
+ */
+export const CommandRule = z
+  .string()
+  .max(200)
+  .regex(
+    /^[A-Za-z0-9_./-]+(?: [A-Za-z0-9_./:=@,+-]+){0,7}$/,
+    "a command as plain words (no shell syntax)",
+  );
+
+/**
+ * A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the
+ * agent's client from this exact program and arguments (`{checkout}` is the governed checkout),
+ * never from the checkout's own MCP configuration. `readOnly` is the operator's declaration, which
+ * the dispatcher cannot verify: declare only a server whose tools only read (for example
+ * `comforge-mcp --profile read-only`).
+ */
+export const McpServerSchema = z
+  .object({
+    command: AbsolutePath,
+    args: z
+      .array(
+        z
+          .string()
+          .max(500)
+          .refine((a) => !a.includes("\0"), "an argument"),
+      )
+      .max(32)
+      .default([]),
+    /** Variable names passed to the server from the dispatcher's environment; secrets refused. */
+    env: z
+      .array(EnvName)
+      .max(16)
+      .default([])
+      .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    /** Tools the agent may call without a prompt; empty: every tool the server offers. */
+    tools: z
+      .array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/))
+      .max(64)
+      .default([]),
+    readOnly: z.literal(true),
+    /**
+     * Revision 2 (R8). `proxied` (the default): started behind the dispatcher's own MCP proxy,
+     * which admits only `tools` from the server's inventory (never a tool it marks destructive,
+     * nor one whose input schema differs from its pin) and refuses every other call before it
+     * reaches the server. `declared`: started as is; `readOnly` and `tools` are then only the
+     * operator's word (shown as declared-unverified), so choose it knowingly.
+     */
+    mode: z.enum(["proxied", "declared"]).default("proxied"),
+    /** Proxied: tool name → SHA-256 of its input schema (canonical JSON); a change is refused. */
+    pins: z
+      .record(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), z.string().regex(/^[0-9a-f]{64}$/))
+      .optional(),
+  })
+  .strict()
+  .refine((s) => s.mode !== "proxied" || s.tools.length > 0, {
+    message: "a proxied MCP server names the tools it may call (tools)",
+  });
+
+/**
+ * 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. `inherit` (the
+ * default) keeps 0.3.0's behaviour: each client's global `agents.clients` settings. `enforce`
+ * makes this the whole policy: commands not listed are denied, only these MCP servers are given
+ * (the checkout's and the user's own are not loaded), only these variables and PATH directories
+ * reach the agent. A client that cannot enforce a part is refused for that repository unless
+ * `unenforced` acknowledges it explicitly. Nothing read from a checkout, a specification, an
+ * issue or an agent widens it. These are checks inside the agent's client, not an operating-system
+ * sandbox: they do not confine the network or what a permitted command reads.
+ */
+export const AgentPolicySchema = z
+  .object({
+    mode: z.enum(["inherit", "enforce"]).default("inherit"),
+    commands: z.array(CommandRule).max(32).default([]),
+    mcp: z
+      .record(z.string().regex(/^[a-z][a-z0-9-]{0,31}$/), McpServerSchema)
+      .default({})
+      .refine((m) => Object.keys(m).length <= 8, "at most 8 MCP servers"),
+    env: z
+      .array(EnvName)
+      .max(32)
+      .default([])
+      .refine((names) => names.every((n) => !SECRET_ENV.test(n)), "a secret-looking variable"),
+    path: z.array(AbsolutePath).max(16).default([]),
+    /**
+     * Programs the agent's work needs on its PATH (`bun`, `node`), checked before a launch in
+     * either mode, for what the preflight cannot see (a hook script that calls them).
+     */
+    requires: z
+      .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/, "a program name"))
+      .max(16)
+      .default([]),
+    /**
+     * Per client, what the operator accepts it cannot enforce: `commands` (it runs any command
+     * its own sandbox allows) or `mcp` (its own MCP configuration applies; the policy's servers
+     * are not given to it). Absent: such a client is refused (`policy-unenforceable`).
+     */
+    unenforced: z
+      .record(
+        AgentId,
+        z
+          .object({
+            commands: z.literal("acknowledged").optional(),
+            mcp: z.literal("acknowledged").optional(),
+          })
+          .strict(),
+      )
+      .default({}),
+  })
+  .strict();
+export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
 
 /** An Ed25519 public key the owner pinned, by its Comforge key id. */
 export const PinnedKeySchema = z
@@ -95,8 +209,42 @@ export const RepositoryEntrySchema = z
     revisions: z.boolean().default(true),
     /** This repository's agent, when not `agents.default`. */
     agent: AgentId.optional(),
+    /** 0.4.0 (issue #175 revision): this repository's agent policy (absent: `inherit`). */
+    agentPolicy: AgentPolicySchema.optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
+    /**
+     * 0.4.0: which publishers this machine accepts a published specification from. Absent: the
+     * dispatcher weighs no publisher and reports every specification's provenance as
+     * `unverified`, exactly as before 0.4.0 — a specification digest alone, which anyone who can
+     * open an issue in the repository can make match their own text. Pin at least one immutable
+     * account or app id and set `mode: "enforce"` to refuse anyone else; `mode: "observe"` records
+     * the same verdict and refuses nothing, which is the migration step for a repository whose
+     * specifications predate pinning.
+     *
+     * Pinned here, by the person who runs the dispatcher, and nowhere else: nothing read from a
+     * repository, a task branch, an issue, a comment, an artifact or an agent can add a publisher.
+     */
+    publishers: PublisherPolicySchema.optional(),
+    /**
+     * 0.4.0 (issue #175): what the dispatcher does after the owner merges a pull request it
+     * delivered. Absent: it does not look. `manual` observes the merge and waits; `plan` also
+     * records the lifecycle's exact cleanup steps; `execute` runs the lifecycle's own `cleanup`
+     * (its checks and its authorization, never a second deletion path). Whatever the mode, only
+     * the dispatcher's own checkout and local branch are removed unless `remoteBranch` (the
+     * remote branch, which the lifecycle also gates) or `primary` (fast-forwarding the primary
+     * checkout and the repository's configured `after` commands) is set. A merge is never made.
+     */
+    cleanup: z
+      .object({
+        mode: z.enum(["manual", "plan", "execute"]).default("manual"),
+        remoteBranch: z.boolean().default(false),
+        primary: z.boolean().default(false),
+        /** How long after delivery a pull request is watched for its merge. */
+        watchDays: z.number().int().min(1).max(90).default(14),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
@@ -260,6 +408,12 @@ export const DispatchConfigSchema = z
           .array(z.string().regex(/^[0-9a-f]{16}$/))
           .max(100)
           .default([]),
+        /**
+         * Revision 2 (R7): this dispatcher's X25519 private key (PKCS#8 PEM), for answers a host
+         * sealed to it. A regular file you own that nobody else can read; `doctor` shows its
+         * public key and id for hosts to pin. Absent: sealed answers are refused.
+         */
+        answerKeyFile: AbsolutePath.optional(),
       })
       .strict()
       .default({

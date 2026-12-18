@@ -1,0 +1,208 @@
+import { createHash } from "node:crypto";
+import type { AgentAdapter } from "./agents/adapter.ts";
+import type { AgentEntry, AgentPolicy, DispatchConfig } from "./config.ts";
+
+/**
+ * 0.4.0 (issue #175 revision, R1): the agent policy in force for one repository and one client,
+ * computed from the trusted local configuration only. Nothing read from a checkout, a
+ * specification, an issue, a comment or an agent is an input here, so none of them can widen it.
+ *
+ * `inherit` is 0.3.0's behaviour, made explicit: the client's global settings
+ * (`agents.clients.<id>`), its own MCP configuration and its user settings. `enforce` replaces
+ * them with the repository's policy and default-denies the rest, and refuses a client that cannot
+ * enforce a part of it unless the operator acknowledged that part for that client.
+ *
+ * What enforcement means here: the client's own permission system, configured by the dispatcher
+ * (Claude Code's tool allowlist, its strict MCP configuration, its setting sources). It is not an
+ * operating-system boundary and does not confine the network or what a permitted command reads.
+ */
+
+/** How a client enforces each part of a policy (adapter feature negotiation). */
+export interface PolicySupport {
+  /** `allowlist`: a per-command allowlist; `sandbox`: only an OS sandbox of its own; `none`. */
+  commands: "allowlist" | "sandbox" | "none";
+  /** `strict-config`: exactly the MCP servers the dispatcher gives it, and no others. */
+  mcp: "strict-config" | "none";
+  /** `excludable`: user-level settings can be left out, so they cannot widen the policy. */
+  userSettings: "excludable" | "always";
+}
+
+export const NO_POLICY_SUPPORT: PolicySupport = {
+  commands: "none",
+  mcp: "none",
+  userSettings: "always",
+};
+
+export type Enforcement =
+  /** The client enforces it (configured by the dispatcher for this launch). */
+  | "enforced"
+  /** The operator acknowledged that this client cannot enforce it. */
+  | "acknowledged-unenforced"
+  /** `inherit`: the client's own global settings decide, as before. */
+  | "inherited"
+  /** This client cannot enforce it and nobody acknowledged that: the launch is refused. */
+  | "unenforceable";
+
+export interface PolicyRefusal {
+  capability: "commands" | "mcp" | "user-settings";
+  reason: "policy-unenforceable";
+  agent: string;
+}
+
+/** One MCP server as the client is given it: arguments with `{checkout}` filled in. */
+export interface EffectiveMcpServer {
+  id: string;
+  command: string;
+  args: string[];
+  env: string[];
+  tools: string[];
+  /** Revision 2 (R8): behind the dispatcher's MCP proxy, or the operator's word only. */
+  mode: "proxied" | "declared";
+  pins: Record<string, string>;
+}
+
+export interface EffectivePolicy {
+  repository: string;
+  agent: string;
+  mode: AgentPolicy["mode"];
+  /** Where it comes from: the repository's policy, or the client's global defaults. */
+  source: "repository" | "client-defaults";
+  commands: { allowed: string[]; enforcement: Enforcement };
+  mcp: { servers: EffectiveMcpServer[]; enforcement: Enforcement };
+  userSettings: Enforcement;
+  /** Variable names and PATH directories the agent gets (beyond the dispatcher's base set). */
+  env: string[];
+  path: string[];
+  /** Programs the operator declared the work needs (checked by the preflight in both modes). */
+  requires: string[];
+  /** Parts this client cannot enforce and nobody acknowledged: the launch is refused. */
+  refusals: PolicyRefusal[];
+  /** A digest of everything above but `refusals`: recorded with each launch. */
+  digest: string;
+}
+
+const INHERIT: AgentPolicy = {
+  mode: "inherit",
+  commands: [],
+  mcp: {},
+  env: [],
+  path: [],
+  requires: [],
+  unenforced: {},
+};
+
+/** The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. */
+export function effectivePolicy(
+  config: DispatchConfig,
+  repositoryKey: string,
+  adapter: Pick<AgentAdapter, "id" | "capabilities">,
+  checkout: string | null = null,
+): EffectivePolicy {
+  const entry = config.repositories[repositoryKey];
+  const policy = entry?.agentPolicy ?? INHERIT;
+  const client: Partial<AgentEntry> = config.agents.clients[adapter.id] ?? {};
+  const support = adapter.capabilities.policy ?? NO_POLICY_SUPPORT;
+  const refusals: PolicyRefusal[] = [];
+  const ack = policy.unenforced[adapter.id] ?? {};
+  const servers: EffectiveMcpServer[] = Object.entries(policy.mcp)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, s]) => ({
+      id,
+      command: s.command,
+      args: s.args.map((a) => (a === "{checkout}" && checkout !== null ? checkout : a)),
+      env: [...s.env],
+      tools: [...s.tools],
+      mode: s.mode,
+      pins: { ...(s.pins ?? {}) },
+    }));
+  let out: Omit<EffectivePolicy, "digest">;
+  if (policy.mode === "inherit") {
+    out = {
+      repository: repositoryKey,
+      agent: adapter.id,
+      mode: "inherit",
+      source: "client-defaults",
+      commands: { allowed: [], enforcement: "inherited" },
+      mcp: { servers: [], enforcement: "inherited" },
+      userSettings: "inherited",
+      env: [...(client.passEnv ?? [])],
+      path: [...(client.path ?? [])],
+      requires: [...policy.requires],
+      refusals,
+    };
+  } else {
+    // Each part: enforced by the client, acknowledged as not, or refused.
+    const decide = (
+      supported: boolean,
+      acknowledged: boolean,
+      capability: PolicyRefusal["capability"],
+    ): Enforcement => {
+      if (supported) return "enforced";
+      if (acknowledged) return "acknowledged-unenforced";
+      refusals.push({ capability, reason: "policy-unenforceable", agent: adapter.id });
+      return "unenforceable";
+    };
+    const commands = decide(
+      support.commands === "allowlist",
+      ack.commands === "acknowledged",
+      "commands",
+    );
+    const mcp = decide(support.mcp === "strict-config", ack.mcp === "acknowledged", "mcp");
+    // A client whose user settings always apply could widen the command list through them:
+    // covered by the same acknowledgement as its commands (and refused once with them).
+    const userSettings =
+      support.userSettings === "excludable"
+        ? "enforced"
+        : ack.commands === "acknowledged"
+          ? "acknowledged-unenforced"
+          : commands === "unenforceable"
+            ? "unenforceable"
+            : decide(false, false, "user-settings");
+    out = {
+      repository: repositoryKey,
+      agent: adapter.id,
+      mode: "enforce",
+      source: "repository",
+      commands: { allowed: [...policy.commands], enforcement: commands },
+      // A client that cannot be given exactly these servers is given none by the dispatcher.
+      mcp: { servers: mcp === "enforced" ? servers : [], enforcement: mcp },
+      userSettings,
+      env: [...policy.env],
+      path: [...policy.path],
+      requires: [...policy.requires],
+      refusals,
+    };
+  }
+  const { refusals: _r, ...hashed } = out;
+  const digest = createHash("sha256").update(JSON.stringify(hashed)).digest("hex");
+  return { ...out, digest };
+}
+
+/** The client settings a launch uses under a policy: `enforce` replaces PATH and variables. */
+export function entryUnder(entry: AgentEntry, policy: EffectivePolicy): AgentEntry {
+  return policy.mode === "enforce"
+    ? { ...entry, passEnv: [...policy.env], path: [...policy.path] }
+    : entry;
+}
+
+/** Whether a command line (as words) is allowed by a policy's command prefixes. */
+export function commandAllowed(words: readonly string[], allowed: readonly string[]): boolean {
+  return allowed.some((rule) => {
+    const prefix = rule.split(" ");
+    return prefix.length <= words.length && prefix.every((w, i) => words[i] === w);
+  });
+}
+
+/** A short, identifier-only view for events and `doctor` (no paths, no arguments). */
+export function policySummary(p: EffectivePolicy): Record<string, string | number | boolean> {
+  return {
+    policy: p.digest.slice(0, 16),
+    mode: p.mode,
+    commands: p.commands.allowed.length,
+    commandsEnforcement: p.commands.enforcement,
+    mcpServers: p.mcp.servers.length,
+    mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
+    mcpEnforcement: p.mcp.enforcement,
+    userSettings: p.userSettings,
+  };
+}

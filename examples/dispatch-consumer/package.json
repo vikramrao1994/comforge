@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@comforge/core": "0.4.0",
-    "@comforge/dispatch": "0.3.0",
+    "@comforge/dispatch": "0.4.0",
     "@comforge/ledger": "0.1.1"
   },
   "devDependencies": {

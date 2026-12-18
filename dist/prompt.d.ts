@@ -23,6 +23,8 @@ export declare const ContinuationSchema: z.ZodObject<{
         "agent-unavailable": "agent-unavailable";
         "agent-unsupported-version": "agent-unsupported-version";
         "agent-usage-limit": "agent-usage-limit";
+        answered: "answered";
+        "authorization-conflict": "authorization-conflict";
         "authorization-exhausted": "authorization-exhausted";
         "authorization-expired": "authorization-expired";
         "authorization-invalid": "authorization-invalid";
@@ -31,11 +33,13 @@ export declare const ContinuationSchema: z.ZodObject<{
         "authorization-replayed": "authorization-replayed";
         "authorization-revoked": "authorization-revoked";
         "auto-retry": "auto-retry";
+        "awaiting-answer": "awaiting-answer";
         "base-not-allowed": "base-not-allowed";
         "bootstrap-preview": "bootstrap-preview";
         "cancelled-by-owner": "cancelled-by-owner";
         "checkout-invalid": "checkout-invalid";
         "checkout-tampered": "checkout-tampered";
+        "checkout-unsafe": "checkout-unsafe";
         "ci-failing": "ci-failing";
         "ci-passing": "ci-passing";
         "command-invalid": "command-invalid";
@@ -60,9 +64,13 @@ export declare const ContinuationSchema: z.ZodObject<{
         "no-change": "no-change";
         "not-an-initiative": "not-an-initiative";
         paused: "paused";
+        "policy-unenforceable": "policy-unenforceable";
+        "policy-widened": "policy-widened";
+        "preflight-failed": "preflight-failed";
         "prepare-failed": "prepare-failed";
         "prepare-refused": "prepare-refused";
         "process-unknown": "process-unknown";
+        "publisher-untrusted": "publisher-untrusted";
         "pull-request-closed": "pull-request-closed";
         "queue-full": "queue-full";
         recovered: "recovered";
@@ -110,5 +118,7 @@ export declare function agentPrompt(candidate: Candidate, options: {
         review?: string;
         completion?: string;
         artifacts?: string;
+        /** 0.4.0 revision (R3): the owner's answer to this job's last request. */
+        answer?: string;
     };
 }): string;

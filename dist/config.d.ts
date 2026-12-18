@@ -1,6 +1,68 @@
 import { z } from "zod";
 import { SECRET_ENV } from "./model.ts";
 export { SECRET_ENV };
+/**
+ * A command an agent may run, as words (`bun test`, `sh check.sh`): the first word is the program,
+ * then at most seven fixed arguments, matched as a prefix. No shell syntax: no pipes, redirects,
+ * substitutions, globs or quotes, so an allowed prefix cannot smuggle another command.
+ */
+export declare const CommandRule: z.ZodString;
+/**
+ * A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the
+ * agent's client from this exact program and arguments (`{checkout}` is the governed checkout),
+ * never from the checkout's own MCP configuration. `readOnly` is the operator's declaration, which
+ * the dispatcher cannot verify: declare only a server whose tools only read (for example
+ * `comforge-mcp --profile read-only`).
+ */
+export declare const McpServerSchema: z.ZodObject<{
+    command: z.ZodString;
+    args: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    readOnly: z.ZodLiteral<true>;
+    mode: z.ZodDefault<z.ZodEnum<{
+        declared: "declared";
+        proxied: "proxied";
+    }>>;
+    pins: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+}, z.core.$strict>;
+/**
+ * 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. `inherit` (the
+ * default) keeps 0.3.0's behaviour: each client's global `agents.clients` settings. `enforce`
+ * makes this the whole policy: commands not listed are denied, only these MCP servers are given
+ * (the checkout's and the user's own are not loaded), only these variables and PATH directories
+ * reach the agent. A client that cannot enforce a part is refused for that repository unless
+ * `unenforced` acknowledges it explicitly. Nothing read from a checkout, a specification, an
+ * issue or an agent widens it. These are checks inside the agent's client, not an operating-system
+ * sandbox: they do not confine the network or what a permitted command reads.
+ */
+export declare const AgentPolicySchema: z.ZodObject<{
+    mode: z.ZodDefault<z.ZodEnum<{
+        enforce: "enforce";
+        inherit: "inherit";
+    }>>;
+    commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    mcp: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+        command: z.ZodString;
+        args: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        readOnly: z.ZodLiteral<true>;
+        mode: z.ZodDefault<z.ZodEnum<{
+            declared: "declared";
+            proxied: "proxied";
+        }>>;
+        pins: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    }, z.core.$strict>>>;
+    env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    path: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    requires: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    unenforced: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+        commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+        mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+    }, z.core.$strict>>>;
+}, z.core.$strict>;
+export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
 /** An Ed25519 public key the owner pinned, by its Comforge key id. */
 export declare const PinnedKeySchema: z.ZodObject<{
     keyId: z.ZodString;
@@ -32,12 +94,63 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
     priority: z.ZodDefault<z.ZodNumber>;
     revisions: z.ZodDefault<z.ZodBoolean>;
     agent: z.ZodOptional<z.ZodString>;
+    agentPolicy: z.ZodOptional<z.ZodObject<{
+        mode: z.ZodDefault<z.ZodEnum<{
+            enforce: "enforce";
+            inherit: "inherit";
+        }>>;
+        commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        mcp: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+            command: z.ZodString;
+            args: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            readOnly: z.ZodLiteral<true>;
+            mode: z.ZodDefault<z.ZodEnum<{
+                declared: "declared";
+                proxied: "proxied";
+            }>>;
+            pins: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+        }, z.core.$strict>>>;
+        env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        path: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        requires: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        unenforced: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+            commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+            mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>>;
     signers: z.ZodOptional<z.ZodObject<{
         keys: z.ZodArray<z.ZodObject<{
             keyId: z.ZodString;
             publicKeyPem: z.ZodString;
         }, z.core.$strict>>;
         lifecycleKeys: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>>;
+    publishers: import("zod").ZodOptional<import("zod").ZodObject<{
+        mode: import("zod").ZodDefault<import("zod").ZodEnum<{
+            disabled: "disabled";
+            enforce: "enforce";
+            observe: "observe";
+        }>>;
+        accountIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+        appIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+        logins: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
+        appSlugs: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
+        allowLogins: import("zod").ZodDefault<import("zod").ZodBoolean>;
+        revokedAccountIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+        revokedAppIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+        revokedLogins: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
+    }, import("zod/v4/core").$strict>>;
+    cleanup: z.ZodOptional<z.ZodObject<{
+        mode: z.ZodDefault<z.ZodEnum<{
+            execute: "execute";
+            manual: "manual";
+            plan: "plan";
+        }>>;
+        remoteBranch: z.ZodDefault<z.ZodBoolean>;
+        primary: z.ZodDefault<z.ZodBoolean>;
+        watchDays: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
@@ -128,12 +241,63 @@ export declare const DispatchConfigSchema: z.ZodObject<{
         priority: z.ZodDefault<z.ZodNumber>;
         revisions: z.ZodDefault<z.ZodBoolean>;
         agent: z.ZodOptional<z.ZodString>;
+        agentPolicy: z.ZodOptional<z.ZodObject<{
+            mode: z.ZodDefault<z.ZodEnum<{
+                enforce: "enforce";
+                inherit: "inherit";
+            }>>;
+            commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            mcp: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+                command: z.ZodString;
+                args: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                readOnly: z.ZodLiteral<true>;
+                mode: z.ZodDefault<z.ZodEnum<{
+                    declared: "declared";
+                    proxied: "proxied";
+                }>>;
+                pins: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+            }, z.core.$strict>>>;
+            env: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            path: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            requires: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            unenforced: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+                commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+                mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>;
         signers: z.ZodOptional<z.ZodObject<{
             keys: z.ZodArray<z.ZodObject<{
                 keyId: z.ZodString;
                 publicKeyPem: z.ZodString;
             }, z.core.$strict>>;
             lifecycleKeys: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strict>>;
+        publishers: import("zod").ZodOptional<import("zod").ZodObject<{
+            mode: import("zod").ZodDefault<import("zod").ZodEnum<{
+                disabled: "disabled";
+                enforce: "enforce";
+                observe: "observe";
+            }>>;
+            accountIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+            appIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+            logins: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
+            appSlugs: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
+            allowLogins: import("zod").ZodDefault<import("zod").ZodBoolean>;
+            revokedAccountIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+            revokedAppIds: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodNumber>>;
+            revokedLogins: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
+        }, import("zod/v4/core").$strict>>;
+        cleanup: z.ZodOptional<z.ZodObject<{
+            mode: z.ZodDefault<z.ZodEnum<{
+                execute: "execute";
+                manual: "manual";
+                plan: "plan";
+            }>>;
+            remoteBranch: z.ZodDefault<z.ZodBoolean>;
+            primary: z.ZodDefault<z.ZodBoolean>;
+            watchDays: z.ZodDefault<z.ZodNumber>;
         }, z.core.$strict>>;
     }, z.core.$strict>>>;
     authorization: z.ZodDefault<z.ZodObject<{
@@ -145,6 +309,7 @@ export declare const DispatchConfigSchema: z.ZodObject<{
         revoked: z.ZodDefault<z.ZodArray<z.ZodString>>;
         commands: z.ZodDefault<z.ZodBoolean>;
         revokedKeys: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        answerKeyFile: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     agents: z.ZodDefault<z.ZodObject<{
         default: z.ZodDefault<z.ZodString>;
@@ -216,6 +381,12 @@ export declare const DispatchConfigSchema: z.ZodObject<{
             repositories: z.ZodArray<z.ZodString>;
             types: z.ZodOptional<z.ZodArray<z.ZodString>>;
             heartbeatSeconds: z.ZodOptional<z.ZodNumber>;
+            lifecycle: z.ZodOptional<z.ZodBoolean>;
+            lifecycleRefusals: z.ZodOptional<z.ZodBoolean>;
+            interventionDetail: z.ZodOptional<z.ZodObject<{
+                recipientKeyId: z.ZodString;
+                recipientPublicKeyPem: z.ZodString;
+            }, z.core.$strict>>;
         }, z.core.$strict>>>;
         staleAfterSeconds: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strict>>;

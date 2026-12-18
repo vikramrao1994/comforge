@@ -1,0 +1,401 @@
+import { createHash, createPublicKey, verify } from "node:crypto";
+import { canonicalJson, keyIdFor } from "@comforge/core";
+import { z } from "zod";
+import { GitHubId, IsoTime, Positive, RepositoryName, Sha40, Sha64 } from "./model.js";
+import { openSeal, SealError, SealedSchema, seal } from "./seal.js";
+import { redact } from "./supervisor.js";
+/**
+ * 0.4.0 (issue #175 revision, R3): portable human intervention, as a checkpoint and an answer.
+ *
+ * None of the built-in clients can pause a headless run and resume it with an answer that can be
+ * verified here, so the contract does not assume one. An agent that needs a decision or a
+ * permission ends its run `blocked` with a typed request (`question` or `permission`) in its
+ * outcome. The dispatcher keeps the request, bound to the job, its specification digest, the
+ * checkout's head and the attempt, with an expiry. An answer comes from the owner: locally
+ * (`dispatch answer`, when local authorization is allowed) or as an owner-signed envelope (a
+ * file, or an issue comment a host published). It is verified, bound to exactly that request,
+ * used once, and only then continued as a new launch, and only if the job's grant still has a
+ * launch left, is unexpired and unrevoked. An answer grants nothing: no tool, command, MCP
+ * server, launch or delivery. A permission request is answered with words; the policy that
+ * decides what the agent may run is the operator's configuration, unchanged by any answer.
+ *
+ * The request's text and the answer's text are untrusted data to the agent and to every reader.
+ */
+export const ANSWER_SCHEMA = "comforge-dispatch-answer/v1";
+export const ANSWER_MARKER = "comforge-dispatch-answer:v1";
+/** How long a request waits for its answer, and the longest an answer envelope may live. */
+export const REQUEST_TTL_MS = 72 * 3_600_000;
+export const MAX_ANSWER_LIFETIME_MS = 7 * 24 * 3_600_000;
+export const INTERVENTION_KINDS = ["question", "permission"];
+/** Why an answer was not applied (closed codes). */
+export const ANSWER_REFUSALS = [
+    "answer-malformed",
+    "answer-untrusted",
+    "answer-unknown-request",
+    "answer-mismatch",
+    "answer-expired",
+    "answer-replayed",
+    "answer-not-awaiting",
+    "answer-cancelled",
+    "answer-local-disabled",
+    /** A signed answer where signed authorization is off (`authorization.signed`). */
+    "answer-signed-disabled",
+    /** A sealed answer this dispatcher cannot open (no answer key, or another one). */
+    "answer-sealed-unreadable",
+];
+export class AnswerRefusal extends Error {
+    reason;
+    detail;
+    constructor(reason, message, detail = {}) {
+        super(message);
+        this.name = "AnswerRefusal";
+        this.reason = reason;
+        this.detail = detail;
+    }
+}
+/** The request an agent puts in its `blocked` outcome. */
+export const InterventionRequestInputSchema = z
+    .object({
+    kind: z.enum(INTERVENTION_KINDS),
+    text: z.string().min(1).max(2000),
+    /** Choices the agent offers, if any (the answer is free text either way). */
+    options: z.array(z.string().min(1).max(200)).max(8).optional(),
+    /** For a permission request: what it would need (a command, a tool), as the agent names it. */
+    capability: z.string().min(1).max(200).optional(),
+})
+    .strict();
+/** Control characters out (line breaks kept), credentials masked, bounded. */
+export function sanitizeText(text, max) {
+    const clean = [...text]
+        .filter((ch) => {
+        const c = ch.charCodeAt(0);
+        // Bidirectional overrides and zero-width characters out too: they disguise text.
+        if ((c >= 0x200b && c <= 0x200f) ||
+            (c >= 0x202a && c <= 0x202e) ||
+            (c >= 0x2066 && c <= 0x2069) ||
+            c === 0xfeff)
+            return false;
+        return ch === "\n" || (c >= 0x20 && c !== 0x7f && !(c >= 0x80 && c < 0xa0));
+    })
+        .join("");
+    return redact(clean).slice(0, max);
+}
+/** A request's id: stable for one attempt's one request. */
+export function requestIdFor(jobId, attemptId, kind, text) {
+    return `req-${createHash("sha256")
+        .update(`${jobId}\n${attemptId}\n${kind}\n${text}`)
+        .digest("hex")
+        .slice(0, 32)}`;
+}
+export const RequestId = z.string().regex(/^req-[0-9a-f]{32}$/, "a request id");
+export const AnswerSchema = z
+    .object({
+    schema: z.literal(ANSWER_SCHEMA),
+    answerId: z.string().uuid(),
+    nonce: z.string().regex(/^[0-9a-f]{32}$/),
+    repository: RepositoryName,
+    repositoryId: GitHubId,
+    jobId: z.string().regex(/^job-[0-9a-f]{32}$/),
+    issue: Positive,
+    specDigest: Sha64,
+    requestId: RequestId,
+    /** The checkout head the request was made at: an answer to another state is refused. */
+    head: Sha40,
+    /** The answer in plain text, or (revision 2, R7) `sealedText`: one of them, never both. */
+    text: z.string().min(1).max(4000).optional(),
+    sealedText: SealedSchema.optional(),
+    issuedAt: IsoTime,
+    expiresAt: IsoTime,
+})
+    .strict()
+    .refine((a) => Date.parse(a.expiresAt) - Date.parse(a.issuedAt) <= MAX_ANSWER_LIFETIME_MS, "an answer lives at most 7 days")
+    .refine((a) => Date.parse(a.expiresAt) > Date.parse(a.issuedAt), "expires after it is issued")
+    .refine((a) => (a.text === undefined) !== (a.sealedText === undefined), "text or sealedText, one of them");
+/** What a sealed answer's seal binds: the request it answers and the answer's own id. */
+export function answerBinding(a) {
+    return [
+        "comforge-dispatch-answer/v1",
+        String(a.repositoryId),
+        a.jobId,
+        a.requestId,
+        a.head,
+        a.answerId,
+    ].join("\n");
+}
+/**
+ * For a host (revision 2, R7): the answer's text sealed to the dispatcher's own answer key
+ * (`doctor` names it), so the answer never sits in a comment in plain text.
+ */
+export function sealAnswerText(dispatcherPublicKeyPem, text, answer) {
+    return seal(dispatcherPublicKeyPem, text, answerBinding(answer));
+}
+export const AnswerEnvelopeSchema = z
+    .object({
+    answer: z.unknown(),
+    keyId: z.string().regex(/^[0-9a-f]{16}$/),
+    signature: z.string().regex(/^[A-Za-z0-9_-]{40,200}$/),
+})
+    .strict();
+export const answerSigningBytes = (a) => Buffer.from(`${ANSWER_SCHEMA}\n${canonicalJson(a)}`, "utf8");
+/** A host prepares an answer: validated, with the exact bytes its signer signs. */
+export function prepareAnswer(input) {
+    const parsed = AnswerSchema.safeParse(input);
+    if (!parsed.success)
+        throw new AnswerRefusal("answer-malformed", "not a dispatch answer", {
+            issue: parsed.error.issues[0]?.message ?? null,
+        });
+    return { answer: parsed.data, signingBytes: new Uint8Array(answerSigningBytes(parsed.data)) };
+}
+/** Signs through a host's own signer; the result is checked against its public key. */
+export async function signAnswerThrough(answer, port, publicKeyPem) {
+    if (keyIdFor(publicKeyPem) !== port.keyId)
+        throw new AnswerRefusal("answer-untrusted", "the signer's key id does not match its key");
+    const bytes = prepareAnswer(answer).signingBytes;
+    const signature = Buffer.from(await port.sign(bytes)).toString("base64url");
+    if (!verify(null, bytes, createPublicKey(publicKeyPem), Buffer.from(signature, "base64url")))
+        throw new AnswerRefusal("answer-untrusted", "the signer returned a signature that does not verify");
+    return { answer, keyId: port.keyId, signature };
+}
+/** Form, key, signature and lifetime: binding to a request is the dispatcher's. */
+export function verifyAnswer(raw, trusted, now) {
+    const env = AnswerEnvelopeSchema.safeParse(raw);
+    if (!env.success)
+        throw new AnswerRefusal("answer-malformed", "not an answer envelope");
+    const parsed = AnswerSchema.safeParse(env.data.answer);
+    if (!parsed.success)
+        throw new AnswerRefusal("answer-malformed", "the answer does not match its schema");
+    const key = trusted.find((k) => k.keyId === env.data.keyId);
+    if (!key)
+        throw new AnswerRefusal("answer-untrusted", "signed by a key that is not trusted");
+    let ok = false;
+    try {
+        ok =
+            keyIdFor(key.publicKeyPem) === key.keyId &&
+                verify(null, answerSigningBytes(parsed.data), createPublicKey(key.publicKeyPem), Buffer.from(env.data.signature, "base64url"));
+    }
+    catch {
+        ok = false;
+    }
+    if (!ok)
+        throw new AnswerRefusal("answer-untrusted", "the answer signature is invalid");
+    if (Date.parse(parsed.data.issuedAt) > now.getTime() + 5 * 60_000)
+        throw new AnswerRefusal("answer-mismatch", "the answer is issued in the future");
+    if (Date.parse(parsed.data.expiresAt) <= now.getTime())
+        throw new AnswerRefusal("answer-expired", "the answer has expired");
+    return { answer: parsed.data, keyId: env.data.keyId };
+}
+/** The issue comment a host publishes for an answer: the envelope, and nothing it says is authority. */
+export function answerComment(envelope) {
+    const json = JSON.stringify(envelope);
+    if (json.length > 8192)
+        throw new Error("the answer is too large for a comment");
+    return {
+        body: [
+            `Owner-signed answer to dispatch request \`${envelope.answer.requestId}\` of job \`${envelope.answer.jobId}\`.`,
+            "A local dispatcher verifies the signature against its owner's pinned keys; an answer grants no permission, launch or delivery.",
+            "",
+            `<!-- ${ANSWER_MARKER} -->`,
+            "```json",
+            json,
+            "```",
+        ].join("\n"),
+    };
+}
+/** Answer envelopes in a comment body: candidates for `verifyAnswer`, nothing more. */
+export function answersInComment(body) {
+    if (body.length > 65_536 || !body.includes(ANSWER_MARKER))
+        return [];
+    const out = [];
+    const pattern = /<!--\s*comforge-dispatch-answer:v1\s*-->\s*```json\s*\n([\s\S]{1,8192}?)\n```/g;
+    for (const match of body.matchAll(pattern)) {
+        try {
+            const value = JSON.parse(match[1]);
+            if (value && typeof value === "object" && !Array.isArray(value))
+                out.push(value);
+        }
+        catch {
+            // Not JSON.
+        }
+        if (out.length >= 4)
+            break;
+    }
+    return out;
+}
+/** The answer's digest: what the journal records instead of its text. */
+export const answerDigest = (text) => createHash("sha256").update(text).digest("hex");
+// --- Remote delivery of a request's detail (issue #175, owner revision 2, R7) ------------------
+/**
+ * A request's detail (its sanitized text, options and capability), sealed to one host's pinned
+ * recipient key and sent only to a webhook target that names that key. Everything else that
+ * leaves the dispatcher about a request (events, the feed) carries its id, kind and state only.
+ * The seal's binding is the request's exact identity, so a detail cannot be moved to another
+ * request, job, repository, head or expiry; the event id is derived from the request and the
+ * recipient, so a repeat is a duplicate.
+ */
+export const INTERVENTION_DETAIL_EVENT_TYPE = "io.comforge.dispatch.intervention.detail.v1";
+/** What the seal binds: every identity the detail belongs to. */
+export function interventionBinding(d) {
+    return [
+        "comforge-dispatch-intervention/v1",
+        String(d.repositoryId),
+        d.jobId,
+        d.requestId,
+        d.kind,
+        d.specDigest,
+        d.head,
+        d.expiresAt,
+    ].join("\n");
+}
+const detailId = (requestId, recipientKeyId) => `detail-${createHash("sha256").update(`${requestId}\n${recipientKeyId}`).digest("hex").slice(0, 40)}`;
+export function interventionDetailEvent(r, context, recipient) {
+    const data = {
+        schemaVersion: 1,
+        repositoryId: String(context.repositoryId),
+        repository: context.repository,
+        jobId: context.jobId,
+        requestId: r.requestId,
+        kind: r.kind,
+        specDigest: r.specDigest,
+        head: r.head,
+        attempt: r.attempt,
+        expiresAt: r.expiresAt,
+    };
+    const plaintext = JSON.stringify({
+        requestId: r.requestId,
+        kind: r.kind,
+        text: sanitizeText(r.text, 2000),
+        options: r.options.map((o) => sanitizeText(o, 200)).slice(0, 8),
+        capability: r.capability ? sanitizeText(r.capability, 200) : null,
+    });
+    const sealed = seal(recipient.publicKeyPem, plaintext, interventionBinding(data));
+    return {
+        specversion: "1.0",
+        id: detailId(r.requestId, sealed.recipientKeyId),
+        source: `urn:comforge:repository:${context.repositoryId}:dispatcher`,
+        type: INTERVENTION_DETAIL_EVENT_TYPE,
+        subject: `jobs/${context.jobId}`,
+        time: r.createdAt,
+        datacontenttype: "application/json",
+        data: { ...data, sealed },
+    };
+}
+export const detailEventKey = (e) => `${e.time}|00|${e.id}`;
+const DetailEnvelope = z
+    .object({
+    specversion: z.literal("1.0"),
+    id: z.string().regex(/^detail-[0-9a-f]{40}$/),
+    source: z.string().max(120),
+    type: z.literal(INTERVENTION_DETAIL_EVENT_TYPE),
+    subject: z.string().max(100),
+    time: IsoTime,
+    datacontenttype: z.literal("application/json"),
+    data: z
+        .object({
+        schemaVersion: z.literal(1),
+        repositoryId: z.string().regex(/^[1-9]\d{0,15}$/),
+        repository: RepositoryName,
+        jobId: z.string().regex(/^job-[0-9a-f]{32}$/),
+        requestId: RequestId,
+        kind: z.enum(INTERVENTION_KINDS),
+        specDigest: Sha64,
+        head: Sha40,
+        attempt: z.number().int().min(1).max(100),
+        expiresAt: IsoTime,
+        sealed: SealedSchema,
+    })
+        .strict(),
+})
+    .strict();
+/** A detail event as the contract allows it (shape, subject, source, id); never opened here. */
+export function parseInterventionDetailEvent(raw) {
+    const r = DetailEnvelope.safeParse(raw);
+    if (!r.success) {
+        const p = r.error.issues[0]?.path ?? [];
+        return {
+            ok: false,
+            field: p[0] === "data" ? `data.${String(p[1] ?? "")}` : String(p[0] ?? "envelope"),
+        };
+    }
+    const e = r.data;
+    if (e.source !== `urn:comforge:repository:${e.data.repositoryId}:dispatcher`)
+        return { ok: false, field: "source" };
+    if (e.subject !== `jobs/${e.data.jobId}`)
+        return { ok: false, field: "subject" };
+    if (e.id !== detailId(e.data.requestId, e.data.sealed.recipientKeyId))
+        return { ok: false, field: "id" };
+    return { ok: true, event: e };
+}
+/** The sealed payload's own shape: checked after opening, never trusted as is. */
+const DetailPayload = z
+    .object({
+    requestId: RequestId,
+    kind: z.enum(INTERVENTION_KINDS),
+    text: z.string().max(4000),
+    options: z.array(z.string().max(400)).max(8),
+    capability: z.string().max(400).nullable(),
+})
+    .strict();
+/**
+ * The host's side: checks a detail event against the request it expects (repository, job,
+ * request, and the head when it knows it), refuses an expired one, opens the seal with its own
+ * private key under the exact binding, and returns the request's text as untrusted, bounded,
+ * sanitized data. Never an instruction.
+ */
+export function openInterventionDetail(raw, recipientPrivateKeyPem, 
+/** From the host's own job record: every field is compared (review of revision 2). */
+expect, now) {
+    const p = parseInterventionDetailEvent(raw);
+    if (!p.ok)
+        return { ok: false, reason: "detail-malformed" };
+    const d = p.event.data;
+    if (d.repositoryId !== String(expect.repositoryId) ||
+        d.jobId !== expect.jobId ||
+        d.requestId !== expect.requestId ||
+        d.head !== expect.head ||
+        d.specDigest !== expect.specDigest)
+        return { ok: false, reason: "detail-mismatch" };
+    if (Date.parse(d.expiresAt) <= now)
+        return { ok: false, reason: "detail-expired" };
+    let text;
+    try {
+        text = openSeal(d.sealed, recipientPrivateKeyPem, interventionBinding(d));
+    }
+    catch (error) {
+        if (error instanceof SealError)
+            return {
+                ok: false,
+                reason: error.reason === "seal-wrong-recipient"
+                    ? "detail-wrong-recipient"
+                    : "detail-undecryptable",
+            };
+        throw error;
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    }
+    catch {
+        return { ok: false, reason: "detail-malformed" };
+    }
+    const shape = DetailPayload.safeParse(parsed);
+    if (!shape.success)
+        return { ok: false, reason: "detail-malformed" };
+    const body = shape.data;
+    if (body.requestId !== d.requestId || body.kind !== d.kind)
+        return { ok: false, reason: "detail-mismatch" };
+    return {
+        ok: true,
+        detail: {
+            requestId: d.requestId,
+            kind: d.kind,
+            text: sanitizeText(String(body.text ?? ""), 2000),
+            options: (Array.isArray(body.options) ? body.options : [])
+                .slice(0, 8)
+                .map((o) => sanitizeText(String(o), 200)),
+            capability: typeof body.capability === "string" ? sanitizeText(body.capability, 200) : null,
+            head: d.head,
+            expiresAt: d.expiresAt,
+            untrusted: true,
+        },
+    };
+}

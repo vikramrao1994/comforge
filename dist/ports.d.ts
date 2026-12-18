@@ -1,3 +1,4 @@
+import type { PublisherIdentity } from "@comforge/core";
 import type { TrustedKey } from "./authorization.ts";
 import type { ArtifactRead, ArtifactRequest } from "./inputs.ts";
 import type { WorkKind } from "./model.ts";
@@ -39,6 +40,18 @@ export interface SpecificationState {
     ticket: string | null;
     digest: string | null;
     isPullRequest: boolean;
+    /**
+     * 0.4.0, optional for an embedder: who the tracker API says published the issue — the
+     * authenticated author's immutable account id, login and account type, and the app it was
+     * created through. Read from the API, never from the issue's text.
+     *
+     * Identity only. The dispatcher weighs it against the repository's pinned `publishers` policy
+     * (`@comforge/core`'s `verifySpecificationProvenance`) and refuses a specification whose
+     * publisher that policy does not pin. Without it, an enforcing policy has nothing to verify
+     * and every candidate of that repository is refused (fail closed); with no policy, nothing
+     * changes.
+     */
+    publisher?: PublisherIdentity | null;
     /**
      * Optional: the published specification's title and body, only when its digest verified. The
      * dispatcher hands it to the agent as a file of untrusted data: an agent holds no credential,
@@ -205,6 +218,15 @@ export interface LifecyclePort {
      * lifecycle states itself. Handed to the agent as a file, so it need not discover the contract.
      */
     completionTemplate?(initiative: string): Promise<Record<string, unknown>>;
+    /**
+     * Optional (0.4.0, issue #175 revision): the repository's validation commands as its trusted
+     * configuration declares them (name and argument list). The launch preflight checks each is
+     * on the agent's PATH and allowed by an enforced policy. Absent: not checked.
+     */
+    validationCommands?(initiative: string): Promise<{
+        name: string;
+        run: string[];
+    }[]>;
     verify(initiative: string): Promise<{
         status: "PASS" | "FAIL" | "UNAVAILABLE";
         commit: string;
@@ -229,6 +251,42 @@ export interface LifecyclePort {
      * recover`, without abandoning anything): it reads GitHub and settles its write ledger, and
      * sends nothing. `unresolved` is how many writes are still unknown afterwards.
      */
+    /**
+     * Optional (0.4.0, issue #175): the lifecycle's own `cleanup` of a merged pull request. With
+     * `execute: false` a plan: the step ids it would run (`remove-checkout`, `delete-remote-branch`,
+     * `delete-local-branch`, `fast-forward-primary`, `after:<name>`, `mark-cleaned`). With
+     * `execute: true` it runs them under its own checks (merged, merge reached the base, published
+     * head, no open pull request of the branch, resolved writes, isolated clone) and authorization;
+     * resumable, each step journaled. A refusal is a `LifecycleError` of kind `refused`.
+     */
+    cleanup?(input: {
+        initiative: string;
+        pullRequest: number;
+        execute: boolean;
+        /**
+         * With `execute`, the step ids the dispatcher approved from the plan: the lifecycle refuses
+         * (kind `refused`) any pending step outside them, and a pull request of another initiative,
+         * before any step runs. An embedder that cannot enforce this must refuse to execute.
+         */
+        allowSteps?: string[];
+    }): Promise<{
+        status: "planned" | "cleaned" | "incomplete";
+        steps: string[];
+        failedStep?: string;
+    }>;
+    /**
+     * Optional (0.4.0, issue #175 revision, R4): record in the lifecycle that the initiative's pull
+     * request was observed merged, independently of any cleanup. The lifecycle verifies the merge
+     * itself (merged, at the published head, reached the base) and refuses (kind `refused`)
+     * otherwise; it removes nothing. Recorded once; a repeat is a no-op.
+     */
+    observeMerge?(input: {
+        initiative: string;
+        pullRequest: number;
+        mergedHead: string;
+    }): Promise<{
+        recorded: boolean;
+    }>;
     reconcileWrites?(initiative: string, options?: {
         /**
          * Also give up a write of which a complete search found no copy (`recover --abandon`).
