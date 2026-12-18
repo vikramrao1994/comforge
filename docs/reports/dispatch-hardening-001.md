@@ -125,8 +125,8 @@ from its logs, which were not available to this change.
 
 ## Verification
 
-Every result below is from deterministic test doubles, plus a real-Git fixture with a fake GitHub
-for the CLI. Commands run at this branch's head: `bun run lint`, `bun run typecheck`,
+Every result in this section is from deterministic test doubles, plus a real-Git fixture with a
+fake GitHub for the CLI. The [real run on GitHub](#real-github) follows. Commands run at this branch's head: `bun run lint`, `bun run typecheck`,
 `bun run validate`, and the dispatch, CLI and MCP suites (`bun test --isolate`; 1,830 tests,
 0 failing, before the version commits).
 
@@ -187,20 +187,55 @@ a failing test and fixed in this branch:
 
 The findings accepted as limits are listed below.
 
+## Real GitHub
+
+On the owner's authorization (2026-12-18), on the disposable repository
+`vikramrao1994/comforge-dispatch-e2e` (private, operator mode), with the candidate at `daac35c`
+([e2e-real.json](../../evidence/dispatch-hardening-001/e2e-real.json)).
+
+- **Real:** GitHub; the candidate CLI, dispatcher and MCP server; `comforge_publish_comment` as
+  the owner's host; Claude Code 2.1.276 on its subscription sign-in; a signed-webhook receiver in
+  its own process.
+- **Not real:** the owner's approval. It was signed with a test key that the driver made and
+  pinned only in this run's configuration, not on a hosted approval screen.
+- **The linked `.env`:** made by a machine-level Git template hook. It stands in for a host's
+  checkout setup, because the fixture's committed configuration was not changed.
+
+| Row | On GitHub | Launches | Result |
+|---|---|---|---|
+| AUTH-02 | two issues published and approved before this dispatcher's first scan (one with the pinned key, one with an unknown key), with 95 older open issues; the first command was `run --once --scan --execute` | 1 | pass: the approved issue was found, authorized and delivered (draft PR #146, completion recorded); none of the backlog was queued; the unknown key's issue never launched |
+| AUTH-01 | a new issue, approved, then `run --once --scan --execute` | 1 | pass: delivered (draft PR #148) |
+| RUN-01 | the receiver's arrival times during each agent run (about 32 s each) | — | pass: job, attempt, lifecycle and heartbeat events arrived 16.3 s and 16.9 s after the agent started, while it ran (pulse every 20 s with `staleAfterSeconds` 60). 57 requests, 0 rejected, 0 duplicates |
+| AUTH-07 | a second state directory for the same repository: `scan` and `run` | 0 | pass: both refused (`policy-denied`); nothing was written to the second directory |
+| OPS-02 | `doctor --repository` with a missing agent executable | 0 | pass: `agent:claude-code` fails (`agent-unavailable`) |
+| SEC-01 | a checkout whose setup links `.env` to a file outside it holding a canary value | 0 | pass: blocked `checkout-unsafe` (`env-link`, name only) before a launch was spent; the canary is in no file the run wrote. `doctor` named the primary checkout's `.env` |
+| OPS-01 | `watch --execute --attended` outside a terminal | 0 | pass: refused (`attended-not-interactive`) before any cycle |
+| H | `events --lifecycle` and delivery with `lifecycle: true` | — | pass: each delivered initiative's timeline (started, verified, delivery started, PR published, completion recorded, delivery finished) in order; 13 lifecycle events delivered, all accepted |
+| AUTH-06 | two valid grants for one job | 0 | **not shown on GitHub**: the first scan read only the first grant. The owner's revoke of it was read before the second, which then applied as a new grant (a revoked grant never blocks a new one). The refusal is covered by the deterministic tests only |
+
+Overhead (command time minus agent time): 86 s for the first command, which also read the
+95-issue backlog's threads; 24.5 s for the next, including verification and delivery.
+
+The run found one bug, fixed in `e0c5a39` with a regression test: `status` showed
+`launches.remaining` 3 for a grant of 3 under `limits.maxAttempts` 2. It now never reports more
+than the limit allows. Two scenarios did not go as written:
+
+- **SEC-01 ran on another job.** `run --once --scan` chose the job left ready by the AUTH-06
+  scenario, so that job's checkout got the link and was the one blocked. The scenario's own issue
+  was left ready and never launched; its grant expires.
+- **The unknown key's issue was queued later.** A later scan queued it as
+  `awaiting_authorization` (`authorization-missing`). It was never launched.
+
 ## What was not run
 
-- **Real GitHub and the hosted owner screen.** This governed checkout holds no GitHub credential
-  for writes, and this repository's tool-call hooks deny GitHub writes from an agent. So the
-  disposable fixture (`vikramrao1994/comforge-dispatch-e2e`) was not used, and neither was the
-  consumer's hosted Admin approval. Not run, therefore not passed:
-  - AUTH-01 and AUTH-02 with a hosted, Admin-only approval (no local authorize);
-  - a live mid-run event and heartbeat seen by a remote receiver;
-  - DEL-04 (a verified draft pull request, completion comment and readback);
-  - a real merge and cleanup on GitHub;
-  - cross-host and TLS receiver latency.
-
-  The specification asks for these on the owner's authorization, before publication.
-- **Real agent clients.** No Claude Code, Codex or OpenCode run; no paid fallback was used.
+- **The hosted owner screen and the rest of the real matrix.** The [real run](#real-github)
+  used a pinned test key, not a hosted, Admin-only approval. Also not run on GitHub, so not
+  passed:
+  - AUTH-06's refusal of a second grant;
+  - a merge and the post-merge cleanup (merging is the owner's);
+  - kill windows and lost responses (deterministic tests only);
+  - cross-host and TLS receiver latency;
+  - Codex and OpenCode. No paid fallback was used.
 - **The consumer.** Its production configuration, logs and `.env` link were not touched. Its
   checkout setup must stop linking `.env` before its next real run: from 0.4.0 the dispatcher
   refuses it (`checkout-unsafe`), and the guide's [Keep the agent inside its checkout](../guides/local-dispatch.md#keep-the-agent-inside-its-checkout)
@@ -237,10 +272,8 @@ The findings accepted as limits are listed below.
 
 ## Next
 
-1. On the owner's authorization, run the specification's real scenarios on the disposable
-   fixture: a hosted Admin-only approval of a new and a pre-existing issue, a real subscription
-   agent, a mid-run event at a remote receiver, a verified draft pull request, a merge and the
-   cleanup.
+1. Still owed on the fixture: a hosted Admin-only approval, AUTH-06 with both grants listed
+   before the scan, and a merge followed by the cleanup.
 2. Merge; approve the release runs; publish core, github, dispatch, cli and mcp in one campaign,
    core first; then the records pull request and the harness adoption.
 3. Downstream: stop linking `.env`, adopt `run --once --scan` or `watch --attended`, and enable
