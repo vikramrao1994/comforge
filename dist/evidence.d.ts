@@ -36,6 +36,10 @@ export interface IssueEvidence {
     body: UntrustedText;
     state: string;
     author: string | null;
+    /** GitHub's immutable numeric account id of the author, when it sent one. Prefer it to `author`. */
+    authorId: number | null;
+    /** GitHub's account type of the author (`User`, `Bot`, `Organization`), when it sent one. */
+    authorType: string | null;
     labels: string[];
     url: string;
     createdAt: string;
@@ -44,6 +48,8 @@ export interface IssueEvidence {
     authorAssociation: string;
     /** The GitHub App the issue was created through, when GitHub said. Attribution, not authority. */
     performedViaGitHubApp: string | null;
+    /** That app's immutable numeric id, when GitHub sent one. */
+    performedViaGitHubAppId: number | null;
     closedAt: string | null;
     /** GitHub's comment count, when it said. */
     commentCount: number | null;

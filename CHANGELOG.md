@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- **Breaking:** Issue evidence carries the author's immutable account id and type and the publishing app's id; readSpecificationIssue returns a publisher identity (publisherOf) for core's provenance check. Read from the API, never from issue text. Requires @comforge/core 0.5.0 or later (the range is now ^0.5.0), because readSpecificationIssue and publisherOf return core's PublisherIdentity. Move @comforge/core first in the same release campaign; no call signature changed.
+- The manifest keeps its released @comforge/core range until this round's core is published; the release round raises it to ^0.5.0 with its tests, as the publisher-identity intent states.
+- Requires @comforge/core ^0.5.0, the release whose provenance contract weighs the publisher identity this adapter reports.
+
 ## 0.7.1
 
 - Accepts @comforge/core ^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0, so a consumer of core 0.4.0 (the tdd-exception grant scope) shares one core copy with github. No API change.

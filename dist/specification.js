@@ -1,4 +1,15 @@
 import { GitHubAdapterError } from "./errors.js";
+/** The publisher identity of an issue GitHub returned: a plain projection, no decision. */
+export function publisherOf(issue) {
+    return {
+        accountId: issue.authorId,
+        login: issue.author,
+        accountType: issue.authorType,
+        appId: issue.performedViaGitHubAppId,
+        appSlug: issue.performedViaGitHubApp,
+        association: issue.authorAssociation === "" ? null : issue.authorAssociation,
+    };
+}
 export async function readSpecificationIssue(evidence, protocol, number) {
     const issue = await evidence.getIssue(number);
     if (issue.isPullRequest)
@@ -14,6 +25,7 @@ export async function readSpecificationIssue(evidence, protocol, number) {
         verification,
         specification: protocol.extractSpecificationBody(issue.body.text),
         verified: verification?.digestMatches === true,
+        publisher: publisherOf(issue),
     };
 }
 /**
