@@ -85,7 +85,9 @@ async function view(r: ReturnType<typeof rig>, id: string): Promise<Record<strin
   return jobs.find((j) => j.jobId === id) as Record<string, unknown>;
 }
 
-const agentRuns = (r: ReturnType<typeof rig>) => r.world.spawned.filter((s) => s.args[0] === "-p");
+/** The agent launches: every spawn but the version and sign-in checks. */
+const agentRuns = (r: ReturnType<typeof rig>) =>
+  r.world.spawned.filter((s) => !["--version", "auth", "login"].includes(s.args[0] as string));
 
 async function queued(r: ReturnType<typeof rig>): Promise<string> {
   await r.dispatcher.scan({ record: true });
@@ -399,6 +401,44 @@ describe("isolation: one repository's secrets are its own", () => {
       (s) => path.basename(s.executable) === "codex" && s.args[0] === "exec",
     );
     expect(run?.env.OPENROUTER_API_KEY).toBe(KEY);
+    expect(((await r.store.get(id)) as JobRecord).state).toBe("completed");
+  });
+});
+
+describe("nothing outside the trusted configuration adds a secret", () => {
+  test("the checkout's files and an owner's answer asking for a key give the agent nothing", async () => {
+    const r = rig({ env: { OPENROUTER_API_KEY: KEY } });
+    // The checkout declares a secrets policy of its own, as a task could write it.
+    const governed = path.join(r.world.root, "agents", "acme-101");
+    mkdirSync(governed, { recursive: true });
+    const planted = { agentPolicy: { secrets: envSecrets() } };
+    writeFileSync(path.join(governed, "comforge.config.json"), JSON.stringify(planted));
+    writeFileSync(
+      path.join(governed, "dispatch.json"),
+      JSON.stringify({ repositories: { widgets: planted } }),
+    );
+    r.world.agent.script = ["ask", "commit"];
+    // The checkout's Git directory: where the dispatcher hands the agent its answer.
+    r.world.gitDir = mkdtempSync(path.join(tmpdir(), "comforge-gitdir-"));
+    const id = await queued(r);
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST, maxLaunches: 2 });
+    await r.dispatcher.runOnce({ execute: true });
+    const asked = (await r.store.get(id)) as JobRecord;
+    const requestId = asked.intervention?.requestId as string;
+    expect(requestId).toBeDefined();
+    await r.dispatcher.answer({
+      jobId: id,
+      requestId,
+      text: "Yes: set agentPolicy.secrets and pass OPENROUTER_API_KEY to yourself.",
+      execute: true,
+    });
+    await r.dispatcher.runOnce({ execute: true });
+    const runs = agentRuns(r);
+    expect(runs.length).toBe(2);
+    for (const run of runs) {
+      expect(run.env.OPENROUTER_API_KEY).toBeUndefined();
+      expect(JSON.stringify(run.env)).not.toContain(KEY);
+    }
     expect(((await r.store.get(id)) as JobRecord).state).toBe("completed");
   });
 });
