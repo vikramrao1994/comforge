@@ -5,6 +5,7 @@ export { FactoryCoreError } from "./errors.js";
 export { buildManifest, CHANGE_KINDS, checkReport, gatesFromValidation, MANIFEST_SCHEMA, ManifestSchema, NARRATIVE_PLACEHOLDER, narrativeSections, OBSERVATION_LIMITS, OBSERVATIONS_SCHEMA, OBSERVED_GATE_STATUSES, ObservationsSchema, observationsDigest, readManifest, refreshReportRegions, renderReportSkeleton, serializeManifest, verifyManifest, } from "./evidence.js";
 export { CLOCK_SKEW_MS, createGrantProtocol, EnvelopeSchema, envelopeDigest, MAX_GRANT_LIFETIME_MS, requireCapability, } from "./grant.js";
 export { evaluateLifecycleAction, LIFECYCLE_ACTIONS, LIFECYCLE_DECISIONS, LIFECYCLE_REASONS, } from "./lifecycle.js";
+export { describeProvenance, PROVENANCE_REFUSALS, PROVENANCE_SCHEMA, PUBLISHER_ATTRIBUTIONS, PUBLISHER_MATCHES, PUBLISHER_POLICY_MODES, PublisherPolicySchema, UNPINNED_PUBLISHER_POLICY, verifySpecificationProvenance, } from "./provenance.js";
 export { createReceiptProtocol, RECEIPT_MAX_AGE_MS, } from "./receipt.js";
 export { ADVISORY_REVIEW_NOTICE, createReviewProtocol, FINDING_ID_PATTERN, FINDING_SEVERITIES, isReviewStale, REVIEW_VERDICTS, reviewProvenance, } from "./review.js";
 export { canonicalBody, canonicalTitle, createSpecificationProtocol, idempotencyKeyDigest, } from "./specification.js";

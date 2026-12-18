@@ -32,7 +32,7 @@ Rules for an agent integrating this library:
 
 ## Examples
 
-- [Example consumer](https://github.com/vikramrao1994/comforge/tree/core/v0.4.0/examples/core-consumer/src/flows.ts): all four use cases with synthetic data, runnable under Node and Bun
+- [Example consumer](https://github.com/vikramrao1994/comforge/tree/core/v0.5.0/examples/core-consumer/src/flows.ts): all four use cases with synthetic data, runnable under Node and Bun
 
 ## Optional
 
