@@ -1166,7 +1166,7 @@ export async function verify(
     /** Accepting policy-change findings: why the change is safe (always required). */
     reason?: string;
     /**
-     * 0.24.1 (issue #178 revision), for an embedder such as the dispatcher: the exact environment
+     * 0.25.0 (issue #178 revision), for an embedder such as the dispatcher: the exact environment
      * the validation commands get, in place of this process's own (credential variables are still
      * removed). Absent: this process's environment, as before.
      */
