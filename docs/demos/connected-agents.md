@@ -7,7 +7,7 @@ A planning client publishes a specification over MCP; a coding agent builds it t
 ![Different agents, one engineering context: terminal recording](../assets/demos/connected-agents.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.23.0, `@comforge/mcp` 0.19.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.24.0, `@comforge/mcp` 0.20.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/17-remote-http-mcp.md). Normalized: the temporary directory is shown as `~`,
