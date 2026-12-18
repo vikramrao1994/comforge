@@ -4,7 +4,9 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { keyIdFor } from "@comforge/core";
+import { claudeCode, opencode } from "../src/agents/clients.ts";
 import { type JobRecord, scopeApproved, secretScope } from "../src/index.ts";
+import { effectivePolicy } from "../src/policy.ts";
 import { config, DIGEST, newWorld, REPO, REPO_ID, rig, signedAuthorization } from "./harness.ts";
 
 // The owner's revision of issue #178, R1: an explicit secret scope for the independent
@@ -58,7 +60,16 @@ async function run(r: ReturnType<typeof rig>, launches = 2) {
 
 describe("R1: what dispatcher-run verification receives", () => {
   test("no secrets: verification still gets no secret-looking or control-plane variable", async () => {
-    const r = rig({ config: cfg(null), env: BASE_ENV });
+    // Control-plane variables whose names do not look secret are dropped too.
+    const r = rig({
+      config: cfg(null),
+      env: {
+        ...BASE_ENV,
+        GIT_ASKPASS: "/usr/local/bin/askpass",
+        GITHUB_REPOSITORY: "acme/widgets",
+        NPM_CONFIG_REGISTRY: "https://registry.example",
+      },
+    });
     await run(r);
     const env = verifyEnv(r) as Record<string, string>;
     expect(env).toBeDefined();
@@ -70,6 +81,9 @@ describe("R1: what dispatcher-run verification receives", () => {
       "GH_TOKEN",
       "ANTHROPIC_API_KEY",
       "COMFORGE_GRANT_KEY",
+      "GIT_ASKPASS",
+      "GITHUB_REPOSITORY",
+      "NPM_CONFIG_REGISTRY",
     ])
       expect(env[name]).toBeUndefined();
   });
@@ -138,6 +152,13 @@ describe("R1: what dispatcher-run verification receives", () => {
     );
     expect(scope?.agentNames).toEqual([]);
     expect(scope?.verifyNames).toEqual(["ANTHROPIC_API_KEY"]);
+    // Verification runs no client: neither Claude Code's login names nor OpenCode's lack of
+    // support refuses a verification-only name.
+    const c = cfg([
+      { name: "ANTHROPIC_API_KEY", from: "DEV_ANTHROPIC_SOURCE", phases: ["verify"] },
+    ]);
+    expect(effectivePolicy(c, "widgets", claudeCode).secrets.client).toBe("none");
+    expect(effectivePolicy(c, "widgets", opencode).secrets.client).toBe("none");
   });
 });
 
