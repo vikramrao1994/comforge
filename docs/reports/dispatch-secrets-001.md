@@ -7,12 +7,12 @@ agent's own process environment, and keeps every other secret out. It is passthr
 broker: the agent and everything it runs can read the values. Specification: issue #178 (digest
 `f2ce71a9…`) and the owner's release follow-up comment on it.
 
-| State | candidate versions: `@comforge/dispatch` 0.4.0, `@comforge/cli` 0.24.0, `@comforge/mcp` 0.20.0, folded by the release planner into the unpublished round of #175 |
+| State | candidate versions: `@comforge/dispatch` 0.5.0, `@comforge/cli` 0.24.1, `@comforge/mcp` 0.21.0 — unreleased; core 0.5.0 and github 0.8.0 held |
 |---|---|
-| candidate | yes: this branch, with a release intent per affected package and the round's refreshed version commits |
+| candidate | yes: this branch, with a release intent per affected package, the round pins and the version commits (campaign `comforge-dispatch-secrets-001`) |
 | merged | no: the owner's decision |
 | published | no: `release.yml` publishes only a CI-proved `main` commit, after the owner approves the `comforge-release` environment |
-| adopted | no: this repository's harness adopts only a published, read-back release |
+| adopted | no for this round. The previous round (#175: core 0.5.0, github 0.8.0, dispatch 0.4.0, cli 0.24.0, mcp 0.20.0) is read back, recorded and adopted by the harness in this branch |
 | enabled | no: a repository passes nothing until its `agentPolicy.secrets` names something |
 
 ## Audit
@@ -86,6 +86,19 @@ first:
 - a value under 8 characters was passed but could not be masked: now refused;
 - object keys were not masked.
 
+## The published round of #175, recorded here
+
+#175's round was published from `a7f6d37` while this branch was open, without #178. The owner
+asked for its records in this pull request instead of a separate records PR:
+
+| Step | Result |
+|---|---|
+| npm read-back with provenance, each against its release tag | core 0.5.0 (`3f04e08`), github 0.8.0 (`9014ec3`), dispatch 0.4.0 (`d0cb6a3`), cli 0.24.0 (`a09a999`), mcp 0.20.0 (`02effe9`): registry and tarball integrity, files equal to the Git release, provenance binding tarball, workflow, tag and commit — all pass |
+| release records | `releases/records/<id>/<version>/` written by `release:record`, then copied to the planning baselines |
+| changelogs | the published 0.4.0, 0.24.0 and 0.20.0 sections returned to what was published; #178 versioned as dispatch 0.5.0, cli 0.24.1 (peer dispatch 0.5.0) and mcp 0.21.0 (cli 0.24.1, peer dispatch 0.5.0) |
+| harness | cli 0.24.0 and mcp 0.20.0 (with core 0.5.0, github 0.8.0); `doctor` passes; demos re-recorded (version lines only); recipe 14's lock record re-read through `comforge consumer readback`; all twenty recipes pass |
+| docs and examples | "published" labels moved to the recorded releases; the examples pin them and install, type-check and run from npm |
+
 ## Real GitHub and real providers
 
 Not run. The change needs no GitHub write to be exercised, and its real-process test runs the
@@ -111,10 +124,8 @@ have. No production key was read or used.
 
 ## Next
 
-- The owner decides the order of publication: this branch folds #178 into the round #175
-  prepared (dispatch 0.4.0, CLI 0.24.0, MCP 0.20.0). The release run queued for `a7f6d37`
-  would publish that round without #178; approving it first means this change needs a new
-  round (dispatch 0.5.0) before merge.
-- After publication: npm read-back, release records and the harness adoption, in one records PR.
+- The owner merges, then approves `release.yml` for the merged `main` commit (dispatch, then
+  cli, then mcp).
+- After publication: npm read-back, release records and the harness adoption of this round.
 - A downstream repository: name its development keys in `agentPolicy.secrets`, run
   `dispatch doctor`, authorize, run.
