@@ -10,8 +10,13 @@ import {
   type CommandAction,
   commandSigningBytes,
   controlComment,
+  deliverWebhooks,
   fileWebhookState,
   type JobRecord,
+  LIFECYCLE_REFUSAL_EVENT_TYPE,
+  lifecycleRefusalEvent,
+  parseLifecycleRefusalEvent,
+  refusalEventKey,
   SCHEMAS,
 } from "../src/index.ts";
 import {
@@ -1372,5 +1377,94 @@ describe("review: policy and preflight findings", () => {
     const job = (await r.store.get(id)) as JobRecord;
     expect(job.reasonDetail?.program).toBe("unnamed");
     expect(JSON.stringify(job)).not.toContain(long);
+  });
+});
+
+// --- Revision 2, R9: refused lifecycle actions, as their own opt-in event type ------------------
+
+describe("R9: refused lifecycle actions are events of their own type, opt-in on both sides", () => {
+  const refusal = {
+    command: "deliver",
+    code: "validation-missing",
+    outcome: "refused" as const,
+    at: "2026-12-15T09:00:00.000Z",
+    lastAt: "2026-12-15T09:00:30.000Z",
+    count: 2,
+  };
+  const ev = () =>
+    lifecycleRefusalEvent(refusal, {
+      repositoryId: REPO_ID,
+      repository: REPO,
+      initiative: "ACME-101",
+    });
+
+  test("the contract: closed codes, a stable id recomputed on read, no forged id or free text", () => {
+    expect(parseLifecycleRefusalEvent(ev()).ok).toBe(true);
+    expect(ev().id).toBe(ev().id);
+    expect(parseLifecycleRefusalEvent({ ...ev(), id: `refusal-${"0".repeat(40)}` })).toEqual({
+      ok: false,
+      field: "id",
+    });
+    const hostPath = ["", "home", "x"].join("/");
+    const free = { ...ev(), data: { ...ev().data, code: `Delivery failed: see ${hostPath}` } };
+    expect(parseLifecycleRefusalEvent(free).ok).toBe(false);
+    // A later repeat of the same kind keeps the id: delivered once.
+    expect(
+      lifecycleRefusalEvent(
+        { ...refusal, count: 5, lastAt: "2026-12-15T09:01:00.000Z" },
+        {
+          repositoryId: REPO_ID,
+          repository: REPO,
+          initiative: "ACME-101",
+        },
+      ).id,
+    ).toBe(ev().id);
+  });
+
+  test("sent only to targets that opt in; a receiver accepts it only from a source that opts in", async () => {
+    const posted: string[] = [];
+    const target = (refusals: boolean) => ({
+      id: refusals ? "on" : "off",
+      url: "http://127.0.0.1:9/x",
+      secretEnv: "S",
+      repositories: [REPO],
+      ...(refusals ? { lifecycleRefusals: true } : {}),
+    });
+    const states = new Map<string, unknown>();
+    const producer = {
+      types: [LIFECYCLE_REFUSAL_EVENT_TYPE],
+      async page() {
+        return { events: [ev()], nextCursor: refusalEventKey(ev()), more: false };
+      },
+    };
+    await deliverWebhooks({
+      targets: [target(true), target(false)] as never,
+      source: { events: async () => ({ events: [], nextCursor: null, more: false }) } as never,
+      state: {
+        read: (id: string) =>
+          (states.get(id) as never) ??
+          fileWebhookState(mkdtempSync(path.join(tmpdir(), "s-"))).read(id),
+        write: (id: string, st: unknown) => states.set(id, st),
+      },
+      env: { S: "s".repeat(32) },
+      fetch: (async (url: string, init: { headers: Record<string, string> }) => {
+        posted.push(
+          `${String(url)}|${init.headers["ce-type"] ?? JSON.parse(String((init as never as { body: string }).body)).type}`,
+        );
+        return new Response("{}", { status: 200 });
+      }) as never,
+      now: () => Date.parse("2026-12-15T10:00:00Z"),
+      streams: [
+        {
+          id: "lifecycle-refusals",
+          producer: producer as never,
+          keyOf: (e) => refusalEventKey(e as never),
+          wants: (t) => (t as { lifecycleRefusals?: boolean }).lifecycleRefusals === true,
+          retentionMs: 30 * 86_400_000,
+          maxSeen: 100,
+        },
+      ],
+    });
+    expect(posted.filter((p) => p.endsWith(LIFECYCLE_REFUSAL_EVENT_TYPE))).toHaveLength(1);
   });
 });

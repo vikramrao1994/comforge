@@ -255,3 +255,141 @@ export function parseLifecycleEvent(
     return { ok: false, field: "id" };
   return { ok: true, event: e as LifecycleCloudEvent };
 }
+
+// --- Refused lifecycle actions (issue #175, owner revision 2, R9) ------------------------------
+
+/**
+ * A lifecycle action that was refused or failed, from the lifecycle's own refusal audit (kept
+ * apart from the initiative's record, which a refusal never changes). Transport audit, not state:
+ * it says that an action was attempted and turned down, never that anything happened. Closed
+ * codes only. Its own type, sent only to targets and accepted only from sources that opt in
+ * (`lifecycleRefusals: true`), so a receiver that knows only recorded facts never sees it.
+ */
+export const LIFECYCLE_REFUSAL_EVENT_TYPE = "io.comforge.lifecycle.refused.v1";
+
+export interface LifecycleRefusal {
+  command: string;
+  code: string;
+  outcome: "refused" | "failed" | "incomplete";
+  at: string;
+  lastAt: string;
+  count: number;
+}
+
+export interface LifecycleRefusalCloudEvent {
+  specversion: "1.0";
+  id: string;
+  source: string;
+  type: typeof LIFECYCLE_REFUSAL_EVENT_TYPE;
+  subject: string;
+  time: string;
+  datacontenttype: "application/json";
+  data: {
+    schemaVersion: 1;
+    repositoryId: string;
+    repository: string;
+    initiative: string;
+    correlationId: string;
+    command: string;
+    code: string;
+    outcome: LifecycleRefusal["outcome"];
+    severity: "warning" | "error";
+    count: number;
+    lastAt: string;
+  };
+}
+
+/** Stable per kind and first time: a repeat counted later keeps the id (sent once). */
+export function lifecycleRefusalId(
+  repositoryId: number,
+  initiative: string,
+  r: Pick<LifecycleRefusal, "command" | "code" | "at">,
+): string {
+  return `refusal-${createHash("sha256")
+    .update(`${repositoryId}\n${initiative}\n${r.command}\n${r.code}\n${r.at}`)
+    .digest("hex")
+    .slice(0, 40)}`;
+}
+
+export function lifecycleRefusalEvent(
+  r: LifecycleRefusal,
+  context: { repositoryId: number; repository: string; initiative: string },
+): LifecycleRefusalCloudEvent {
+  return {
+    specversion: "1.0",
+    id: lifecycleRefusalId(context.repositoryId, context.initiative, r),
+    source: `urn:comforge:repository:${context.repositoryId}:lifecycle`,
+    type: LIFECYCLE_REFUSAL_EVENT_TYPE,
+    subject: `initiatives/${context.initiative}`,
+    time: r.at,
+    datacontenttype: "application/json",
+    data: {
+      schemaVersion: 1,
+      repositoryId: String(context.repositoryId),
+      repository: context.repository,
+      initiative: context.initiative,
+      correlationId: context.initiative,
+      command: r.command,
+      code: r.code,
+      outcome: r.outcome,
+      severity: r.outcome === "refused" ? "warning" : "error",
+      count: r.count,
+      lastAt: r.lastAt,
+    },
+  };
+}
+
+export const refusalEventKey = (e: Pick<LifecycleRefusalCloudEvent, "time" | "id">): string =>
+  `${e.time}|00|${e.id}`;
+
+const RefusalEnvelope = z
+  .object({
+    specversion: z.literal("1.0"),
+    id: z.string().regex(/^refusal-[0-9a-f]{40}$/),
+    source: z.string().max(120),
+    type: z.literal(LIFECYCLE_REFUSAL_EVENT_TYPE),
+    subject: z.string().max(100),
+    time: z.string().datetime({ offset: true }),
+    datacontenttype: z.literal("application/json"),
+    data: z
+      .object({
+        schemaVersion: z.literal(1),
+        repositoryId: z.string().regex(/^[1-9]\d{0,15}$/),
+        repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+        initiative: TicketId,
+        correlationId: TicketId,
+        command: z.string().regex(/^[a-z][a-z-]{0,31}$/),
+        code: z.string().regex(/^[a-z][a-z-]{0,39}$/),
+        outcome: z.enum(["refused", "failed", "incomplete"]),
+        severity: z.enum(["warning", "error"]),
+        count: z.number().int().min(1).max(1_000_000),
+        lastAt: z.string().datetime({ offset: true }),
+      })
+      .strict(),
+  })
+  .strict();
+
+/** A refusal event as the contract allows it; the id is recomputed from the data. */
+export function parseLifecycleRefusalEvent(
+  raw: unknown,
+): { ok: true; event: LifecycleRefusalCloudEvent } | { ok: false; field: string } {
+  const r = RefusalEnvelope.safeParse(raw);
+  if (!r.success) {
+    const p = r.error.issues[0]?.path ?? [];
+    return {
+      ok: false,
+      field: p[0] === "data" ? `data.${String(p[1] ?? "")}` : String(p[0] ?? "envelope"),
+    };
+  }
+  const e = r.data;
+  const d = e.data;
+  if (e.source !== `urn:comforge:repository:${d.repositoryId}:lifecycle`)
+    return { ok: false, field: "source" };
+  if (e.subject !== `initiatives/${d.initiative}` || d.correlationId !== d.initiative)
+    return { ok: false, field: "subject" };
+  if (d.severity !== (d.outcome === "refused" ? "warning" : "error"))
+    return { ok: false, field: "data.severity" };
+  if (e.id !== lifecycleRefusalId(Number(d.repositoryId), d.initiative, { ...d, at: e.time }))
+    return { ok: false, field: "id" };
+  return { ok: true, event: e as LifecycleRefusalCloudEvent };
+}

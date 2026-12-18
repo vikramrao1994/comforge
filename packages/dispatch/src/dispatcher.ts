@@ -55,9 +55,11 @@ import {
   verifyCommand,
 } from "./control.ts";
 import {
+  type CloudEventLike,
   type CloudEventProducer,
   type DeliveryReport,
   deliverWebhooks,
+  MAX_LIFECYCLE_SEEN,
   type WebhookStateStore,
 } from "./events.ts";
 import { clearStagedInputs, inputSetDigest, stageInputs } from "./inputs.ts";
@@ -72,7 +74,11 @@ import {
   verifyAnswer,
 } from "./intervention.ts";
 import { type HostFacts, isolationProblem, isolationReport, systemHost } from "./isolation.ts";
-import type { LifecycleCloudEvent } from "./lifecycle.ts";
+import {
+  type LifecycleCloudEvent,
+  type LifecycleRefusalCloudEvent,
+  refusalEventKey,
+} from "./lifecycle.ts";
 import {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -275,6 +281,8 @@ export interface DispatcherOptions {
     pulseMs?: number;
     /** 0.4.0 revision (R6): the bound on delivered lifecycle ids per target. */
     lifecycleMaxSeen?: number;
+    /** Revision 2 (R9): refused lifecycle actions, for targets with `lifecycleRefusals: true`. */
+    lifecycleRefusals?: CloudEventProducer<LifecycleRefusalCloudEvent>;
     /**
      * 0.4.0 (issue #175, H): the lifecycle's events (a producer over its own durable record),
      * delivered to webhook targets that set `lifecycle: true`, beside the journal's.
@@ -3037,6 +3045,20 @@ export function createDispatcher(options: DispatcherOptions) {
             ...(o.lifecycleMaxSeen !== undefined ? { lifecycleMaxSeen: o.lifecycleMaxSeen } : {}),
           }
         : {}),
+      streams: [
+        ...(o.lifecycleRefusals
+          ? [
+              {
+                id: "lifecycle-refusals",
+                producer: o.lifecycleRefusals as unknown as CloudEventProducer<CloudEventLike>,
+                keyOf: (e: CloudEventLike) => refusalEventKey(e),
+                wants: (t: { lifecycleRefusals?: boolean }) => t.lifecycleRefusals === true,
+                retentionMs: config.retention.days * 86_400_000,
+                maxSeen: o.lifecycleMaxSeen ?? MAX_LIFECYCLE_SEEN,
+              },
+            ]
+          : []),
+      ],
     });
   }
 

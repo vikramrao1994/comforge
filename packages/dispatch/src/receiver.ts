@@ -49,7 +49,12 @@ import {
   webhookKey,
   writeAtomic,
 } from "./events.ts";
-import { LIFECYCLE_EVENT_TYPE, parseLifecycleEvent } from "./lifecycle.ts";
+import {
+  LIFECYCLE_EVENT_TYPE,
+  LIFECYCLE_REFUSAL_EVENT_TYPE,
+  parseLifecycleEvent,
+  parseLifecycleRefusalEvent,
+} from "./lifecycle.ts";
 import type { JobState } from "./model.ts";
 
 export const RECEIVER_CONFIG_SCHEMA = "comforge-dispatch-receiver/v1";
@@ -72,6 +77,8 @@ export const ReceiverSourceSchema = z
      * (`io.comforge.lifecycle.recorded.v1`), under the same repository scope and identity pins.
      */
     lifecycle: z.boolean().optional(),
+    /** Revision 2 (R9): also accept this sender's refused lifecycle actions. */
+    lifecycleRefusals: z.boolean().optional(),
   })
   .strict();
 export type ReceiverSource = z.infer<typeof ReceiverSourceSchema>;
@@ -567,16 +574,23 @@ export function createDispatchReceiver(input: {
         }
         if (!sender) return refuse(401, stale ? "stale" : "bad-signature");
         // A lifecycle event, only from a sender declared for them; checked by its own contract.
-        const lifecycleType = (() => {
+        const typeOf = (() => {
           try {
-            return (JSON.parse(body) as { type?: unknown }).type === LIFECYCLE_EVENT_TYPE;
+            return (JSON.parse(body) as { type?: unknown }).type;
           } catch {
-            return false;
+            return undefined;
           }
         })();
+        const lifecycleType = typeOf === LIFECYCLE_EVENT_TYPE;
         let event: DispatchCloudEvent;
         let kind: "job" | "heartbeat" | "lifecycle";
-        if (lifecycleType) {
+        if (typeOf === LIFECYCLE_REFUSAL_EVENT_TYPE) {
+          if (!sender.lifecycleRefusals) return refuse(422, "invalid:type");
+          const l = parseLifecycleRefusalEvent(JSON.parse(body));
+          if (!l.ok) return refuse(422, `invalid:${l.field}`);
+          event = l.event as unknown as DispatchCloudEvent;
+          kind = "lifecycle";
+        } else if (lifecycleType) {
           if (!sender.lifecycle) return refuse(422, "invalid:type");
           const l = parseLifecycleEvent(JSON.parse(body));
           if (!l.ok) return refuse(422, `invalid:${l.field}`);

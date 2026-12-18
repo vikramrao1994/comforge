@@ -20,6 +20,7 @@ import {
   fileWebhookState,
   heartbeatEvent,
   type JobRecord,
+  lifecycleRefusalEvent,
   SCHEMAS,
   signWebhook,
   toCloudEvent,
@@ -1066,6 +1067,42 @@ describe("receiver: lifecycle events (issue #175, H)", () => {
       e.id,
     ]);
     expect(feed?.tail({ limit: 1 }).events[0]?.event.id).toBe(e.id);
+  });
+
+  test("revision 2, R9: refused lifecycle actions need their own opt-in; then stored once", async () => {
+    const refusal = lifecycleRefusalEvent(
+      {
+        command: "deliver",
+        code: "validation-missing",
+        outcome: "refused",
+        at: "2026-12-16T09:00:00.000Z",
+        lastAt: "2026-12-16T09:00:00.000Z",
+        count: 1,
+      },
+      { repositoryId: REPO_ID, repository: REPO, initiative: "ACME-101" },
+    );
+    // Opted into lifecycle events only: the refusal type is refused.
+    const only = setup({ config: lifecycleCfg() });
+    const no = await send(only.receiver, delivery(refusal, SECRET_A, only.clock.now));
+    expect([no.status, no.body.error]).toEqual([422, "invalid:type"]);
+    const s = setup({
+      config: cfg({
+        sources: [
+          {
+            id: "alice-laptop",
+            secretEnv: "SOURCE_A",
+            repositories: [REPO],
+            lifecycleRefusals: true,
+          },
+        ],
+      }),
+    });
+    expect((await send(s.receiver, delivery(refusal, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "stored",
+    );
+    expect((await send(s.receiver, delivery(refusal, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "duplicate",
+    );
   });
 
   test("a source that did not opt in is refused (422, so a sender passes over it visibly)", async () => {

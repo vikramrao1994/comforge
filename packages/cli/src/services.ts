@@ -23,7 +23,7 @@ import { migrate } from "./commands/migrate.ts";
 import { report } from "./commands/report.ts";
 import { tdd } from "./commands/tdd.ts";
 import { type ContextOptions, openContext } from "./context.ts";
-import { CliError, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
+import { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
 import type { Repository } from "./repository.ts";
 import type { Runtime } from "./runtime.ts";
 import type { DeliveryAttempt, ProvisionStep, Validation } from "./state.ts";
@@ -173,11 +173,63 @@ export function toServiceError(error: unknown): ServiceError {
   };
 }
 
+/** The lifecycle actions whose refusals are audited (revision 2, R9). */
+export const AUDITED_COMMANDS = [
+  "start",
+  "adopt",
+  "revise",
+  "verify",
+  "publish",
+  "complete",
+  "deliver",
+  "recover",
+  "cleanup",
+  "migrate",
+  "tdd",
+] as const;
+export type AuditedCommand = (typeof AUDITED_COMMANDS)[number];
+
 export function createLifecycleServices(options: LifecycleServicesOptions): LifecycleServices {
   const { runtime, ...context } = options;
+  /**
+   * Revision 2 (R9): a refused or failed action of a known initiative is recorded at this
+   * boundary, for every caller (the CLI and embedders). Only actions that act are audited; a usage
+   * error or an unknown initiative is not. The audit never fails the call it describes.
+   */
+  const auditFailure = async (
+    name: AuditedCommand | undefined,
+    o: unknown,
+    failure: ServiceError,
+  ) => {
+    if (!name || failure.code === "usage" || failure.code === "not-found") return;
+    const id =
+      o && typeof o === "object"
+        ? ((o as { id?: unknown }).id ?? (o as { initiative?: unknown }).initiative)
+        : undefined;
+    if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9._-]{0,99}$/.test(id)) return;
+    const outcome =
+      failure.exit === EXIT.refused
+        ? "refused"
+        : failure.exit === EXIT.incomplete
+          ? "incomplete"
+          : "failed";
+    try {
+      await openContext(runtime, context).state.recordAudit(id, {
+        command: name,
+        code: failure.code in ERROR_CODES ? failure.code : "internal",
+        outcome,
+        at: new Date(runtime.now()).toISOString(),
+      });
+    } catch {
+      // The audit is evidence about the call; its own failure is not the call's.
+    }
+  };
   // A fresh context per call: no state, credential or GitHub access is shared between calls.
   const call =
-    <O, T>(command: (ctx: ReturnType<typeof openContext>, o: O) => Promise<CommandResult>) =>
+    <O, T>(
+      command: (ctx: ReturnType<typeof openContext>, o: O) => Promise<CommandResult>,
+      name?: AuditedCommand,
+    ) =>
     async (o: O): Promise<ServiceResult<T>> => {
       try {
         const ctx = openContext(runtime, context);
@@ -189,22 +241,24 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
         const { result, exit = EXIT.ok } = await command(ctx, safe as O);
         return { ok: true, value: result as T, exit: exit as ExitStatus };
       } catch (error) {
-        return { ok: false, error: toServiceError(error) };
+        const failure = toServiceError(error);
+        await auditFailure(name, o, failure);
+        return { ok: false, error: failure };
       }
     };
   return {
-    start: call(start),
-    adopt: call(adopt),
-    revise: call(revise),
+    start: call(start, "start"),
+    adopt: call(adopt, "adopt"),
+    revise: call(revise, "revise"),
     status: call(status),
     brief: call(brief),
-    verify: call(verify),
-    publish: call(publish),
-    complete: call(complete),
-    deliver: call(deliver),
-    recover: call(recover),
-    cleanup: call(cleanup),
-    migrate: call(migrate),
+    verify: call(verify, "verify"),
+    publish: call(publish, "publish"),
+    complete: call(complete, "complete"),
+    deliver: call(deliver, "deliver"),
+    recover: call(recover, "recover"),
+    cleanup: call(cleanup, "cleanup"),
+    migrate: call(migrate, "migrate"),
     publishSpecification: call(publishSpecification),
     adoptSpecification: call(adoptSpecification),
     publishReview: call(publishReview),
@@ -214,6 +268,6 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     advisoryReviews: call(advisoryReviews),
     artifact: call(artifact),
     report: call(report),
-    tdd: call(tdd),
+    tdd: call(tdd, "tdd"),
   };
 }

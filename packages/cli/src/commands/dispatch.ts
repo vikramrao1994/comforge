@@ -81,7 +81,15 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   watch: ["--execute", "--max-cycles", "--attended"],
   status: [],
   inspect: [],
-  events: ["--since", "--limit", "--format", "--deliver", "--execute", "--lifecycle"],
+  events: [
+    "--since",
+    "--limit",
+    "--format",
+    "--deliver",
+    "--execute",
+    "--lifecycle",
+    "--lifecycle-refusals",
+  ],
   pause: [],
   resume: [],
   cancel: [],
@@ -154,6 +162,8 @@ export interface DispatchOptions {
   deliver?: boolean;
   /** events: the lifecycle's events of the configured repositories (dispatch 0.4.0). */
   lifecycle?: boolean;
+  /** Revision 2: `events --lifecycle-refusals`. */
+  lifecycleRefusals?: boolean;
   terminate?: boolean;
   /** recover: the owner confirms that no agent process of the job remains. */
   confirm?: boolean;
@@ -823,6 +833,57 @@ function lifecycleProducer(
   };
 }
 
+/**
+ * Revision 2 (R9): the lifecycle's refusal audit of every configured repository, as events (its
+ * own type). Read from the audit store, never from the initiative records' success state.
+ */
+function refusalProducer(
+  d: typeof DispatchModule,
+  rt: Runtime,
+  config: DispatchModule.DispatchConfig,
+): DispatchModule.CloudEventProducer<DispatchModule.LifecycleRefusalCloudEvent> {
+  const all = async (): Promise<DispatchModule.LifecycleRefusalCloudEvent[]> => {
+    const out: DispatchModule.LifecycleRefusalCloudEvent[] = [];
+    for (const entry of Object.values(config.repositories)) {
+      try {
+        const repoRt: Runtime = { ...rt, cwd: entry.checkout };
+        const state = openContext(repoRt, { repository: locateRepository(repoRt) }).state;
+        for (const record of await state.list()) {
+          if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.ticket)) continue;
+          for (const r of await state.audit(record.ticket)) {
+            const e = d.lifecycleRefusalEvent(r, {
+              repositoryId: entry.repositoryId,
+              repository: entry.repository,
+              initiative: record.ticket,
+            });
+            if (d.parseLifecycleRefusalEvent(e).ok) out.push(e);
+          }
+        }
+      } catch {
+        // Unreadable now: read again next time.
+      }
+    }
+    return out.sort((a, b) => {
+      const x = d.refusalEventKey(a);
+      const y = d.refusalEventKey(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  };
+  return {
+    types: [d.LIFECYCLE_REFUSAL_EVENT_TYPE],
+    async page(cursor, limit) {
+      const after = (await all()).filter((e) => !cursor || d.refusalEventKey(e) > cursor);
+      const events = after.slice(0, limit);
+      const last = events.at(-1);
+      return {
+        events,
+        nextCursor: last ? d.refusalEventKey(last) : cursor,
+        more: after.length > events.length,
+      };
+    },
+  };
+}
+
 function uid(): number | undefined {
   return typeof process.getuid === "function" ? process.getuid() : undefined;
 }
@@ -914,8 +975,11 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const heartbeatFile = path.join(stateDir, "heartbeat.json");
   const lifecycle =
     typeof d.lifecycleCloudEvent === "function" ? lifecycleProducer(d, rt, config) : undefined;
+  const refusals =
+    typeof d.lifecycleRefusalEvent === "function" ? refusalProducer(d, rt, config) : undefined;
   const observability = {
     ...(lifecycle ? { lifecycle } : {}),
+    ...(refusals ? { lifecycleRefusals: refusals } : {}),
     webhookState: d.fileWebhookState(stateDir),
     fetch: rt.fetchImpl ?? fetch,
     heartbeat: {
@@ -1001,6 +1065,14 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       case "events": {
         if (options.format && options.format !== "journal" && options.format !== "cloudevents")
           return fail("usage", "--format is journal or cloudevents");
+        if (
+          options.lifecycleRefusals &&
+          (options.deliver || options.lifecycle || options.format === "journal")
+        )
+          return fail(
+            "usage",
+            "--lifecycle-refusals reads refused lifecycle actions alone; delivery is --deliver (targets with lifecycleRefusals: true)",
+          );
         if (options.lifecycle && options.deliver)
           return fail(
             "usage",
@@ -1061,6 +1133,17 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
             executed: false,
             targets,
             next: "dispatch events --deliver --execute",
+          };
+        }
+        if (options.lifecycleRefusals) {
+          if (!refusals || options.deliver || options.lifecycle || options.format === "journal")
+            return fail(
+              "usage",
+              "--lifecycle-refusals reads refused lifecycle actions alone (dispatch 0.4.0 or later)",
+            );
+          return {
+            stream: "lifecycle-refusals",
+            ...(await refusals.page(options.since ?? null, Math.min(options.limit ?? 100, 1000))),
           };
         }
         if (options.lifecycle) {

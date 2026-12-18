@@ -336,6 +336,11 @@ export const WebhookTargetSchema = z
      * not know the type is never sent it.
      */
     lifecycle: z.boolean().optional(),
+    /**
+     * Revision 2 (R9): also send refused lifecycle actions (`io.comforge.lifecycle.refused.v1`)
+     * of these repositories. Off unless set.
+     */
+    lifecycleRefusals: z.boolean().optional(),
   })
   .strict();
 export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;

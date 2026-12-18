@@ -238,7 +238,33 @@ interface IndexRecord {
   ids: string[];
 }
 
-export type StoredRecord = InitiativeRecord | IndexRecord;
+/**
+ * cli 0.24.0 (issue #175, owner revision 2, R9): what refused or failed lifecycle actions an
+ * initiative met, kept apart from the initiative's own record (which a refusal never changes).
+ * Closed codes only: the command, the error code and the outcome, with when and how often. No
+ * message, detail or anything the caller supplied. Bounded; a repeat of the same kind is counted.
+ */
+export const AUDIT_SCHEMA = "comforge-initiative-audit/v1";
+export const MAX_AUDIT_ENTRIES = 100;
+export interface AuditEntry {
+  command: string;
+  code: string;
+  outcome: "refused" | "failed" | "incomplete";
+  /** The first time this kind was met in a row, and the last. */
+  at: string;
+  lastAt: string;
+  count: number;
+}
+interface AuditRecord {
+  schema: typeof AUDIT_SCHEMA;
+  operationId: string;
+  version: number;
+  initiative: string;
+  entries: AuditEntry[];
+}
+const auditId = (id: string) => `audit.${id}`;
+
+export type StoredRecord = InitiativeRecord | IndexRecord | AuditRecord;
 
 export const stateDir = (commonDir: string) => path.join(commonDir, "comforge");
 
@@ -263,6 +289,16 @@ export interface StateStore {
   /** Applies `change` by compare-and-swap, retrying on a concurrent update. */
   update(id: string, change: (record: InitiativeRecord) => void): Promise<InitiativeRecord>;
   list(): Promise<InitiativeRecord[]>;
+  /** cli 0.24.0: the initiative's refusal audit, oldest first (empty when none). */
+  audit(id: string): Promise<AuditEntry[]>;
+  /**
+   * cli 0.24.0: records a refused or failed action of an initiative that exists (nothing for an
+   * unknown one). A repeat of the newest kind within a minute is counted, not added.
+   */
+  recordAudit(
+    id: string,
+    entry: { command: string; code: string; outcome: AuditEntry["outcome"]; at: string },
+  ): Promise<void>;
 }
 
 export function openState(commonDir: string): StateStore {
@@ -270,7 +306,11 @@ export function openState(commonDir: string): StateStore {
     directory: stateDir(commonDir),
     namespace: "initiatives",
     validate: (record) => {
-      if (record.schema !== INITIATIVE_SCHEMA && record.schema !== "comforge-initiative-index/v1")
+      if (
+        record.schema !== INITIATIVE_SCHEMA &&
+        record.schema !== "comforge-initiative-index/v1" &&
+        record.schema !== AUDIT_SCHEMA
+      )
         throw new LedgerError("foreign", "not a comforge initiative record");
     },
   });
@@ -345,6 +385,43 @@ export function stateStoreOn(ledger: Ledger<StoredRecord>): StateStore {
         const index = (await ledger.get(INDEX_ID)) as IndexRecord | null;
         const records = await Promise.all((index?.ids ?? []).map((id) => getInitiative(id)));
         return records.filter((r): r is InitiativeRecord => r !== null);
+      }),
+    audit: (id) =>
+      wrap(async () => {
+        const r = (await ledger.get(auditId(id))) as AuditRecord | null;
+        return r?.schema === AUDIT_SCHEMA ? r.entries : [];
+      }),
+    recordAudit: (id, entry) =>
+      wrap(async () => {
+        // Only for an initiative that exists: an unknown id stores nothing and says nothing.
+        if (!(await getInitiative(id))) return;
+        for (let attempt = 0; attempt < 16; attempt++) {
+          const current = (await ledger.get(auditId(id))) as AuditRecord | null;
+          const entries = [...(current?.entries ?? [])];
+          const last = entries.at(-1);
+          if (
+            last &&
+            last.command === entry.command &&
+            last.code === entry.code &&
+            last.outcome === entry.outcome &&
+            Date.parse(entry.at) - Date.parse(last.lastAt) < 60_000
+          )
+            entries[entries.length - 1] = { ...last, lastAt: entry.at, count: last.count + 1 };
+          else entries.push({ ...entry, lastAt: entry.at, count: 1 });
+          const next: AuditRecord = {
+            schema: AUDIT_SCHEMA,
+            operationId: auditId(id),
+            version: (current?.version ?? 0) + 1,
+            initiative: id,
+            entries: entries.slice(-MAX_AUDIT_ENTRIES),
+          };
+          if (
+            current
+              ? await ledger.replace(auditId(id), current.version, next)
+              : await ledger.create(next)
+          )
+            return;
+        }
       }),
   };
 }
