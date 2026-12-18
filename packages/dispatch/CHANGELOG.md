@@ -1,10 +1,5 @@
 # Changelog
 
-## 0.6.0
-
-- Issue #181: request details signed with a dispatcher Ed25519 key that openInterventionDetail checks against pinned keys; JobSummary.intervention.head; exact and space-wildcard policy rules, doctor warns on `:*` rules; benign model and telemetry env keys allowed.
-- Issue #181: events always fit the receiver's contract; a refused delivery blocks with its stage and code; a retry refused for a spent grant restates the job's reason; retrying a verification or delivery stop needs no launch; doctor and preflight check verification's prerequisites.
-
 ## 0.5.0
 
 - Issue #178: agentPolicy.secrets puts named development credentials in the agent's own environment, per repository, approved by a grant's secret scope (names and digest, never values); control-plane credentials refused by name, alias and value; secrets-missing, -refused, -unapproved.
