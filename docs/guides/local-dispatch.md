@@ -11,7 +11,7 @@ npx comforge dispatch doctor     # what is missing before the first run; writes 
 
 ## Before you begin
 
-- **Status.** Published: `@comforge/dispatch` 0.4.0 with `@comforge/cli` 0.24.0; development credentials need dispatch 0.5.0 (unreleased). The outputs on
+- **Status.** Published: `@comforge/dispatch` 0.5.0 with `@comforge/cli` 0.25.0. The outputs on
   this page come from a run on a synthetic fixture: a fake GitHub and a stand-in agent.
 - **Packages.** `@comforge/cli` with the optional `@comforge/dispatch` beside it, both exact
   versions (`npm install --save-dev --save-exact @comforge/cli @comforge/dispatch`).
@@ -536,7 +536,7 @@ the start, so an idle dispatcher shows up by its heartbeat alone.
 A specification digest is integrity, not provenance. It says the issue's title and body still hash
 to the digest its marker records — nothing about who wrote them. The digest is unkeyed, so anyone
 who can open an issue in the repository can publish a marker whose digest matches their own text,
-and the dispatcher would read it as a verified specification. From dispatch 0.5.0 you pin which
+and the dispatcher would read it as a verified specification. From dispatch 0.4.0 you pin which
 accounts or apps a published specification is accepted from, per repository:
 
 ```json [~/.config/comforge/dispatch.json (excerpt)]
@@ -845,7 +845,7 @@ if (again.stage === "restored") await control.submit(principal, "widgets", { req
 
 ## Run it attended, without a loop of your own
 
-From dispatch 0.5.0 you do not write a shell loop around `run --once`. Two supported ways:
+From dispatch 0.4.0 you do not write a shell loop around `run --once`. Two supported ways:
 
 ```sh
 npx comforge dispatch run --once --scan --execute     # one cycle: scan, apply controls, run one job
