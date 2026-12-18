@@ -1445,6 +1445,48 @@ describe("review: policy and preflight findings", () => {
     ]);
   });
 
+  test("revision 2 review: a relative path argument, or a proxy inside a checkout, is refused", () => {
+    const checkout = mkdtempSync(path.join(tmpdir(), "comforge-preflight-"));
+    const run = (server: Record<string, unknown>, proxy?: { executable: string; script: string }) =>
+      runPreflight({
+        checkout,
+        policy: effectivePolicy(
+          config({
+            repositories: {
+              widgets: {
+                repository: REPO,
+                repositoryId: REPO_ID,
+                checkout: "/x",
+                agentPolicy: { mode: "enforce", mcp: { srv: { readOnly: true, ...server } } },
+              },
+            },
+          }),
+          "widgets",
+          claudeCode,
+          checkout,
+        ),
+        agentPath: "/usr/bin:/bin",
+        projectHooks: false,
+        validation: null,
+        envFiles: [],
+        forbiddenRoots: [checkout],
+        ...(proxy ? { mcpProxy: proxy } : {}),
+      })
+        .filter((f) => !f.ok)
+        .map((f) => f.detail.problem);
+    expect(run({ command: "/bin/sh", args: ["scripts/mcp.js"], mode: "declared" })).toEqual([
+      "relative-path-argument",
+    ]);
+    const inside = path.join(checkout, "proxy.js");
+    writeFileSync(inside, "");
+    expect(
+      run({ command: "/bin/sh", tools: ["t"] }, { executable: "/bin/sh", script: inside }),
+    ).toEqual(["proxy-inside-checkout"]);
+    expect(
+      run({ command: "/bin/sh", tools: ["t"] }, { executable: "/bin/sh", script: "/bin/sh" }),
+    ).toEqual([]);
+  });
+
   test("hook parsing: shell built-ins are not programs; a checkout path with spaces stays one word", () => {
     const spaced = path.join(mkdtempSync(path.join(tmpdir(), "comforge pre ")), "x y");
     expect(hookWords('cd "$CLAUDE_PROJECT_DIR" && bun run hook', spaced)).toBeNull();

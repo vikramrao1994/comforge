@@ -63,8 +63,6 @@ export function createMcpProxy(
   const allow = new Set(policy.allow);
   const admitted = new Set<string>();
   const refused = new Map<string, string>();
-  // Ids of the client's tools/list requests: only those answers are filtered.
-  const listing = new Set<string>();
   const key = (id: unknown) => JSON.stringify(id ?? null);
   const refuse = (to: (m: unknown) => void, id: unknown, why: string) =>
     to({
@@ -73,20 +71,41 @@ export function createMcpProxy(
       error: { code: PROXY_REFUSAL, message: `refused by the repository's MCP policy: ${why}` },
     });
 
+  // A single JSON-RPC 2.0 object, never a batch array or anything else (review of revision 2).
+  const single = (raw: unknown): Message | null =>
+    raw && typeof raw === "object" && !Array.isArray(raw) && (raw as Message).jsonrpc === "2.0"
+      ? (raw as Message)
+      : null;
+  const validId = (id: unknown) => typeof id === "string" || typeof id === "number";
+  // Listings in progress: a page with no cursor starts a fresh inventory.
+  const pending = new Map<string, { fresh: boolean }>();
+  // The fresh listing being assembled across pages, then what it admits.
+  let assembling: Set<string> | null = null;
+
   return {
     fromClient(raw) {
-      const m = raw as Message;
-      if (!m || typeof m !== "object") return;
-      // A response to a server request: none is forwarded (the proxy refused them all).
-      if (m.method === undefined) return;
+      const m = single(raw);
+      // A batch, a response to a server request (all refused) or anything malformed: dropped.
+      if (!m || typeof m.method !== "string") return;
       // Notifications (no id) carry no capability: forwarded.
       if (m.id === undefined) {
-        if (typeof m.method === "string" && m.method.startsWith("notifications/")) io.toServer(m);
+        if (m.method.startsWith("notifications/")) io.toServer(m);
         return;
       }
+      if (!validId(m.id)) return;
       if (!CLIENT_METHODS.has(m.method))
         return refuse(io.toClient, m.id, `${m.method} is not allowed`);
-      if (m.method === "tools/list") listing.add(key(m.id));
+      if (m.method === "initialize") {
+        // The server is never told the client can sample, list roots or elicit.
+        const params = (m.params ?? {}) as { capabilities?: Record<string, unknown> };
+        const { sampling: _s, roots: _r, elicitation: _e, ...rest } = params.capabilities ?? {};
+        io.toServer({ ...m, params: { ...params, capabilities: rest } });
+        return;
+      }
+      if (m.method === "tools/list") {
+        const cursor = (m.params as { cursor?: unknown } | undefined)?.cursor;
+        pending.set(key(m.id), { fresh: cursor === undefined || cursor === null });
+      }
       if (m.method === "tools/call") {
         const name = (m.params as { name?: unknown } | undefined)?.name;
         if (typeof name !== "string" || !admitted.has(name))
@@ -99,50 +118,71 @@ export function createMcpProxy(
       io.toServer(m);
     },
     fromServer(raw) {
-      const m = raw as Message;
-      if (!m || typeof m !== "object") return;
-      // The server asks the client for something (sampling, roots, elicitation): refused.
-      if (typeof m.method === "string" && m.id !== undefined)
-        return refuse(io.toServer, m.id, `${m.method} is not allowed`);
+      const m = single(raw);
+      if (!m) return;
       if (typeof m.method === "string") {
-        // A notification: the tool list may have changed; what was admitted is checked again
-        // on the next listing, and nothing is admitted until then.
+        // The server asks the client for something (sampling, roots, elicitation): refused.
+        if (m.id !== undefined) return refuse(io.toServer, m.id, `${m.method} is not allowed`);
+        if (!m.method.startsWith("notifications/")) return;
+        // The tool list may have changed: nothing is callable until it is listed again.
         if (m.method === "notifications/tools/list_changed") admitted.clear();
         io.toClient(m);
         return;
       }
-      if (listing.has(key(m.id))) {
-        listing.delete(key(m.id));
-        const result = m.result as { tools?: unknown[]; nextCursor?: unknown } | undefined;
-        const tools: unknown[] = [];
-        for (const t of Array.isArray(result?.tools) ? result.tools : []) {
-          const tool = t as {
-            name?: unknown;
-            inputSchema?: unknown;
-            annotations?: { destructiveHint?: unknown };
-          };
-          if (typeof tool.name !== "string") continue;
-          let why: string | null = null;
-          if (!allow.has(tool.name)) why = "not-allowlisted";
-          else if (tool.annotations?.destructiveHint === true) why = "destructive";
-          else if (
-            policy.pins?.[tool.name] &&
-            policy.pins[tool.name] !== toolSchemaDigest(tool.inputSchema)
-          )
-            why = "schema-changed";
-          if (why) {
-            admitted.delete(tool.name);
-            if (allow.has(tool.name)) refused.set(tool.name, why);
-            continue;
-          }
-          admitted.add(tool.name);
-          refused.delete(tool.name);
-          tools.push(t);
-        }
-        io.toClient({ ...m, result: { ...(result ?? {}), tools } });
+      // A response: a valid id and exactly one of result and error.
+      if (!validId(m.id) || "result" in m === "error" in m) return;
+      const listing = pending.get(key(m.id));
+      if (!listing) {
+        io.toClient(m);
         return;
       }
-      io.toClient(m);
+      pending.delete(key(m.id));
+      if ("error" in m) {
+        io.toClient(m);
+        return;
+      }
+      const result = m.result as { tools?: unknown[]; nextCursor?: unknown } | undefined;
+      // A fresh listing replaces what was admitted; a later page adds to it.
+      if (listing.fresh) {
+        admitted.clear();
+        assembling = new Set();
+      }
+      const seen = assembling ?? new Set<string>();
+      const names = (Array.isArray(result?.tools) ? result.tools : []).map(
+        (t) => (t as { name?: unknown }).name,
+      );
+      const duplicate = new Set(
+        names.filter((n, i) => typeof n === "string" && (names.indexOf(n) !== i || seen.has(n))),
+      );
+      const tools: unknown[] = [];
+      for (const t of Array.isArray(result?.tools) ? result.tools : []) {
+        const tool = t as {
+          name?: unknown;
+          inputSchema?: unknown;
+          annotations?: { destructiveHint?: unknown };
+        };
+        if (typeof tool.name !== "string") continue;
+        seen.add(tool.name);
+        let why: string | null = null;
+        if (!allow.has(tool.name)) why = "not-allowlisted";
+        else if (duplicate.has(tool.name)) why = "listed-twice";
+        else if (tool.annotations?.destructiveHint === true) why = "destructive";
+        else if (
+          policy.pins?.[tool.name] &&
+          policy.pins[tool.name] !== toolSchemaDigest(tool.inputSchema)
+        )
+          why = "schema-changed";
+        if (why) {
+          admitted.delete(tool.name);
+          if (allow.has(tool.name)) refused.set(tool.name, why);
+          continue;
+        }
+        admitted.add(tool.name);
+        refused.delete(tool.name);
+        tools.push(t);
+      }
+      assembling = seen;
+      io.toClient({ ...m, result: { ...(result ?? {}), tools } });
     },
     inventory: () => ({
       admitted: [...admitted].sort(),

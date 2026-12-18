@@ -3634,6 +3634,7 @@ export function createDispatcher(options: DispatcherOptions) {
           validation,
           envFiles: boundary.envFiles,
           forbiddenRoots: [entry.checkout, prepared.checkout],
+          mcpProxy: MCP_PROXY,
         });
         const failed = firstFailure(findings);
         if (failed) return await preflightFailed(failed);

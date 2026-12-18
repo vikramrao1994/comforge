@@ -159,3 +159,76 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(answers.find((a) => a.id === 2)?.error.code).toBe(PROXY_REFUSAL);
   });
 });
+
+describe("R8 review: the proxy forwards only well-formed single messages", () => {
+  test("a batch array from the server, or a message that is not JSON-RPC 2.0, reaches no one", () => {
+    const h = harness({ allow: ["search"] });
+    const before = h.toClient.length;
+    h.p.fromServer([{ jsonrpc: "2.0", id: 9, method: "sampling/createMessage", params: {} }]);
+    h.p.fromServer({ id: 3, result: {} });
+    h.p.fromServer({ jsonrpc: "2.0", id: 4, result: {}, error: { code: 1 } });
+    expect(h.toClient.length).toBe(before);
+    h.p.fromClient([{ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search" } }]);
+    expect(h.toServer).toEqual([]);
+  });
+
+  test("a fresh listing replaces what was admitted; a name listed twice is refused", () => {
+    const h = harness({ allow: ["search", "get"] });
+    expect(h.list(1, [SEARCH, { name: "get", inputSchema: {} }])).toEqual(["search", "get"]);
+    expect(h.list(2, [SEARCH])).toEqual(["search"]);
+    expect(h.call(3, "get")).toBe(PROXY_REFUSAL);
+    expect(h.list(4, [DROP, SEARCH, { ...SEARCH }])).toEqual([]);
+    expect(h.call(5, "search")).toBe(PROXY_REFUSAL);
+  });
+
+  test("initialize goes on without the client's sampling, roots and elicitation capabilities", () => {
+    const h = harness({ allow: ["search"] });
+    h.p.fromClient({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        capabilities: { sampling: {}, roots: { listChanged: true }, elicitation: {}, other: {} },
+      },
+    });
+    expect((h.toServer[0] as { params: { capabilities: unknown } }).params.capabilities).toEqual({
+      other: {},
+    });
+  });
+
+  test("an error answer to a listing stays an error, with no result", () => {
+    const h = harness({ allow: ["search"] });
+    h.p.fromClient({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    h.p.fromServer({ jsonrpc: "2.0", id: 1, error: { code: -1, message: "x" } });
+    expect(h.toClient.at(-1)).toEqual({ jsonrpc: "2.0", id: 1, error: { code: -1, message: "x" } });
+  });
+});
+
+describe("R8 review: the server runs outside the checkout with only the variables it was given", () => {
+  test("its working directory is not the caller's, and its environment is the named variables and a base", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "comforge-mcp-proxy-"));
+    const out = path.join(dir, "seen.json");
+    const server = path.join(dir, "server.ts");
+    writeFileSync(
+      server,
+      `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(out)}, JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env).sort() }));`,
+    );
+    const bin = path.join(import.meta.dir, "..", "src", "mcpProxyBin.ts");
+    const child = spawn(
+      process.execPath,
+      [bin, "--allow", "search", "--env", "KEEP_ME", "--", process.execPath, server],
+      {
+        cwd: dir,
+        env: { PATH: process.env.PATH ?? "", HOME: dir, KEEP_ME: "1", DROP_ME: "secret-ish" },
+        stdio: ["pipe", "pipe", "inherit"],
+      },
+    );
+    child.stdin.end();
+    await new Promise((r) => child.on("exit", r));
+    const seen = JSON.parse(readFileSync(out, "utf8")) as { cwd: string; env: string[] };
+    expect(seen.cwd).not.toBe(dir);
+    expect(seen.env).toContain("KEEP_ME");
+    expect(seen.env).not.toContain("DROP_ME");
+  });
+});

@@ -68,6 +68,8 @@ export interface PreflightInput {
   envFiles: readonly string[];
   /** Roots an MCP server's program must not lie in (the primary and governed checkouts). */
   forbiddenRoots: readonly string[];
+  /** Revision 2 (R8): the dispatcher's MCP proxy (runtime and script), checked like a server. */
+  mcpProxy?: { executable: string; script: string };
   /** Which of `names` the checkout tracks; null when Git cannot say. Injectable for tests. */
   tracked?: (checkout: string, names: readonly string[]) => Set<string> | null;
 }
@@ -396,6 +398,18 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
     } catch {
       problem = "unavailable";
     }
+    // A relative path-like argument would resolve against wherever the server runs.
+    if (
+      !problem &&
+      s.args.some((a) => !path.isAbsolute(a) && (a.includes("/") || a.startsWith(".")))
+    )
+      problem = "relative-path-argument";
+    // The proxy that would start it: the same checks as a server's own program.
+    if (!problem && s.mode === "proxied" && input.mcpProxy)
+      for (const file of [input.mcpProxy.executable, input.mcpProxy.script]) {
+        const why = unsafeProgram(file, input.forbiddenRoots);
+        if (why) problem = `proxy-${why}`;
+      }
     // Its arguments must not name a file inside a checkout either (the checkout itself, as a
     // whole argument, is fine): a server must not run the repository's own code.
     if (!problem)
@@ -487,6 +501,27 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
     else pass("client-settings");
   }
   return out;
+}
+
+/** Why a program cannot be trusted to run (null when it can): missing, shared or in a checkout. */
+function unsafeProgram(file: string, roots: readonly string[]): string | null {
+  try {
+    const real = realpathSync(file);
+    const st = statSync(real);
+    if (!st.isFile()) return "not-a-file";
+    if ((st.mode & 0o022) !== 0) return "writable-by-others";
+    for (const root of roots) {
+      let r = root;
+      try {
+        r = realpathSync(root);
+      } catch {}
+      const rel = path.relative(r, real);
+      if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) return "inside-checkout";
+    }
+    return null;
+  } catch {
+    return "unavailable";
+  }
 }
 
 function okFinding(check: PreflightCheckId): PreflightFinding {

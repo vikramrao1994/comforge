@@ -101,6 +101,8 @@ export function claudeMcpConfig(
                 proxy?.script as string,
                 "--allow",
                 s.tools.join(","),
+                // Only these variables reach the server (not the agent's whole environment).
+                ...s.env.flatMap((n) => ["--env", n]),
                 ...Object.entries(s.pins).flatMap(([t, d]) => ["--pin", `${t}=${d}`]),
                 "--",
                 s.command,

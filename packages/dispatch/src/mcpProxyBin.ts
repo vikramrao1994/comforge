@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { createInterface } from "node:readline";
 import { createMcpProxy } from "./mcpProxy.ts";
 
@@ -13,6 +16,7 @@ import { createMcpProxy } from "./mcpProxy.ts";
 
 function parse(argv: readonly string[]) {
   const allow: string[] = [];
+  const env: string[] = [];
   const pins: Record<string, string> = {};
   let i = 0;
   for (; i < argv.length; i++) {
@@ -24,7 +28,11 @@ function parse(argv: readonly string[]) {
           .split(",")
           .filter(Boolean),
       );
-    else if (a === "--pin") {
+    else if (a === "--env") {
+      const name = String(argv[++i] ?? "");
+      if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(name)) throw new Error("--env NAME");
+      env.push(name);
+    } else if (a === "--pin") {
       const [tool, digest] = String(argv[++i] ?? "").split("=");
       if (!tool || !digest || !/^[0-9a-f]{64}$/.test(digest)) throw new Error("--pin tool=sha256");
       pins[tool] = digest;
@@ -33,14 +41,30 @@ function parse(argv: readonly string[]) {
   const command = argv[i + 1];
   if (!command || allow.length === 0)
     throw new Error("usage: --allow TOOLS [--pin T=SHA]... -- COMMAND [ARGS]");
-  return { allow, pins, command, args: argv.slice(i + 2) };
+  return { allow, pins, env, command, args: argv.slice(i + 2) };
 }
 
 const opts = parse(process.argv.slice(2));
+// The server runs outside any checkout (a fresh private directory), with a small base
+// environment and only the variables the policy names: not the agent's whole environment.
+const BASE = ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ"];
+const serverEnv = Object.fromEntries(
+  [...BASE, ...opts.env].flatMap((n) =>
+    typeof process.env[n] === "string" ? [[n, process.env[n] as string]] : [],
+  ),
+);
+const cwd = mkdtempSync(path.join(tmpdir(), "comforge-mcp-"));
 const child = spawn(opts.command, opts.args, {
+  cwd,
   stdio: ["pipe", "pipe", "inherit"],
-  env: process.env,
+  env: serverEnv,
 });
+child.stdin?.on("error", () => {});
+for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
+  process.on(sig, () => {
+    child.kill(sig);
+    process.exit(1);
+  });
 const write = (stream: NodeJS.WritableStream) => (m: unknown) =>
   stream.write(`${JSON.stringify(m)}\n`);
 const proxy = createMcpProxy(
@@ -49,6 +73,8 @@ const proxy = createMcpProxy(
 );
 const lines = (stream: NodeJS.ReadableStream, on: (m: unknown) => void) =>
   createInterface({ input: stream }).on("line", (line) => {
+    // A line past 4 MiB is dropped unread.
+    if (line.length > 4 * 1024 * 1024) return;
     try {
       on(JSON.parse(line));
     } catch {

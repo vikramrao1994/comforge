@@ -1022,6 +1022,7 @@ mode that policy is the whole of what the agent gets:
           "knowledge": {
             "command": "/usr/local/bin/comforge-mcp",
             "args": ["--profile", "read-only", "--repository", "{checkout}"],
+            "tools": ["comforge_knowledge_search", "comforge_knowledge_get"],
             "readOnly": true
           }
         },
@@ -1042,7 +1043,12 @@ mode that policy is the whole of what the agent gets:
   only the `tools` you list, from the server's own inventory. It never admits one the server marks
   destructive, or one whose input schema differs from its `pins` (a SHA-256 of the schema), and it
   refuses every other call, resource, prompt and server-to-client request before it reaches
-  either side. What the server says about itself never grants anything. A server started as is
+  either side. What the server says about itself never grants anything. The server runs in a
+  private directory outside any checkout, with only the variables you name (`env`) and a small
+  base. An argument that is a relative path is refused. What still reaches the agent from the
+  server: its notifications, its `initialize` instructions and the descriptions of admitted tools.
+  That is untrusted text and grants nothing, but it can try to steer the agent like any other text
+  it reads. A server started as is
   must say `"mode": "declared"`: `readOnly` and `tools` are then only your word, and `dispatch
   policy` shows it as unverified.
 - **Variables and PATH.** Only `env` here, besides the dispatcher's small base set; secret-looking
