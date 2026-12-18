@@ -75,8 +75,9 @@ the network, except where a row says so.
 | packaged smoke (`bun run smoke … --launch`) | pass | the built application verifies its 1,481 engine files and completes the handshake; three tampered copies are refused; a real launch on an empty profile loads the window and reaches the native side; no listening port; no runtime started by itself; no process left after quit |
 | `tests/ci`, `tests/release` | 464 pass | the `desktop` job and category, and the release workflow's triggers, environment, secrets, signing rule and read-only token |
 
-Measured on that machine, one run each, not a benchmark: window loaded and first native call
-0.6 s after launch; idle after 6 s: application 98 MiB and engine 60 MiB resident, 0% CPU; the
+Measured on that machine over two launches, not a benchmark: window loaded and first native call
+0.6 s and 1.2 s after launch; idle after 6 s: application 97 to 98 MiB and engine 60 to 61 MiB
+resident, 0 to 0.3% CPU; the
 disk image is 28.4 MiB and the application bundle 73 MiB. The window refreshes every 4 seconds
 while visible, so a change reaches it within that interval; that latency was not measured
 separately.
