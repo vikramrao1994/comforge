@@ -458,7 +458,15 @@ export interface WebhookState {
    * earlier pass (late arrivals that are not sent), and when the last did. `belowFloor` is the
    * last full pass's count, the baseline; `rebaseline` after the floor rose.
    */
-  gap?: { belowFloor: number; lateBelowFloor: number; lastAt: string | null; rebaseline?: boolean };
+  gap?: {
+    belowFloor: number;
+    lateBelowFloor: number;
+    lastAt: string | null;
+    rebaseline?: boolean;
+    /** The ids below the floor on the last full pass (bounded), and the scope they were read in. */
+    ids?: string[];
+    scope?: string;
+  };
 }
 
 /** A produced outbound stream: lifecycle events, and other opt-in streams. */
@@ -479,6 +487,9 @@ export interface CloudEventLike {
   type: string;
   data: unknown;
 }
+
+/** Ids below a stream's floor remembered for gap accounting; past it a pass only rebaselines. */
+const MAX_GAP_IDS = 5_000;
 
 /** How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. */
 export const MAX_LIFECYCLE_SEEN = 20_000;
@@ -528,6 +539,8 @@ const WebhookStateFile = z.object({
       lateBelowFloor: z.number().int().min(0),
       lastAt: Iso.nullable(),
       rebaseline: z.boolean().optional(),
+      ids: z.array(z.string().max(120)).max(5_001).optional(),
+      scope: z.string().max(4_000).optional(),
     })
     .optional(),
 });
@@ -784,14 +797,17 @@ export async function deliverWebhooks(input: {
      * earlier pass is a late arrival, counted as a gap (revision 2, R10), never silently lost.
      * A refusal holds the stream (with its own backoff) instead of passing over.
      */
-    async function deliverStream(stream: ProducedStream): Promise<boolean> {
+    async function deliverStream(stream: ProducedStream, share: number): Promise<boolean> {
       const lid = `${target.id}--${stream.id}`;
+      // This stream's own share of the pass: one backlog never starves the others.
+      let left = share;
       const ls = input.state.read(lid);
       if (ls.nextAttemptAt && Date.parse(ls.nextAttemptAt) > input.now()) return false;
       const names = new Set(target.repositories.map((r) => r.toLowerCase()));
       const keepAfter = input.now() - stream.retentionMs;
       const floorAt = ls.floorAt ? Date.parse(ls.floorAt) : Number.NEGATIVE_INFINITY;
-      let below = 0;
+      // Ids below the floor this pass: a late arrival is one that was not below it last time.
+      const belowIds: string[] = [];
       let stop = false;
       let cursor: string | null = null;
       outer: for (;;) {
@@ -805,10 +821,10 @@ export async function deliverWebhooks(input: {
           const t = Date.parse(e.time);
           if (!(t >= keepAfter)) continue;
           if (t <= floorAt) {
-            below++;
+            if (belowIds.length <= MAX_GAP_IDS) belowIds.push(e.id);
             continue;
           }
-          if (budget-- <= 0 || overTime()) {
+          if (left-- <= 0 || budget-- <= 0 || overTime()) {
             stop = true;
             break outer;
           }
@@ -827,16 +843,29 @@ export async function deliverWebhooks(input: {
         if (!page.more || !last) break;
         cursor = stream.keyOf(last);
       }
-      // Late arrivals below the floor: more of them than the last full pass saw (a raised floor
-      // only sets a new baseline).
+      // Late arrivals below the floor, by identity: ids below it now that were not below it on the
+      // last full pass. A raised floor, a changed scope or an overflowing set only sets a new
+      // baseline (review of revision 2), so none of them is reported as a gap.
       if (!stop) {
+        const scope = [...names].sort().join(",");
         const gap = ls.gap ?? { belowFloor: 0, lateBelowFloor: 0, lastAt: null, rebaseline: true };
-        if (!gap.rebaseline && below > gap.belowFloor) {
-          gap.lateBelowFloor += below - gap.belowFloor;
+        const before = new Set(gap.ids ?? []);
+        const fresh =
+          gap.rebaseline || gap.scope !== scope || belowIds.length > MAX_GAP_IDS || !gap.ids
+            ? 0
+            : belowIds.filter((id) => !before.has(id)).length;
+        if (fresh > 0) {
+          gap.lateBelowFloor += fresh;
           gap.lastAt = new Date(input.now()).toISOString();
-          report.gap = (report.gap ?? 0) + (below - gap.belowFloor);
+          report.gap = (report.gap ?? 0) + fresh;
         }
-        ls.gap = { ...gap, belowFloor: below, rebaseline: false };
+        ls.gap = {
+          ...gap,
+          belowFloor: belowIds.length,
+          ids: belowIds.slice(0, MAX_GAP_IDS),
+          scope,
+          rebaseline: false,
+        };
       }
       for (const [id, t] of Object.entries(ls.seen))
         if (Date.parse(t) < keepAfter) delete ls.seen[id];
@@ -862,11 +891,11 @@ export async function deliverWebhooks(input: {
     }
     // Produced streams (lifecycle events, and other opt-in outbound streams): the same send,
     // signing and backoff, each with its own delivered ids, floor and gap accounting.
-    for (const stream of streams) {
-      if (failed) break;
-      if (!stream.wants(target)) continue;
-      const stop = await deliverStream(stream);
-      if (stop) break;
+    const wanted = streams.filter((x) => x.wants(target));
+    for (const [i, stream] of wanted.entries()) {
+      if (failed || overTime()) break;
+      // An even share of what is left, so a later stream is never starved by an earlier one.
+      await deliverStream(stream, Math.max(1, Math.ceil(budget / (wanted.length - i))));
     }
     if (!failed && report.delivered > 0) report.status = "ok";
     const hb = target.heartbeatSeconds;

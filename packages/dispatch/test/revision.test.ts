@@ -13,7 +13,10 @@ import {
   deliverWebhooks,
   fileWebhookState,
   type JobRecord,
+  LIFECYCLE_EVENT_TYPE,
   LIFECYCLE_REFUSAL_EVENT_TYPE,
+  lifecycleCloudEvent,
+  lifecycleEventKey,
   lifecycleRefusalEvent,
   parseLifecycleRefusalEvent,
   refusalEventKey,
@@ -1599,5 +1602,140 @@ describe("R9: refused lifecycle actions are events of their own type, opt-in on 
       ],
     });
     expect(posted.filter((p) => p.endsWith(LIFECYCLE_REFUSAL_EVENT_TYPE))).toHaveLength(1);
+  });
+});
+
+describe("revision 2 review: gaps by identity, fair streams, every stream in status", () => {
+  test("status shows each stream a target takes, with its own state", async () => {
+    const r = rig({
+      config: config({
+        events: {
+          webhooks: [
+            {
+              id: "host",
+              url: "http://127.0.0.1:9/x",
+              secretEnv: "S",
+              repositories: [REPO],
+              lifecycle: true,
+              lifecycleRefusals: true,
+            },
+          ],
+        },
+      }),
+      observability: {
+        webhookState: {
+          read: () => fileWebhookState(mkdtempSync(path.join(tmpdir(), "s-"))).read("x"),
+          write: () => {},
+        },
+        fetch: (async () => new Response(null, { status: 204 })) as never,
+        heartbeat: { read: () => null, write: () => {} },
+      } as never,
+    });
+    const w = (await r.dispatcher.status()).webhooks[0] as { streams?: { id: string }[] };
+    expect(w.streams?.map((x) => x.id)).toEqual(["lifecycle", "lifecycle-refusals"]);
+  });
+
+  const lc = (n: number, repo = REPO, repoId = REPO_ID) =>
+    lifecycleCloudEvent(
+      {
+        step: "verified",
+        key: `validations/${n}`,
+        at: new Date(Date.parse("2026-12-15T09:00:00Z") + n * 1000).toISOString(),
+        outcome: "succeeded",
+        origin: "local-action",
+      },
+      { repositoryId: repoId, repository: repo, initiative: "ACME-101" },
+    );
+  const producerOf = (events: { id: string; time: string }[]) => ({
+    types: [LIFECYCLE_EVENT_TYPE],
+    async page(cursor: string | null, limit: number) {
+      const sorted = [...events].sort((a, b) =>
+        lifecycleEventKey(a as never) < lifecycleEventKey(b as never) ? -1 : 1,
+      );
+      const after = sorted.filter((e) => !cursor || lifecycleEventKey(e as never) > cursor);
+      const page = after.slice(0, limit);
+      return {
+        events: page,
+        nextCursor: page.at(-1) ? lifecycleEventKey(page.at(-1) as never) : cursor,
+        more: after.length > page.length,
+      };
+    },
+  });
+  const memory = () => {
+    const states = new Map<string, unknown>();
+    const dir = mkdtempSync(path.join(tmpdir(), "s-"));
+    return {
+      read: (id: string) => (states.get(id) as never) ?? fileWebhookState(dir).read(id),
+      write: (id: string, st: unknown) => states.set(id, st),
+    };
+  };
+  const pass = (
+    state: ReturnType<typeof memory>,
+    repositories: string[],
+    events: { id: string; time: string }[],
+    over: Record<string, unknown> = {},
+  ) =>
+    deliverWebhooks({
+      targets: [
+        {
+          id: "host",
+          url: "http://127.0.0.1:9/x",
+          secretEnv: "S",
+          repositories,
+          lifecycle: true,
+          lifecycleRefusals: true,
+        },
+      ] as never,
+      source: { events: async () => ({ events: [], nextCursor: null, more: false }) } as never,
+      state,
+      env: { S: "s".repeat(32) },
+      fetch: (async () => new Response(null, { status: 204 })) as never,
+      now: () => Date.parse("2026-12-15T10:00:00Z"),
+      lifecycle: producerOf(events) as never,
+      lifecycleMaxSeen: 2,
+      ...over,
+    });
+
+  test("widening a target's repositories is not a gap: its older history is a new baseline", async () => {
+    const state = memory();
+    const mine = [1, 2, 3, 4].map((n) => lc(n));
+    const theirs = [1, 2, 3].map((n) => lc(n, "acme/gadgets", 4343));
+    for (let i = 0; i < 3; i++) await pass(state, [REPO], [...mine, ...theirs]);
+    for (let i = 0; i < 3; i++) await pass(state, [REPO, "acme/gadgets"], [...mine, ...theirs]);
+    expect(state.read("host--lifecycle").gap?.lateBelowFloor ?? 0).toBe(0);
+  });
+
+  test("a lifecycle backlog does not starve the refusal stream in the same pass", async () => {
+    const state = memory();
+    const backlog = Array.from({ length: 300 }, (_, n) => lc(n));
+    const refusal = lifecycleRefusalEvent(
+      {
+        command: "deliver",
+        code: "stale",
+        outcome: "refused",
+        at: "2026-12-15T09:30:00.000Z",
+        lastAt: "2026-12-15T09:30:00.000Z",
+        count: 1,
+      },
+      { repositoryId: REPO_ID, repository: REPO, initiative: "ACME-101" },
+    );
+    await pass(state, [REPO], backlog, {
+      lifecycleMaxSeen: 1000,
+      maxPerPass: 50,
+      streams: [
+        {
+          id: "lifecycle-refusals",
+          producer: {
+            types: [],
+            page: async () => ({ events: [refusal], nextCursor: null, more: false }),
+          },
+          keyOf: (e: never) => refusalEventKey(e),
+          wants: () => true,
+          retentionMs: 30 * 86_400_000,
+          maxSeen: 100,
+        },
+      ],
+    });
+    expect(Object.keys(state.read("host--lifecycle-refusals").seen)).toEqual([refusal.id]);
   });
 });

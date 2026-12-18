@@ -200,12 +200,16 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     name: AuditedCommand | undefined,
     o: unknown,
     failure: ServiceError,
+    resolved: string | undefined,
   ) => {
-    if (!name || failure.code === "usage" || failure.code === "not-found") return;
+    // The initiative the command itself resolved (whatever names its target: an id, a pull
+    // request, a result); else the id the caller gave, which records nothing when unknown.
+    if (!name || failure.code === "usage" || (failure.code === "not-found" && !resolved)) return;
     const id =
-      o && typeof o === "object"
+      resolved ??
+      (o && typeof o === "object"
         ? ((o as { id?: unknown }).id ?? (o as { initiative?: unknown }).initiative)
-        : undefined;
+        : undefined);
     if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9._-]{0,99}$/.test(id)) return;
     const outcome =
       failure.exit === EXIT.refused
@@ -216,7 +220,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
     try {
       await openContext(runtime, context).state.recordAudit(id, {
         command: name,
-        code: failure.code in ERROR_CODES ? failure.code : "internal",
+        code: Object.hasOwn(ERROR_CODES, failure.code) ? failure.code : "internal",
         outcome,
         at: new Date(runtime.now()).toISOString(),
       });
@@ -231,8 +235,9 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
       name?: AuditedCommand,
     ) =>
     async (o: O): Promise<ServiceResult<T>> => {
+      let ctx: ReturnType<typeof openContext> | null = null;
       try {
-        const ctx = openContext(runtime, context);
+        ctx = openContext(runtime, context);
         // Stripped at run time too: a JavaScript caller is not held by the types.
         const safe =
           o !== null && typeof o === "object" && "authorized" in o
@@ -242,7 +247,7 @@ export function createLifecycleServices(options: LifecycleServicesOptions): Life
         return { ok: true, value: result as T, exit: exit as ExitStatus };
       } catch (error) {
         const failure = toServiceError(error);
-        await auditFailure(name, o, failure);
+        await auditFailure(name, o, failure, ctx?.resolvedInitiative);
         return { ok: false, error: failure };
       }
     };

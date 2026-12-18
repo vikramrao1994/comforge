@@ -4722,6 +4722,24 @@ export function createDispatcher(options: DispatcherOptions) {
           // Events the target refused for good, passed over so they cannot block the rest.
           rejected: st?.rejected ?? 0,
           lastRejected: st?.lastRejected ?? null,
+          // Every produced stream this target takes, with its own delivery state (review of
+          // revision 2): a held or failing stream is visible, not only the lifecycle's.
+          streams: [
+            ...(t.lifecycle ? ["lifecycle"] : []),
+            ...(t.lifecycleRefusals ? ["lifecycle-refusals"] : []),
+            ...(t.interventionDetail ? ["intervention-detail"] : []),
+          ].map((id) => {
+            const ss = options.observability?.webhookState.read(`${t.id}--${id}`);
+            return {
+              id,
+              delivered: Object.keys(ss?.seen ?? {}).length,
+              failures: ss?.failures ?? 0,
+              nextAttemptAt: ss?.nextAttemptAt ?? null,
+              lastStatus: ss?.lastStatus ?? null,
+              floorAt: ss?.floorAt ?? null,
+              lateBelowFloor: ss?.gap?.lateBelowFloor ?? 0,
+            };
+          }),
           // Revision 2 (R10): the lifecycle stream's floor and the late facts found below it.
           ...(t.lifecycle
             ? (() => {

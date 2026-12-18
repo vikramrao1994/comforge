@@ -79,6 +79,17 @@ describe("lifecycle refusal audit", () => {
     ).toBe("usage");
   }, 60_000);
 
+  test("review: a refusal of a command that names its target another way is audited under the initiative it resolved", async () => {
+    world = createWorld();
+    const issue = world.specIssue("DEMO-001");
+    await world.cli(["start", "DEMO-001", "--issue", String(issue)]);
+    // cleanup takes a target, not an id: refused before anything was published.
+    const r = await world.cli(["cleanup", "DEMO-001", "--execute"]);
+    expect(r.code).not.toBe(0);
+    const audit = await openContext(world.rt()).state.audit("DEMO-001");
+    expect(audit.map((e) => e.command)).toEqual(["cleanup"]);
+  }, 60_000);
+
   test("an unknown initiative and a usage error leave nothing", async () => {
     world = createWorld();
     await world.cli(["verify", "NOPE-9"]);

@@ -850,11 +850,13 @@ function refusalProducer(
         const state = openContext(repoRt, { repository: locateRepository(repoRt) }).state;
         for (const record of await state.list()) {
           if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.ticket)) continue;
-          for (const r of await state.audit(record.ticket)) {
+          // By the initiative's own id (a phased initiative's included), as it is audited.
+          if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.operationId)) continue;
+          for (const r of await state.audit(record.operationId)) {
             const e = d.lifecycleRefusalEvent(r, {
               repositoryId: entry.repositoryId,
               repository: entry.repository,
-              initiative: record.ticket,
+              initiative: record.operationId,
             });
             if (d.parseLifecycleRefusalEvent(e).ok) out.push(e);
           }
@@ -869,10 +871,14 @@ function refusalProducer(
       return x < y ? -1 : x > y ? 1 : 0;
     });
   };
+  // One read per delivery pass: later pages read the snapshot (review of revision 2).
+  let snapshot: { at: number; events: DispatchModule.LifecycleRefusalCloudEvent[] } | null = null;
   return {
     types: [d.LIFECYCLE_REFUSAL_EVENT_TYPE],
     async page(cursor, limit) {
-      const after = (await all()).filter((e) => !cursor || d.refusalEventKey(e) > cursor);
+      if (!cursor || !snapshot || rt.now() - snapshot.at > 60_000)
+        snapshot = { at: rt.now(), events: await all() };
+      const after = snapshot.events.filter((e) => !cursor || d.refusalEventKey(e) > cursor);
       const events = after.slice(0, limit);
       const last = events.at(-1);
       return {

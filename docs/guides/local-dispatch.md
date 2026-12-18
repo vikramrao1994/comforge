@@ -1000,7 +1000,14 @@ npx comforge dispatch events --lifecycle --limit 50
   `dispatch events --lifecycle-refusals` reads them as `io.comforge.lifecycle.refused.v1`, sent to
   targets with `"lifecycleRefusals": true` and accepted by receiver sources that opt in the same
   way. They say an action was turned down, never that anything happened. An unknown initiative and
-  a usage error leave nothing.
+  a usage error leave nothing. Each kind is sent once: its `count` is as of that first send, so read
+  the audit itself (`--lifecycle-refusals`, or `comforge status`) for the current count. A reader
+  that pages by cursor can miss a refusal recorded a moment late by another process; delivery to a
+  target cannot, because it tracks delivered ids.
+- **Every stream in `status`.** Each webhook target lists the streams it takes (`lifecycle`,
+  `lifecycle-refusals`, `intervention-detail`) with their own failures, next attempt, floor and
+  gaps. Within one pass each stream gets its share of the budget, so one backlog does not hold up
+  the others.
 
 ## Give each repository its own agent policy
 
