@@ -1,0 +1,15 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #175: signed backlog approvals; one effective grant (authorization-conflict, explicit replace); scan-and-run and attended watch; pulse heartbeat; checkout-unsafe links; repository fence; doctor keys; launches and tail; opt-in post-merge cleanup; lifecycle events.",
+  "breaking": null,
+  "covers": [
+    "e1752d36c7b3280c915ae2566aa5dc0efb7d0e3a",
+    "01367774f0a09067ca3ade9859ebdbd2f103bd9c",
+    "f691f447d5e26a31d764165b39469641adf34de3",
+    "dc5dc1c8d7d734b696e615f5eee6ceec19707555",
+    "2decb84fc5f603078af963f8c357758abe37364d",
+    "5197e2b2625fed16502f2b78c344051e0431d3ad"
+  ]
+}

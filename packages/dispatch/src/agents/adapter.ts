@@ -2,6 +2,7 @@ import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import type { AgentEntry } from "../config.ts";
 import { type AgentOutcome, OutcomeSchema, SCHEMAS, SECRET_ENV } from "../model.ts";
+import type { EffectivePolicy, PolicySupport } from "../policy.ts";
 import type { ProcessResult } from "../supervisor.ts";
 
 /**
@@ -34,6 +35,18 @@ export interface AgentCapabilities {
   cancellation: "process-group";
   /** The client never waits for a person: anything that would prompt is refused or ends. */
   interactive: false;
+  /**
+   * 0.4.0 (issue #175 revision, R1): which parts of a repository's agent policy this client can
+   * enforce. Absent: none (a repository in `enforce` mode refuses it unless acknowledged).
+   */
+  policy?: PolicySupport;
+  /**
+   * 0.4.0 (issue #175 revision, R3): how a person's answer reaches the agent. `checkpoint`: the
+   * run ends blocked with a typed request in its outcome, and an answer continues it as a new
+   * launch. Absent (`none`): a request in the outcome is not acted on (the job is `agent-blocked`).
+   * No adapter offers live pause and resume.
+   */
+  intervention?: "checkpoint" | "none";
 }
 
 export interface LaunchInput {
@@ -44,6 +57,16 @@ export interface LaunchInput {
   entry: AgentEntry;
   /** Git metadata directories a commit in `cwd` writes (absolute); for sandboxed clients. */
   gitWritable?: readonly string[];
+  /**
+   * 0.4.0: the repository's effective agent policy. In `enforce` mode an adapter that declares
+   * support configures its client to enforce it (and must not widen it); `entry` already carries
+   * the policy's PATH and variables.
+   */
+  policy?: EffectivePolicy;
+  /** Values of the variables the policy's MCP servers name (never a secret-looking name). */
+  mcpEnv?: Readonly<Record<string, string>>;
+  /** Revision 2 (R8): how to start the dispatcher's MCP proxy (its runtime and script). */
+  mcpProxy?: { executable: string; script: string };
 }
 
 export interface Launch {

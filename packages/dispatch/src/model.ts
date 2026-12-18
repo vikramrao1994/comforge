@@ -300,6 +300,36 @@ export const REASONS = [
    * policy pins (or the tracker stated no identity to weigh, under an enforcing policy).
    */
   "publisher-untrusted",
+  /**
+   * 0.4.0, issue #175 (added, never renamed). `authorization-conflict`: a different grant arrived
+   * while the job's effective grant is still live (unspent, unexpired, unrevoked); it is never
+   * silently substituted or merged, and only an explicit replace supersedes it.
+   * `checkout-unsafe`: the governed checkout holds a link that resolves outside it (a linked
+   * `.env`, a link into the primary checkout or the home directory), found before any launch.
+   */
+  "authorization-conflict",
+  "checkout-unsafe",
+  /**
+   * 0.4.0, issue #175 revision (added, never renamed), all found before a launch is spent.
+   * `policy-unenforceable`: the repository's agent policy has a part this client cannot enforce,
+   * and nobody acknowledged it. `policy-widened`: the checkout's own client settings would allow
+   * more than the policy (an allow rule outside it, a permission-bypassing mode).
+   * `preflight-failed`: the launch's environment cannot do the job as configured: a hook,
+   * validation or allowed command whose program is not on the agent's PATH, a validation command
+   * the policy denies, an MCP server that is missing or unsafe, a `.env` file provisioned into
+   * the checkout. The job's detail names the check; fixing it and retrying spends nothing more.
+   */
+  "policy-unenforceable",
+  "policy-widened",
+  "preflight-failed",
+  /**
+   * 0.4.0, issue #175 revision (R3): the agent stopped with a question or a permission request
+   * (an intervention request); the job waits for an authorized answer. The answer is data for a
+   * new launch under the same grant's remaining budget, never a grant of anything.
+   */
+  "awaiting-answer",
+  /** A transition's reason: an authorized answer was recorded and the job continues. */
+  "answered",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
@@ -329,6 +359,19 @@ export const OutcomeSchema = z
       .record(z.string(), z.unknown())
       .refine((c) => JSON.stringify(c).length <= 65_536, "at most 64 KiB")
       .optional(),
+    /**
+     * 0.4.0 (issue #175 revision, R3): with status `blocked`, what the agent needs from a person:
+     * a `question`, or a `permission` it lacks. Untrusted text; it grants nothing.
+     */
+    request: z
+      .object({
+        kind: z.enum(["question", "permission"]),
+        text: z.string().min(1).max(2000),
+        options: z.array(z.string().min(1).max(200)).max(8).optional(),
+        capability: z.string().min(1).max(200).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type AgentOutcome = z.infer<typeof OutcomeSchema>;
@@ -344,6 +387,21 @@ export const OUTCOME_JSON_SCHEMA = {
     summary: { type: "string", minLength: 1, maxLength: 2000 },
     title: { type: "string", minLength: 1, maxLength: 120 },
     completion: { type: "object" },
+    request: {
+      type: "object",
+      additionalProperties: false,
+      required: ["kind", "text"],
+      properties: {
+        kind: { type: "string", enum: ["question", "permission"] },
+        text: { type: "string", minLength: 1, maxLength: 2000 },
+        options: {
+          type: "array",
+          maxItems: 8,
+          items: { type: "string", minLength: 1, maxLength: 200 },
+        },
+        capability: { type: "string", minLength: 1, maxLength: 200 },
+      },
+    },
   },
 } as const;
 

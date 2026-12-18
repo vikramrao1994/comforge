@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_dispatch_intervention: a job's newest request detail from the host's feed, still sealed to the host's own key (never the text); refused as feed-unavailable (intervention-unsupported) for a feed without the query.",
+  "breaking": null,
+  "covers": ["c403440ba319d4936b7d2a14a2c78960e67dc2cb"]
+}

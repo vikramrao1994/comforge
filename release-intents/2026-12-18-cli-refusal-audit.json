@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Refused and failed lifecycle actions are audited at the service boundary under the initiative they resolved, apart from its record; StateStore gains audit and recordAudit; dispatch events --lifecycle-refusals and a refusal producer for delivery.",
+  "breaking": null,
+  "covers": [
+    "bb4444a8e63fe7336cb6ce30766d5c37c7af216e",
+    "34bc4d0ae40fd0bc31b132460ab4509ecda756f1"
+  ]
+}

@@ -209,6 +209,105 @@ describe("reads", () => {
     await s.close();
   });
 
+  test("issue #175: order newest reads the feed's tail and keeps the replay cursor separate", async () => {
+    world = createWorld();
+    const calls: unknown[] = [];
+    const tailing: DispatchFeed = {
+      ...feed("gadgets"),
+      tail: (o) => {
+        calls.push(o);
+        return { events: [{ seq: 9 }, { seq: 8 }], resumeAfter: 9 };
+      },
+    };
+    const s = await server(hostOf({ gadgets: tailing }));
+    const r = await s.call("comforge_dispatch_events", {
+      repository: "gadgets",
+      order: "newest",
+      pageSize: 2,
+    });
+    expect(r.isError).toBe(false);
+    expect(r.body.data.events).toEqual([{ seq: 9 }, { seq: 8 }]);
+    expect(r.body.data.resumeAfter).toBe(9);
+    expect(calls).toEqual([{ limit: 2 }]);
+    expect(r.body.summary).toContain("newest first");
+    // A cursor is oldest-first replay only: the two are never combined.
+    const both = await s.call("comforge_dispatch_events", {
+      repository: "gadgets",
+      order: "newest",
+      after: 3,
+    });
+    expect(both.isError).toBe(true);
+    await s.close();
+  });
+
+  test("issue #175 review: lifecycle events can be selected, and a newest page shrinks to fit", async () => {
+    world = createWorld();
+    const limits: number[] = [];
+    const big: DispatchFeed = {
+      ...feed("gadgets"),
+      tail: (o) => {
+        limits.push(o.limit ?? 0);
+        const n = o.limit ?? 20;
+        return {
+          events: Array.from({ length: n }, (_, i) => ({ seq: n - i, pad: "x".repeat(900) })),
+          resumeAfter: n,
+        };
+      },
+    };
+    const s = await server(hostOf({ gadgets: big }));
+    const r = await s.call("comforge_dispatch_events", {
+      repository: "gadgets",
+      order: "newest",
+      pageSize: 100,
+      types: ["io.comforge.lifecycle.recorded.v1"],
+    });
+    expect(r.isError).toBe(false);
+    expect(limits).toEqual([100, 50, 25]);
+    expect(r.body.data.pageSize).toBe(25);
+    await s.close();
+  });
+
+  test("issue #175: a feed without a tail says so, never reorders a page itself", async () => {
+    world = createWorld();
+    const s = await server(hostOf({ gadgets: feed("gadgets") }));
+    const r = await s.call("comforge_dispatch_events", { repository: "gadgets", order: "newest" });
+    expect(r.isError).toBe(true);
+    expect(r.body.code).toBe("feed-unavailable");
+    expect(JSON.stringify(r.body)).toContain("tail-unsupported");
+    await s.close();
+  });
+
+  test("revision 2, R7: a job's request detail is returned still sealed; a feed without the query says so", async () => {
+    world = createWorld();
+    const sealed = { alg: "x25519-hkdf-sha256-aes-256-gcm", ciphertext: "opaque" };
+    const job = `job-${"a".repeat(32)}`;
+    const withDetail: DispatchFeed = {
+      ...feed("gadgets"),
+      interventionDetail: (id: string) =>
+        id === job
+          ? { state: "available", requestId: `req-${"b".repeat(32)}`, event: { data: { sealed } } }
+          : { state: "missing", requestId: null, event: null },
+    };
+    const s = await server(hostOf({ gadgets: withDetail }));
+    const r = await s.call("comforge_dispatch_intervention", { repository: "gadgets", job });
+    expect(r.isError).toBe(false);
+    expect(r.body.data).toMatchObject({ state: "available", event: { data: { sealed } } });
+    const other = await s.call("comforge_dispatch_intervention", {
+      repository: "gadgets",
+      job: `job-${"c".repeat(32)}`,
+    });
+    expect(other.body.data.state).toBe("missing");
+    await s.close();
+    const old = await server(hostOf({ gadgets: feed("gadgets") }));
+    const refused = await old.call("comforge_dispatch_intervention", {
+      repository: "gadgets",
+      job,
+    });
+    expect([refused.isError, refused.body.code]).toEqual([true, "feed-unavailable"]);
+    expect(JSON.stringify(refused.body)).toContain("intervention-unsupported");
+    await old.close();
+  });
+
   test("a page too large for one result is read again smaller, never refused", async () => {
     world = createWorld();
     const limits: number[] = [];

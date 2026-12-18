@@ -24,6 +24,11 @@ export interface CommandContext {
   checkpoint(): void;
   /** The embedder's trusted host policy (defaults when none: the trusted configuration decides). */
   host: ResolvedHost;
+  /**
+   * cli 0.24.0 (issue #175, revision 2): the initiative this call resolved and loaded, as stored
+   * (set by `loadInitiative`): what a refusal of this call is audited under. Never caller input.
+   */
+  resolvedInitiative?: string;
 }
 
 /** Supplies the GitHub token for one trusted configuration; never written or logged. */
@@ -87,6 +92,7 @@ export async function loadInitiative(
 ): Promise<{ record: InitiativeRecord; trusted: ComforgeConfig }> {
   const record = await ctx.state.get(id);
   if (!record) return noLocalState(ctx.rt, ctx.repo.root, id, `; run comforge start ${id}`);
+  ctx.resolvedInitiative = record.operationId;
   if (record.cleanedAt)
     fail("stale", `${id} was cleaned up at ${record.cleanedAt}`, { initiative: id });
   const { config, digest } = trustedConfigAt(

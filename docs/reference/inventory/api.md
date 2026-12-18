@@ -6,7 +6,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecore-030"></a>
 
-## `@comforge/core` 0.4.0
+## `@comforge/core` 0.5.0
 
 ### `@comforge/core`
 
@@ -176,7 +176,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgegithub-070"></a>
 
-## `@comforge/github` 0.7.1
+## `@comforge/github` 0.8.0
 
 ### `@comforge/github`
 
@@ -625,7 +625,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.3.0
+## `@comforge/dispatch` 0.4.0
 
 ### `@comforge/dispatch`
 
@@ -634,16 +634,24 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ACTIVE_STATES` | constant | States in which a dispatcher holds the job's lease and may be doing something. |
 | `ADAPTER_PLACEHOLDERS` | constant | — |
 | `ADAPTER_SCHEMA` | constant | A declared adapter: a third-party coding-agent client described as data, in the dispatcher's own trusted local configuration. |
+| `ANSWER_MARKER` | constant | — |
+| `ANSWER_REFUSALS` | constant | Why an answer was not applied (closed codes). |
+| `ANSWER_SCHEMA` | constant | 0.4.0 (issue #175 revision, R3): portable human intervention, as a checkpoint and an answer. |
 | `AdapterDefinitionError` | class | — |
 | `AdapterDefinitionSchema` | schema | — |
 | `AgentEntrySchema` | schema | — |
+| `AgentPolicySchema` | schema | 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. |
 | `AgentRegistry` | class | — |
+| `AnswerRefusal` | class | — |
+| `AnswerSchema` | schema | — |
 | `AuthorizationRefusal` | class | — |
 | `AuthorizationSchema` | schema | — |
+| `BOUNDARY_MAX_ENTRIES` | constant | — |
 | `BUILT_IN_AGENTS` | constant | — |
 | `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
 | `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
 | `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
+| `CLEANUP_STATES` | constant | — |
 | `CLOUD_EVENTS_SPEC` | constant | — |
 | `CLOUD_EVENT_TYPES` | constant | The CloudEvents `type` of each journal event; a type is never renamed or reused. |
 | `COMMAND_ACTIONS` | constant | Remote dispatch control (0.3.0): the contracts an external host (a hosted control plane, an MCP host) uses to hand the owner's decisions to a local dispatche… |
@@ -652,6 +660,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `COMMON_PROVIDER_PATTERNS` | constant | Wording of the built-in clients' own provider errors. |
 | `CONTROL_OPERATION_MARKER` | constant | The idempotency marker of a published control comment: one comment per envelope. |
 | `CandidateSchema` | schema | One unit of work the dispatcher may run, exactly as it was verified at discovery. |
+| `CommandRule` | schema | A command an agent may run, as words (`bun test`, `sh check.sh`): the first word is the program, then at most seven fixed arguments, matched as a prefix. |
 | `CommandSchema` | schema | — |
 | `ConfigError` | class | — |
 | `ContinuationSchema` | schema | What a later launch is told about the earlier ones: typed identifiers only, validated here again. |
@@ -669,11 +678,19 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `INPUTS_SCHEMA` | constant | Verified artifact handoff: the files an owner's authorization names as inputs of one job, read by the supervisor (never by the agent, which holds no GitHub c… |
 | `INPUT_EXTENSIONS` | constant | The only types an input may have: documents, data and images an agent reads. |
 | `INPUT_SET_SCHEMA` | constant | — |
+| `INTERVENTION_DETAIL_EVENT_TYPE` | constant | A request's detail (its sanitized text, options and capability), sealed to one host's pinned recipient key and sent only to a webhook target that names that … |
+| `INTERVENTION_KINDS` | constant | — |
 | `InputSchema` | schema | — |
 | `InputSetSchema` | schema | — |
 | `JOB_STATES` | constant | — |
+| `LIFECYCLE_DATA_VERSION` | constant | — |
+| `LIFECYCLE_EVENT_TYPE` | constant | Lifecycle events (issue #175, H): the governed lifecycle's own durable record (start, verification, delivery, recovery, merge and cleanup), projected as Clou… |
+| `LIFECYCLE_OUTCOMES` | constant | — |
+| `LIFECYCLE_REFUSAL_EVENT_TYPE` | constant | A lifecycle action that was refused or failed, from the lifecycle's own refusal audit (kept apart from the initiative's record, which a refusal never changes). |
+| `LIFECYCLE_STEPS` | constant | What happened, from a closed set. |
 | `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
 | `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
+| `LifecycleDataSchema` | schema | — |
 | `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
 | `MAX_AUTHORIZATION_LIFETIME_MS` | constant | Dispatch authorization: the owner's decision that one exact unit of work may be run by a local agent. |
 | `MAX_COMMAND_LIFETIME_MS` | constant | A command acts soon or never: at most 24 hours. |
@@ -685,23 +702,31 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_LAUNCHES` | constant | — |
 | `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
+| `McpServerSchema` | schema | A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the agent's client from this exact program and arguments (`{checko… |
+| `NO_POLICY_SUPPORT` | constant | — |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
+| `OWNER_SCHEMA` | constant | One state directory per repository on this account (issue #175, AUTH-07). |
 | `OutcomeSchema` | schema | What the agent reports at the end. |
 | `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
+| `PREFLIGHT_CHECKS` | constant | 0.4.0 (issue #175 revision, R2): the launch preflight, in the launch's own context: the governed checkout the agent will work in, the PATH and policy it will… |
 | `PREPARED_ACTIONS` | constant | The control actions a record may carry: the authorization, and the three commands on one job. |
 | `PREPARED_REFUSALS` | constant | Why a persisted record was not restored. |
 | `PREPARED_SCHEMA` | constant | The schema of a portable prepared request, and the domain separator of its digest. |
 | `PREPARED_VERSION` | constant | The record format this build writes and reads. |
 | `PROVIDER_FAILURES` | constant | Why a provider refused a run, when the client's failure says so. |
+| `PROXY_REFUSAL` | constant | — |
 | `PinnedKeySchema` | schema | An Ed25519 public key the owner pinned, by its Comforge key id. |
 | `PreparedBindingSchema` | schema | What a record states about the work, independently of the payload it carries. |
 | `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
 | `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
 | `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
+| `REQUEST_TTL_MS` | constant | How long a request waits for its answer, and the longest an answer envelope may live. |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
+| `SEAL_ALG` | constant | Issue #175, owner revision 2 (R7): a payload sealed to one pinned recipient. |
 | `SECRET_ENV` | constant | Variables an agent never receives, whatever `passEnv` says: credentials of paid APIs and forges. |
+| `SealError` | class | — |
 | `SignersSchema` | schema | 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one repository, pinned by the dispatcher's owner here (never read … |
 | `StoreConflict` | class | — |
 | `TERMINAL_STATES` | constant | States nothing leaves. |
@@ -709,12 +734,19 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `agentEnvironment` | function | The agent's whole environment: a short allowlist, a PATH of the client's own directory, the configured directories and the system ones, and nothing secret. |
 | `agentPrompt` | function | The one prompt every agent receives: a fixed template filled with typed identifiers that were validated again here (repository name, ticket id, numbers, SHAs). |
 | `agentRegistryFor` | function | The registry a configuration describes: the built-in clients, plus the adapters it declares (`agents.adapters`). |
+| `answerBinding` | function | What a sealed answer's seal binds: the request it answers and the answer's own id. |
+| `answerComment` | function | The issue comment a host publishes for an answer: the envelope, and nothing it says is authority. |
+| `answerSigningBytes` | function | — |
+| `answersInComment` | function | Answer envelopes in a comment body: candidates for `verifyAnswer`, nothing more. |
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `canTransition` | function | — |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
+| `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
+| `claudePolicyTools` | function | — |
 | `clearStagedInputs` | function | Removes the staged input directories (and any half-staged one) under `parent`, and with `all` also the other files the dispatcher wrote there. |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
+| `commandAllowed` | function | Whether a command line (as words) is allowed by a policy's command prefixes. |
 | `commandSigningBytes` | function | — |
 | `commandsInComment` | function | Command envelopes in a comment body: candidates for `verifyCommand`, nothing more. |
 | `containsCredential` | function | — |
@@ -723,36 +755,59 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `controlOperationOf` | function | The operation id a control comment declares, when it has one. |
 | `createDispatchStore` | function | — |
 | `createDispatcher` | function | — |
+| `createMcpProxy` | function | — |
 | `declaredAdapter` | function | The adapter a definition describes. |
 | `defaultPaths` | function | Default locations, following the XDG base directories on every POSIX platform. |
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
+| `detailEventKey` | function | — |
+| `effectivePolicy` | function | The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. |
+| `entryUnder` | function | The client settings a launch uses under a policy: `enforce` replaces PATH and variables. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
 | `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
 | `eventMatches` | function | — |
 | `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
 | `failureClassOf` | function | The class of a job's reason. |
+| `fenceRepositories` | function | Claims each repository for `stateDirectory`, or reports which another directory holds. |
 | `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |
+| `firstFailure` | function | The first failure, which decides the job's reason; null when every check passed. |
 | `firstSemver` | function | — |
 | `fixtureSource` | function | A deterministic source for tests and demonstrations: it returns its references once. |
+| `generateSealKeys` | function | A new recipient key pair (PEM), for a host or a dispatcher. |
+| `gitTracked` | function | Git's own answer, in the fresh checkout, with a minimal environment. |
 | `githubPollSource` | function | Polls one repository's tracker. |
 | `heartbeatEvent` | function | A dispatcher heartbeat: not a journal event; its id is unique per instant. |
+| `hookWords` | function | A hook's command as words: the project-dir variable filled in, quotes and assignments dropped. |
 | `inputFromManifest` | function | The authorized input for a managed artifact, from its manifest (as `comforge artifacts list` or `@comforge/artifacts`' `list` reports it): what a host puts i… |
 | `inputSetDigest` | function | The canonical digest of an input set: what a host shows an owner, and what a job's events carry. |
 | `inputsBelongTo` | function | Every input names this job's own thread: its specification issue, or its revised pull request. |
+| `interventionBinding` | function | What the seal binds: every identity the detail belongs to. |
+| `interventionDetailEvent` | function | — |
 | `isolationProblem` | function | One sentence per problem code, for a person. |
 | `isolationReport` | function | — |
 | `jobIdFor` | function | — |
 | `jobIdOf` | function | The job id of a unit of work from the identifiers that make it, without a full candidate: what a host computes to name the job an owner approves (the dispatc… |
 | `journalProducer` | function | The dispatcher's journal as a producer: its own cursor (`eventKey`), its CloudEvents form. |
+| `lifecycleCloudEvent` | function | — |
+| `lifecycleEventId` | function | The stable id: the same repository, initiative, attempt and key always give the same id. |
+| `lifecycleEventKey` | function | The order of the lifecycle's events, and its cursor: time, then the step's place in the lifecycle (so facts recorded in the same instant keep their order: ve… |
+| `lifecycleRefusalEvent` | function | — |
+| `lifecycleRefusalId` | function | Stable per kind and first time: a repeat counted later keeps the id (sent once). |
 | `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
 | `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
+| `openInterventionDetail` | function | The host's side: checks a detail event against the request it expects (repository, job, request, and the head when it knows it), refuses an expired one, open… |
+| `openSeal` | function | Opens a sealed payload with the recipient's private key, under the binding it must carry. |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
 | `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
 | `parseAdapterDefinition` | function | Validates a definition as data (a parsed JSON value), or says what is wrong with it. |
 | `parseDispatchConfig` | function | — |
 | `parseDispatchEvent` | function | A delivery body as the published contract allows it, or a refusal naming the first field that is not. |
+| `parseInterventionDetailEvent` | function | A detail event as the contract allows it (shape, subject, source, id); never opened here. |
+| `parseLifecycleEvent` | function | A lifecycle event as the published contract allows it, or the first field that is not. |
+| `parseLifecycleRefusalEvent` | function | A refusal event as the contract allows it; the id is recomputed from the data. |
 | `planRecovery` | function | The plan after a failure. |
+| `policySummary` | function | A short, identifier-only view for events and `doctor` (no paths, no arguments). |
+| `prepareAnswer` | function | A host prepares an answer: validated, with the exact bytes its signer signs. |
 | `prepareAuthorization` | function | An unsigned authorization, validated: what a host shows the owner before asking to sign. |
 | `prepareCommand` | function | An unsigned command, validated. |
 | `preparedBytes` | function | The exact bytes a record's digest covers: its own schema as a domain separator, then the canonical JSON of the whole record. |
@@ -760,22 +815,34 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `presentationMatches` | function | Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the extension: an image is an image, a text file is text. |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
+| `refusalEventKey` | function | — |
+| `releaseRepositories` | function | Gives up what `stateDirectory` holds; another directory's entries are left as they are. |
 | `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
+| `requestIdFor` | function | A request's id: stable for one attempt's one request. |
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
+| `resolveProgram` | function | Where a program word resolves: on the agent's PATH, or (with a slash) in the checkout. |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
+| `runPreflight` | function | — |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
+| `scanCheckoutBoundary` | function | — |
+| `sealAnswerText` | function | For a host (revision 2, R7): the answer's text sealed to the dispatcher's own answer key (`doctor` names it), so the answer never sits in a comment in plain … |
+| `sealKeyId` | function | The id of an X25519 public key: SHA-256 of its SPKI DER, first 16 hex digits. |
+| `signAnswerThrough` | function | Signs through a host's own signer; the result is checked against its public key. |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
 | `signingBytes` | function | — |
 | `stageInputs` | function | Reads, verifies and stages the inputs of one attempt into `<parent>/inputs-<label>`, atomically: everything is written into a private staging directory, made… |
+| `startedAttempts` | function | Attempts that actually started (a failed spawn is not one): what the attempt limit counts. |
 | `stateDirectoryOf` | function | — |
 | `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
 | `systemHost` | function | — |
 | `systemProcesses` | constant | The default process port: real processes, process groups, pid and start-time identity. |
 | `toCloudEvent` | function | The CloudEvents form of one journal event. |
+| `toolSchemaDigest` | function | The digest a pin is compared with: SHA-256 of the canonical JSON of a tool's input schema. |
 | `validOutcome` | function | — |
 | `validateEnvelope` | function | Validates a signed envelope exactly as a dispatcher would (form, key, signature, lifetime), without binding it to a job: what a host checks before publishing… |
+| `verifyAnswer` | function | Form, key, signature and lifetime: binding to a request is the dispatcher's. |
 | `verifyCommand` | function | Verifies a command envelope's form, key, signature and lifetime. |
 | `verifyEnvelope` | function | Verifies an envelope's form, key and signature, and its lifetime at `now`. |
 | `verifyWebhook` | function | For a consumer: checks a delivery's signature over the exact raw body, in constant time, and refuses a timestamp more than `toleranceSeconds` (default 300) f… |
@@ -800,6 +867,11 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `ANSWER_MARKER` | constant | — |
+| `ANSWER_REFUSALS` | constant | Why an answer was not applied (closed codes). |
+| `ANSWER_SCHEMA` | constant | 0.4.0 (issue #175 revision, R3): portable human intervention, as a checkpoint and an answer. |
+| `AnswerRefusal` | class | — |
+| `AnswerSchema` | schema | — |
 | `AuthorizationRefusal` | class | — |
 | `AuthorizationSchema` | schema | — |
 | `COMMAND_ACTIONS` | constant | Remote dispatch control (0.3.0): the contracts an external host (a hosted control plane, an MCP host) uses to hand the owner's decisions to a local dispatche… |
@@ -809,9 +881,12 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CommandSchema` | schema | — |
 | `DELIVERY_MODES` | constant | — |
 | `INPUT_EXTENSIONS` | constant | The only types an input may have: documents, data and images an agent reads. |
+| `INTERVENTION_DETAIL_EVENT_TYPE` | constant | A request's detail (its sanitized text, options and capability), sealed to one host's pinned recipient key and sent only to a webhook target that names that … |
+| `INTERVENTION_KINDS` | constant | — |
 | `InputSchema` | schema | — |
 | `InputSetSchema` | schema | — |
 | `JOB_ID` | constant | — |
+| `MAX_ANSWER_LIFETIME_MS` | constant | — |
 | `MAX_AUTHORIZATION_LIFETIME_MS` | constant | Dispatch authorization: the owner's decision that one exact unit of work may be run by a local agent. |
 | `MAX_COMMAND_LIFETIME_MS` | constant | A command acts soon or never: at most 24 hours. |
 | `MAX_ENVELOPES_PER_COMMENT` | constant | Envelopes read from one comment, at most (a comment is 64 KiB, an envelope up to 8 KiB). |
@@ -828,18 +903,32 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
 | `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
+| `SEAL_ALG` | constant | Issue #175, owner revision 2 (R7): a payload sealed to one pinned recipient. |
+| `SealError` | class | — |
+| `answerBinding` | function | What a sealed answer's seal binds: the request it answers and the answer's own id. |
+| `answerComment` | function | The issue comment a host publishes for an answer: the envelope, and nothing it says is authority. |
+| `answerSigningBytes` | function | — |
+| `answersInComment` | function | Answer envelopes in a comment body: candidates for `verifyAnswer`, nothing more. |
 | `commandSigningBytes` | function | — |
 | `commandsInComment` | function | Command envelopes in a comment body: candidates for `verifyCommand`, nothing more. |
 | `controlComment` | function | The comment body that carries a signed authorization or command: a fixed description, the one envelope, and the operation marker. |
 | `controlOperationId` | function | A control comment's operation id: the same envelope published twice is one operation, so a host that lost the answer of its write can find its comment instea… |
 | `controlOperationOf` | function | The operation id a control comment declares, when it has one. |
+| `detailEventKey` | function | — |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
 | `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
+| `generateSealKeys` | function | A new recipient key pair (PEM), for a host or a dispatcher. |
 | `inputFromManifest` | function | The authorized input for a managed artifact, from its manifest (as `comforge artifacts list` or `@comforge/artifacts`' `list` reports it): what a host puts i… |
 | `inputSetDigest` | function | The canonical digest of an input set: what a host shows an owner, and what a job's events carry. |
+| `interventionBinding` | function | What the seal binds: every identity the detail belongs to. |
+| `interventionDetailEvent` | function | — |
 | `jobIdFor` | function | — |
 | `jobIdOf` | function | The job id of a unit of work from the identifiers that make it, without a full candidate: what a host computes to name the job an owner approves (the dispatc… |
+| `openInterventionDetail` | function | The host's side: checks a detail event against the request it expects (repository, job, request, and the head when it knows it), refuses an expired one, open… |
+| `openSeal` | function | Opens a sealed payload with the recipient's private key, under the binding it must carry. |
+| `parseInterventionDetailEvent` | function | A detail event as the contract allows it (shape, subject, source, id); never opened here. |
+| `prepareAnswer` | function | A host prepares an answer: validated, with the exact bytes its signer signs. |
 | `prepareAuthorization` | function | An unsigned authorization, validated: what a host shows the owner before asking to sign. |
 | `prepareCommand` | function | An unsigned command, validated. |
 | `preparedBytes` | function | The exact bytes a record's digest covers: its own schema as a domain separator, then the canonical JSON of the whole record. |
@@ -847,9 +936,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
+| `sealAnswerText` | function | For a host (revision 2, R7): the answer's text sealed to the dispatcher's own answer key (`doctor` names it), so the answer never sits in a comment in plain … |
+| `sealKeyId` | function | The id of an X25519 public key: SHA-256 of its SPKI DER, first 16 hex digits. |
+| `signAnswerThrough` | function | Signs through a host's own signer; the result is checked against its public key. |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signingBytes` | function | — |
 | `validateEnvelope` | function | Validates a signed envelope exactly as a dispatcher would (form, key, signature, lifetime), without binding it to a job: what a host checks before publishing… |
+| `verifyAnswer` | function | Form, key, signature and lifetime: binding to a request is the dispatcher's. |
 
 ### `@comforge/dispatch/events`
 
@@ -859,6 +952,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CLOUD_EVENT_TYPES` | constant | The CloudEvents `type` of each journal event; a type is never renamed or reused. |
 | `EVENT_DATA_VERSION` | constant | The `data.schemaVersion` of every Comforge dispatch CloudEvent. |
 | `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
+| `MAX_LIFECYCLE_SEEN` | constant | How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `WebhookTargetSchema` | schema | — |
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
@@ -900,7 +994,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.23.0
+## `@comforge/cli` 0.24.0
 
 ### `@comforge/cli`
 
@@ -937,7 +1031,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `capabilities` | function | — |
 | `checkManifest` | function | The generic checks: schema, triggers unique across categories, referenced files present. |
 | `classifyIntent` | function | Classifies a task. |
-| `cleanup` | function | R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable. |
+| `cleanup` | function | — |
 | `complete` | function | — |
 | `completionLinkBlock` | function | The completion-link block of a body, or null. |
 | `completionProtocol` | function | — |
@@ -1054,7 +1148,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.19.0
+## `@comforge/mcp` 0.20.0
 
 ### `@comforge/mcp`
 

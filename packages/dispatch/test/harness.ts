@@ -1,10 +1,11 @@
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { keyIdFor, type PublisherIdentity } from "@comforge/core";
 import { createMemoryLedger, type Ledger } from "@comforge/ledger";
 import {
+  type AgentAdapter,
   AgentRegistry,
   type ArtifactRead,
   type Authorization,
@@ -58,7 +59,12 @@ export type Behaviour =
   | "usage-limit"
   | "auth-lost"
   | "outage"
-  | "fake-limit-text";
+  | "fake-limit-text"
+  /** The spawn itself fails (the executable vanished): nothing runs. */
+  | "spawn-error"
+  /** 0.4.0 revision (R3): blocked, asking a question / for a permission (a credential in it). */
+  | "ask"
+  | "ask-permission";
 export type DeliverStep =
   | "complete"
   | "incomplete"
@@ -71,6 +77,11 @@ export type DeliverStep =
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
+  /** 0.4.0 revision: the repository's validation commands, as the lifecycle reports them. */
+  validation?: { name: string; run: string[] }[];
+  spawnErrors?: number;
+  /** The `--mcp-config` file each launch was given, read when it was spawned. */
+  mcpConfigs?: string[];
   issues: Map<
     number,
     {
@@ -116,6 +127,8 @@ export interface World {
   identity: { repository: string; repositoryId: number; defaultBranch: string };
   /** Refs `discover` returns. */
   discoverable: CandidateRef[];
+  /** When set, `discover` waits for it: a tracker read that hangs. */
+  discoverGate?: Promise<void>;
   /** Checkout heads by checkout path; the fake agent advances them. */
   heads: Map<string, { sha: string; clean: boolean }>;
   initiatives: Map<string, { checkout: string; stage: string; pullRequest: number | null }>;
@@ -173,6 +186,19 @@ export interface World {
   artifacts: Map<string, ArtifactRead> | null;
   /** Artifact reads, in order (`<kind>:<number>:<id>`). */
   artifactReads: string[];
+  /**
+   * The lifecycle's cleanup (issue #175, G); null = the port has no `cleanup` (an older
+   * embedder). `steps` are the step ids a plan lists; `results` script executed runs.
+   */
+  cleanup: {
+    steps: string[];
+    results: ("cleaned" | "incomplete" | "refused" | "authorization-required" | "throws")[];
+    calls: string[];
+    /** 0.4.0 revision: merges the lifecycle recorded as observed; refuse the next N asks. */
+    observed?: string[];
+    observeCalls?: string[];
+    refuseObserve?: number;
+  } | null;
 }
 
 export function newWorld(): World {
@@ -212,6 +238,7 @@ export function newWorld(): World {
     artifactReads: [],
     commentReads: [],
     commentFailures: 0,
+    cleanup: null,
   };
 }
 
@@ -227,6 +254,7 @@ export function tracker(world: World): TrackerPort {
     },
     async discover() {
       world.calls.push("discover");
+      if (world.discoverGate) await world.discoverGate;
       return world.discoverable;
     },
     async specification(issue) {
@@ -316,6 +344,9 @@ export function lifecycle(world: World): LifecyclePort {
     async agentSettingsChanged() {
       return world.settingsChanged.shift() ?? [];
     },
+    ...(world.validation !== undefined
+      ? { validationCommands: async () => world.validation ?? [] }
+      : {}),
     async head(checkout) {
       return {
         ...(world.heads.get(checkout) ?? { sha: HEAD, clean: true }),
@@ -399,6 +430,56 @@ export function lifecycle(world: World): LifecyclePort {
       if (step === "lost-response") throw new Error("socket hang up");
       return { delivery: "complete", pullRequest: i?.pullRequest ?? 77 };
     },
+    ...(world.cleanup
+      ? {
+          async cleanup(input: { initiative: string; pullRequest: number; execute: boolean }) {
+            const c = world.cleanup as NonNullable<World["cleanup"]>;
+            c.calls.push(
+              `${input.execute ? "execute" : "plan"}:${input.initiative}#${input.pullRequest}`,
+            );
+            if (!input.execute) return { status: "planned" as const, steps: [...c.steps] };
+            const r = c.results.shift() ?? "cleaned";
+            if (r === "throws") throw new Error("permission denied");
+            if (r === "refused")
+              throw new LifecycleError(
+                "refused",
+                "policy-denied",
+                "the checkout has uncommitted work",
+                {
+                  problem: "dirty",
+                },
+              );
+            if (r === "authorization-required")
+              throw new LifecycleError("refused", "authorization-required", "no grant for cleanup");
+            if (r === "incomplete")
+              return { status: "incomplete" as const, steps: [...c.steps], failedStep: c.steps[0] };
+            const i = world.initiatives.get(input.initiative);
+            if (i) i.stage = "cleaned";
+            return { status: "cleaned" as const, steps: [...c.steps] };
+          },
+          async observeMerge(input: {
+            initiative: string;
+            pullRequest: number;
+            mergedHead: string;
+          }) {
+            const c = world.cleanup as NonNullable<World["cleanup"]>;
+            c.observeCalls = [
+              ...(c.observeCalls ?? []),
+              `${input.initiative}#${input.pullRequest}`,
+            ];
+            if ((c.refuseObserve ?? 0) > 0) {
+              c.refuseObserve = (c.refuseObserve ?? 0) - 1;
+              throw new LifecycleError(
+                "refused",
+                "not-merged",
+                "the merge has not reached the base",
+              );
+            }
+            c.observed = [...(c.observed ?? []), `${input.initiative}#${input.pullRequest}`];
+            return { recorded: true };
+          },
+        }
+      : {}),
   };
 }
 
@@ -442,10 +523,23 @@ export function processes(world: World): ProcessPort {
             email: "someone@example.com",
           }),
         });
+      const agentId = path.basename(spec.executable) === "codex" ? "codex" : "claude-code";
+      const next =
+        world.agent.scripts?.[agentId]?.[0] ?? world.agent.script?.[0] ?? world.agent.behaviour;
+      if (next === "spawn-error") {
+        if (world.agent.scripts?.[agentId]?.length) world.agent.scripts[agentId]?.shift();
+        else if (world.agent.script?.length) world.agent.script.shift();
+        world.spawnErrors = (world.spawnErrors ?? 0) + 1;
+        return result({ code: null, spawnError: "ENOENT" });
+      }
+      const mcpAt = spec.args.indexOf("--mcp-config");
+      if (mcpAt >= 0) {
+        world.mcpConfigs = world.mcpConfigs ?? [];
+        world.mcpConfigs.push(readFileSync(spec.args[mcpAt + 1] as string, "utf8"));
+      }
       const pid = nextPid++;
       world.alive.add(pid);
       await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
-      const agentId = path.basename(spec.executable) === "codex" ? "codex" : "claude-code";
       const b =
         world.agent.scripts?.[agentId]?.shift() ??
         world.agent.script?.shift() ??
@@ -497,6 +591,31 @@ export function processes(world: World): ProcessPort {
           head.clean = b !== "dirty";
         }
         if (b === "blocked") return result({ stdout: done("blocked") });
+        if (b === "ask" || b === "ask-permission") {
+          const request =
+            b === "ask"
+              ? {
+                  kind: "question",
+                  text: `Which colour should the widget be?\u0007 (token ghp_${"x".repeat(36)})`,
+                  options: ["red", "blue"],
+                }
+              : {
+                  kind: "permission",
+                  text: "I need to run the release script.",
+                  capability: "Bash(sh release.sh:*)",
+                };
+          return result({
+            stdout: JSON.stringify({
+              type: "result",
+              structured_output: {
+                schema: SCHEMAS.outcome,
+                status: "blocked",
+                summary: "need a decision",
+                request,
+              },
+            }),
+          });
+        }
         if (b === "no-outcome") return result({ stdout: "{}" });
         // Words of a provider refusal in a run that succeeded: never read as one.
         if (b === "fake-limit-text")
@@ -570,6 +689,7 @@ export function rig(
     host?: HostFacts;
     fraction?: () => number;
     observability?: DispatcherOptions["observability"];
+    agents?: readonly AgentAdapter[];
   } = {},
 ): Rig {
   const world = options.world ?? newWorld();
@@ -590,7 +710,7 @@ export function rig(
   const dispatcher = createDispatcher({
     config: options.config ?? config(),
     store,
-    agents: new AgentRegistry(BUILT_IN_AGENTS),
+    agents: new AgentRegistry(options.agents ?? BUILT_IN_AGENTS),
     repositories: () => ({ tracker: tracker(world), lifecycle: lifecycle(world) }),
     processes: processes(world),
     clock: () => clock.now,

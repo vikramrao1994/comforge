@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_dispatch_events takes `order: \"newest\"` (never with `after`): the feed's newest events first with `resumeAfter` for a later replay; a host feed without `tail` is refused as `feed-unavailable` (`tail-unsupported`).",
+  "breaking": null,
+  "covers": [
+    "01367774f0a09067ca3ade9859ebdbd2f103bd9c",
+    "5197e2b2625fed16502f2b78c344051e0431d3ad"
+  ]
+}

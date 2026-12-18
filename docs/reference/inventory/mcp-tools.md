@@ -2,7 +2,7 @@
 
 <a id="mcp-tools-comforgemcp-0122"></a>
 
-# MCP tools (`@comforge/mcp` 0.19.0)
+# MCP tools (`@comforge/mcp` 0.20.0)
 
 Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `comforge-mcp` (stdio): `--apps`, `--compact-discovery`, `--dispatch-receiver`, `--dispatch-store`, `--no-knowledge`, `--offline`, `--profile`, `--repository`, `--summary-text`, `--tasks`, `--toolset`. Tools a checkout-free remote host serves: `comforge_capabilities`, `comforge_issue`, `comforge_pr`, `comforge_prs`, `comforge_comments`, `comforge_reviews`, `comforge_artifact`, `comforge_artifacts`, `comforge_artifact_content`.
 
@@ -37,4 +37,5 @@ Profiles: `read-only`, `reviewer`, `executor`, `publisher`. Launch flags of `com
 | `comforge_dispatch_status` | Dispatcher status | read-only, reviewer, executor, publisher | — | — | — | Use to see whether a repository's local dispatcher is alive and what its jobs are doing: last heartbeat and its freshness, job counts by state, retained events. Read-only, as reported by the dispatcher. |
 | `comforge_dispatch_jobs` | Dispatch jobs | read-only, reviewer, executor, publisher | — | — | — | Dispatch jobs of one repository, most recently updated first, optionally in one state. |
 | `comforge_dispatch_job` | Dispatch job | read-only, reviewer, executor, publisher | — | — | — | One dispatch job: its state, reason, head, pull request and newest events. |
-| `comforge_dispatch_events` | Dispatch events | read-only, reviewer, executor, publisher | — | — | — | Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor. |
+| `comforge_dispatch_intervention` | Dispatch request detail | read-only, reviewer, executor, publisher | — | — | — | The newest request a dispatched agent made on one job (available, expired or missing), with its detail still sealed to the host's own key: open it with openInterventionDetail. Never the plain text; answering is a signed answer the owner decides. |
+| `comforge_dispatch_events` | Dispatch events | read-only, reviewer, executor, publisher | — | — | — | Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor. order newest: the latest events first, with resumeAfter for a later replay. |

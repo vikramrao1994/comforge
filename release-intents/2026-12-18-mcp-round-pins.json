@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.24.0, @comforge/core 0.5.0 and @comforge/github 0.8.0, and peers @comforge/dispatch 0.4.0 (durable prepared approvals and lifecycle-aware dispatch events).",
+  "breaking": null,
+  "covers": [
+    "37fdd38550b6d5a4f993aa1f4b03d7f90bc352c2"
+  ]
+}

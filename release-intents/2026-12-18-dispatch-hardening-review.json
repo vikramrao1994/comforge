@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Review fixes: stale cleanup claims retaken and outcomes bound to their claim; cleanup only from automatic reconciles and bound to approved steps; unlaunchable grants not live; boundary walks packages; progress-gated heartbeat; lifecycle delivery by delivered ids; RepositoryFeed.tail optional.",
+  "breaking": null,
+  "covers": ["e080900c2f26f045a03201e3972f6baad2768d8c"]
+}

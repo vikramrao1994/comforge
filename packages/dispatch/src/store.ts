@@ -93,7 +93,19 @@ export interface Attempt {
   failure?: ProviderFailure | null;
   /** Whether this launch continued earlier work in the same checkout. */
   continuation?: boolean;
+  /**
+   * 0.4.0 (issue #175 revision, R2): false when the spawn itself failed (missing executable,
+   * permission): nothing ran, so it spent no launch and is no attempt. Absent: it started (or,
+   * while `launching`, may have: uncertain, never counted as unrun).
+   */
+  started?: boolean;
+  /** 0.4.0: the digest of the agent policy it ran under (`effectivePolicy`). */
+  policy?: string;
 }
+
+/** Attempts that actually started (a failed spawn is not one): what the attempt limit counts. */
+export const startedAttempts = (j: { attempts: readonly Attempt[] }): number =>
+  j.attempts.filter((a) => a.started !== false).length;
 
 /** A verified owner-signed command, reserved on its job until it is applied or refused. */
 export interface PendingCommand {
@@ -106,6 +118,82 @@ export interface PendingCommand {
   envelopeDigest: string;
   expiresAt: string;
   reservedAt: string;
+}
+
+export const CLEANUP_STATES = [
+  "awaiting-merge",
+  "eligible",
+  "awaiting-authorization",
+  "cleaning",
+  "cleaned",
+  "skipped",
+  "blocked",
+  "failed",
+] as const;
+export type CleanupStateName = (typeof CLEANUP_STATES)[number];
+
+export interface CleanupState {
+  state: CleanupStateName;
+  /** A stable code: closed-unmerged, head-changed, revision-active, cleanup-manual, ... */
+  reason: string | null;
+  pullRequest: number;
+  /** The head the provider reported merged; the published head it was bound to. */
+  mergedHead: string | null;
+  publishedHead: string | null;
+  mergeObservedAt: string | null;
+  /** The lifecycle's step ids, from its plan (or the run). */
+  steps: string[];
+  attempts: number;
+  /** When `cleaning` was claimed: a claim older than a lease may be taken again. */
+  claimedAt: string | null;
+  /**
+   * 0.4.0 (issue #175 revision, R4): the lifecycle recorded the merge as observed (its own
+   * timeline), whatever the cleanup mode. Absent or false: not yet (asked again on a recheck).
+   */
+  lifecycleObserved?: boolean;
+  updatedAt: string;
+}
+
+/**
+ * 0.4.0 (issue #175 revision, R3): a request an agent made, and its answer. The texts are
+ * untrusted, sanitized and bounded; the journal carries only ids and digests.
+ */
+export interface InterventionRecord {
+  requestId: string;
+  kind: "question" | "permission";
+  text: string;
+  options: string[];
+  capability: string | null;
+  attempt: number;
+  specDigest: string;
+  head: string;
+  createdAt: string;
+  expiresAt: string;
+  state: "pending" | "answered" | "expired" | "cancelled" | "superseded";
+  answer: {
+    answerId: string;
+    text: string;
+    digest: string;
+    by: {
+      source: "local" | "signed";
+      keyId: string | null;
+      via: "local" | "file" | "issue-comment";
+    };
+    at: string;
+    /** The launch that was given it; absent until one was. */
+    consumedBy?: number;
+  } | null;
+}
+
+/** 0.4.0: what one grant did for a job (identifiers and closed codes only). */
+export interface GrantReceipt {
+  authorizationId: string;
+  /** The signing key; null for a local grant. */
+  keyId: string | null;
+  via: "local" | "file" | "issue-comment";
+  outcome: "applied" | "refused" | "deferred";
+  reason: string | null;
+  at: string;
 }
 
 export interface JobRecord extends LedgerRecord {
@@ -174,8 +262,40 @@ export interface JobRecord extends LedgerRecord {
     reason: string | null;
     at: string;
   }[];
+  /**
+   * 0.4.0 (issue #175 revision, R5): a durable receipt for every grant this job was given or read
+   * whose signature verified (or that was given locally): applied, refused (with its closed
+   * reason) or deferred. Newest last, bounded. A grant signed by an untrusted key gets none.
+   */
+  grantLog?: GrantReceipt[];
+  /** 0.4.0 revision: grants refused for a conflict (kept apart from the bounded receipts). */
+  refusedGrants?: string[];
+  /** 0.4.0 (revision, R3): the newest intervention request (pending or settled), and the last 10. */
+  intervention?: InterventionRecord | null;
+  interventions?: InterventionRecord[];
+  /**
+   * 0.4.0 (issue #175 revision, R2): the launch preflight's last failure and how many there were.
+   * None spent a launch; an owner fixes the named cause and retries with the same grant.
+   */
+  preflight?: {
+    failures: number;
+    last: {
+      check: string;
+      reason: string;
+      source: string;
+      retryable: boolean;
+      remediation: string;
+      at: string;
+    } | null;
+  } | null;
   /** 0.3.0: the verified inputs staged for the last launch: the set's digest and how many. */
   inputs?: { digest: string; staged: number; missing: number } | null;
+  /**
+   * 0.4.0 (issue #175): the cleanup after the owner merged the delivered pull request. Its own
+   * record: the job stays `completed` whatever happens here, and a failed cleanup never rewrites
+   * a successful delivery.
+   */
+  cleanup?: CleanupState | null;
   ci?: {
     state: "none" | "pending" | "passing" | "failing" | "stale";
     head: string;

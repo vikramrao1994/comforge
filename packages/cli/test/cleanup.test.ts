@@ -4,6 +4,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createFileLedger } from "@comforge/ledger/file";
 import { openContext } from "../src/context.ts";
+import { createLifecycleServices } from "../src/services.ts";
 import { baseConfig, createWorld, type World } from "./harness.ts";
 
 // R8: cleanup proves the merge reached the base, removes only an isolated, fully published
@@ -357,5 +358,46 @@ describe("R8: a pull request brought up to date with its base before the merge",
     const r = await cleanup(world, "--execute");
     expect(r.code).toBe(0);
     expect(r.json.accepted).toBeUndefined();
+  });
+});
+
+describe("issue #175: an embedder bounds the cleanup it runs (service options)", () => {
+  test("a pending step outside allowSteps is refused before anything is removed", async () => {
+    world = createWorld();
+    const { checkout, pr } = await merged(world);
+    const services = createLifecycleServices({ runtime: world.rt() });
+    const r = await services.cleanup({
+      target: String(pr),
+      execute: true,
+      allowMissingCompletion: true,
+      allowSteps: ["mark-cleaned"],
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("policy-denied");
+    expect(existsSync(checkout)).toBe(true);
+  });
+
+  test("a pull request of another initiative than the expected one is refused first", async () => {
+    world = createWorld();
+    const { checkout, pr } = await merged(world);
+    const services = createLifecycleServices({ runtime: world.rt() });
+    const r = await services.cleanup({
+      target: String(pr),
+      execute: true,
+      allowMissingCompletion: true,
+      expectInitiative: "OTHER-9",
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("conflict");
+    expect(existsSync(checkout)).toBe(true);
+    const ok = await services.cleanup({
+      target: String(pr),
+      execute: true,
+      allowMissingCompletion: true,
+      expectInitiative: TICKET,
+      allowSteps: ["remove-checkout", "delete-local-branch", "mark-cleaned"],
+    });
+    expect(ok.ok).toBe(true);
+    expect(existsSync(checkout)).toBe(false);
   });
 });

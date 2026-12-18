@@ -840,6 +840,395 @@ if (again.stage === "restored") await control.submit(principal, "widgets", { req
   dispatch configuration. Keep the signing key off the dispatcher's machine and out of agents,
   and revoke its key id here if it is lost.
 
+## Run it attended, without a loop of your own
+
+From dispatch 0.4.0 you do not write a shell loop around `run --once`. Two supported ways:
+
+```sh
+npx comforge dispatch run --once --scan --execute     # one cycle: scan, apply controls, run one job
+npx comforge dispatch watch --execute --attended      # the loop, while you sit at this terminal
+```
+
+- `run --once --scan` scans (recording, with the control poll) before it chooses the job, so an
+  approval you published is observed and applied in the same command.
+- `watch --attended` is for the `attended` deployment only, and only from a terminal you are at:
+  stdin and stdout must be a terminal (`attended-not-interactive` otherwise), and closing that
+  terminal (SIGHUP) drains the loop like a first Ctrl-C. It never relaxes a `dedicated-user` or
+  `container` deployment whose checks fail.
+- **What it is not.** The agent still runs as your operating-system user and can read what you
+  can. Attended mode is a convenience for a trusted operator, not isolation from a hostile agent.
+  A terminal multiplexer (tmux, screen) counts as a terminal: detaching it is not leaving.
+- While an agent runs, the heartbeat and webhook delivery keep going on their own timer (a third
+  of `events.staleAfterSeconds`, at most 30 seconds), so a long run is visible mid-run. The
+  heartbeat says the dispatcher made progress recently or is sleeping between cycles on purpose:
+  a loop stuck on a hung read stops it and goes stale, and a dead process never looks alive.
+
+One state directory per repository: two dispatchers with different state directories would each
+spend the same signed authorization, so the second is refused (`repository-owned-elsewhere`)
+before it records anything. The registry is per account (`$XDG_STATE_HOME/comforge/dispatch-owners`):
+it does not see another account or machine, and the dispatcher makes no exactly-once claim across
+them. To move a repository to another state directory, stop the old dispatcher and delete the
+repository's entry there.
+
+### One authorization at a time
+
+A job carries one effective authorization. A second one (local or signed) is refused with
+`authorization-conflict` while the first can still launch: unspent, unexpired, unrevoked, bound to
+the job's current work. Budgets are never merged. To narrow or replace it on purpose:
+
+```sh
+npx comforge dispatch authorize job-4c29d9… --grant narrower.json --replace
+```
+
+The `authorized` event records which authorization was replaced. `status` names the effective one
+(`authorization.source`, `authorizationId`, `keyId`) and the budget (`launches.used`, `authorized`,
+`remaining`, never more than `limits.maxAttempts` still allows). A grant whose budget is spent,
+expired or revoked never blocks a new one.
+
+### Approve work that was already published
+
+With `bootstrap: "preview"`, the first scan of a repository queues none of its existing backlog.
+An owner-signed approval posted on one of those issues still counts: the first scan reads each
+backlog issue's thread (with `authorization.issueComments`), queues the item whose authorization
+verifies for exactly it (key, repository, ticket, issue, digest, expiry, agents, unspent nonce),
+and applies it after the thread's cancels and revokes. Everything else in the backlog stays
+unqueued.
+
+## Keep the agent inside its checkout
+
+Before a launch is spent, the governed checkout is walked (installed packages included, up to
+200,000 entries) for links that resolve outside it. A linked `.env` (or any link into the primary
+checkout or your home directory) blocks the job as `checkout-unsafe`, with only the link's name in
+the job. Nothing is read from the file. `dispatch doctor` warns when the primary checkout holds
+`.env` files, by name, so you fix a checkout setup that links them before the first job.
+
+What this check is not:
+
+- **Copies and hard links.** A setup step that copies a secret file into the checkout cannot be
+  told apart from a committed file. Do not provision secrets into a governed checkout.
+- **A sandbox.** Command and hook allowlists are checks inside the agent client. They are not an
+  operating-system boundary and do not confine the network. Use a `container` or `dedicated-user`
+  deployment for that.
+
+If your checkout setup links `.env` from the primary checkout today, change it to write a
+placeholder (or nothing) and give secrets to the processes that need them outside the agent's
+checkout. The dispatcher refuses the link until then.
+
+## Clean up after you merge
+
+The dispatcher's job is complete when its pull request is published. From dispatch 0.4.0 it can
+also observe your merge and run the lifecycle's own `cleanup`, per repository, if you ask:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "repositories": {
+    "widgets": {
+      "repository": "acme/widgets",
+      "repositoryId": 4242,
+      "checkout": "/work/widgets",
+      "cleanup": { "mode": "execute" }
+    }
+  }
+}
+```
+
+| `mode` | After your merge |
+|---|---|
+| absent | nothing is watched |
+| `manual` (default when the section is present) | the merge is observed and recorded; nothing is removed (`awaiting-authorization`, `cleanup-manual`) |
+| `plan` | the lifecycle's exact steps are recorded (`eligible`); nothing runs |
+| `execute` | the lifecycle's `cleanup` runs those steps, with its own checks and authorization |
+
+- **What it may remove.** Only what the dispatcher made: its checkout, the initiative's local
+  branch, and the lifecycle's own "cleaned" mark. Deleting the remote branch needs
+  `"remoteBranch": true` here and the repository's own `cleanup.deleteRemoteBranch` and
+  `branches:delete` capability. Fast-forwarding the primary checkout and the repository's `after`
+  commands need `"primary": true`. Any other step waits for you (`step-not-allowed`). The cleanup
+  that runs is bound to the steps approved: the lifecycle refuses anything else before a step runs.
+- **What stops it.** A pull request closed without a merge (`skipped`, `closed-unmerged`); merged
+  at another head than the one published (`blocked`, `head-changed`); a revision of the pull
+  request still running (`revision-active`); the lifecycle refusing (a dirty checkout, a grant it
+  needs). An adopted pull request's branch is never deleted.
+- **What it never does.** Merge, approve, or rewrite a delivery. The job stays `completed`; the
+  cleanup is its own record (`status` shows `cleanup.state`), so a failed cleanup never turns a
+  delivered job into a failed one. A failure is retried at most five times.
+- **How long.** A delivered pull request is watched for `watchDays` (14 by default), never longer
+  than `retention.days`. Waiting states are re-read at most every five minutes.
+
+Whatever the mode, the merge enters the lifecycle's own timeline as observed (verified by the
+lifecycle: merged at the published head and on the base), so a merge left for you is not missing
+from it. Recording it removes nothing.
+
+To clean up by hand instead: `npx comforge cleanup <PR> --execute`.
+
+## Lifecycle events
+
+The dispatcher's events describe its jobs. The lifecycle keeps its own record of every
+initiative: start, each verification, delivery, publication, completion, writes, the observed
+merge and cleanup. From dispatch 0.4.0 that record is projected as CloudEvents
+(`io.comforge.lifecycle.recorded.v1`), initiatives you ran by hand included:
+
+```sh
+npx comforge dispatch events --lifecycle --limit 50
+```
+
+- **Read, deliver, receive.** A webhook target with `"lifecycle": true` is sent them beside the
+  journal's events, and a receiver source with `"lifecycle": true` accepts them under the same
+  repository scope and identity pins. Both are off by default, so an older receiver is never sent
+  the type. A receiver that refuses them holds the stream (with backoff) rather than draining it.
+- **Identity and order.** An event's id is derived from the repository, initiative, attempt and
+  the record entry it comes from, so it never changes across restarts. Events are ordered by time,
+  then by the step's place in the lifecycle. There is no total order across producers.
+- **Completeness.** Events come only from what the lifecycle recorded: an action taken outside it
+  (a merge, a deleted branch) appears once the lifecycle observed it (`origin:
+  "observed-external"`). Refusals write no lifecycle state, so they are not lifecycle events. A
+  fact the record holds no time for (a record written before `startedAt` existed) is left out.
+- **What is in one.** Identifiers and closed codes only: no free text, prompt, log, URL or host
+  path.
+- **How far back.** A fact older than the retention (`retention.days`) is not sent. Each target
+  keeps at most 20,000 delivered ids; when older ones are dropped, the floor rises to the newest
+  dropped time (`floorAt` in its delivery state, kept across restarts), so nothing at or below it
+  is sent again.
+- **Gaps are reported, not hidden.** A fact that becomes readable only after the floor passed it
+  (a repository unreadable for a while) is not sent. It is counted as a late arrival
+  (`lateBelowFloor`, with `lastGapAt`, under the target's `lifecycle` in `status`). The local
+  record stays authoritative: reconcile that window from `dispatch events --lifecycle`. Delivery
+  is at least once with deduplication by id, never exactly once.
+- **Refused actions.** A lifecycle action that was refused or failed (start, verify, deliver,
+  cleanup, recover and the rest, by hand or by the dispatcher) leaves a bounded audit record beside
+  the initiative's, never in it: the command, the error code, the outcome, when and how often.
+  `dispatch events --lifecycle-refusals` reads them as `io.comforge.lifecycle.refused.v1`, sent to
+  targets with `"lifecycleRefusals": true` and accepted by receiver sources that opt in the same
+  way. They say an action was turned down, never that anything happened. An unknown initiative and
+  a usage error leave nothing. Each kind is sent once: its `count` is as of that first send, so read
+  the audit itself (`--lifecycle-refusals`, or `comforge status`) for the current count. A reader
+  that pages by cursor can miss a refusal recorded a moment late by another process; delivery to a
+  target cannot, because it tracks delivered ids.
+- **Every stream in `status`.** Each webhook target lists the streams it takes (`lifecycle`,
+  `lifecycle-refusals`, `intervention-detail`) with their own failures, next attempt, floor and
+  gaps. Within one pass each stream gets its share of the budget, so one backlog does not hold up
+  the others.
+
+## Give each repository its own agent policy
+
+By default an agent runs under its client's global settings (`agents.clients.<id>`), the same in
+every repository. From dispatch 0.4.0 a repository can carry its own policy, and in `enforce`
+mode that policy is the whole of what the agent gets:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "repositories": {
+    "widgets": {
+      "repository": "acme/widgets",
+      "repositoryId": 4242,
+      "checkout": "/work/widgets",
+      "agentPolicy": {
+        "mode": "enforce",
+        "commands": ["bun test", "bun run lint"],
+        "mcp": {
+          "knowledge": {
+            "command": "/usr/local/bin/comforge-mcp",
+            "args": ["--profile", "read-only", "--repository", "{checkout}"],
+            "tools": ["comforge_knowledge_search", "comforge_knowledge_get"],
+            "readOnly": true
+          }
+        },
+        "path": ["/opt/homebrew/bin"],
+        "requires": ["bun"]
+      }
+    }
+  }
+}
+```
+
+- **Commands.** Plain words, matched as a prefix (`bun test` allows `bun test --watch`). No shell
+  syntax: a rule cannot hide a second command. The Git and Comforge commands every job needs are
+  always allowed. Nothing in `agents.clients.<id>.allowedTools` is added.
+- **MCP.** Only the servers listed, started from that program with those arguments (`{checkout}` is
+  the governed checkout). The checkout's own `.mcp.json` and your user-level servers are not
+  loaded. By default a server is `proxied`: the dispatcher's own MCP proxy starts it and admits
+  only the `tools` you list, from the server's own inventory. It never admits one the server marks
+  destructive, or one whose input schema differs from its `pins` (a SHA-256 of the schema), and it
+  refuses every other call, resource, prompt and server-to-client request before it reaches
+  either side. What the server says about itself never grants anything. The server runs in a
+  private directory outside any checkout, with only the variables you name (`env`) and a small
+  base. An argument that is a relative path is refused. What still reaches the agent from the
+  server: its notifications, its `initialize` instructions and the descriptions of admitted tools.
+  That is untrusted text and grants nothing, but it can try to steer the agent like any other text
+  it reads. A server started as is
+  must say `"mode": "declared"`: `readOnly` and `tools` are then only your word, and `dispatch
+  policy` shows it as unverified.
+- **Variables and PATH.** Only `env` here, besides the dispatcher's small base set; secret-looking
+  names are refused. PATH is `path` here, plus the client's own directory and the system
+  directories (`/usr/local/bin`, `/opt/homebrew/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`).
+- **Settings.** User and local settings files are not loaded, so they cannot widen the list. The
+  repository's committed `.claude/settings.json` still applies (its hooks run), and a launch is
+  refused (`policy-widened`) if it allows more than the policy, holds any key besides `hooks`,
+  `permissions` and `$schema` (`env`, helper commands and plugins change what runs), or cannot be
+  read. The agent may not edit `.claude/` or `.mcp.json` during the run.
+
+Each client enforces what it can:
+
+| Client | Commands | MCP | User settings |
+|---|---|---|---|
+| Claude Code | enforced (its allowlist) | enforced (strict MCP configuration) | left out |
+| Codex | not enforced: its own sandbox decides | not enforced | applied |
+| OpenCode, declared adapters | not enforced | not enforced | applied |
+
+A client that cannot enforce a part is refused for that repository (`policy-unenforceable`),
+before a checkout is made, unless you accept it explicitly:
+`"unenforced": { "codex": { "commands": "acknowledged", "mcp": "acknowledged" } }`.
+
+See what a launch would get before it runs:
+
+```sh
+npx comforge dispatch policy --repository widgets
+```
+
+What each part enforces, and by whom:
+
+| Part | Enforced by | What it does not do |
+|---|---|---|
+| command rules (`commands`) | Claude Code's allowlist, configured by the dispatcher | limit what an allowed command runs or reads |
+| MCP server selection | Claude Code's strict MCP configuration | limit what a selected server does |
+| MCP tool operations (`proxied`) | the dispatcher's MCP proxy | prove that an admitted tool only reads: admitting it is your decision |
+| filesystem and network confinement | only a `dedicated-user` or `container` deployment | anything about the agent's commands |
+
+Codex, OpenCode and declared adapters enforce none of the first three; for them each part is
+refused until you acknowledge it (`unenforced`).
+
+What a policy is not: the client's own permission checks, configured by the dispatcher. It is not
+an operating-system sandbox, does not confine the network, and does not limit what an allowed
+command reads. A command that runs code from the checkout (`bun test`, `sh check.sh`, `make`, an
+interpreter) runs whatever the agent wrote there: such a rule narrows the list, it does not confine
+the agent. The repository's hooks are its own commands and run outside the list. For confinement,
+use a `dedicated-user` or `container` deployment.
+
+## What is checked before a launch
+
+Before a launch is spent, in the checkout and with the PATH and policy the agent will have:
+
+- the policy can be enforced (or is acknowledged);
+- each program in `requires` is on the agent's PATH;
+- each project hook's program is on the agent's PATH (a hook that cannot run denies every call);
+- each of the repository's validation commands is present and, under an enforced policy, allowed;
+- each allowed command's program exists;
+- each MCP server's program is a regular executable, outside any checkout, not writable by others;
+- no `.env` file was provisioned into the checkout (a committed one is the repository's own; one
+  Git does not track is refused as `checkout-unsafe`), and no link leads out of it;
+- the checkout's settings do not allow more than an enforced policy.
+
+A failure blocks the job with its check, a sentence saying what to fix and where (`status` shows
+it as `nextAction: fix-then-retry`), and spends no launch. Fix it and `dispatch retry JOB`: the same
+authorization runs. A spawn that fails (the executable vanished) is not a launch either. These are
+passive checks: nothing from the repository is run to perform them.
+
+## When the agent asks
+
+None of the supported clients can pause a headless run and wait for you. So an agent that needs a
+decision ends its run `blocked` with a request (a `question`, or a `permission` it lacks), and the
+job waits (`awaiting-answer`). `status` shows the request as untrusted text:
+
+```sh
+npx comforge dispatch answer job-4c29d9… --request-id req-1f0c… --text "Use the blue variant."
+npx comforge dispatch answer job-4c29d9… --request-id req-1f0c… --text "Use the blue variant." --execute
+```
+
+- **Bound and used once.** The answer is for exactly that job, specification, request and checkout
+  head. A second answer, an expired request (72 hours), a cancelled job or changed work is refused.
+- **Continued within the grant.** The job continues as a new launch in the same checkout, with the
+  answer as a data file, only if its authorization still has a launch left. Otherwise the answer is
+  recorded and the job waits for a new authorization.
+- **It grants nothing.** Not a tool, command, MCP server, launch or delivery. A permission request
+  is answered with words. To let the agent do more, change the repository's policy.
+- **From a host.** Without local authorization (`authorization.local: false`), answers are
+  owner-signed (`comforge-dispatch-answer/v1`): `@comforge/dispatch/control` prepares and signs one
+  (`prepareAnswer`, `signAnswerThrough`) and formats the issue comment (`answerComment`). The
+  control poll reads it, like a signed command. `dispatch answer JOB --grant FILE` takes one from a
+  file.
+- **What events carry.** The request's id, kind and state, never its text. On the dispatcher's
+  machine `status` shows the question; a remote host gets it sealed (below).
+
+### Answer from a hosted control plane
+
+A host that answers requests remotely gets each pending request's detail sealed to its own key.
+Nothing opens an inbound port on the dispatcher's machine, and no Comforge service is involved.
+
+1. The host makes an X25519 key pair (`generateSealKeys` from `@comforge/dispatch/control`) and
+   keeps the private key. The dispatcher's operator pins the public key on the host's webhook
+   target:
+
+   ```json [~/.config/comforge/dispatch.json (excerpt)]
+   {
+     "events": {
+       "webhooks": [
+         {
+           "id": "host",
+           "url": "https://host.example/comforge/events",
+           "secretEnv": "COMFORGE_HOST_WEBHOOK_SECRET",
+           "repositories": ["acme/widgets"],
+           "interventionDetail": {
+             "recipientKeyId": "3f2a…",
+             "recipientPublicKeyPem": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"
+           }
+         }
+       ]
+     }
+   }
+   ```
+
+2. While a request is pending and unexpired, its detail goes to that target alone
+   (`io.comforge.dispatch.intervention.detail.v1`). Its sanitized text, options and capability are
+   sealed (X25519, HKDF-SHA256, AES-256-GCM), bound to the repository, job, request, kind,
+   specification, head and expiry. Another target, the log and the default feed never see the
+   text.
+3. The host's receiver keeps it from a source with `"interventionDetail": true`, in that
+   repository's feed. After checking its principal may see the repository, the host reads it
+   (`feed.interventionDetail(jobId)` or the MCP tool `comforge_dispatch_intervention`, still sealed)
+   and opens it with
+   `openInterventionDetail(event, privateKey, { repositoryId, jobId, requestId, head, specDigest }, now)`,
+   every field taken from the host's own record of the job. A detail for another request,
+   specification, head or recipient, or an expired one, is refused. The feed offers only details
+   from the source that sends that job's own events, for the request those events say is pending.
+   Once answered, it says so (`answered`). Another source scoped to the same repository cannot make the host
+   show its text; at worst, by sending first, it can keep the detail from showing until the
+   request expires. Give each repository one dispatcher, as for everything else here. The text is
+   untrusted data to show a person, never an instruction.
+4. The owner decides. The host prepares the answer (`prepareAnswer`) and signs it with the owner's
+   signer (`signAnswerThrough`); nothing signs by itself. To keep the answer's text out of the
+   comment, it seals the text to the dispatcher's answer key (`sealAnswerText`; the dispatcher's
+   operator sets `authorization.answerKeyFile`, and `doctor` prints its public key). It then
+   publishes the comment (`answerComment`) through its governed comment tool. The control poll reads
+   it, opens it, binds it and records it once, and `status` and the feed show it answered.
+
+Migrating an existing host:
+
+- pin its key on its target;
+- let its receiver source keep details;
+- replace any local `status` reading with the feed query and `openInterventionDetail`;
+- seal answers once the dispatcher has an answer key.
+
+Nothing else changes: grants, commands and the answer's binding are the same.
+
+## Read what a job needs
+
+`dispatch status` says, per job:
+
+- `nextAction`: what is needed now: `authorize`, `authorize-again`, `fix-then-retry` (with the
+  preflight's remediation), `answer`, `retry`, `recover`, `wait-for-recovery`, `cleanup`, or nothing;
+- `grants`: a receipt for each grant the dispatcher read for it: `applied`, `refused` (with the
+  reason, such as `authorization-conflict` or `authorization-expired`) or `deferred`. A grant
+  signed by a key this repository does not trust gets no receipt;
+- `launches`: used, started, and how many remain (never more than `limits.maxAttempts` allows);
+- `activity`: the last event and, while an agent runs, for how long. Never its output.
+
+And for the dispatcher: `heartbeat` (its loop is alive), `polls` (each repository's last good and
+failed poll) and `webhooks` (delivery). They are separate on purpose: a fresh heartbeat with a
+failing poll means grants published now are not being read.
+
+A host that published a grant reads the job's `grants` in the feed: a grant absent from them has
+not been observed yet; one there says what happened to it.
+
 ## Next steps
 
 - Every command, configuration key and job reason: [CLI reference, local dispatch](../reference/cli.md#local-dispatch).

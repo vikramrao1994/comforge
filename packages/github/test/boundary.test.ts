@@ -12,9 +12,10 @@ import { pathToFileURL } from "node:url";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "..");
 const SOURCE_ROOT = join(PACKAGE_ROOT, "src");
-// Both core lines: 0.2.0 adds command scopes, and a consumer pinning it must share one core copy.
+// Core 0.5.0: the publisher identity this adapter reports is the type core 0.5.0's provenance
+// contract weighs (issues #174 and #175), so earlier core lines are no longer compatible.
 const ALLOWED_PACKAGES: Record<string, string> = {
-  "@comforge/core": "^0.1.2 || ^0.2.0 || ^0.3.0 || ^0.4.0",
+  "@comforge/core": "^0.5.0",
   zod: "^4.6.6",
 };
 const TYPE_ONLY_PACKAGES = new Set(["@comforge/core"]);

@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Depends on @comforge/core 0.5.0, whose provenance contract the publisher gate weighs.",
+  "breaking": null,
+  "covers": [
+    "6ecc9644476c528563aa644318d31b665f80d719"
+  ]
+}

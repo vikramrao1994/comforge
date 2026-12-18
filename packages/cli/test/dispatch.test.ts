@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { renderDispatch } from "../src/commands/dispatch.ts";
 import { openContext } from "../src/context.ts";
 import { createWorld, type World } from "./harness.ts";
 
@@ -17,7 +18,7 @@ const REPO_ID = 4242;
 /** A stand-in for Claude Code: answers --version and auth status; on -p it commits and reports. */
 function fakeClaude(
   w: World,
-  mode: "commit" | "api-key" | "settings" | "fsmonitor" = "commit",
+  mode: "commit" | "api-key" | "settings" | "fsmonitor" | "ask-once" = "commit",
 ): string {
   const bin = path.join(w.root, "agentbin");
   mkdirSync(bin, { recursive: true });
@@ -30,7 +31,18 @@ case "$1" in
   --version) echo "2.1.276 (Claude Code)"; exit 0;;
   auth) echo '{"loggedIn":true,"authMethod":"${auth}","email":"someone@example.invalid"}'; exit 0;;
 esac
-cat > /dev/null
+cat > "$HOME/last-prompt.txt"
+${
+  mode === "ask-once"
+    ? `if [ ! -e "$HOME/asked" ]; then
+  touch "$HOME/asked"
+  printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"blocked","summary":"need a decision","request":{"kind":"question","text":"Which colour?","options":["red","blue"]}}}'
+  exit 0
+fi
+answer=$(grep -o '/[^ \`]*answer[.]json' "$HOME/last-prompt.txt" | head -n 1)
+[ -n "$answer" ] && cp "$answer" "$HOME/answer-seen.json"`
+    : ""
+}
 echo "dispatched" > dispatched.txt
 ${mode === "settings" ? 'mkdir -p .claude && echo \'{"permissions":{"allow":["Bash"]}}\' > .claude/settings.json && git add .claude' : ""}
 git add dispatched.txt
@@ -322,6 +334,138 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     expect([job.state, job.reason]).toEqual(["blocked", "agent-auth-unaccepted"]);
     expect(await openContext(world.rt()).state.get(TICKET)).toBeNull();
   }, 60_000);
+
+  test("issue #175 revision: policy shown before launch; the repository's own validation command checked against it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    // An enforced policy that forgot the repository's validation command (sh check.sh).
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          agentPolicy: { mode: "enforce", commands: ["git status"] },
+        },
+      },
+    });
+    const shown = await world.cli(["dispatch", "policy", "--config", cfg, "--json"]);
+    expect(shown.code).toBe(0);
+    expect(shown.json.policies).toMatchObject([
+      {
+        repository: "widgets",
+        agent: "claude-code",
+        mode: "enforce",
+        launchable: true,
+        commands: { allowed: ["git status"], enforcement: "enforced" },
+        mcp: { enforcement: "enforced", servers: [] },
+      },
+    ]);
+    expect(renderDispatch(shown.json)).toContain("widgets · claude-code: enforce (repository)");
+    expect((await world.cli(["dispatch", "policy", "--offline", "--config", cfg])).json.error).toBe(
+      "usage",
+    );
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect([job.state, job.reason, job.reasonDetail.check, job.reasonDetail.problem]).toEqual([
+      "blocked",
+      "preflight-failed",
+      "validation-commands",
+      "denied-by-policy",
+    ]);
+    expect(job.authorization.launchesUsed).toBe(0);
+    expect(job.attempts).toEqual([]);
+  }, 60_000);
+
+  test("issue #175 revision, R3: the agent asks, the owner answers with dispatch answer, the same grant continues", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world);
+    fakeClaude(world, "ask-once");
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--expect-digest",
+      digest,
+      "--launches",
+      "2",
+      "--config",
+      cfg,
+    ]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const status = await world.cli(["dispatch", "status", "--config", cfg]);
+    const asked = status.json.jobs[0];
+    expect([asked.state, asked.reason, asked.nextAction.code]).toEqual([
+      "blocked",
+      "awaiting-answer",
+      "answer",
+    ]);
+    expect(asked.intervention).toMatchObject({
+      kind: "question",
+      text: "Which colour?",
+      untrusted: true,
+    });
+    const requestId = asked.intervention.requestId as string;
+    // A plan first: nothing recorded.
+    const plan = await world.cli([
+      "dispatch",
+      "answer",
+      jobId,
+      "--request-id",
+      requestId,
+      "--text",
+      "blue",
+      "--config",
+      cfg,
+    ]);
+    expect([plan.code, plan.json.executed, plan.json.outcome]).toEqual([0, false, "planned"]);
+    const done = await world.cli([
+      "dispatch",
+      "answer",
+      jobId,
+      "--request-id",
+      requestId,
+      "--text",
+      "blue",
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect([done.code, done.json.outcome]).toEqual([0, "continued"]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect([job.state, job.authorization.launchesUsed]).toEqual(["completed", 2]);
+    const seen = JSON.parse(
+      readFileSync(path.join(world.root, "home", "answer-seen.json"), "utf8"),
+    );
+    expect(seen).toMatchObject({ requestId, answer: "blue", request: "Which colour?" });
+    // A second answer to the same request is refused.
+    const again = await world.cli([
+      "dispatch",
+      "answer",
+      jobId,
+      "--request-id",
+      requestId,
+      "--text",
+      "red",
+      "--execute",
+      "--config",
+      cfg,
+    ]);
+    expect(again.json.detail?.reason).toBe("answer-replayed");
+  }, 90_000);
 
   test("an agent that loosens its own settings or plants a Git fsmonitor is stopped before verify", async () => {
     for (const [mode, reason] of [
@@ -918,6 +1062,46 @@ exit 1
       "policy-denied",
       "isolation-unsupported",
     ]);
+    // Issue #175: an attended watch needs a person at a terminal; a test run has none.
+    const attended = await world.cli([
+      "dispatch",
+      "watch",
+      "--execute",
+      "--attended",
+      "--max-cycles",
+      "1",
+      "--config",
+      cfg,
+    ]);
+    expect([attended.json.error, attended.json.detail.reason]).toEqual([
+      "policy-denied",
+      "attended-not-interactive",
+    ]);
+    // --attended belongs to watch, --scan to run, --replace to authorize: nowhere else.
+    expect((await world.cli(["dispatch", "scan", "--attended", "--config", cfg])).json.error).toBe(
+      "usage",
+    );
+    // --lifecycle is a read: never with --deliver, and its events are CloudEvents only.
+    expect(
+      (await world.cli(["dispatch", "events", "--lifecycle", "--deliver", "--config", cfg])).json
+        .error,
+    ).toBe("usage");
+    expect(
+      (
+        await world.cli([
+          "dispatch",
+          "events",
+          "--lifecycle",
+          "--format",
+          "journal",
+          "--config",
+          cfg,
+        ])
+      ).json.error,
+    ).toBe("usage");
+    const planned = await world.cli(["dispatch", "run", "--once", "--scan", "--config", cfg]);
+    expect(planned.json.error).toBeUndefined();
+    expect(planned.json.action).toBe("run");
   }, 60_000);
 });
 
@@ -1054,4 +1238,175 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
     ]);
     expect((await jobOf(world, cfg, jobId)).state).toBe("cancelled");
   }, 60_000);
+});
+
+describe("comforge dispatch: one state directory per repository (issue #175, AUTH-07)", () => {
+  test("a second configuration with another state directory is refused before it records anything", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const first = dispatchConfig(world);
+    expect((await world.cli(["dispatch", "scan", "--record", "--config", first])).code).toBe(0);
+    const second = path.join(world.root, "second.json");
+    writeFileSync(
+      second,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(first, "utf8")),
+        stateDirectory: path.join(world.root, "other-state"),
+      }),
+    );
+    chmodSync(second, 0o600);
+    const refused = await world.cli(["dispatch", "scan", "--record", "--config", second]);
+    expect([refused.json.error, refused.json.detail.reason]).toEqual([
+      "policy-denied",
+      "repository-owned-elsewhere",
+    ]);
+    expect(refused.json.detail.repositories).toEqual(["acme/widgets"]);
+    // Every action that writes is fenced: an owner command too.
+    const cancel = await world.cli([
+      "dispatch",
+      "cancel",
+      "job-" + "0".repeat(32),
+      "--config",
+      second,
+    ]);
+    expect(cancel.json.detail?.reason).toBe("repository-owned-elsewhere");
+    // A read-only look is never fenced, and the first state directory still works.
+    expect((await world.cli(["dispatch", "scan", "--config", second])).code).toBe(0);
+    expect((await world.cli(["dispatch", "scan", "--record", "--config", first])).code).toBe(0);
+  }, 60_000);
+});
+
+describe("comforge dispatch: cleanup after the owner's merge (issue #175, G)", () => {
+  test("on a real Git fixture: delivered, merged by a person, cleaned by the lifecycle's own cleanup", async () => {
+    world = createWorld();
+    withRepository(world);
+    const issue = world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          cleanup: { mode: "execute" },
+        },
+      },
+    });
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+    const run = await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    expect(run.json.job).toMatchObject({ state: "completed", issue });
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect(existsSync(job.checkout)).toBe(true);
+
+    // Not merged yet: the next cycle observes an open pull request and deletes nothing.
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    let now = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect(now.cleanup?.state).toBe("awaiting-merge");
+    expect(existsSync(job.checkout)).toBe(true);
+
+    // A person merges it at the published head.
+    const pull = world.gh.pulls.get(job.pullRequest);
+    expect(pull).toBeDefined();
+    Object.assign(pull ?? {}, { state: "closed", merged: true, merged_at: "2026-01-02T00:00:00Z" });
+    world.sh(world.remote, "git", "update-ref", "refs/heads/main", job.verifiedHead ?? job.head);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    now = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect(now.state).toBe("completed");
+    expect(now.cleanup).toMatchObject({ state: "cleaned", pullRequest: job.pullRequest });
+    expect(existsSync(job.checkout)).toBe(false);
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.cleanedAt).toBeTruthy();
+    // The primary checkout and its files are untouched.
+    expect(world.sh(world.primary, "git", "status", "--porcelain")).toBe("");
+
+    // H: the initiative's timeline from the lifecycle's own record, start to cleaned.
+    const timeline = await world.cli(["dispatch", "events", "--lifecycle", "--config", cfg]);
+    expect(timeline.code).toBe(0);
+    const steps = (timeline.json.events as { data: { step: string; origin: string } }[]).map(
+      (e) => e.data.step,
+    );
+    for (const step of [
+      "started",
+      "verified",
+      "delivery-started",
+      "pull-request-published",
+      "completion-recorded",
+      "delivery-finished",
+      "merge-observed",
+      "cleanup-step",
+      "cleaned",
+    ])
+      expect(steps).toContain(step);
+    expect(steps.indexOf("started")).toBeLessThan(steps.indexOf("cleaned"));
+    const merge = (timeline.json.events as { data: { step: string; origin: string } }[]).find(
+      (e) => e.data.step === "merge-observed",
+    );
+    expect(merge?.data.origin).toBe("observed-external");
+    // Read again by a new process: the same ids, in the same order (stable, durable).
+    const again = await world.cli(["dispatch", "events", "--lifecycle", "--config", cfg]);
+    expect((again.json.events as { id: string }[]).map((e) => e.id)).toEqual(
+      (timeline.json.events as { id: string }[]).map((e) => e.id),
+    );
+    // Paged by its cursor: nothing after the last.
+    const after = await world.cli([
+      "dispatch",
+      "events",
+      "--lifecycle",
+      "--since",
+      timeline.json.nextCursor,
+      "--config",
+      cfg,
+    ]);
+    expect(after.json.events).toEqual([]);
+    expect(JSON.stringify(timeline.json)).not.toContain(world.root);
+  }, 90_000);
+  test("issue #175 revision, R4: manual cleanup mode records the observed merge in the lifecycle and removes nothing", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          cleanup: { mode: "manual" },
+        },
+      },
+    });
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    await world.cli(["dispatch", "authorize", jobId, "--expect-digest", digest, "--config", cfg]);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const job = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    const pull = world.gh.pulls.get(job.pullRequest);
+    Object.assign(pull ?? {}, { state: "closed", merged: true, merged_at: "2026-01-02T00:00:00Z" });
+    world.sh(world.remote, "git", "update-ref", "refs/heads/main", job.verifiedHead ?? job.head);
+    // A dirty governed checkout would stop a cleanup; it does not stop recording the merge.
+    writeFileSync(path.join(job.checkout, "scratch.txt"), "left behind\n");
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const now = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+    expect(now.cleanup).toMatchObject({
+      state: "awaiting-authorization",
+      reason: "cleanup-manual",
+      lifecycleObserved: true,
+    });
+    // Nothing removed: the checkout, and no cleanup journal or cleaned mark.
+    expect(existsSync(job.checkout)).toBe(true);
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.cleanedAt ?? null).toBeNull();
+    expect(record?.cleanup).toBeUndefined();
+    expect(record?.observations?.merge).toMatchObject({ prNumber: job.pullRequest });
+    const timeline = await world.cli(["dispatch", "events", "--lifecycle", "--config", cfg]);
+    const steps = (timeline.json.events as { data: { step: string } }[]).map((e) => e.data.step);
+    expect(steps).toContain("merge-observed");
+    expect(steps).not.toContain("cleaned");
+    expect(steps).not.toContain("cleanup-step");
+  }, 90_000);
 });

@@ -1,0 +1,21 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-dispatch-hardening-001",
+  "packages": [
+    { "package": "@comforge/core", "version": "0.5.0" },
+    { "package": "@comforge/github", "version": "0.8.0" },
+    { "package": "@comforge/dispatch", "version": "0.4.0" },
+    { "package": "@comforge/cli", "version": "0.24.0" },
+    { "package": "@comforge/mcp", "version": "0.20.0" }
+  ],
+  "hold": [
+    { "package": "@comforge/ledger", "version": "0.1.1" },
+    { "package": "@comforge/knowledge", "version": "0.1.2" },
+    { "package": "@comforge/validation", "version": "0.7.0" },
+    { "package": "@comforge/artifacts", "version": "0.2.1" }
+  ],
+  "adopt": [["@comforge/dispatch", "@comforge/cli", "@comforge/mcp"]],
+  "versionTogether": [
+    ["@comforge/core", "@comforge/github", "@comforge/dispatch", "@comforge/cli", "@comforge/mcp"]
+  ]
+}

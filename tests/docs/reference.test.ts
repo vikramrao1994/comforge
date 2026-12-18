@@ -33,7 +33,8 @@ describe("contracts", () => {
   });
   test("MCP tools, profiles and launch flags are read from the server's own sources", async () => {
     const mcp = await mcpContracts();
-    expect(mcp.tools.length).toBe(30);
+    // 31 from mcp 0.20.0: comforge_dispatch_intervention (issue #175, revision 2).
+    expect(mcp.tools.length).toBe(31);
     expect(mcp.profiles).toEqual(["read-only", "reviewer", "executor", "publisher"]);
     expect(mcp.binFlags).toEqual([
       "--apps",

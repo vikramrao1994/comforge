@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Lifecycle delivery never resends a fact past the retention or at the floor's instant; bounded delivered ids. Review fixes: enforced settings keys, protected client files, MCP argument roots, answers bound to head and time, one receipt per observed grant, honest poll health.",
+  "breaking": null,
+  "covers": [
+    "d3095714d894164d08c9522393f17285f18b97bb",
+    "d7afbccd692148987317c3def3a699be000300d1",
+    "c63793fc7f6da6557f8994f414bf5ece7e4bb1b8",
+    "56c697731f2595c58c35b6fce9affd576494bfe6"
+  ]
+}

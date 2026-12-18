@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Review fixes: the MCP proxy forwards single well-formed messages, resets inventories, contains its server; details owned by the job's dispatcher and fully bound; gaps by identity; fair stream budgets; every stream in status.",
+  "breaking": null,
+  "covers": [
+    "4369584847b8f993b560084df3f3b612c9c5971e",
+    "c26b6c1402165b271e6fbd5694c1b06bbe4f92d2",
+    "34bc4d0ae40fd0bc31b132460ab4509ecda756f1"
+  ]
+}

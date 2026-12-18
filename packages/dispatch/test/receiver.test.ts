@@ -20,10 +20,12 @@ import {
   fileWebhookState,
   heartbeatEvent,
   type JobRecord,
+  lifecycleRefusalEvent,
   SCHEMAS,
   signWebhook,
   toCloudEvent,
 } from "../src/index.ts";
+import { LIFECYCLE_EVENT_TYPE, lifecycleCloudEvent } from "../src/lifecycle.ts";
 import {
   createDispatchReceiver,
   createFeedReader,
@@ -919,5 +921,214 @@ describe("projection: what counts as published", () => {
       published: false,
       verification: "passed",
     });
+  });
+});
+
+// --- issue #175: launches counted as launches, and a newest-first tail -------------------------
+
+describe("receiver: launches and the tail (issue #175)", () => {
+  const attempt = (n: number, a: number, exited: boolean) =>
+    journalEvent(n, {
+      type: "attempt",
+      attemptId: `${JOB}:a${a}`,
+      from: undefined,
+      to: undefined,
+      detail: exited ? { exitCode: 0, outcome: "blocked" } : { agent: "claude-code", n: a },
+    });
+
+  test("RUN-02: two real launches are two launches, though each writes a start and an exit event", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    for (const [n, a, exited] of [
+      [2, 1, false],
+      [3, 1, true],
+      [4, 2, false],
+      [5, 2, true],
+    ] as const)
+      await send(s.receiver, delivery(attempt(n, a, exited), SECRET_A, s.clock.now));
+    // A duplicate delivery of a launch event changes nothing.
+    await send(s.receiver, delivery(attempt(4, 2, false), SECRET_A, s.clock.now));
+    const job = s.reader.feed(REPO)?.jobs().jobs[0];
+    expect(job?.launches).toBe(2);
+    // `attempts` keeps its released meaning: agent.attempt events.
+    expect(job?.attempts).toBe(4);
+  });
+
+  test("issue #175 revision, R2: a launch whose spawn failed is no launch, whichever event comes first", async () => {
+    const s = setup();
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const notStarted = journalEvent(3, {
+      type: "attempt",
+      attemptId: `${JOB}:a1`,
+      from: undefined,
+      to: undefined,
+      detail: { exitCode: null, started: false },
+    });
+    // The exit (started: false) arrives before the start: still not a launch.
+    await send(s.receiver, delivery(notStarted, SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(attempt(2, 1, false), SECRET_A, s.clock.now));
+    await send(s.receiver, delivery(attempt(4, 2, false), SECRET_A, s.clock.now));
+    expect(s.reader.feed(REPO)?.jobs().jobs[0]?.launches).toBe(1);
+  });
+
+  test("issue #175 revision, R5: the feed carries each grant's receipt; an unobserved grant is absent", async () => {
+    const s = setup();
+    const G1 = "11111111-1111-4111-8111-111111111111";
+    const G2 = "22222222-2222-4222-8222-222222222222";
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    await send(
+      s.receiver,
+      delivery(
+        journalEvent(2, {
+          type: "authorized",
+          from: undefined,
+          to: undefined,
+          detail: { authorizationId: G1 },
+        }),
+        SECRET_A,
+        s.clock.now,
+      ),
+    );
+    await send(
+      s.receiver,
+      delivery(
+        journalEvent(3, {
+          type: "note",
+          from: undefined,
+          to: undefined,
+          detail: { grant: G2, outcome: "refused", reason: "authorization-conflict" },
+        }),
+        SECRET_A,
+        s.clock.now,
+      ),
+    );
+    expect(s.reader.feed(REPO)?.jobs().jobs[0]?.grants).toEqual([
+      { authorizationId: G1, outcome: "applied", reason: null },
+      { authorizationId: G2, outcome: "refused", reason: "authorization-conflict" },
+    ]);
+  });
+
+  test("EVT-03: the tail reads newest first and says where oldest-first replay resumes", async () => {
+    const s = setup();
+    for (const n of [1, 2, 3, 4, 5])
+      await send(s.receiver, delivery(journalEvent(n), SECRET_A, s.clock.now));
+    const feed = s.reader.feed(REPO);
+    const tail = feed?.tail({ limit: 2 });
+    expect(tail?.events.map((e) => e.seq)).toEqual([5, 4]);
+    expect(tail?.resumeAfter).toBe(5);
+    // The replay cursor is unchanged: oldest first, from the cursor.
+    expect(feed?.events({ after: 3 }).events.map((e) => e.seq)).toEqual([4, 5]);
+    // An empty feed has nothing to resume after.
+    const empty = setup();
+    await send(
+      empty.receiver,
+      delivery(heartbeatEvent(new Date(empty.clock.now).toISOString()), SECRET_A, empty.clock.now),
+    );
+    expect(empty.reader.feed(REPO)?.tail().events ?? []).toEqual([]);
+  });
+});
+
+// --- issue #175, H: lifecycle events through the same receiver -----------------------------------
+
+describe("receiver: lifecycle events (issue #175, H)", () => {
+  const lifecycleEvent = (key: string, repository = REPO, repositoryId = REPO_ID) =>
+    lifecycleCloudEvent(
+      {
+        step: "verified",
+        key,
+        at: "2026-12-16T09:59:30.000Z",
+        outcome: "succeeded",
+        origin: "local-action",
+        head: "1".repeat(40),
+      },
+      { repositoryId, repository, initiative: "ACME-101" },
+    );
+  const lifecycleCfg = () =>
+    cfg({
+      sources: [
+        { id: "alice-laptop", secretEnv: "SOURCE_A", repositories: [REPO], lifecycle: true },
+        { id: "globex-ci", secretEnv: "SOURCE_B", repositories: [OTHER] },
+      ],
+    });
+
+  test("an opted-in source's lifecycle event is stored, deduplicated, and kept out of the job projection", async () => {
+    const s = setup({ config: lifecycleCfg() });
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const e = lifecycleEvent("validations/0");
+    expect((await send(s.receiver, delivery(e, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "stored",
+    );
+    expect((await send(s.receiver, delivery(e, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "duplicate",
+    );
+    const feed = s.reader.feed(REPO);
+    expect(feed?.jobs().jobs.map((j) => j.jobId)).toEqual([JOB]);
+    expect(feed?.events({ types: [LIFECYCLE_EVENT_TYPE] }).events.map((x) => x.event.id)).toEqual([
+      e.id,
+    ]);
+    expect(feed?.tail({ limit: 1 }).events[0]?.event.id).toBe(e.id);
+  });
+
+  test("revision 2, R9: refused lifecycle actions need their own opt-in; then stored once", async () => {
+    const refusal = lifecycleRefusalEvent(
+      {
+        command: "deliver",
+        code: "validation-missing",
+        outcome: "refused",
+        at: "2026-12-16T09:00:00.000Z",
+        lastAt: "2026-12-16T09:00:00.000Z",
+        count: 1,
+      },
+      { repositoryId: REPO_ID, repository: REPO, initiative: "ACME-101" },
+    );
+    // Opted into lifecycle events only: the refusal type is refused.
+    const only = setup({ config: lifecycleCfg() });
+    const no = await send(only.receiver, delivery(refusal, SECRET_A, only.clock.now));
+    expect([no.status, no.body.error]).toEqual([422, "invalid:type"]);
+    const s = setup({
+      config: cfg({
+        sources: [
+          {
+            id: "alice-laptop",
+            secretEnv: "SOURCE_A",
+            repositories: [REPO],
+            lifecycleRefusals: true,
+          },
+        ],
+      }),
+    });
+    expect((await send(s.receiver, delivery(refusal, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "stored",
+    );
+    expect((await send(s.receiver, delivery(refusal, SECRET_A, s.clock.now))).body.accepted).toBe(
+      "duplicate",
+    );
+  });
+
+  test("a source that did not opt in is refused (422, so a sender passes over it visibly)", async () => {
+    const s = setup();
+    const out = await send(
+      s.receiver,
+      delivery(lifecycleEvent("validations/0"), SECRET_A, s.clock.now),
+    );
+    expect(out).toEqual({ status: 422, body: { error: "invalid:type" } });
+  });
+
+  test("another repository's lifecycle event is out of scope, and a look-alike id is an identity mismatch", async () => {
+    const s = setup({ config: lifecycleCfg() });
+    const other = lifecycleEvent("validations/0", OTHER, OTHER_ID);
+    expect((await send(s.receiver, delivery(other, SECRET_A, s.clock.now))).status).toBe(403);
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const lookalike = lifecycleEvent("validations/1", REPO, 999);
+    expect((await send(s.receiver, delivery(lookalike, SECRET_A, s.clock.now))).status).toBe(409);
+  });
+
+  test("a forged lifecycle event (reused id) is refused", async () => {
+    const s = setup({ config: lifecycleCfg() });
+    const a = lifecycleEvent("validations/0");
+    const b = lifecycleEvent("validations/1");
+    const forged = { ...b, id: a.id };
+    const out = await send(s.receiver, delivery(forged, SECRET_A, s.clock.now));
+    expect(out).toEqual({ status: 422, body: { error: "invalid:id" } });
   });
 });

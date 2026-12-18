@@ -1,0 +1,466 @@
+{
+  "kind": "real end-to-end run on the owner-authorized disposable repository vikramrao1994/comforge-dispatch-e2e (private), authorized by the owner on 2026-12-18",
+  "real": "GitHub (issues, signed comments, branches, draft pull requests, completion records), the candidate CLI, dispatcher and MCP server at the candidate commit, comforge_publish_comment as the owner's host, Claude Code 2.1.276 (Sonnet) on its subscription sign-in, a signed-webhook receiver in its own process",
+  "simulated": "the owner's approval: an Ed25519 test key made by the driver and pinned only in this run's dispatcher configuration (no hosted control plane). SEC-01's linked .env: a machine-level Git template hook that links it on checkout, standing in for a host's checkout setup (the fixture's committed configuration was not changed)",
+  "notRun": [
+    "a hosted control plane's approval screen",
+    "Codex and OpenCode",
+    "a merge and the post-merge cleanup (merging is the owner's)",
+    "the intervention contract and per-repository agent policy (not implemented)",
+    "kill windows and lost responses on real GitHub (deterministic tests only)"
+  ],
+  "corrections": {
+    "AUTH-06": "not demonstrated on GitHub. The first scan read only the first grant (the second comment was not listed yet). The owner's revoke of the first grant was then read before the second grant, which was applied as a new grant (budget 3): the documented rule that a revoked grant never blocks a new one. The refusal itself is covered by deterministic tests only.",
+    "SEC-01": "the scenario's own issue (ENVLINK) was not launched: run --once --scan chose the CONFLICT job, ready under the second grant. That job's checkout got the linked .env and was blocked checkout-unsafe (problem env-link, name .env, count 1) with 0 launches spent. The canary value appears in no file the run wrote. The ENVLINK job was left ready, unlaunched; its grant expires 6 hours after issue.",
+    "FORGED": "issue #145 was published before the first scan with a grant signed by an unknown key. It was not queued by the first command; a later scan queued it as awaiting_authorization (authorization-missing), never launched.",
+    "launches.remaining": "status showed remaining 3 for a grant of 3 under limits.maxAttempts 2; fixed in e0c5a39 with a regression test."
+  },
+  "repository": "vikramrao1994/comforge-dispatch-e2e",
+  "candidate": "daac35c7c350d0697a8478a6c88c897df971dc51",
+  "startedAt": "2026-12-18T07:16:23.822Z",
+  "scenarios": {
+    "AUTH-02 pre-existing approved issue, first command is run --once --scan": {
+      "backlogOpenIssuesBefore": 95,
+      "published": {
+        "grant": "created",
+        "forgedGrant": "created"
+      },
+      "run": {
+        "code": 0,
+        "seconds": 118.397,
+        "ran": true,
+        "reason": "ran"
+      },
+      "job": {
+        "state": "completed",
+        "reason": null,
+        "authorizationId": null,
+        "launchesUsed": 1,
+        "attempts": [
+          {
+            "agent": "claude-code",
+            "version": "2.1.276",
+            "startedAt": "2026-12-18T07:17:53.601Z",
+            "endedAt": "2026-12-18T07:18:26.073Z",
+            "outcome": "completed"
+          }
+        ],
+        "delivery": {
+          "mode": "draft",
+          "result": "complete"
+        }
+      },
+      "agentSeconds": 32.472,
+      "receivedWhileAgentRan": [
+        {
+          "secondsAfterStart": 16.3,
+          "type": "io.comforge.dispatch.job.discovered.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.job.authorized.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.agent.attempt.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.lifecycle.recorded.v1",
+          "status": 200,
+          "state": "started"
+        },
+        {
+          "secondsAfterStart": 16.4,
+          "type": "io.comforge.dispatch.dispatcher.heartbeat.v1",
+          "status": 200,
+          "state": null
+        }
+      ],
+      "queuedJobs": [
+        {
+          "issue": 144,
+          "state": "completed"
+        }
+      ],
+      "forgedQueued": false,
+      "pullRequests": [
+        {
+          "number": 146,
+          "draft": true,
+          "state": "open",
+          "head": "1e1c4f600a38d58c4e24e00998841da9bd453337"
+        }
+      ],
+      "seconds": 139
+    },
+    "AUTH-01 new issue, signed grant, run --once --scan": {
+      "run": {
+        "code": 0,
+        "seconds": 56.524,
+        "ran": true
+      },
+      "job": {
+        "state": "completed",
+        "reason": null,
+        "authorizationId": null,
+        "launchesUsed": 1,
+        "attempts": [
+          {
+            "agent": "claude-code",
+            "version": "2.1.276",
+            "startedAt": "2026-12-18T07:19:04.788Z",
+            "endedAt": "2026-12-18T07:19:36.749Z",
+            "outcome": "completed"
+          }
+        ],
+        "delivery": {
+          "mode": "draft",
+          "result": "complete"
+        }
+      },
+      "agentSeconds": 31.961,
+      "receivedWhileAgentRan": [
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.discovered.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.discovered.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.authorized.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.job.transitioned.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.agent.attempt.v1",
+          "status": 200,
+          "state": null
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.lifecycle.recorded.v1",
+          "status": 200,
+          "state": "started"
+        },
+        {
+          "secondsAfterStart": 16.9,
+          "type": "io.comforge.dispatch.dispatcher.heartbeat.v1",
+          "status": 200,
+          "state": null
+        }
+      ],
+      "pullRequests": [
+        {
+          "number": 148,
+          "draft": true,
+          "state": "open",
+          "head": "0ef7d288c495736f4913f837161a8de02a126f97"
+        }
+      ],
+      "seconds": 70
+    },
+    "AUTH-06 second grant while the first can launch": {
+      "queued": "awaiting_authorization",
+      "firstId": "1008858d-8920-4222-9e75-8248e2929813",
+      "secondId": "53bdc70d-f1f0-48e0-9f22-f1c1b906bc4f",
+      "controls": [
+        {
+          "id": "1008858d-8920-4222-9e75-8248e2929813",
+          "jobId": "job-9fe98554ae607b040f4ecfc8e94add85",
+          "outcome": "applied",
+          "repository": "vikramrao1994/comforge-dispatch-e2e",
+          "type": "authorization"
+        }
+      ],
+      "effective": {
+        "authorizationId": null,
+        "maxLaunches": null
+      },
+      "statusLaunches": {
+        "authorized": 1,
+        "limit": 2,
+        "remaining": 1,
+        "used": 0
+      },
+      "statusAuthorization": {
+        "authorizationId": "1008858d-8920-4222-9e75-8248e2929813",
+        "delivery": "draft",
+        "expiresAt": "2026-12-18T13:20:08.948Z",
+        "keyId": "85c11664d00b9de8",
+        "source": "signed"
+      },
+      "revoke": [
+        {
+          "action": "revoke",
+          "id": "9ff231e5-e563-45aa-8a46-69c1353e8dea",
+          "jobId": "job-9fe98554ae607b040f4ecfc8e94add85",
+          "outcome": "applied",
+          "repository": "vikramrao1994/comforge-dispatch-e2e",
+          "type": "command"
+        },
+        {
+          "id": null,
+          "jobId": "job-9fe98554ae607b040f4ecfc8e94add85",
+          "outcome": "refused",
+          "reason": "authorization-revoked",
+          "repository": "vikramrao1994/comforge-dispatch-e2e",
+          "type": "authorization"
+        },
+        {
+          "id": "53bdc70d-f1f0-48e0-9f22-f1c1b906bc4f",
+          "jobId": "job-9fe98554ae607b040f4ecfc8e94add85",
+          "outcome": "applied",
+          "repository": "vikramrao1994/comforge-dispatch-e2e",
+          "type": "authorization"
+        }
+      ],
+      "stateAfterRevoke": "ready",
+      "attempts": 0,
+      "seconds": 38
+    },
+    "AUTH-07 second state directory": {
+      "scan": {
+        "code": 1,
+        "error": "policy-denied"
+      },
+      "run": {
+        "code": 1,
+        "error": "policy-denied"
+      },
+      "otherStateEntries": 0,
+      "seconds": 0
+    },
+    "OPS-02 wrong agent executable": {
+      "doctorCode": 1,
+      "failing": [
+        {
+          "id": "agent:claude-code",
+          "status": "fail",
+          "detail": "agent-unavailable {\"agent\":\"claude-code\"}"
+        },
+        {
+          "id": "isolation",
+          "status": "warn",
+          "detail": "attended: watch is refused: isolation.deployment is \"attended\" (the default): set it to \"dedicated-user\" or \"container\" in the dispatch configuration. run --once is not affected"
+        },
+        {
+          "id": "keys:fixture",
+          "status": "warn",
+          "detail": "not checked (--offline)"
+        },
+        {
+          "id": "repository:fixture",
+          "status": "warn",
+          "detail": "not checked (--offline)"
+        }
+      ],
+      "seconds": 0
+    },
+    "SEC-01 linked .env in the agent checkout": {
+      "doctorEnvChecks": [
+        {
+          "id": "checkout:fixture",
+          "status": "warn",
+          "detail": "the primary checkout holds .env: a checkout setup must never link or copy them into a governed checkout (a linked one is refused as checkout-unsafe; a copy cannot be told apart)"
+        }
+      ],
+      "run": {
+        "code": 0,
+        "ran": true
+      },
+      "job": {
+        "state": "ready",
+        "reason": null,
+        "authorizationId": null,
+        "launchesUsed": 0,
+        "attempts": [],
+        "delivery": null
+      },
+      "blockDetail": null,
+      "canaryFoundIn": [],
+      "pullRequests": [],
+      "seconds": 22
+    },
+    "OPS-01 watch --attended without a terminal": {
+      "code": 1,
+      "json": {
+        "detail": {
+          "deployment": "attended",
+          "reason": "attended-not-interactive"
+        },
+        "error": "policy-denied",
+        "message": "an attended watch needs a person at an interactive terminal (stdin and stdout a TTY); unattended, declare an isolated deployment"
+      },
+      "seconds": 0
+    },
+    "H lifecycle events": {
+      "localForThisRun": [
+        {
+          "time": "2026-12-18T07:17:52.933Z",
+          "step": "started",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:18:26.196Z",
+          "step": "verified",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:18:28.738Z",
+          "step": "delivery-started",
+          "outcome": "running"
+        },
+        {
+          "time": "2026-12-18T07:18:36.001Z",
+          "step": "pull-request-published",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:18:39.725Z",
+          "step": "completion-recorded",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:18:42.462Z",
+          "step": "delivery-finished",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:19:04.114Z",
+          "step": "started",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:19:36.869Z",
+          "step": "verified",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:19:39.383Z",
+          "step": "delivery-started",
+          "outcome": "running"
+        },
+        {
+          "time": "2026-12-18T07:19:46.255Z",
+          "step": "pull-request-published",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:19:50.351Z",
+          "step": "completion-recorded",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:19:53.056Z",
+          "step": "delivery-finished",
+          "outcome": "succeeded"
+        },
+        {
+          "time": "2026-12-18T07:20:53.437Z",
+          "step": "started",
+          "outcome": "succeeded"
+        }
+      ],
+      "receiverLifecycleDeliveries": {
+        "total": 13,
+        "statuses": [
+          200
+        ]
+      },
+      "seconds": 2
+    }
+  },
+  "receiver": {
+    "stats": {
+      "port": 60469,
+      "requests": 57,
+      "stored": 54,
+      "duplicates": 0,
+      "heartbeats": 3,
+      "rejected": {}
+    },
+    "arrivals": 57
+  },
+  "finishedAt": "2026-12-18T07:20:55.655Z"
+}
