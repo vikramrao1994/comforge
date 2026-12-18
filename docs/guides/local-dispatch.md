@@ -662,6 +662,9 @@ job as it reads it now, and accepts each nonce once.
      comment by it, instead of posting another.
    - A malformed payload is refused with `authorization-invalid` or `command-invalid`, and its
      failing fields as `path: message`.
+   - A repository that passes [development credentials](#give-the-agent-development-credentials)
+     takes only a grant naming its secret scope: add `secrets: { scope, names }` as the job's
+     `secrets` shows them in `status --json`, so the owner sees the names before signing.
 
 3. Each `dispatch scan` (and each `watch` cycle) reports what its poll did with the signed
    comments it read, under `controls`:
@@ -1059,7 +1062,7 @@ mode that policy is the whole of what the agent gets:
   must say `"mode": "declared"`: `readOnly` and `tools` are then only your word, and `dispatch
   policy` shows it as unverified.
 - **Variables and PATH.** Only `env` here, besides the dispatcher's small base set; secret-looking
-  names are refused. PATH is `path` here, plus the client's own directory and the system
+  names are refused (name development keys in `secrets` instead). PATH is `path` here, plus the client's own directory and the system
   directories (`/usr/local/bin`, `/opt/homebrew/bin`, `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`).
 - **Settings.** User and local settings files are not loaded, so they cannot widen the list. The
   repository's committed `.claude/settings.json` still applies (its hooks run), and a launch is
@@ -1104,6 +1107,138 @@ interpreter) runs whatever the agent wrote there: such a rule narrows the list, 
 the agent. The repository's hooks are its own commands and run outside the list. For confinement,
 use a `dedicated-user` or `container` deployment.
 
+## Give the agent development credentials
+
+An agent that runs a repository's live integration tests, or a script that asks a model for a
+commit message, needs the same API keys a developer has in their shell. From dispatch 0.5.0 you
+can name those keys for one repository, and the dispatcher puts exactly those values in the
+agent's process environment at each launch. The agent's commands inherit them, so
+`bun run test:llm` and `bun commit` run unchanged, through the repository's own hooks.
+
+This is direct passthrough. The agent, and every command, interpreter, hook and model call it
+runs, can read these values and send them anywhere its network allows. A command allowlist does
+not stop that, and an agent running as your own user is not isolated from you. Give it a key you
+would hand a new contributor for a day:
+
+- a dedicated development or test key, never a production one;
+- the least privilege the provider offers, and a spend limit set at the provider;
+- a short life: revoke or rotate it when the work is done.
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "repositories": {
+    "widgets": {
+      "repository": "acme/widgets",
+      "repositoryId": 4242,
+      "checkout": "/work/widgets",
+      "agentPolicy": {
+        "secrets": {
+          "acknowledge": "agent-reads-values",
+          "source": "environment",
+          "pass": [
+            { "name": "OPENROUTER_API_KEY" },
+            { "name": "OPENAI_API_KEY", "from": "WIDGETS_DEV_OPENAI_KEY" }
+          ]
+        }
+      }
+    }
+  }
+}
+```
+
+- **`acknowledge`** is required and has one value, `agent-reads-values`: your statement that the
+  agent can read what you pass.
+- **`pass`** names each variable the agent sees. `from` reads it from another variable of the
+  source, so a dedicated key (`WIDGETS_DEV_OPENAI_KEY`) reaches the name the application expects
+  (`OPENAI_API_KEY`). `"required": false` lets the launch go ahead without it; by default a
+  missing value blocks the launch.
+- **`source`** is where values are read, fresh at every launch:
+  - `environment` (the default): the dispatcher's own environment.
+  - `file`: an env file you keep outside every checkout, named by `file` (an absolute path).
+    It is read as data (`NAME=value` lines, an optional `export`, `#` comments; quotes are
+    stripped, nothing is expanded or run). It must be a regular file you own, readable by nobody
+    else (`chmod 600`), never a link. It is never copied or linked into the checkout.
+  - `provider`: the host that embeds the dispatcher answers each name (`secretProvider` in
+    `createDispatcher`'s options), for a vault or a cloud secret manager.
+
+What is refused, in the configuration and again at launch:
+
+- wildcards and prefixes: each variable is named;
+- GitHub and publication tokens (`GH_*`, `GITHUB_*`, anything with `GITHUB_TOKEN`, `NPM_TOKEN`,
+  `NODE_AUTH_TOKEN`), Comforge's own variables (`COMFORGE_*`), Git and SSH variables, and every
+  webhook's `secretEnv`, as a name and as a `from`;
+- variables that configure the process rather than the work (`PATH`, `HOME`, `NODE_OPTIONS`,
+  `LD_*`, `DYLD_*`, proxies);
+- a value equal to one of the dispatcher's own control-plane credentials, whatever it is called
+  (`secrets-refused`): use a key made for development;
+- a secrets file inside a checkout, linked, or readable by others.
+
+Nothing else adds a secret. Absent or empty, `secrets` passes nothing, exactly as before. Issue
+text, the agent's questions, your answers, artifacts, the checkout's own files and an MCP
+server's descriptions are never read for it.
+
+### Which clients can be given secrets
+
+| Client | Secrets | Refused names |
+|---|---|---|
+| Claude Code | yes | `ANTHROPIC_*`, `CLAUDE_*`: they would replace its subscription sign-in |
+| Codex | yes | `OPENAI_*`, `CODEX_*`: they could replace its ChatGPT sign-in |
+| OpenCode, declared adapters | no | they read provider keys from their environment for their own model calls |
+
+A client that cannot be given a repository's secrets, or one a name would sign in differently, is
+refused for that repository (`secrets-refused`) before any launch. Pass `OPENAI_API_KEY` to a
+repository whose agent is Claude Code, not Codex.
+
+### Approve the scope
+
+A repository's secret scope is its names and where each is read, with a digest (`dispatch
+policy` and `status` show both; never a value). An authorization approves one scope:
+
+- `dispatch authorize` binds the scope configured when you run it, and prints its names.
+- A signed authorization names it: `"secrets": { "scope": "<digest>", "names": ["OPENROUTER_API_KEY"] }`.
+  A host reads both from the job (`status --json`, the job's `secrets`) and shows them to the
+  owner before asking for a signature; the host never needs a value to do that. With
+  `@comforge/mcp`'s dispatch control, pass the same `secrets` in the `authorize` request.
+
+A repository that passes secrets refuses a grant that does not name its current scope
+(`secrets-unapproved`). If you change the scope after a job was authorized (a name added, another
+source), its next launch is blocked with `secrets-unapproved` and spends nothing (`nextAction:
+authorize-again`); authorize it again for the new scope, then `dispatch retry JOB`. The old grant
+can never launch, so the new one is not a conflict with it.
+
+### Check it before a launch
+
+```sh
+npx comforge dispatch policy --repository widgets
+npx comforge dispatch doctor --repository widgets
+```
+
+`policy` lists the names, their source, the scope and whether the client can carry them.
+`doctor` checks every one is present (and the file is safe), names what is missing and where it
+is read, and warns that the agent can read the values. At launch, a missing or empty required
+value blocks the job before any launch is spent (`secrets-missing`, naming the variable and its
+source); set it and `dispatch retry JOB`, under the same authorization. Rotating a key needs
+nothing more: the next launch reads the new value.
+
+What the dispatcher keeps: names, the scope digest and the outcome, never a value. Exact values
+the agent prints are masked (`[redacted]`) in the output and outcome it keeps, and in what it
+reports. Masking finds exact text only: a value the agent encodes, splits, commits or sends
+somewhere is not caught, and a value shorter than 8 characters is not masked.
+
+### Where to keep the keys
+
+- **Your own machine.** Export them in the environment the dispatcher runs in (the service
+  definition of `watch`), or keep an owner-only file outside your checkouts and use
+  `"source": "file"`.
+- **A container.** Pass them as the container's environment, or mount a secret file outside the
+  repository mount, owned by the container's user with mode `600`.
+- **A hosted dispatcher.** Embed it with a `secretProvider` that reads your secret manager.
+
+A repository whose developers already run `bun run test:llm` and `bun commit` with keys in their
+shell needs no change to its scripts: add the repository's `secrets`, run `doctor`, authorize the
+job and run it. Its scripts read `process.env` as they always did, and a hook that needs a key
+gets it too: no `--no-verify`.
+
 ## What is checked before a launch
 
 Before a launch is spent, in the checkout and with the PATH and policy the agent will have:
@@ -1116,7 +1251,10 @@ Before a launch is spent, in the checkout and with the PATH and policy the agent
 - each MCP server's program is a regular executable, outside any checkout, not writable by others;
 - no `.env` file was provisioned into the checkout (a committed one is the repository's own; one
   Git does not track is refused as `checkout-unsafe`), and no link leads out of it;
-- the checkout's settings do not allow more than an enforced policy.
+- the checkout's settings do not allow more than an enforced policy;
+- the repository's named secrets: the client can be given them, the authorization approves their
+  scope, none is a control-plane credential, and each required one has a value
+  ([development credentials](#give-the-agent-development-credentials)).
 
 A failure blocks the job with its check, a sentence saying what to fix and where (`status` shows
 it as `nextAction: fix-then-retry`), and spends no launch. Fix it and `dispatch retry JOB`: the same

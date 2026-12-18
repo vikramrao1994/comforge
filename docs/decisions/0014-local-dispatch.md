@@ -223,3 +223,33 @@ Added with revision 6 of pull request #161 (2026-12-16), before any release.
 
   A new producer follows the same rules (`io.comforge.<area>.<noun>.<verb>.v1`, a stable `id`,
   identifiers only); a receiver refuses types it does not know until it is upgraded.
+
+## Amendment: development credentials the owner names
+
+Added with issue #178 (2026-12-18), for dispatch 0.5.0. Point 5 above keeps every GitHub and model
+API credential out of the agent's environment. That stays the default, and it stays absolute for
+the dispatcher's own credentials. What changes: an owner may name, per repository, the development
+credentials a dispatched agent is given, because live integration tests and existing developer
+scripts (an LLM test, an AI-written commit message) cannot run without them.
+
+- **Direct passthrough, chosen deliberately.** The named values go into the agent process's own
+  environment, so the repository's scripts and hooks read `process.env` unchanged. Refused as a
+  prerequisite: a broker or proxy that hides values from the agent's code (it needs every consumer
+  changed, and the agent can still use the key through it), a trusted runner per command, and a
+  provisioned `.env` in the checkout (the boundary check keeps refusing one). A broker may come
+  later as an option; it is not needed for this path.
+- **Named, scoped, approved.** Only names listed in the trusted local configuration
+  (`agentPolicy.secrets`), with the operator's explicit acknowledgement that the agent reads them;
+  never a wildcard, never inherited. A grant approves a scope digest (names and sources, never
+  values); a changed scope needs a new grant, checked at acceptance and before each launch.
+  Nothing read from a checkout, an issue, an agent, an answer or an MCP server is an input.
+- **Never the control plane's.** GitHub and publication tokens, Comforge's variables, Git and SSH
+  variables and webhook secrets are refused as names and as sources, and a value equal to one of
+  the dispatcher's control-plane credentials is refused at launch. A client whose own sign-in a
+  name would change is refused for it, and a client that cannot keep its own provider keys apart
+  (OpenCode, declared adapters) is refused any.
+- **What it does not claim.** The agent and everything it runs can read and send the values; a
+  command allowlist is not a sandbox and does not confine the network. Exact values are masked in
+  what the dispatcher keeps, which cannot catch encoded or deliberate leakage. The owner's
+  mitigations are the key's own: development-only, least privilege, a provider spend limit, a short
+  life.
