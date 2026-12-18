@@ -87,6 +87,12 @@ export interface DispatchControlHost {
         commentId: number;
         body: string;
     }[]>;
+    /**
+     * Optional (0.20.0): the host's own durable storage for prepared requests, so an approval
+     * survives a restart. Without it, control is ephemeral: a prepared request lives in this
+     * process only and is lost when it stops, which is the default and stays safe.
+     */
+    prepared?(repository: ControlRepository): PreparedStore | null | Promise<PreparedStore | null>;
     /** Optional clock (tests). */
     now?(): number;
 }
@@ -132,12 +138,20 @@ export declare const DispatchControlRequestSchema: z.ZodUnion<readonly [z.ZodObj
 export type DispatchControlRequest = z.input<typeof DispatchControlRequestSchema>;
 /**
  * The stages a control request goes through. None of them is "launched".
+ * `prepared`: validated and pending the owner's approval, in this process (and, when the host
+ * stores it, durably).
+ * `restored`: a record the host persisted, read back and verified; still pending approval.
+ * `expired`: the preparation outlived its own expiry. Never refreshed: prepare again.
+ * `stale`: a persisted record this build will not read as the request it claims to be — another
+ * schema or version, a digest that does not match its bytes, a payload that does not hash to the
+ * digest the record states, or another repository, issue or principal.
+ * `claimed`: another process (or another host) holds this prepared request. Not submitted again.
  * `published`: written, and a fresh read showed exactly what was authorized.
  * `publication-unverified`: written, but the read-back differed or was unavailable.
  * `publication-uncertain`: the write may or may not have happened: `reconcile` it, never
  * submit again blind.
  */
-export type DispatchControlStage = "prepared" | "refused" | "approval-denied" | "published" | "publication-unverified" | "publication-uncertain";
+export type DispatchControlStage = "prepared" | "restored" | "refused" | "approval-denied" | "expired" | "stale" | "claimed" | "published" | "publication-unverified" | "publication-uncertain";
 export interface DispatchControlResult {
     stage: DispatchControlStage;
     action: DispatchControlAction;
@@ -152,6 +166,22 @@ export interface DispatchControlResult {
     payloadDigest: string | null;
     /** Present once prepared: what `submit` takes back, unchanged. */
     payload?: Record<string, unknown>;
+    /**
+     * Present once prepared, and again once restored: the portable record of this exact request and
+     * the digest of its bytes. A host that persists the pair may read it back after a restart and
+     * hand it to `submit`; a host that does not may ignore it and keep passing `payload` instead.
+     * It carries no approval, no signature and no credential.
+     */
+    prepared?: {
+        /** The durable identity of this preparation: one record, one approval, one submit. */
+        requestId: string;
+        record: Record<string, unknown>;
+        recordDigest: string;
+        /** When the preparation stops being submittable, for the host's own retention. */
+        expiresAt: string;
+        /** Whether the host's own store holds it; false when control is in-process only. */
+        stored: boolean;
+    };
     reason?: string;
     /** For an invalid request: the failing fields, as `path: message`. */
     issues?: string[];
@@ -164,6 +194,55 @@ export interface DispatchControlResult {
     /** Always: this service never observes the dispatcher. Read its events for acceptance. */
     dispatcher: "not-observed";
 }
+/** A prepared request exactly as a host stored it, read back after a restart. */
+export interface StoredPreparedRequest {
+    /** The record's bytes as JSON. Untrusted on the way back in: verified before anything uses it. */
+    record: Record<string, unknown>;
+    /** The digest the host stored beside it, checked against the record's own bytes. */
+    recordDigest: string;
+}
+/**
+ * Durable storage for prepared requests, owned by the host (0.20.0). Optional: without it a
+ * prepared request lives in this process only, exactly as before, and a restart loses every
+ * pending approval. With it, the host may read a record back after a restart and submit it
+ * through the same admission, approval, signing and publication path as a request prepared in the
+ * same process — no second copy of those rules, and nothing here signs or approves anything.
+ *
+ * What the library guarantees: a record is validated as untrusted input every time it is read
+ * (schema and version, its own digest, the payload's digest re-derived from the payload, the
+ * record and payload agreeing about repository, issue, job and revision, and the expiry), the
+ * exact approved bytes are preserved, and nothing is renewed, re-identified or implicitly signed.
+ *
+ * What the host must guarantee, because no library can:
+ *
+ *   - **Authenticity**: records live where only the host writes them (its own authenticated row,
+ *     its own trusted store). A record that arrived in a request body is not a prepared request;
+ *     its digest says only that its own bytes are self-consistent.
+ *   - **Durable compare-and-set**: `claim` is a transaction. It returns true at most once per
+ *     record, across processes and across hosts; a false answer means something else holds it.
+ *     This is the only thing standing between two hosts and publishing one authorization twice.
+ *   - **Retention**: `forget` a record once it is published, refused or expired.
+ *   - **No secrets**: a record holds none, and none may be added. It is written to disk.
+ *
+ * No exactly-once claim is made about anything outside the store: a publication whose answer was
+ * lost is settled by `reconcile`, which reads GitHub, and never by submitting again.
+ */
+export interface PreparedStore {
+    /** Writes one record durably before `prepare` answers. A throw is a typed refusal. */
+    put(entry: {
+        requestId: string;
+        recordDigest: string;
+        /** When the record stops being submittable, for the host's own retention. */
+        expiresAt: string;
+        record: Record<string, unknown>;
+    }): Promise<void>;
+    /** Reads one back by its request id, or null when the host holds none. */
+    get(requestId: string): Promise<StoredPreparedRequest | null>;
+    /** Durable compare-and-set: true exactly once per record, false when something else has it. */
+    claim(requestId: string): Promise<boolean>;
+    /** Drops a record the host no longer needs. */
+    forget(requestId: string): Promise<void>;
+}
 export interface ControlModule {
     prepareAuthorization(value: unknown): {
         authorization: Record<string, unknown>;
@@ -172,6 +251,52 @@ export interface ControlModule {
     prepareCommand(value: unknown): {
         command: Record<string, unknown>;
         payloadDigest: string;
+    };
+    exportPrepared(input: {
+        requestId: string;
+        action: DispatchControlAction;
+        payload: Record<string, unknown>;
+        requestedBy: {
+            principal: string;
+            binding: string;
+            profiles: readonly string[];
+        };
+        preparedAt: string;
+        expiresAt: string;
+    }): {
+        record: Record<string, unknown>;
+        recordDigest: string;
+    };
+    restorePrepared(raw: unknown, options: {
+        now: Date;
+        recordDigest?: string;
+        expect?: {
+            repository?: string;
+            repositoryId?: number;
+            binding?: string;
+            principal?: string;
+            requestId?: string;
+            issue?: number;
+        };
+    }): {
+        ok: true;
+        record: {
+            requestId: string;
+            action: DispatchControlAction;
+            repository: string;
+            repositoryId: number;
+            issue: number;
+            jobId: string;
+            payloadId: string;
+            payload: Record<string, unknown>;
+            expiresAt: string;
+        };
+        payloadDigest: string;
+        recordDigest: string;
+    } | {
+        ok: false;
+        reason: string;
+        message: string;
     };
     signThrough(value: unknown, port: unknown, publicKeyPem: string): Promise<unknown>;
     controlComment(envelope: unknown): {
@@ -210,15 +335,44 @@ export declare function createDispatchControl(host: DispatchControlHost): Promis
      */
     prepare(principal: Principal, repositoryId: string, input: unknown): Promise<DispatchControlResult>;
     /**
-     * Step 2: only a payload `prepare` issued (to this principal, for this repository, within
-     * the hour), unchanged. The owner approves its exact digest through the host; admission is
-     * checked again after the approval; it is signed through the host's port, checked against
-     * the dispatcher's keys, and published once as a marked comment on its own issue through
-     * the host's writer. The answer is the publication, never an execution.
+     * Step 1b, after a restart: one record the host persisted, read back and verified. Reads
+     * only — it approves nothing, signs nothing, claims nothing, renews nothing and starts
+     * nothing, so a host may call it for every record it holds at startup with no effect.
+     *
+     * `requestId` reads through the host's own store; `record` verifies a pair the host already
+     * holds. The answer is `restored` with the exact payload and digest the owner must approve,
+     * or `expired`, `stale` or `refused`. The record is untrusted input either way: its digest is
+     * checked against its bytes, its payload against the digest it states, and its identity
+     * against this repository, this binding and this principal.
+     */
+    restore(principal: Principal, repositoryId: string, input: {
+        requestId?: unknown;
+        record?: unknown;
+        recordDigest?: unknown;
+    }): Promise<DispatchControlResult>;
+    /**
+     * Step 2: only a payload this service prepared, unchanged, in one of two ways.
+     *
+     * - `{ payload, payloadDigest }`: a payload `prepare` issued in this process, to this
+     *   principal, for this repository, within the hour. The ephemeral default, unchanged.
+     * - `{ requestId }` or `{ record, recordDigest }`: the portable record of that same
+     *   preparation, which a host persisted and read back after a restart. The record is treated
+     *   as untrusted input (its digest against its bytes, its payload against the digest it
+     *   states, its identity against this repository, binding and principal), and when the host
+     *   has a store, it is claimed durably — exactly once — before the owner is asked.
+     *
+     * Either way, everything after this point is identical and nothing is skipped: current
+     * admission, the owner's explicit approval of the exact digest by somebody who is not the
+     * requester, admission again after that approval, the host's signer, the dispatcher's pinned
+     * keys, and one idempotent publication through the host's writer. A record restores a
+     * request, never an approval. The answer is the publication, never an execution.
      */
     submit(principal: Principal, repositoryId: string, input: {
-        payload: unknown;
-        payloadDigest: unknown;
+        payload?: unknown;
+        payloadDigest?: unknown;
+        requestId?: unknown;
+        record?: unknown;
+        recordDigest?: unknown;
     }): Promise<DispatchControlResult>;
     /**
      * Settles a publication whose answer was lost (`publication-uncertain`) through the
@@ -244,10 +398,10 @@ export declare function createDispatchControl(host: DispatchControlHost): Promis
      * accepted, used or refused one is in its own events, not here.
      */
     inspect(principal: Principal, repositoryId: string, issue: number): Promise<{
+        issue?: undefined;
         ok: false;
         reason: string;
         repository?: undefined;
-        issue?: undefined;
         envelopes?: undefined;
         truncated?: undefined;
         malformed?: undefined;

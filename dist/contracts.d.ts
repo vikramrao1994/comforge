@@ -394,11 +394,19 @@ export declare const INPUTS: {
         job: z.ZodString;
         events: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>;
+    readonly comforge_dispatch_intervention: z.ZodObject<{
+        repository: z.ZodString;
+        job: z.ZodString;
+    }, z.core.$strict>;
     readonly comforge_dispatch_events: z.ZodObject<{
         repository: z.ZodString;
         after: z.ZodOptional<z.ZodNumber>;
         pageSize: z.ZodOptional<z.ZodNumber>;
         types: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        order: z.ZodOptional<z.ZodEnum<{
+            newest: "newest";
+            oldest: "oldest";
+        }>>;
     }, z.core.$strict>;
 };
 export type ToolName = keyof typeof INPUTS;
@@ -429,7 +437,7 @@ export declare const TOOLSETS: {
     readonly review: readonly ["comforge_capabilities", "comforge_issue", "comforge_pr", "comforge_comments", "comforge_reviews", "comforge_artifact", "comforge_artifacts", "comforge_artifact_content", "comforge_publish_review", "comforge_knowledge_search", "comforge_knowledge_get"];
     readonly execution: readonly ["comforge_capabilities", "comforge_context", "comforge_issue", "comforge_start", "comforge_revise", "comforge_verify", "comforge_tdd", "comforge_deliver", "comforge_recover"];
     readonly artifacts: readonly ["comforge_capabilities", "comforge_artifacts", "comforge_artifact_content", "comforge_artifacts_attach"];
-    readonly monitoring: readonly ["comforge_capabilities", "comforge_dispatch_status", "comforge_dispatch_jobs", "comforge_dispatch_job", "comforge_dispatch_events"];
+    readonly monitoring: readonly ["comforge_capabilities", "comforge_dispatch_status", "comforge_dispatch_jobs", "comforge_dispatch_job", "comforge_dispatch_intervention", "comforge_dispatch_events"];
     readonly maintenance: readonly ["comforge_capabilities", "comforge_context", "comforge_status", "comforge_evidence", "comforge_pr", "comforge_prs", "comforge_recover", "comforge_cleanup"];
 };
 export type Toolset = keyof typeof TOOLSETS;

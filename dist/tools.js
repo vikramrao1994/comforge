@@ -28,7 +28,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.19.0";
+export const SERVER_VERSION = "0.20.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -942,6 +942,7 @@ export const HANDLERS = {
     comforge_dispatch_status: (c) => dispatchStatus(c),
     comforge_dispatch_jobs: (c, input) => dispatchJobs(c, input),
     comforge_dispatch_job: (c, input) => dispatchJob(c, input),
+    comforge_dispatch_intervention: (c, input) => dispatchIntervention(c, input),
     comforge_dispatch_events: (c, input) => dispatchEvents(c, input),
 };
 // --- dispatch monitoring (0.18.0) ----------------------------------------------------------------
@@ -1012,7 +1013,45 @@ async function dispatchJob(c, input) {
     const job = (data.job ?? {});
     return success("comforge_dispatch_job", `${String(job.ticket ?? input.job)}: ${String(job.state ?? "unknown")}`, data);
 }
+/**
+ * Revision 2 (R7): a job's newest request detail, as the feed received it: still sealed to the
+ * host's recipient key (this server never holds it). A feed without the query is refused.
+ */
+async function dispatchIntervention(c, input) {
+    const feed = c.dispatch;
+    if (feed && typeof feed.interventionDetail !== "function")
+        throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, {
+            repository: c.binding?.id ?? c.remote?.id ?? null,
+            reason: "intervention-unsupported",
+        });
+    const data = await dispatchRead(c, "comforge_dispatch_intervention", (f) => f.interventionDetail(input.job));
+    return success("comforge_dispatch_intervention", `${input.job}: request detail ${String(data.state ?? "missing")}`, data);
+}
 async function dispatchEvents(c, input) {
+    if (input.order === "newest") {
+        const feed = c.dispatch;
+        if (feed && typeof feed.tail !== "function")
+            throw new ToolRefusal("feed-unavailable", MCP_CODES["feed-unavailable"], 3, {
+                repository: c.binding?.id ?? c.remote?.id ?? null,
+                reason: "tail-unsupported",
+            });
+        let limit = input.pageSize ?? 20;
+        let data;
+        for (;;) {
+            try {
+                data = await dispatchRead(c, "comforge_dispatch_events", (f) => f.tail?.({ limit, ...(input.types ? { types: input.types } : {}) }));
+                break;
+            }
+            catch (error) {
+                if (!(error instanceof ToolRefusal && error.code === "result-too-large") || limit <= 1)
+                    throw error;
+                limit = Math.max(1, Math.floor(limit / 2));
+            }
+        }
+        const n = Array.isArray(data.events) ? data.events.length : 0;
+        const shrunk = limit < (input.pageSize ?? 20);
+        return success("comforge_dispatch_events", `${n} events, newest first${typeof data.resumeAfter === "number" ? `; replay resumes after ${data.resumeAfter}` : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}`, shrunk ? { ...data, pageSize: limit } : data);
+    }
     // A page that would not fit one result is read again, smaller, rather than refused: the
     // cursor makes the rest the next page's.
     let limit = input.pageSize ?? 50;

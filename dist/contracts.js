@@ -514,6 +514,12 @@ export const INPUTS = {
         events: z.number().int().min(1).max(100).optional().describe("Newest events to include (20)"),
     })
         .strict(),
+    comforge_dispatch_intervention: z
+        .object({
+        repository: RepositoryId,
+        job: DispatchJobId,
+    })
+        .strict(),
     comforge_dispatch_events: z
         .object({
         repository: RepositoryId,
@@ -526,11 +532,18 @@ export const INPUTS = {
             .describe("nextCursor of the previous page; omit for the oldest retained"),
         pageSize: z.number().int().min(1).max(100).optional(),
         types: z
-            .array(z.string().regex(/^io\.comforge\.dispatch\.[a-z.]+\.v\d+$/))
+            .array(z.string().regex(/^io\.comforge\.(?:dispatch|lifecycle)\.[a-z.]+\.v\d+$/))
             .max(8)
             .optional(),
+        order: z
+            .enum(["oldest", "newest"])
+            .optional()
+            .describe("oldest (default): replay from after; newest: the latest events first, with resumeAfter for a later replay (no after)"),
     })
-        .strict(),
+        .strict()
+        .refine((i) => !(i.order === "newest" && i.after !== undefined), {
+        message: "after is a replay cursor: it cannot be combined with order newest",
+    }),
 };
 export const TOOL_NAMES = Object.keys(INPUTS);
 const READ = PROFILES;
@@ -800,10 +813,19 @@ export const TOOLS = {
         writes: false,
         destructive: false,
     },
+    comforge_dispatch_intervention: {
+        name: "comforge_dispatch_intervention",
+        title: "Dispatch request detail",
+        description: "The newest request a dispatched agent made on one job (available, expired or missing), with its detail still sealed to the host's own key: open it with openInterventionDetail. Never the plain text; answering is a signed answer the owner decides.",
+        profiles: READ,
+        executes: false,
+        writes: false,
+        destructive: false,
+    },
     comforge_dispatch_events: {
         name: "comforge_dispatch_events",
         title: "Dispatch events",
-        description: "Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor.",
+        description: "Dispatch events (CloudEvents) after a cursor, oldest first; says so when retention dropped events after your cursor. Poll with nextCursor. order newest: the latest events first, with resumeAfter for a later replay.",
         profiles: READ,
         executes: false,
         writes: false,
@@ -872,6 +894,7 @@ export const TOOLSETS = {
         "comforge_dispatch_status",
         "comforge_dispatch_jobs",
         "comforge_dispatch_job",
+        "comforge_dispatch_intervention",
         "comforge_dispatch_events",
     ],
     maintenance: [
@@ -908,6 +931,7 @@ export const DISPATCH_TOOLS = [
     "comforge_dispatch_status",
     "comforge_dispatch_jobs",
     "comforge_dispatch_job",
+    "comforge_dispatch_intervention",
     "comforge_dispatch_events",
 ];
 /** Reviewer reads patches and review bodies in detail; read-only gets summaries. */
