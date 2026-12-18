@@ -21,6 +21,11 @@ export interface Runtime {
     now(): number;
     fetchImpl?: typeof fetch;
     run(command: string, args: readonly string[], options: RunOptions): RunResult;
+    /**
+     * Optional (cli 0.24.0): whether a person is at this process's terminal (stdin and stdout a
+     * TTY). Default: read from the process. An embedder without a terminal answers false.
+     */
+    interactive?(): boolean;
 }
 export declare function spawnRun(command: string, args: readonly string[], options: RunOptions): RunResult;
 export declare function defaultRuntime(): Runtime;

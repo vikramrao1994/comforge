@@ -44,6 +44,7 @@ export async function loadInitiative(ctx, id) {
     const record = await ctx.state.get(id);
     if (!record)
         return noLocalState(ctx.rt, ctx.repo.root, id, `; run comforge start ${id}`);
+    ctx.resolvedInitiative = record.operationId;
     if (record.cleanedAt)
         fail("stale", `${id} was cleaned up at ${record.cleanedAt}`, { initiative: id });
     const { config, digest } = trustedConfigAt(ctx.rt, ctx.repo.root, record.trustedConfigRevision ?? record.base.sha);

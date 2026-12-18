@@ -124,6 +124,8 @@ export interface DeliveryAttempt {
 export interface CleanupJournal {
     prNumber: number | null;
     mergeCommit: string | null;
+    /** cli 0.24.0: when cleanup first recorded the merge it verified (absent before). */
+    mergeObservedAt?: string;
     steps: Record<string, {
         at: string;
         detail: string;
@@ -184,6 +186,8 @@ export interface InitiativeRecord {
         at: string;
     }[];
     cleanedAt: string | null;
+    /** cli 0.24.0: when `start` created this attempt; absent in records written before it. */
+    startedAt?: string;
     /**
      * The revision whose committed configuration governs this initiative when it is not
      * `base.sha` (an initiative imported by `migrate`, whose base predates the configuration).
@@ -204,6 +208,18 @@ export interface InitiativeRecord {
     /** Writes made through a host adapter (gh), recorded before they run and settled by reading GitHub. */
     hostOperations?: HostOperation[];
     cleanup?: CleanupJournal;
+    /**
+     * cli 0.24.0 (issue #175 revision, R4): what the lifecycle observed outside its own writes,
+     * recorded once each. `merge`: the pull request merged at its published head and reached the
+     * base, observed (and verified) without running cleanup.
+     */
+    observations?: {
+        merge?: {
+            at: string;
+            prNumber: number;
+            headSha: string;
+        };
+    };
     /** Set when the checkout was created under a host policy's checkout parent (not checkout.parent). */
     hostCheckoutParent?: string;
     /**
@@ -250,7 +266,31 @@ interface IndexRecord {
     version: number;
     ids: string[];
 }
-export type StoredRecord = InitiativeRecord | IndexRecord;
+/**
+ * cli 0.24.0 (issue #175, owner revision 2, R9): what refused or failed lifecycle actions an
+ * initiative met, kept apart from the initiative's own record (which a refusal never changes).
+ * Closed codes only: the command, the error code and the outcome, with when and how often. No
+ * message, detail or anything the caller supplied. Bounded; a repeat of the same kind is counted.
+ */
+export declare const AUDIT_SCHEMA = "comforge-initiative-audit/v1";
+export declare const MAX_AUDIT_ENTRIES = 100;
+export interface AuditEntry {
+    command: string;
+    code: string;
+    outcome: "refused" | "failed" | "incomplete";
+    /** The first time this kind was met in a row, and the last. */
+    at: string;
+    lastAt: string;
+    count: number;
+}
+interface AuditRecord {
+    schema: typeof AUDIT_SCHEMA;
+    operationId: string;
+    version: number;
+    initiative: string;
+    entries: AuditEntry[];
+}
+export type StoredRecord = InitiativeRecord | IndexRecord | AuditRecord;
 export declare const stateDir: (commonDir: string) => string;
 export interface StateStore {
     get(id: string): Promise<InitiativeRecord | null>;
@@ -258,6 +298,18 @@ export interface StateStore {
     /** Applies `change` by compare-and-swap, retrying on a concurrent update. */
     update(id: string, change: (record: InitiativeRecord) => void): Promise<InitiativeRecord>;
     list(): Promise<InitiativeRecord[]>;
+    /** cli 0.24.0: the initiative's refusal audit, oldest first (empty when none). */
+    audit(id: string): Promise<AuditEntry[]>;
+    /**
+     * cli 0.24.0: records a refused or failed action of an initiative that exists (nothing for an
+     * unknown one). A repeat of the newest kind within a minute is counted, not added.
+     */
+    recordAudit(id: string, entry: {
+        command: string;
+        code: string;
+        outcome: AuditEntry["outcome"];
+        at: string;
+    }): Promise<void>;
 }
 export declare function openState(commonDir: string): StateStore;
 /** Records stored by an embedding service's own @comforge/ledger (for example SQLite). */

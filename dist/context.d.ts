@@ -21,6 +21,11 @@ export interface CommandContext {
     checkpoint(): void;
     /** The embedder's trusted host policy (defaults when none: the trusted configuration decides). */
     host: ResolvedHost;
+    /**
+     * cli 0.24.0 (issue #175, revision 2): the initiative this call resolved and loaded, as stored
+     * (set by `loadInitiative`): what a refusal of this call is audited under. Never caller input.
+     */
+    resolvedInitiative?: string;
 }
 /** Supplies the GitHub token for one trusted configuration; never written or logged. */
 export type CredentialProvider = (config: ComforgeConfig) => string;

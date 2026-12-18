@@ -148,4 +148,7 @@ export interface LifecycleServices {
 export type { DeliveryAttempt };
 /** A thrown command error as a value; anything that is not a CliError is `internal`. */
 export declare function toServiceError(error: unknown): ServiceError;
+/** The lifecycle actions whose refusals are audited (revision 2, R9). */
+export declare const AUDITED_COMMANDS: readonly ["start", "adopt", "revise", "verify", "publish", "complete", "deliver", "recover", "cleanup", "migrate", "tdd"];
+export type AuditedCommand = (typeof AUDITED_COMMANDS)[number];
 export declare function createLifecycleServices(options: LifecycleServicesOptions): LifecycleServices;

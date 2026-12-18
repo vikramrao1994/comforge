@@ -1,5 +1,5 @@
 import { type Runtime } from "../runtime.ts";
-import type { CommandResult } from "./lifecycle.ts";
+import { type CommandResult } from "./lifecycle.ts";
 /**
  * `comforge dispatch`: the optional local dispatcher (`@comforge/dispatch`). It finds work the
  * owner authorized, runs a locally signed-in coding agent in the governed checkout, and verifies
@@ -11,7 +11,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
  * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
  */
-export declare const DISPATCH_ACTIONS: readonly ["doctor", "scan", "authorize", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter"];
+export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter"];
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 /** The flags each action takes (besides `--config` and the global ones). */
 export declare const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>>;
@@ -26,12 +26,21 @@ export interface DispatchOptions {
     expectDigest?: string;
     expectHead?: string;
     grant?: string;
+    /** 0.4.0 revision: `answer`'s request id and local answer text. */
+    requestId?: string;
+    text?: string;
     client?: string;
     delivery?: string;
     hours?: number;
     launches?: number;
     once?: boolean;
     execute?: boolean;
+    /** authorize: supersede the job's live grant explicitly (dispatch 0.4.0). */
+    replace?: boolean;
+    /** run: scan (recording) before choosing the job (dispatch 0.4.0). */
+    scan?: boolean;
+    /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.4.0). */
+    attended?: boolean;
     maxCycles?: number;
     since?: string;
     limit?: number;
@@ -39,6 +48,10 @@ export interface DispatchOptions {
     format?: string;
     /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
     deliver?: boolean;
+    /** events: the lifecycle's events of the configured repositories (dispatch 0.4.0). */
+    lifecycle?: boolean;
+    /** Revision 2: `events --lifecycle-refusals`. */
+    lifecycleRefusals?: boolean;
     terminate?: boolean;
     /** recover: the owner confirms that no agent process of the job remains. */
     confirm?: boolean;

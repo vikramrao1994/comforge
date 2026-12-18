@@ -14,15 +14,16 @@ import {
 import path from "node:path";
 import type * as DispatchModule from "@comforge/dispatch";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
-import { openContext } from "../context.ts";
+import { loadInitiative, openContext } from "../context.ts";
 import { CliError, ERROR_CODES, type ErrorCode, EXIT, fail } from "../errors.ts";
+import { lifecycleFacts } from "../lifecycleEvents.ts";
 import { specificationProtocol } from "../protocols.ts";
 import { locateRepository, trustedBase } from "../repository.ts";
 import { gitRun, type Runtime } from "../runtime.ts";
 import { createLifecycleServices, type ServiceResult } from "../services.ts";
 import { artifactReader } from "./artifacts.ts";
 import { completionTemplate } from "./delivery.ts";
-import type { CommandResult } from "./lifecycle.ts";
+import { type CommandResult, observeMerge as observeMergeInLifecycle } from "./lifecycle.ts";
 
 /**
  * `comforge dispatch`: the optional local dispatcher (`@comforge/dispatch`). It finds work the
@@ -38,8 +39,10 @@ import type { CommandResult } from "./lifecycle.ts";
 
 export const DISPATCH_ACTIONS = [
   "doctor",
+  "policy",
   "scan",
   "authorize",
+  "answer",
   "run",
   "watch",
   "status",
@@ -57,7 +60,8 @@ export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 
 /** The flags each action takes (besides `--config` and the global ones). */
 export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>> = {
-  doctor: ["--offline"],
+  doctor: ["--offline", "--repository"],
+  policy: ["--repository", "--client"],
   scan: ["--record"],
   authorize: [
     "--repository",
@@ -70,12 +74,22 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
     "--delivery",
     "--hours",
     "--launches",
+    "--replace",
   ],
-  run: ["--once", "--execute"],
-  watch: ["--execute", "--max-cycles"],
+  answer: ["--request-id", "--text", "--grant", "--execute"],
+  run: ["--once", "--execute", "--scan"],
+  watch: ["--execute", "--max-cycles", "--attended"],
   status: [],
   inspect: [],
-  events: ["--since", "--limit", "--format", "--deliver", "--execute"],
+  events: [
+    "--since",
+    "--limit",
+    "--format",
+    "--deliver",
+    "--execute",
+    "--lifecycle",
+    "--lifecycle-refusals",
+  ],
   pause: [],
   resume: [],
   cancel: [],
@@ -124,12 +138,21 @@ export interface DispatchOptions {
   expectDigest?: string;
   expectHead?: string;
   grant?: string;
+  /** 0.4.0 revision: `answer`'s request id and local answer text. */
+  requestId?: string;
+  text?: string;
   client?: string;
   delivery?: string;
   hours?: number;
   launches?: number;
   once?: boolean;
   execute?: boolean;
+  /** authorize: supersede the job's live grant explicitly (dispatch 0.4.0). */
+  replace?: boolean;
+  /** run: scan (recording) before choosing the job (dispatch 0.4.0). */
+  scan?: boolean;
+  /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.4.0). */
+  attended?: boolean;
   maxCycles?: number;
   since?: string;
   limit?: number;
@@ -137,6 +160,10 @@ export interface DispatchOptions {
   format?: string;
   /** events: one delivery pass to the configured webhooks (a plan unless `execute`). */
   deliver?: boolean;
+  /** events: the lifecycle's events of the configured repositories (dispatch 0.4.0). */
+  lifecycle?: boolean;
+  /** Revision 2: `events --lifecycle-refusals`. */
+  lifecycleRefusals?: boolean;
   terminate?: boolean;
   /** recover: the owner confirms that no agent process of the job remains. */
   confirm?: boolean;
@@ -283,6 +310,10 @@ function ports(
           ticket: r.verification?.ticketId ?? null,
           digest: r.verification?.digest ?? null,
           isPullRequest: false,
+          // Who GitHub authenticated as the author, from the API's own representation of the
+          // issue. Identity only: the dispatcher weighs it against the repository's pinned
+          // `publishers` policy, and the issue's own text is never part of it.
+          publisher: r.publisher,
           // Only verified text: the agent reads it as data, never an unverified edit.
           text:
             r.verified && typeof r.specification === "string"
@@ -514,6 +545,12 @@ function ports(
         throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
       return [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean))];
     },
+    // 0.4.0 (issue #175 revision): the validation commands the agent is told to run, from the
+    // initiative's trusted configuration, for the launch preflight to check before a launch.
+    async validationCommands(initiative) {
+      const { trusted } = await loadInitiative(ctx, initiative);
+      return trusted.validation.commands.map((c) => ({ name: c.name, run: [...c.run] }));
+    },
     async completionTemplate() {
       const t = completionTemplate(ctx, { issueType: "implementation", outcome: "completed" })
         .result as Record<string, unknown>;
@@ -648,6 +685,51 @@ function ports(
         pullRequest: pr ? { number: pr.number, headSha: pr.headSha } : null,
       };
     },
+    async cleanup(input) {
+      // The lifecycle's own cleanup, by the pull request, with its checks and authorization.
+      // Bound to the job's initiative and, executing, to the steps the dispatcher approved:
+      // the lifecycle refuses anything else before a step runs.
+      const r = await services.cleanup({
+        target: String(input.pullRequest),
+        execute: input.execute,
+        expectInitiative: input.initiative,
+        ...(input.execute ? { allowSteps: input.allowSteps ?? [] } : {}),
+      });
+      const v = unwrap(d, r) as {
+        initiative?: unknown;
+        stepIds?: unknown;
+        cleanup?: unknown;
+        failedStep?: unknown;
+      };
+      // The pull request resolved to another initiative than the job's: not this job's to clean.
+      if (v.initiative !== input.initiative)
+        throw new d.LifecycleError(
+          "refused",
+          "conflict",
+          "the pull request is another initiative's",
+        );
+      const steps = Array.isArray(v.stepIds) ? v.stepIds.map(String) : [];
+      if (!input.execute) return { status: "planned" as const, steps };
+      return v.cleanup === "incomplete"
+        ? {
+            status: "incomplete" as const,
+            steps,
+            ...(typeof v.failedStep === "string" ? { failedStep: v.failedStep } : {}),
+          }
+        : { status: "cleaned" as const, steps };
+    },
+    async observeMerge(input) {
+      // Verified by the lifecycle on its own (its last publication, merged at the published commit,
+      // on the base), apart from everything a cleanup also needs; removes nothing.
+      try {
+        const r = await observeMergeInLifecycle(ctx, input);
+        return { recorded: r.recorded };
+      } catch (error) {
+        if (error instanceof CliError)
+          throw new d.LifecycleError("refused", error.code, error.message);
+        throw error;
+      }
+    },
     async reconcileWrites(initiative, options) {
       // `comforge recover`: it reads GitHub and settles the write ledger. With `abandon`, the
       // lifecycle gives up only a write of which a complete search found no copy.
@@ -665,6 +747,147 @@ function ports(
     },
   };
   return { tracker, lifecycle };
+}
+
+/**
+ * The lifecycle's events of every configured repository (dispatch 0.4.0, issue #175): each
+ * repository's own lifecycle record, read from its primary checkout's state, projected by
+ * `lifecycleFacts`. Initiatives started by hand are there as much as dispatched ones. Read on
+ * each page: the record is the durable source, so nothing is lost while nothing reads it.
+ */
+function lifecycleProducer(
+  d: typeof DispatchModule,
+  rt: Runtime,
+  config: DispatchModule.DispatchConfig,
+): DispatchModule.CloudEventProducer<DispatchModule.LifecycleCloudEvent> {
+  // One projection per delivery pass (issue #175 revision, R6): the first page of a pass (no
+  // cursor) projects every record; the pages after it read that snapshot instead of projecting
+  // everything again for each page. A record whose version is unchanged is not projected again.
+  let snapshot: { at: number; events: DispatchModule.LifecycleCloudEvent[] } | null = null;
+  const projected = new Map<
+    string,
+    { version: number; events: DispatchModule.LifecycleCloudEvent[] }
+  >();
+  const all = async (): Promise<DispatchModule.LifecycleCloudEvent[]> => {
+    const out: DispatchModule.LifecycleCloudEvent[] = [];
+    for (const entry of Object.values(config.repositories)) {
+      let records: Awaited<ReturnType<ReturnType<typeof openContext>["state"]["list"]>>;
+      try {
+        const repoRt: Runtime = { ...rt, cwd: entry.checkout };
+        records = await openContext(repoRt, { repository: locateRepository(repoRt) }).state.list();
+      } catch {
+        // A repository whose state cannot be read contributes nothing this time, and is read
+        // again next time; its events are not lost, only later.
+        continue;
+      }
+      for (const record of records) {
+        // An initiative id the contract cannot carry is left out, as is a record that cannot be
+        // projected: each on its own, never the stream with it.
+        if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.ticket)) continue;
+        const memo = `${entry.repositoryId}/${record.ticket}`;
+        const known = projected.get(memo);
+        if (known && known.version === record.version) {
+          out.push(...known.events);
+          continue;
+        }
+        try {
+          const events: DispatchModule.LifecycleCloudEvent[] = [];
+          for (const { attempt, facts } of lifecycleFacts(record))
+            for (const fact of facts) {
+              const e = d.lifecycleCloudEvent(fact, {
+                repositoryId: entry.repositoryId,
+                repository: entry.repository,
+                initiative: record.ticket,
+                attempt,
+              });
+              if (d.parseLifecycleEvent(e).ok) events.push(e);
+            }
+          projected.set(memo, { version: record.version, events });
+          out.push(...events);
+        } catch {
+          // A damaged record: its events wait until it is readable.
+        }
+      }
+    }
+    // Code-unit order, the same order the cursor compares with (never locale order).
+    return out.sort((a, b) => {
+      const x = d.lifecycleEventKey(a);
+      const y = d.lifecycleEventKey(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  };
+  return {
+    types: [d.LIFECYCLE_EVENT_TYPE],
+    async page(cursor, limit) {
+      if (!cursor || !snapshot || rt.now() - snapshot.at > 60_000)
+        snapshot = { at: rt.now(), events: await all() };
+      const after = snapshot.events.filter((e) => !cursor || d.lifecycleEventKey(e) > cursor);
+      const events = after.slice(0, limit);
+      const last = events.at(-1);
+      return {
+        events,
+        nextCursor: last ? d.lifecycleEventKey(last) : cursor,
+        more: after.length > events.length,
+      };
+    },
+  };
+}
+
+/**
+ * Revision 2 (R9): the lifecycle's refusal audit of every configured repository, as events (its
+ * own type). Read from the audit store, never from the initiative records' success state.
+ */
+function refusalProducer(
+  d: typeof DispatchModule,
+  rt: Runtime,
+  config: DispatchModule.DispatchConfig,
+): DispatchModule.CloudEventProducer<DispatchModule.LifecycleRefusalCloudEvent> {
+  const all = async (): Promise<DispatchModule.LifecycleRefusalCloudEvent[]> => {
+    const out: DispatchModule.LifecycleRefusalCloudEvent[] = [];
+    for (const entry of Object.values(config.repositories)) {
+      try {
+        const repoRt: Runtime = { ...rt, cwd: entry.checkout };
+        const state = openContext(repoRt, { repository: locateRepository(repoRt) }).state;
+        for (const record of await state.list()) {
+          if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.ticket)) continue;
+          // By the initiative's own id (a phased initiative's included), as it is audited.
+          if (!/^[A-Za-z][A-Za-z0-9._-]{0,79}$/.test(record.operationId)) continue;
+          for (const r of await state.audit(record.operationId)) {
+            const e = d.lifecycleRefusalEvent(r, {
+              repositoryId: entry.repositoryId,
+              repository: entry.repository,
+              initiative: record.operationId,
+            });
+            if (d.parseLifecycleRefusalEvent(e).ok) out.push(e);
+          }
+        }
+      } catch {
+        // Unreadable now: read again next time.
+      }
+    }
+    return out.sort((a, b) => {
+      const x = d.refusalEventKey(a);
+      const y = d.refusalEventKey(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  };
+  // One read per delivery pass: later pages read the snapshot (review of revision 2).
+  let snapshot: { at: number; events: DispatchModule.LifecycleRefusalCloudEvent[] } | null = null;
+  return {
+    types: [d.LIFECYCLE_REFUSAL_EVENT_TYPE],
+    async page(cursor, limit) {
+      if (!cursor || !snapshot || rt.now() - snapshot.at > 60_000)
+        snapshot = { at: rt.now(), events: await all() };
+      const after = snapshot.events.filter((e) => !cursor || d.refusalEventKey(e) > cursor);
+      const events = after.slice(0, limit);
+      const last = events.at(-1);
+      return {
+        events,
+        nextCursor: last ? d.refusalEventKey(last) : cursor,
+        more: after.length > events.length,
+      };
+    },
+  };
 }
 
 function uid(): number | undefined {
@@ -720,8 +943,49 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
     });
   }
   const stateDir = d.stateDirectoryOf(config, rt.env);
+  // One state directory per repository on this account (dispatch 0.4.0, issue #175): two would
+  // each spend the same signed grant. Checked before anything is recorded or run.
+  const writes =
+    (options.action === "scan" && options.record === true) ||
+    options.action === "authorize" ||
+    (options.action === "answer" && options.execute === true) ||
+    options.action === "enqueue" ||
+    options.action === "watch" ||
+    options.action === "cancel" ||
+    options.action === "retry" ||
+    options.action === "recover" ||
+    options.action === "pause" ||
+    options.action === "resume" ||
+    (options.action === "events" && options.deliver === true && options.execute === true) ||
+    (options.action === "run" && options.execute === true);
+  if (writes && typeof d.fenceRepositories === "function") {
+    const registry = path.join(path.dirname(d.defaultPaths(rt.env).state), "dispatch-owners");
+    const fence = d.fenceRepositories({
+      registry,
+      stateDirectory: stateDir,
+      repositories: Object.values(config.repositories).map((e) => ({
+        repository: e.repository,
+        repositoryId: e.repositoryId,
+      })),
+    });
+    if (!fence.ok)
+      fail(
+        "policy-denied",
+        `another state directory dispatches ${fence.conflicts.map((c) => c.repository).join(", ")} on this account: one dispatcher state per repository. Stop that dispatcher, then remove its entry in ${registry}`,
+        {
+          reason: "repository-owned-elsewhere",
+          repositories: fence.conflicts.map((c) => c.repository),
+        },
+      );
+  }
   const heartbeatFile = path.join(stateDir, "heartbeat.json");
+  const lifecycle =
+    typeof d.lifecycleCloudEvent === "function" ? lifecycleProducer(d, rt, config) : undefined;
+  const refusals =
+    typeof d.lifecycleRefusalEvent === "function" ? refusalProducer(d, rt, config) : undefined;
   const observability = {
+    ...(lifecycle ? { lifecycle } : {}),
+    ...(refusals ? { lifecycleRefusals: refusals } : {}),
     webhookState: d.fileWebhookState(stateDir),
     fetch: rt.fetchImpl ?? fetch,
     heartbeat: {
@@ -753,7 +1017,51 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const run = async (): Promise<Record<string, unknown>> => {
     switch (options.action) {
       case "doctor":
-        return dispatcher.doctor({ offline: options.offline === true });
+        return dispatcher.doctor({
+          offline: options.offline === true,
+          ...(options.repository ? { repository: options.repository } : {}),
+        });
+      case "policy": {
+        // 0.4.0 (issue #175 revision): each repository's effective agent policy per client,
+        // before any launch. Read-only, from the configuration alone.
+        if (typeof (dispatcher as { policies?: unknown }).policies !== "function")
+          return fail("usage", "this @comforge/dispatch has no agent policies: 0.4.0 or later");
+        return {
+          action: "policy",
+          ...dispatcher.policies({
+            ...(options.repository ? { repository: options.repository } : {}),
+            ...(options.client ? { agent: options.client } : {}),
+          }),
+        };
+      }
+      case "answer": {
+        // 0.4.0 (issue #175 revision, R3): the owner's answer to the agent's request. A signed
+        // envelope (--grant FILE), or local text (--text) where local authorization is allowed.
+        if (typeof (dispatcher as { answer?: unknown }).answer !== "function")
+          return fail("usage", "this @comforge/dispatch has no answers: 0.4.0 or later");
+        if (options.grant && options.text !== undefined)
+          return fail("usage", "--grant (a signed answer) or --text (a local one), not both");
+        let envelope: unknown;
+        if (options.grant)
+          try {
+            envelope = JSON.parse(readFileSync(options.grant, "utf8"));
+          } catch {
+            return fail("usage", `${options.grant} is not a readable JSON answer`);
+          }
+        else if (!options.requestId || options.text === undefined)
+          return fail("usage", "dispatch answer JOB --request-id ID --text TEXT (or --grant FILE)");
+        return {
+          action: "answer",
+          ...(await dispatcher.answer({
+            jobId: needJob(),
+            execute: options.execute === true,
+            ...(envelope !== undefined
+              ? { envelope, via: "file" as const }
+              : { requestId: options.requestId as string, text: options.text as string }),
+          })),
+          ...(options.execute ? {} : { next: "add --execute to record it" }),
+        };
+      }
       case "scan":
         return dispatcher.scan({ record: options.record === true });
       case "status":
@@ -763,6 +1071,21 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       case "events": {
         if (options.format && options.format !== "journal" && options.format !== "cloudevents")
           return fail("usage", "--format is journal or cloudevents");
+        if (
+          options.lifecycleRefusals &&
+          (options.deliver || options.lifecycle || options.format === "journal")
+        )
+          return fail(
+            "usage",
+            "--lifecycle-refusals reads refused lifecycle actions alone; delivery is --deliver (targets with lifecycleRefusals: true)",
+          );
+        if (options.lifecycle && options.deliver)
+          return fail(
+            "usage",
+            "--lifecycle reads the lifecycle's events; delivery is --deliver alone (it covers targets with lifecycle: true)",
+          );
+        if (options.lifecycle && options.format === "journal")
+          return fail("usage", "lifecycle events have no journal form: --format cloudevents");
         if (options.deliver) {
           if (options.execute)
             return { action: "events", delivery: await dispatcher.deliverEvents() };
@@ -793,6 +1116,19 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
                   ? `too short: ${t.secretEnv} needs at least ${d.MIN_WEBHOOK_KEY_BYTES} bytes`
                   : "present",
               pending,
+              // Lifecycle events this target would be sent now (targets with lifecycle: true).
+              ...(t.lifecycle && lifecycle
+                ? {
+                    lifecyclePending: await (async () => {
+                      const seen = observability.webhookState.read(`${t.id}--lifecycle`).seen;
+                      const names = new Set(t.repositories.map((r) => r.toLowerCase()));
+                      const all = await lifecycle.page(null, Number.MAX_SAFE_INTEGER);
+                      return all.events.filter(
+                        (e) => !seen[e.id] && names.has(e.data.repository.toLowerCase()),
+                      ).length;
+                    })(),
+                  }
+                : {}),
               cursor: st.cursor,
               failures: st.failures,
               nextAttemptAt: st.nextAttemptAt,
@@ -803,6 +1139,31 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
             executed: false,
             targets,
             next: "dispatch events --deliver --execute",
+          };
+        }
+        if (options.lifecycleRefusals) {
+          if (!refusals || options.deliver || options.lifecycle || options.format === "journal")
+            return fail(
+              "usage",
+              "--lifecycle-refusals reads refused lifecycle actions alone (dispatch 0.4.0 or later)",
+            );
+          return {
+            stream: "lifecycle-refusals",
+            ...(await refusals.page(options.since ?? null, Math.min(options.limit ?? 100, 1000))),
+          };
+        }
+        if (options.lifecycle) {
+          if (!lifecycle)
+            return fail("usage", "this @comforge/dispatch has no lifecycle events: 0.4.0 or later");
+          if (
+            options.since &&
+            !/^\d{4}-\d\d-\d\dT[\d:.]+Z\|\d{2}\|lifecycle-[0-9a-f]{40}$/.test(options.since)
+          )
+            return fail("usage", "--since takes a lifecycle cursor (nextCursor of a page)");
+          // Already CloudEvents: the lifecycle's events have no journal form.
+          return {
+            stream: "lifecycle",
+            ...(await lifecycle.page(options.since ?? null, Math.min(options.limit ?? 100, 1000))),
           };
         }
         const page = await dispatcher.events({
@@ -867,13 +1228,17 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
             : {}),
           ...(options.hours !== undefined ? { hours: options.hours } : {}),
           ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
+          ...(options.replace ? { replace: true } : {}),
         });
       }
       case "adapter":
         return adapters(d, file, config, options);
       case "run": {
         if (!options.once) fail("usage", "dispatch run takes --once (the loop is dispatch watch)");
-        return dispatcher.runOnce({ execute: options.execute === true });
+        return dispatcher.runOnce({
+          execute: options.execute === true,
+          ...(options.scan ? { scan: true } : {}),
+        });
       }
       case "watch": {
         if (!options.execute)
@@ -882,18 +1247,31 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         const abort = new AbortController();
         // First signal: drain (no new job; running ones finish). Second: cancel running ones too.
         const onSignal = () => (drain.signal.aborted ? abort.abort() : drain.abort());
+        // Attended: the terminal that consented going away is a drain, like the first SIGINT.
+        const onHangup = () => drain.abort();
         process.on("SIGINT", onSignal);
         process.on("SIGTERM", onSignal);
+        if (options.attended) process.on("SIGHUP", onHangup);
         try {
           await dispatcher.retain();
           return await dispatcher.watch({
             drain: drain.signal,
             abort: abort.signal,
             ...(options.maxCycles !== undefined ? { maxCycles: options.maxCycles } : {}),
+            ...(options.attended
+              ? {
+                  attended: {
+                    interactive:
+                      rt.interactive?.() ??
+                      (process.stdin.isTTY === true && process.stdout.isTTY === true),
+                  },
+                }
+              : {}),
           });
         } finally {
           process.off("SIGINT", onSignal);
           process.off("SIGTERM", onSignal);
+          process.off("SIGHUP", onHangup);
         }
       }
     }
@@ -1118,6 +1496,20 @@ export function renderDispatch(result: Record<string, unknown>): string {
   const lines: string[] = [];
   const rows = (items: unknown) =>
     Array.isArray(items) ? (items as Record<string, unknown>[]) : [];
+  if (action === "policy") {
+    for (const p of rows(result.policies)) {
+      const c = p.commands as { allowed: string[]; enforcement: string };
+      const m = p.mcp as { servers: { id: string }[]; enforcement: string };
+      const refusals = rows(p.refusals).map((r) => r.capability);
+      lines.push(
+        `${p.repository} · ${p.agent}: ${p.mode} (${p.source})${refusals.length > 0 ? ` — refused: cannot enforce ${refusals.join(", ")}` : ""}`,
+        `  commands ${c.enforcement}: ${c.allowed.length > 0 ? c.allowed.join(", ") : "(the client's own)"}`,
+        `  MCP ${m.enforcement}: ${m.servers.length > 0 ? m.servers.map((x) => x.id).join(", ") : "none"}; user settings ${p.userSettings}`,
+        `  digest ${String(p.digest).slice(0, 16)}`,
+      );
+    }
+    return lines.join("\n");
+  }
   if (action === "status") {
     const limits = result.limits as { globalConcurrent?: number } | undefined;
     const counts = Object.entries((result.counts as Record<string, number>) ?? {})

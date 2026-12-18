@@ -86,6 +86,8 @@ export async function start(ctx, options) {
         completions: [],
         operations: [],
         cleanedAt: null,
+        // cli 0.24.0: when this attempt started (a lifecycle event's time; absent in older records).
+        startedAt: nowIso(ctx.rt.now()),
         provisioning,
         ...(ctx.host.checkoutParent ? { hostCheckoutParent: ctx.host.checkoutParent } : {}),
         ...(tddState ? { tdd: tddState } : {}),
@@ -1275,6 +1277,51 @@ function commitsWithoutTrailer(ctx, trusted, record, checkout) {
  * removed checkout; a deleted branch can be pushed again from the published commit the
  * journal records.
  */
+/**
+ * cli 0.24.0 (issue #175 revision, R4): records that an initiative's pull request was observed
+ * merged, verified on its own: it is the initiative's last publication, merged on the provider at
+ * exactly the published commit, and the merge (or that commit) is on the base. Nothing a cleanup
+ * also requires (completion, isolated clone, resolved writes, other pull requests) is needed, and
+ * nothing is removed. Recorded once; a repeat is a no-op. Embedder only (never a flag).
+ */
+export async function observeMerge(ctx, options) {
+    const { rt, repo } = ctx;
+    const { record, trusted } = await loadInitiative(ctx, options.initiative);
+    const last = record.publications.at(-1) ?? null;
+    const published = last && last.prNumber === options.pullRequest
+        ? last
+        : fail("conflict", `#${options.pullRequest} is not ${options.initiative}'s published pull request`);
+    if (published.commit !== options.mergedHead)
+        fail("stale", "the merged head is not the published one", { published: published.commit });
+    const gh = ctx.github(trusted);
+    const { owner, name, baseBranch } = trusted.repository;
+    const raw = (await gh.transport
+        .get(`/repos/${owner}/${name}/pulls/${published.prNumber}`)
+        .catch(githubError));
+    if (!raw.merged_at)
+        fail("policy-denied", `#${published.prNumber} is not merged`);
+    if ((raw.head?.sha ?? null) !== published.commit)
+        fail("stale", "the merged head is not the published one", { published: published.commit });
+    const base = fetchBase(rt, repo.root, trusted);
+    const onBase = (sha) => gitOk(rt, repo.root, ["cat-file", "-e", `${sha}^{commit}`]) &&
+        gitOk(rt, repo.root, ["merge-base", "--is-ancestor", sha, base]);
+    const mergeCommit = raw.merge_commit_sha ?? null;
+    if (!(mergeCommit !== null && onBase(mergeCommit)) && !onBase(published.commit))
+        fail("stale", `the merge of #${published.prNumber} is not on ${baseBranch} yet`);
+    let recorded = false;
+    await ctx.state.update(options.initiative, (r) => {
+        r.observations ??= {};
+        if (r.observations.merge)
+            return;
+        recorded = true;
+        r.observations.merge = {
+            at: nowIso(rt.now()),
+            prNumber: published.prNumber,
+            headSha: published.commit,
+        };
+    });
+    return { recorded: recorded || record.observations?.merge !== undefined, mergeCommit };
+}
 export async function cleanup(ctx, options) {
     const { rt, repo } = ctx;
     let id = options.target;
@@ -1289,6 +1336,10 @@ export async function cleanup(ctx, options) {
                 (await adoptedInitiative(ctx, Number(options.target), pull.head.ref)) ??
                 fail("not-found", `#${options.target} is not an initiative's pull request`);
     }
+    if (options.expectInitiative !== undefined && id !== options.expectInitiative)
+        fail("conflict", `#${options.target} is another initiative's pull request`, {
+            expected: options.expectInitiative,
+        });
     const { record, trusted } = await loadInitiative(ctx, id);
     const policy = trusted.cleanup;
     const { remote, baseBranch } = trusted.repository;
@@ -1380,9 +1431,25 @@ export async function cleanup(ctx, options) {
     steps.push({ id: "mark-cleaned", action: "mark the initiative cleaned" });
     const pending = steps.filter((st) => !done[st.id]);
     const actions = pending.map((st) => st.action);
+    // cli 0.24.0: the same steps by id, for an embedder that gates which may run (dispatch).
+    const stepIds = pending.map((st) => st.id);
+    const unapproved = options.allowSteps
+        ? stepIds.filter((s) => !options.allowSteps?.includes(s))
+        : [];
+    if (unapproved.length > 0)
+        fail("policy-denied", `cleanup steps not approved by the caller: ${unapproved.join(", ")}`, {
+            steps: unapproved,
+        });
     if (!options.execute)
         return {
-            result: { initiative: id, executed: false, actions, resumed: Object.keys(done), ...accepted },
+            result: {
+                initiative: id,
+                executed: false,
+                actions,
+                stepIds,
+                resumed: Object.keys(done),
+                ...accepted,
+            },
         };
     // Remote deletion is a remote side effect: authorized before any step runs.
     const authorization = pending.some((st) => st.id === "delete-remote-branch")
@@ -1403,6 +1470,7 @@ export async function cleanup(ctx, options) {
         r.cleanup ??= {
             prNumber: published?.prNumber ?? null,
             mergeCommit,
+            mergeObservedAt: nowIso(rt.now()),
             steps: {},
             completedAt: null,
         };
@@ -1421,6 +1489,7 @@ export async function cleanup(ctx, options) {
                     initiative: id,
                     executed: true,
                     cleanup: "incomplete",
+                    stepIds,
                     failedStep: step.id,
                     error: message,
                     steps: results,
@@ -1436,6 +1505,7 @@ export async function cleanup(ctx, options) {
             r.cleanup ??= {
                 prNumber: published?.prNumber ?? null,
                 mergeCommit,
+                mergeObservedAt: nowIso(rt.now()),
                 steps: {},
                 completedAt: null,
             };
@@ -1447,7 +1517,15 @@ export async function cleanup(ctx, options) {
         });
     }
     return {
-        result: { initiative: id, executed: true, actions, steps: results, authorization, ...accepted },
+        result: {
+            initiative: id,
+            executed: true,
+            actions,
+            stepIds,
+            steps: results,
+            authorization,
+            ...accepted,
+        },
     };
 }
 /** More base updates than any pull request plausibly gets: a bound on the walk, not a policy. */

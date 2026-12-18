@@ -122,9 +122,31 @@ export declare function verify(ctx: CommandContext, options: {
  * removed checkout; a deleted branch can be pushed again from the published commit the
  * journal records.
  */
+/**
+ * cli 0.24.0 (issue #175 revision, R4): records that an initiative's pull request was observed
+ * merged, verified on its own: it is the initiative's last publication, merged on the provider at
+ * exactly the published commit, and the merge (or that commit) is on the base. Nothing a cleanup
+ * also requires (completion, isolated clone, resolved writes, other pull requests) is needed, and
+ * nothing is removed. Recorded once; a repeat is a no-op. Embedder only (never a flag).
+ */
+export declare function observeMerge(ctx: CommandContext, options: {
+    initiative: string;
+    pullRequest: number;
+    mergedHead: string;
+}): Promise<{
+    recorded: boolean;
+    mergeCommit: string | null;
+}>;
 export declare function cleanup(ctx: CommandContext, options: {
     target: string;
     execute: boolean;
     allowMissingCompletion?: boolean;
     grantFile?: string;
+    /**
+     * Embedder only (cli 0.24.0, never a flag): the step ids it approved. A pending step outside
+     * them is refused before any step runs, so what runs is what was approved.
+     */
+    allowSteps?: readonly string[];
+    /** Embedder only (cli 0.24.0): the initiative the pull request must resolve to. */
+    expectInitiative?: string;
 }): Promise<CommandResult>;
