@@ -1222,8 +1222,10 @@ nothing more: the next launch reads the new value.
 
 What the dispatcher keeps: names, the scope digest and the outcome, never a value. Exact values
 the agent prints are masked (`[redacted]`) in the output and outcome it keeps, and in what it
-reports. Masking finds exact text only: a value the agent encodes, splits, commits or sends
-somewhere is not caught, and a value shorter than 8 characters is not masked.
+reports. Masking finds exact text only: a value the agent encodes, escapes (inside JSON, say),
+splits, commits or sends somewhere is not caught, and neither is part of one cut off where long
+output is shortened. A value shorter than 8 characters cannot be masked reliably, so it is refused
+(`secrets-refused`).
 
 ### Where to keep the keys
 

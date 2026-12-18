@@ -37,13 +37,18 @@ import type { Reason } from "./model.ts";
  *   or an answer is an input to the scope.
  * - **Kept out of records.** Values exist in memory between resolution and spawn, and in the
  *   child's environment. Never in the job, the journal, events, grants, diagnostics or arguments;
- *   exact values are masked in kept output. Masking cannot stop deliberate or encoded leakage.
+ *   exact values are masked in the output and outcome the dispatcher keeps and reports (values
+ *   under 8 characters are refused, so every passed value can be masked). What the agent writes
+ *   into the checkout, a commit or a pull request is not masked, nor is an escaped, encoded or
+ *   split copy: masking cannot stop deliberate or encoded leakage.
  */
 
 export const SECRET_SCOPE_SCHEMA = "comforge-dispatch-secret-scope/v1";
 export const SECRETS_ACKNOWLEDGEMENT = "agent-reads-values";
 export const MAX_SECRETS = 16;
 const MAX_VALUE = 16_384;
+/** Shorter values could not be masked reliably in kept output: refused (`too-short`). */
+export const MIN_SECRET_LENGTH = 8;
 const MAX_FILE = 65_536;
 
 export type SecretSource = "environment" | "file" | "provider";
@@ -423,6 +428,12 @@ export async function resolveSecrets(input: {
       if (e.required) missing.push(e.name);
       continue;
     }
+    if (v.length < MIN_SECRET_LENGTH)
+      return refuse(
+        "secrets-refused",
+        `${e.name} is shorter than ${MIN_SECRET_LENGTH} characters, too short to mask in what the dispatcher keeps: use a real development key`,
+        { problem: "too-short", name: e.name },
+      );
     if (controlValues.has(v))
       return refuse(
         "secrets-refused",
@@ -461,7 +472,7 @@ export function redactDeep<T>(value: T, secrets: readonly string[]): T {
     }
     if (Array.isArray(v)) return v.map(walk);
     if (v !== null && typeof v === "object")
-      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [walk(k) as string, walk(x)]));
     return v;
   };
   return walk(value) as T;

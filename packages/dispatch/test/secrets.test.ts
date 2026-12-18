@@ -334,6 +334,18 @@ describe("runtime: the approved values reach the agent's own environment, and no
     expect(runs[1]?.env.OPTIONAL_API_KEY).toBeUndefined();
   });
 
+  test("a value too short to mask is refused before any launch", async () => {
+    const r = rig({ config: withSecrets(envSecrets()), env: { OPENROUTER_API_KEY: "abc123" } });
+    const id = await queued(r);
+    await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST });
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.reason).toBe("secrets-refused");
+    expect(job.preflight?.last?.remediation).toContain("OPENROUTER_API_KEY");
+    expect(JSON.stringify(job)).not.toContain("abc123");
+    expect(agentRuns(r)).toHaveLength(0);
+  });
+
   test("a value equal to a control-plane credential is refused, whatever it is called", async () => {
     const r = rig({
       config: withSecrets(envSecrets([{ name: "APP_API_KEY", from: "DEV_APP_KEY" }])),
@@ -770,6 +782,10 @@ describe("sources: an operator's env file, read as data; a host's provider", () 
 });
 
 describe("helpers", () => {
+  test("redactDeep masks known values in keys as well as values", () => {
+    expect(redactDeep({ [`k-${KEY}`]: 1 }, [KEY])).toEqual({ "k-[redacted]": 1 });
+  });
+
   test("redactDeep masks known values in every string of a structure", () => {
     expect(redactDeep({ a: `x ${KEY} y`, b: [KEY, 3, null], c: { d: "fine" } }, [KEY])).toEqual({
       a: "x [redacted] y",
