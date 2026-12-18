@@ -865,7 +865,29 @@ describe("H: lifecycle events reach an opted-in webhook target, once, in scope",
     expect(o.posted.filter((t) => t === LIFECYCLE_EVENT_TYPE).length).toBe(4);
     const st = o.observability.webhookState.read("host--lifecycle");
     expect(Object.keys(st.seen)).toHaveLength(2);
-    expect(st.floorAt).toBe("2026-12-15T09:03:00.000Z");
+    // The floor is the newest time dropped; everything at or before it counts as sent.
+    expect(st.floorAt).toBe("2026-12-15T09:02:00.000Z");
+  });
+
+  test("issue #175 revision review: facts at the same instant as the floor are never resent", async () => {
+    const o = observed();
+    const events = [
+      event("validations/1", REPO, REPO_ID, "2026-12-15T09:01:00.000Z"),
+      event("validations/2", REPO, REPO_ID, "2026-12-15T09:02:00.000Z"),
+      event("validations/3", REPO, REPO_ID, "2026-12-15T09:02:00.000Z"),
+      event("validations/4", REPO, REPO_ID, "2026-12-15T09:03:00.000Z"),
+    ];
+    const r = rig({
+      config: target(true),
+      observability: {
+        ...o.observability,
+        lifecycle: producer(events),
+        lifecycleMaxSeen: 2,
+      } as never,
+    });
+    r.env.COMFORGE_WEBHOOK_SECRET = "s".repeat(32);
+    for (let i = 0; i < 5; i++) await r.dispatcher.deliverEvents();
+    expect(o.posted.filter((t) => t === LIFECYCLE_EVENT_TYPE).length).toBe(4);
   });
 
   test("a receiver that is down keeps the lifecycle cursor where it was; the event arrives later", async () => {

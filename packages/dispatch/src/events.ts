@@ -712,13 +712,15 @@ export async function deliverWebhooks(input: {
       // delivered id still kept, is never sent. Without it a fact whose id was pruned would be
       // sent again on every pass. Late facts newer than the floor are still sent.
       const keepAfter = input.now() - (input.lifecycleRetentionMs ?? 30 * 86_400_000);
-      const floor = Math.max(keepAfter, ls.floorAt ? Date.parse(ls.floorAt) : 0);
+      const floorAt = ls.floorAt ? Date.parse(ls.floorAt) : Number.NEGATIVE_INFINITY;
       let cursor: string | null = null;
       outer: for (;;) {
         const page = await input.lifecycle.page(cursor, 200);
         for (const e of page.events) {
           if (ls.seen[e.id]) continue;
-          if (Date.parse(e.time) < floor) continue;
+          // Below the retention, or at or before the floor (ties included): counted as sent.
+          const t = Date.parse(e.time);
+          if (!(t >= keepAfter) || t <= floorAt) continue;
           const mine = names.has(
             String((e.data as { repository?: unknown }).repository).toLowerCase(),
           );
@@ -744,11 +746,13 @@ export async function deliverWebhooks(input: {
       const cap = input.lifecycleMaxSeen ?? MAX_LIFECYCLE_SEEN;
       const kept = Object.entries(ls.seen);
       if (kept.length > cap) {
-        kept.sort((a, b) => a[1].localeCompare(b[1]));
-        const drop = kept.slice(0, kept.length - cap);
-        for (const [id] of drop) delete ls.seen[id];
-        const oldest = kept[kept.length - cap]?.[1];
-        if (oldest && (!ls.floorAt || oldest > ls.floorAt)) ls.floorAt = oldest;
+        // By time value, not string order. Every id at or before the newest dropped time goes
+        // with it, so the floor never splits facts of one instant.
+        kept.sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+        const cut = Date.parse(kept[kept.length - cap - 1]?.[1] ?? "");
+        for (const [id, at] of kept) if (Date.parse(at) <= cut) delete ls.seen[id];
+        if (Number.isFinite(cut) && (!ls.floorAt || cut > Date.parse(ls.floorAt)))
+          ls.floorAt = new Date(cut).toISOString();
       }
       input.state.write(lid, ls);
     }

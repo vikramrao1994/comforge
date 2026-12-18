@@ -2415,12 +2415,24 @@ export function createDispatcher(options: DispatcherOptions) {
           if (opts.record && nextCursor !== null && (unreadable === 0 || bootstrap))
             await store.setMarker(`cursor-${key}`, { cursor: nextCursor, at: now() });
           // Owner-signed authorizations and commands for work already known, read on the same poll.
-          if (opts.record && config.enabled)
-            controls.push(...(await pollControl(key, entry, ports, ingested)));
-          if (opts.record) await pollHealth(key, true);
+          let controlRead = true;
+          if (opts.record && config.enabled) {
+            const read = await pollControl(key, entry, ports, ingested);
+            controls.push(...read);
+            // Healthy only if grants and commands could actually be read (issue #175 review).
+            controlRead = !read.some(
+              (c) =>
+                c.outcome === "deferred" &&
+                ["comments-unreadable", "no-trusted-key", "key-ambiguous"].includes(
+                  String(c.reason),
+                ),
+            );
+          }
+          // A disabled dispatcher reads no grants by design: its poll health is left as it was.
+          if (opts.record && config.enabled) await pollHealth(key, controlRead);
         } catch (error) {
+          if (opts.record) await pollHealth(key, false).catch(() => {});
           if (error instanceof DispatchError) throw error;
-          if (opts.record) await pollHealth(key, false);
           items.push({
             repository: entry.repository,
             action: "error",

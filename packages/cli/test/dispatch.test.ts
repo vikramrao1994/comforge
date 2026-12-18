@@ -1388,6 +1388,8 @@ describe("comforge dispatch: cleanup after the owner's merge (issue #175, G)", (
     const pull = world.gh.pulls.get(job.pullRequest);
     Object.assign(pull ?? {}, { state: "closed", merged: true, merged_at: "2026-01-02T00:00:00Z" });
     world.sh(world.remote, "git", "update-ref", "refs/heads/main", job.verifiedHead ?? job.head);
+    // A dirty governed checkout would stop a cleanup; it does not stop recording the merge.
+    writeFileSync(path.join(job.checkout, "scratch.txt"), "left behind\n");
     await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
     const now = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
     expect(now.cleanup).toMatchObject({

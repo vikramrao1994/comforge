@@ -773,6 +773,13 @@ describe("R5: actionable status, bounded activity, separate health", () => {
     });
   });
 
+  test("review: a poll that could not read grants (no trusted key) is not healthy", async () => {
+    const r = rig({ config: config({ authorization: { issueComments: true } }) });
+    await r.dispatcher.scan({ record: true });
+    await r.dispatcher.scan({ record: true });
+    expect((await r.dispatcher.status()).polls.widgets?.failures).toBeGreaterThan(0);
+  });
+
   test("each job says what is needed next, with the preflight's remediation", async () => {
     const r = policyRig({ requires: ["comforge-e2e-missing-tool"] });
     await r.dispatcher.scan({ record: true });

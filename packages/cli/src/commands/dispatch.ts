@@ -23,7 +23,7 @@ import { gitRun, type Runtime } from "../runtime.ts";
 import { createLifecycleServices, type ServiceResult } from "../services.ts";
 import { artifactReader } from "./artifacts.ts";
 import { completionTemplate } from "./delivery.ts";
-import type { CommandResult } from "./lifecycle.ts";
+import { type CommandResult, observeMerge as observeMergeInLifecycle } from "./lifecycle.ts";
 
 /**
  * `comforge dispatch`: the optional local dispatcher (`@comforge/dispatch`). It finds work the
@@ -709,29 +709,16 @@ function ports(
         : { status: "cleaned" as const, steps };
     },
     async observeMerge(input) {
-      // Verified by the lifecycle's own cleanup plan (merged, published head, reached the base),
-      // which removes nothing; then recorded once in the initiative's own record.
-      const r = await services.cleanup({
-        target: String(input.pullRequest),
-        execute: false,
-        expectInitiative: input.initiative,
-      });
-      const v = unwrap(d, r) as { initiative?: unknown };
-      if (v.initiative !== input.initiative)
-        throw new d.LifecycleError(
-          "refused",
-          "conflict",
-          "the pull request is another initiative's",
-        );
-      await ctx.state.update(input.initiative, (rec) => {
-        rec.observations ??= {};
-        rec.observations.merge ??= {
-          at: new Date(rt.now()).toISOString(),
-          prNumber: input.pullRequest,
-          headSha: input.mergedHead,
-        };
-      });
-      return { recorded: true };
+      // Verified by the lifecycle on its own (its last publication, merged at the published commit,
+      // on the base), apart from everything a cleanup also needs; removes nothing.
+      try {
+        const r = await observeMergeInLifecycle(ctx, input);
+        return { recorded: r.recorded };
+      } catch (error) {
+        if (error instanceof CliError)
+          throw new d.LifecycleError("refused", error.code, error.message);
+        throw error;
+      }
     },
     async reconcileWrites(initiative, options) {
       // `comforge recover`: it reads GitHub and settles the write ledger. With `abandon`, the
@@ -812,7 +799,12 @@ function lifecycleProducer(
         }
       }
     }
-    return out.sort((a, b) => d.lifecycleEventKey(a).localeCompare(d.lifecycleEventKey(b)));
+    // Code-unit order, the same order the cursor compares with (never locale order).
+    return out.sort((a, b) => {
+      const x = d.lifecycleEventKey(a);
+      const y = d.lifecycleEventKey(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
   };
   return {
     types: [d.LIFECYCLE_EVENT_TYPE],
