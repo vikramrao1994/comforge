@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "patch",
+  "summary": "The agent-permissions fix hint recommends the space-wildcard form (Bash(bun run test *)): the `:*` form never matches a colon-named script such as test:affected.",
+  "breaking": null,
+  "covers": [
+    "7e83c4cc68c382df68d36f54586496db625837a1"
+  ]
+}

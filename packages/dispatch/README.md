@@ -81,6 +81,14 @@ credentials (GitHub and publication tokens, Comforge's own variables, webhook se
 by name, by alias and by value. This is passthrough, not a broker: the agent and everything it
 runs can read the values. [Development credentials](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/local-dispatch.md#give-the-agent-development-credentials)
 
+Since 0.6.0 a request's detail sent to a host can be signed with a dispatcher Ed25519 key
+(`interventionDetail.signingKeyFile`), and a host that passes the pinned public key to
+`openInterventionDetail` refuses any detail that key did not sign: the seal alone keeps the text
+confidential but does not show who wrote it. `doctor` and the launch preflight check what the
+repository's verification needs before an agent runs, a retry after a verification or delivery
+stop verifies and delivers again without a launch, and a refused delivery says its stage and code.
+[Sign the details](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/local-dispatch.md#sign-the-details)
+
 ## Job states
 
 ```mermaid

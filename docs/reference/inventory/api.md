@@ -665,9 +665,11 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ConfigError` | class | — |
 | `ContinuationSchema` | schema | What a later launch is told about the earlier ones: typed identifiers only, validated here again. |
 | `DELIVERY_MODES` | constant | — |
+| `DETAIL_SIGNATURE_ALG` | constant | — |
 | `DISPATCH_ERROR_CODES` | constant | The dispatcher: discovery, authorization, the durable queue and the supervised run of one job through the published lifecycle. |
 | `DISPATCH_INPUT_FILES` | constant | Files the dispatcher writes for one launch, besides the staged inputs. |
 | `DISPATCH_VERSION` | constant | — |
+| `DetailSignatureSchema` | schema | — |
 | `DispatchConfigSchema` | schema | — |
 | `DispatchError` | class | — |
 | `EVENT_DATA_VERSION` | constant | The `data.schemaVersion` of every Comforge dispatch CloudEvent. |
@@ -751,6 +753,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `clearStagedInputs` | function | Removes the staged input directories (and any half-staged one) under `parent`, and with `all` also the other files the dispatcher wrote there. |
 | `clientSecretSupport` | function | — |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
+| `colonWildcardRules` | function | Issue #181 (6): allow rules in the legacy `Bash(<words>:*)` form, with the rules that say what was meant. |
 | `commandAllowed` | function | Whether a command line (as words) is allowed by a policy's command prefixes. |
 | `commandSigningBytes` | function | — |
 | `commandsInComment` | function | Command envelopes in a comment body: candidates for `verifyCommand`, nothing more. |
@@ -765,6 +768,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `defaultPaths` | function | Default locations, following the XDG base directories on every POSIX platform. |
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
 | `detailEventKey` | function | — |
+| `detailSigningKeyId` | function | The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. |
 | `effectivePolicy` | function | The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. |
 | `entryUnder` | function | The client settings a launch uses under a policy: `enforce` replaces PATH and variables. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
@@ -778,6 +782,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `firstFailure` | function | The first failure, which decides the job's reason; null when every check passed. |
 | `firstSemver` | function | — |
 | `fixtureSource` | function | A deterministic source for tests and demonstrations: it returns its references once. |
+| `generateDetailSigningKeys` | function | Issue #181 (9): a new Ed25519 key pair for a dispatcher to sign intervention details with. |
 | `generateSealKeys` | function | A new recipient key pair (PEM), for a host or a dispatcher. |
 | `gitTracked` | function | Git's own answer, in the fresh checkout, with a minimal environment. |
 | `githubPollSource` | function | Polls one repository's tracker. |
@@ -893,6 +898,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `CONTROL_OPERATION_MARKER` | constant | The idempotency marker of a published control comment: one comment per envelope. |
 | `CommandSchema` | schema | — |
 | `DELIVERY_MODES` | constant | — |
+| `DETAIL_SIGNATURE_ALG` | constant | — |
+| `DetailSignatureSchema` | schema | — |
 | `INPUT_EXTENSIONS` | constant | The only types an input may have: documents, data and images an agent reads. |
 | `INTERVENTION_DETAIL_EVENT_TYPE` | constant | A request's detail (its sanitized text, options and capability), sealed to one host's pinned recipient key and sent only to a webhook target that names that … |
 | `INTERVENTION_KINDS` | constant | — |
@@ -928,9 +935,11 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `controlOperationId` | function | A control comment's operation id: the same envelope published twice is one operation, so a host that lost the answer of its write can find its comment instea… |
 | `controlOperationOf` | function | The operation id a control comment declares, when it has one. |
 | `detailEventKey` | function | — |
+| `detailSigningKeyId` | function | The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
 | `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
+| `generateDetailSigningKeys` | function | Issue #181 (9): a new Ed25519 key pair for a dispatcher to sign intervention details with. |
 | `generateSealKeys` | function | A new recipient key pair (PEM), for a host or a dispatcher. |
 | `inputFromManifest` | function | The authorized input for a managed artifact, from its manifest (as `comforge artifacts list` or `@comforge/artifacts`' `list` reports it): what a host puts i… |
 | `inputSetDigest` | function | The canonical digest of an input set: what a host shows an owner, and what a job's events carry. |
@@ -968,6 +977,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_LIFECYCLE_SEEN` | constant | How many delivered lifecycle ids a target keeps; past it the oldest go and the floor rises. |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
 | `WebhookTargetSchema` | schema | — |
+| `contractDetail` | function | Issue #181 (1): an event's detail as the published contract bounds it (identifier keys, at most 32 fields, identifier strings of at most 200 characters, fini… |
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
 | `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
 | `fileWebhookState` | function | One JSON file per target (mode 600), replaced atomically. |

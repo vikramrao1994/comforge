@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #181: request details signed with a dispatcher Ed25519 key that openInterventionDetail checks against pinned keys; JobSummary.intervention.head; exact and space-wildcard policy rules, doctor warns on `:*` rules; benign model and telemetry env keys allowed.",
+  "breaking": null,
+  "covers": []
+}
