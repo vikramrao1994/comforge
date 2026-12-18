@@ -957,6 +957,7 @@ export async function brief(ctx, options) {
 export async function verify(ctx, options) {
     const { rt } = ctx;
     const { record, trusted } = await loadInitiative(ctx, options.id);
+    const mask = maskValues(options.redact ?? []);
     const checkout = requireCheckout(record);
     const dirty = git(rt, checkout, ["status", "--porcelain", "--untracked-files=normal"]);
     if (dirty)
@@ -1016,14 +1017,18 @@ export async function verify(ctx, options) {
                     chmodSync(scratch, 0o711);
                     ctx.host.prepareCheckout(runDir);
                 }
-                provision(rt, trusted, runDir, ctx.repo.root, credentialVariables(trusted), "snapshot");
+                // An embedder's environment applies to the snapshot's provisioning as well: it may run
+                // the candidate's own code (an install script).
+                provision(options.environment ? { ...rt, env: options.environment } : rt, trusted, runDir, ctx.repo.root, credentialVariables(trusted), "snapshot");
             }
             catch (error) {
                 throw new Unavailable(`the snapshot could not be prepared: ${error instanceof Error ? error.message : String(error)}`);
             }
         }
         const env = {
-            ...childEnv(rt.env, { dropCredentials: credentialVariables(trusted) }),
+            ...childEnv(options.environment ?? rt.env, {
+                dropCredentials: credentialVariables(trusted),
+            }),
             GH_CONFIG_DIR: ghHome,
             COMFORGE_VERIFY: "1",
         };
@@ -1124,6 +1129,15 @@ export async function verify(ctx, options) {
             rmSync(scratch, { recursive: true, force: true });
         }
     }
+    // Values the embedder named are never kept: masked in the reason and the summary.
+    if (reason)
+        reason = mask(reason);
+    if (summary)
+        summary = mask(summary);
+    if (note)
+        note = mask(note);
+    if (securityResult)
+        securityResult = mask(securityResult);
     const validation = {
         commit: head,
         tree,
@@ -1153,6 +1167,27 @@ export async function verify(ctx, options) {
 }
 /** The environment could not run validation: not a test failure, recorded as UNAVAILABLE. */
 class Unavailable extends Error {
+}
+/**
+ * Exact-value masking for what verification keeps (issue #178 revision). Values under 8
+ * characters are not masked (the dispatcher refuses to pass them). Exact text only.
+ */
+function maskValues(values) {
+    const known = values.filter((x) => x.length >= 8).sort((a, b) => b.length - a.length);
+    const walk = (v) => {
+        if (typeof v === "string") {
+            let out = v;
+            for (const k of known)
+                out = out.split(k).join("[redacted]");
+            return out;
+        }
+        if (Array.isArray(v))
+            return v.map(walk);
+        if (v !== null && typeof v === "object")
+            return Object.fromEntries(Object.entries(v).map(([k, x]) => [walk(k), walk(x)]));
+        return v;
+    };
+    return (v) => (known.length === 0 ? v : walk(v));
 }
 /**
  * verification.security: `security check` of base..head in the checkout, from Git objects only

@@ -478,8 +478,13 @@ function ports(d, rt, entry) {
             t.nextSteps = ["<a next step, or remove this entry>"];
             return t;
         },
-        async verify(initiative) {
-            const r = await services.verify({ id: initiative });
+        async verify(initiative, options) {
+            // Issue #178 revision: the dispatcher's own verification environment and values to mask.
+            const r = await services.verify({
+                id: initiative,
+                ...(options?.environment ? { environment: options.environment } : {}),
+                ...(options?.redact ? { redact: options.redact } : {}),
+            });
             // The lifecycle's trailer rule, as its own code: the agent can reword its unpublished commits.
             if (!r.ok && r.error.code === "policy-denied" && /^commits without /.test(r.error.message))
                 throw new d.LifecycleError("refused", "trailer-missing", r.error.message, {
@@ -1369,6 +1374,10 @@ export function renderDispatch(result) {
             const m = p.mcp;
             const refusals = rows(p.refusals).map((r) => r.capability);
             lines.push(`${p.repository} · ${p.agent}: ${p.mode} (${p.source})${refusals.length > 0 ? ` — refused: cannot enforce ${refusals.join(", ")}` : ""}`, `  commands ${c.enforcement}: ${c.allowed.length > 0 ? c.allowed.join(", ") : "(the client's own)"}`, `  MCP ${m.enforcement}: ${m.servers.length > 0 ? m.servers.map((x) => x.id).join(", ") : "none"}; user settings ${p.userSettings}`, `  digest ${String(p.digest).slice(0, 16)}`);
+            // 0.25.0 (issue #178): the named secrets this client would be given, never their values.
+            const sec = p.secrets;
+            if (sec && sec.names.length > 0)
+                lines.push(`  secrets ${sec.names.join(", ")} from ${sec.source}${sec.verify && sec.verify.length > 0 ? ` (verification too: ${sec.verify.join(", ")})` : ""}: ${sec.client}${sec.conflicts.length > 0 ? ` (${sec.conflicts.join(", ")} would change ${p.agent}'s own sign-in)` : ""}; scope ${String(sec.scope).slice(0, 16)}`, "  the agent and every command it runs can read these values");
         }
         return lines.join("\n");
     }
@@ -1491,7 +1500,10 @@ export function renderDispatch(result) {
     }
     lines.push(`comforge dispatch ${String(action)}`);
     for (const [key, value] of Object.entries(result))
-        if (key !== "action" && value !== undefined)
+        if (key === "secrets" && Array.isArray(value))
+            // Issue #178: the secret names an authorization lets the agent have.
+            lines.push(`  secrets: ${value.length > 0 ? value.join(", ") : "none"}`);
+        else if (key !== "action" && value !== undefined)
             lines.push(`  ${key}: ${typeof value === "object" && value !== null ? JSON.stringify(value) : String(value)}`);
     return `${lines.join("\n")}\n`;
 }

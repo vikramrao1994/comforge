@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+
+- verify takes an embedder's environment (also for snapshot provisioning) and values to mask in its kept reason, note, summary and security result; the dispatcher's lifecycle port passes both. dispatch policy names the verification phase.
+- Its optional @comforge/dispatch peer is 0.5.0, whose agentPolicy.secrets and job secret scope the dispatch commands show.
+- dispatch policy and authorize show the secret names a repository passes to its agent (agentPolicy.secrets), never their values.
+
 ## 0.24.0
 
 - dispatch: authorize --replace, run --once --scan, watch --attended, doctor --repository, events --lifecycle, a repository fence, and the cleanup port; cleanup names stepIds; start records startedAt and cleanup mergeObservedAt; lifecycleFacts.

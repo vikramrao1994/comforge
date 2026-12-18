@@ -104,6 +104,14 @@ export declare function verify(ctx: CommandContext, options: {
     grant?: string;
     /** Accepting policy-change findings: why the change is safe (always required). */
     reason?: string;
+    /**
+     * 0.25.0 (issue #178 revision), for an embedder such as the dispatcher: the exact environment
+     * the validation commands get, in place of this process's own (credential variables are still
+     * removed). Absent: this process's environment, as before.
+     */
+    environment?: Readonly<Record<string, string>>;
+    /** Values masked in what verification keeps and returns (its reason, note and summary). */
+    redact?: readonly string[];
 }): Promise<CommandResult>;
 /**
  * R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable.
