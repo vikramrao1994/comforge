@@ -147,6 +147,8 @@ export interface World {
     /** Issue #178: a variable the agent prints in its output and its outcome summary. */
     echoEnv?: string;
   };
+  /** Issue #178 revision: the options of each verification the dispatcher asked for. */
+  verifyOptions?: ({ environment?: Record<string, string>; redact?: string[] } | null)[];
   lifecycle: {
     prepare?: () => never;
     verify: "PASS" | "FAIL" | "UNAVAILABLE";
@@ -355,8 +357,10 @@ export function lifecycle(world: World): LifecyclePort {
         ...(world.gitDir ? { gitDirs: [world.gitDir] } : {}),
       };
     },
-    async verify(initiative) {
+    async verify(initiative, options) {
       world.calls.push(`verify:${initiative}`);
+      // Issue #178 revision: what the dispatcher hands verification (environment, values to mask).
+      world.verifyOptions = [...(world.verifyOptions ?? []), options ?? null];
       const i = world.initiatives.get(initiative);
       const head = i ? world.heads.get(i.checkout) : undefined;
       const status = world.lifecycle.verifyScript?.shift() ?? world.lifecycle.verify;

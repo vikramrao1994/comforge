@@ -145,6 +145,14 @@ export const PreparedBindingSchema = z
           .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
           .min(1)
           .max(16),
+        /**
+         * 0.5.0 (issue #178 revision): the names also approved for the dispatcher's independent
+         * verification. Absent: none (the scope must name no verification phase).
+         */
+        verify: z
+          .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+          .max(16)
+          .optional(),
       })
       .strict()
       .optional(),

@@ -86,6 +86,8 @@ export interface EffectivePolicy {
    */
   secrets: {
     names: string[];
+    /** 0.5.0 (issue #178 revision): the names verification is given too (the rest: agent only). */
+    verify: string[];
     source: SecretSource | null;
     scope: string | null;
     client: "none" | "supported" | "unsupported" | "conflict";
@@ -116,6 +118,7 @@ export function effectivePolicy(
   const support = clientSecretSupport(scope, adapter.capabilities.secrets);
   const secrets: EffectivePolicy["secrets"] = {
     names: scope?.names ?? [],
+    verify: scope?.verifyNames ?? [],
     source: scope?.source ?? null,
     scope: scope?.digest ?? null,
     client: support.client,

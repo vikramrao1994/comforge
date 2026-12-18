@@ -53,6 +53,13 @@ const MAX_FILE = 65_536;
 
 export type SecretSource = "environment" | "file" | "provider";
 
+/**
+ * Where a secret may be used (issue #178 revision, R1): in the agent's process (`agent`, the
+ * default) and/or in the dispatcher's independent verification of the agent's work (`verify`).
+ */
+export const SECRET_PHASES = ["agent", "verify"] as const;
+export type SecretPhase = (typeof SECRET_PHASES)[number];
+
 /** One order everywhere: by UTF-16 code unit, never by locale (a digest must not vary by host). */
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -153,6 +160,8 @@ export interface SecretEntry {
   /** Where its value is read: a variable of the source (the same name unless aliased). */
   from: string;
   required: boolean;
+  /** Where it may be used: the agent, the verification, or both (sorted). */
+  phases: SecretPhase[];
 }
 
 /** One repository's secret scope: names and sources only. Its digest is what a grant approves. */
@@ -164,6 +173,9 @@ export interface SecretScope {
   file: string | null;
   entries: SecretEntry[];
   names: string[];
+  /** The names the agent is given, and the names verification is given. */
+  agentNames: string[];
+  verifyNames: string[];
   digest: string;
 }
 
@@ -173,7 +185,12 @@ export function secretScope(config: DispatchConfig, repositoryKey: string): Secr
   const policy = entry?.agentPolicy?.secrets;
   if (!entry || !policy || policy.pass.length === 0) return null;
   const entries = policy.pass
-    .map((p) => ({ name: p.name, from: p.from ?? p.name, required: p.required }))
+    .map((p) => ({
+      name: p.name,
+      from: p.from ?? p.name,
+      required: p.required,
+      phases: [...new Set(p.phases)].sort(byCodeUnit) as SecretPhase[],
+    }))
     .sort((a, b) => byCodeUnit(a.name, b.name));
   const file = policy.source === "file" ? (policy.file ?? null) : null;
   // What is approved: the repository, where values come from, and which name each becomes.
@@ -186,7 +203,13 @@ export function secretScope(config: DispatchConfig, repositoryKey: string): Secr
         repositoryId: entry.repositoryId,
         source: policy.source,
         file,
-        entries: entries.map((e) => ({ name: e.name, from: e.from })),
+        // Phases are approved too; an agent-only entry hashes as before the revision, so a
+        // scope with no verification phase keeps its digest (and its grants).
+        entries: entries.map((e) =>
+          e.phases.length === 1 && e.phases[0] === "agent"
+            ? { name: e.name, from: e.from }
+            : { name: e.name, from: e.from, phases: e.phases },
+        ),
       }),
     )
     .digest("hex");
@@ -198,6 +221,8 @@ export function secretScope(config: DispatchConfig, repositoryKey: string): Secr
     file,
     entries,
     names: entries.map((e) => e.name),
+    agentNames: entries.filter((e) => e.phases.includes("agent")).map((e) => e.name),
+    verifyNames: entries.filter((e) => e.phases.includes("verify")).map((e) => e.name),
     digest,
   };
 }
@@ -206,14 +231,19 @@ export function secretScope(config: DispatchConfig, repositoryKey: string): Secr
 export interface ApprovedSecrets {
   scope: string;
   names: readonly string[];
+  /** The names approved for verification as well (absent: none). */
+  verify?: readonly string[];
 }
 
 /** Whether a grant approves exactly this scope (null scope: nothing needs approving). */
 export function scopeApproved(scope: SecretScope | null, approved?: ApprovedSecrets): boolean {
   if (scope === null) return true;
   if (!approved || approved.scope !== scope.digest) return false;
-  const names = [...approved.names].sort(byCodeUnit);
-  return names.length === scope.names.length && names.every((n, i) => n === scope.names[i]);
+  const same = (given: readonly string[], want: readonly string[]) => {
+    const g = [...given].sort(byCodeUnit);
+    return g.length === want.length && g.every((n, i) => n === want[i]);
+  };
+  return same(approved.names, scope.names) && same(approved.verify ?? [], scope.verifyNames);
 }
 
 /** What a client can do with a scope: carry it, refuse it, or have its own login changed by it. */
@@ -227,12 +257,14 @@ export function clientSecretSupport(
   scope: SecretScope | null,
   capability: { clientLogin: readonly string[] } | undefined,
 ): ClientSecretSupport {
-  if (scope === null) return { client: "none", conflicts: [] };
+  // Only what the agent is given concerns its client; verification runs no client.
+  const agentEntries = scope?.entries.filter((e) => e.phases.includes("agent")) ?? [];
+  if (agentEntries.length === 0) return { client: "none", conflicts: [] };
   if (!capability) return { client: "unsupported", conflicts: [] };
   const login = capability.clientLogin.map((p) => new RegExp(p));
   // A name that would change the client's sign-in, or a source that is its own login credential
   // (the dispatcher's Anthropic key handed over as LLM_KEY): both refused for it.
-  const conflicts = scope.entries
+  const conflicts = agentEntries
     .filter((e) => login.some((re) => re.test(e.name) || re.test(e.from)))
     .map((e) => e.name);
   return conflicts.length > 0
@@ -385,7 +417,10 @@ export async function resolveSecrets(input: {
   forbiddenRoots: readonly string[];
   /** Variables of the dispatcher's own that are control-plane credentials beyond the patterns. */
   controlPlaneNames: readonly string[];
+  /** Which phase's entries to resolve (default `agent`). The approval is always the whole scope's. */
+  phase?: SecretPhase;
 }): Promise<SecretResolution> {
+  const phase = input.phase ?? "agent";
   const { scope } = input;
   const none = { values: {} as Record<string, string> };
   if (scope === null) return { ok: true, reason: null, remediation: "", detail: {}, values: {} };
@@ -394,8 +429,10 @@ export async function resolveSecrets(input: {
     remediation: string,
     detail: SecretResolution["detail"],
   ): SecretResolution => ({ ok: false, reason, remediation, detail, ...none });
-  const client = secretClientRefusal(input.support, input.agent);
-  if (client) return client;
+  if (phase === "agent") {
+    const client = secretClientRefusal(input.support, input.agent);
+    if (client) return client;
+  }
   if (!scopeApproved(scope, input.approved))
     return refuse(
       "secrets-unapproved",
@@ -463,7 +500,7 @@ export async function resolveSecrets(input: {
   const values: Record<string, string> = {};
   const missing: string[] = [];
   const failed: string[] = [];
-  for (const e of scope.entries) {
+  for (const e of scope.entries.filter((x) => x.phases.includes(phase))) {
     let v: string | null;
     try {
       v = await read(e.from, e.name);
@@ -502,10 +539,43 @@ export async function resolveSecrets(input: {
         : scope.source === "file"
           ? `add ${names.join(", ")} to the secrets file, then retry`
           : `the secret provider has no value for ${names.join(", ")}${failed.length > 0 ? " (it failed)" : ""}: fix it, then retry`,
-      { source: scope.source, names: names.join(","), count: names.length },
+      { source: scope.source, names: names.join(","), count: names.length, phase },
     );
   }
   return { ok: true, reason: null, remediation: "", detail: {}, values };
+}
+
+/**
+ * The environment of the dispatcher's independent verification (issue #178 revision, R1): the
+ * dispatcher's own environment without any secret-looking or control-plane variable and without
+ * any variable a repository's secrets policy names (as a name or a source), plus exactly the
+ * verification-phase values the job's grant approves. Never the agent's secrets, never the
+ * dispatcher's publication, signing, webhook or Git credentials.
+ *
+ * What it cannot see: a credential the operator keeps under a name that looks like neither
+ * (`DATABASE_URL`). Do not keep such variables in the dispatcher's environment, or name them in a
+ * secrets policy, which removes them.
+ */
+export function verificationEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+  config: DispatchConfig,
+  secretLooking: RegExp,
+  values: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const named = new Set<string>(config.events.webhooks.map((t) => t.secretEnv));
+  for (const r of Object.values(config.repositories))
+    for (const p of r.agentPolicy?.secrets?.pass ?? []) {
+      named.add(p.name);
+      named.add(p.from ?? p.name);
+    }
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (typeof v !== "string") continue;
+    if (named.has(k) || secretLooking.test(k)) continue;
+    if (secretNameProblem(k, "from")?.startsWith("a control-plane")) continue;
+    out[k] = v;
+  }
+  return { ...out, ...values };
 }
 
 /** Masks every exact value in every string of a JSON-like structure. */

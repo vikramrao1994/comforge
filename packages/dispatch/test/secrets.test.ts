@@ -683,6 +683,7 @@ describe("clients: feature-negotiated, never claimed", () => {
     expect(digest).toBe(createHash("sha256").update(JSON.stringify(hashed)).digest("hex"));
     expect(p.secrets).toEqual({
       names: [],
+      verify: [],
       source: null,
       scope: null,
       client: "none",

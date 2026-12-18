@@ -5,7 +5,12 @@ import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
 import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
-import { MAX_SECRETS, SECRETS_ACKNOWLEDGEMENT, secretNameProblem } from "./secrets.ts";
+import {
+  MAX_SECRETS,
+  SECRET_PHASES,
+  SECRETS_ACKNOWLEDGEMENT,
+  secretNameProblem,
+} from "./secrets.ts";
 
 /**
  * The dispatcher's configuration: a local file on the machine that runs it, owned by the person
@@ -124,6 +129,16 @@ export const SecretsPolicySchema = z
             name: z.string().max(64),
             from: z.string().max(64).optional(),
             required: z.boolean().default(true),
+            /**
+             * 0.5.0 (issue #178 revision): where it may be used. `agent` (the default) is the
+             * agent's process; `verify` is the dispatcher's independent verification of its work.
+             */
+            phases: z
+              .array(z.enum(SECRET_PHASES))
+              .min(1)
+              .max(2)
+              .default(["agent"])
+              .refine((p) => new Set(p).size === p.length, "a phase is listed twice"),
           })
           .strict(),
       )

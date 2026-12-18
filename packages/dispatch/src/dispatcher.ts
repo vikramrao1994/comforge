@@ -137,6 +137,7 @@ import {
   scopeApproved,
   secretClientRefusal,
   secretScope,
+  verificationEnvironment,
 } from "./secrets.ts";
 import {
   type Attempt,
@@ -2959,6 +2960,7 @@ export function createDispatcher(options: DispatcherOptions) {
                 secrets: {
                   scope: scopeOf(job)?.digest as string,
                   names: scopeOf(job)?.names ?? [],
+                  verify: scopeOf(job)?.verifyNames ?? [],
                 },
               }
             : {}),
@@ -3557,12 +3559,17 @@ export function createDispatcher(options: DispatcherOptions) {
       // Earlier launches left their work in the recorded checkout: it is continued, never reset.
       // An answered request continues the same checkout's work, as recovery would.
       const answering = answerPending(job);
-      const resumed = (rc.enabled || answering) && job.initiative !== null && job.checkout !== null;
+      // Only verification left (its credentials were missing after the agent's work): resumed there.
+      const verifyLeft = job.resumeAt === "verify";
+      const resumed =
+        (rc.enabled || answering || verifyLeft) && job.initiative !== null && job.checkout !== null;
       const continued = resumed && job.attempts.length > 0;
       step =
-        continued && job.recovery && job.recovery.action !== "none"
-          ? job.recovery.action
-          : "launch";
+        continued && verifyLeft
+          ? "verify"
+          : continued && job.recovery && job.recovery.action !== "none"
+            ? job.recovery.action
+            : "launch";
       // The recovery's own deadline holds when the step runs, not only when it was scheduled.
       if (
         continued &&
@@ -3751,6 +3758,32 @@ export function createDispatcher(options: DispatcherOptions) {
             detail: resolved.detail,
           });
         secretValues = resolved.values;
+        // Verification's own credentials, known before the launch: checked now, nothing spent.
+        // Read again (fresh) at verification; these values are dropped here.
+        const forVerify = await resolveSecrets({
+          scope: secretScope(config, key),
+          support: { client: "none", conflicts: [] },
+          agent: pre.adapter.id,
+          approved: job.authorization?.authorization.secrets,
+          env: options.env,
+          ...(options.secretProvider ? { provider: options.secretProvider } : {}),
+          forbiddenRoots: [
+            prepared.checkout,
+            ...Object.values(config.repositories).map((r) => r.checkout),
+          ],
+          controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
+          phase: "verify",
+        });
+        if (!forVerify.ok)
+          return await preflightFailed({
+            check: "secrets",
+            ok: false,
+            reason: forVerify.reason,
+            source: forVerify.reason === "secrets-unapproved" ? "authorization" : "dispatch-config",
+            retryable: true,
+            remediation: forVerify.remediation,
+            detail: { ...forVerify.detail, phase: "verify" },
+          });
       }
       const before = await ports.lifecycle.head(prepared.checkout);
       // An answer is about the checkout as it was when the agent asked.
@@ -4229,9 +4262,60 @@ export function createDispatcher(options: DispatcherOptions) {
       await guarded((j) => ({ ...j, head: after.sha }));
       // A head that already passed is not verified again; any other head is.
       if (job.verifiedHead !== after.sha) {
+        // Issue #178 revision: verification's own scope, resolved fresh now. A missing, refused or
+        // unapproved credential keeps the agent's work: the job waits for a retry that verifies.
+        const current = (await store.get(id)) ?? job;
+        const verifySecrets = await resolveSecrets({
+          scope: secretScope(config, key),
+          support: { client: "none", conflicts: [] },
+          agent: current.agent ?? "verification",
+          approved: current.authorization?.authorization.secrets,
+          env: options.env,
+          ...(options.secretProvider ? { provider: options.secretProvider } : {}),
+          forbiddenRoots: [
+            prepared.checkout,
+            ...Object.values(config.repositories).map((r) => r.checkout),
+          ],
+          controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
+          phase: "verify",
+        });
+        if (!verifySecrets.ok) {
+          await guarded((j) => ({
+            ...j,
+            resumeAt: "verify" as const,
+            preflight: {
+              failures: (j.preflight?.failures ?? 0) + 1,
+              last: {
+                check: "secrets",
+                reason: verifySecrets.reason ?? "secrets-missing",
+                source:
+                  verifySecrets.reason === "secrets-unapproved"
+                    ? "authorization"
+                    : "dispatch-config",
+                retryable: true,
+                remediation: verifySecrets.remediation,
+                at: now(),
+              },
+            },
+          }));
+          return await move("blocked", verifySecrets.reason ?? "secrets-missing", {
+            check: "secrets",
+            phase: "verify",
+            ...verifySecrets.detail,
+          });
+        }
+        const verifyValues = Object.values(verifySecrets.values);
         let verified: { status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string };
         try {
-          verified = await ports.lifecycle.verify(prepared.initiative);
+          verified = await ports.lifecycle.verify(prepared.initiative, {
+            environment: verificationEnvironment(
+              options.env,
+              config,
+              SECRET_ENV,
+              verifySecrets.values,
+            ),
+            redact: verifyValues,
+          });
         } catch (error) {
           verification = "UNAVAILABLE";
           // Commits without the ticket trailer: the agent's own unpublished commits, which another
@@ -4250,7 +4334,12 @@ export function createDispatcher(options: DispatcherOptions) {
         if (verified.status === "UNAVAILABLE") return await move("blocked", "verify-unavailable");
         if (verified.commit !== after.sha)
           return await move("blocked", "verify-failed", { problem: "head" });
-        await guarded((j) => ({ ...j, verifiedHead: after.sha, checkpoint: "verified" }));
+        await guarded((j) => ({
+          ...j,
+          verifiedHead: after.sha,
+          checkpoint: "verified",
+          resumeAt: null,
+        }));
       }
 
       // 7. Delivery, only as far as the authorization and the configuration both allow.
@@ -4773,6 +4862,8 @@ export function createDispatcher(options: DispatcherOptions) {
         return scope
           ? {
               names: scope.names,
+              agent: scope.agentNames,
+              verify: scope.verifyNames,
               source: scope.source,
               scope: scope.digest,
               approved: j.authorization
@@ -5129,18 +5220,33 @@ export function createDispatcher(options: DispatcherOptions) {
           scope,
           support: { client: p.secrets.client, conflicts: p.secrets.conflicts },
           agent: p.agent,
-          approved: { scope: scope.digest, names: scope.names },
+          approved: { scope: scope.digest, names: scope.names, verify: scope.verifyNames },
           env: options.env,
           ...(options.secretProvider ? { provider: options.secretProvider } : {}),
           forbiddenRoots: Object.values(config.repositories).map((r) => r.checkout),
           controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
         });
+        // Issue #178 revision: the verification phase's names are checked the same way.
+        const forVerify = checked.ok
+          ? await resolveSecrets({
+              scope,
+              support: { client: "none", conflicts: [] },
+              agent: p.agent,
+              approved: { scope: scope.digest, names: scope.names, verify: scope.verifyNames },
+              env: options.env,
+              ...(options.secretProvider ? { provider: options.secretProvider } : {}),
+              forbiddenRoots: Object.values(config.repositories).map((r) => r.checkout),
+              controlPlaneNames: config.events.webhooks.map((t) => t.secretEnv),
+              phase: "verify",
+            })
+          : checked;
         checks.push({
           id: `secrets:${p.repository}:${p.agent}`,
-          status: checked.ok ? "warn" : "fail",
-          detail: checked.ok
-            ? `${scope.names.join(", ")} from ${scope.source}: present; scope ${scope.digest.slice(0, 16)}. The agent and every command it runs can read these values: use dedicated development keys with a spend limit`
-            : `${checked.reason}: ${checked.remediation}`,
+          status: checked.ok && forVerify.ok ? "warn" : "fail",
+          detail:
+            checked.ok && forVerify.ok
+              ? `${scope.names.join(", ")} from ${scope.source}: present (agent: ${scope.agentNames.join(", ") || "none"}; verification: ${scope.verifyNames.join(", ") || "none"}); scope ${scope.digest.slice(0, 16)}. The agent and every command it runs can read the agent's values, and every verification command the verification's: use dedicated development keys with a spend limit`
+              : `${forVerify.reason}: ${forVerify.remediation}`,
         });
       }
     }

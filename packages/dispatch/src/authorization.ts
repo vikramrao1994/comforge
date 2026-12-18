@@ -98,6 +98,14 @@ export const AuthorizationSchema = z
           .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
           .min(1)
           .max(16),
+        /**
+         * 0.5.0 (issue #178 revision): the names also approved for the dispatcher's independent
+         * verification. Absent: none (the scope must name no verification phase).
+         */
+        verify: z
+          .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+          .max(16)
+          .optional(),
       })
       .strict()
       .optional(),
@@ -291,7 +299,7 @@ export function localAuthorization(
     now: Date;
     hours: number;
     /** 0.5.0 (issue #178): the secret scope the person authorizing saw (names and digest only). */
-    secrets?: { scope: string; names: readonly string[] };
+    secrets?: { scope: string; names: readonly string[]; verify?: readonly string[] };
   },
 ): Authorization {
   const hours = Math.min(Math.max(options.hours, 1), 7 * 24);
@@ -320,7 +328,15 @@ export function localAuthorization(
     issuedAt: options.now.toISOString(),
     expiresAt: new Date(options.now.getTime() + hours * 3_600_000).toISOString(),
     ...(options.secrets
-      ? { secrets: { scope: options.secrets.scope, names: [...options.secrets.names] } }
+      ? {
+          secrets: {
+            scope: options.secrets.scope,
+            names: [...options.secrets.names],
+            ...(options.secrets.verify && options.secrets.verify.length > 0
+              ? { verify: [...options.secrets.verify] }
+              : {}),
+          },
+        }
       : {}),
   };
   const parsed = AuthorizationSchema.safeParse(value);
