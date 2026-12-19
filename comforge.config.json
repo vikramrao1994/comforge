@@ -58,6 +58,14 @@
           "run",
           "test"
         ]
+      },
+      {
+        "name": "desktop",
+        "run": [
+          "bun",
+          "run",
+          "desktop:check"
+        ]
       }
     ],
     "timeoutSeconds": 3600
