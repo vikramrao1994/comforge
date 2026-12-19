@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.2
+
+- Depends on @comforge/cli 0.26.1 (issue #188: verify counts only an initiative's own commits), so a consumer installs one copy of the CLI.
+
 ## 0.21.1
 
 - Dispatch control types follow @comforge/dispatch 0.6.0 (issue #181): a job summary's intervention carries the head its request was made at, and request details may carry the dispatcher's signature.
