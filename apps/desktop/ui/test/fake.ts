@@ -202,9 +202,25 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
                 path: policyFile(String(params.kind)).path,
                 unchanged: false,
                 text: `${JSON.stringify(params.draft, null, 2)}\n`,
-                classification: "relaxed",
-                changes: [{ pointer: "/rules/decisions-kept", effect: "relaxed", code: "rule-removed", detail: "rule decisions-kept is removed" }],
-                diff: { lines: ['-     "id": "decisions-kept",', '+     "id": "kept",'], truncated: false },
+                // What the published diffPolicy answers for these synthetic edits.
+                ...(params.kind === "config"
+                  ? {
+                      classification: "unknown",
+                      changes: [
+                        {
+                          pointer: "/validation/commands",
+                          effect: "unknown",
+                          code: "validation-changed",
+                          detail: "validation command test runs something else",
+                        },
+                      ],
+                      diff: { lines: ["  …", '           "test",', '+          "-race",', '           "./..."', "  …"], truncated: false },
+                    }
+                  : {
+                      classification: "relaxed",
+                      changes: [{ pointer: "/rules/decisions-kept", effect: "relaxed", code: "rule-removed", detail: "rule decisions-kept is removed" }],
+                      diff: { lines: ['-     "id": "decisions-kept",', '+     "id": "kept",'], truncated: false },
+                    }),
               },
               plan: { planId: "plan-2", digest: "pd2" },
               files: [policyFile(String(params.kind)).path],

@@ -270,9 +270,12 @@ describe("repositories", () => {
     expect(params.kind).toBe("config");
     expect(params.draft.validation.commands[0]?.run).toEqual(["go", "test", "-race", "./..."]);
     expect(params.draft.futureSetting).toEqual({ kept: true });
-    expect(editor().text()).toContain("Relaxes the policy");
-    expect(editor().text()).toContain("rule decisions-kept is removed");
-    expect(editor().text()).toContain('+     "id": "kept",');
+    // The engine cannot tell whether a changed command is stricter: unknown, treated as a relaxation.
+    expect(editor().text()).toContain("Effect unknown");
+    expect(editor().text()).toContain("validation command test runs something else");
+    expect(editor().text()).toContain("cannot tell whether this change relaxes");
+    expect(editor().text()).not.toContain("Relaxed:");
+    expect(editor().text()).toContain('+          "-race",');
     expect(bridge.count("repositoryApply")).toBe(0);
     await button(editor(), "Write file").trigger("click");
     await flushPromises();

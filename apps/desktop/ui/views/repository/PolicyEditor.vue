@@ -273,10 +273,14 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
       </div>
       <ul v-if="preview.preview.changes?.length">
         <li v-for="(change, i) in preview.preview.changes" :key="i">
-          <strong>{{ change.effect === "tightened" ? "Stricter" : "Relaxed" }}:</strong> {{ change.detail }} <small>({{ change.code }})</small>
+          <strong>{{ change.effect === "tightened" ? "Stricter" : change.effect === "relaxed" ? "Relaxed" : "Effect unknown" }}:</strong> {{ change.detail }} <small>({{ change.code }})</small>
         </li>
       </ul>
-      <AppNotice v-if="relaxes" tone="warn">This change relaxes what the policy enforces, compared with the file on disk. A relaxation needs the owner's review before it is merged.</AppNotice>
+      <AppNotice v-if="relaxes" tone="warn">
+        <template v-if="preview.preview.classification === 'unknown'">The policy engine cannot tell whether this change relaxes what the policy enforces, compared with the file on disk; treat it as one. </template>
+        <template v-else>This change relaxes what the policy enforces, compared with the file on disk. </template>
+        A relaxation needs the owner's review before it is merged.
+      </AppNotice>
       <details open>
         <summary>Exact difference</summary>
         <pre class="diff">{{ preview.preview.diff.lines.join("\n") }}</pre>

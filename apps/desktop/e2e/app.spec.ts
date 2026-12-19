@@ -112,8 +112,8 @@ test("a policy edit is reviewed from the keyboard: the engine's verdict and the 
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
   await activate(page, editor.getByRole("button", { name: "Use these commands" }));
   await activate(page, editor.getByRole("button", { name: "Preview changes" }));
-  await expect(editor.getByText("Relaxes the policy")).toBeVisible();
-  await expect(editor.getByText("rule decisions-kept is removed")).toBeVisible();
+  await expect(editor.getByText("Effect unknown", { exact: true })).toBeVisible();
+  await expect(editor.getByText("validation command test runs something else")).toBeVisible();
   expect(violations).toEqual([]);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(results.violations.map((v) => v.id)).toEqual([]);
@@ -130,7 +130,7 @@ test("screenshot: a policy edit under review (synthetic data)", async ({ page })
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
   await activate(page, editor.getByRole("button", { name: "Use these commands" }));
   await activate(page, editor.getByRole("button", { name: "Preview changes" }));
-  await expect(editor.getByText("Relaxes the policy")).toBeVisible();
+  await expect(editor.getByText("validation command test runs something else")).toBeVisible();
   await editor.screenshot({ path: `test-results/screens/${test.info().project.name}-policy-review.png` });
 });
 

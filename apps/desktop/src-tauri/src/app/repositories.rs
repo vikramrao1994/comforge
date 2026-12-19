@@ -196,8 +196,13 @@ pub fn relaxations(preview: &Value) -> String {
         .take(8)
         .map(|c| format!("• {} ({})", c["detail"].as_str().unwrap_or(""), c["code"].as_str().unwrap_or("")))
         .collect();
+    let lead = if classification == "unknown" {
+        "The policy engine cannot tell whether this RELAXES the policy compared with the file on disk; treat it as a relaxation:"
+    } else {
+        "This RELAXES the policy compared with the file on disk:"
+    };
     format!(
-        "This RELAXES the policy compared with the file on disk ({classification}):\n{}\nA relaxation needs the owner's review before it is merged.\n\n",
+        "{lead}\n{}\nA relaxation needs the owner's review before it is merged.\n\n",
         if relaxed.is_empty() { "• the engine could not classify the change".to_owned() } else { relaxed.join("\n") }
     )
 }
