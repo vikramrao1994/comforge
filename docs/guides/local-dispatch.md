@@ -56,7 +56,7 @@ recommended). The dispatcher is off until the file says `enabled: true`.
   "agents": {
     "default": "claude-code",
     "allowed": ["claude-code"],
-    "clients": { "claude-code": { "allowedTools": ["Read", "Edit", "Write", "Glob", "Grep", "Bash(git add:*)", "Bash(git commit:*)", "Bash(git status:*)", "Bash(comforge context:*)", "Bash(bun test:*)"] } }
+    "clients": { "claude-code": { "allowedTools": ["Read", "Edit", "Write", "Glob", "Grep", "Bash(git add *)", "Bash(git commit *)", "Bash(git status *)", "Bash(comforge context *)", "Bash(bun test *)"] } }
   },
   "limits": { "globalConcurrent": 1, "perRepositoryConcurrent": 1, "attemptTimeoutSeconds": 7200 },
   "delivery": { "draft": true, "autoMerge": false }
@@ -69,8 +69,13 @@ recommended). The dispatcher is off until the file says `enabled: true`.
 - **`bootstrap: "preview"`** means the first scan queues nothing, so an old backlog never starts
   by itself.
 - **`allowedTools`** is what Claude Code may do without asking; everything else is denied, not
-  asked. Add your own build and test commands (`Bash(bun test:*)` here). Unrestricted `Bash` is
+  asked. Add your own build and test commands (`Bash(bun test *)` here). Unrestricted `Bash` is
   never the default.
+- **Write a rule with a space before `*`.** `Bash(bun run test *)` allows `bun run test` with any
+  arguments. A script whose name has a colon needs its own rule:
+  `Bash(bun run test:affected *)`. The older `Bash(bun run test:*)` form never allows
+  `bun run test:affected`, and under `dontAsk` the agent is denied without a prompt. `doctor`
+  warns about each `:*` rule it finds.
 - Every key is in the [configuration reference](../reference/cli.md#dispatch-configuration).
   Unknown keys are refused.
 
@@ -96,7 +101,16 @@ it: `attended` is the default and is right for this guide's steps. A `fail` name
 - `config`: there is no configuration file, or an unsafe one;
 - `agent-auth-unaccepted`: an API-key sign-in;
 - `agent-unsupported-version`: an older client;
-- `agent-unavailable`: the client was not found, or was found inside a repository checkout.
+- `agent-unavailable`: the client was not found, or was found inside a repository checkout;
+- `verification:<repository>:security-engine`: the repository's `verification.security` needs
+  `@comforge/validation`, and it is not installed next to the CLI the dispatcher runs. Install it
+  with the CLI. Until then every launch is refused before it starts (`verify-unavailable`, check
+  `verification`), instead of after a whole agent run;
+- `detail-signing:<target>`: the request-detail signing key cannot be used
+  ([sign the details](#sign-the-details)).
+
+Two warnings are worth acting on: `allowed-tools:<client>` names allow rules in the `:*` form, and
+`detail-signing:<target>` says a host's request details are not signed.
 
 ## 3. Find the work
 
@@ -234,13 +248,16 @@ pull request. What the agent said about itself is kept as evidence, never as the
 | `scan --record` lists `bootstrap-preview` and queues nothing | the first scan with `bootstrap: "preview"` | authorize the item by name (step 4) |
 | `doctor` says `agent-auth-missing` under a scheduler, but `claude auth status` works in your terminal | the scheduler starts without `USER` and `LOGNAME`, which Claude Code's macOS keychain lookup needs | set them in the unit (`Environment=USER=you LOGNAME=you`, or launchd's `EnvironmentVariables`) |
 | job `blocked`, `agent-blocked` | the agent stopped and said why (often a denied tool) | `dispatch inspect` shows its summary; add the tool to `allowedTools`, then `dispatch retry JOB --execute` |
-| job `blocked`, `delivery-refused` | `deliver` needs an owner grant (owner-grant mode) | deliver it yourself: `comforge deliver ACME-101 --title … --result … --grant …` |
+| job `blocked`, `delivery-refused` | the lifecycle refused the delivery before it wrote anything: `reasonDetail` names the `stage` and `code`. Often `deliver` needs an owner grant (owner-grant mode) | fix what the code names, then `dispatch retry JOB --execute`: the verified head is delivered again without another launch. Or deliver it yourself: `comforge deliver ACME-101 --title … --result … --grant …` |
+| job `blocked`, `verify-unavailable` | verification could not run (for one, `@comforge/validation` is missing next to the CLI); the agent's work is kept | fix it (`dispatch doctor` names it), then `dispatch retry JOB --execute`: the same head is verified again and no launch is spent (the retry's plan says `step: verify`, `spendsLaunch: false`) |
+| job `blocked`, `authorization-exhausted` after a refused retry | the authorization has no launch left: the job needs a new grant, whatever it waited for before | authorize again (step 4). The job's reason and its last event say so, so a host shows the right next step |
 | job `blocked`, `no-change` | the agent committed nothing | read `dispatch inspect`; `dispatch retry JOB --execute` once the cause is fixed |
-| job `blocked`, `completion-invalid` | the work passed `verify`, but the agent's completion result did not follow the repository's contract; `reasonDetail.fields` names the fields | with recovery on and a launch left, one more launch fixes it; otherwise `dispatch retry JOB --execute` |
+| job `blocked`, `completion-invalid` | the work passed `verify`, but the agent's completion result did not follow the repository's contract; `reasonDetail.fields` names the fields (and `stage`, when the contract refused it during the delivery) | with recovery on and a launch left, one more launch fixes it; otherwise `dispatch retry JOB --execute` |
 | job `blocked`, `verify-failed` with `problem: trailer` | a commit's last paragraph does not hold the `Ticket:` trailer (often prose and trailers in one paragraph) | with recovery on and a launch left, one more launch rewords it; otherwise reword the commit in the checkout and `dispatch retry JOB --execute` |
 | `status` shows `heartbeat.stale: true` | no `run` or `watch` cycle within `events.staleAfterSeconds` | check that `watch` is running (its scheduler, `dispatch doctor`) |
 | a webhook target shows `failures` and a `nextAttemptAt` | the receiver answered other than 2xx, redirected, or was unreachable | fix the receiver; delivery resumes at the event that failed, or run `dispatch events --deliver --execute` |
-| job `blocked`, `agent-settings-changed` or `checkout-tampered` | the checkout's agent settings differ from the base, or the agent changed Git configuration or hooks | inspect the checkout; nothing was verified or delivered |
+| job `blocked`, `agent-settings-changed` or `checkout-tampered` | the checkout's agent settings differ from the base, or the agent changed Git configuration or hooks. Every changed or untracked file under `.claude`, `.codex`, `.opencode`, `opencode.json*` and `.mcp.json` counts; an ignored file under `.claude` counts only if Claude Code reads it (settings, `CLAUDE.md`, agents, commands, skills, hooks, output styles, rules, plugins) | inspect the checkout; nothing was verified or delivered. If the repository's own hooks or tools wrote the file, make them write elsewhere or ignore it in `.gitignore`: they can tell a dispatched run by `COMFORGE_DISPATCH_JOB` in their environment |
+| `dispatch run --write` (or `retry`, `answer`, `cancel`) is refused | those write with `--execute` | use `--execute`. `dispatch authorize` takes either flag: it records the grant when run |
 | job `superseded`, `specification-changed` or `head-moved` | the work changed after you authorized it | authorize the new job |
 | job `uncertain` | a dispatcher stopped mid-run, or a delivery's outcome is unknown | with recovery on, read `dispatch inspect` first: it says whether the dispatcher is still reconciling or stopped, and why. Then `dispatch recover JOB` (plan), then `--execute`; for a delivery, `comforge recover ACME-101` first; if its process was never recorded, confirm none runs (look for `COMFORGE_DISPATCH_JOB` in its environment) and pass `--confirm` |
 | job `uncertain`, `remote-diverged` | the branch or pull request on GitHub is not at the head this job verified | someone else moved it, or it is not this job's. Look at the branch; nothing was pushed over it |
@@ -1045,7 +1062,9 @@ mode that policy is the whole of what the agent gets:
 ```
 
 - **Commands.** Plain words, matched as a prefix (`bun test` allows `bun test --watch`). No shell
-  syntax: a rule cannot hide a second command. The Git and Comforge commands every job needs are
+  syntax: a rule cannot hide a second command. A script with a colon in its name is a command of
+  its own: `bun run test` does not allow `bun run test:affected`, so list both. Claude Code is
+  given each as `Bash(<words>)` and `Bash(<words> *)`. The Git and Comforge commands every job needs are
   always allowed. Nothing in `agents.clients.<id>.allowedTools` is added.
 - **MCP.** Only the servers listed, started from that program with those arguments (`{checkout}` is
   the governed checkout). The checkout's own `.mcp.json` and your user-level servers are not
@@ -1067,8 +1086,14 @@ mode that policy is the whole of what the agent gets:
 - **Settings.** User and local settings files are not loaded, so they cannot widen the list. The
   repository's committed `.claude/settings.json` still applies (its hooks run), and a launch is
   refused (`policy-widened`) if it allows more than the policy, holds any key besides `hooks`,
-  `permissions` and `$schema` (`env`, helper commands and plugins change what runs), or cannot be
-  read. The agent may not edit `.claude/` or `.mcp.json` during the run.
+  `permissions` and `$schema` (helper commands and plugins change what runs), or cannot be
+  read. An `env` key is refused too, and named in `reasonDetail.envKeys`, unless it only picks a
+  model, a token budget or telemetry: `CLAUDE_CODE_SUBAGENT_MODEL`, `ANTHROPIC_MODEL`,
+  `ANTHROPIC_SMALL_FAST_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`,
+  `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS`, `MAX_THINKING_TOKENS`,
+  `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `DISABLE_AUTOUPDATER`, `DISABLE_COST_WARNINGS`
+  and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`. The agent may not edit `.claude/` or `.mcp.json`
+  during the run.
 
 Each client enforces what it can:
 
@@ -1325,7 +1350,9 @@ Before a launch is spent, in the checkout and with the PATH and policy the agent
 - the checkout's settings do not allow more than an enforced policy;
 - the repository's named secrets: the client can be given them, the authorization approves their
   scope, none is a control-plane credential, and each required one has a value
-  ([development credentials](#give-the-agent-development-credentials)).
+  ([development credentials](#give-the-agent-development-credentials));
+- what the repository's verification needs besides its commands is installed where the lifecycle
+  runs: `verification.security` needs `@comforge/validation` next to the CLI.
 
 A failure blocks the job with its check, a sentence saying what to fix and where (`status` shows
 it as `nextAction: fix-then-retry`), and spends no launch. Fix it and `dispatch retry JOB`: the same
@@ -1395,8 +1422,12 @@ Nothing opens an inbound port on the dispatcher's machine, and no Comforge servi
    repository's feed. After checking its principal may see the repository, the host reads it
    (`feed.interventionDetail(jobId)` or the MCP tool `comforge_dispatch_intervention`, still sealed)
    and opens it with
-   `openInterventionDetail(event, privateKey, { repositoryId, jobId, requestId, head, specDigest }, now)`,
-   every field taken from the host's own record of the job. A detail for another request,
+   `openInterventionDetail(event, privateKey, { repositoryId, jobId, requestId, head, specDigest }, now, trust)`,
+   every field taken from the host's own record of the job. `head` is the head the request was
+   made at: the job summary's `intervention.head`, which the note announcing the request carries.
+   It is not the job's `head`, which moves only when the job is verified, so a request made after
+   the agent's first commit would never match that one. `trust` holds the dispatcher's pinned
+   public keys ([sign the details](#sign-the-details)). A detail for another request,
    specification, head or recipient, or an expired one, is refused. The feed offers only details
    from the source that sends that job's own events, for the request those events say is pending.
    Once answered, it says so (`answered`). Another source scoped to the same repository cannot make the host
@@ -1410,11 +1441,69 @@ Nothing opens an inbound port on the dispatcher's machine, and no Comforge servi
    publishes the comment (`answerComment`) through its governed comment tool. The control poll reads
    it, opens it, binds it and records it once, and `status` and the feed show it answered.
 
+### Sign the details
+
+The seal makes a detail confidential to the host, not authentic. Anyone who holds the webhook
+secret can seal a well-formed detail with words of their choosing, and the owner would read them as
+the agent's question. An answer grants nothing, but the owner can still be misled. So the
+dispatcher signs each detail with a key of its own, and the host refuses any detail that key did
+not sign.
+
+1. Upgrade the host's `@comforge/dispatch` first: an older host refuses a signed detail.
+2. Make the dispatcher's key, outside every checkout, readable by its user only:
+
+   ```sh
+   openssl genpkey -algorithm ed25519 -out ~/.config/comforge/detail-signing.pem
+   chmod 600 ~/.config/comforge/detail-signing.pem
+   openssl pkey -in ~/.config/comforge/detail-signing.pem -pubout
+   ```
+
+   `generateDetailSigningKeys()` from `@comforge/dispatch/control` makes one too.
+3. Name it on the host's target as `"signingKeyFile"`, the key file's absolute path, beside
+   `recipientPublicKeyPem`. `doctor` checks it (`detail-signing:<target>`). The key is refused,
+   and no detail is sent until it is fixed (none is ever sent unsigned in its place), when it:
+   - is not Ed25519, is a link, is not a regular file, or is not yours alone (mode 600);
+   - lies in a primary checkout, a governed worktree, or any Git work tree, judged on the real
+     path (a directory alias is followed; `..local/` inside a checkout is inside it);
+   - is one of the owner's signing keys in any configured repository: the pinned `signers`, and
+     the committed owner-grant keys where authorization reads them (no pins, or
+     `lifecycleKeys`). If those keys cannot be read, the key is refused too, because the
+     separation cannot be shown. `doctor --offline` does not read them, and says so.
+4. The host pins the public key and passes it to every open:
+   `openInterventionDetail(event, privateKey, expect, now, { dispatcherKeys: [publicKeyPem] })`.
+   A detail without a signature (`detail-unsigned`), or signed by another key
+   (`detail-signature-invalid`), is refused. An opened detail says `authenticated: true`.
+   Without `trust` nothing is checked, as before, and `authenticated` is false: show such text as
+   unauthenticated.
+
+The signature covers the detail's id, everything the seal binds (repository, job, request, kind,
+specification, head, expiry), the attempt and the sealed bytes. It never covers the plain text,
+which only the host can read. To rotate, pin the new public key beside the old, change the file,
+then unpin the old.
+
+#### Upgrade a host to signed details
+
+Order matters: a host older than dispatch 0.6.0 refuses a detail that carries a signature.
+
+1. Upgrade the host's `@comforge/dispatch` to 0.6.0 or later, and deploy it.
+2. Open details at the request's head: `expect.head` is `intervention.head` from the job
+   summary, never the job's `head`.
+3. Pin the dispatcher's public key in the host, and pass it as `trust.dispatcherKeys` to every
+   `openInterventionDetail` call. Once pinned, require it: refuse a detail that opens without
+   `authenticated: true`.
+4. Show text from a host that does not pin a key, or from before the switch, as unauthenticated.
+5. Only then set `signingKeyFile` on the dispatcher, and check `doctor`.
+
+A downstream host makes these changes in its own repository; nothing in this package changes
+them for it.
+
 Migrating an existing host:
 
 - pin its key on its target;
 - let its receiver source keep details;
 - replace any local `status` reading with the feed query and `openInterventionDetail`;
+- take the request's head from `intervention.head`, not the job's `head`;
+- sign the details, and pin the dispatcher's key in the host;
 - seal answers once the dispatcher has an answer key.
 
 Nothing else changes: grants, commands and the answer's binding are the same.

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #181 revision: the detail-signing key is refused in any checkout, governed worktree or Git work tree (by path components), as a link, or when it matches any owner key authorization reads, including committed owner-grant keys; unreadable owner keys refuse it.",
+  "breaking": null,
+  "covers": ["31d8177f7b36f60869efe34e421dc46e352772cc"]
+}

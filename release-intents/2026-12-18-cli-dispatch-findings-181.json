@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Issue #181: the dispatch lifecycle port reports where and why a delivery stopped and what verification needs; ignored .claude files count as settings only where Claude Code reads them; dispatch authorize takes --execute or --write.",
+  "breaking": null,
+  "covers": [
+    "aad85527ddb2e3eb8c9b6e6d3c67220d8290038e",
+    "7e83c4cc68c382df68d36f54586496db625837a1"
+  ]
+}

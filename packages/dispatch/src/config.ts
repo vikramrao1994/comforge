@@ -30,7 +30,7 @@ const AbsolutePath = z
 const EnvName = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/, "an environment variable name");
 /** A model alias or id: letters, digits, dots, dashes; never a flag. */
 const ModelName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/, "a model name");
-/** A Claude Code permission rule such as `Edit` or `Bash(bun test:*)`. */
+/** A Claude Code permission rule such as `Edit` or `Bash(bun test *)`. */
 const ToolRule = z
   .string()
   .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}(?:\([^\n()]{1,200}\))?$/, "a tool permission rule");
