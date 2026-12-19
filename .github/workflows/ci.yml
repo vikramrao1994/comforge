@@ -105,6 +105,11 @@ jobs:
           bun-version: 1.4.1
       - name: Install
         run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure
+      # The architecture engine's Rust analyzer reads the desktop crate with `cargo metadata`; the
+      # toolchain is the one apps/desktop/src-tauri/rust-toolchain.toml pins.
+      - name: Rust toolchain for the Rust analyzer
+        working-directory: apps/desktop/src-tauri
+        run: rustup toolchain install && cargo --version
       - name: Format and lint
         run: bun run lint
       - name: Typecheck (each package, then tooling and tests)
@@ -514,6 +519,11 @@ jobs:
         run: |
           bun run engine:build -- --target "$TARGET"
           bun run ui:build
+      - name: Native format and lints (rustfmt, clippy with warnings as errors)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
       - name: Native tests (supervisor, locks, configuration writes, the real engine)
         run: bun run test:native
       - name: Build the installers (unsigned candidates)
