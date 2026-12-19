@@ -10,7 +10,9 @@
    light-only. Colour never carries meaning alone: active and decided states also change weight,
    border or label. Semantic colours (success, error, warning, info) mean only that. */
 @theme static {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Fira Sans: the owner's design system's face, shared by the site and the desktop window (#192);
+     each app bundles the files (the site in nuxt.config.ts, the window in its stylesheet). */
+  --font-sans: "Fira Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -53,6 +55,25 @@
   --site-signal: #0e7490;
   --site-code-signal: #a5d8e8;
   --site-grid: #eef2f6;
+  /* The shared design language (#192: one language for the owner's design system, this site and
+     the desktop window). The design system's values, under its names: the hairline that bounds a plate
+     or a group, the card shadow, floating chrome's shadow, the ink tints of a flat row (hover;
+     the current one, read from aria-current), an inset group inside a plate (never a second
+     card), the radii of a plate and of a group, and the badge hues as "R, G, B" (KERN's accents,
+     composed at the alpha a pill needs). Dark values are derived for the same contrast. */
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --shadow-card: 0 16px 40px rgba(15, 23, 42, 0.18);
+  --shadow-capsule: 0 12px 32px rgba(15, 23, 42, 0.1);
+  --surface-row-hover: rgba(15, 23, 42, 0.035);
+  --surface-row-current: rgba(15, 23, 42, 0.05);
+  --surface-inset: rgba(15, 23, 42, 0.04);
+  --radius-plate: 16px;
+  --radius-group: 12px;
+  --tone-neutral: 15, 23, 42;
+  --tone-info: 0, 100, 144;
+  --tone-ok: 0, 107, 81;
+  --tone-warn: 138, 79, 0;
+  --tone-error: 189, 15, 9;
 }
 
 .dark {
@@ -79,20 +100,68 @@
   --site-node: #cbd5e1;
   --site-signal: #67e8f9;
   --site-grid: #1e293b;
+  --border-subtle: rgba(248, 250, 252, 0.12);
+  --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-capsule: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --surface-row-hover: rgba(248, 250, 252, 0.05);
+  --surface-row-current: rgba(248, 250, 252, 0.08);
+  --surface-inset: rgba(248, 250, 252, 0.04);
+  --tone-neutral: 203, 213, 225;
+  --tone-info: 125, 211, 252;
+  --tone-ok: 110, 231, 183;
+  --tone-warn: 252, 211, 77;
+  --tone-error: 252, 165, 165;
 }
 
 .code-surface { background: var(--site-code-bg); color: var(--site-code-fg); }
 
-/* A page's or section's kicker above its heading: one decision for every page that has one. */
+/* A page's or section's kicker above its heading, the shared design language's eyebrow: 12/600,
+   uppercase, tracked; it names a group without being a heading. One decision for the site and
+   the desktop window. */
 .eyebrow {
-  font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   color: var(--ui-primary);
 }
+
+/* Surfaces of the shared design language (#192; the owner's design system's level rules). The page is
+   the plate a reader is on, so a card on it is a group: the inset tint and the group radius,
+   never a second framed, shadowed card. A list or a table that a tint would fight is bounded by
+   the hairline instead. A plate (the frame and the card shadow) is what floats on the page: a
+   capture of the product. The desktop window's groups (.panel, .rows) are the same decision. */
+.card { border-radius: var(--radius-group); background: var(--surface-inset); }
+.card-frame { border-radius: var(--radius-group); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+/* Muted words on an ink tint (a card, a secondary chip) take the toned step, so they keep 4.5:1. */
+.card, .chip-secondary { --ui-text-muted: var(--ui-text-toned); --ui-text-dimmed: var(--ui-text-toned); }
+.plate { border-radius: var(--radius-plate); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
+
+/* Buttons of the shared design language: the owner's design system's chip (utils/buttonTheme.ts says
+   which buttons carry it). A pill that presses; a secondary one is an ink tint with a hairline of
+   the same ink, in the action ink, never a drawn frame. */
+.chip { border-radius: 999px; transition: transform var(--motion-fast) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
+.chip:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.97); }
+.chip-secondary { background: rgba(var(--tone-neutral), 0.035); box-shadow: inset 0 0 0 1px rgba(var(--tone-neutral), 0.1); color: var(--ui-primary); }
+.chip-secondary:hover:not(:disabled) { background: rgba(var(--tone-neutral), 0.07); }
+/* On a code panel (dark in both themes), a secondary chip takes the panel's own ink and border. */
+.code-surface .chip-secondary { color: var(--site-code-fg); background: rgba(226, 232, 240, 0.06); box-shadow: inset 0 0 0 1px var(--site-code-border); }
+.code-surface .chip-secondary:hover:not(:disabled) { background: rgba(226, 232, 240, 0.12); }
+@media (prefers-reduced-motion: reduce) {
+  .chip:active:not(:disabled) { transform: none; }
+}
+
+/* A status pill, the shared design language's badge: 999 px, 3 × 10 px, a glyph and its words in
+   the tone's hue, its fill and edge at the alpha calibrated for equal weight (never colour alone:
+   the words carry the state). The site's StatusBadge and the window's StatusTag. */
+.pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 500; line-height: 1.25; white-space: nowrap; color: rgb(var(--pill)); background: rgba(var(--pill), 0.07); border: 1px solid rgba(var(--pill), 0.17); }
+.pill[data-tone="neutral"] { --pill: var(--tone-neutral); background: transparent; border-color: var(--border-subtle); color: var(--ui-text-toned); }
+.pill[data-tone="info"] { --pill: var(--tone-info); }
+.pill[data-tone="ok"] { --pill: var(--tone-ok); }
+.pill[data-tone="warn"] { --pill: var(--tone-warn); background: rgba(var(--pill), 0.08); border-color: rgba(var(--pill), 0.18); }
+.pill[data-tone="error"] { --pill: var(--tone-error); background: rgba(var(--pill), 0.05); border-color: rgba(var(--pill), 0.14); }
+.dark .pill:not([data-tone="neutral"]) { background: rgba(var(--pill), 0.1); border-color: rgba(var(--pill), 0.24); }
 
 /* The visual grammar's shared parts (#165), each used by several chapters.
    A precision grid: hairlines on a 48 px module behind a full-width band, fading at its edges. */

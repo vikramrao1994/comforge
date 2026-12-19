@@ -43,7 +43,7 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <div v-if="compact" class="code-surface flex items-center rounded-lg border border-default">
+  <div v-if="compact" class="code-surface flex items-center card-frame">
     <pre tabindex="0" role="group" :aria-label="tabs[0]?.label" class="min-w-0 flex-1 overflow-x-auto py-2.5 pl-4 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--site-code-fg)"><span class="select-none text-(--site-code-muted)" aria-hidden="true">$ </span><code>{{ tabs[0]?.code }}</code></pre>
     <!-- Icon only, so the command fits on one line; the name and the result are still announced. -->
     <button type="button" class="mx-1.5 inline-flex size-8 flex-none pointer-coarse:size-11 items-center justify-center rounded text-(--site-code-muted) hover:bg-(--site-code-border) hover:text-white focus-visible:outline-2 focus-visible:outline-(--site-code-fg)" :aria-label="`Copy ${(tabs[0]?.label ?? 'command').toLowerCase()}`" data-testid="install-copy" @click="copy">
@@ -53,7 +53,7 @@ function onKey(e: KeyboardEvent, i: number) {
     </button>
     <p class="sr-only" aria-live="polite">{{ status }}</p>
   </div>
-  <div v-else class="code-surface overflow-hidden rounded-lg border border-default shadow-sm">
+  <div v-else class="code-surface overflow-hidden card-frame">
     <div class="flex items-center border-b border-(--site-code-border)">
       <div role="tablist" aria-label="Install paths" class="flex overflow-x-auto">
         <button

@@ -48,7 +48,7 @@ const versionContext = computed(() => site.packages.filter((p) => p.released).ma
           Documentation menu
         </UButton>
         <template #content>
-          <nav aria-label="Documentation (menu)" class="mt-2 max-h-[60vh] overflow-y-auto rounded-md border border-default p-2 text-sm">
+          <nav aria-label="Documentation (menu)" class="mt-2 max-h-[60vh] overflow-y-auto rounded-(--radius-group) border border-(--border-subtle) p-2 text-sm">
             <DocsNavTree :current="path" />
           </nav>
         </template>
@@ -64,12 +64,12 @@ const versionContext = computed(() => site.packages.filter((p) => p.released).ma
         <ContentRenderer :value="page" />
       </div>
       <nav v-if="around" aria-label="Previous and next page" class="mt-12 grid gap-4 border-t border-default pt-6 sm:grid-cols-2">
-        <NuxtLink v-if="around[0]" :to="around[0].path" class="rounded-md border border-default p-4 hover:border-(--ui-primary)">
+        <NuxtLink v-if="around[0]" :to="around[0].path" class="rounded-(--radius-group) border border-(--border-subtle) p-4 hover:border-(--ui-primary)">
           <span class="text-xs text-muted">Previous</span>
           <span class="block font-medium">{{ around[0].title }}</span>
         </NuxtLink>
         <span v-else />
-        <NuxtLink v-if="around[1]" :to="around[1].path" class="rounded-md border border-default p-4 text-right hover:border-(--ui-primary)">
+        <NuxtLink v-if="around[1]" :to="around[1].path" class="rounded-(--radius-group) border border-(--border-subtle) p-4 text-right hover:border-(--ui-primary)">
           <span class="text-xs text-muted">Next</span>
           <span class="block font-medium">{{ around[1].title }}</span>
         </NuxtLink>

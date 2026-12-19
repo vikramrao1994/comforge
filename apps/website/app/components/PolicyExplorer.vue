@@ -15,7 +15,7 @@ const tone: Record<string, { cls: string; label: string; icon: string }> = {
     <fieldset class="min-w-0">
       <legend class="mb-3 text-sm font-medium">Choose an operation and the evidence observed</legend>
       <div class="space-y-2">
-        <label v-for="s in data.scenarios" :key="s.id" class="flex cursor-pointer items-start gap-3 rounded-md border border-default p-3 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary)">
+        <label v-for="s in data.scenarios" :key="s.id" class="flex cursor-pointer items-start gap-3 rounded-(--radius-group) border border-(--border-subtle) p-3 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary)">
           <input v-model="selected" type="radio" name="policy-scenario" :value="s.id" class="mt-1 accent-(--ui-primary)">
           <span>
             <span class="block">{{ s.label }}</span>
@@ -25,7 +25,7 @@ const tone: Record<string, { cls: string; label: string; icon: string }> = {
       </div>
     </fieldset>
     <div v-if="scenario" class="min-w-0 space-y-4">
-      <div class="rounded-lg border border-default p-5" aria-live="polite">
+      <div class="card p-5" aria-live="polite">
         <p class="text-xs uppercase tracking-wide text-muted">Policy decision</p>
         <Transition name="state" mode="out-in">
           <div :key="scenario.id">

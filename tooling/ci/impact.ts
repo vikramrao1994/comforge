@@ -52,6 +52,7 @@ export const DESKTOP_WEBSITE_INPUTS: readonly string[] = [
   "apps/website/app/assets/css/main.css",
   "apps/website/app/components/SiteLogo.vue",
   "apps/website/scripts/check-design.ts",
+  "apps/website/app/utils/buttonTheme.ts",
 ];
 
 /**

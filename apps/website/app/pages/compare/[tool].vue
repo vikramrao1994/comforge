@@ -24,7 +24,7 @@ const rows = tool.dimensions.map((d) => ({ dim: d, ours: comforge.dimensions.fin
     <p class="mt-6 max-w-3xl">{{ tool.relationshipNote }}</p>
 
     <div class="mt-10 space-y-4">
-      <section v-for="r in rows" :key="r.dim.dimension" class="rounded-lg border border-default p-5" :aria-labelledby="`dim-${r.dim.dimension}`">
+      <section v-for="r in rows" :key="r.dim.dimension" class="card p-5" :aria-labelledby="`dim-${r.dim.dimension}`">
         <h2 :id="`dim-${r.dim.dimension}`" class="text-lg font-semibold">{{ DIMENSION_LABELS[r.dim.dimension as keyof typeof DIMENSION_LABELS] }}</h2>
         <div class="mt-3 grid gap-6 md:grid-cols-2">
           <div>

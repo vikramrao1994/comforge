@@ -10,7 +10,7 @@ const optional = new Set(["knowledge", "validation", "artifacts"]);
     <p class="eyebrow">Architecture</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">Three interfaces. One set of services.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">The CLI, the MCP server and the SDK call the same services, built on a pure kernel with no I/O. Package boundaries are enforced by tests.</p>
-    <img src="/docs-assets/diagrams/architecture.svg" alt="Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services built on the core, github, ledger, knowledge, validation and artifacts libraries" class="mt-8 w-full rounded-lg border border-default" width="960" height="480" loading="lazy">
+    <img src="/docs-assets/diagrams/architecture.svg" alt="Diagram: three interfaces (the comforge CLI, the comforge-mcp server and the TypeScript SDK) call one set of services built on the core, github, ledger, knowledge, validation and artifacts libraries" class="mt-8 w-full card-frame" width="960" height="480" loading="lazy">
 
     <section class="mt-12" aria-labelledby="packages">
       <h2 id="packages" class="text-2xl font-bold text-highlighted">Packages</h2>
@@ -40,7 +40,7 @@ const optional = new Set(["knowledge", "validation", "artifacts"]);
     <section class="mt-12" aria-labelledby="adrs">
       <h2 id="adrs" class="text-2xl font-bold text-highlighted">Architecture decision records</h2>
       <ul class="mt-4 grid gap-3 sm:grid-cols-2">
-        <li v-for="d in decisions" :key="d.route" class="rounded-lg border border-default p-4">
+        <li v-for="d in decisions" :key="d.route" class="card p-4">
           <NuxtLink :to="d.route" class="font-semibold hover:text-primary">{{ d.title }}</NuxtLink>
           <p class="mt-1 text-sm text-muted">{{ d.description }}</p>
         </li>
