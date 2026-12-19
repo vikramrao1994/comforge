@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { WEBSITE_SOURCES } from "../../apps/website/lib/sources";
@@ -8,6 +8,7 @@ import {
   affectedPackages,
   categorize,
   changedFiles,
+  DESKTOP_WEBSITE_INPUTS,
   type Decision,
   decide,
   type Graph,
@@ -45,6 +46,8 @@ describe("categories", () => {
     ["apps/website/lib/sources.ts", "shared"],
     ["apps/knowledge-mcp/src/mcp.ts", "knowledge-host"],
     ["apps/knowledge-mcp/bun.lock", "knowledge-host"],
+    ["apps/desktop/engine/routes.ts", "desktop"],
+    ["apps/desktop/src-tauri/Cargo.lock", "desktop"],
     ["apps/other/index.ts", "unknown"],
     ["packages/core/src/index.ts", "package"],
     ["packages/cli/README.md", "package"],
@@ -244,6 +247,32 @@ describe("routing decisions", () => {
     expect(shape(d)).toEqual({ tests: "none", workerUser: false, rehearsal: false, website: false });
     expect(d.jobs.knowledgeHost.run).toBe(true);
     expect(d.jobs.packageSuites.run).toBe(false);
+  });
+  test("desktop application only: its own job, no package or repository suite, no site", () => {
+    const d = pr(["apps/desktop/engine/routes.ts", "apps/desktop/src-tauri/src/main.rs", "apps/desktop/bun.lock"]);
+    expect(d.categories).toEqual({ desktop: 3 });
+    expect(shape(d)).toEqual({ tests: "none", workerUser: false, rehearsal: false, website: false });
+    expect(d.jobs.desktop.run).toBe(true);
+    expect(d.jobs.knowledgeHost.run).toBe(false);
+    expect(d.jobs.packageSuites.run).toBe(false);
+  });
+  test("the desktop application runs for the website files it imports, and not for packages, docs or other website files", () => {
+    // It bundles the published packages its lockfile pins, never the workspace.
+    for (const files of [
+      ["packages/dispatch/src/dispatcher.ts"],
+      ["packages/cli/src/cli.ts"],
+      ["docs/guides/local-dispatch.md"],
+      ["apps/website/app/app.vue"],
+      ["apps/knowledge-mcp/src/mcp.ts"],
+    ])
+      expect([files[0], pr(files).jobs.desktop.run]).toEqual([files[0], false]);
+    for (const file of DESKTOP_WEBSITE_INPUTS) {
+      expect(existsSync(file)).toBe(true);
+      const d = pr([file]);
+      expect([file, d.jobs.desktop.run, d.jobs.website.run]).toEqual([file, true, true]);
+    }
+    // A broad change (tooling, a workflow) runs it like every other job.
+    expect(pr([".github/workflows/ci.yml"]).jobs.desktop.run).toBe(true);
   });
   test("the knowledge host runs for its corpus (docs/) and not for packages, the website or other knowledge", () => {
     expect(pr(["docs/decisions/0001-deterministic-governance.md"]).jobs.knowledgeHost.run).toBe(true);
@@ -601,6 +630,7 @@ describe("the classifier as CI runs it", () => {
     expect(r.decision.tests.mode).toBe("full");
     expect(Object.keys(r.written).sort()).toEqual([
       "decision",
+      "desktop",
       "examples",
       "knowledge-host",
       "mcp-view",
@@ -617,6 +647,7 @@ describe("the classifier as CI runs it", () => {
       rehearsal: "true",
       website: "true",
       "knowledge-host": "true",
+      desktop: "true",
       "mcp-view": "true",
       "worker-user": "true",
     });

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repository-rebuild-knowledge"
+description = "Enables the repository_rebuild_knowledge command without any pre-configured scope."
+commands.allow = ["repository_rebuild_knowledge"]
+
+[[permission]]
+identifier = "deny-repository-rebuild-knowledge"
+description = "Denies the repository_rebuild_knowledge command without any pre-configured scope."
+commands.deny = ["repository_rebuild_knowledge"]

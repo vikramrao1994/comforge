@@ -47,6 +47,7 @@ jobs:
       rehearsal: ${{ steps.classify.outputs.rehearsal }}
       website: ${{ steps.classify.outputs.website }}
       knowledge-host: ${{ steps.classify.outputs.knowledge-host }}
+      desktop: ${{ steps.classify.outputs.desktop }}
       examples: ${{ steps.classify.outputs.examples }}
       mcp-view: ${{ steps.classify.outputs.mcp-view }}
       decision: ${{ steps.classify.outputs.decision }}
@@ -104,6 +105,11 @@ jobs:
           bun-version: 1.4.1
       - name: Install
         run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure
+      # The architecture engine's Rust analyzer reads the desktop crate with `cargo metadata`; the
+      # toolchain is the one apps/desktop/src-tauri/rust-toolchain.toml pins.
+      - name: Rust toolchain for the Rust analyzer
+        working-directory: apps/desktop/src-tauri
+        run: rustup toolchain install && cargo --version
       - name: Format and lint
         run: bun run lint
       - name: Typecheck (each package, then tooling and tests)
@@ -460,9 +466,93 @@ jobs:
   # The one aggregate result. It always runs and fails unless every job above did exactly what
   # the impact decision said: no missing, failed, cancelled or undecided-skipped job, and no job
   # that did less than decided (tooling/ci/gate.ts).
+  # Comforge Dispatcher Desktop (apps/desktop): outside the workspace, with its own lockfile that
+  # pins the published @comforge packages it bundles. Type-checks and tests the engine bridge and
+  # the Vue window, runs the window in WebKit and Chromium under the packaged content security
+  # policy (accessibility, keyboard flows), runs the native tests against the real pinned engine,
+  # builds the installers, and smoke-tests the packaged application. No credential, no signing,
+  # nothing published: the installers are unsigned candidates kept as a workflow artifact.
+  # Publication is .github/workflows/desktop-release.yml. Not a required check: skipped as a job
+  # when routed off.
+  desktop:
+    name: Desktop application · ${{ matrix.target }}
+    needs: impact
+    if: ${{ !cancelled() && needs.impact.outputs.desktop != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/desktop
+    env:
+      TARGET: ${{ matrix.target }} # read from the environment: never spliced into a command
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # nothing here pushes or fetches with the token
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - name: System libraries of the Linux webview, tray and credential store
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev pkg-config patchelf xvfb
+      - name: Install (the application's own lockfile only)
+        run: bun install --frozen-lockfile
+      - name: Types (engine bridge, window, scripts)
+        run: bun run check:types
+      - name: Engine bridge tests (the pinned CLI and dispatcher, no network)
+        run: bun run test:engine
+      - name: Window component tests
+        run: bun run test:ui
+      - name: Browsers for the window tests
+        run: bunx playwright install --with-deps webkit chromium
+      - name: Window in WebKit and Chromium (content security policy, accessibility, keyboard)
+        run: bun run test:e2e
+      - name: Stage the bundled engine and build the window
+        run: |
+          bun run engine:build -- --target "$TARGET"
+          bun run ui:build
+      - name: Native format and lints (rustfmt, clippy with warnings as errors)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Native tests (supervisor, locks, configuration writes, the real engine)
+        run: bun run test:native
+      - name: Build the installers (unsigned candidates)
+        run: bunx tauri build --target "$TARGET"
+      - name: Packaged smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --launch
+      - name: Packaged smoke test (Linux package, unpacked)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          dpkg-deb -x "src-tauri/target/$TARGET/release/bundle/deb/"*.deb "$RUNNER_TEMP/package"
+          xvfb-run -a bun run smoke -- "$RUNNER_TEMP/package/usr/bin/comforge-desktop" --root "$RUNNER_TEMP/package/usr" --launch
+      - name: Keep the candidates and the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-candidate-${{ matrix.target }}
+          path: |
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            apps/desktop/test-results/screens
+          retention-days: 14
+          if-no-files-found: ignore
+
   gate:
     name: CI gate
-    needs: [impact, checks, test, worker-user, rehearsal, website, knowledge-host, examples, mcp-view]
+    needs: [impact, checks, test, worker-user, rehearsal, website, knowledge-host, desktop, examples, mcp-view]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

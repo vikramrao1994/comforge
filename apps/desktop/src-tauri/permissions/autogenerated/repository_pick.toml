@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repository-pick"
+description = "Enables the repository_pick command without any pre-configured scope."
+commands.allow = ["repository_pick"]
+
+[[permission]]
+identifier = "deny-repository-pick"
+description = "Denies the repository_pick command without any pre-configured scope."
+commands.deny = ["repository_pick"]

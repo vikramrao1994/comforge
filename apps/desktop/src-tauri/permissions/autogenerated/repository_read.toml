@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repository-read"
+description = "Enables the repository_read command without any pre-configured scope."
+commands.allow = ["repository_read"]
+
+[[permission]]
+identifier = "deny-repository-read"
+description = "Denies the repository_read command without any pre-configured scope."
+commands.deny = ["repository_read"]

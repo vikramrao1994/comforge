@@ -5,8 +5,8 @@
   "transcript": "docs/demos/first-workflow.md",
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
-    "@comforge/cli": "0.26.0",
-    "@comforge/mcp": "0.21.1"
+    "@comforge/cli": "0.26.1",
+    "@comforge/mcp": "0.21.2"
   },
   "records": {
     "doctor": {
@@ -79,6 +79,10 @@
           "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
           "snapshot": false,
           "status": "PASS",
+          "trailerRange": {
+            "baseTip": "af842dbe73df801079868409b0033eae8cb51fb2",
+            "from": "af842dbe73df801079868409b0033eae8cb51fb2"
+          },
           "tree": "672b4d012e85c381081bcd91042d815c16ae7e01"
         },
         "operations": [
@@ -114,6 +118,10 @@
             "commit": "619c70a76e5d3ad059042ca49564e3afcfce1844",
             "snapshot": false,
             "status": "PASS",
+            "trailerRange": {
+              "baseTip": "af842dbe73df801079868409b0033eae8cb51fb2",
+              "from": "af842dbe73df801079868409b0033eae8cb51fb2"
+            },
             "tree": "672b4d012e85c381081bcd91042d815c16ae7e01"
           }
         ]

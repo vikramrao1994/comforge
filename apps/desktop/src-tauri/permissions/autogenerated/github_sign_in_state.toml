@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-github-sign-in-state"
+description = "Enables the github_sign_in_state command without any pre-configured scope."
+commands.allow = ["github_sign_in_state"]
+
+[[permission]]
+identifier = "deny-github-sign-in-state"
+description = "Denies the github_sign_in_state command without any pre-configured scope."
+commands.deny = ["github_sign_in_state"]

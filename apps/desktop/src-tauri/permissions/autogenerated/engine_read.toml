@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-read"
+description = "Enables the engine_read command without any pre-configured scope."
+commands.allow = ["engine_read"]
+
+[[permission]]
+identifier = "deny-engine-read"
+description = "Denies the engine_read command without any pre-configured scope."
+commands.deny = ["engine_read"]

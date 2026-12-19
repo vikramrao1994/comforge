@@ -1,0 +1,615 @@
+//! The command layer against the real engine: the pinned CLI and dispatcher, started the way
+//! the packaged application starts them, over a state directory seeded by the engine's own
+//! test fixture. No network, no credential, no model.
+use super::*;
+use crate::secrets::MemoryStore;
+use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+
+#[derive(Default)]
+struct Script {
+    answer: AtomicBool,
+    asked: Mutex<Vec<(String, String)>>,
+    notified: Mutex<Vec<String>>,
+    opened: Mutex<Vec<String>>,
+    folder: Mutex<Option<PathBuf>>,
+    file: Mutex<Option<PathBuf>>,
+    secret: Mutex<Option<String>>,
+    prompts: AtomicUsize,
+}
+struct Fake(Arc<Script>);
+impl Prompts for Fake {
+    fn confirm(&self, title: &str, message: &str, _action: &str) -> bool {
+        self.0.asked.lock().unwrap().push((title.into(), message.into()));
+        self.0.answer.load(Ordering::SeqCst)
+    }
+    fn pick_folder(&self) -> Option<PathBuf> {
+        self.0.folder.lock().unwrap().clone()
+    }
+    fn save_file(&self, _suggested: &str) -> Option<PathBuf> {
+        self.0.file.lock().unwrap().clone()
+    }
+    fn secret(&self, _repository: &str, _name: &str) -> Result<Option<String>> {
+        self.0.prompts.fetch_add(1, Ordering::SeqCst);
+        Ok(self.0.secret.lock().unwrap().clone())
+    }
+    fn notify(&self, _title: &str, body: &str) {
+        self.0.notified.lock().unwrap().push(body.into());
+    }
+    fn open_url(&self, url: &str) -> Result<()> {
+        self.0.opened.lock().unwrap().push(url.into());
+        Ok(())
+    }
+}
+
+struct Rig {
+    app: App,
+    script: Arc<Script>,
+    root: PathBuf,
+    _keep: tempfile::TempDir,
+}
+
+fn desktop_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap()
+}
+
+/// Seeds a state directory with two discovered jobs, using the engine's own fixture.
+fn rig() -> Rig {
+    let keep = tempfile::tempdir().unwrap();
+    let root = keep.path().canonicalize().unwrap();
+    std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let out =
+        Command::new("bun").arg(desktop_root().join("engine/test/seed.ts")).arg(&root).output().expect("bun runs the seeding fixture");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let config = root.join("config/comforge/dispatch.json");
+    let mut env = vec![
+        ("HOME".to_owned(), root.to_string_lossy().into_owned()),
+        ("PATH".to_owned(), std::env::var("PATH").unwrap()),
+        ("XDG_CONFIG_HOME".to_owned(), root.join("config").to_string_lossy().into_owned()),
+        ("XDG_STATE_HOME".to_owned(), root.join("xdg-state").to_string_lossy().into_owned()),
+        ("COMFORGE_DESKTOP_CONFIG".to_owned(), config.to_string_lossy().into_owned()),
+    ];
+    env.push(("NO_COLOR".into(), "1".into()));
+    let launcher = Launcher {
+        program: PathBuf::from("bun"),
+        args: vec!["--no-env-file".into(), desktop_root().join("engine/main.ts").to_string_lossy().into_owned()],
+        cwd: desktop_root(),
+        env,
+    };
+    let script = Arc::new(Script::default());
+    let app = App {
+        engine: EngineClient::new(launcher.clone()),
+        info: EngineInfo { launcher, verification: "development".into(), problem: None },
+        supervisor: Supervisor::new(Duration::from_secs(5)),
+        workspace: Workspace::default(),
+        store: Box::new(MemoryStore::default()),
+        prompts: Box::new(Fake(script.clone())),
+        profile_lock: root.join("app/profile.lock"),
+        prefs_file: root.join("app/preferences.json"),
+        notified: Default::default(),
+        focus_job: Default::default(),
+        signing: "unsigned".into(),
+        sign_in: Default::default(),
+    };
+    std::fs::create_dir_all(root.join("app")).unwrap();
+    std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    Rig { app, script, root, _keep: keep }
+}
+
+fn jobs(app: &App) -> Vec<Value> {
+    app.engine_read("status", json!({})).unwrap()["jobs"].as_array().unwrap().clone()
+}
+
+#[test]
+fn handshake_reports_the_pinned_engine_and_an_unsigned_build_says_so() {
+    let r = rig();
+    let boot = r.app.bootstrap();
+    assert_eq!(boot["engine"]["versions"]["dispatch"], crate::engine::pinned("@comforge/dispatch"));
+    assert_eq!(boot["engine"]["versions"]["cli"], crate::engine::pinned("@comforge/cli"));
+    assert_eq!(boot["signing"], "unsigned");
+    assert_eq!(boot["verification"], "development");
+}
+
+#[test]
+fn the_window_can_read_but_cannot_reach_a_control_or_an_unlisted_method() {
+    let r = rig();
+    assert_eq!(jobs(&r.app).len(), 2);
+    for method in ["cancel", "pause", "authorizeLocal", "setupApply", "knowledgeRebuild", "watch", "exec", "repositoryDoctor"] {
+        assert_eq!(r.app.engine_read(method, json!({})).unwrap_err().code, "method-not-allowed", "{method}");
+    }
+    assert_eq!(r.app.engine_read("status", json!("--execute")).unwrap_err().code, "params-invalid");
+    assert_eq!(r.app.engine_read("inspect", json!({ "jobId": "../../x" })).unwrap_err().code, "params-invalid");
+    assert_eq!(r.app.control_submit("exec", json!({})).unwrap_err().code, "method-not-allowed");
+    assert_eq!(r.app.control_submit("status", json!({})).unwrap_err().code, "method-not-allowed");
+}
+
+#[test]
+fn a_control_needs_the_persons_confirmation_and_shows_the_engines_scope() {
+    let r = rig();
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    // Declined: nothing changes.
+    assert_eq!(r.app.control_submit("cancel", json!({ "jobId": id })).unwrap_err().code, "cancelled");
+    assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["state"], "awaiting_authorization");
+    let (title, message) = r.script.asked.lock().unwrap().last().unwrap().clone();
+    assert_eq!(title, "Cancel this job");
+    assert!(message.contains("example/widgets") && message.contains(&format!("#{}", job["issue"])));
+    // Confirmed: the engine's own outcome, and a second request is the engine's own refusal.
+    r.script.answer.store(true, Ordering::SeqCst);
+    let done = r.app.control_submit("cancel", json!({ "jobId": id })).unwrap();
+    assert_eq!(done["result"]["outcome"], "applied");
+    assert_eq!(r.app.control_submit("cancel", json!({ "jobId": id })).unwrap_err().code, "conflict");
+}
+
+#[test]
+fn an_authorization_is_bound_to_the_revision_the_person_was_shown() {
+    let r = rig();
+    r.script.answer.store(true, Ordering::SeqCst);
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    let stale = r.app.control_submit("authorizeLocal", json!({ "jobId": id, "expectDigest": "f".repeat(64) })).unwrap_err();
+    assert_eq!(stale.code, "stale");
+    assert!(r.script.asked.lock().unwrap().is_empty(), "a stale request is refused before anyone is asked");
+    assert_eq!(r.app.control_submit("authorizeLocal", json!({ "jobId": id })).unwrap_err().code, "stale");
+    // A forged signed envelope is the engine's refusal; the job stays unauthorized.
+    let forged = r
+        .app
+        .control_submit("authorizeSigned", json!({ "jobId": id, "envelope": { "authorization": {}, "keyId": "k", "signature": "AAAA" } }));
+    assert!(forged.is_err());
+    assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["authorized"], false);
+}
+
+#[test]
+fn a_config_save_is_validated_confirmed_revision_checked_and_names_what_it_widens() {
+    let r = rig();
+    let read = r.app.engine_read("configRead", json!({})).unwrap();
+    let revision = read["revision"].as_str().unwrap().to_owned();
+    let file = PathBuf::from(read["file"].as_str().unwrap());
+    let mut draft: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    // Invalid by the engine's own schema: refused before anyone is asked.
+    let mut invalid = draft.clone();
+    invalid["shell"] = json!("sh -c id");
+    assert_eq!(r.app.config_save(invalid, Some(revision.clone())).unwrap_err().code, "config-invalid");
+    assert!(r.script.asked.lock().unwrap().is_empty());
+    draft["repositories"]["widgets"]["agentPolicy"] = json!({ "mode": "enforce", "commands": ["bun run test"] });
+    draft["limits"] = json!({ "maxAttempts": 2 });
+    // Declined: the file is untouched.
+    assert_eq!(r.app.config_save(draft.clone(), Some(revision.clone())).unwrap_err().code, "cancelled");
+    assert_eq!(configfile::revision(&file).unwrap().as_deref(), Some(revision.as_str()));
+    let message = r.script.asked.lock().unwrap().last().unwrap().1.clone();
+    assert!(message.contains("This widens what may run") && message.contains("widgets: permits a command"), "{message}");
+    // Edited elsewhere meanwhile: stale, nothing overwritten.
+    let mut other: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    other["retention"] = json!({ "days": 9 });
+    std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&other).unwrap())).unwrap();
+    r.script.answer.store(true, Ordering::SeqCst);
+    assert_eq!(r.app.config_save(draft.clone(), Some(revision)).unwrap_err().code, "config-stale");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("\"days\": 9"));
+    // Reloaded and saved: written, the other field kept, the file still private.
+    let now = configfile::revision(&file).unwrap();
+    draft["retention"] = json!({ "days": 9 });
+    let saved = r.app.config_save(draft, now).unwrap();
+    assert_eq!(saved["saved"], true);
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("\"days\": 9") && text.contains("bun run test"));
+    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(r.app.engine_read("configRead", json!({})).unwrap()["revision"], saved["revision"]);
+}
+
+#[test]
+fn a_retry_says_where_it_resumes_and_whether_it_spends_a_launch() {
+    let kept = retry_summary(&json!({ "step": "verify", "spendsLaunch": false, "attempts": 1, "maxAttempts": 3 }));
+    assert!(kept.contains("resumes at: verify") && kept.contains("uses no launch") && kept.contains("1 of 3"), "{kept}");
+    let launch = retry_summary(&json!({ "step": "launch", "spendsLaunch": true, "attempts": 2, "maxAttempts": 3 }));
+    assert!(launch.contains("uses one launch") && launch.contains("2 of 3"), "{launch}");
+    assert!(retry_summary(&json!({})).starts_with("The engine checks"));
+}
+
+#[test]
+fn widenings_are_named_and_narrowings_are_not() {
+    let before = json!({ "enabled": false, "authorization": { "local": false, "revoked": ["a"] }, "repositories": { "w": { "agentPolicy": { "mode": "enforce", "commands": ["a", "b"], "secrets": { "pass": [{ "name": "K", "phases": ["verify"] }] } }, "cleanup": { "mode": "plan" } } }, "agents": { "clients": { "claude-code": {} } } });
+    let after = json!({ "enabled": true, "authorization": { "local": true, "revoked": [] }, "isolation": { "deployment": "dedicated-user" }, "repositories": { "w": { "agentPolicy": { "mode": "inherit", "commands": ["a", "b", "c"], "secrets": { "pass": [{ "name": "K", "phases": ["verify", "agent"] }] } }, "cleanup": { "mode": "execute" } }, "n": {} }, "agents": { "clients": { "claude-code": { "acceptUnverifiedAuth": true } } } });
+    let found = widenings(&before, &after);
+    for needle in [
+        "turns the dispatcher on",
+        "local (unsigned)",
+        "declares the deployment",
+        "revocation list",
+        "adds the repository n",
+        "stops enforcing",
+        "permits a command",
+        "gives a secret",
+        "without asking",
+        "cannot be verified",
+    ] {
+        assert!(found.iter().any(|w| w.contains(needle)), "{needle}: {found:?}");
+    }
+    assert!(widenings(&after, &before).iter().all(|w| w.contains("declares") || w.contains("adds")), "{:?}", widenings(&after, &before));
+    assert!(widenings(&before, &before).is_empty());
+}
+
+#[test]
+fn a_secret_value_never_leaves_the_store_except_into_the_runtime() {
+    let r = rig();
+    *r.script.secret.lock().unwrap() = Some("s3cret-canary-value".into());
+    let set = r.app.secret_set("widgets", "API_KEY").unwrap();
+    assert_eq!(set["account"], "CFDS_WIDGETS__API_KEY");
+    assert!(!set.to_string().contains("canary"));
+    assert_eq!(r.app.secret_set("widgets", "bad name").unwrap_err().code, "secret-name-invalid");
+    assert_eq!(r.script.prompts.load(Ordering::SeqCst), 1, "an invalid name never opens the prompt");
+    let status = r.app.secret_status(vec!["CFDS_WIDGETS__API_KEY".into(), "CFDS_WIDGETS__ABSENT".into(), "GH_TOKEN".into()]).unwrap();
+    assert_eq!(status, json!({ "CFDS_WIDGETS__API_KEY": true, "CFDS_WIDGETS__ABSENT": false }));
+    // Bound in the configuration, the value appears in no read, state or export.
+    let file = PathBuf::from(r.app.engine_read("configRead", json!({})).unwrap()["file"].as_str().unwrap());
+    let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    config["repositories"]["widgets"]["agentPolicy"] = json!({ "secrets": { "acknowledge": "agent-reads-values", "source": "environment", "pass": [{ "name": "API_KEY", "from": "CFDS_WIDGETS__API_KEY", "required": true, "phases": ["verify"] }] } });
+    std::fs::write(&file, serde_json::to_string_pretty(&config).unwrap()).unwrap();
+    let export = r.root.join("export.json");
+    *r.script.file.lock().unwrap() = Some(export.clone());
+    r.app.export_diagnostics().unwrap();
+    let exported = std::fs::read_to_string(&export).unwrap();
+    assert!(exported.contains("CFDS_WIDGETS__API_KEY"), "names are diagnostics");
+    assert!(!exported.contains("canary"));
+    assert!(!exported.contains(r.root.to_str().unwrap()), "personal paths are shortened");
+    assert_eq!(std::fs::metadata(&export).unwrap().permissions().mode() & 0o777, 0o600);
+    for value in [
+        r.app.bootstrap(),
+        r.app.runtime_state(),
+        r.app.engine_read("configRead", json!({})).unwrap(),
+        r.app.engine_read("status", json!({})).unwrap(),
+    ] {
+        assert!(!value.to_string().contains("canary"));
+    }
+    assert_eq!(
+        secrets::runtime_env(&config, r.app.store.as_ref()).unwrap(),
+        vec![("CFDS_WIDGETS__API_KEY".to_owned(), "s3cret-canary-value".to_owned())]
+    );
+    assert_eq!(r.app.secret_delete("CFDS_WIDGETS__API_KEY").unwrap_err().code, "cancelled");
+    r.script.answer.store(true, Ordering::SeqCst);
+    r.app.secret_delete("CFDS_WIDGETS__API_KEY").unwrap();
+    assert!(secrets::runtime_env(&config, r.app.store.as_ref()).unwrap().is_empty());
+}
+
+#[test]
+fn redaction_drops_free_text_values_and_personal_paths() {
+    let value = json!({ "intervention": { "text": "the agent asks: token abc", "kind": "question" }, "outputTail": "log", "path": "/data/person/work", "nested": [{ "detail": { "x": 1 }, "note": "key=hunter2hunter2" }] });
+    let out = redact(&value, "/data/person", &["hunter2hunter2".into()]);
+    assert_eq!(out, json!({ "intervention": { "kind": "question" }, "path": "~/work", "nested": [{ "note": "key=[redacted]" }] }));
+}
+
+#[test]
+fn notifications_are_opt_in_redacted_and_sent_once() {
+    let r = rig();
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["reason"], "category-off");
+    r.app.prefs_save(Prefs { notify_approval: true, ..Prefs::default() }).unwrap();
+    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["notified"], true);
+    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["reason"], "duplicate");
+    assert_eq!(r.app.notify_attention(id, "question").unwrap()["reason"], "category-off");
+    assert_eq!(r.app.notify_attention(&format!("job-{}", "0".repeat(32)), "approval").unwrap()["reason"], "unknown-job");
+    let sent = r.script.notified.lock().unwrap().clone();
+    assert_eq!(sent, vec![format!("example/widgets #{} needs your approval", job["issue"])]);
+    // The notification leads to that job, once.
+    assert_eq!(r.app.bootstrap()["focusJob"], id);
+    assert!(r.app.bootstrap()["focusJob"].is_null());
+}
+
+#[test]
+fn links_are_built_here_from_checked_parts() {
+    let r = rig();
+    r.app.open_link("issue", "example/widgets", 42).unwrap();
+    r.app.open_link("pull", "example/widgets", 57).unwrap();
+    for (kind, repository, number) in [
+        ("issue", "example/widgets/../../evil", 1),
+        ("issue", "evil.example/x?y", 1),
+        ("url", "https://evil.example", 1),
+        ("issue", "example/widgets", 0),
+        ("file", "/etc/passwd", 1),
+    ] {
+        assert_eq!(r.app.open_link(kind, repository, number).unwrap_err().code, "link-invalid");
+    }
+    assert_eq!(
+        *r.script.opened.lock().unwrap(),
+        vec!["https://github.com/example/widgets/issues/42", "https://github.com/example/widgets/pull/57"]
+    );
+    assert_eq!(github_remote(concat!("git", "@", "github.com:example/widgets.git")).as_deref(), Some("example/widgets"));
+    assert_eq!(github_remote("https://github.com/example/widgets").as_deref(), Some("example/widgets"));
+    assert!(github_remote("https://gitlab.example/a/b.git").is_none());
+    assert!(github_remote("https://github.com/a/b/c").is_none());
+}
+
+#[test]
+fn preferences_are_checked_and_default_to_no_notifications() {
+    let r = rig();
+    let defaults = r.app.prefs();
+    assert!(!defaults.notify_approval && !defaults.notify_finished);
+    assert_eq!(defaults.close_behavior, "ask");
+    assert_eq!(
+        r.app.prefs_save(Prefs { close_behavior: "delete-everything".into(), ..Prefs::default() }).unwrap_err().code,
+        "prefs-invalid"
+    );
+    assert_eq!(r.app.prefs_save(Prefs { extra_path: vec!["relative".into()], ..Prefs::default() }).unwrap_err().code, "prefs-invalid");
+    r.app.prefs_save(Prefs { close_behavior: "tray".into(), extra_path: vec!["/opt/tools/bin".into()], ..Prefs::default() }).unwrap();
+    assert_eq!(r.app.prefs().close_behavior, "tray");
+}
+
+#[test]
+fn a_readiness_check_the_engine_refuses_blocks_the_start_with_its_reason() {
+    let r = rig();
+    std::fs::remove_dir_all(r.root.join("widgets/.git")).unwrap();
+    let refused = r.app.runtime_start().unwrap_err();
+    assert_eq!(refused.code, "doctor-failed");
+    let check = &refused.detail["checks"][0];
+    assert_eq!(check["id"], "doctor");
+    assert!(check["detail"].as_str().unwrap().contains("not inside a Git repository"), "{check}");
+    assert!(!r.app.supervisor.is_active());
+}
+
+#[test]
+fn the_runtime_does_not_start_while_the_readiness_check_fails_or_another_runtime_is_alive() {
+    let r = rig();
+    r.script.answer.store(true, Ordering::SeqCst);
+    // The fixture has no signed-in agent: the engine's doctor fails, so nothing starts.
+    let refused = r.app.runtime_start().unwrap_err();
+    assert_eq!(refused.code, "doctor-failed");
+    assert!(refused.detail["checks"].as_array().unwrap().iter().any(|c| c["id"].as_str().unwrap().starts_with("agent:")));
+    assert!(!r.app.supervisor.is_active());
+    assert_eq!(r.app.runtime_state()["state"], "stopped");
+    // A dispatcher started elsewhere is running on this state: observed, never replaced.
+    let state = PathBuf::from(r.app.engine_read("configRead", json!({})).unwrap()["stateDirectory"].as_str().unwrap());
+    std::fs::write(state.join("heartbeat.json"), format!("{{\"at\":\"{}\"}}\n", now_iso())).unwrap();
+    assert_eq!(r.app.runtime_state()["state"], "external");
+    assert_eq!(r.app.runtime_start().unwrap_err().code, "runtime-external");
+    assert_eq!(r.app.runtime_stop("drain").unwrap_err().code, "runtime-not-running");
+    // Pause and resume are the engine's shared flag and work on an external runtime too.
+    assert_eq!(r.app.runtime_pause(true).unwrap()["paused"], true);
+    assert_eq!(r.app.runtime_pause(false).unwrap()["paused"], false);
+}
+
+#[test]
+fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
+    let r = rig();
+    // Paused: the real loop runs without taking work, so no tracker is read.
+    r.app.runtime_pause(true).unwrap();
+    let config = r.app.engine_read("configRead", json!({})).unwrap();
+    let start = |attended: bool| {
+        let lock = ProfileLock::acquire(&r.app.profile_lock)?;
+        r.app.supervisor.start(&r.app.info.launcher, lock, attended, &[], config["stateDirectory"].as_str().unwrap(), &now_iso())
+    };
+    start(true).unwrap();
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    // The state comes from the child's own event, the heartbeat from the engine's loop a moment
+    // later: wait for both (under load the first can arrive before the second is written).
+    let ready = |s: &Value| s["state"] == "paused" && s["heartbeat"]["stale"] == false;
+    while !ready(&r.app.runtime_state()) && std::time::Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let state = r.app.runtime_state();
+    assert_eq!(state["state"], "paused");
+    assert_eq!(state["heartbeat"]["stale"], false, "the engine's own heartbeat");
+    // Double launch: refused by the profile lock, and by the supervisor.
+    assert_eq!(start(true).unwrap_err().code, "runtime-owned-elsewhere");
+    assert_eq!(r.app.runtime_start().unwrap_err().code, "runtime-already-running");
+    r.app.runtime_stop("drain").unwrap();
+    assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
+    match r.app.supervisor.view().phase {
+        crate::supervisor::Phase::Exited { ok, mode, .. } => {
+            assert!(ok);
+            assert_eq!(mode.as_deref(), Some("attended"));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    // Without the person's consent the engine itself refuses an undeclared deployment.
+    start(false).unwrap();
+    assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
+    match r.app.supervisor.view().phase {
+        crate::supervisor::Phase::Exited { ok, error, .. } => {
+            assert!(!ok);
+            assert_eq!(error.unwrap()["detail"]["reason"], "isolation-unsupported");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+}
+fn go_repository(root: &Path) -> PathBuf {
+    let repo = root.join("api");
+    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::write(repo.join("go.mod"), "module example.com/api\n\ngo 1.22\n").unwrap();
+    std::fs::write(repo.join("main.go"), "package main\n\nfunc main() {}\n").unwrap();
+    let git = |args: &[&str]| {
+        let ok = Command::new("git")
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.invalid"])
+            .args(args)
+            .current_dir(&repo)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "main", "."]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "init"]);
+    git(&["remote", "add", "origin", "https://github.com/example/api.git"]);
+    repo
+}
+
+#[test]
+fn repository_setup_is_previewed_bound_confirmed_and_applied_once() {
+    let r = rig();
+    let repo = go_repository(&r.root);
+    // The window holds a handle from the native picker, never a path.
+    *r.script.folder.lock().unwrap() = Some(repo.clone());
+    let picked = r.app.repository_pick().unwrap();
+    let handle = picked["handle"].as_str().unwrap().to_owned();
+    assert_eq!(picked["repository"], "example/api");
+    assert_eq!(r.app.repository_read("/etc", "repositoryDoctor", json!({})).unwrap_err().code, "repository-unknown");
+    assert_eq!(r.app.repository_read(&handle, "setupApply", json!({})).unwrap_err().code, "method-not-allowed");
+    *r.script.folder.lock().unwrap() = Some(r.root.clone());
+    assert_eq!(r.app.repository_pick().unwrap_err().code, "checkout-invalid", "not a repository");
+
+    let doctor = r.app.repository_read(&handle, "repositoryDoctor", json!({ "offline": true })).unwrap();
+    assert_eq!(doctor["onboarding"]["state"], "uninitialized");
+    let listing = || {
+        let mut names: Vec<String> =
+            std::fs::read_dir(&repo).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        names
+    };
+    let before = listing();
+    let choices = json!({ "policies": true, "tdd": "off", "offline": true });
+    let first = r.app.repository_preview(&handle, "setup", choices.clone()).unwrap();
+    assert!(first["files"].as_array().unwrap().iter().any(|f| f == "comforge.config.json"));
+    assert_eq!(listing(), before, "a preview writes nothing");
+    let plan = |v: &Value| (v["plan"]["planId"].as_str().unwrap().to_owned(), v["plan"]["digest"].as_str().unwrap().to_owned());
+
+    // Declined: nothing written, and the plan is spent.
+    let (id, digest) = plan(&first);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "cancelled");
+    assert_eq!(listing(), before);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-unknown");
+
+    // An edit after the preview: the reviewed plan no longer describes what would be written.
+    r.script.answer.store(true, Ordering::SeqCst);
+    let second = r.app.repository_preview(&handle, "setup", choices.clone()).unwrap();
+    std::fs::write(repo.join("comforge.hygiene.json"), "{\"mine\": true}\n").unwrap();
+    let (id, digest) = plan(&second);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-stale");
+    assert_eq!(std::fs::read_to_string(repo.join("comforge.hygiene.json")).unwrap(), "{\"mine\": true}\n");
+    assert!(!repo.join("comforge.config.json").exists());
+
+    // Reviewed again and confirmed: written; the person's own policy file is kept as it is.
+    let third = r.app.repository_preview(&handle, "setup", choices.clone()).unwrap();
+    let (id, digest) = plan(&third);
+    let applied = r.app.repository_apply(&id, &digest).unwrap();
+    assert_eq!(applied["applied"]["written"], true);
+    assert!(repo.join("comforge.config.json").exists());
+    assert_eq!(std::fs::read_to_string(repo.join("comforge.hygiene.json")).unwrap(), "{\"mine\": true}\n");
+    assert!(!repo.join("package.json").exists(), "a Go repository stays a Go repository");
+    let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
+    assert!(asked.contains("comforge.config.json") && asked.contains("Nothing is committed or pushed"));
+    // Written locally is a plan, not readiness.
+    let doctor = r.app.repository_read(&handle, "repositoryDoctor", json!({ "offline": true })).unwrap();
+    assert_eq!(doctor["onboarding"]["state"], "local-plan");
+    assert_eq!(r.app.repository_preview(&handle, "delete", json!({})).unwrap_err().code, "method-not-allowed");
+    assert_eq!(r.app.repository_preview(&handle, "setup", json!({ "force": true })).unwrap_err().code, "params-invalid");
+}
+
+#[test]
+fn a_policy_edit_is_judged_by_the_engine_named_in_the_confirmation_and_bound_to_the_file() {
+    let r = rig();
+    let repo = go_repository(&r.root);
+    *r.script.folder.lock().unwrap() = Some(repo.clone());
+    let handle = r.app.repository_pick().unwrap()["handle"].as_str().unwrap().to_owned();
+    let hygiene = json!({
+        "schema": "comforge-hygiene-policy/v1",
+        "pathSets": { "decisions": [{ "glob": "docs/decisions/*.md", "reason": "kept" }] },
+        "files": { "ignoreDirectories": ["vendor"] },
+        "rules": [
+            { "id": "decisions-kept", "type": "protected-change", "severity": "error", "set": "decisions", "changes": ["D", "R"] },
+            { "id": "big", "type": "large-file", "severity": "error", "maxBytes": 1048576, "remediation": "shown nowhere in the editor" }
+        ]
+    });
+    let file = repo.join("comforge.hygiene.json");
+    std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&hygiene).unwrap())).unwrap();
+    let read = r.app.repository_read(&handle, "policyRead", json!({ "kind": "hygiene" })).unwrap();
+    assert_eq!(read["exists"], true);
+
+    // A relaxation (the rule is removed): previewed, and named in the native confirmation.
+    let mut draft = hygiene.clone();
+    draft["rules"] = json!([hygiene["rules"][1].clone()]);
+    let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
+    assert_eq!(preview["files"], json!(["comforge.hygiene.json"]));
+    assert!(["relaxed", "mixed"].contains(&preview["preview"]["classification"].as_str().unwrap()));
+    let plan = |v: &Value| (v["plan"]["planId"].as_str().unwrap().to_owned(), v["plan"]["digest"].as_str().unwrap().to_owned());
+    let (id, digest) = plan(&preview);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "cancelled");
+    let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
+    assert!(asked.contains("RELAXES the policy") && asked.contains("owner's review"), "{asked}");
+
+    // Changed on disk after the preview: refused, the person's file kept.
+    r.script.answer.store(true, Ordering::SeqCst);
+    let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
+    std::fs::write(&file, "{\"schema\": \"comforge-hygiene-policy/v1\", \"rules\": []}\n").unwrap();
+    let (id, digest) = plan(&preview);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-stale");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("\"rules\": []"));
+
+    // Reviewed again and confirmed: exactly the previewed text, unknown values kept.
+    std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&hygiene).unwrap())).unwrap();
+    let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
+    let (id, digest) = plan(&preview);
+    let applied = r.app.repository_apply(&id, &digest).unwrap();
+    assert_eq!(applied["applied"]["written"], true);
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(written["files"], json!({ "ignoreDirectories": ["vendor"] }));
+    assert_eq!(written["rules"], json!([hygiene["rules"][1].clone()]));
+    // A draft the policy engine cannot parse is refused before any plan exists.
+    let invalid = json!({ "schema": "comforge-hygiene-policy/v1", "rules": [{ "id": "x", "type": "nope", "severity": "error" }] });
+    assert_eq!(
+        r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": invalid })).unwrap_err().code,
+        "policy-invalid"
+    );
+}
+
+#[test]
+fn an_event_targets_secret_is_stored_natively_and_reaches_only_the_runtime_under_its_variable() {
+    let r = rig();
+    r.script.answer.store(true, Ordering::SeqCst);
+    *r.script.secret.lock().unwrap() = Some("whsec_0123456789abcdef".into());
+    let stored = r.app.webhook_secret_set("host").unwrap();
+    let account = stored["account"].as_str().unwrap().to_owned();
+    assert_eq!(account, "CFDS_WEBHOOK_HOST__SIGNING_SECRET");
+    assert!(stored.get("value").is_none());
+    let config = json!({ "events": { "webhooks": [{ "id": "host", "url": "https://host.example/events", "secretEnv": account, "repositories": ["example/widgets"] }] } });
+    let env = secrets::runtime_env(&config, r.app.store.as_ref()).unwrap();
+    assert_eq!(env, vec![(account.clone(), "whsec_0123456789abcdef".to_owned())]);
+    // A variable the person named themselves is theirs: never read from the store.
+    let theirs = json!({ "events": { "webhooks": [{ "id": "host", "secretEnv": "MY_OWN_SECRET" }] } });
+    assert!(secrets::bound_accounts(&theirs).is_empty());
+    *r.script.secret.lock().unwrap() = Some("short".into());
+    assert_eq!(r.app.webhook_secret_set("host").unwrap_err().code, "secret-too-short");
+    assert_eq!(r.app.webhook_secret_set("../x").unwrap_err().code, "webhook-invalid");
+}
+
+#[test]
+fn a_new_event_target_or_one_that_sends_more_is_named_before_saving() {
+    let before = json!({ "events": { "webhooks": [{ "id": "host", "url": "https://a.example/e", "repositories": ["o/a"] }] } });
+    let after = json!({ "events": { "webhooks": [
+        { "id": "host", "url": "https://a.example/e", "repositories": ["o/a", "o/b"], "lifecycle": true,
+          "interventionDetail": { "recipientKeyId": "k", "recipientPublicKeyPem": "pem" } },
+        { "id": "second", "url": "https://b.example/e", "repositories": ["o/a"] }
+    ] } });
+    let found = widenings(&before, &after);
+    for needle in [
+        "sends job events to https://b.example/e (target second)",
+        "changes which repositories",
+        "lifecycle events to target host",
+        "questions, sealed, to target host",
+    ] {
+        assert!(found.iter().any(|w| w.contains(needle)), "{needle}: {found:?}");
+    }
+    assert!(widenings(&after, &before).iter().all(|w| !w.contains("sends")), "removing a target sends nothing new");
+}
+
+#[test]
+fn a_github_sign_in_starts_only_when_the_person_confirms() {
+    let r = rig();
+    assert_eq!(r.app.github_sign_in_state()["state"], "none");
+    assert_eq!(r.app.github_sign_in().unwrap_err().code, "cancelled");
+    assert_eq!(r.app.github_sign_in_state()["state"], "none");
+    let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
+    assert!(asked.contains("never sees it"), "{asked}");
+}
+
+#[test]
+fn an_issue_title_is_one_bounded_line_and_only_for_a_real_issue() {
+    assert_eq!(clean_title("  Fix\tthe\nimporter\u{7}  "), "Fix the importer");
+    assert_eq!(clean_title(&"x".repeat(500)).len(), 160);
+    let r = rig();
+    assert_eq!(r.app.issue_title("not a repo", 3).unwrap_err().code, "link-invalid");
+    assert_eq!(r.app.issue_title("example/widgets", 0).unwrap_err().code, "link-invalid");
+}

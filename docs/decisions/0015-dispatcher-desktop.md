@@ -1,0 +1,145 @@
+# 0015 — A desktop shell around the published dispatcher, never a second dispatcher
+
+Status: accepted.
+
+Extends [0014](0014-local-dispatch.md): the dispatcher stays `@comforge/dispatch`, and the desktop
+application is one more host of it, like the CLI. Keeps [0001](0001-deterministic-governance.md)
+(deterministic code decides; nothing a window, an issue or an agent says authorizes anything) and
+[0002](0002-published-harness.md) (released packages govern; a host pins them exactly).
+Implemented in `apps/desktop` for issue #183 and its three revisions
+([report](../reports/desktop-001.md), [guide](../guides/dispatcher-desktop.md)).
+
+## Context
+
+Running the dispatcher takes a terminal: a configuration file written by hand, `dispatch doctor`,
+`authorize`, `watch`, `answer`, `recover`. Issue #183 asked for a first-party desktop application
+that covers ordinary operation without one, and its first revision added the repository's own
+Comforge setup (the onboarding the CLI already offers). The second revision fixed the window's
+technology: Vue 3, like the website.
+
+Four facts from the audit decided the shape:
+
+- `@comforge/cli` is a library with an injectable runtime, and every dispatcher and onboarding
+  operation is one of its commands with a structured result. The repository's GitHub and
+  lifecycle ports live inside the CLI, so a host that wants the dispatcher's real behaviour runs
+  the CLI's commands, not the SDK with ports of its own.
+- The dispatcher finds its own helper script on disk next to its module, and starts it with the
+  runtime's own executable. A single compiled binary breaks that.
+- The dispatcher's state is the file ledger; nothing in it stops two watchers on one state
+  directory (compare-and-swap and leases make that safe, not exclusive). No pid file exists.
+- Several things a mockup might show have no engine operation: no local "deny", no local
+  "revoke" (a local grant is withdrawn through the configuration's revocation list), no built-in
+  credential-store secret provider. Windows is refused by the ledger.
+
+## Options considered
+
+- *Reimplement the queue, the state machine or the authorization in Rust.* A second source of
+  truth for the decisions [0014](0014-local-dispatch.md) took, drifting from the first release
+  on. Refused.
+- *Call the SDK from a sidecar with the application's own tracker and lifecycle ports.* The ports
+  are where a specification is verified and a delivery is governed; a second implementation of
+  them is a second dispatcher. Refused.
+- *Compile the engine and a runtime into one executable.* Needs the published code patched at
+  build time and loses the proxy helper. Refused.
+- *Electron.* A larger runtime to keep patched, and no advantage here: the window needs no Node.
+  Refused.
+- *Loosen the window's content security policy for the component library.* Nuxt UI injects two
+  inline styles at start; allowing inline style for convenience would be a standing exception.
+  Refused: the two are replaced (below).
+- *Chosen: a Tauri shell, a Vue window with no privilege, and the published engine, unmodified,
+  as files.*
+
+## Decision
+
+1. **The engine is the published release, as files.** The application bundles a pinned Bun
+   runtime and a production install of the exact `@comforge/cli`, `@comforge/dispatch`,
+   `@comforge/knowledge` and `@comforge/validation` versions in its own lockfile (install scripts
+   off), with an integrity manifest of every file. The digest of that manifest is compiled into
+   the native binary; a packaged application verifies the tree before it starts the engine and
+   refuses a changed, added or missing file. The runtime executable itself is covered by the
+   bundle's code signature, not by the manifest (signing rewrites it).
+2. **One protocol, one route table.** The native side talks to the engine over newline-delimited
+   JSON (`comforge-desktop-engine/v1`): bounded lines, generated request ids, a timeout per
+   request, and a handshake that must report the protocol and the pinned versions or the engine
+   is not used. Every method is one CLI invocation built from validated parameters. There is no
+   generic route, no flag or path passed through, and no parsing of human output. A request whose
+   answer does not arrive is reported as unknown and is never sent again.
+3. **The window has no privilege.** It may call the application's own typed commands and nothing
+   else: no shell, filesystem, HTTP or plugin capability, a content security policy without
+   inline script or style, no remote content. It names a job, a repository handle or a plan; the
+   native side resolves paths, builds URLs and decides.
+4. **Every change is confirmed natively, with the engine's scope.** A control (authorize, answer,
+   cancel, retry, recover), a configuration save, a setup write, a stop-with-cancel and a secret
+   removal each open a system dialog whose text is built natively from what the engine reports.
+   A compromised window cannot approve itself. A local authorization names the exact
+   specification digest or reviewed head the person was shown; the native side and the engine
+   both check it again.
+5. **One runtime owner per profile, by process identity.** The application starts at most one
+   runtime child (the engine's own `dispatch watch`), under an operating-system file lock whose
+   record names the child by process id and start time. A second window is refused; a runtime a
+   crashed session left behind blocks a new one until it has drained; a dispatcher started
+   elsewhere (seen by the engine's own heartbeat) is observed and can be paused, never stopped or
+   replaced. Stop is the engine's contract: one signal drains, a second cancels; only after a
+   bound is the application's own child killed. Nothing restarts automatically.
+6. **Attended means the person said so, in a native dialog.** The engine honours an attended run
+   only when its embedder says a person is present. The CLI answers with "a terminal"; the
+   application answers with a native confirmation at each start, and the runtime drains when the
+   window's process goes away, as the CLI's does on hang-up. An unattended run still needs a
+   declared deployment whose checks hold; the application adds no way around that.
+7. **Configuration is written once, natively.** A save is validated by the engine's own schema,
+   then written under a lock only if the file is still the revision the person opened, through a
+   private temporary file and a rename, keeping the previous content beside it. A change that
+   lets an agent do more is named in the confirmation.
+8. **Secret values never enter the window.** A value is typed into a system prompt, stored in the
+   operating system's credential store, and handed only to the runtime child's environment under
+   the configuration's existing `environment` source and phase bindings. No command returns a
+   value or accepts one from the window. Without a credential store nothing is kept: there is no
+   plaintext fallback.
+9. **Repository setup is the published onboarding, previewed and bound.** Discovery is `doctor`,
+   offline and read-only. A setup or agent-skill preview becomes a plan bound to the repository's
+   head and the preview's exact content; applying it takes the same preview again, refuses a
+   difference, a running job in that repository or an expired plan, and never passes `--force`.
+   What it writes is a local proposal: the trusted configuration is the remote base branch.
+   The same plan carries the hook installation, policy edits and package updates: a policy draft
+   is judged by the published policy engine (`diffPolicy`), written only at the revision that was
+   previewed, with every relaxation named in the confirmation.
+10. **The window is the website's design system.** Vue 3 and Nuxt UI in its plain Vue mode; the
+    website's stylesheet is imported as it is (one owner of the tokens) and its logo component is
+    reused. Nuxt UI's start-up colour scale is a static stylesheet with a drift test, and its
+    colour mode is a few lines that follow the system, because both otherwise insert inline style.
+11. **Releases come from an owner's tag on main.** `desktop/v<version>`, checked against the three
+    manifests and the actor, built and signed in a protected environment, labelled signed only
+    after the signature and notarization verify, published with the owner's release credential.
+    The workflow's own token stays read-only. The policy is per platform and in one tested
+    function: a supported platform built unsigned makes a pre-release; a preview platform (Linux)
+    is labelled preview and never makes one by itself.
+12. **The desktop's code is governed by this repository's harness.** Its Rust, TypeScript and
+    boundaries are domains and rules of the existing architecture and hygiene policies, read by
+    the published engine (the Rust analyzer included); the native shell's privileges each have
+    named owner modules (processes, keychain, toolkit, signals; no network at all), the window
+    reaches the native side only through the typed bridge, and the engine bridge starts no
+    process. Vue components, which no analyzer reads, have their imports checked by a test.
+
+## Consequences
+
+- An engine fix reaches the application by pinning a new release in its lockfile, never by a
+  local patch. The application's version is its own (`desktop/v…`), independent of the packages.
+- What the engine cannot do, the application does not offer. A local grant is withdrawn by
+  cancelling the job or through the configuration; there is no "deny" that records a refusal.
+- Same-user execution is still not a sandbox ([0014](0014-local-dispatch.md)). The application
+  says so at every attended start and does not describe itself as isolation.
+- A native confirmation per change is deliberate friction. It is the only place a decision is
+  taken, so it cannot be turned off.
+- No build provenance attestation is made: it needs `id-token: write` and `attestations: write`,
+  and the repository's security policy does not let a change widen workflow permissions. Adding
+  it is an owner change to that policy, in a change of its own.
+- GitHub sign-in is the GitHub CLI's own browser sign-in, started from the application; the
+  token stays in the GitHub CLI's store. Agents' sign-in commands are interactive programs: the
+  application shows them and checks again, and never asks for a password or an API key.
+- CI installation and an onboarding pull request have no Comforge command, so they are guided
+  steps, not buttons.
+- A new privileged use in the native shell (a process, the network, the keychain) fails the
+  architecture check until the policy names its owner, a change the owner reviews.
+- Windows is not built (the engine refuses it). macOS on Intel is not built or tested.
+- The event view is a projection read with the engine's cursor every few seconds, deduplicated by
+  event id; the engine keeps each job's last 100 events, and a gap is shown as a gap.

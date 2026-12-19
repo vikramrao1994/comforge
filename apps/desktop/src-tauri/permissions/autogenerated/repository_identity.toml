@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repository-identity"
+description = "Enables the repository_identity command without any pre-configured scope."
+commands.allow = ["repository_identity"]
+
+[[permission]]
+identifier = "deny-repository-identity"
+description = "Denies the repository_identity command without any pre-configured scope."
+commands.deny = ["repository_identity"]

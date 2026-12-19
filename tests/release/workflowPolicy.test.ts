@@ -157,6 +157,31 @@ describe("ci.yml", () => {
     expect(runs).toContain("bun run diagrams:check");
     expect(runs.indexOf("bun run diagrams:check")).toBeGreaterThan(runs.indexOf(browsers));
   });
+  test("the desktop job runs unless the decision says no, installs only its own lockfile, and neither signs nor publishes", () => {
+    const job = wf.jobs.desktop as Job;
+    expect(job.if).toBe(expr("!cancelled() && needs.impact.outputs.desktop != 'false'"));
+    const runs = job.steps.map((s) => s.run ?? "");
+    expect(runs).toContain("bun install --frozen-lockfile");
+    expect(runs.join("\n")).not.toContain("harness:install");
+    expect((job as unknown as { defaults: { run: { "working-directory": string } } }).defaults.run["working-directory"]).toBe("apps/desktop");
+    // Candidates only: no signing identity, no notarization, no release, no credential.
+    expect(runs.filter((r) => /codesign|notar|gh release|APPLE_|secret/i.test(r))).toEqual([]);
+    expect(JSON.stringify(job)).not.toContain("secrets.");
+    // The order that makes the result mean something: tests before the build, the packaged smoke test last.
+    const at = (needle: string) => runs.findIndex((r) => r.includes(needle));
+    for (const needle of [
+      "bun run check:types",
+      "bun run test:engine",
+      "bun run test:ui",
+      "bun run test:e2e",
+      "bun run test:native",
+      "tauri build",
+      "bun run smoke",
+    ])
+      expect([needle, at(needle) >= 0]).toEqual([needle, true]);
+    expect(at("bun run test:native")).toBeLessThan(at("tauri build"));
+    expect(at("tauri build")).toBeLessThan(at("bun run smoke"));
+  });
   test("the knowledge host job runs unless the decision says no, installs only its own lockfile and uploads nothing", () => {
     const job = wf.jobs["knowledge-host"] as Job;
     expect(job.if).toBe(expr("!cancelled() && needs.impact.outputs.knowledge-host != 'false'"));

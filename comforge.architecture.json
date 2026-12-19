@@ -1,9 +1,13 @@
 {
   "schema": "comforge-architecture-policy/v1",
   "files": {
-    "ignoreDirectories": ["node_modules", ".git", "dist", "apps", "benchmarks", "examples", "harness", "fixtures"]
+    "ignoreDirectories": ["node_modules",  ".git",  "dist",  "benchmarks",  "examples",  "harness",  "fixtures",  "website",  "target",  "gen",  "resources",  "binaries",  "test-results",  "dist-preview"]
   },
-  "analyzers": { "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" } },
+  "analyzers": {
+    "typescript": { "extensions": [".ts"], "tsconfig": "tsconfig.json" },
+    "rust": { "workspace": "apps/desktop/src-tauri" }
+  },
+  "coverage": { "require": ["typescript", "rust"] },
   "domains": [
     {
       "id": "core",
@@ -65,6 +69,46 @@
       "root": "tests",
       "description": "Repository-level tests. Never imported by package source or tooling.",
       "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "dispatch", "cli", "mcp", "tooling"]
+    },
+    {
+      "id": "desktop-native",
+      "root": "apps/desktop/src-tauri/src",
+      "description": "The desktop's native shell (Rust, Tauri): the only side with privileges. Starts the engine and the runtime, holds the OS credential store and writes reviewed files.",
+      "language": "rust"
+    },
+    {
+      "id": "desktop-engine",
+      "root": "apps/desktop/engine",
+      "description": "The desktop's engine bridge: the published @comforge/cli and @comforge/dispatch behind a fixed route table, and @comforge/validation's policy parsers for the policy editors (all pinned exactly in apps/desktop/package.json), run as a child process of the native shell. Never imports the window or the native code.",
+      "mayImport": [
+        "cli",
+        "dispatch",
+        "validation"
+      ]
+    },
+    {
+      "id": "desktop-ui",
+      "root": "apps/desktop/ui",
+      "description": "The desktop's window (Vue): unprivileged; reaches the native side only through the typed bridge."
+    },
+    {
+      "id": "desktop-scripts",
+      "root": "apps/desktop/scripts",
+      "description": "The desktop's build, packaging, smoke and release scripts. Never imported by the application."
+    }
+  ],
+  "declaredRelationships": [
+    {
+      "from": "desktop-native",
+      "to": "desktop-engine",
+      "kind": "service",
+      "reason": "the native shell runs the engine as a child process and speaks the NDJSON protocol comforge-desktop-engine/v1 over its standard streams"
+    },
+    {
+      "from": "desktop-ui",
+      "to": "desktop-native",
+      "kind": "api",
+      "reason": "the window calls the native commands through Tauri IPC (invoke), limited by the capability allowlist"
     }
   ],
   "rules": [
@@ -75,6 +119,191 @@
       "severity": "error",
       "remediation": "Move the code to the package that owns the concept, or expose it through that package's exports (docs/concepts/architecture.md). A new edge is a change to this policy and to the package's dependencies, reviewed by the owner."
     },
-    { "id": "package-cycles", "type": "cycles", "severity": "error" }
+    { "id": "package-cycles", "type": "cycles", "severity": "error" },
+    {
+      "id": "desktop-native-processes",
+      "type": "resource-ownership",
+      "severity": "error",
+      "description": "Only reviewed modules start a process from the native shell.",
+      "remediation": "Run an external tool through tools.rs (fixed program, no shell, clean environment, bounded), or the engine through the engine client. A new owner is a policy change reviewed by the owner.",
+      "from": [
+        "apps/desktop/src-tauri/src/**"
+      ],
+      "specifiers": [
+        "std::process::Command"
+      ],
+      "owners": [
+        {
+          "path": "apps/desktop/src-tauri/src/engine.rs",
+          "reason": "the engine client starts the verified engine and builds the runtime's launch"
+        },
+        {
+          "path": "apps/desktop/src-tauri/src/tools.rs",
+          "reason": "the one runner for external tools (git, gh): fixed arguments, no shell, clean environment, time bound"
+        },
+        {
+          "path": "apps/desktop/src-tauri/src/profile.rs",
+          "reason": "reads a process's start time with /bin/ps for the single-owner record"
+        },
+        {
+          "path": "apps/desktop/src-tauri/src/secrets.rs",
+          "reason": "the native secret prompt (osascript, zenity), whose value goes straight to the OS store"
+        }
+      ],
+      "ignoreKinds": [
+        "type",
+        "test"
+      ]
+    },
+    {
+      "id": "desktop-native-network",
+      "type": "resource-ownership",
+      "severity": "error",
+      "description": "The native shell opens no network connection and listens on nothing.",
+      "remediation": "Network access belongs to the engine (GitHub, webhooks), which the native shell supervises; the shell itself stays local.",
+      "from": [
+        "apps/desktop/src-tauri/src/**"
+      ],
+      "specifiers": [
+        "std::net",
+        "tokio::net",
+        "reqwest",
+        "ureq",
+        "hyper"
+      ],
+      "unowned": "the native shell is local-only: GitHub and webhook traffic is the engine's",
+      "ignoreKinds": [
+        "type",
+        "test"
+      ]
+    },
+    {
+      "id": "desktop-native-keychain",
+      "type": "resource-ownership",
+      "severity": "error",
+      "description": "Only the secrets module touches the OS credential store.",
+      "from": [
+        "apps/desktop/src-tauri/src/**"
+      ],
+      "specifiers": [
+        "keyring"
+      ],
+      "owners": [
+        {
+          "path": "apps/desktop/src-tauri/src/secrets.rs",
+          "reason": "stores, reads into the runtime's environment and deletes secrets; values never reach the window"
+        }
+      ]
+    },
+    {
+      "id": "desktop-native-toolkit",
+      "type": "resource-ownership",
+      "severity": "error",
+      "description": "Only the entry point uses the window toolkit: the command layer stays toolkit-free and testable.",
+      "from": [
+        "apps/desktop/src-tauri/src/**"
+      ],
+      "specifiers": [
+        "tauri",
+        "tauri_plugin_dialog",
+        "tauri_plugin_notification",
+        "tauri_plugin_opener",
+        "tauri_plugin_single_instance"
+      ],
+      "owners": [
+        {
+          "path": "apps/desktop/src-tauri/src/main.rs",
+          "reason": "the IPC boundary: the command allowlist, native dialogs, tray and notifications"
+        }
+      ]
+    },
+    {
+      "id": "desktop-native-signals",
+      "type": "resource-ownership",
+      "severity": "error",
+      "description": "Only the supervisor signals processes.",
+      "from": [
+        "apps/desktop/src-tauri/src/**"
+      ],
+      "specifiers": [
+        "libc::kill",
+        "libc::killpg",
+        "libc::setsid",
+        "libc::setpgid"
+      ],
+      "owners": [
+        {
+          "path": "apps/desktop/src-tauri/src/supervisor.rs",
+          "reason": "drains, cancels and kills only its own runtime child"
+        }
+      ]
+    },
+    {
+      "id": "desktop-window-unprivileged",
+      "type": "resource-ownership",
+      "severity": "error",
+      "description": "The window reaches the native side only through the typed bridge.",
+      "remediation": "Add a typed method to ui/bridge.ts and an allowlisted native command; never call invoke or a Tauri plugin elsewhere.",
+      "from": [
+        "apps/desktop/ui/**"
+      ],
+      "specifiers": [
+        "@tauri-apps/*"
+      ],
+      "owners": [
+        {
+          "path": "apps/desktop/ui/main.ts",
+          "reason": "injects invoke into the typed bridge once, at start"
+        }
+      ]
+    },
+    {
+      "id": "desktop-window-no-node",
+      "type": "restricted-dependency",
+      "severity": "error",
+      "description": "The window runs in a webview with no Node or Bun built-ins.",
+      "from": [
+        "apps/desktop/ui/**"
+      ],
+      "packages": [
+        "node:child_process",
+        "node:fs",
+        "node:net",
+        "node:os",
+        "bun:sqlite"
+      ],
+      "exceptions": [
+        {
+          "path": "apps/desktop/ui/test/palette.test.ts",
+          "target": "node:fs",
+          "reason": "the test reads the static palette and the installed Nuxt UI theme to detect drift; it runs under Vitest, never in the webview"
+        }
+      ]
+    },
+    {
+      "id": "desktop-engine-no-process",
+      "type": "restricted-dependency",
+      "severity": "error",
+      "description": "The engine bridge runs the published CLI in-process and starts no process of its own.",
+      "remediation": "The native supervisor starts processes; the bridge only calls the CLI library through its route table.",
+      "from": [
+        "apps/desktop/engine/**"
+      ],
+      "packages": [
+        "node:child_process"
+      ],
+      "exceptions": [
+        {
+          "path": "apps/desktop/engine/test/repository.test.ts",
+          "target": "node:child_process",
+          "reason": "the test builds real Git fixture repositories"
+        },
+        {
+          "path": "apps/desktop/engine/test/seed.ts",
+          "target": "node:child_process",
+          "reason": "the native tests' seed makes the configured checkout a real Git repository"
+        }
+      ]
+    }
   ]
 }

@@ -1,0 +1,297 @@
+/**
+ * The route table: each engine method is exactly one `comforge dispatch` invocation of the pinned
+ * CLI, built from validated parameters. There is no generic route: a method that is not listed
+ * here cannot be reached, and no parameter is ever passed through as a flag or a path.
+ */
+import { z } from "zod";
+import { agentId, cursor, digest, head, jobId, repositoryName, requestId } from "./protocol.ts";
+
+export interface Route {
+  /** `read` never writes; `control` changes the queue, a job or a file and is confirmed natively first. */
+  kind: "read" | "control";
+  /** `dispatch` acts on the dispatcher's own state; `repository` runs in one checkout. */
+  scope: "dispatch" | "repository";
+  params: z.ZodType<Record<string, unknown>>;
+  /**
+   * The argument vector: after `dispatch` for the dispatcher's routes, the whole command for a
+   * repository's. A grant is passed as a file the host writes itself.
+   */
+  argv(params: never): { args: string[]; grant?: unknown };
+}
+
+const none = z.strictObject({});
+const flag = (on: boolean | undefined, name: string) => (on ? [name] : []);
+const opt = (value: string | number | undefined, name: string) =>
+  value === undefined ? [] : [name, String(value)];
+
+function route<S extends z.ZodType<Record<string, unknown>>>(
+  kind: Route["kind"],
+  params: S,
+  argv: (p: z.infer<S>) => { args: string[]; grant?: unknown },
+): Route {
+  return { kind, scope: "dispatch", params, argv: argv as Route["argv"] };
+}
+
+/**
+ * A route that runs in one repository checkout. The checkout is supplied by the native shell
+ * (a registered repository, or a folder the person chose in the native picker), never by the
+ * window; here it is only checked to be an absolute, normalized path.
+ */
+const checkout = z
+  .string()
+  .min(2)
+  .max(1024)
+  .refine((p) => p.startsWith("/") && !p.split("/").includes("..") && !p.includes("\0"), {
+    message: "an absolute path without parent segments",
+  });
+const branch = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/);
+const client = z.enum(["claude-code", "codex", "opencode"]);
+const mode = z.enum(["off", "observe", "enforce"]);
+
+function repositoryRoute<S extends z.ZodType<Record<string, unknown>>>(
+  kind: Route["kind"],
+  params: S,
+  argv: (p: z.infer<S>) => { args: string[] },
+): Route {
+  return { kind, scope: "repository", params, argv: argv as Route["argv"] };
+}
+
+const initParams = z.strictObject({
+  checkout,
+  policies: z.boolean().optional(),
+  tdd: mode.optional(),
+  governed: z.boolean().optional(),
+  baseBranch: branch.optional(),
+  offline: z.boolean().optional(),
+});
+const initArgs = (p: z.infer<typeof initParams>) => [
+  "init",
+  ...(p.policies ? ["--policies", "recommended"] : []),
+  ...opt(p.tdd, "--tdd"),
+  ...flag(p.governed, "--governed"),
+  ...opt(p.baseBranch, "--base-branch"),
+  ...flag(p.offline, "--offline"),
+];
+const agentParams = z.strictObject({
+  checkout,
+  client,
+  mcp: z.boolean().optional(),
+  hooks: z.boolean().optional(),
+  hookMode: mode.optional(),
+  tddMode: mode.optional(),
+  offline: z.boolean().optional(),
+});
+const agentArgs = (p: z.infer<typeof agentParams>) => [
+  "agent",
+  "install",
+  "--client",
+  p.client,
+  ...flag(p.mcp, "--mcp"),
+  ...flag(p.hooks, "--hooks"),
+  ...(p.hooks ? opt(p.hookMode, "--mode") : []),
+  ...(p.hooks ? opt(p.tddMode, "--tdd-mode") : []),
+  ...flag(p.offline, "--offline"),
+];
+
+/** Exact `@comforge/<name>@<version>` pins only: no range, tag or other package. */
+const comforgePin = z
+  .string()
+  .regex(/^@comforge\/[a-z][a-z0-9-]{0,40}@\d+\.\d+\.\d+$/, "an exact @comforge package pin");
+const packagesParams = z.strictObject({ checkout, packages: z.array(comforgePin).min(1).max(8) });
+
+const delivery = z.enum(["none", "draft", "ready"]);
+/** A signed envelope is opaque here: the pinned engine verifies it. Only its size is bounded. */
+const envelope = z.record(z.string(), z.unknown());
+
+export const ROUTES = {
+  doctor: route(
+    "read",
+    z.strictObject({ offline: z.boolean().optional(), repository: repositoryName.optional() }),
+    (p) => ({
+      args: ["doctor", ...flag(p.offline, "--offline"), ...opt(p.repository, "--repository")],
+    }),
+  ),
+  policy: route(
+    "read",
+    z.strictObject({ repository: repositoryName.optional(), client: agentId.optional() }),
+    (p) => ({
+      args: ["policy", ...opt(p.repository, "--repository"), ...opt(p.client, "--client")],
+    }),
+  ),
+  status: route("read", none, () => ({ args: ["status"] })),
+  inspect: route("read", z.strictObject({ jobId }), (p) => ({ args: ["inspect", p.jobId] })),
+  events: route(
+    "read",
+    z.strictObject({
+      since: cursor.optional(),
+      limit: z.number().int().min(1).max(1000).optional(),
+    }),
+    (p) => ({ args: ["events", ...opt(p.since, "--since"), ...opt(p.limit, "--limit")] }),
+  ),
+  lifecycleEvents: route(
+    "read",
+    z.strictObject({
+      since: cursor.optional(),
+      limit: z.number().int().min(1).max(1000).optional(),
+      refusals: z.boolean().optional(),
+    }),
+    (p) => ({
+      args: [
+        "events",
+        p.refusals ? "--lifecycle-refusals" : "--lifecycle",
+        ...opt(p.since, "--since"),
+        ...opt(p.limit, "--limit"),
+      ],
+    }),
+  ),
+  /** A preview: what a scan would queue. It records nothing (`--record` is never passed here). */
+  scanPreview: route("read", none, () => ({ args: ["scan"] })),
+  deliveryStatus: route("read", none, () => ({ args: ["events", "--deliver"] })),
+  retryPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["retry", p.jobId] })),
+  recoverPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["recover", p.jobId] })),
+  answerPlan: route(
+    "read",
+    z.strictObject({ jobId, requestId, text: z.string().min(1).max(8000) }),
+    (p) => ({ args: ["answer", p.jobId, "--request-id", p.requestId, "--text", p.text] }),
+  ),
+
+  authorizeLocal: route(
+    "control",
+    z
+      .strictObject({
+        jobId,
+        expectDigest: digest.optional(),
+        expectHead: head.optional(),
+        clients: z.array(agentId).min(1).max(8).optional(),
+        delivery: delivery.optional(),
+        hours: z.number().int().min(1).max(168).optional(),
+        launches: z.number().int().min(1).max(3).optional(),
+        replace: z.boolean().optional(),
+      })
+      .refine((p) => (p.expectDigest === undefined) !== (p.expectHead === undefined), {
+        message: "exactly one of expectDigest (an initial job) or expectHead (a revision)",
+      }),
+    (p) => ({
+      args: [
+        "authorize",
+        p.jobId,
+        ...opt(p.expectDigest, "--expect-digest"),
+        ...opt(p.expectHead, "--expect-head"),
+        ...opt(p.clients?.join(","), "--client"),
+        ...opt(p.delivery, "--delivery"),
+        ...opt(p.hours, "--hours"),
+        ...opt(p.launches, "--launches"),
+        ...flag(p.replace, "--replace"),
+      ],
+    }),
+  ),
+  authorizeSigned: route(
+    "control",
+    z.strictObject({ jobId: jobId.optional(), envelope, replace: z.boolean().optional() }),
+    (p) => ({
+      args: ["authorize", ...(p.jobId ? [p.jobId] : []), ...flag(p.replace, "--replace")],
+      grant: p.envelope,
+    }),
+  ),
+  answer: route(
+    "control",
+    z.strictObject({ jobId, requestId, text: z.string().min(1).max(8000) }),
+    (p) => ({
+      args: ["answer", p.jobId, "--request-id", p.requestId, "--text", p.text, "--execute"],
+    }),
+  ),
+  answerSigned: route("control", z.strictObject({ jobId, envelope }), (p) => ({
+    args: ["answer", p.jobId, "--execute"],
+    grant: p.envelope,
+  })),
+  cancel: route("control", z.strictObject({ jobId }), (p) => ({ args: ["cancel", p.jobId] })),
+  retry: route("control", z.strictObject({ jobId }), (p) => ({
+    args: ["retry", p.jobId, "--execute"],
+  })),
+  recover: route(
+    "control",
+    z.strictObject({ jobId, terminate: z.boolean().optional(), confirm: z.boolean().optional() }),
+    (p) => ({
+      args: [
+        "recover",
+        p.jobId,
+        "--execute",
+        ...flag(p.terminate, "--terminate"),
+        ...flag(p.confirm, "--confirm"),
+      ],
+    }),
+  ),
+  pause: route("control", none, () => ({ args: ["pause"] })),
+  resume: route("control", none, () => ({ args: ["resume"] })),
+  deliverEvents: route("control", none, () => ({ args: ["events", "--deliver", "--execute"] })),
+
+  // ── One repository's own Comforge setup: the published onboarding contract, never a fork ──
+  repositoryDoctor: repositoryRoute(
+    "read",
+    z.strictObject({ checkout, offline: z.boolean().optional() }),
+    (p) => ({ args: ["doctor", ...flag(p.offline, "--offline")] }),
+  ),
+  /** A preview: `init` without `--write` writes nothing and runs no script it finds. */
+  setupPreview: repositoryRoute("read", initParams, (p) => ({ args: initArgs(p) })),
+  /** Never `--force`: an existing value or policy file is kept. */
+  setupApply: repositoryRoute("control", initParams, (p) => ({
+    args: [...initArgs(p), "--write"],
+  })),
+  agentPreview: repositoryRoute("read", agentParams, (p) => ({ args: agentArgs(p) })),
+  agentApply: repositoryRoute("control", agentParams, (p) => ({
+    args: [...agentArgs(p), "--write"],
+  })),
+  /**
+   * A consumer's exact Comforge pins, moved together (`comforge consumer update`): the preview
+   * reads the registry and the release records and writes nothing; the update is atomic and
+   * restores package.json, the lockfile and the record on failure. It never commits.
+   */
+  packagesPreview: repositoryRoute("read", packagesParams, (p) => ({
+    args: ["consumer", "update", ...p.packages],
+  })),
+  packagesApply: repositoryRoute("control", packagesParams, (p) => ({
+    args: ["consumer", "update", ...p.packages, "--execute"],
+  })),
+  hooksStatus: repositoryRoute(
+    "read",
+    z.strictObject({ checkout, client: client.optional() }),
+    (p) => ({ args: ["agent", "hooks", "status", ...opt(p.client, "--client")] }),
+  ),
+  knowledgeStatus: repositoryRoute("read", z.strictObject({ checkout }), () => ({
+    args: ["knowledge", "status"],
+  })),
+  knowledgeSearch: repositoryRoute(
+    "read",
+    z.strictObject({
+      checkout,
+      query: z
+        .string()
+        .min(1)
+        .max(200)
+        .refine((q) => !q.startsWith("-"), { message: "a query, not an option" }),
+      limit: z.number().int().min(1).max(20).optional(),
+    }),
+    (p) => ({
+      args: ["knowledge", "search", "--query", p.query, "--limit", String(p.limit ?? 8)],
+    }),
+  ),
+  /** Rebuilds the derived index file from committed documents. */
+  knowledgeRebuild: repositoryRoute("control", z.strictObject({ checkout }), () => ({
+    args: ["knowledge", "index", "--rebuild"],
+  })),
+} as const satisfies Record<string, Route>;
+
+export type Method = keyof typeof ROUTES | (typeof HOST_METHODS)[number];
+
+/** Methods answered by the host itself (the configuration projection), not by a CLI action. */
+export const HOST_METHODS = [
+  "configRead",
+  "configValidate",
+  "versions",
+  // A repository's own policy files, for the editors (engine/policies.ts).
+  "policyRead",
+  "policyPreview",
+  "policyApply",
+] as const;
+
+export const METHODS: string[] = [...Object.keys(ROUTES), ...HOST_METHODS].sort();

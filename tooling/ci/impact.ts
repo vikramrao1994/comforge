@@ -28,6 +28,7 @@ export const SCHEMA = "comforge-ci-impact/v1";
 export type Category =
   | "website"
   | "knowledge-host"
+  | "desktop"
   | "package"
   | "package-tests"
   | "docs"
@@ -38,6 +39,15 @@ export type Category =
   | "release"
   | "shared"
   | "unknown";
+
+/**
+ * The website files the desktop application imports by path (its stylesheet owns the design
+ * tokens; the logo is one implementation for both surfaces). A change to one runs job `desktop`.
+ */
+export const DESKTOP_WEBSITE_INPUTS: readonly string[] = [
+  "apps/website/app/assets/css/main.css",
+  "apps/website/app/components/SiteLogo.vue",
+];
 
 /** Categories that always run everything. */
 const BROAD: readonly Category[] = ["release", "shared", "unknown"];
@@ -85,6 +95,12 @@ export interface Decision {
      * change its result.
      */
     readonly knowledgeHost: JobDecision;
+    /**
+     * Comforge Dispatcher Desktop (apps/desktop, job `desktop`): its own lockfile pins published
+     * packages, so only its own files, the website files it imports (`DESKTOP_WEBSITE_INPUTS`) or
+     * a broad change can change its result.
+     */
+    readonly desktop: JobDecision;
     /** The TypeScript examples, installed from npm and run (job `examples`). */
     readonly examples: JobDecision;
     /**
@@ -189,6 +205,7 @@ export function categorize(file: string): { category: Category; package?: Packag
   }
   if (file.startsWith("apps/website/") || file === "wrangler.jsonc") return { category: "website" };
   if (file.startsWith("apps/knowledge-mcp/")) return { category: "knowledge-host" };
+  if (file.startsWith("apps/desktop/")) return { category: "desktop" };
   if (file.startsWith("apps/")) return { category: "unknown" };
   if (file.startsWith("docs/") || DOCS_FILES.has(file)) return { category: "docs" };
   if (KNOWLEDGE_FILES.has(file) || KNOWLEDGE_DIRS.some((d) => file.startsWith(d)))
@@ -329,7 +346,7 @@ export function decide(input: Input): Decision {
       packages: [],
       repository: false,
       reason:
-        "website or knowledge host only: no package or repository suite reads apps/website or apps/knowledge-mcp",
+        "website, knowledge host or desktop application only: no package or repository suite reads apps/website, apps/knowledge-mcp or apps/desktop",
     };
 
   const packagesTouched = tests.mode === "full" || affected.length > 0 || has("release-intent");
@@ -395,6 +412,26 @@ export function decide(input: Input): Decision {
             reason: "no knowledge host file and no corpus document (docs/) changed",
           };
 
+  // The desktop application installs the exact published packages it pins and bundles them; of
+  // the rest of the repository it reads only the website's stylesheet and logo.
+  const desktopShared = files.filter((f) => DESKTOP_WEBSITE_INPUTS.includes(f));
+  const desktop: JobDecision = broad
+    ? { run: true, reason: broad }
+    : has("desktop")
+      ? {
+          run: true,
+          reason: `${categories.desktop} desktop application path(s), e.g. ${examples.desktop?.[0]}`,
+        }
+      : desktopShared.length > 0
+        ? {
+            run: true,
+            reason: `${desktopShared.length} website file(s) the desktop application imports, e.g. ${desktopShared[0]}`,
+          }
+        : {
+            run: false,
+            reason: "no desktop application file and none of the website files it imports changed",
+          };
+
   // The examples install the exact published versions they pin, never the workspace: only a
   // change to an example (or a broad change: tooling, releases, a schedule) can change their run.
   const examplesJob: JobDecision = broad
@@ -457,6 +494,7 @@ export function decide(input: Input): Decision {
       rehearsal,
       website,
       knowledgeHost,
+      desktop,
       examples: examplesJob,
       mcpView,
     },
@@ -587,6 +625,7 @@ export function outputs(d: Decision): Record<string, string> {
     rehearsal: String(d.jobs.rehearsal.run),
     website: String(d.jobs.website.run),
     "knowledge-host": String(d.jobs.knowledgeHost.run),
+    desktop: String(d.jobs.desktop.run),
     examples: String(d.jobs.examples.run),
     "mcp-view": String(d.jobs.mcpView.run),
     decision: JSON.stringify(d),
@@ -639,6 +678,11 @@ export function summary(d: Decision): string {
       "Knowledge MCP host (snapshot, Worker build, workerd tests)",
       d.jobs.knowledgeHost.run ? "yes" : "skipped",
       d.jobs.knowledgeHost.reason,
+    ),
+    row(
+      "Desktop application (tests, browser tests, native tests, packaged smoke)",
+      d.jobs.desktop.run ? "yes" : "skipped",
+      d.jobs.desktop.reason,
     ),
     row(
       "TypeScript examples (npm install, typecheck, run on Node and Bun)",

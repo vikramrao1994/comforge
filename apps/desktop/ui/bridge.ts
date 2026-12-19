@@ -1,0 +1,113 @@
+/**
+ * The window's only way out: the native commands, typed. The window holds no path, no URL and
+ * no credential; it names a job, a repository handle or a plan, and the native side decides.
+ * Tests replace this interface with a recording fake (no privileged API is imported there).
+ */
+import type {
+  Bootstrap,
+  ConfigRead,
+  DoctorResult,
+  EventsPage,
+  Prefs,
+  RepositoryHandle,
+  RuntimeState,
+  StatusResult,
+} from "./types.ts";
+
+export interface NativeError {
+  code: string;
+  message: string;
+  detail: Record<string, unknown>;
+}
+
+export const isNativeError = (e: unknown): e is NativeError =>
+  typeof e === "object" && e !== null && typeof (e as NativeError).code === "string";
+
+export type Json = Record<string, unknown>;
+
+export interface Bridge {
+  bootstrap(): Promise<Bootstrap>;
+  read<T = Json>(method: string, params?: Json): Promise<T>;
+  runtimeState(): Promise<RuntimeState>;
+  runtimeStart(): Promise<Json>;
+  runtimePause(paused: boolean): Promise<Json>;
+  runtimeStop(strategy: "drain" | "cancel"): Promise<Json>;
+  control(action: string, params: Json): Promise<{ result: Json; exit: number }>;
+  configSave(draft: Json, expectedRevision: string | null): Promise<Json>;
+  repositoryPick(): Promise<RepositoryHandle>;
+  repositoryOpen(key: string): Promise<RepositoryHandle>;
+  repositoryIdentity(handle: string): Promise<{ repository: string; repositoryId: number }>;
+  repositoryRead<T = Json>(handle: string, method: string, params?: Json): Promise<T>;
+  repositoryPreview(
+    handle: string,
+    kind: "setup" | "agent" | "policy" | "packages",
+    params: Json,
+  ): Promise<Json>;
+  repositoryApply(planId: string, digest: string): Promise<Json>;
+  repositoryRebuildKnowledge(handle: string): Promise<Json>;
+  secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
+  secretStatus(accounts: string[]): Promise<Record<string, boolean>>;
+  secretDelete(account: string): Promise<Json>;
+  openLink(
+    kind: "issue" | "pull" | "docs" | "github-device",
+    repository: string,
+    number: number,
+  ): Promise<Json>;
+  notifyAttention(jobId: string, category: string): Promise<Json>;
+  prefsSave(prefs: Prefs): Promise<Prefs>;
+  githubIdentity(): Promise<{ connected: boolean; login?: string; remedy?: string }>;
+  /** The GitHub CLI's own browser sign-in: its one-time code; the token never comes here. */
+  githubSignIn(): Promise<SignInState>;
+  githubSignInState(): Promise<SignInState>;
+  /** An issue's title from GitHub, for display (untrusted text), or null when unavailable. */
+  issueTitle(repository: string, number: number): Promise<{ title: string | null }>;
+  /** An event target's signing secret, typed into a native prompt and kept in the OS store. */
+  webhookSecretSet(target: string): Promise<{ account: string }>;
+  exportDiagnostics(): Promise<Json>;
+}
+
+export type SignInState = {
+  state: "none" | "waiting" | "done" | "failed";
+  code?: string;
+  remedy?: string;
+};
+
+type Invoke = (command: string, args?: Json) => Promise<unknown>;
+
+/** The bridge over Tauri's `invoke`. Every command name here is in the native allowlist. */
+export function nativeBridge(invoke: Invoke): Bridge {
+  const call = <T>(command: string, args?: Json) => invoke(command, args) as Promise<T>;
+  return {
+    bootstrap: () => call("bootstrap"),
+    read: (method, params = {}) => call("engine_read", { method, params }),
+    runtimeState: () => call("runtime_state"),
+    runtimeStart: () => call("runtime_start"),
+    runtimePause: (paused) => call("runtime_pause", { paused }),
+    runtimeStop: (strategy) => call("runtime_stop", { strategy }),
+    control: (action, params) => call("control_submit", { action, params }),
+    configSave: (draft, expectedRevision) => call("config_save", { draft, expectedRevision }),
+    repositoryPick: () => call("repository_pick"),
+    repositoryOpen: (key) => call("repository_open", { key }),
+    repositoryIdentity: (handle) => call("repository_identity", { handle }),
+    repositoryRead: (handle, method, params = {}) =>
+      call("repository_read", { handle, method, params }),
+    repositoryPreview: (handle, kind, params) =>
+      call("repository_preview", { handle, kind, params }),
+    repositoryApply: (planId, digest) => call("repository_apply", { planId, digest }),
+    repositoryRebuildKnowledge: (handle) => call("repository_rebuild_knowledge", { handle }),
+    secretSet: (repositoryKey, name) => call("secret_set", { repositoryKey, name }),
+    secretStatus: (accounts) => call("secret_status", { accounts }),
+    secretDelete: (account) => call("secret_delete", { account }),
+    openLink: (kind, repository, number) => call("open_link", { kind, repository, number }),
+    notifyAttention: (jobId, category) => call("notify_attention", { jobId, category }),
+    prefsSave: (prefs) => call("prefs_save", { prefs }),
+    githubIdentity: () => call("github_identity"),
+    githubSignIn: () => call("github_sign_in"),
+    githubSignInState: () => call("github_sign_in_state"),
+    issueTitle: (repository, number) => call("issue_title", { repository, number }),
+    webhookSecretSet: (target) => call("webhook_secret_set", { target }),
+    exportDiagnostics: () => call("export_diagnostics"),
+  };
+}
+
+export type { ConfigRead, DoctorResult, EventsPage, StatusResult };

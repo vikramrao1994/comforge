@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-issue-title"
+description = "Enables the issue_title command without any pre-configured scope."
+commands.allow = ["issue_title"]
+
+[[permission]]
+identifier = "deny-issue-title"
+description = "Denies the issue_title command without any pre-configured scope."
+commands.deny = ["issue_title"]

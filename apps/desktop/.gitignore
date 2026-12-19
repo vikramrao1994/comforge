@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-preview/
+test-results/
+release-assets/
+auto-imports.d.ts
+components.d.ts

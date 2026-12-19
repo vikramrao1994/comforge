@@ -1,0 +1,5 @@
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+# rustfmt and clippy run in CI and in `bun run desktop:check`.
+components = ["rustfmt", "clippy"]

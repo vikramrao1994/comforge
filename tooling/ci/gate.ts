@@ -27,6 +27,7 @@ export const EXPECTED_JOBS = [
   "rehearsal",
   "website",
   "knowledge-host",
+  "desktop",
   "examples",
   "mcp-view",
 ] as const;
@@ -61,6 +62,7 @@ function parseDecision(raw: string | undefined): Decision | undefined {
       d.jobs?.rehearsal,
       d.jobs?.website,
       d.jobs?.knowledgeHost,
+      d.jobs?.desktop,
       d.jobs?.examples,
       d.jobs?.mcpView,
     ])
@@ -111,6 +113,9 @@ export function evaluate(needs: Needs, rawDecision: string | undefined): Verdict
       (decision?.jobs.knowledgeHost.run ?? true)
         ? [{ result: "success" }]
         : [{ result: "skipped" }],
+    // Not a required check either; skipped as a job.
+    desktop:
+      (decision?.jobs.desktop.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
     // Not a required check either; skipped as a job.
     examples:
       (decision?.jobs.examples.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
