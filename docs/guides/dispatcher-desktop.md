@@ -25,15 +25,42 @@ unchanged; it is not a second one. Check an installation first:
   apply a reviewed plan, Comforge's files in a repository. Every change asks you first, in a
   system dialog.
 - **What it never does**: merge, approve, push for you, or open a network port.
-- The application installs unsigned until the owner publishes a signed release; it says
-  "Unsigned preview" in its title bar when it is. Linux is a preview platform. See
-  [Release](#release).
+- **A developer preview.** The macOS build is signed ad hoc and is not notarized: Apple has not
+  checked it, and macOS asks before it opens it the first time. The application says "Developer
+  preview" in its title bar. Linux is a preview platform. See
+  [install](#1-install-and-check-the-application) and [Release](#release).
+- **Version 0.1.0's macOS disk image does not open** (macOS reports it as damaged). Use 0.1.1 or
+  later.
 
 ## 1. Install and check the application
 
-Open the disk image and drag the application to Applications (macOS), or install the package
-(Linux: `sudo apt install ./comforge-dispatcher-<version>-x86_64-unknown-linux-gnu-preview.deb`). Compare
-the file's SHA-256 with the one in the release notes before you open it.
+Download from the release page of this repository on GitHub, nowhere else. Before you open the
+file, compare its SHA-256 with the one in the release notes:
+
+```sh
+shasum -a 256 comforge-dispatcher-<version>-aarch64-apple-darwin-adhoc-preview.dmg
+```
+
+A match shows the file is the one that was published. It is not Apple's verdict on it, and it
+does not show the software is free of malware. If it does not match, delete the file and
+download it again.
+
+**macOS.** Open the disk image and drag the application to Applications. The build is not
+notarized, so the first time you open it macOS says it could not verify the application and does
+not open it. If you verified the checksum and trust this project, open **System Settings →
+Privacy & Security**, find the message about Comforge Dispatcher and choose **Open Anyway**; that
+allows this one application ([Apple's instructions](https://support.apple.com/en-us/102445)).
+Do not turn Gatekeeper off, and do not remove the download's quarantine attribute by hand.
+
+Stop if macOS says the application **is damaged**, or warns that it **contains malware**. That
+is not the first-open prompt: a damaged bundle has a broken signature, and a malware warning is
+Apple's block. Delete it and download it again; if the checksum matches and it still happens,
+[report it](https://github.com/vikramrao1994/comforge/issues) and do not open it. Version 0.1.0's
+disk image fails this way by a packaging defect: use 0.1.1 or later.
+
+**Linux.** Install the package:
+`sudo apt install ./comforge-dispatcher-<version>-x86_64-unknown-linux-gnu-preview.deb`. Linux
+packages carry no code signature; the checksum is their only check.
 
 Then run the self-check. It verifies the bundled engine against the digest built into the
 application and performs the version handshake, without opening a window:
@@ -43,11 +70,13 @@ application and performs the version handshake, without opening a window:
 ```
 
 ```text [output]
-{"desktop":"0.1.0","engine":{…"protocol":"comforge-desktop-engine/v1","type":"hello","versions":{"cli":"0.26.0","desktop":"0.1.0","dispatch":"0.6.0","runtime":"bun 1.4.1"}},…,"ok":true,"problem":null,"signing":"unsigned","verification":"verified"}
+{"desktop":"0.1.1","engine":{…"protocol":"comforge-desktop-engine/v1","type":"hello","versions":{"cli":"0.26.0","desktop":"0.1.1","dispatch":"0.6.0","runtime":"bun 1.4.1"}},…,"ok":true,"problem":null,"signing":"adhoc","verification":"verified"}
 ```
 
 `"verification":"verified"` means every bundled engine file is the one this build was made with.
-`"signing"` says what the build may truthfully claim about itself.
+`"signing"` says what the build may truthfully claim about itself: `signed` (Apple Developer ID
+and notarized), `adhoc` (sealed, no Apple identity, not notarized) or `unsigned` (a Linux
+package).
 
 ## 2. Connect GitHub, a repository and an agent
 
@@ -178,6 +207,12 @@ see one dispatcher, not two.
 | `runtime-still-draining` | a previous session's runtime is finishing its jobs | wait; it stops by itself |
 | "the configuration changed since you opened it" (`config-stale`) | the file was edited elsewhere | reload, review the difference, save again |
 | "that is not the preview you reviewed" (`plan-stale`) | the repository or a file changed after the preview | preview again |
+| macOS: "is damaged and can't be opened" | the bundle's signature is broken: version 0.1.0's disk image (a packaging defect), or a changed or incomplete download | install 0.1.1 or later from a verified download; do not bypass the warning |
+| macOS: "could not verify … is free of malware" at the first open | the build is not notarized | verify the checksum, then **Open Anyway** under Privacy & Security ([install](#1-install-and-check-the-application)) |
+| Updates: "The download was refused: its signature did not verify" (`update-signature`) | the update archive is not the one the release signed, or the feed paired a version with another version's signature | nothing was installed; check again later, and install by hand from the release page if it repeats |
+| Updates: `update-unreachable`, `update-feed-invalid` | the feed or the download could not be read | check again when you are online; nothing was changed |
+| Updates: `update-deferred` | the dispatcher is listening or a job is running | stop after active jobs, then install |
+| Updates: "This build carries no update verification key" | a build made without the release key (a CI candidate, a local build) | install a released version |
 | The agent or `gh` is "not found" | a windowed application does not inherit your shell's search path | add the program's folder under **Settings → Extra program folders**, save, and restart the application |
 | No password prompt on Linux | `zenity` is not installed | install it; without a prompt nothing is stored |
 
@@ -185,9 +220,21 @@ Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
 
 ## Upgrade, uninstall and roll back
 
-- **Upgrade**: stop listening, replace the application with the newer one, run the self-check.
-  Your configuration and the dispatcher's state are not part of the application and are kept.
-  There is no automatic update.
+- **Update (macOS, from 0.1.1)**: the application asks `https://comforge.dev` which version is
+  current, shortly after it starts and every six hours, and shows **Update** in its title bar when
+  there is a newer one. The request sends nothing about you or your repositories. Under
+  **Settings → Updates**: **Check for updates**, the release notes, **Download**, then **Install
+  and restart…**, which asks you first. An update is installed only if its archive verifies
+  against the key built into the application, never an older version, and never while the
+  dispatcher is listening or a job is running: stop after active jobs first. You can turn the
+  automatic check off, or opt in to downloading automatically and installing when you quit.
+  Your configuration, the dispatcher's state and stored secrets are not part of the application
+  and are kept. From a terminal, the same check and installation:
+  `"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --update-check` and
+  `--update-install`.
+- **Update by hand** (version 0.1.0, which has no updater; Linux; or when an update fails): stop
+  listening, replace the application with the newer one from a verified download, run the
+  self-check.
 - **Roll back**: install the previous version the same way. It reads the same configuration and
   state; a newer engine's records stay readable by the release that wrote them.
 - **Uninstall**: stop listening and delete the application (Linux: remove the package with your package manager).
@@ -199,18 +246,86 @@ Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
 
 ## Release
 
-A release is the owner's: a tag `desktop/v<version>` on a commit of `main` starts
-`desktop-release.yml`, which checks the tag against the application's version, builds and tests
-each target in a protected environment, and publishes the installers with their SHA-256
-checksums and a bill of materials. With an Apple signing identity in that environment the macOS
-build is signed and notarized, and both are verified before it is called signed.
+A release starts from a release intent: `apps/desktop/release.json` names the version, a summary
+and the changes. The commit on `main` that changes that file releases the version, once CI passed
+for exactly that commit. Nobody pushes a tag: `desktop-release.yml` plans the release without a
+secret, builds and tests each target in the protected environment `comforge-desktop-release`,
+stages a draft on the exact commit, reads it back, publishes it, and then checks the tag and
+every public download without a credential. A pull request, a fork, a failed CI run, a commit
+without the intent or a version that already exists releases nothing
+([decision 0016](../decisions/0016-desktop-release-and-updates.md)).
 
-The release policy is per platform. macOS on Apple silicon is supported; Linux on x86-64 is a
-preview platform (built, tested and smoke-tested, not yet verified in use), and its files end in
-`-preview`. An unsigned macOS build ends in `-unsigned-preview`, and the operating system's
-warning when you open it is correct. The release is a pre-release when the supported platform is
-unsigned, or when none is present; a preview platform alone never makes it one. The release notes
-say which, and why.
+What a build is called is what was verified of it:
+
+| Platform | Build | File name ends in | What it means |
+|---|---|---|---|
+| macOS (Apple silicon), supported | signed and notarized | `.dmg` | an Apple Developer ID signature and a notarization, both verified before publication |
+| macOS (Apple silicon), supported | ad-hoc signed | `-adhoc-preview.dmg` | the bundle is sealed, so it opens; no Apple identity and no notarization, so macOS asks first |
+| Linux (x86-64), preview | no code signature | `-preview.deb`, `-preview.AppImage` | verify by checksum; built, tested and smoke-tested, not yet verified in use |
+
+The release is a pre-release while the macOS build is not notarized, or when no supported
+platform is present; a preview platform alone never makes it one. Each release carries its
+checksums, a bill of materials, the record of the installed-image check, and, for macOS, the
+update archive with its signature.
+
+Two different signatures are involved, and neither stands in for the other. Apple's code
+signature is about macOS opening the application. The update signature is the project's own: an
+installed application accepts an update only if its archive verifies against the public key
+compiled into that application.
+
+The update feed is advanced last, by a person: the release carries
+`desktop-release-<version>.json`, and the website serves the feed from the newest record
+committed under `releases/desktop/`. Until that commit is merged, installed applications are
+offered the previous version.
+
+### Owner setup, once
+
+1. **The update key.** On your own computer, not in CI and not through an agent:
+   `bunx tauri signer generate --write-keys ~/.comforge/desktop-updater.key`, with a password.
+   Put the private key file's content and its password in the environment
+   `comforge-desktop-release` as `TAURI_SIGNING_PRIVATE_KEY` and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Commit only the public key (`.key.pub`, one line) as
+   `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json`, replacing the marker.
+   Never paste the private key into an issue, a pull request, a chat or a log.
+2. **Back the key up**, encrypted, somewhere that is not this repository or GitHub. Without it no
+   installed application can verify another update. To rotate, release a version that carries
+   the new public key while it is still signed with the old private key; after that, sign with
+   the new one. If the key is lost, publish with a new key and tell users to install that release
+   by hand once.
+3. **The environment.** `comforge-desktop-release` is restricted to `main` and, if you want an
+   approval before each release, has you as its required reviewer. It holds the release
+   credential the publication uses (`COMFORGE_APP_ID` with `COMFORGE_APP_PRIVATE_KEY`, or
+   `COMFORGE_RELEASE_TOKEN`).
+4. **Apple, optional.** With `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+   `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` in the environment
+   the macOS build is signed with your Developer ID and notarized. Without them it is signed ad
+   hoc. If they are present and signing fails, the release fails.
+
+### Release a version
+
+1. In one pull request: raise the version in `apps/desktop/package.json`,
+   `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.lock`, name it in
+   `apps/desktop/release.json`, and add its `## <version>` section to
+   `apps/desktop/CHANGELOG.md`. `bun test --isolate scripts` in `apps/desktop` fails when they
+   disagree.
+2. Merge it. When CI passes for the merge commit, the release runs by itself; if the environment
+   has a required reviewer, it waits for your approval.
+3. Open a pull request that adds the release's `desktop-release-<version>.json` as
+   `releases/desktop/<version>.json`. Merging it puts the version on the website and in the
+   update feed.
+
+### Retry and recover
+
+| What happened | What to do |
+|---|---|
+| The plan says the update key is not provisioned, or the build says the signing key is missing | finish the owner setup; then run the workflow by hand with the intent's commit as `sha` |
+| A build or a test failed | fix it in a new pull request with a new version: a version is released from one commit |
+| An upload stopped half way | re-run the failed jobs of the same run: files already there with the same bytes are kept, missing ones are uploaded |
+| "the release holds other bytes" | a draft from another build exists; delete that draft yourself, then re-run |
+| The public check after publication failed | read its message; nothing was deleted. Withdraw a wrong release yourself, and do not commit its record, so the feed never offers it |
+
+Rehearse the update path between two packaged builds with a throwaway key, without publishing
+anything: `bun scripts/update-rehearsal.ts` in `apps/desktop` (macOS, about ten minutes).
 
 ## Next steps
 
@@ -219,3 +334,4 @@ say which, and why.
 - [Set up Comforge in a repository](../getting-started/onboarding.md): the onboarding the
   Governance tab previews.
 - [Why the application is a shell around the published dispatcher](../decisions/0015-dispatcher-desktop.md).
+- [How it is released, sealed and updated](../decisions/0016-desktop-release-and-updates.md).

@@ -27,6 +27,8 @@ and interactive components live in `apps/website/app/`; the content adapter in
 | `apps/website/lib/markdown.ts` | how the site parses a doc (GitHub-flavoured Markdown) and the constructs it refuses ([Markdown on the site](#markdown-on-the-site)) |
 | `apps/website/lib/diagrams.ts`, `apps/website/renderer/`, `docs/assets/mermaid/` | Mermaid diagrams: the accepted sources, the renderer and the committed SVGs ([diagrams](#diagrams)) |
 | `docs/demos/data/`, `apps/website/lib/proofs.ts` | the homepage's recorded proof: the structured evidence each demo records beside its transcript (`comforge-demo-evidence/v1`, re-recorded in CI), validated with schemas and joins; a missing, malformed or inconsistent fact fails the build |
+| `releases/desktop/`, `apps/website/lib/desktop.ts` | the desktop application's release records, written by its release (`apps/desktop/scripts/release.ts record`): the Desktop page's versions, files, checksums, signing states and defects, and the update feed installed applications ask (`/desktop/updates/preview.json`: the newest record with a feed, otherwise a baseline that offers nothing). A record that does not hold together fails the build |
+| `apps/website/data/desktop-captures.json`, `apps/website/public/desktop/captures/`, `apps/website/scripts/capture-desktop.ts` | the desktop application's captures ([captures](#desktop-captures)) |
 | `apps/website/scripts/sync.ts` (`sectionText`) | the search index: a page whose prose is at most 6,000 characters whole, a longer one by section (each section's first 600 characters; a report's first 200), with every heading, keyword and diagram description |
 
 ## Check it
@@ -100,6 +102,32 @@ references before it checks a value, as an XML parser does, so `&#117;rl(…)` i
 `url(…)`.
 Each SVG has a budget of 35,000 B ([visual identity](visual-identity.md)); an exception names its
 diagram and reason in `BUDGET_EXCEPTIONS`.
+
+## Desktop captures
+
+The pictures of the desktop application are captures, not drawings, and each is bound to a
+release:
+
+```sh
+cd apps/website
+bunx playwright install webkit chromium
+bun scripts/capture-desktop.ts 0.1.0     # a version with a record in releases/desktop/
+```
+
+The script takes the application's sources at exactly the record's commit (`git archive`),
+installs them with their own lockfile, builds the application's own preview bundle and photographs
+the window in WebKit under the packaged content security policy, in both themes. It writes WebP
+files under `public/desktop/captures/<version>/` and the manifest `data/desktop-captures.json`.
+
+- **What a capture is.** The released window over the application's synthetic test data. It is
+  not a photograph of the packaged application on a desktop, and it shows no real repository,
+  account or run. The manifest says so (`source: "fixture"`, `statement`), and `ProductCapture`
+  repeats it under every picture.
+- **Checked on every build.** A file that is not the bytes the manifest records, a manifest whose
+  commit is not a committed release record's, a missing theme, or a capture over its budget
+  (160,000 B each, 2,000,000 B in all) fails the build.
+- **New screens** of a version that is not released yet are not captured for the site. They go to
+  the pull request as artifacts.
 
 ## Markdown on the site
 
@@ -180,7 +208,7 @@ name in your wrangler.jsonc file … must match the name of your Worker".
 
 | Setting | Value |
 |---|---|
-| Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `tooling/brand/brand.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
+| Build watch paths (include, one entry per path, relative to the repository root) | `apps/website/**`, `docs/**`, `evidence/benchmarks/**`, `releases/records/**`, `releases/baseline/**`, `releases/desktop/**`, `packages/*/package.json`, `packages/*/CHANGELOG.md`, `tooling/benchmarks/guided.ts`, `tooling/brand/brand.ts`, `wrangler.jsonc`, `.node-version`; or `*` |
 | Custom domain | `comforge.dev` (Settings → Domains & Routes → Custom domain); optionally `www.comforge.dev` with a Redirect Rule from www to the bare domain |
 | Build variables | none required: the site's origin is `https://comforge.dev` (`apps/website/lib/site.ts`); `SITE_URL` overrides it for another host; optionally `WRANGLER_SEND_METRICS` = `false` |
 
