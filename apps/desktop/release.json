@@ -1,7 +1,7 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
   "version": "0.1.1",
-  "summary": "Fixes the macOS disk image, which macOS refused as damaged, and adds signed updates.",
+  "summary": "Fixes the macOS disk image that macOS refused as damaged, and adds signed updates.",
   "changes": [
     "macOS: the application bundle is now signed ad hoc and sealed, with its bundled runtime; 0.1.0 shipped without a seal, so macOS on Apple silicon refused it as damaged.",
     "macOS: the application checks for a newer version and installs it only if the update verifies against the key built into it, never while the dispatcher is listening or a job is running.",

@@ -218,6 +218,15 @@ update key, and a version whose tag names another commit. Publication stages a d
 commit, reads it back, publishes it, and then checks the tag and every public download without a
 credential.
 
+**The first run released nothing, and why.** When #193 was merged (`9f8bf5e`), the plan answered
+"this commit does not carry the release intent". The script runs from `apps/desktop` and asked git
+for `apps/desktop/release.json`, a path git reads relative to that directory, so it found no
+commit. Nothing was built, tagged or published. No test ran the lookup from the script's own
+directory; one does now. A retry by hand could not help, because it runs the script of the commit
+it releases. So the fix's pull request re-issues the intent (its one-line summary is reworded),
+and its merge commit is the one that releases 0.1.1. The version was never tagged, so it is still
+released once, from one commit.
+
 **A design that was rejected.** The first version started from CI's completion (`workflow_run`).
 The repository's security policy blocked it at commit, correctly: that event also fires for pull
 requests from forks, and the plan job checked out the event's commit, so unreviewed code would
