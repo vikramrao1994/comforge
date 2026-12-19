@@ -45,11 +45,13 @@ export type Category =
 
 /**
  * The website files the desktop application imports by path (its stylesheet owns the design
- * tokens; the logo is one implementation for both surfaces). A change to one runs job `desktop`.
+ * tokens; the logo is one implementation for both surfaces; the design checker's rules judge the
+ * window's sources too, in its tests). A change to one runs job `desktop`.
  */
 export const DESKTOP_WEBSITE_INPUTS: readonly string[] = [
   "apps/website/app/assets/css/main.css",
   "apps/website/app/components/SiteLogo.vue",
+  "apps/website/scripts/check-design.ts",
 ];
 
 /**

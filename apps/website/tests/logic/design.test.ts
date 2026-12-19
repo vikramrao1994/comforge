@@ -51,6 +51,27 @@ describe("check-design", () => {
     expect(checkDesign([vue("setInterval(f, 10); clearTimeout(t)")], {})[0]).toMatch(/^timers/);
     expect(checkDesign([vue("const t = setTimeout(f, 10); clearTimeout(t)")], {})).toEqual([]);
   });
+  it("lets a named timer owner refresh data on an interval it clears, and nothing else (the desktop window)", () => {
+    const store = (text: string) => vue(text, "ui/store.ts");
+    const owners = { timerOwners: ["ui/store.ts"] };
+    expect(
+      checkDesign([store("const t = setInterval(f, 10); clearInterval(t)")], {}, owners),
+    ).toEqual([]);
+    expect(checkDesign([store("setInterval(f, 10)")], {}, owners)[0]).toMatch(/never clears/);
+    expect(
+      checkDesign([store("requestAnimationFrame(f); clearInterval(t)")], {}, owners)[0],
+    ).toMatch(/does not animate/);
+    // Not an owner: the site's rule, unchanged.
+    expect(
+      checkDesign([vue("const t = setInterval(f, 10); clearInterval(t)")], {}, owners)[0],
+    ).toMatch(/^timers/);
+  });
+  it("takes the signal's owners as an option, defaulting to the site's", () => {
+    const rule = css(".x[data-current] { border-color: var(--site-signal); }");
+    const elsewhere = { path: "ui/styles.css", text: rule.text };
+    expect(checkSignal([elsewhere])[0]).toMatch(/^signal/);
+    expect(checkSignal([elsewhere], ["ui/styles.css"])).toEqual([]);
+  });
   it("finds a global rule without a consumer", () => {
     const problems = checkDesign(
       [css(".used { color: red; }\n.orphan { color: blue; }"), vue('<p class="used" />')],
