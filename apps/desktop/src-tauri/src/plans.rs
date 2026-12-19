@@ -25,8 +25,56 @@ pub struct Plan {
 #[derive(Default)]
 pub struct Workspace {
     folders: Mutex<HashMap<String, PathBuf>>,
+    /// Files the person picked in the native picker, for an artifact plan: handle → path, size.
+    files: Mutex<HashMap<String, (PathBuf, u64)>>,
     plans: Mutex<HashMap<String, Plan>>,
     counter: Mutex<u64>,
+}
+
+/// At most this many files in one artifact plan, each at most this large (the exchange's own
+/// providers take more; a desktop attachment is evidence, not a dataset).
+pub const MAX_PICKED_FILES: usize = 10;
+pub const MAX_PICKED_BYTES: u64 = 25 * 1024 * 1024;
+
+/// Names that hold credentials far more often than evidence. Refused before anything is read:
+/// the person renames or redacts the file deliberately if it really is evidence.
+fn looks_like_a_credential(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let exact = [".env", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials", "credentials.json"];
+    let suffixes = [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".kdbx", ".asc", ".gpg"];
+    exact.contains(&lower.as_str()) || lower.starts_with(".env.") || suffixes.iter().any(|s| lower.ends_with(s))
+}
+
+/// A file is acceptable for an artifact when its own path (no link followed) is a regular file
+/// this user owns, within the size bound, with a name that is valid text and not a credential's.
+pub fn checked_file(path: &Path) -> Result<(PathBuf, u64)> {
+    let refuse = |why: String| AppError::new("file-invalid", why);
+    let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| refuse("that file's name is not valid text".into()))?.to_owned();
+    let meta = std::fs::symlink_metadata(path).map_err(|_| refuse(format!("{name} cannot be read")))?;
+    if meta.file_type().is_symlink() {
+        return Err(refuse(format!("{name} is a link; choose the file itself")));
+    }
+    if !meta.is_file() {
+        return Err(refuse(format!("{name} is not a regular file")));
+    }
+    use std::os::unix::fs::MetadataExt;
+    if meta.uid() != unsafe { libc::geteuid() } {
+        return Err(refuse(format!("{name} belongs to another user")));
+    }
+    if meta.len() == 0 || meta.len() > MAX_PICKED_BYTES {
+        return Err(refuse(format!("{name} is {} bytes; an attachment is 1 byte to {} MiB", meta.len(), MAX_PICKED_BYTES / 1024 / 1024)));
+    }
+    if looks_like_a_credential(&name) {
+        return Err(refuse(format!("{name} looks like a credential file and is never attached; redact and rename it if it really is evidence")));
+    }
+    if name.len() > 200 || name.starts_with('-') || name.starts_with('.') {
+        return Err(refuse(format!("{name} cannot be attached: rename it (no leading dot or dash, at most 200 characters)")));
+    }
+    let real = path.canonicalize().map_err(|_| refuse(format!("{name} cannot be read")))?;
+    if real.to_str().is_none() {
+        return Err(refuse(format!("{name}'s folder is not valid text")));
+    }
+    Ok((real, meta.len()))
 }
 
 /// A folder is acceptable as a repository checkout when its real path is a directory this user
@@ -82,6 +130,34 @@ impl Workspace {
         let real = canonical_checkout(&path)?;
         if real != path {
             return Err(AppError::new("checkout-invalid", "that folder now points somewhere else; choose it again"));
+        }
+        Ok(real)
+    }
+
+    /// Registers a picked, checked file and returns its handle (the same handle for the same file).
+    pub fn register_file(&self, real: PathBuf, bytes: u64) -> String {
+        let files = self.files.lock().unwrap();
+        if let Some((handle, _)) = files.iter().find(|(_, (p, _))| *p == real) {
+            return handle.clone();
+        }
+        drop(files);
+        let handle = self.next("file");
+        self.files.lock().unwrap().insert(handle.clone(), (real, bytes));
+        handle
+    }
+
+    /// The file behind a handle, checked again: it may have been replaced or grown since it was picked.
+    pub fn resolve_file(&self, handle: &str) -> Result<PathBuf> {
+        let (path, _) = self
+            .files
+            .lock()
+            .unwrap()
+            .get(handle)
+            .cloned()
+            .ok_or_else(|| AppError::new("file-unknown", "that file is no longer chosen; add it again"))?;
+        let (real, _) = checked_file(&path)?;
+        if real != path {
+            return Err(AppError::new("file-invalid", "that file now points somewhere else; add it again"));
         }
         Ok(real)
     }
@@ -201,6 +277,46 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
         std::os::unix::fs::symlink(&elsewhere, &root).unwrap();
         assert_eq!(ws.resolve(&handle).unwrap_err().code, "checkout-invalid");
+    }
+
+    #[test]
+    fn only_a_regular_bounded_non_credential_file_becomes_a_handle_and_it_is_rechecked_at_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let write = |name: &str, bytes: usize| {
+            let p = root.join(name);
+            std::fs::write(&p, vec![b'x'; bytes]).unwrap();
+            p
+        };
+        let ok = write("mockup.png", 10);
+        let code = |p: &Path| checked_file(p).unwrap_err().code;
+        assert_eq!(checked_file(&ok).unwrap(), (ok.clone(), 10));
+        assert_eq!(code(&write("empty.md", 0)), "file-invalid");
+        for name in [".env", ".env.local", "id_ed25519", "deploy.pem", "signing.key", "store.p12", "credentials.json"] {
+            let e = checked_file(&write(name, 4)).unwrap_err();
+            assert!(e.message.contains("credential"), "{name}: {}", e.message);
+        }
+        assert_eq!(code(&write(".hidden.md", 4)), "file-invalid");
+        assert_eq!(code(&root.join("absent.md")), "file-invalid");
+        assert_eq!(code(&root), "file-invalid", "a folder is not a file");
+        let link = root.join("link.png");
+        std::os::unix::fs::symlink(&ok, &link).unwrap();
+        assert_eq!(code(&link), "file-invalid", "a link is refused, not followed");
+        let big = root.join("big.bin");
+        let f = std::fs::File::create(&big).unwrap();
+        f.set_len(MAX_PICKED_BYTES + 1).unwrap();
+        assert_eq!(code(&big), "file-invalid");
+
+        let ws = Workspace::default();
+        let handle = ws.register_file(ok.clone(), 10);
+        assert_eq!(ws.register_file(ok.clone(), 10), handle);
+        assert_eq!(ws.resolve_file(&handle).unwrap(), ok);
+        assert_eq!(ws.resolve_file("file-999").unwrap_err().code, "file-unknown");
+        assert_eq!(ws.resolve_file("/etc/passwd").unwrap_err().code, "file-unknown", "a path is not a handle");
+        // The picked file is swapped for a link after it was chosen.
+        std::fs::remove_file(&ok).unwrap();
+        std::os::unix::fs::symlink(root.join("big.bin"), &ok).unwrap();
+        assert_eq!(ws.resolve_file(&handle).unwrap_err().code, "file-invalid");
     }
 
     #[test]

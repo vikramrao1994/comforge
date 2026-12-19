@@ -116,7 +116,7 @@ async function runRoute(
   params: Record<string, unknown>,
   options: HostOptions,
 ): Promise<{ result: Record<string, unknown>; exit: number }> {
-  const { args, grant } = route.argv(params as never);
+  const { args, grant, files = [] } = route.argv(params as never);
   const repository = route.scope === "repository";
   const argv = repository ? [...args] : ["dispatch", ...args];
   if (!repository && options.configFile) argv.push("--config", options.configFile);
@@ -127,10 +127,18 @@ async function runRoute(
     throw new CliError("not-found", "the repository folder is not there any more", {});
   let scratch: string | null = null;
   try {
-    if (grant !== undefined) {
-      // The pinned CLI reads a signed envelope from a file: a private one, removed afterwards.
+    if (grant !== undefined || files.length > 0)
       scratch = mkdtempSync(path.join(tmpdir(), "comforge-desktop-"));
-      const file = path.join(scratch, "envelope.json");
+    // The pinned CLI reads a signed envelope and a specification's body from files: private
+    // ones in a directory of their own, removed afterwards. Their names are the route's, never
+    // the window's.
+    for (const f of files) {
+      const file = path.join(scratch as string, f.name);
+      writeFileSync(file, f.text, { mode: 0o600 });
+      argv.push(f.flag, file);
+    }
+    if (grant !== undefined) {
+      const file = path.join(scratch as string, "envelope.json");
       writeFileSync(file, JSON.stringify(grant), { mode: 0o600 });
       argv.push("--grant", file);
     }

@@ -5,6 +5,7 @@
     "": {
       "name": "comforge-desktop",
       "dependencies": {
+        "@comforge/artifacts": "0.2.1",
         "@comforge/cli": "0.26.0",
         "@comforge/dispatch": "0.6.0",
         "@comforge/knowledge": "0.1.2",
@@ -50,6 +51,8 @@
     "@babel/types": ["@babel/types@7.29.20", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.20", "@babel/helper-validator-identifier": "^7.29.20" } }, "sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg=="],
 
     "@capsizecss/unpack": ["@capsizecss/unpack@4.0.1", "", { "dependencies": { "fontkitten": "^1.0.3" } }, "sha512-CuNiSqg7+e1cO/GjffyMOm5Tt2jUF9CWHHnvQ/UkqvtkGfHdgwEC0wpmq7fkN3gxwpRnrAN0WzO3vREKmNolMQ=="],
+
+    "@comforge/artifacts": ["@comforge/artifacts@0.2.1", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-Pxv52U+rNXC//r9QWQn0Z8zGlbDJoRSTwCljTHookudMN96lWOBF9J04WLrbG+Mc78XNLzl/4Y6PTI63v1sDyg=="],
 
     "@comforge/cli": ["@comforge/cli@0.26.0", "", { "dependencies": { "@comforge/core": "0.5.0", "@comforge/github": "0.8.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.6.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.7.1" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-XJEclWRi9yx0M35Uy/u89keYyxSHqzbVsA/4sV8kMgOgvtP3XQdEXMtK57KBdYLH458XpgbQPLhrKD6utIVMDQ=="],
 

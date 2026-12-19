@@ -24,6 +24,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@comforge/artifacts": "0.2.1",
     "@comforge/cli": "0.26.0",
     "@comforge/dispatch": "0.6.0",
     "@comforge/knowledge": "0.1.2",

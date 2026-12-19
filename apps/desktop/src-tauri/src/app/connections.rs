@@ -56,11 +56,14 @@ impl App {
     /// text is built here from the engine's identifiers: no issue text, no agent output.
     pub fn notify_attention(&self, job_id: &str, category: &str) -> Result<Value> {
         let prefs = self.prefs();
-        let (enabled, what) = match category {
-            "approval" => (prefs.notify_approval, "needs your approval"),
-            "question" => (prefs.notify_question, "is waiting for your answer"),
-            "blocked" => (prefs.notify_blocked, "is blocked"),
-            "finished" => (prefs.notify_finished, "finished"),
+        // The record must show the state the category names: a window cannot make up an alert.
+        type Holds = fn(&Value) -> bool;
+        let (enabled, what, holds): (bool, &str, Holds) = match category {
+            "approval" => (prefs.notify_approval, "needs your approval", |j| ["awaiting_authorization", "discovered"].contains(&j["state"].as_str().unwrap_or(""))),
+            "question" => (prefs.notify_question, "is waiting for your answer", |j| j["intervention"]["state"] == "pending"),
+            "blocked" => (prefs.notify_blocked, "is blocked", |j| ["blocked", "failed", "uncertain"].contains(&j["state"].as_str().unwrap_or(""))),
+            "finished" => (prefs.notify_finished, "finished", |j| j["state"] == "completed"),
+            "delivered" => (prefs.notify_delivered, "has a pull request ready for your review", |j| j["pullRequest"].is_u64()),
             _ => return Err(AppError::new("params-invalid", "an unknown notification category")),
         };
         if !enabled {
@@ -70,14 +73,54 @@ impl App {
         let Some(job) = status["jobs"].as_array().into_iter().flatten().find(|j| j["jobId"] == job_id) else {
             return Ok(json!({ "notified": false, "reason": "unknown-job" }));
         };
+        if !holds(job) {
+            return Ok(json!({ "notified": false, "reason": "not-current" }));
+        }
         let key = format!("{job_id}:{category}:{}", job["updatedAt"].as_str().unwrap_or(""));
         if !self.notified.lock().unwrap().insert(key) {
             return Ok(json!({ "notified": false, "reason": "duplicate" }));
         }
-        let body = format!("{} #{} {what}", job["repository"].as_str().unwrap_or("A repository"), job["issue"]);
+        let focused = self.prompts.window_focused();
+        if focused && !prefs.notify_when_focused {
+            // The window is in front: it shows the change itself. Nothing pops up, nothing moves.
+            return Ok(json!({ "notified": false, "reason": "window-focused" }));
+        }
+        let body = if prefs.notify_detail {
+            format!("{} #{} {what}", job["repository"].as_str().unwrap_or("A repository"), job["issue"])
+        } else {
+            format!("A job {what}")
+        };
         self.prompts.notify("Comforge Dispatcher", &body);
-        *self.focus_job.lock().unwrap() = Some(job_id.to_owned());
+        if !focused {
+            // Opened when the person next brings the window to the front (by the notification or
+            // otherwise), never while they are working in it.
+            *self.focus_job.lock().unwrap() = Some(job_id.to_owned());
+        }
         Ok(json!({ "notified": true }))
+    }
+
+    /// The application's own events: an offered update, a runtime that stopped by itself. Built
+    /// here from native state only, once per version or exit.
+    pub fn notify_app(&self, category: &str, key: &str) {
+        let prefs = self.prefs();
+        let (enabled, body) = match category {
+            "update" => (prefs.notify_update, "An update of Comforge Dispatcher is available"),
+            "runtime" => (prefs.notify_runtime, "The local dispatcher stopped unexpectedly; it is not restarted"),
+            _ => return,
+        };
+        if !enabled || (self.prompts.window_focused() && !prefs.notify_when_focused) {
+            return;
+        }
+        if self.notified.lock().unwrap().insert(format!("app:{category}:{key}")) {
+            self.prompts.notify("Comforge Dispatcher", body);
+        }
+    }
+
+    /// A test notification, on request, whatever the categories say: what the person sees is
+    /// whether the operating system shows it.
+    pub fn notify_test(&self) -> Value {
+        self.prompts.notify("Comforge Dispatcher", "Notifications from this application look like this");
+        json!({ "sent": true })
     }
 
     pub fn prefs_save(&self, prefs: Prefs) -> Result<Value> {

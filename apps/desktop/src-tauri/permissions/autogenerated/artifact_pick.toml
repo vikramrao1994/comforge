@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-artifact-pick"
+description = "Enables the artifact_pick command without any pre-configured scope."
+commands.allow = ["artifact_pick"]
+
+[[permission]]
+identifier = "deny-artifact-pick"
+description = "Denies the artifact_pick command without any pre-configured scope."
+commands.deny = ["artifact_pick"]
