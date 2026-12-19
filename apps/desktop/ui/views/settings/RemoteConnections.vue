@@ -120,7 +120,7 @@ const targetOf = (id?: string) => (delivery.value?.targets ?? []).find((t: { id?
           <label :for="`key-id-${hook.id}`">Recipient key id</label>
           <UInput :id="`key-id-${hook.id}`" v-model="sealing[hook.id ?? '']!.recipientKeyId" class="w-full" spellcheck="false" />
           <label :for="`key-pem-${hook.id}`">The host's public key (PEM)</label>
-          <UTextarea :id="`key-pem-${hook.id}`" v-model="sealing[hook.id ?? '']!.recipientPublicKeyPem" class="w-full font-mono" rows="4" spellcheck="false" />
+          <UTextarea :id="`key-pem-${hook.id}`" v-model="sealing[hook.id ?? '']!.recipientPublicKeyPem" class="w-full font-mono" :rows="4" spellcheck="false" />
           <label :for="`signing-${hook.id}`">Dispatcher signing key file (optional, an absolute path)</label>
           <UInput :id="`signing-${hook.id}`" v-model="sealing[hook.id ?? '']!.signingKeyFile" class="w-full" spellcheck="false" placeholder="an absolute path to an Ed25519 key file" />
           <small>Set a signing key only after the host pins its public key and requires it (the guide's host-first order). It must be an Ed25519 key of its own, mode 600, outside every checkout; the engine refuses anything else and sends nothing.</small>

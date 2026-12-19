@@ -48,6 +48,11 @@
    for the system preference, once, for every transition in the window. */
 :root[data-motion="reduce"] { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; }
 :root[data-motion="reduce"] .chip:active { transform: none; }
+/* A loading spinner (Nuxt UI's, while a request the person started is in flight) is the one motion
+   that repeats; with reduced motion, from the system or the person, it stands still and the
+   control's state and words still say it is busy. */
+@media (prefers-reduced-motion: reduce) { .animate-spin { animation: none; } }
+:root[data-motion="reduce"] .animate-spin { animation: none; }
 
 html, body, #app { height: 100%; }
 body { background: var(--desk-canvas); color: var(--ui-text); font-family: var(--font-sans); font-size: var(--desk-text-body); line-height: 1.5; }

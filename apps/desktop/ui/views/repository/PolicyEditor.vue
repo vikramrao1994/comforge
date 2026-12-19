@@ -223,7 +223,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
         <label for="tdd-run">Focused test command</label>
         <UInput id="tdd-run" v-model="tdd.run" class="w-full" spellcheck="false" placeholder="bun test" />
         <label for="tdd-paths">Test paths (one per line)</label>
-        <UTextarea id="tdd-paths" v-model="tdd.testPaths" class="w-full" rows="2" spellcheck="false" />
+        <UTextarea id="tdd-paths" v-model="tdd.testPaths" class="w-full" :rows="2" spellcheck="false" />
         <small>A generic runner never proves a failing test first, so enforce needs bun, vitest, go or pytest. Cargo has no focused runner.</small>
         <div><UButton color="neutral" variant="outline" @click="applyTdd">Use these settings</UButton></div>
       </template>
@@ -298,7 +298,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
 
       <details @toggle="openJson">
         <summary>Advanced: edit the whole file as JSON</summary>
-        <UTextarea v-model="json" class="w-full font-mono" rows="14" spellcheck="false" aria-label="The policy file as JSON" />
+        <UTextarea v-model="json" class="w-full font-mono" :rows="14" spellcheck="false" aria-label="The policy file as JSON" />
         <UButton color="neutral" variant="outline" @click="useJson">Use this JSON</UButton>
       </details>
 

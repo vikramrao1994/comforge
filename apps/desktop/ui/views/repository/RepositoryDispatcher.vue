@@ -110,7 +110,7 @@ async function runDoctor() {
     <div class="panel">
       <h2>Execution policy</h2>
       <label for="commands">Allowed commands (one per line; empty inherits the agent client's own defaults)</label>
-      <UTextarea class="w-full" id="commands" v-model="commandsText" rows="4" spellcheck="false" placeholder="bun run test" @change="applyCommands" />
+      <UTextarea class="w-full" id="commands" v-model="commandsText" :rows="4" spellcheck="false" placeholder="bun run test" @change="applyCommands" />
       <small>Plain words only: the engine refuses shell syntax. A listed command switches this repository's policy to enforced.</small>
 
       <div class="row">

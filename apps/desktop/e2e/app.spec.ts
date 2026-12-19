@@ -15,7 +15,21 @@ const open = async (page: Page, scenario: string, view?: string) => {
  * Waits until no transition is running: accessibility and screenshots judge the settled state
  * (a fading element is measured at its momentary opacity), never a frame mid-transition.
  */
-const settle = (page: Page) => page.waitForFunction(() => !document.querySelector('[class*="-enter-active"], [class*="-leave-active"]'));
+const settle = async (page: Page) => {
+  // Twice, a moment apart: an out-in swap has an instant between its leave and its enter where no
+  // class is set, and a check in that instant would measure the entering element mid-fade.
+  for (let i = 0; i < 2; i += 1) {
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('[class*="-enter-active"], [class*="-leave-active"]') &&
+        // A loading spinner turns while its request is in flight: it is not a transition to wait out.
+        document
+          .getAnimations()
+          .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY),
+    );
+    await page.waitForTimeout(300);
+  }
+};
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { __calls: { name: string; args: unknown[] }[] }).__calls);
 // Controls are activated from the keyboard (focus, then Enter): it is the flow these tests are
 // about, and headless WebKit on some macOS hosts delivers synthetic mouse events at an offset.

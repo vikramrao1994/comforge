@@ -49,8 +49,9 @@ describe("the window's design", () => {
   test("nothing in the window declares keyframes or an animation: its motion is transitions on the tokens", () => {
     for (const s of sources) {
       expect([s.path, /@keyframes/.test(s.text)]).toEqual([s.path, false]);
-      expect([s.path, /\banimation\s*:/.test(s.text)]).toEqual([s.path, false]);
-      expect([s.path, /\banimate-(pulse|spin|bounce|ping)\b|USkeleton/.test(s.text)]).toEqual([s.path, false]);
+      expect([s.path, /\banimation\s*:(?!\s*none)/.test(s.text)]).toEqual([s.path, false]);
+      // No template asks for a looping utility; the stylesheet may name one only to stop it.
+      if (!s.path.endsWith(".css")) expect([s.path, /\banimate-(pulse|spin|bounce|ping)\b|USkeleton/.test(s.text)]).toEqual([s.path, false]);
     }
   });
 
