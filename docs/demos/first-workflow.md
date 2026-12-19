@@ -7,7 +7,7 @@ One ticket from a published specification to a pull request with a completion re
 ![First governed workflow: terminal recording](../assets/demos/first-workflow.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.26.0, `@comforge/mcp` 0.21.1 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.26.1, `@comforge/mcp` 0.21.2 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/01-first-governed-initiative.md). Normalized: the temporary directory is shown as `~`,
@@ -51,6 +51,7 @@ comforge verify
   at: <time>
   commands: [{"name":"test","exitStatus":0,"timedOut":false,"durationMs":<ms>}]
   snapshot: false
+  trailerRange: {"from":"af842dbe73df801079868409b0033eae8cb51fb2","baseTip":"af842dbe73df801079868409b0033eae8cb51fb2"}
 # Push, open the pull request and publish the completion record
 $ comforge deliver ACME-101 --title "Widget command" --result result.json --execute | grep -v '^  stages:'
 comforge deliver

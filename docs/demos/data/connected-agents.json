@@ -5,8 +5,8 @@
   "transcript": "docs/demos/connected-agents.md",
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
-    "@comforge/cli": "0.26.0",
-    "@comforge/mcp": "0.21.1"
+    "@comforge/cli": "0.26.1",
+    "@comforge/mcp": "0.21.2"
   },
   "records": {
     "plan": {
@@ -108,6 +108,10 @@
           "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
           "snapshot": false,
           "status": "PASS",
+          "trailerRange": {
+            "baseTip": "45e38468efac69821b5e7f1d7cc00c6be3fbf035",
+            "from": "45e38468efac69821b5e7f1d7cc00c6be3fbf035"
+          },
           "tree": "168737234868392511a8aa4bfdcec40a3021f6ce"
         },
         "operations": [
@@ -143,6 +147,10 @@
             "commit": "b606b61919365704a351afd9d4a2b527b6a6c872",
             "snapshot": false,
             "status": "PASS",
+            "trailerRange": {
+              "baseTip": "45e38468efac69821b5e7f1d7cc00c6be3fbf035",
+              "from": "45e38468efac69821b5e7f1d7cc00c6be3fbf035"
+            },
             "tree": "168737234868392511a8aa4bfdcec40a3021f6ce"
           }
         ]

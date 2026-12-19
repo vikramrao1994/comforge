@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="926" viewBox="0 0 820 926" role="img" aria-labelledby="t d"><title id="t">First governed workflow — Comforge terminal demo</title><desc id="d">One ticket from a published specification to a pull request with a completion record. Text transcript: docs/demos/first-workflow.md</desc>
-<rect width="820" height="926" rx="10" fill="#0f172a" stroke="#334155"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="962" viewBox="0 0 820 962" role="img" aria-labelledby="t d"><title id="t">First governed workflow — Comforge terminal demo</title><desc id="d">One ticket from a published specification to a pull request with a completion record. Text transcript: docs/demos/first-workflow.md</desc>
+<rect width="820" height="962" rx="10" fill="#0f172a" stroke="#334155"/>
 <circle cx="20" cy="16" r="5" fill="#64748b"/><circle cx="36" cy="16" r="5" fill="#64748b"/><circle cx="52" cy="16" r="5" fill="#64748b"/>
 <text x="410" y="20" fill="#94a3b8" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">First governed workflow · synthetic GitHub</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
@@ -39,17 +39,19 @@
 <text x="16" y="638" fill="#f8fafc" xml:space="preserve">  at: &lt;time&gt;</text>
 <text x="16" y="656" fill="#f8fafc" xml:space="preserve">  commands: [{"name":"test","exitStatus":0,"timedOut":false,"durationMs":&lt;ms&gt;}]</text>
 <text x="16" y="674" fill="#f8fafc" xml:space="preserve">  snapshot: false</text>
-<text x="16" y="692" fill="#94a3b8" xml:space="preserve"># Push, open the pull request and publish the completion record</text>
-<text x="16" y="710" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge deliver ACME-101 --title "Widget command" --result result.json --execute | grep -v '^  st</text>
-<text x="16" y="728" fill="#e2e8f0" font-weight="600" xml:space="preserve">  ages:'</text>
-<text x="16" y="746" fill="#f8fafc" xml:space="preserve">comforge deliver</text>
-<text x="16" y="764" fill="#f8fafc" xml:space="preserve">  initiative: ACME-101</text>
-<text x="16" y="782" fill="#f8fafc" xml:space="preserve">  executed: true</text>
-<text x="16" y="800" fill="#f8fafc" xml:space="preserve">  delivery: complete</text>
-<text x="16" y="818" fill="#f8fafc" xml:space="preserve">  attempt: 1</text>
-<text x="16" y="836" fill="#f8fafc" xml:space="preserve">  pullRequest: 101</text>
-<text x="16" y="854" fill="#94a3b8" xml:space="preserve"># Every pull request on the repository</text>
-<text x="16" y="872" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge prs --json | jq -r '.pullRequests[] | "#\(.number)  \(.headRef)  \(.title.text)"'</text>
-<text x="16" y="890" fill="#f8fafc" xml:space="preserve">#101  agent/acme-101  Widget command</text>
+<text x="16" y="692" fill="#f8fafc" xml:space="preserve">  trailerRange: {"from":"af842dbe73df801079868409b0033eae8cb51fb2","baseTip":"af842dbe73df8010798684</text>
+<text x="16" y="710" fill="#f8fafc" xml:space="preserve">  09b0033eae8cb51fb2"}</text>
+<text x="16" y="728" fill="#94a3b8" xml:space="preserve"># Push, open the pull request and publish the completion record</text>
+<text x="16" y="746" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge deliver ACME-101 --title "Widget command" --result result.json --execute | grep -v '^  st</text>
+<text x="16" y="764" fill="#e2e8f0" font-weight="600" xml:space="preserve">  ages:'</text>
+<text x="16" y="782" fill="#f8fafc" xml:space="preserve">comforge deliver</text>
+<text x="16" y="800" fill="#f8fafc" xml:space="preserve">  initiative: ACME-101</text>
+<text x="16" y="818" fill="#f8fafc" xml:space="preserve">  executed: true</text>
+<text x="16" y="836" fill="#f8fafc" xml:space="preserve">  delivery: complete</text>
+<text x="16" y="854" fill="#f8fafc" xml:space="preserve">  attempt: 1</text>
+<text x="16" y="872" fill="#f8fafc" xml:space="preserve">  pullRequest: 101</text>
+<text x="16" y="890" fill="#94a3b8" xml:space="preserve"># Every pull request on the repository</text>
+<text x="16" y="908" fill="#e2e8f0" font-weight="600" xml:space="preserve">$ comforge prs --json | jq -r '.pullRequests[] | "#\(.number)  \(.headRef)  \(.title.text)"'</text>
+<text x="16" y="926" fill="#f8fafc" xml:space="preserve">#101  agent/acme-101  Widget command</text>
 </g>
 </svg>
