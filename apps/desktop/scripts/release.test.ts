@@ -134,14 +134,14 @@ describe("a release intent", () => {
 
 describe("what may be released", () => {
   const good = (over: Partial<PlanInput> = {}): PlanInput => ({
-    event: "workflow_run",
+    event: "push",
+    ref: "refs/heads/main",
     repository: "owner/comforge",
     home: "owner/comforge",
     sha: SHA,
     head: SHA,
     onMain: true,
-    ci: { event: "push", branch: "main", conclusion: "success" },
-    ciGate: true,
+    ciGate: "success",
     intent: read("release.json"),
     intentCommit: SHA,
     versions: current(),
@@ -165,38 +165,37 @@ describe("what may be released", () => {
   test("the commit on main that carries the intent releases its version, once CI passed for it", () => {
     expect(plan(good())).toEqual({ release: true, version: VERSION, tag: `desktop/v${VERSION}`, sha: SHA });
     // A retry by hand releases the same commit under the same conditions.
-    expect(plan(good({ event: "workflow_dispatch", ci: null }))).toEqual({ release: true, version: VERSION, tag: `desktop/v${VERSION}`, sha: SHA });
+    expect(plan(good({ event: "workflow_dispatch", ref: "" }))).toEqual({ release: true, version: VERSION, tag: `desktop/v${VERSION}`, sha: SHA });
     // A draft left by an earlier attempt of this commit does not stop the retry: the tag does not exist yet.
     expect(plan(good({ tag: { commit: SHA }, published: false })).release).toBe(true);
   });
 
-  test("nothing is released from a fork, a pull request, another branch or another event", () => {
+  test("nothing is released from a fork, another branch, a tag or another event", () => {
     expect(quiet({ repository: "someone/comforge" })).toContain("not the repository that releases");
     expect(quiet({ repository: "" })).toContain("not the repository that releases");
-    expect(quiet({ ci: { event: "pull_request", branch: "main", conclusion: "success" } })).toContain("not for a push to main");
-    expect(quiet({ ci: { event: "push", branch: "feature", conclusion: "success" } })).toContain("not for a push to main");
-    expect(quiet({ ci: { event: "schedule", branch: "main", conclusion: "success" } })).toContain("not for a push to main");
-    expect(quiet({ ci: null })).toContain("not for a push to main");
-    for (const event of ["push", "pull_request", "schedule", "merge_group", ""]) expect(quiet({ event })).toContain("never releases");
+    for (const ref of ["refs/heads/feature", "refs/tags/desktop/v9.9.9", "refs/pull/7/merge", ""])
+      expect([ref, quiet({ ref })]).toEqual([ref, expect.stringContaining("only main does")]);
+    // Events that run a pull request's or a fork's code, or run with nobody asking, never release.
+    for (const event of ["pull_request", "pull_request_target", "workflow_run", "schedule", "merge_group", "release", ""])
+      expect([event, quiet({ event })]).toEqual([event, expect.stringContaining("never releases")]);
   });
 
-  test("nothing is released on red: a failed, cancelled or unfinished CI run, or a gate that did not succeed", () => {
-    for (const conclusion of ["failure", "cancelled", "skipped", "timed_out", "action_required", ""])
-      expect([conclusion, quiet({ ci: { event: "push", branch: "main", conclusion } })]).toEqual([
-        conclusion,
-        expect.stringContaining("nothing is released from a commit CI did not pass"),
-      ]);
-    expect(refused({ ciGate: false })).toContain("CI gate did not succeed");
-    expect(refused({ event: "workflow_dispatch", ci: null, ciGate: false })).toContain("CI gate did not succeed");
+  test("nothing is released on red: a gate that failed, was cancelled or did not finish in time", () => {
+    for (const ciGate of ["failure", "cancelled", "skipped", "timed_out", "action_required", "neutral", ""])
+      expect([ciGate, refused({ ciGate })]).toEqual([ciGate, expect.stringContaining("nothing is released from a commit CI did not pass")]);
+    expect(refused({ ciGate: "pending" })).toContain("had not finished in time");
+    expect(refused({ event: "workflow_dispatch", ref: "", ciGate: "failure" })).toContain("CI did not pass");
   });
 
   test("a commit without the intent releases nothing: an ordinary change, a documentation change, a later commit", () => {
     expect(quiet({ intent: null })).toContain("no release intent");
     expect(quiet({ intentCommit: OTHER })).toContain("does not carry the release intent");
     expect(quiet({ intentCommit: "" })).toContain("does not carry the release intent");
+    // A commit without the intent never reaches the gate: its CI state does not matter.
+    expect(quiet({ intentCommit: OTHER, ciGate: "pending" })).toContain("does not carry the release intent");
     // A retry by hand must name the intent's own commit, and says so instead of passing quietly.
-    expect(refused({ event: "workflow_dispatch", ci: null, intentCommit: OTHER })).toContain("a retry releases the intent's own commit");
-    expect(refused({ event: "workflow_dispatch", ci: null, intent: "{" })).toContain("not JSON");
+    expect(refused({ event: "workflow_dispatch", ref: "", intentCommit: OTHER })).toContain("a retry releases the intent's own commit");
+    expect(refused({ event: "workflow_dispatch", ref: "", intent: "{" })).toContain("not JSON");
   });
 
   test("a version is released once, from one commit", () => {
@@ -218,7 +217,14 @@ describe("what may be released", () => {
     expect(refused({ tauri: provisioned({ pubkey: UPDATER_KEY_MARKER }) })).toContain("update verification key is not provisioned");
     expect(refused({ tauri: provisioned({ requireSignedVersion: false }) })).toContain("requireSignedVersion");
     // Every problem is reported together.
-    expect(refused({ onMain: false, ciGate: false, changelog: "" }).split("\n").length).toBe(3);
+    expect(refused({ onMain: false, ciGate: "failure", changelog: "" }).split("\n").length).toBe(3);
+  });
+
+  test("as committed, this repository does not release until the owner commits the update key", () => {
+    const committed = plan(good({ tauri: read("src-tauri/tauri.conf.json") }));
+    const key = updaterKey(read("src-tauri/tauri.conf.json"));
+    if (key.ok) expect(committed.release).toBe(true);
+    else expect(committed).toEqual({ release: false, problems: [key.problem] });
   });
 });
 

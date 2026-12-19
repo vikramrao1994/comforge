@@ -15,7 +15,9 @@
  *
  * A release starts from a release intent (`release.json` beside this directory): the commit on
  * main that changes the intent releases the version it names, once CI passed for exactly that
- * commit. No other commit releases anything, and a version is released once (`plan`).
+ * commit. No other commit releases anything, and a version is released once (`plan`). The plan
+ * runs only for a push to main or a retry by hand, so the code that decides is always code that
+ * was reviewed and merged; it waits for the commit's CI gate before it says yes.
  *
  * Signing has three states, and a build is called only what was verified of it. `signed`: a
  * Developer ID signature and a notarization, both verified. `adhoc`: no identity; the bundle is
@@ -151,8 +153,10 @@ export function parseIntent(text: string | null): { ok: true; intent: Intent } |
 export const changelogHas = (changelog: string, version: string): boolean => changelog.split("\n").some((line) => line.trim() === `## ${version}`);
 
 export interface PlanInput {
-  /** `workflow_run` (CI finished for a push to main) or `workflow_dispatch` (a retry by hand). */
+  /** `push` (a push to main that changed the intent) or `workflow_dispatch` (a retry by hand). */
   event: string;
+  /** For `push`: the ref that was pushed. Only `refs/heads/main` releases. */
+  ref: string;
   repository: string;
   /** The repository that releases. A fork or a copy releases nothing. */
   home: string;
@@ -161,10 +165,11 @@ export interface PlanInput {
   /** What is checked out. */
   head: string;
   onMain: boolean;
-  /** For `workflow_run`: what the CI run was and how it ended. */
-  ci: { event: string; branch: string; conclusion: string } | null;
-  /** Whether the commit's `CI gate` check succeeded, read from GitHub. */
-  ciGate: boolean;
+  /**
+   * The commit's `CI gate` check, read from GitHub: `success`, the conclusion it ended with
+   * instead, or `pending` when it had not finished within the time the plan waits.
+   */
+  ciGate: string;
   intent: string | null;
   /** The first-parent commit of main that last changed the release intent. */
   intentCommit: string;
@@ -185,20 +190,17 @@ export type Plan =
   | { release: false; problems: string[] };
 
 /**
- * Whether a commit releases, and which version. Nothing is released on a doubt: a fork, a pull
- * request, a failed or cancelled CI run, a commit that does not carry the intent, a version that
- * exists, a missing update key and disagreeing version fields all end here.
+ * Whether a commit releases, and which version. Nothing is released on a doubt: a fork, another
+ * branch or event, a CI gate that failed, was cancelled or did not finish, a commit that does not
+ * carry the intent, a version that exists, a missing update key and disagreeing version fields
+ * all end here.
  */
 export function plan(input: PlanInput): Plan {
   const SHA = /^[0-9a-f]{40}$/;
   if (input.repository !== input.home) return { release: false, reason: `${input.repository || "this repository"} is not the repository that releases` };
-  if (input.event !== "workflow_run" && input.event !== "workflow_dispatch")
-    return { release: false, reason: `event ${input.event || "(none)"} never releases` };
-  if (input.event === "workflow_run") {
-    if (!input.ci || input.ci.event !== "push" || input.ci.branch !== "main") return { release: false, reason: "the CI run was not for a push to main" };
-    if (input.ci.conclusion !== "success")
-      return { release: false, reason: `CI ended ${input.ci.conclusion || "without a conclusion"}: nothing is released from a commit CI did not pass` };
-  }
+  if (input.event !== "push" && input.event !== "workflow_dispatch") return { release: false, reason: `event ${input.event || "(none)"} never releases` };
+  if (input.event === "push" && input.ref !== "refs/heads/main")
+    return { release: false, reason: `a push to ${input.ref || "(no ref)"} never releases: only main does` };
   const parsed = parseIntent(input.intent);
   if (!parsed.ok) return input.event === "workflow_dispatch" ? { release: false, problems: [parsed.problem] } : { release: false, reason: parsed.problem };
   const { version } = parsed.intent;
@@ -213,7 +215,12 @@ export function plan(input: PlanInput): Plan {
   }
   const problems: string[] = [];
   if (!input.onMain) problems.push("the commit is not on main: a release is built from a reviewed, merged commit");
-  if (!input.ciGate) problems.push("the commit's CI gate did not succeed");
+  if (input.ciGate !== "success")
+    problems.push(
+      input.ciGate === "pending"
+        ? "the commit's CI gate had not finished in time: when it has passed, run the workflow by hand with this commit"
+        : `the commit's CI gate ended ${input.ciGate || "without a conclusion"}: nothing is released from a commit CI did not pass`,
+    );
   for (const [file, found] of Object.entries(input.versions))
     if (found !== version) problems.push(`${file} says ${found || "nothing"}, the release intent says ${version}`);
   if (!changelogHas(input.changelog, version)) problems.push(`CHANGELOG.md has no section for ${version}`);
@@ -737,6 +744,17 @@ async function confirm(dir: string, input: { repository: string; tag: string; sh
   return problems;
 }
 
+/** The conclusion of a commit's `CI gate` check, or `pending` while it has none. */
+async function ciGate(repository: string, sha: string): Promise<string> {
+  const checks = await github(`/repos/${repository}/commits/${sha}/check-runs?check_name=${encodeURIComponent("CI gate")}&per_page=100`);
+  if (checks.status !== 200) return "pending";
+  const runs = (checks.body as { check_runs?: { status: string; conclusion: string | null }[] }).check_runs ?? [];
+  if (runs.some((r) => r.conclusion === "success")) return "success";
+  // A run still in progress may yet succeed; only finished runs decide.
+  if (runs.length === 0 || runs.some((r) => r.status !== "completed")) return "pending";
+  return runs[0]?.conclusion ?? "pending";
+}
+
 /** What `plan` needs to know, read from the checkout and from GitHub with a read-only token. */
 async function planInput(): Promise<PlanInput> {
   const env = process.env;
@@ -747,7 +765,6 @@ async function planInput(): Promise<PlanInput> {
   const tagName = parsed.ok ? `${TAG_PREFIX}${parsed.intent.version}` : "";
   let tag: PlanInput["tag"] = null;
   let published = false;
-  let ciGate = false;
   if (repository && /^[0-9a-f]{40}$/.test(sha)) {
     if (tagName) {
       const ref = await github(`/repos/${repository}/git/ref/tags/${tagName}`);
@@ -762,22 +779,18 @@ async function planInput(): Promise<PlanInput> {
       if (release.status === 200) published = (release.body as { draft?: boolean }).draft === false;
       else if (release.status !== 404) throw new Error(`the release ${tagName} could not be read (HTTP ${release.status})`);
     }
-    const checks = await github(`/repos/${repository}/commits/${sha}/check-runs?check_name=${encodeURIComponent("CI gate")}&per_page=100`);
-    ciGate =
-      checks.status === 200 && ((checks.body as { check_runs?: { conclusion: string | null }[] }).check_runs ?? []).some((r) => r.conclusion === "success");
   }
   return {
     event: env.GITHUB_EVENT_NAME ?? "",
+    ref: env.GITHUB_REF ?? "",
     repository,
     home: env.RELEASE_HOME ?? "",
     sha,
     head: git(["rev-parse", "HEAD"]).out,
     onMain: git(["merge-base", "--is-ancestor", "HEAD", "origin/main"]).ok,
-    ci:
-      env.GITHUB_EVENT_NAME === "workflow_run"
-        ? { event: env.CI_RUN_EVENT ?? "", branch: env.CI_RUN_BRANCH ?? "", conclusion: env.CI_RUN_CONCLUSION ?? "" }
-        : null,
-    ciGate,
+    // Decided by the caller: everything else is checked first, so a commit that would not release
+    // anyway never waits for CI.
+    ciGate: "success",
     intent: intentText,
     intentCommit: git(["log", "-1", "--first-parent", "--format=%H", "origin/main", "--", "apps/desktop/release.json"]).out,
     versions: versions({
@@ -811,7 +824,18 @@ if (import.meta.main) {
     return parsed.intent;
   };
   if (command === "plan") {
-    const decided = plan(await planInput());
+    const input = await planInput();
+    // Only a commit that would release waits for its CI gate: up to RELEASE_CI_WAIT_MINUTES.
+    if (plan(input).release) {
+      const deadline = Date.now() + Math.max(0, Number(process.env.RELEASE_CI_WAIT_MINUTES ?? "0")) * 60_000;
+      input.ciGate = await ciGate(input.repository, input.sha);
+      while (input.ciGate === "pending" && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 30_000));
+        input.ciGate = await ciGate(input.repository, input.sha);
+      }
+      process.stdout.write(`CI gate for ${input.sha.slice(0, 12)}: ${input.ciGate}\n`);
+    }
+    const decided = plan(input);
     process.stdout.write(`${JSON.stringify(decided, null, 2)}\n`);
     if ("problems" in decided) process.exit(1);
     output(decided.release ? { release: "true", version: decided.version, tag: decided.tag, sha: decided.sha } : { release: "false" });
