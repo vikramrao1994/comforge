@@ -1,26 +1,26 @@
 {
   "schema": "comforge-npm-pin/v1",
   "package": "@comforge/validation",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "registry": "https://registry.npmjs.org",
-  "integrity": "sha512-/za8B3jYAewxqTtPtN9OwCPrGNssH8Zifiqa+43yRCfyyGgwIoQd3nYcKn0I/A/LeBESAqwAM1dFMRSern7xxQ==",
+  "integrity": "sha512-M83yGdnInAritNymnnfr9GUNNS1dvDZnDeD/ZCHgNTYHhppx5HoGuirVbl9/qZi78+va760GZ7xeik2WJIBy3Q==",
   "provenance": "verified",
   "gitRelease": {
     "repository": "vikramrao1994/comforge",
-    "commit": "2f66139d4739f9bf17f79815ec5ac16d9339dc33",
-    "tag": "validation/v0.7.0",
-    "releaseRecordSha256": "81ee85cebcc318cf74f6a4ada724a61d4a087994356f31294efbb45ccb0881f0",
+    "commit": "8b9d8b348a2f347e6eb0f242a70e62e4bb46d86a",
+    "tag": "validation/v0.7.1",
+    "releaseRecordSha256": "30bc2588bb2ae2177c1daaa9726b9d141bcffee0a24ff17740410fae895b1ece",
     "source": {
-      "commit": "e0ed4c3e0bdbcae8089b98f0f58f37876bdcc8e9",
-      "packageTree": "28cc0849fb8a185fd16f8dbdfb7db59e51fee604",
-      "exampleTree": "dc6aca17b454ed9218c2b14640d938b519d389e0"
+      "commit": "fd657649610814c4d3ed9f8a0fce050d1e2fbcfa",
+      "packageTree": "4667ff95934d0e4c5593b68ceadc4c032dd1c86f",
+      "exampleTree": "c23d63b3ae14751c72fe1ac2702ba6715e48f4eb"
     }
   },
   "manifest": {
     "transforms": [
       "remove private"
     ],
-    "sha256": "13d67c69319332ff1e3213b3276204be793d90f3cad5b10c07736708debef9eb"
+    "sha256": "e37c4889a245d0876fdc43dba428113e1c921396719ea2e0e345b82c705f4ade"
   },
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -29,8 +29,8 @@
     "dist/analyzers.js": "55833661b35f5c03b593f6c9257ff608ba1a33ff1919d0e065aefd6bb48bb471",
     "dist/architecture.d.ts": "c8252e20834d50796efd38039a035a84beaa68a469f21ff2e18d9d35b3e2aa2b",
     "dist/architecture.js": "9d7fe280f43905c420b47e3a2aac791078858891b712f06092b2a8dac3302869",
-    "dist/contracts.d.ts": "7f09f4c2652acaf4605d175303edb694b2a09ffc542fc4a67002b5a553326bc2",
-    "dist/contracts.js": "0400618f8cab96b5a746fb638c59eaad97c91ed892ae1175732accf4b25fa601",
+    "dist/contracts.d.ts": "a7797ea1346e0eea5990bb423086aa12e785c493b1b6cad6ff35ed3f520e76ac",
+    "dist/contracts.js": "103f43cf468471a540e2ea6bed9765f81a5a1a3854f39c5cbe2f3feb38df6dde",
     "dist/engine.d.ts": "4c4b792220a9c67f747aacfdfe346a163dad215de8444e2ba3bda856232edb90",
     "dist/engine.js": "a013c86c27201da6fb472021df6a6daa6d0f0adbb9a2cea305d2741204389231",
     "dist/evidenceManifest.d.ts": "b8a00586097972db60b23c4b657b868482fb764565a86fe0c95868f1b5611a29",
@@ -66,7 +66,7 @@
     "dist/security/baseline.d.ts": "50ad5fe06b25de7669b6692b67d4fe2a2f344885365d7863db9849ecc19bb916",
     "dist/security/baseline.js": "ece6a633a8c9619b3ce3c6c1039d9c5732bc4bce3aa1ba2d20567d1ab6883511",
     "dist/security/catalog.d.ts": "b1da7e445c6ceca5ef12c3e75ef8b55aa215f2ef2a9c30336f9a7af5771ec9c0",
-    "dist/security/catalog.js": "10ebcaf0e13fc0160804cfcc62dc72c1f438e6ee7607ff3c0308f352f4617a30",
+    "dist/security/catalog.js": "662f92161cc6dec6c4689d2c29a6a2aae5af1666f9544c3498f3cbc69d7e2de5",
     "dist/security/contracts.d.ts": "cb94d8ec0f25b91dd34093428913b62fd2ceaa4c96a1fa5228a69eb028a4337a",
     "dist/security/contracts.js": "1d7d6a99ec7da4212c38138550b0064365c55fbdc497cd5ec1bb2bf28b713a9f",
     "dist/security/engine.d.ts": "af70c9fd31de4c360e425d9b43fe6d8c665da56161e4ab265e9c72f370a8f659",
@@ -80,7 +80,7 @@
     "dist/security/rules/agentFormats.d.ts": "c608856056b80cfb7bef3e0812532d6674fa6c5d8d8fa434add911179ac6001c",
     "dist/security/rules/agentFormats.js": "6d191e822d2fb10f705560064b4f9c240e0b7be8f2cd01e568a14d5b42122e18",
     "dist/security/rules/agentPermissions.d.ts": "e517314dcfc8e9224ca0a41584fe0b5b8ca7998dca0a684394373e90d0afc9d1",
-    "dist/security/rules/agentPermissions.js": "abd71b3890c4d3b4095c0012d3866dc9b5d1da3eede70362e95a749b577d1bd7",
+    "dist/security/rules/agentPermissions.js": "5670b70e44db46d0613441ed99f24dc5b2c43b1f247469faf405cfd6be13395c",
     "dist/security/rules/mcpServers.d.ts": "dc2cb052588d284920d6abbda91b1cd0b7fa1351993e81a05b51e9475d654c95",
     "dist/security/rules/mcpServers.js": "6120f95a8262497b086239ed8866a71ac933fe1bae5fef372655e7541e020cc2",
     "dist/security/rules/misc.d.ts": "0ac26a0d57db9137677e38aee9eb2ba7a82b4aaa8ab3bceb564cb77df1e3ccec",
@@ -105,7 +105,7 @@
     "dist/text.js": "3c77de294171eb2355f1739f98dee80b8107c77c7dab2483fb5734f47e2e7ea9",
     "dist/typescript.d.ts": "41133e2ce2908020a9995dd488e5e0ee510efaf8c75a51e7ad8ab17442aa9a24",
     "dist/typescript.js": "0526ccaf1ce5bf5e5d1dbd4c95bb04d6afc8233f5328769c46c47e477d53376c",
-    "llms.txt": "618cac9800a4f57cd685617d2adc4c8f4a072748d5a6bd6b1f0924492a819def",
-    "package.json": "13d67c69319332ff1e3213b3276204be793d90f3cad5b10c07736708debef9eb"
+    "llms.txt": "0b03c1a4831691e7aac4bb6ad15983c34f42d995b79a8ff7136ae5bfddaa7b23",
+    "package.json": "e37c4889a245d0876fdc43dba428113e1c921396719ea2e0e345b82c705f4ade"
   }
 }
