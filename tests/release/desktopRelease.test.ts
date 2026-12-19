@@ -13,6 +13,7 @@ import { DESKTOP_TARGETS } from "../../tooling/ci/impact";
  */
 type Step = { id?: string; if?: string; name?: string; run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> };
 type Job = {
+  if?: string;
   needs?: string | string[];
   environment?: string;
   permissions?: Record<string, string>;

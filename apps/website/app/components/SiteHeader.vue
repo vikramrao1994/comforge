@@ -3,15 +3,25 @@ const { repository, released } = useSite();
 const route = useRoute();
 const open = ref(false);
 watch(() => route.path, () => (open.value = false));
+// The header carries the five ways in (#190): what it is, how work flows, the optional desktop
+// application, the docs and the evidence. Everything else is one level down: in the footer, in
+// the menu on a narrow screen, and linked from the page it belongs to.
 const links = [
+  { label: "Overview", to: "/" },
+  { label: "Workflows", to: "/workflows" },
+  { label: "Desktop", to: "/desktop" },
   { label: "Docs", to: "/docs" },
-  { label: "Integrations", to: "/integrations" },
   { label: "Benchmarks", to: "/benchmarks" },
-  { label: "Showcase", to: "/showcase" },
-  { label: "Security", to: "/security" },
-  { label: "Compare", to: "/compare" },
 ];
-const active = (to: string) => route.path === to || route.path.startsWith(`${to}/`);
+const further = [
+  { label: "Integrations", to: "/integrations" },
+  { label: "Security", to: "/security" },
+  { label: "Showcase", to: "/showcase" },
+  { label: "Compare", to: "/compare" },
+  { label: "Architecture", to: "/architecture" },
+  { label: "Changelog", to: "/changelog" },
+];
+const active = (to: string) => (to === "/" ? route.path === "/" : route.path === to || route.path.startsWith(`${to}/`));
 </script>
 
 <template>
@@ -46,7 +56,7 @@ const active = (to: string) => route.path === to || route.path.startsWith(`${to}
       <template #body>
         <nav id="mobile-nav" aria-label="Main">
           <ul class="space-y-1">
-            <li v-for="l in [...links, { label: 'Architecture', to: '/architecture' }, { label: 'Changelog', to: '/changelog' }]" :key="l.to">
+            <li v-for="l in [...links, ...further]" :key="l.to">
               <NuxtLink :to="l.to" class="block rounded-md px-3 py-2 font-medium hover:bg-elevated" :aria-current="active(l.to) ? 'page' : undefined">{{ l.label }}</NuxtLink>
             </li>
             <li><a :href="repository" class="block rounded-md px-3 py-2 font-medium hover:bg-elevated" target="_blank" rel="noopener">GitHub</a></li>

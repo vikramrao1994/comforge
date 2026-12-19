@@ -498,7 +498,25 @@ describe("the website's sources", () => {
       WEBSITE_SOURCES.filter((s) => !s.startsWith("apps/website"))
         .map((s) => s.split("/")[0])
         .sort(),
-    ).toEqual([".github", ".node-version", "docs", "evidence", "packages", "packages", "releases", "releases", "tooling", "tooling", "wrangler.jsonc"].sort());
+    ).toEqual(
+      [
+        ".github",
+        ".node-version",
+        "docs",
+        "evidence",
+        "packages",
+        "packages",
+        "releases",
+        "releases",
+        "releases",
+        "tooling",
+        "tooling",
+        "wrangler.jsonc",
+      ].sort(),
+    );
+    // The desktop release records: the Desktop page and the update feed are generated from them.
+    expect(sync.includes('path.join(REPO, "releases", "desktop")')).toBe(true);
+    expect(isWebsiteSource("releases/desktop/0.1.0.json")).toBe(true);
   });
 });
 

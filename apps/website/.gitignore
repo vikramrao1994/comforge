@@ -13,3 +13,4 @@ reports/
 dist
 .wrangler/
 public/robots.txt
+public/desktop/updates/

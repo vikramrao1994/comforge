@@ -35,6 +35,7 @@ import {
   buildSwitch,
   ConnectedProblem,
 } from "../lib/connected";
+import { buildDesktop } from "../lib/desktop";
 import {
   ASSET_DIR,
   assetPath,
@@ -771,6 +772,16 @@ export const STATIC_PAGES = [
     text: "Your agents write code. Comforge makes the work hold together. An open-source engineering harness for the coding agents you already use: a recorded session, repository knowledge, architecture and security rules enforced by code, governed pull requests for the exact commit that passed, measured benchmark evidence and a setup prompt.",
   },
   {
+    route: "/workflows",
+    title: "Workflows",
+    text: "One piece of work from a published specification to a merged pull request: the exact digest an owner authorizes, the dispatcher that finds and routes it, the signed-in agent in a governed checkout, questions, blocked jobs and retries, verification of the exact commit, evidence, a draft pull request, and what stays a person's decision.",
+  },
+  {
+    route: "/desktop",
+    title: "Comforge Dispatcher Desktop",
+    text: "Comforge Dispatcher Desktop, a developer preview: download, platforms, checksums, signing and notarization status, updates, the inbox, approvals, job questions, blocked jobs, repository setup, policy review, remote connections, GitHub sign-in, known limitations and release notes.",
+  },
+  {
     route: "/start",
     title: "Generate a setup prompt",
     text: "Setup prompt generator: choose repository, language, agent and setup; copy a prompt for your coding agent.",
@@ -1069,6 +1080,28 @@ export function generate(): {
     if (!(e instanceof ConnectedProblem)) throw e;
     problems.push(`homepage connected agents: ${e.message}`);
   }
+  // The desktop application: release records and captures, checked against each other and against
+  // the committed image files; and the update feed installed applications ask.
+  const desktopDir = path.join(REPO, "releases", "desktop");
+  const desktop = buildDesktop({
+    records: Object.fromEntries(
+      (existsSync(desktopDir) ? readdirSync(desktopDir) : [])
+        .filter((f) => f.endsWith(".json"))
+        .sort()
+        .map((f) => [f, readFileSync(path.join(desktopDir, f), "utf8")]),
+    ),
+    manifest: readFileSync(path.join(SITE, "data", "desktop-captures.json"), "utf8"),
+    file: (relative) => {
+      const file = path.join(SITE, "public", relative);
+      if (!existsSync(file)) return null;
+      const bytes = readFileSync(file);
+      return { sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.byteLength };
+    },
+    repository: GITHUB,
+  });
+  problems.push(...desktop.problems.map((p) => `desktop: ${p}`));
+  if (desktop.data) files.set("data/desktop.json", `${JSON.stringify(desktop.data, null, 2)}\n`);
+  files.set("public/desktop/updates/preview.json", `${JSON.stringify(desktop.feed, null, 2)}\n`);
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
   if (compare.success) {
     // Comforge's own rows cite this repository: pin them to the commit the site is built from.

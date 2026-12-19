@@ -99,6 +99,16 @@ export const HERO = {
   summary: "Connect your existing engineering tools, carry context across agents and ship with confidence.",
   qualifier:
     "No lock-in to one agent or provider: your context lives in your repository. Not a promise of zero migration cost or universal compatibility.",
+  /**
+   * The hero's picture is a capture of the desktop application (#190). The application is one
+   * optional interface, a developer preview, and the caption says both, so that nobody reads the
+   * picture as a requirement or as a finished product.
+   */
+  desktop: {
+    label: "Desktop preview",
+    to: "/desktop",
+    caption: "The desktop application's inbox: what needs you comes first. Optional, local, and a developer preview; the CLI and MCP do the same work.",
+  },
 };
 
 /** The page title: the headline as one line. */
@@ -131,6 +141,12 @@ export const CHAPTERS = {
     lead: "Code decides every permission. Instructions guide; they never authorize. Pick an operation to see what stops it and where that holds.",
     link: { label: "The security model", to: "/security" },
   },
+  policy: {
+    heading: "A policy change is reviewed before it is written.",
+    lead: "The published engine judges each edit: stricter, the same, or relaxed. Test-first evidence is an optional policy, on runners that support it.",
+    link: { label: "Set up a repository", to: "/docs/getting-started/onboarding" },
+    tdd: { label: "Test-first, and where it applies", to: "/docs/concepts/test-driven-development" },
+  },
   validation: {
     heading: "Architecture rules, the same in every language.",
     lead: "Write a boundary once, as data. A missing fact is incomplete (exit 4), never a pass.",
@@ -161,6 +177,7 @@ export const CHAPTERS = {
 
 /** Progressive disclosure: the ways further in, at the end of the page. */
 export const DEEPER = [
+  { label: "Workflows", to: "/workflows" },
   { label: "Quickstart", to: "/docs/getting-started/quickstart-cli" },
   { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
   { label: "Recipes", to: "/docs/recipes" },

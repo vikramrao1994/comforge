@@ -11,6 +11,8 @@ export const WEBSITE_SOURCES = [
   "evidence/benchmarks/**",
   "releases/records/**",
   "releases/baseline/**",
+  // The desktop application's release records: the Desktop page and the update feed.
+  "releases/desktop/**",
   "packages/*/package.json",
   "packages/*/CHANGELOG.md",
   "tooling/benchmarks/guided.ts",

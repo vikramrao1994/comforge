@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The homepage places its eight chapters in the documented order
+// The homepage places its claim and eight chapters in the documented order
 // (docs/contributing/website-frontend.md#homepage) and owns their scale. Words and derivations live
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 import benchmarks from "../../.generated/data/benchmarks.json";
@@ -41,8 +41,9 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
 
 <template>
   <div>
-    <!-- 1. The claim: the headline, the two actions and, as the signature visual, the constellation
-         on a full-bleed grid (#165, revision 1). Install and client detail are in adoption (#start). -->
+    <!-- 1. The claim: the headline, the actions and, as the product's picture, a capture of the
+         desktop application's inbox (#190): the released window over synthetic data, labelled as
+         such, and one optional interface. Install and client detail are in adoption (#start). -->
     <section class="ambient-scene relative isolate overflow-hidden border-b border-default" aria-labelledby="hero-title">
       <AmbientField />
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
@@ -51,7 +52,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
         <h1 id="hero-title" class="display-1 mt-6 text-highlighted">
           {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
         </h1>
-        <div class="mt-8 grid items-center gap-8 lg:mt-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6">
+        <div class="mt-8 grid items-start gap-10 lg:mt-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10">
           <div class="min-w-0 max-w-[52ch]">
             <!-- The positioning, prominent and directly under the headline (#165, revision 2). -->
             <p class="text-xl font-semibold tracking-tight text-highlighted sm:text-3xl" data-testid="hero-promise">{{ HERO.promise }}</p>
@@ -59,13 +60,15 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
             <div class="mt-8 flex flex-wrap gap-3">
               <UButton to="/start" size="xl" class="min-h-11" trailing-icon="i-lucide-arrow-right">Get started</UButton>
               <UButton to="#session" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play">Watch it work</UButton>
+              <UButton :to="HERO.desktop.to" size="xl" class="min-h-11" color="neutral" variant="ghost" trailing-icon="i-lucide-arrow-right">{{ HERO.desktop.label }}</UButton>
             </div>
             <!-- What "no lock-in" means here, and what it does not (#165, revision 2). -->
             <p class="mt-6 text-sm text-muted" data-testid="hero-qualifier">{{ HERO.qualifier }}</p>
           </div>
-          <!-- Static links: rendered on the server, never hydrated, so its code stays out of the page's
-               preloaded chunk. -->
-          <LazyConstellation hydrate-never class="min-w-0 max-lg:-mx-3 xl:-mt-24" />
+          <!-- One static image per theme: rendered on the server, nothing to hydrate. Not fetched
+               eagerly: the headline is the first paint that matters, and on a slow connection an
+               eager image delayed it by about half a second (docs/reports/website-desktop-001.md). -->
+          <ProductCapture name="inbox" :caption="HERO.desktop.caption" class="min-w-0" data-hero-capture />
         </div>
       </div>
     </section>
@@ -88,6 +91,9 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
             </p>
           </div>
         </div>
+        <!-- The map of what Comforge connects (the hero's visual until #190): static links, rendered
+             on the server and never hydrated, so its code stays out of the page's preloaded chunk. -->
+        <LazyConstellation hydrate-never class="mx-auto mt-10 min-w-0 max-w-4xl max-lg:-mx-3" />
         <LazyAgentRelay hydrate-on-visible class="mt-12 lg:mt-16" />
         <LazyClientPaths hydrate-on-visible class="mt-14 lg:mt-20" />
       </div>
@@ -134,6 +140,21 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
           </div>
         </div>
         <LazyOperationGate hydrate-on-visible class="mt-12 lg:mt-16" />
+
+        <!-- A policy change under review, in the desktop application: the same engine's verdict. -->
+        <div id="policy-review" class="mt-20 scroll-mt-16 border-t border-default pt-12 lg:mt-28" data-testid="policy-review">
+          <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+            <div>
+              <h3 class="text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">{{ CHAPTERS.policy.heading }}</h3>
+              <p class="mt-4 max-w-[60ch] text-toned">{{ CHAPTERS.policy.lead }}</p>
+              <p class="mt-2 flex flex-wrap gap-x-6">
+                <NuxtLink :to="CHAPTERS.policy.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+                <NuxtLink :to="CHAPTERS.policy.tdd.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.tdd.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+              </p>
+            </div>
+            <ProductCapture name="policy-review" class="min-w-0" />
+          </div>
+        </div>
 
         <div id="validation" class="mt-20 scroll-mt-16 border-t border-default pt-12 lg:mt-28" data-testid="validation">
           <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -257,7 +278,7 @@ const link = "inline-flex min-h-11 items-center gap-1 font-semibold underline-of
   letter-spacing: -0.05em;
 }
 /* The hero's grid: the precision grid at a larger module, full-bleed, fading out from the
-   constellation so it reads as the surface the orbits sit on, not as a pattern over the headline. */
+   capture so it reads as the surface the window sits on, not as a pattern over the headline. */
 .hero-grid {
   background-size: 72px 72px;
   mask-image: radial-gradient(ellipse 75% 85% at 68% 62%, black 20%, transparent 78%);
