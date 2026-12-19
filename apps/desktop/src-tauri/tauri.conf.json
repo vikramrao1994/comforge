@@ -40,7 +40,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "COMFORGE-UPDATER-KEY-NOT-PROVISIONED",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlDRUQ0RjU0OEVBOTQwMDYKUldRR1FLbU9WRS90bktaZzNzVGkwL0JZN0RkNHZpdmdWNWg1NjhmcllRQUphcmkwMVZmN0s5Q24K",
       "endpoints": ["https://comforge.dev/desktop/updates/preview.json"],
       "requireSignedVersion": true
     }

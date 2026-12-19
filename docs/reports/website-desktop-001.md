@@ -16,7 +16,7 @@ the owner confirmed the scope before work began) and its four input artifacts. B
 | State | |
 |---|---|
 | website | implemented, not deployed: deployment follows the existing hosting path after a person merges |
-| desktop 0.1.1 | a candidate on this branch. **Not released.** The release starts when this change is merged and CI passes for the merge commit, and only once the owner has committed the update verification key ([owner actions](#owner-actions)) |
+| desktop 0.1.1 | a candidate on this branch. **Not released.** The owner generated the update key pair and committed its public key (key id `9CED4F548EA94006`) in a revision of the pull request; the release starts when this change is merged and CI passes for the merge commit ([owner actions](#owner-actions)) |
 | desktop 0.1.0 | published on 19 December 2026 and unchanged. Its macOS disk image is recorded as defective and the site does not offer it |
 | update feed | serves a baseline that offers nothing, until a release record with a feed is merged |
 | npm packages | unchanged: no package source changed, so no release intent and no npm release |
@@ -311,8 +311,8 @@ run in CI; the release workflow first runs when its intent is merged.
 
 ## Limits and what is not done
 
-- **0.1.1 is not released**, and cannot be until the owner commits the update key. The site does
-  not mention 0.1.1 anywhere a reader could take for an offer.
+- **0.1.1 is not released**: it is released by the merge. The site does not mention 0.1.1
+  anywhere a reader could take for an offer until its release record is committed.
 - **No real first-open test on a clean Mac**, as above.
 - **No notarized build.** That needs the owner's Apple Developer identity. The signed path is
   written and tested as policy; it has never run.
@@ -331,12 +331,12 @@ run in CI; the release workflow first runs when its intent is merged.
 
 ## Owner actions
 
-1. **Generate the update key pair** on your own computer, store the private key and its password
-   in the environment `comforge-desktop-release`, and commit the public key in place of the marker
-   in `apps/desktop/src-tauri/tauri.conf.json`
-   ([setup](../guides/dispatcher-desktop.md#owner-setup-once)). Until then the release plan
-   refuses, by design. If the key is committed after this change is merged, start the release by
-   hand with the intent's commit.
+1. **Done in revision 1 of the pull request:** the owner generated the update key pair on their
+   own computer, stored the private key and its password in the environment
+   `comforge-desktop-release`, and supplied the public key (id `9CED4F548EA94006`), which replaces
+   the marker in `apps/desktop/src-tauri/tauri.conf.json`
+   ([setup](../guides/dispatcher-desktop.md#owner-setup-once)). Back the private key up,
+   encrypted, outside the repository and GitHub.
 2. **Review the two workflow files and the rewritten policy test** as changes to protected paths.
 3. **Merge.** CI then runs for the merge commit, and the release waits for its gate and for the
    environment's approval if you require one.
