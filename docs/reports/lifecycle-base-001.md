@@ -49,6 +49,13 @@ instead of the fetched tip fails the moved-ref and no-remote tests.
 - **The records round is in this pull request**, by the owner's decision: 0.26.1 can only be
   versioned once `main` records 0.26.0 as released, and the records were otherwise in #185, which
   needs 0.26.1 to be verified.
+- **Two changes this pull request needed to pass, outside the specification.** The website pins
+  the newest recorded validation release, so with this round's records it moves to 0.7.1, and its
+  validation demo's recorded graphs are re-recorded (only their producer version changes). And
+  `packages/dispatch/test/mcpProxy.test.ts` waited fixed times for the proxy and its fake server;
+  in a loaded full run (twice under `comforge verify`, about one run in ten when repeated) the
+  input closed before the admitted call was forwarded. It now waits for each answer it depends
+  on: 15 sequential runs and 24 runs eight at a time pass. Test code only.
 
 ## How it was tested
 
