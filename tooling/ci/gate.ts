@@ -67,6 +67,10 @@ function parseDecision(raw: string | undefined): Decision | undefined {
       d.jobs?.mcpView,
     ])
       if (typeof job?.run !== "boolean") return undefined;
+    // The desktop job also says how much it does; a mode that contradicts `run` is no decision.
+    const mode = d.jobs.desktop.mode;
+    if (!["full", "window", "none"].includes(mode)) return undefined;
+    if (d.jobs.desktop.run !== (mode !== "none")) return undefined;
     return d;
   } catch {
     return undefined;
@@ -113,9 +117,12 @@ export function evaluate(needs: Needs, rawDecision: string | undefined): Verdict
       (decision?.jobs.knowledgeHost.run ?? true)
         ? [{ result: "success" }]
         : [{ result: "skipped" }],
-    // Not a required check either; skipped as a job.
+    // Not a required check either; skipped as a job. Where it runs it reports its mode: every
+    // check on every target (`full`), or the window's checks only (`window`).
     desktop:
-      (decision?.jobs.desktop.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],
+      (decision?.jobs.desktop.run ?? true)
+        ? [{ result: "success", executed: decision?.jobs.desktop.mode ?? "full" }]
+        : [{ result: "skipped" }],
     // Not a required check either; skipped as a job.
     examples:
       (decision?.jobs.examples.run ?? true) ? [{ result: "success" }] : [{ result: "skipped" }],

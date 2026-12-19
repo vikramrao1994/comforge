@@ -1,0 +1,22 @@
+== published 0.1.0 (desktop/v0.1.0)
+sha256: f3c6a9a72cbbfffba9895b1e4456e94c35ff3cfe017e488eec2e6134d75ed13e
+dmg quarantine: 0083;Safari
+app quarantine after copy: 0083;Safari
+-- codesign -dv
+Identifier=comforge_desktop-b5bc12a956dc8aaf
+CodeDirectory v=20400 size=31688 flags=0x20002(adhoc,linker-signed) hashes=986+0 location=embedded
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Sealed Resources=none
+-- codesign --verify --deep --strict
+<work>/Applications/Comforge Dispatcher.app: code has no resources but signature indicates they must be present
+exit 1
+-- sidecar
+<work>/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-runtime: satisfies its Designated Requirement
+Identifier=bun
+CodeDirectory v=20500 size=121103 flags=0x10000(runtime) hashes=3774+7 location=embedded
+Signature size=8975
+TeamIdentifier=7FRXF46ZSN
+-- spctl --assess --type execute (Gatekeeper's verdict; an ad-hoc build is expected to be rejected as unnotarized, not as damaged)
+<work>/Applications/Comforge Dispatcher.app: code has no resources but signature indicates they must be present

@@ -57,20 +57,20 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 
 ## Homepage
 
-The homepage tells one story, top to bottom, in eight chapters (#162, #165): the claim, the
-agents it connects, a recorded session, then what makes it work (context, rules, delivery), the
-measured proof and the way in.
+The homepage tells one story, top to bottom, in eight chapters (#162, #165, #190): the claim
+with a picture of the product, the agents it connects, a recorded session, then what makes it work
+(context, rules, delivery), the measured proof and the way in.
 Each chapter is a kicker, a heading, one or two sentences and **one visual**; the depth stays in
 the docs it links. A new section goes where its subject belongs, not at the end, and adds a
 visual, not a wall of feature cards.
 
 | Order | Chapter (anchor) | Owner | Rule |
 |---|---|---|---|
-| 1 | Claim: full-bleed over the ambient scene and a large-module grid; kicker (the category), the headline in two lines, one sentence, the primary action (`/start`, "Get started"), an outline action to `#session` ("Watch it work"), what "no lock-in" means and does not, and the constellation as the signature visual (most of the hero's width from `lg`). No install or client detail: that is adoption's (#165, revision 1) | `index.vue`, `utils/homepage.ts` (`HERO`, `HEADLINES`), `utils/connected.ts` (`CONSTELLATION`), `AmbientField`, `Constellation` | the headline is one of the two in `HEADLINES`, chosen by a blind comparison ([homepage-006](../reports/homepage-006.md#revision-2-positioning)); every constellation node is a link to the chapter that shows it, and a client named there claims nothing about its verification |
-| 2 | Connected agents (`#connected-agents`, kicker "Connected agents · MCP"), directly after the claim: the handoff as a picture (three clients around the repository's records, one packet on the path each recorded stage used), who acted and under which principal beneath it, the recorded transcript behind "Recorded evidence"; then switching agents mid-task, files handed between agents (`#artifacts`) and this repository's own case; then which client takes which path and how far it was verified | `AgentRelay`, `ClientPaths`, `lib/connected.ts`, `utils/connected.ts` (`CONNECTED_CLIENTS`, `LANES`) | every path ends at the repository, never at another client; each client's verification is `CLIENTS`', an untested one listed as untested; the run is the `connected-agents` demo, every join checked at build time; what the switch trial and the repository case did not show is said |
+| 1 | Claim: full-bleed over the ambient scene and a large-module grid; kicker (the category), the headline in two lines, one sentence, the primary action (`/start`, "Get started"), an outline action to `#session` ("Watch it work"), a third to `/desktop` ("Desktop preview"), what "no lock-in" means and does not, and a capture of the desktop application's inbox as the product's picture (most of the hero's width from `lg`; #190). No install or client detail: that is adoption's (#165, revision 1) | `index.vue`, `utils/homepage.ts` (`HERO`, `HEADLINES`), `AmbientField`, `ProductCapture` | the headline is one of the two in `HEADLINES`, chosen by a blind comparison ([homepage-006](../reports/homepage-006.md#revision-2-positioning)); the capture is a recorded release's ([desktop captures](website.md#desktop-captures)), and its caption says it is optional, a developer preview and over synthetic data |
+| 2 | Connected agents (`#connected-agents`, kicker "Connected agents · MCP"), directly after the claim: the constellation as the chapter's map (the hero's visual until #190; every node links to the chapter that shows it, and a client named there claims nothing about its verification), then the handoff as a picture (three clients around the repository's records, one packet on the path each recorded stage used), who acted and under which principal beneath it, the recorded transcript behind "Recorded evidence"; then switching agents mid-task, files handed between agents (`#artifacts`) and this repository's own case; then which client takes which path and how far it was verified | `Constellation`, `AgentRelay`, `ClientPaths`, `lib/connected.ts`, `utils/connected.ts` (`CONSTELLATION`, `CONNECTED_CLIENTS`, `LANES`) | every path ends at the repository, never at another client; each client's verification is `CLIENTS`', an untested one listed as untested; the run is the `connected-agents` demo, every join checked at build time; what the switch trial and the repository case did not show is said |
 | 3 | A recorded session (`#session`), a dark band in both themes | `SessionReplay`, `lib/session.ts` | real transcript output only ([below](#recorded-evidence)); it says how many runs its scenes come from; playback starts only when the reader asks |
 | 4 | Repository intelligence (`#knowledge`): text beside the convergence of documents into the cited section | `ContextFlow`, `lib/proofs.ts` | path, lines, size and index head are the recorded ones |
-| 5 | Governance (`#governance`): what an agent may do, each verdict with what decides it and where it holds; then architecture rules (`#validation`): the three recorded verdicts and, on request, every language | `OperationGate`, `ValidationVerdicts`, `ValidationDemo` (in a `UCollapsible`) | hard blocks, the one allowed decision and advisory guidance are told apart by label and icon; each boundary in the words of [tool-call enforcement](../concepts/tool-call-enforcement.md) and [known limitations](../troubleshooting/known-limitations.md) |
+| 5 | Governance (`#governance`): what an agent may do, each verdict with what decides it and where it holds; then a policy change under review in the desktop application (`#policy-review`, a capture) with the way to test-first evidence; then architecture rules (`#validation`): the three recorded verdicts and, on request, every language | `OperationGate`, `ProductCapture`, `ValidationVerdicts`, `ValidationDemo` (in a `UCollapsible`) | hard blocks, the one allowed decision and advisory guidance are told apart by label and icon; each boundary in the words of [tool-call enforcement](../concepts/tool-call-enforcement.md) and [known limitations](../troubleshooting/known-limitations.md) |
 | 6 | Delivery (`#workflow`, `#ledger`): one recorded initiative from specification to pull request, each stage as the object it left (a sheet, the lines the recorded commit added, a seal on the exact commit, the pull request) on one rail, then the reconciled write | `DeliveryTrail` | one commit from verify to pull request; the change is parsed from the recorded command, never drawn; the full simulation is linked on `/showcase` |
 | 7 | Proof (`#proof`, heading `#measured`): one sentence tying the figures to continuity and naming the campaign that found no saving; the four figures, oversized, each under its claim-register condition; comparator, sample and status beside them; the method and the negative campaign linked | `index.vue`, `utils/homepage.ts` (`measuredFigures`, `campaignMethod`) | every value from the generator (`data/claims.json`, `data/benchmarks.json`); no universal saving is claimed |
 | 8 | Get started (`#start`): the agent, where it connects (on this machine, or also a remote MCP host), the setup prompt (copy, or every option on `/start`), what stays yours (decisions as Markdown, specifications and reviews as GitHub issues and comments) with adopting work already under way, the three install paths, the docs | `AgentSetup`, `CodeCopy` | the prompt is `renderPrompt` with its defaults; the choice travels to `/start` in its URL |
@@ -86,9 +86,11 @@ The chapters' interactive visuals below the claim (`SessionReplay`, `ClientPaths
 `OperationGate`, `AgentSetup`) hydrate when they come into view (`hydrate-on-visible`): their chunks stay out of
 the document's head, so they do not compete with its first paint on a slow connection (#162
 measured +165 ms of mobile LCP when they were preloaded). Their server HTML is complete, and
-their controls are disabled until hydrated, as everywhere else. The hero's constellation is
+their controls are disabled until hydrated, as everywhere else. The constellation is
 server-rendered and never hydrated: it is links and geometry, so its code stays out of the
-page's preloaded chunk. `content-visibility` was tried for the chapters below the claim and
+page's preloaded chunk. The hero's capture is one static image per theme with its dimensions set,
+so it reserves its space before it loads; the light one is fetched at once, the dark one when it
+is shown. `content-visibility` was tried for the chapters below the claim and
 rejected: skipped chapters drop out of the page's text and of full-page captures, and the
 scrollbar jumps as estimated heights are replaced ([homepage-006](../reports/homepage-006.md#measurements)).
 
@@ -111,8 +113,10 @@ display filter (`| jq …`, `| grep …`) as `| …`. The search's highlight mar
 drawn as emphasis rather than as characters; the text is otherwise as recorded. The forge motif
 (`ForgeStack`) stays the only illustration of the product's layers, inside the workflow; the
 schematics (`MechanismFlow`) say how a mechanism works, never what it measured, and are labelled
-"(schematic)". The hero's constellation is a map, not evidence: it names what Comforge connects
-and links each name to the chapter that shows it recorded.
+"(schematic)". The constellation is a map, not evidence: it names what Comforge connects
+and links each name to the chapter that shows it recorded. A capture of the desktop application
+(`ProductCapture`) is a third kind: the released window's real interface over synthetic data. It
+shows what the application looks like, never that something happened, and its caption says so.
 
 The connected-agents chapter reads the `connected-agents` demo the same way (`lib/connected.ts`):
 each stage is the transcript's own narration and the whole steps under it, and the build fails if
@@ -249,12 +253,14 @@ published only when that release's policy schema accepts its analyzer; otherwise
 
 | Component | Owns | Used by |
 |---|---|---|
-| `SiteHeader`, `SiteFooter`, `SiteLogo`, `ThemeToggle` | site chrome | `app.vue` |
+| `SiteHeader`, `SiteFooter`, `SiteLogo`, `ThemeToggle` | site chrome. The header carries five links (Overview, Workflows, Desktop, Docs, Benchmarks); every other page is in the footer and in the menu on a narrow screen | `app.vue` |
 | `DocsSearch` | search modal, lazy index, shortcuts | `SiteHeader` |
 | `DocsPage` | docs layout: breadcrumb, previous/next inside a sequence, TOC, edit link, version context | `/docs/**`, `/integrations/**` |
 | `content/DocsDiagram` | a Mermaid diagram in a doc: both themes' images, its description, the source disclosure, the scrolling frame ([diagrams](website.md#diagrams)); `app/components/content/` holds the components Markdown blocks name | docs pages (`::docs-diagram`, written by `scripts/sync.ts`) |
 | `DocsNavTree` | the documentation tree from `docs/pages.json`: groups, sub-groups as native `<details>`, the current page | `DocsPage` (sidebar and mobile menu) |
 | `FlagshipWorkflow` | the workflow simulation, its playback and its status (ready, playing, paused, complete); its stages live in `utils/workflow.ts` | `/showcase` (linked from the homepage's delivery chapter) |
+| `ProductCapture` | one capture of the desktop application from the capture manifest: both themes as static images with their dimensions, the content area at a legible size on a narrow screen, a full-size link, and a caption that says what the picture shows and that it is the released window over synthetic data ([desktop captures](website.md#desktop-captures)) | `/` (hero, `#policy-review`), `/desktop`, `/workflows` |
+| `useDesktop`, `lib/desktop.ts` | the desktop application's releases (versions, files, checksums, signing states, defects, what updates to what) and captures, from the committed release records and the capture manifest; the update feed | `/desktop`, `ProductCapture` (through `scripts/sync.ts`) |
 | `utils/homepage.ts` | the homepage's own words (the hero, the clients, each chapter's kicker, heading and lead, the links further in) and its pure derivations from the generated facts (the hero's command, the proof's figures and method) | `/` |
 | `utils/validation.ts` | the wording of a language's validation state | `ValidationDemo` |
 | `AmbientField` | the homepage's ambient scene ([rules](#ambient-scene)) | `/` |
@@ -264,8 +270,8 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `lib/session.ts` | the session's scenes, the governance gate's recorded outcomes and the delivery trail, parsed from the demos' transcripts | `SessionReplay`, `OperationGate`, `DeliveryTrail` |
 | `ContextFlow` | documents found converging into the cited section, with its provenance; the retrieval convergence | `/` (`#knowledge`) |
 | `OperationGate` | operations an agent may try, each with its verdict (blocked, allowed, advisory), what decides it and where it holds | `/` (`#governance`) |
-| `DeliveryTrail` | one recorded initiative from specification to pull request, each stage as the object it left, on one rail, and the reconciled write | `/` (`#workflow`) |
-| `Constellation` | the hero's signature visual and map: the repository, its records and the tools you already have, each a link to its chapter ([visual grammar](#visual-grammar)); placed with `hydrate-never` (links and geometry, nothing to hydrate) | `/` (hero) |
+| `DeliveryTrail` | one recorded initiative from specification to pull request, each stage as the object it left, on one rail, and the reconciled write | `/` (`#workflow`), `/workflows` (`#delivery`) |
+| `Constellation` | the map of what Comforge connects: the repository, its records and the tools you already have, each a link to its chapter ([visual grammar](#visual-grammar)); placed with `hydrate-never` (links and geometry, nothing to hydrate) | `/` (`#connected-agents`) |
 | `utils/connected.ts` | the connected-agents chapter's words: the three paths (`LANES`), the clients with their verification (`CONNECTED_CLIENTS`, labels from `CLIENTS`) and the hero's `CONSTELLATION`; a module apart so that the page's preloaded chunk carries only what the page renders | `ClientPaths`, `Constellation` |
 | `ClientPaths` | which client takes which of the three paths to the repository's records (local CLI and hook, read-only principal, writes if granted), and each client's verification | `/` (`#connected-agents`) |
 | `AgentRelay` | the recorded cross-agent handoff as a stage: stations, paths and the travelling packet, the repository's records filling in, who acted and the permission decision, user-started playback, "Recorded evidence" (every stage's transcript, the refusal, the fixture's limits); switching agents mid-task, the files handed between agents (`#artifacts`) and the repository case | `/` (`#connected-agents`) |

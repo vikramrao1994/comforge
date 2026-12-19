@@ -3,7 +3,7 @@
  * Nothing here invents a transition, a percentage or a success. A state this build does not
  * know is shown under its own name.
  */
-import type { DispatchEvent, JobSummary, RuntimeState } from "./types.ts";
+import type { DispatchEvent, JobSummary, RuntimeState, UpdateState } from "./types.ts";
 
 export type Tone = "neutral" | "info" | "warn" | "error" | "ok";
 export interface Label {
@@ -230,6 +230,62 @@ export function eventText(event: DispatchEvent): string {
   if (event.type === "authorized") return "Authorization applied";
   if (event.type === "discovered") return "Issue discovered";
   return event.type;
+}
+
+/** What a build says about its own signature (set by the release workflow, never by the window). */
+export function signingLabel(signing: string | undefined): {
+  badge: string | null;
+  title: string;
+  text: string;
+} {
+  if (signing === "signed") return { badge: null, title: "", text: "signed and notarized" };
+  if (signing === "adhoc")
+    return {
+      badge: "Developer preview",
+      title: "Signed ad hoc and not notarized: Apple has not checked this build",
+      text: "developer preview: ad-hoc signed, not notarized",
+    };
+  return {
+    badge: "Unsigned preview",
+    title: "This build is not signed or notarized",
+    text: "unsigned preview build",
+  };
+}
+
+export function updateLabel(update: UpdateState | null): Label {
+  switch (update?.status) {
+    case "unavailable":
+      return { text: "Updated by installing a newer version", tone: "neutral" };
+    case "checking":
+      return { text: "Checking…", tone: "info" };
+    case "current":
+      return { text: "Up to date", tone: "ok" };
+    case "available":
+      return { text: `Version ${update.available?.version ?? ""} is available`, tone: "info" };
+    case "downloading":
+      return { text: "Downloading", tone: "info" };
+    case "downloaded":
+      return update.waiting
+        ? { text: "Downloaded · waiting for the dispatcher to stop", tone: "warn" }
+        : { text: "Downloaded and verified · ready to install", tone: "info" };
+    case "installing":
+      return { text: "Installing", tone: "info" };
+    case "installed":
+      return { text: "Installed · restart to finish", tone: "warn" };
+    case "failed":
+      return { text: "The last update attempt failed", tone: "error" };
+    default:
+      return { text: "Not checked yet", tone: "neutral" };
+  }
+}
+
+/** "12.4 of 28.5 MB (43%)", or what is known when the size is not. */
+export function updateProgress(update: UpdateState | null): string {
+  const p = update?.progress;
+  if (!p) return "Downloading…";
+  const mb = (n: number) => (n / 1_000_000).toFixed(1);
+  if (!p.total || p.total <= 0) return `Downloaded ${mb(p.received)} MB…`;
+  return `Downloaded ${mb(p.received)} of ${mb(p.total)} MB (${Math.min(100, Math.round((p.received / p.total) * 100))}%)`;
 }
 
 export const shortTime = (iso: string | null | undefined): string => {

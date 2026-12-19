@@ -15,7 +15,16 @@ test("the main navigation is reachable on every viewport", async ({ page, isMobi
 });
 
 test("no page scrolls horizontally", async ({ page }) => {
-  for (const route of ["/", "/docs/api/cli", "/benchmarks", "/compare", "/showcase", "/security"]) {
+  for (const route of [
+    "/",
+    "/docs/api/cli",
+    "/benchmarks",
+    "/compare",
+    "/showcase",
+    "/security",
+    "/workflows",
+    "/desktop",
+  ]) {
     await page.goto(route);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

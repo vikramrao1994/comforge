@@ -170,3 +170,25 @@ for (const scheme of ["light", "dark"] as const)
     expect(violations).toEqual([]);
     await page.screenshot({ path: `test-results/screens/${test.info().project.name}-blocked-${scheme}.png` });
   });
+
+for (const scheme of ["light", "dark"] as const)
+  test(`updates: an offer is downloaded and installed from the keyboard, with no accessibility violation: ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const violations = await open(page, "update", "settings");
+    const panel = page.locator('[aria-labelledby="app-updates"]');
+    await expect(panel.getByText("Version 0.1.2 is available")).toBeVisible();
+    await expect(panel.locator("pre")).toContainText("Synthetic release notes");
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    expect(violations).toEqual([]);
+    await panel.screenshot({ path: `test-results/screens/${test.info().project.name}-updates-${scheme}.png` });
+    await activate(page, panel.getByRole("button", { name: "Download 0.1.2" }));
+    await expect(panel.getByText("Downloaded and verified")).toBeVisible();
+    await activate(page, panel.getByRole("button", { name: /Install and restart/ }));
+    await expect(panel.getByText("Installed · restart to finish")).toBeVisible();
+    // The window asked; it named nothing.
+    expect((await calls(page)).filter((c) => c.name.startsWith("update") && c.name !== "updateState").map((c) => [c.name, c.args])).toEqual([
+      ["updateDownload", []],
+      ["updateInstall", []],
+    ]);
+  });

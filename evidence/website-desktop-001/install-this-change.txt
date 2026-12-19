@@ -1,0 +1,25 @@
+== this branch, ad-hoc signed (local build)
+sha256: 453152ed84cee50d047538bb9779e53e8e0ba473796ad78cd5cd667dcad672ee
+dmg quarantine: 0083;Safari
+app quarantine after copy: 0083;Safari
+-- codesign -dv
+Identifier=dev.comforge.dispatcher
+CodeDirectory v=20500 size=8120 flags=0x10002(adhoc,runtime) hashes=247+3 location=embedded
+Signature=adhoc
+Info.plist entries=15
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=1488
+-- codesign --verify --deep --strict
+<work>/Applications/Comforge Dispatcher.app: valid on disk
+<work>/Applications/Comforge Dispatcher.app: satisfies its Designated Requirement
+exit 0
+-- sidecar
+<work>/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-runtime: satisfies its Designated Requirement
+Identifier=comforge-runtime-555549444c4c440755553144a14e3ddc7a476075
+CodeDirectory v=20500 size=120986 flags=0x10002(adhoc,runtime) hashes=3774+2 location=embedded
+Signature=adhoc
+TeamIdentifier=not set
+-- spctl --assess --type execute (Gatekeeper's verdict; an ad-hoc build is expected to be rejected as unnotarized, not as damaged)
+<work>/Applications/Comforge Dispatcher.app: rejected
+-- packaged --self-check (quarantine attribute still set)
+not completed: the self-check of the quarantined copy, started from a shell, did not return and was stopped after three minutes (macOS held the quarantined bundled runtime). The same self-check passes on the copy without the attribute: see the report.

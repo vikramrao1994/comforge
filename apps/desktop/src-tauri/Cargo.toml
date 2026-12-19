@@ -1,6 +1,6 @@
 [package]
 name = "comforge-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Comforge Dispatcher Desktop: a local-first control plane for the Comforge dispatcher"
 license = "Apache-2.0"
 edition = "2021"
@@ -27,6 +27,7 @@ sha2 = "0.10"
 fs2 = "0.4"
 libc = "0.2"
 keyring = { version = "3", features = ["apple-native", "sync-secret-service", "crypto-rust"] }
+tauri-plugin-updater = "2"
 
 [dev-dependencies]
 tempfile = "3"

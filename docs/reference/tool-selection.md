@@ -12,9 +12,11 @@ Status: published. For agents and the people who configure them. Inventories:
 | **MCP stdio** (`comforge-mcp`) | an agent client that prefers tools to a shell, on the same machine | a fixed `tools/list` cost per session (smaller with `--compact-discovery`); profiles limit what the agent can even see |
 | **MCP over HTTP** (`createHttpHandler`) | a remote agent; reads without a checkout | your authentication, allowlists and limits; executing tools need a host `IsolationProvider` |
 | **Embedded** (`createLifecycleServices`, `createEngineeringHost`) | your own server or supervisor | no subprocess; you inject every dependency |
+| **Desktop application** ([Comforge Dispatcher Desktop](../guides/dispatcher-desktop.md), a developer preview) | a person running the local dispatcher without a terminal: approve a job, follow it, answer the agent | bundles the published CLI and dispatcher and runs their commands; macOS on Apple silicon and Linux on x86-64. Trust boundary: the local user |
 
-All four call the same services, with the same governance: no interface can authorize more
-than the trusted configuration allows. Measured context sizes per interface, with their limits:
+The first four call the same services, with the same governance: no interface can authorize more
+than the trusted configuration allows. The desktop application adds no service of its own: it
+runs the CLI's commands and confirms each change in a system dialog. Measured context sizes per interface, with their limits:
 [benchmarks](../benchmarks/README.md).
 
 ## Which step, which tool

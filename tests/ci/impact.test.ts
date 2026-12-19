@@ -8,13 +8,17 @@ import {
   affectedPackages,
   categorize,
   changedFiles,
+  DESKTOP_TARGETS,
   DESKTOP_WEBSITE_INPUTS,
   type Decision,
   decide,
+  desktopMatrix,
   type Graph,
+  isDesktopWindowPath,
   isWebsiteSource,
   loadGraph,
   outputs,
+  readTrustedBase,
   resolveRange,
   SCHEMA,
   summary,
@@ -253,8 +257,49 @@ describe("routing decisions", () => {
     expect(d.categories).toEqual({ desktop: 3 });
     expect(shape(d)).toEqual({ tests: "none", workerUser: false, rehearsal: false, website: false });
     expect(d.jobs.desktop.run).toBe(true);
+    expect(d.jobs.desktop.mode).toBe("full");
     expect(d.jobs.knowledgeHost.run).toBe(false);
     expect(d.jobs.packageSuites.run).toBe(false);
+  });
+  test("the desktop window alone: its own checks on one runner; anything native, a manifest or a lockfile is full", () => {
+    const window = pr(["apps/desktop/ui/views/InboxView.vue", "apps/desktop/e2e/app.spec.ts", "apps/desktop/vite.config.ts"]);
+    expect(window.categories).toEqual({ desktop: 3 });
+    expect(window.jobs.desktop).toMatchObject({ run: true, mode: "window" });
+    expect(shape(window)).toEqual({ tests: "none", workerUser: false, rehearsal: false, website: false });
+    expect(desktopMatrix("window")).toEqual([{ os: "ubuntu-latest", target: "x86_64-unknown-linux-gnu" }]);
+    expect(desktopMatrix("full")).toEqual([...DESKTOP_TARGETS]);
+    // Rust, Tauri configuration and capabilities, the engine bridge, the release scripts, the
+    // manifest and both lockfiles: every native check and both installers.
+    for (const file of [
+      "apps/desktop/src-tauri/src/main.rs",
+      "apps/desktop/src-tauri/tauri.conf.json",
+      "apps/desktop/src-tauri/capabilities/main.json",
+      "apps/desktop/src-tauri/Cargo.lock",
+      "apps/desktop/engine/routes.ts",
+      "apps/desktop/scripts/release.ts",
+      "apps/desktop/package.json",
+      "apps/desktop/bun.lock",
+      "apps/desktop/tsconfig.json",
+      "apps/desktop/release.json",
+      "apps/desktop/CHANGELOG.md",
+      "apps/desktop/a-new-file.ts",
+    ]) {
+      expect([file, isDesktopWindowPath(file)]).toEqual([file, false]);
+      expect([file, pr([file]).jobs.desktop.mode]).toEqual([file, "full"]);
+      // Mixed with a window file, the union is full.
+      expect([file, pr([file, "apps/desktop/ui/App.vue"]).jobs.desktop.mode]).toEqual([file, "full"]);
+    }
+    // A rename out of the window reports both paths, so it is full.
+    expect(pr(["apps/desktop/ui/model.ts", "apps/desktop/engine/model.ts"]).jobs.desktop.mode).toBe("full");
+    // Main is the release boundary: a window change there runs every desktop check.
+    expect(pr(["apps/desktop/ui/App.vue"], "push", "refs/heads/main").jobs.desktop.mode).toBe("full");
+    // Off means off, and broad means full.
+    expect(pr(["docs/a.md"]).jobs.desktop).toMatchObject({ run: false, mode: "none" });
+    expect(pr(["bun.lock"]).jobs.desktop).toMatchObject({ run: true, mode: "full" });
+    expect(pr(["apps/desktop/ui/App.vue"], "schedule").jobs.desktop.mode).toBe("full");
+    const out = outputs(window);
+    expect(out["desktop-mode"]).toBe("window");
+    expect(JSON.parse(out["desktop-matrix"] as string)).toEqual(desktopMatrix("window"));
   });
   test("the desktop application runs for the website files it imports, and not for packages, docs or other website files", () => {
     // It bundles the published packages its lockfile pins, never the workspace.
@@ -270,6 +315,8 @@ describe("routing decisions", () => {
       expect(existsSync(file)).toBe(true);
       const d = pr([file]);
       expect([file, d.jobs.desktop.run, d.jobs.website.run]).toEqual([file, true, true]);
+      // The window imports them; no native check reads a stylesheet or a logo.
+      expect([file, d.jobs.desktop.mode]).toEqual([file, "window"]);
     }
     // A broad change (tooling, a workflow) runs it like every other job.
     expect(pr([".github/workflows/ci.yml"]).jobs.desktop.run).toBe(true);
@@ -451,7 +498,25 @@ describe("the website's sources", () => {
       WEBSITE_SOURCES.filter((s) => !s.startsWith("apps/website"))
         .map((s) => s.split("/")[0])
         .sort(),
-    ).toEqual([".github", ".node-version", "docs", "evidence", "packages", "packages", "releases", "releases", "tooling", "tooling", "wrangler.jsonc"].sort());
+    ).toEqual(
+      [
+        ".github",
+        ".node-version",
+        "docs",
+        "evidence",
+        "packages",
+        "packages",
+        "releases",
+        "releases",
+        "releases",
+        "tooling",
+        "tooling",
+        "wrangler.jsonc",
+      ].sort(),
+    );
+    // The desktop release records: the Desktop page and the update feed are generated from them.
+    expect(sync.includes('path.join(REPO, "releases", "desktop")')).toBe(true);
+    expect(isWebsiteSource("releases/desktop/0.1.0.json")).toBe(true);
   });
 });
 
@@ -460,6 +525,51 @@ describe("documentation", () => {
     const doc = readFileSync(path.join(REPO, "docs/contributing/ci.md"), "utf8");
     const block = doc.slice(doc.indexOf("### Operator action: Cloudflare build watch paths")).match(/```text\n([\s\S]*?)```/);
     expect(block?.[1]?.trim().split("\n")).toEqual([...WEBSITE_SOURCES]);
+  });
+});
+
+describe("the desktop window is isolated", () => {
+  const DESKTOP = path.join(REPO, "apps/desktop");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.name === "node_modules" || e.name === "target" || e.name === "gen" || e.name === "resources" || e.name === "binaries"
+        ? []
+        : e.isDirectory()
+          ? walk(path.join(dir, e.name))
+          : [path.join(dir, e.name)],
+    );
+  test("nothing native, in the engine bridge or in the release scripts reads the window's sources", () => {
+    // The window mode skips the native lints, the native tests, the installers and the packaged
+    // smoke test. That is safe only while none of them reads a window file by path.
+    const readers = [...walk(path.join(DESKTOP, "src-tauri")), ...walk(path.join(DESKTOP, "engine")), ...walk(path.join(DESKTOP, "scripts"))].filter((f) =>
+      /\.(rs|ts|toml|json)$/.test(f),
+    );
+    expect(readers.length).toBeGreaterThan(20);
+    const offenders = readers.filter(
+      (f) => /(["'`/]|\.\.\/)(ui|e2e)\//.test(readFileSync(f, "utf8")) || /preview\.html|vite\.(preview\.)?config/.test(readFileSync(f, "utf8")),
+    );
+    expect(offenders.map((f) => path.relative(REPO, f))).toEqual([]);
+  });
+  test("the packaged window is built from the bundle the window mode builds", () => {
+    const conf = JSON.parse(readFileSync(path.join(DESKTOP, "src-tauri/tauri.conf.json"), "utf8")) as {
+      build: { frontendDist: string; beforeBuildCommand: string };
+    };
+    expect(conf.build).toMatchObject({ frontendDist: "../dist", beforeBuildCommand: "bun run ui:build" });
+  });
+  test("every file of the window is a window path, and every other tracked desktop file is not", () => {
+    const tracked = spawnSync("git", ["ls-files", "apps/desktop"], { cwd: REPO, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+    expect(tracked.length).toBeGreaterThan(40);
+    const window = tracked.filter(isDesktopWindowPath);
+    expect(
+      window.every((f) =>
+        /^apps\/desktop\/(ui|e2e)\/|^apps\/desktop\/(index|preview)\.html$|^apps\/desktop\/(vite(\.preview)?|playwright)\.config\.ts$/.test(f),
+      ),
+    ).toBe(true);
+    expect(
+      tracked
+        .filter((f) => f.startsWith("apps/desktop/src-tauri/") || f.startsWith("apps/desktop/engine/") || f.startsWith("apps/desktop/scripts/"))
+        .some(isDesktopWindowPath),
+    ).toBe(false);
   });
 });
 
@@ -631,6 +741,8 @@ describe("the classifier as CI runs it", () => {
     expect(Object.keys(r.written).sort()).toEqual([
       "decision",
       "desktop",
+      "desktop-matrix",
+      "desktop-mode",
       "examples",
       "knowledge-host",
       "mcp-view",
@@ -648,10 +760,94 @@ describe("the classifier as CI runs it", () => {
       website: "true",
       "knowledge-host": "true",
       desktop: "true",
+      "desktop-mode": "full",
       "mcp-view": "true",
       "worker-user": "true",
     });
     expect(JSON.parse(r.written.decision as string)).toEqual(r.decision);
+  });
+  test("a pull request is held to the base branch's decision: a file that is missing, broad or about another range runs everything", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "ci-impact-base-"));
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).stdout.trim();
+    const parent = spawnSync("git", ["rev-parse", "HEAD^"], { cwd: REPO, encoding: "utf8" }).stdout.trim();
+    const env = { CI_EVENT: "pull_request", CI_PR_BASE: parent, CI_PR_HEAD: head };
+    const alone = run(env);
+    const file = (content: string) => {
+      const f = path.join(dir, `base-${Math.random().toString(16).slice(2)}.json`);
+      writeFileSync(f, content);
+      return f;
+    };
+    // The base branch agrees and is not broad: the decision is the classifier's own.
+    const agreeing = file(JSON.stringify({ schema: SCHEMA, base: alone.decision.base, head: alone.decision.head, broad: null }));
+    expect(run({ ...env, CI_BASE_DECISION: agreeing }).decision).toEqual(alone.decision);
+    for (const [name, content, reason] of [
+      [
+        "broad on the base branch",
+        JSON.stringify({ schema: SCHEMA, base: alone.decision.base, head: alone.decision.head, broad: "1 shared path(s), e.g. tooling/ci/impact.ts" }),
+        "the base branch's classifier calls this change broad",
+      ],
+      ["another range", JSON.stringify({ schema: SCHEMA, base: A, head: B, broad: null }), "another range"],
+      ["another schema", JSON.stringify({ schema: "something/v1", base: alone.decision.base, head: alone.decision.head, broad: null }), "another schema"],
+      ["no broad field", JSON.stringify({ schema: SCHEMA, base: alone.decision.base, head: alone.decision.head }), "does not say whether it is broad"],
+      ["not JSON", "{", "no readable decision"],
+    ] as const) {
+      const f = file(content);
+      const r = run({ ...env, CI_BASE_DECISION: f });
+      expect([name, r.status, r.decision.tests.mode, r.decision.jobs.desktop.mode]).toEqual([name, 0, "full", "full"]);
+      // What was read from the file, whatever this repository's own last commit happens to be.
+      const read = readTrustedBase(f, { base: alone.decision.base, head: alone.decision.head });
+      const said = "unavailable" in read ? read.unavailable : `the base branch's classifier calls this change broad: ${read.broad}`;
+      expect([name, said.includes(reason)]).toEqual([name, true]);
+      const held = decide({
+        event: "pull_request",
+        base: alone.decision.base,
+        head: alone.decision.head,
+        files: ["apps/website/app/app.vue"],
+        graph: GRAPH,
+        trustedBase: read,
+      });
+      expect([name, held.broad?.includes(reason), held.tests.mode]).toEqual([name, true, "full"]);
+    }
+    const missing = run({ ...env, CI_BASE_DECISION: path.join(dir, "absent.json") });
+    expect(missing.decision.tests.mode).toBe("full");
+    expect(missing.decision.broad).not.toBeNull();
+    // Only a pull request is held to a base branch: a push ignores the file.
+    const push = run({ CI_EVENT: "push", CI_PUSH_BEFORE: parent, CI_PUSH_AFTER: head, CI_BASE_DECISION: path.join(dir, "absent.json") });
+    expect(push.decision.broad ?? "").not.toContain("base branch");
+    rmSync(dir, { recursive: true, force: true });
+  });
+  test("the base branch's decision can only broaden: it never narrows what this classifier calls broad", () => {
+    const narrowBase = { broad: null };
+    expect(decide({ event: "pull_request", base: A, head: B, files: ["tooling/ci/impact.ts"], graph: GRAPH, trustedBase: narrowBase }).broad).toContain(
+      "shared",
+    );
+    expect(decide({ event: "pull_request", base: A, head: B, files: ["apps/website/app/app.vue"], graph: GRAPH, trustedBase: narrowBase }).broad).toBeNull();
+    const held = decide({
+      event: "pull_request",
+      base: A,
+      head: B,
+      files: ["apps/website/app/app.vue"],
+      graph: GRAPH,
+      trustedBase: { broad: "1 unknown path(s), e.g. apps/new/a.ts" },
+    });
+    expect(shape(held)).toEqual(FULL);
+    expect(held.jobs.desktop.mode).toBe("full");
+    expect(readTrustedBase(path.join(tmpdir(), "no-such-base-decision.json"), { base: A, head: B })).toEqual({
+      unavailable: "the base branch's classifier wrote no readable decision",
+    });
+  });
+  test("the workflow asks the base branch first, from a checkout of exactly the base commit, and passes its file to the classifier", () => {
+    const ci = readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8");
+    const start = ci.indexOf("\n  impact:\n");
+    const job = ci.slice(start, ci.indexOf("\n  checks:\n", start));
+    const base = job.indexOf('git worktree add --detach "$RUNNER_TEMP/base" "$CI_PR_BASE"');
+    const classify = job.indexOf("run: bun tooling/ci/impact.ts --out ci-impact.json");
+    expect(base).toBeGreaterThan(0);
+    expect(classify).toBeGreaterThan(base);
+    expect(job).toContain('bun "$RUNNER_TEMP/base/tooling/ci/impact.ts" --out "$RUNNER_TEMP/base-impact.json"');
+    // The base classifier writes no job output and no summary: only its file is read.
+    expect(job).toContain("env -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY");
+    expect(job).toContain(`CI_BASE_DECISION: ${"$"}{{ github.event_name == 'pull_request' && format('{0}/base-impact.json', runner.temp) || '' }}`);
   });
   test("hostile event values are data: the run is full and nothing is executed", () => {
     const marker = path.join(tmpdir(), `ci-impact-marker-${process.pid}`);

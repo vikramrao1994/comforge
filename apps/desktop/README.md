@@ -59,6 +59,20 @@ bundle cannot drift apart.
 
 ## Release
 
-The owner's: a tag `desktop/v<version>` on a commit of `main`. The version is written in
-`package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`; a test and the release
-workflow both require the three to agree with the tag.
+From a release intent. [`release.json`](release.json) names the version, a summary and the
+changes; the same version is written in `package.json`, `src-tauri/Cargo.toml`,
+`src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, and [`CHANGELOG.md`](CHANGELOG.md) has its
+section. `bun test --isolate scripts` fails when they disagree. The commit on `main` that changes
+the intent is released by `desktop-release.yml` once CI passed for it; nobody pushes a tag
+([guide](../../docs/guides/dispatcher-desktop.md#release),
+[decision 0016](../../docs/decisions/0016-desktop-release-and-updates.md)).
+
+- **Signing.** `bundle.macOS.signingIdentity` is `-`: without an Apple identity the bundle is
+  signed ad hoc, which seals it. `bun run smoke` fails on a macOS bundle that is not sealed.
+- **Updates.** `plugins.updater.pubkey` holds a marker until the owner commits the public key.
+  With the marker, a build has no updater and `scripts/release.ts plan` refuses. The release
+  build adds `src-tauri/tauri.release.conf.json`, which makes the signed update archive and needs
+  the private key.
+- **Rehearsal.** `bun scripts/update-rehearsal.ts` builds this version and the next with a
+  throwaway key and drives a real update between them, with a changed archive, another key, a
+  replayed signature, an unreachable feed and a held dispatcher lock (macOS, about ten minutes).

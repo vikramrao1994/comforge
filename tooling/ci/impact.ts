@@ -10,6 +10,9 @@
  *   push, or any error: every job runs. It never narrows on doubt.
  * - Changed paths are data. They come from `git diff -z`, are never interpolated into a shell,
  *   and reach other jobs only as a JSON plan of package ids from the registry.
+ * - A pull request is also judged by the classifier of its base branch (`--trusted-base`): where
+ *   that one calls the change broad, or gave no readable decision, this one is broad too. A change
+ *   to the routing is a shared path there, so it cannot narrow itself.
  * - A job that is routed off still reports under its required name (its steps are skipped, the
  *   job is not), so a required check is never left pending. `tooling/ci/gate.ts` then checks
  *   that each job did exactly what this decision said.
@@ -48,6 +51,40 @@ export const DESKTOP_WEBSITE_INPUTS: readonly string[] = [
   "apps/website/app/assets/css/main.css",
   "apps/website/app/components/SiteLogo.vue",
 ];
+
+/**
+ * The desktop application's window: the Vue interface, its browser tests and the files that build
+ * it. Nothing native reads them (tests/ci/impact.test.ts, "the desktop window is isolated"), so a
+ * change to these alone runs the window's checks and not the native ones.
+ */
+const DESKTOP_WINDOW_DIRS = ["apps/desktop/ui/", "apps/desktop/e2e/"];
+const DESKTOP_WINDOW_FILES = new Set([
+  "apps/desktop/index.html",
+  "apps/desktop/preview.html",
+  "apps/desktop/vite.config.ts",
+  "apps/desktop/vite.preview.config.ts",
+  "apps/desktop/playwright.config.ts",
+]);
+export const isDesktopWindowPath = (file: string) =>
+  DESKTOP_WINDOW_FILES.has(file) ||
+  DESKTOP_WINDOW_DIRS.some((d) => file.startsWith(d)) ||
+  DESKTOP_WEBSITE_INPUTS.includes(file);
+
+/**
+ * What job `desktop` does. `full`: every check on every target (types, engine, window, browsers,
+ * native lints and tests, installers, packaged smoke test). `window`: the window's checks on one
+ * runner (types, component tests, both browser engines, the production bundle).
+ */
+export type DesktopMode = "full" | "window" | "none";
+export const DESKTOP_TARGETS = [
+  { os: "macos-latest", target: "aarch64-apple-darwin" },
+  { os: "ubuntu-latest", target: "x86_64-unknown-linux-gnu" },
+] as const;
+/** The cells of job `desktop` for a mode: constants only, never anything from the diff. */
+export const desktopMatrix = (mode: DesktopMode) =>
+  mode === "window"
+    ? DESKTOP_TARGETS.filter((t) => t.os === "ubuntu-latest")
+    : [...DESKTOP_TARGETS];
 
 /** Categories that always run everything. */
 const BROAD: readonly Category[] = ["release", "shared", "unknown"];
@@ -98,9 +135,11 @@ export interface Decision {
     /**
      * Comforge Dispatcher Desktop (apps/desktop, job `desktop`): its own lockfile pins published
      * packages, so only its own files, the website files it imports (`DESKTOP_WEBSITE_INPUTS`) or
-     * a broad change can change its result.
+     * a broad change can change its result. `mode` says how much of it: a change to the window
+     * alone (`isDesktopWindowPath`) runs the window's checks; anything else, and every push to
+     * main, runs all of it.
      */
-    readonly desktop: JobDecision;
+    readonly desktop: JobDecision & { readonly mode: DesktopMode };
     /** The TypeScript examples, installed from npm and run (job `examples`). */
     readonly examples: JobDecision;
     /**
@@ -264,6 +303,40 @@ export interface Input {
   /** Changed paths (both sides of a rename), or the reason they could not be read. */
   readonly files: readonly string[] | { readonly unavailable: string };
   readonly graph: Graph;
+  /**
+   * What the base branch's classifier said of the same range (`readTrustedBase`), for a pull
+   * request in CI. Absent where no trusted decision is asked for (a local run, a push).
+   */
+  readonly trustedBase?: TrustedBase;
+}
+
+export type TrustedBase = { readonly broad: string | null } | { readonly unavailable: string };
+
+/**
+ * The base branch's decision for a range, read from the file its classifier wrote. Only `broad`
+ * is taken from it, so the two classifiers may differ in every other field. A file that is
+ * missing, unreadable, of another schema family or about another range is `unavailable`.
+ */
+export function readTrustedBase(
+  file: string,
+  range: { base: string | null; head: string | null },
+): TrustedBase {
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return { unavailable: "the base branch's classifier wrote no readable decision" };
+  }
+  const d = value as { schema?: unknown; base?: unknown; head?: unknown; broad?: unknown };
+  if (d === null || typeof d !== "object" || typeof d.schema !== "string")
+    return { unavailable: "the base branch's decision is not a decision" };
+  if (!d.schema.startsWith("comforge-ci-impact/"))
+    return { unavailable: "the base branch's decision has another schema" };
+  if (d.base !== range.base || d.head !== range.head)
+    return { unavailable: "the base branch's decision is about another range" };
+  if (d.broad !== null && typeof d.broad !== "string")
+    return { unavailable: "the base branch's decision does not say whether it is broad" };
+  return { broad: d.broad };
 }
 
 const NARROWABLE_EVENTS = new Set(["pull_request", "push"]);
@@ -294,6 +367,13 @@ export function decide(input: Input): Decision {
   const broadCategory = BROAD.find(has);
   if (!broad && broadCategory)
     broad = `${categories[broadCategory]} ${broadCategory} path(s), e.g. ${examples[broadCategory]?.[0]}`;
+
+  // A pull request is held to its base branch's classifier: never narrower than that one.
+  if (!broad && input.event === "pull_request" && input.trustedBase) {
+    if ("unavailable" in input.trustedBase) broad = input.trustedBase.unavailable;
+    else if (input.trustedBase.broad !== null)
+      broad = `the base branch's classifier calls this change broad: ${input.trustedBase.broad}`;
+  }
 
   const changed = PACKAGE_IDS.filter((id) => changedPackages.has(id));
   const affected = affectedPackages(changed, input.graph);
@@ -415,22 +495,37 @@ export function decide(input: Input): Decision {
   // The desktop application installs the exact published packages it pins and bundles them; of
   // the rest of the repository it reads only the website's stylesheet and logo.
   const desktopShared = files.filter((f) => DESKTOP_WEBSITE_INPUTS.includes(f));
-  const desktop: JobDecision = broad
-    ? { run: true, reason: broad }
-    : has("desktop")
+  const desktopInputs = files.filter(
+    (f) => categorize(f).category === "desktop" || DESKTOP_WEBSITE_INPUTS.includes(f),
+  );
+  const desktopNative = desktopInputs.filter((f) => !isDesktopWindowPath(f));
+  const desktop: Decision["jobs"]["desktop"] = broad
+    ? { run: true, mode: "full", reason: broad }
+    : desktopInputs.length === 0
       ? {
-          run: true,
-          reason: `${categories.desktop} desktop application path(s), e.g. ${examples.desktop?.[0]}`,
+          run: false,
+          mode: "none",
+          reason: "no desktop application file and none of the website files it imports changed",
         }
-      : desktopShared.length > 0
+      : onMain
         ? {
             run: true,
-            reason: `${desktopShared.length} website file(s) the desktop application imports, e.g. ${desktopShared[0]}`,
+            mode: "full",
+            reason: `main changed ${desktopInputs.length} desktop input(s), e.g. ${desktopInputs[0]}: every desktop check runs on the release boundary`,
           }
-        : {
-            run: false,
-            reason: "no desktop application file and none of the website files it imports changed",
-          };
+        : desktopNative.length > 0
+          ? {
+              run: true,
+              mode: "full",
+              reason: `${desktopNative.length} desktop path(s) outside the window, e.g. ${desktopNative[0]}`,
+            }
+          : {
+              run: true,
+              mode: "window",
+              reason: has("desktop")
+                ? `${desktopInputs.length} path(s) of the desktop window only, e.g. ${desktopInputs[0]}: no native check reads them`
+                : `${desktopShared.length} website file(s) the desktop window imports, e.g. ${desktopShared[0]}`,
+            };
 
   // The examples install the exact published versions they pin, never the workspace: only a
   // change to an example (or a broad change: tooling, releases, a schedule) can change their run.
@@ -585,9 +680,13 @@ export function resolveRange(
   return { base: mergeBase, head: after };
 }
 
-export function classify(repo: string, ctx: EventContext): Decision {
+export function classify(repo: string, ctx: EventContext, trustedBaseFile?: string): Decision {
   const range = resolveRange(repo, ctx);
   const graph = loadGraph(repo);
+  const trustedBase =
+    trustedBaseFile && ctx.event === "pull_request"
+      ? readTrustedBase(trustedBaseFile, range)
+      : undefined;
   if ("unavailable" in range)
     return decide({
       event: ctx.event,
@@ -604,6 +703,7 @@ export function classify(repo: string, ctx: EventContext): Decision {
     head: range.head,
     files: changedFiles(repo, range.base, range.head),
     graph,
+    trustedBase,
   });
 }
 
@@ -626,6 +726,8 @@ export function outputs(d: Decision): Record<string, string> {
     website: String(d.jobs.website.run),
     "knowledge-host": String(d.jobs.knowledgeHost.run),
     desktop: String(d.jobs.desktop.run),
+    "desktop-mode": d.jobs.desktop.mode,
+    "desktop-matrix": JSON.stringify(desktopMatrix(d.jobs.desktop.mode)),
     examples: String(d.jobs.examples.run),
     "mcp-view": String(d.jobs.mcpView.run),
     decision: JSON.stringify(d),
@@ -642,7 +744,7 @@ export function summary(d: Decision): string {
     "",
     d.broad
       ? `**Broad:** ${cell(d.broad)}`
-      : "**Narrowed:** every changed path has a known category.",
+      : "**Narrowed:** every changed path has a known category, here and on the base branch.",
     "",
     "| Job | Runs | Why |",
     "|---|---|---|",
@@ -681,7 +783,11 @@ export function summary(d: Decision): string {
     ),
     row(
       "Desktop application (tests, browser tests, native tests, packaged smoke)",
-      d.jobs.desktop.run ? "yes" : "skipped",
+      d.jobs.desktop.mode === "full"
+        ? "yes"
+        : d.jobs.desktop.mode === "window"
+          ? "window only: types, component tests, browsers, bundle (Linux)"
+          : "skipped",
       d.jobs.desktop.reason,
     ),
     row(
@@ -732,7 +838,7 @@ if (import.meta.main) {
   let decision: Decision;
   let failed = false;
   try {
-    decision = classify(repo, ctx);
+    decision = classify(repo, ctx, arg("--trusted-base") ?? (env.CI_BASE_DECISION || undefined));
   } catch (error) {
     // A classifier that cannot classify broadens every job, and still fails its own job so the
     // gate reports it.

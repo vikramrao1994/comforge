@@ -1,0 +1,93 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.0",
+  "tag": "desktop/v0.1.0",
+  "commit": "8e85e4adefe8f20e8cc01acace3ffea5143479d1",
+  "channel": "preview",
+  "published": "2026-12-19T16:37:10+01:00",
+  "summary": "The first developer preview: the dispatcher's inbox, jobs, repositories, repository setup, policy editor, remote connections and settings in a desktop window.",
+  "changes": [
+    "The first release."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "unsigned",
+      "label": "supported; unsigned (the system warns before opening it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.0",
+      "commit": "8e85e4adefe8f20e8cc01acace3ffea5143479d1",
+      "target": "aarch64-apple-darwin",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "ebff90c97a42d98106426cd90457347aee41211a9a63e2ff79cf7b902de22ea3"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.0-aarch64-apple-darwin-unsigned-preview.dmg",
+          "sha256": "f3c6a9a72cbbfffba9895b1e4456e94c35ff3cfe017e488eec2e6134d75ed13e",
+          "bytes": 29859118
+        }
+      ]
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.0",
+      "commit": "8e85e4adefe8f20e8cc01acace3ffea5143479d1",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "1ef1241486b422b2bb3749c6712484907f31912a0adf9d88c777f0231af119bc"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.0-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "0ea5c2bbac4557805b2620ec2a52d53e2efd74a3543394cf26e3c247a416b403",
+          "bytes": 42727338
+        },
+        {
+          "name": "comforge-dispatcher-0.1.0-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "0361f03831099f5a4f294af74ac61cba2052d922d01b869ecae92fe0e14dcbcd",
+          "bytes": 122862072
+        }
+      ]
+    }
+  ],
+  "installChecks": [],
+  "feed": null,
+  "defects": [
+    {
+      "target": "aarch64-apple-darwin",
+      "summary": "The disk image matches its checksum, and macOS refuses the application as damaged: the bundle was published without a sealed signature. This file is not offered for download."
+    }
+  ]
+}

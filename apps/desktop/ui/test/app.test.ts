@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App.vue";
 import { POLL_MS, useBridge, useDispatcher } from "../store.ts";
 import ui from "../ui.ts";
-import { DIGEST, event, type Fake, fakeBridge, job } from "./fake.ts";
+import { DIGEST, event, type Fake, fakeBridge, job, update } from "./fake.ts";
 
 let pinia: ReturnType<typeof createPinia>;
 beforeEach(() => {
@@ -37,12 +37,13 @@ const button = (wrapper: Awaited<ReturnType<typeof open>>["wrapper"] | Omit<DOMW
 };
 
 describe("the shell", () => {
-  test("opens on the inbox with what needs attention, and says the build is unsigned", async () => {
+  test("opens on the inbox with what needs attention, and says the build is a preview that is not notarized", async () => {
     const { wrapper } = await open(fakeBridge());
     expect(wrapper.find("h1").text()).toBe("Inbox");
     expect(wrapper.text()).toContain("Approval required");
     expect(wrapper.text()).toContain("#42 WIDGET-42");
-    expect(wrapper.text()).toContain("Unsigned preview");
+    expect(wrapper.text()).toContain("Developer preview");
+    expect(wrapper.text()).not.toContain("Unsigned preview");
     expect(wrapper.text()).toContain("Listening · Attended");
     expect(wrapper.find('nav button[aria-current="page"]').text()).toContain("Inbox");
     wrapper.unmount();
@@ -358,6 +359,90 @@ describe("connections", () => {
     expect(wrapper.find('input[type="password"]').exists()).toBe(false);
     await button(wrapper, "Open github.com/login/device").trigger("click");
     expect(bridge.calls.find((c) => c.name === "openLink")?.args[0]).toBe("github-device");
+    wrapper.unmount();
+  });
+
+  test("updates: a check, an offer with its notes as text, a download, and an installation the window only asks for", async () => {
+    const bridge = fakeBridge({ runtime: "stopped", offers: true });
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "settings" });
+    await flushPromises();
+    const panel = () => wrapper.get('[aria-labelledby="app-updates"]');
+    expect(panel().text()).toContain("Up to date");
+    expect(panel().text()).toContain("0.1.1");
+    await button(panel(), "Check for updates").trigger("click");
+    await flushPromises();
+    expect(panel().text()).toContain("Version 0.1.2 is available");
+    // Notes come from the feed: text in a <pre>, never markup.
+    expect(panel().get("pre").text()).toContain("Fixes the job timeline.");
+    expect(panel().get("pre").element.children.length).toBe(0);
+    // The top bar says so on every screen.
+    expect(wrapper.get("header").text()).toContain("Update 0.1.2");
+    await button(panel(), "Download 0.1.2").trigger("click");
+    await flushPromises();
+    expect(panel().text()).toContain("Downloaded and verified");
+    await button(panel(), "Install and restart").trigger("click");
+    await flushPromises();
+    // No argument reaches the native side: no URL, no version, no path.
+    for (const name of ["updateCheck", "updateDownload", "updateInstall"])
+      expect([name, bridge.calls.filter((c) => c.name === name).map((c) => c.args)]).toEqual([name, [[]]]);
+    expect(panel().text()).toContain("Installed · restart to finish");
+    expect(
+      panel()
+        .findAll("button")
+        .map((b) => b.text()),
+    ).not.toContain("Check for updates");
+    wrapper.unmount();
+  });
+
+  test("updates: a downloaded update waits while the dispatcher listens, and a failure says what happened", async () => {
+    const bridge = fakeBridge({ runtime: "listening", offers: true });
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "settings" });
+    await flushPromises();
+    const panel = () => wrapper.get('[aria-labelledby="app-updates"]');
+    await button(panel(), "Check for updates").trigger("click");
+    await flushPromises();
+    await button(panel(), "Download 0.1.2").trigger("click");
+    await flushPromises();
+    expect(panel().text()).toContain("waiting for the dispatcher to stop");
+    expect(panel().text()).toContain("The dispatcher is listening.");
+    expect(button(panel(), "Install and restart").attributes("disabled")).toBeDefined();
+    expect(bridge.count("updateInstall")).toBe(0);
+    // A refused signature: the reason and its code, and a way to check again.
+    bridge.state.update = update({
+      status: "failed",
+      problem: { code: "update-signature", message: "The download was refused: its signature did not verify." },
+    });
+    await tick();
+    expect(panel().get('[role="alert"]').text()).toContain("its signature did not verify");
+    expect(panel().text()).toContain("update-signature");
+    expect(button(panel(), "Check for updates").attributes("disabled")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  test("updates: a build that cannot update says why, offers no control, and the preferences are saved whole", async () => {
+    const unavailable = fakeBridge({ update: update({ status: "unavailable", reason: "This build carries no update verification key.", checkedAt: null }) });
+    const first = await open(unavailable);
+    first.store.go({ name: "settings" });
+    await flushPromises();
+    const text = first.wrapper.get('[aria-labelledby="app-updates"]').text();
+    expect(text).toContain("This build carries no update verification key.");
+    expect(first.wrapper.get('[aria-labelledby="app-updates"]').findAll("button")).toHaveLength(0);
+    first.wrapper.unmount();
+
+    pinia = createPinia();
+    setActivePinia(pinia);
+    const bridge = fakeBridge();
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "settings" });
+    await flushPromises();
+    const panel = wrapper.get('[aria-labelledby="app-updates"]');
+    await panel.findAll('[role="checkbox"]')[1]?.trigger("click");
+    await button(panel, "Save update preferences").trigger("click");
+    await flushPromises();
+    const [saved] = bridge.calls.find((c) => c.name === "prefsSave")?.args as [Record<string, unknown>];
+    expect(saved).toMatchObject({ updateCheck: true, updateInstall: true, closeBehavior: "ask", notifyApproval: false });
     wrapper.unmount();
   });
 });

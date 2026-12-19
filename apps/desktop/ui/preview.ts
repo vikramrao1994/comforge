@@ -8,13 +8,29 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
-import { event, type Fake, fakeBridge, job } from "./test/fake.ts";
+import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
 import ui from "./ui.ts";
 
 const id = (n: number) => `job-${String(n).repeat(32)}`;
 const scenarios: Record<string, () => Fake> = {
   empty: () => fakeBridge({ configured: false, jobs: [] }),
   signin: () => fakeBridge({ configured: false, jobs: [], github: false }),
+  // An update is offered while nothing runs: the Updates panel in Settings.
+  update: () =>
+    fakeBridge({
+      jobs: [],
+      runtime: "stopped",
+      offers: true,
+      update: update({
+        status: "available",
+        available: {
+          version: "0.1.2",
+          notes:
+            "Synthetic release notes for this preview.\n\n- The job timeline keeps its place after a refresh.\n- Clearer wording when a check before launch fails.",
+          published: "2026-12-20T10:00:00.000Z",
+        },
+      }),
+    }),
   inbox: () =>
     fakeBridge({
       jobs: [

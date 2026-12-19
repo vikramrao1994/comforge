@@ -1,0 +1,34 @@
+{
+ "desktop 1440x900": {
+  "lcpMs": 120,
+  "lcpRangeMs": [
+   116,
+   120
+  ],
+  "lcpElement": "h1#hero-title",
+  "cls": 0,
+  "transferredBytes": {
+   "document": 128852,
+   "script": 1127080,
+   "image": 0,
+   "other": 395230,
+   "requests": 74
+  }
+ },
+ "phone 390x844, 4x CPU, slow 4G": {
+  "lcpMs": 3792,
+  "lcpRangeMs": [
+   3772,
+   3864
+  ],
+  "lcpElement": "h1#hero-title",
+  "cls": 0,
+  "transferredBytes": {
+   "document": 128852,
+   "script": 841006,
+   "image": 0,
+   "other": 353650,
+   "requests": 51
+  }
+ }
+}

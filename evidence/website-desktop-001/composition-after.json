@@ -1,0 +1,282 @@
+{
+  "320": {
+    "height": 16285,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Different agents. One engineering context.",
+        "id": "connected-title",
+        "y": 1424
+      },
+      {
+        "text": "Don't take our word for it. Watch the work.",
+        "id": "session-title",
+        "y": 4381
+      },
+      {
+        "text": "Every session starts with what your team decided.",
+        "id": "knowledge-title",
+        "y": 5671
+      },
+      {
+        "text": "Rules your agents can't talk their way past.",
+        "id": "governance-title",
+        "y": 7112
+      },
+      {
+        "text": "From a specification to a pull request you can trust.",
+        "id": "delivery-title",
+        "y": 10595
+      },
+      {
+        "text": "Evidence over promises.",
+        "id": "measured",
+        "y": 12239
+      },
+      {
+        "text": "Your repository. Your agents. Your rules.",
+        "id": "start-title",
+        "y": 13841
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 15709
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 15933
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 16157
+      }
+    ]
+  },
+  "390": {
+    "height": 15245,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Different agents. One engineering context.",
+        "id": "connected-title",
+        "y": 1351
+      },
+      {
+        "text": "Don't take our word for it. Watch the work.",
+        "id": "session-title",
+        "y": 4049
+      },
+      {
+        "text": "Every session starts with what your team decided.",
+        "id": "knowledge-title",
+        "y": 5236
+      },
+      {
+        "text": "Rules your agents can't talk their way past.",
+        "id": "governance-title",
+        "y": 6507
+      },
+      {
+        "text": "From a specification to a pull request you can trust.",
+        "id": "delivery-title",
+        "y": 9758
+      },
+      {
+        "text": "Evidence over promises.",
+        "id": "measured",
+        "y": 11365
+      },
+      {
+        "text": "Your repository. Your agents. Your rules.",
+        "id": "start-title",
+        "y": 12970
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 14669
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 14893
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 15117
+      }
+    ]
+  },
+  "768": {
+    "height": 13170,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Different agents. One engineering context.",
+        "id": "connected-title",
+        "y": 1399
+      },
+      {
+        "text": "Don't take our word for it. Watch the work.",
+        "id": "session-title",
+        "y": 3882
+      },
+      {
+        "text": "Every session starts with what your team decided.",
+        "id": "knowledge-title",
+        "y": 4991
+      },
+      {
+        "text": "Rules your agents can't talk their way past.",
+        "id": "governance-title",
+        "y": 6071
+      },
+      {
+        "text": "From a specification to a pull request you can trust.",
+        "id": "delivery-title",
+        "y": 9131
+      },
+      {
+        "text": "Evidence over promises.",
+        "id": "measured",
+        "y": 10288
+      },
+      {
+        "text": "Your repository. Your agents. Your rules.",
+        "id": "start-title",
+        "y": 11389
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 12706
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 12930
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 12930
+      }
+    ]
+  },
+  "1024": {
+    "height": 11820,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Different agents. One engineering context.",
+        "id": "connected-title",
+        "y": 1158
+      },
+      {
+        "text": "Don't take our word for it. Watch the work.",
+        "id": "session-title",
+        "y": 3601
+      },
+      {
+        "text": "Every session starts with what your team decided.",
+        "id": "knowledge-title",
+        "y": 4759
+      },
+      {
+        "text": "Rules your agents can't talk their way past.",
+        "id": "governance-title",
+        "y": 5735
+      },
+      {
+        "text": "From a specification to a pull request you can trust.",
+        "id": "delivery-title",
+        "y": 7947
+      },
+      {
+        "text": "Evidence over promises.",
+        "id": "measured",
+        "y": 9182
+      },
+      {
+        "text": "Your repository. Your agents. Your rules.",
+        "id": "start-title",
+        "y": 10289
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 11580
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 11580
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 11580
+      }
+    ]
+  },
+  "1440": {
+    "height": 11443,
+    "overflowX": false,
+    "headings": [
+      {
+        "text": "Different agents. One engineering context.",
+        "id": "connected-title",
+        "y": 1367
+      },
+      {
+        "text": "Don't take our word for it. Watch the work.",
+        "id": "session-title",
+        "y": 3917
+      },
+      {
+        "text": "Every session starts with what your team decided.",
+        "id": "knowledge-title",
+        "y": 5027
+      },
+      {
+        "text": "Rules your agents can't talk their way past.",
+        "id": "governance-title",
+        "y": 5796
+      },
+      {
+        "text": "From a specification to a pull request you can trust.",
+        "id": "delivery-title",
+        "y": 8074
+      },
+      {
+        "text": "Evidence over promises.",
+        "id": "measured",
+        "y": 9061
+      },
+      {
+        "text": "Your repository. Your agents. Your rules.",
+        "id": "start-title",
+        "y": 10224
+      },
+      {
+        "text": "Product",
+        "id": "",
+        "y": 11203
+      },
+      {
+        "text": "Project",
+        "id": "",
+        "y": 11203
+      },
+      {
+        "text": "Build",
+        "id": "",
+        "y": 11203
+      }
+    ]
+  }
+}

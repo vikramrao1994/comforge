@@ -69,7 +69,7 @@ test.describe("layout", () => {
     await context.close();
   });
 
-  test("the hero shows the claim, what no lock-in means, both actions and the constellation in the first screen", async ({
+  test("the hero shows the claim, what no lock-in means, the actions and a capture of the product in the first screen", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -98,15 +98,50 @@ test.describe("layout", () => {
     await expect(qualifier).toContainText(
       "Not a promise of zero migration cost or universal compatibility",
     );
-    // The signature visual takes most of the hero's width; install and client detail are in adoption.
-    const share = await page.getByTestId("constellation").evaluate((n) => {
+    // The product's picture takes most of the hero's width: a capture of the desktop application's
+    // inbox, one image per theme, with its dimensions set (no layout shift) and a caption that says
+    // what it is. Install and client detail are in adoption.
+    const capture = page.locator("[data-hero-capture]");
+    const share = await capture.evaluate((n) => {
       const hero = n.closest("section") as HTMLElement;
       return n.getBoundingClientRect().width / hero.getBoundingClientRect().width;
     });
     expect(share).toBeGreaterThan(0.5);
+    const image = capture.locator("img:visible");
+    await expect(image).toHaveCount(1);
+    await expect(image).toBeInViewport();
+    expect(await image.getAttribute("alt")).toMatch(/inbox/i);
+    expect(await image.getAttribute("src")).toMatch(
+      /^\/desktop\/captures\/\d+\.\d+\.\d+\/inbox-light\.webp$/,
+    );
+    // It is fetched when it is about to be seen, not ahead of the headline; on this screen that is at once.
+    expect(await image.getAttribute("loading")).toBe("lazy");
+    await expect
+      .poll(() =>
+        image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 1000),
+      )
+      .toBe(true);
+    for (const attribute of ["width", "height"])
+      expect(Number(await image.getAttribute(attribute))).toBeGreaterThan(500);
+    // It is a picture of an optional preview over synthetic data, and says so beside the picture.
+    await expect(capture.locator("figcaption")).toContainText(
+      "Optional, local, and a developer preview",
+    );
+    await expect(capture.locator("figcaption")).toContainText(
+      "the released window over synthetic data",
+    );
+    await expect(page.getByRole("link", { name: "Desktop preview" }).first()).toHaveAttribute(
+      "href",
+      "/desktop",
+    );
     await expect(page.locator("section[aria-labelledby=hero-title]")).not.toContainText(
       "npm install",
     );
+    // The map of what Comforge connects now opens the connected-agents chapter.
+    await expect(page.locator("#connected-agents").getByTestId("constellation")).toHaveCount(1);
+    await expect(
+      page.locator("section[aria-labelledby=hero-title]").getByTestId("constellation"),
+    ).toHaveCount(0);
   });
 
   test("display sizes follow the scale: 36–48 px on a phone, chapter headings 48–72 px on a desktop", async ({

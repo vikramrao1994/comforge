@@ -43,7 +43,13 @@ Rules for new assets:
   that follows its theme toggle.
 - **Accessible.** Every SVG has a `<title>` and a `<desc>` that states its content in words;
   Markdown images have alt text; every demo has a text transcript.
-- **Small.** SVG over raster; the only raster image is the social preview GitHub requires.
+- **Small.** SVG over raster. Two kinds of raster image exist: the social preview GitHub requires, and the
+  captures of the desktop application the website shows (`apps/website/public/desktop/captures/`,
+  WebP, at most 160,000 B each and 2,000,000 B in all). A capture is made by
+  `apps/website/scripts/capture-desktop.ts` from a released commit, listed with its checksum in
+  `apps/website/data/desktop-captures.json`, and labelled where it is shown as the released window
+  over synthetic data. No other screenshot is committed: evidence screenshots go to the issue or
+  pull request as artifacts.
   Budget: 10 KB per chart or demo SVG; 35,000 B per documentation diagram rendered from a Mermaid
   fence (raised on issue #145 from 10 KB, which needed an exception for the lifecycle state
   diagram; none is needed now). An exception is named with its reason next to the generator and

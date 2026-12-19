@@ -48,6 +48,8 @@ jobs:
       website: ${{ steps.classify.outputs.website }}
       knowledge-host: ${{ steps.classify.outputs.knowledge-host }}
       desktop: ${{ steps.classify.outputs.desktop }}
+      desktop-mode: ${{ steps.classify.outputs.desktop-mode }}
+      desktop-matrix: ${{ steps.classify.outputs.desktop-matrix }}
       examples: ${{ steps.classify.outputs.examples }}
       mcp-view: ${{ steps.classify.outputs.mcp-view }}
       decision: ${{ steps.classify.outputs.decision }}
@@ -59,6 +61,22 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.1
+      # A pull request is first classified by the classifier of its base branch, from a checkout of
+      # exactly that commit: where that one calls the change broad, the next step does too, so a
+      # change to the routing cannot narrow itself (docs/contributing/ci.md#the-base-branchs-decision).
+      # If it fails or writes nothing, the next step finds no decision and runs everything.
+      - name: The base branch's own classification (pull requests)
+        if: github.event_name == 'pull_request'
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          CI_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$CI_PR_BASE" in
+            *[!0-9a-f]*|"") echo "The base commit is not a commit id: no base decision."; exit 0 ;;
+          esac
+          git worktree add --detach "$RUNNER_TEMP/base" "$CI_PR_BASE" >/dev/null 2>&1 || { echo "The base commit could not be checked out: no base decision."; exit 0; }
+          env -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY bun "$RUNNER_TEMP/base/tooling/ci/impact.ts" --out "$RUNNER_TEMP/base-impact.json" >/dev/null || echo "The base branch's classifier failed: no base decision."
       # No install: the classifier imports only the repository's own files. Event values arrive
       # as environment variables and changed paths come from `git diff -z`; neither is ever part
       # of a command line.
@@ -71,6 +89,7 @@ jobs:
           CI_PR_HEAD: ${{ github.event.pull_request.head.sha }}
           CI_PUSH_BEFORE: ${{ github.event.before }}
           CI_PUSH_AFTER: ${{ github.event.after }}
+          CI_BASE_DECISION: ${{ github.event_name == 'pull_request' && format('{0}/base-impact.json', runner.temp) || '' }}
         run: bun tooling/ci/impact.ts --out ci-impact.json
       - name: Upload the routing decision
         if: always()
@@ -474,6 +493,12 @@ jobs:
   # nothing published: the installers are unsigned candidates kept as a workflow artifact.
   # Publication is .github/workflows/desktop-release.yml. Not a required check: skipped as a job
   # when routed off.
+  #
+  # Two modes, chosen by the classifier (tooling/ci/impact.ts, `desktop-mode`). `full`: everything
+  # above on both targets. `window`: a change to the Vue window alone, which no native check reads:
+  # its types, component tests, both browser engines and the production bundle, on Linux only. The
+  # cells come from the classifier as constants (`desktop-matrix`); without a decision both run in
+  # full. The job reports the mode it ran, and the gate compares it with the decision.
   desktop:
     name: Desktop application · ${{ matrix.target }}
     needs: impact
@@ -481,9 +506,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+        include: ${{ fromJSON(needs.impact.outputs.desktop-matrix || '[{"os":"macos-latest","target":"aarch64-apple-darwin"},{"os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -491,6 +514,9 @@ jobs:
         working-directory: apps/desktop
     env:
       TARGET: ${{ matrix.target }} # read from the environment: never spliced into a command
+      MODE: ${{ needs.impact.outputs.desktop-mode == 'window' && 'window' || 'full' }}
+    outputs:
+      executed: ${{ steps.done.outputs.executed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -499,7 +525,7 @@ jobs:
         with:
           bun-version: 1.4.1
       - name: System libraries of the Linux webview, tray and credential store
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.MODE == 'full'
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev pkg-config patchelf xvfb
@@ -508,6 +534,7 @@ jobs:
       - name: Types (engine bridge, window, scripts)
         run: bun run check:types
       - name: Engine bridge tests (the pinned CLI and dispatcher, no network)
+        if: env.MODE == 'full'
         run: bun run test:engine
       - name: Window component tests
         run: bun run test:ui
@@ -515,24 +542,31 @@ jobs:
         run: bunx playwright install --with-deps webkit chromium
       - name: Window in WebKit and Chromium (content security policy, accessibility, keyboard)
         run: bun run test:e2e
+      - name: The window's production bundle (window mode; the full mode builds it with the engine)
+        if: env.MODE == 'window'
+        run: bun run ui:build
       - name: Stage the bundled engine and build the window
+        if: env.MODE == 'full'
         run: |
           bun run engine:build -- --target "$TARGET"
           bun run ui:build
       - name: Native format and lints (rustfmt, clippy with warnings as errors)
+        if: env.MODE == 'full'
         working-directory: apps/desktop/src-tauri
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
       - name: Native tests (supervisor, locks, configuration writes, the real engine)
+        if: env.MODE == 'full'
         run: bun run test:native
-      - name: Build the installers (unsigned candidates)
+      - name: Build the installers (candidates; macOS signed ad hoc, nothing notarized)
+        if: env.MODE == 'full'
         run: bunx tauri build --target "$TARGET"
       - name: Packaged smoke test (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.MODE == 'full'
         run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --launch
       - name: Packaged smoke test (Linux package, unpacked)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.MODE == 'full'
         run: |
           mkdir -p "$RUNNER_TEMP/package"
           dpkg-deb -x "src-tauri/target/$TARGET/release/bundle/deb/"*.deb "$RUNNER_TEMP/package"
@@ -549,6 +583,9 @@ jobs:
             apps/desktop/test-results/screens
           retention-days: 14
           if-no-files-found: ignore
+      - name: Report what ran
+        id: done
+        run: echo "executed=$MODE" >> "$GITHUB_OUTPUT"
 
   gate:
     name: CI gate

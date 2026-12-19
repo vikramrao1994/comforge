@@ -39,6 +39,7 @@ The rest depends on the categories of the changed paths. On a pull request:
 | `apps/website/**`, `wrangler.jsonc` | website | none | no | no | yes |
 | `apps/knowledge-mcp/**` | knowledge-host | none | no | no | no |
 | `apps/desktop/**` | desktop | none | no | no | no |
+| `releases/desktop/**` | release | full | yes | yes | yes |
 | `packages/<id>/**`, `tests/<id>/**` | package | that package, every package that depends on it, and `tests/` | if `cli` is affected | yes | if a manifest or changelog changed |
 | `docs/**`, `README.md`, `llms.txt`, `LICENSE` | docs | `tests/` | no | no | if under `docs/` |
 | `examples/typescript/**` | examples | `tests/`, and the TypeScript examples job | no | no | no |
@@ -53,10 +54,17 @@ The desktop application job (`desktop`) runs for a `desktop` change, for a chang
 two website files the application imports (its stylesheet and its logo, `DESKTOP_WEBSITE_INPUTS`
 in `tooling/ci/impact.ts`) and for a broad change. It installs `apps/desktop`'s own lockfile, which
 pins the published packages the application bundles, so a package change in the workspace cannot
-change its result. On macOS and Linux it type-checks, tests the engine bridge and the window, runs
-the window in WebKit and Chromium, runs the native tests, builds unsigned installers and
-smoke-tests the packaged application. It signs and publishes nothing: that is
-`desktop-release.yml`, from an owner's tag.
+change its result. It has two modes, and reports which one it ran:
+
+| Mode | When | Runs | Runners |
+|---|---|---|---|
+| `full` | anything under `apps/desktop` outside the window (Rust, Tauri configuration and capabilities, the engine bridge, the release scripts, the manifest, either lockfile, the release intent), a mix, a broad change, and every push to `main` | types, the engine bridge and window tests, the window in WebKit and Chromium, rustfmt and clippy, the native tests, the installers, the packaged smoke test (on macOS it also fails on a bundle that is not sealed) | macOS and Linux |
+| `window` | only the window: `apps/desktop/ui/**`, `e2e/**`, `index.html`, `preview.html`, the Vite and Playwright configuration, or one of the two website files it imports | types, the window tests, the window in WebKit and Chromium, the production bundle | Linux |
+
+It signs and publishes nothing: that is `desktop-release.yml`, which starts from a release intent
+merged to `main` ([release](../guides/dispatcher-desktop.md#release)). A change to the intent
+(`apps/desktop/release.json`) is a `full` change, so a release is never built from a commit whose
+native checks were skipped.
 
 The knowledge host job (`knowledge-host`) runs for a `knowledge-host` change, for any change under
 `docs/` (the host's corpus) and for a broad change. It installs `apps/knowledge-mcp`'s own lockfile,
@@ -107,6 +115,7 @@ import in package source.
 | A docs change skips package suites | No package test reaches above its package, except into `examples/`, which is a shared path | `tests/ci/impact.test.ts` ("docs only skips package suites") |
 | An example change skips package suites, and a package change skips the examples job | No file under `packages/` or `tests/<id>/` reads `examples/typescript/`, and every example pins a published version, never a workspace path | `tests/ci/impact.test.ts` ("examples are isolated") |
 | A package change skips unrelated package suites | The dependency graph, as above | `tests/ci/impact.test.ts` ("dependency graph") |
+| A change to the desktop window skips the native lints, native tests, installers, packaged smoke test and the macOS runner | Nothing in `apps/desktop/src-tauri`, `engine` or `scripts` reads a window file by path; the packaged window is the bundle the window mode builds (`frontendDist`, `ui:build`); every push to `main` runs the full mode before anything is released | `tests/ci/impact.test.ts` ("the desktop window is isolated") |
 | A knowledge host change skips package and repository suites, and a package change skips the host | Nothing outside `apps/knowledge-mcp` reads it except the routing files; the host imports no workspace source and pins exact published versions from its own lockfile | `tests/ci/impact.test.ts` ("knowledge host only skips the library", "the knowledge host reads no workspace source") |
 
 If one of these stops being true, the test fails and names the file. Fix the dependency or move
@@ -133,7 +142,9 @@ Each job that runs reports what it did in an `executed` output: the test plan's 
 - the decision is missing or unreadable.
 
 A routed-off job may report the no-op or be skipped as a job; the gate accepts either, and only
-for a job the decision routed off.
+for a job the decision routed off. The desktop job reports its mode the same way: a native change
+whose job ran only the window's checks fails the gate, and so does a window change whose job ran
+everything.
 
 `bun tooling/verifyRuleset.ts --exact` checks that the live ruleset requires exactly these two
 checks, with every other protection of the file. The release workflow's proof of green CI for a
@@ -165,6 +176,26 @@ bun tooling/verifyRuleset.ts --file .github/rulesets/protect-main.stage-1.json -
 ```
 
 Delete the variable first: the reverse order briefly blocks merges. Both steps are owner actions.
+
+## The base branch's decision
+
+A pull request can change the classifier that classifies it. So in CI a pull request is classified
+twice: first by the classifier of its base commit, run from a checkout of exactly that commit,
+then by its own. Where the base branch's classifier calls the change broad, or leaves no readable
+decision about the same two commits, the pull request's decision is broad too
+(`readTrustedBase` in `tooling/ci/impact.ts`, `--trusted-base`).
+
+- A change to the routing is a `shared` path for the base branch's classifier, so it runs
+  everything, whatever the changed classifier would say about itself.
+- A new top-level path is `unknown` there until the change that gives it a category is merged.
+- The base branch can only broaden. It never narrows what the pull request's own classifier calls
+  broad, and only `broad` is read from its decision, so the two may differ in every other field.
+- Pushes, the schedule and manual runs are not held to a base branch: they run everything anyway.
+
+What this does not do: the workflow file itself comes from the pull request, as on every
+`pull_request` run, so a change to `.github/workflows/ci.yml` could remove the step. That file is
+a protected path (`governance/modified` in the security check) and every change to it is reviewed;
+the required checks and the gate's names are the owner's ruleset, which no pull request can change.
 
 ## Untrusted input
 
@@ -266,6 +297,7 @@ docs/**
 evidence/benchmarks/**
 releases/records/**
 releases/baseline/**
+releases/desktop/**
 packages/*/package.json
 packages/*/CHANGELOG.md
 tooling/benchmarks/guided.ts
@@ -292,9 +324,33 @@ revert the commit on `main`.
 
 ## Changing the routing
 
-1. Add or move a row in `categorize` (`tooling/ci/impact.ts`) and in the table above.
+1. Add or move a row in `categorize` (`tooling/ci/impact.ts`) and in the table above. The pull
+   request that does it runs everything: the base branch does not know the new routing yet
+   ([the base branch's decision](#the-base-branchs-decision)).
 2. Add a case to `tests/ci/impact.test.ts`. "Every top-level entry of the repository has a
    category" fails for a new top-level path until it has a row.
 3. A new CI job goes into `EXPECTED_JOBS` (`tooling/ci/gate.ts`) and the gate's `needs`.
 4. Prefer the broader category when unsure. A skipped test that should have run costs more than
    a test that ran without need.
+
+## What a run costs
+
+Measured on 40 completed runs of this workflow, 16 to 19 December 2026
+([report](../reports/website-desktop-001.md#ci-what-was-measured-and-what-changed)). Runner minutes
+are each job's duration rounded up to a whole minute, as billed.
+
+| Runs | Wall clock | Linux minutes | macOS minutes |
+|---|---|---|---|
+| 23 successful pull request runs, median | 23 min | 40 | 61 (32 to 72) |
+| 12 pushes to `main` (every job), median | 23 min | 42.5 | 59.5 (55 to 67) |
+| A pull request whose tests were `selected` (run 50466345604) | 13 min | 31 | 32 |
+| The desktop job alone, `full`, per target (7 jobs) | 6.5 to 10.3 min | 8 to 9 | 6.5 to 10.3 |
+
+One test cell takes a median of 19.3 minutes on macOS and 7.0 on Linux (69 cells each).
+
+Three macOS test cells are the critical path and the largest cost of almost every run: each runs
+the whole suite once per Node version. They are part of the release proof for a commit on `main`
+(`tooling/release/candidate.ts` names every cell), so this change leaves them as they are; what it
+would take to run the Bun-only suites once per system is in the report. The desktop job's `window`
+mode has no run to measure yet: it first applies to a pull request opened after this change is on
+`main`.

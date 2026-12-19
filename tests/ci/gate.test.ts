@@ -15,6 +15,8 @@ const WEBSITE_ONLY = decision(["apps/website/app/app.vue"]);
 const PACKAGE_ONLY = decision(["packages/mcp/src/server.ts"]);
 const KNOWLEDGE_ONLY = decision(["skills/a/SKILL.md"]);
 const EXAMPLES_ONLY = decision(["examples/typescript/secure-agent-workflow/src/check.ts"]);
+const DESKTOP_WINDOW = decision(["apps/desktop/ui/App.vue"]);
+const DESKTOP_NATIVE = decision(["apps/desktop/src-tauri/src/main.rs"]);
 
 /** What the workflow's `needs` context looks like when every job did what `raw` decided. */
 function faithful(raw: string): Record<string, { result: string; outputs: Record<string, string> }> {
@@ -27,7 +29,7 @@ function faithful(raw: string): Record<string, { result: string; outputs: Record
     rehearsal: { result: "success", outputs: { executed: d.jobs.rehearsal.run ? "full" : "none" } },
     website: { result: d.jobs.website.run ? "success" : "skipped", outputs: {} },
     "knowledge-host": { result: d.jobs.knowledgeHost.run ? "success" : "skipped", outputs: {} },
-    desktop: { result: d.jobs.desktop.run ? "success" : "skipped", outputs: {} },
+    desktop: d.jobs.desktop.run ? { result: "success", outputs: { executed: d.jobs.desktop.mode } } : { result: "skipped", outputs: {} },
     examples: { result: d.jobs.examples.run ? "success" : "skipped", outputs: {} },
     "mcp-view": { result: d.jobs.mcpView.run ? "success" : "skipped", outputs: {} },
   };
@@ -49,10 +51,39 @@ describe("the gate passes only what the decision describes", () => {
     ["a package-only run", PACKAGE_ONLY],
     ["a knowledge-only run", KNOWLEDGE_ONLY],
     ["an examples-only run", EXAMPLES_ONLY],
+    ["a desktop window run", DESKTOP_WINDOW],
+    ["a desktop native run", DESKTOP_NATIVE],
   ])("%s that did exactly what was decided", (_name, raw) => {
     expect(evaluate(faithful(raw), raw)).toMatchObject({ ok: true, problems: [] });
   });
 
+  test("the desktop job must report the mode that was decided: the window's checks are not the native ones", () => {
+    expect(JSON.parse(DESKTOP_WINDOW).jobs.desktop.mode).toBe("window");
+    expect(JSON.parse(DESKTOP_NATIVE).jobs.desktop.mode).toBe("full");
+    // A native change whose job ran only the window's checks is a false success.
+    expect(evaluate(withJob(DESKTOP_NATIVE, "desktop", { executed: "window" }), DESKTOP_NATIVE).problems).toEqual([
+      "desktop: expected success, executed full; got success, executed window",
+    ]);
+    // More than decided is a mismatch too, and so is a run that reports nothing.
+    expect(evaluate(withJob(DESKTOP_WINDOW, "desktop", { executed: "full" }), DESKTOP_WINDOW).ok).toBe(false);
+    expect(evaluate(withJob(DESKTOP_NATIVE, "desktop", { executed: "" }), DESKTOP_NATIVE).ok).toBe(false);
+    for (const result of ["skipped", "failure", "cancelled"])
+      expect([result, evaluate(withJob(DESKTOP_WINDOW, "desktop", { result }), DESKTOP_WINDOW).ok]).toEqual([result, false]);
+    // Where it was routed off, a run is as wrong as a skip elsewhere.
+    expect(evaluate(withJob(WEBSITE_ONLY, "desktop", { result: "success", executed: "full" }), WEBSITE_ONLY).ok).toBe(false);
+    // A decision whose mode contradicts `run`, or names no known mode, is not a decision.
+    for (const desktop of [
+      { run: true, mode: "none", reason: "x" },
+      { run: false, mode: "full", reason: "x" },
+      { run: true, mode: "some", reason: "x" },
+      { run: true, reason: "x" },
+    ]) {
+      const d = JSON.parse(DESKTOP_NATIVE);
+      d.jobs.desktop = desktop;
+      const raw = JSON.stringify(d);
+      expect(evaluate(faithful(DESKTOP_NATIVE), raw).problems).toContain("the impact decision is missing or unreadable; every job must have run in full");
+    }
+  });
   test("the examples job runs only where it was decided, and may not be skipped there", () => {
     expect(JSON.parse(EXAMPLES_ONLY).jobs.examples.run).toBe(true);
     expect(JSON.parse(PACKAGE_ONLY).jobs.examples.run).toBe(false);

@@ -98,7 +98,12 @@ describe("ci.yml", () => {
       for (const s of job.steps) if (s.run) expect([name, s.run.includes(expr("").slice(0, 3))]).toEqual([name, false]);
     const classify = wf.jobs.impact?.steps.find((s) => s.id === "classify");
     expect(classify?.run).toBe("bun tooling/ci/impact.ts --out ci-impact.json");
-    expect(Object.keys(classify?.env ?? {}).sort()).toEqual(["CI_EVENT", "CI_PR_BASE", "CI_PR_HEAD", "CI_PUSH_AFTER", "CI_PUSH_BEFORE", "CI_REF"].sort());
+    expect(Object.keys(classify?.env ?? {}).sort()).toEqual(
+      ["CI_BASE_DECISION", "CI_EVENT", "CI_PR_BASE", "CI_PR_HEAD", "CI_PUSH_AFTER", "CI_PUSH_BEFORE", "CI_REF"].sort(),
+    );
+    // The base branch's decision reaches the classifier as a file path the workflow composes from
+    // the runner's own temporary directory, never from the event.
+    expect(classify?.env?.CI_BASE_DECISION).toBe(expr("github.event_name == 'pull_request' && format('{0}/base-impact.json', runner.temp) || ''"));
     // The classifier runs before any install: no dependency's code sees the event.
     expect(wf.jobs.impact?.steps.some((s) => (s.run ?? "").includes("install"))).toBe(false);
   });
@@ -181,6 +186,26 @@ describe("ci.yml", () => {
       expect([needle, at(needle) >= 0]).toEqual([needle, true]);
     expect(at("bun run test:native")).toBeLessThan(at("tauri build"));
     expect(at("tauri build")).toBeLessThan(at("bun run smoke"));
+    // Two modes (tooling/ci/impact.ts): the window's checks run in both; everything the window
+    // mode leaves out is a step that runs only in full, and without a decision the mode is full.
+    const env = (job as unknown as { env: Record<string, string> }).env;
+    expect(env.MODE).toBe(expr("needs.impact.outputs.desktop-mode == 'window' && 'window' || 'full'"));
+    const cond = (needle: string) => String((job.steps.find((s) => (s.run ?? "").includes(needle)) as { if?: string }).if ?? "");
+    for (const needle of ["bun run check:types", "bun run test:ui", "bun run test:e2e"]) expect([needle, cond(needle)]).toEqual([needle, ""]);
+    for (const needle of ["bun run test:engine", "engine:build", "cargo clippy", "bun run test:native", "tauri build"])
+      expect([needle, cond(needle)]).toEqual([needle, "env.MODE == 'full'"]);
+    for (const step of job.steps.filter((s) => (s.run ?? "").includes("bun run smoke"))) expect((step as { if?: string }).if).toContain("env.MODE == 'full'");
+    const windowBundle = job.steps.find((s) => (s as { if?: string }).if === "env.MODE == 'window'") as { run: string };
+    expect(windowBundle.run).toBe("bun run ui:build");
+    // The cells are constants the classifier chose; the fallback is both targets.
+    const matrix = (job as unknown as { strategy: { matrix: { include: string } } }).strategy.matrix.include;
+    expect(matrix).toContain("fromJSON(needs.impact.outputs.desktop-matrix ||");
+    expect(JSON.parse(matrix.slice(matrix.indexOf("'[") + 1, matrix.lastIndexOf("]'") + 1))).toEqual([
+      { os: "macos-latest", target: "aarch64-apple-darwin" },
+      { os: "ubuntu-latest", target: "x86_64-unknown-linux-gnu" },
+    ]);
+    expect((job as unknown as { outputs: { executed: string } }).outputs.executed).toBe(expr("steps.done.outputs.executed"));
+    expect(job.steps.at(-1)?.run).toBe('echo "executed=$MODE" >> "$GITHUB_OUTPUT"');
   });
   test("the knowledge host job runs unless the decision says no, installs only its own lockfile and uploads nothing", () => {
     const job = wf.jobs["knowledge-host"] as Job;
