@@ -305,6 +305,13 @@ function hygieneRepo(): string {
     ".github/rulesets/protect-main.json",
     "docs/contributing/reuse.md",
     "tsconfig.json",
+    // The desktop application's trust boundaries (set desktop-trust-boundaries).
+    "apps/desktop/src-tauri/build.rs",
+    "apps/desktop/src-tauri/capabilities/main.json",
+    "apps/desktop/src-tauri/tauri.conf.json",
+    "apps/desktop/src-tauri/src/engine.rs",
+    "apps/desktop/engine/routes.ts",
+    "apps/desktop/engine/protocol.ts", // what routes.ts imports, so its facts are complete
   ])
     cpSync(path.join(REPO, f), path.join(root, f), { recursive: true });
   write(root, "releases/records/cli/1.0.0/RELEASE.json", "{}\n");
@@ -339,6 +346,17 @@ describe.skipIf(!installed)("hygiene policy", () => {
     expect(r.status).toBe(1);
     expect(r.errors).toContain("release-records-kept releases/records/cli/1.0.0/RELEASE.json");
     expect(r.errors.some((e) => e.startsWith("decisions-kept docs/decisions/0001-"))).toBe(true);
+  });
+  test("a desktop trust boundary deleted or moved is refused before the commit, and missing fails", () => {
+    const root = hygieneRepo();
+    git(root, "rm", "-q", "apps/desktop/src-tauri/capabilities/main.json");
+    git(root, "mv", "apps/desktop/engine/routes.ts", "apps/desktop/engine/table.ts");
+    const staged = hygiene(root, "check");
+    expect(staged.status).toBe(1);
+    expect(staged.errors).toContain("desktop-trust-boundaries-not-moved apps/desktop/src-tauri/capabilities/main.json");
+    expect(staged.errors).toContain("desktop-trust-boundaries-not-moved apps/desktop/engine/routes.ts");
+    const missing = hygiene(root, "validate");
+    expect(missing.errors).toContain("desktop-trust-boundaries-kept apps/desktop/src-tauri/capabilities/main.json");
   });
   test("a harness upgrade without the pin table, or a missing governance entry point, fails", () => {
     const root = hygieneRepo();

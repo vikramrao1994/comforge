@@ -69,6 +69,28 @@
         "glob": "docs/decisions/*.md",
         "reason": "decisions are superseded, never deleted or moved"
       }
+    ],
+    "desktop-trust-boundaries": [
+      {
+        "path": "apps/desktop/src-tauri/build.rs",
+        "reason": "the desktop's native command allowlist and the bundled engine's digest"
+      },
+      {
+        "path": "apps/desktop/src-tauri/capabilities/main.json",
+        "reason": "the only permissions the window is granted"
+      },
+      {
+        "path": "apps/desktop/src-tauri/tauri.conf.json",
+        "reason": "the window's content security policy, the bundled engine and the sidecar"
+      },
+      {
+        "path": "apps/desktop/src-tauri/src/engine.rs",
+        "reason": "the engine's integrity verification and handshake"
+      },
+      {
+        "path": "apps/desktop/engine/routes.ts",
+        "reason": "the fixed route table: what the window may ask the engine"
+      }
     ]
   },
   "rules": [
@@ -100,6 +122,24 @@
         "R"
       ],
       "remediation": "Supersede a decision with a new one (docs/contributing/knowledge.md); never delete or move it."
+    },
+    {
+      "id": "desktop-trust-boundaries-kept",
+      "type": "path-exists",
+      "severity": "error",
+      "set": "desktop-trust-boundaries",
+      "remediation": "Restore the file: it is a trust boundary of the desktop application (docs/decisions/0015-dispatcher-desktop.md); replacing it is a reviewed change of its own."
+    },
+    {
+      "id": "desktop-trust-boundaries-not-moved",
+      "type": "protected-change",
+      "severity": "error",
+      "set": "desktop-trust-boundaries",
+      "changes": [
+        "D",
+        "R"
+      ],
+      "remediation": "A desktop trust boundary is changed in place and reviewed, never deleted or moved (docs/decisions/0015-dispatcher-desktop.md)."
     },
     {
       "id": "harness-pin-cli",
