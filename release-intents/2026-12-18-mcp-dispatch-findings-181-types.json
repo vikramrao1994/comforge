@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Dispatch control types follow @comforge/dispatch 0.6.0 (issue #181): a job summary's intervention carries the head its request was made at, and request details may carry the dispatcher's signature.",
+  "breaking": null,
+  "covers": []
+}

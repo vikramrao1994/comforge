@@ -329,6 +329,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--scan",
     "--attended",
     "--execute",
+    // Issue #181 (10): accepted by `dispatch authorize`; elsewhere refused with the right flag named.
+    "--write",
     "--max-cycles",
     "--since",
     "--limit",
@@ -679,7 +681,14 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       const allowed = ["--config", ...DISPATCH_ACTION_FLAGS[action as DispatchAction]];
       for (const flag of p.flags.keys())
         if (!GLOBAL_FLAGS.includes(flag) && !allowed.includes(flag))
-          fail("usage", `${flag} is not an option of dispatch ${action}`, { flag, action });
+          // Issue #181 (10): the write flag of another command names the one this action takes.
+          fail(
+            "usage",
+            flag === "--write" && allowed.includes("--execute")
+              ? `dispatch ${action} writes with --execute, not --write`
+              : `${flag} is not an option of dispatch ${action}`,
+            { flag, action },
+          );
       const int = (flag: string) =>
         p.flags.has(flag) ? intArg(str(p, flag) as string, flag) : undefined;
       return dispatch(rt, {

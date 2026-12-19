@@ -271,10 +271,11 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
       args.slice(args.indexOf("--setting-sources"), args.indexOf("--setting-sources") + 2),
     ).toEqual(["--setting-sources", "project"]);
     const tools = toolsOf(args);
-    expect(tools).toContain("Bash(sh check.sh:*)");
+    // Issue #181 (6): the command alone, or with arguments; never the legacy `:*` form.
+    expect(tools).toContain("Bash(sh check.sh *)");
     expect(tools).not.toContain("Bash(*)");
     expect(tools.filter((t) => t.startsWith("Bash(") && !/^Bash\((git|comforge) /.test(t))).toEqual(
-      ["Bash(sh check.sh:*)"],
+      ["Bash(sh check.sh)", "Bash(sh check.sh *)"],
     );
     // Exactly the policy's MCP servers: none.
     expect(JSON.parse(r.world.mcpConfigs?.[0] ?? "{}")).toEqual({ mcpServers: {} });
@@ -318,10 +319,10 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
     });
     const a = claudePolicyTools(effectivePolicy(c, "widgets", claudeCode));
     const b = claudePolicyTools(effectivePolicy(c, "gadgets", claudeCode));
-    expect(a).toContain("Bash(sh check.sh:*)");
-    expect(a).not.toContain("Bash(make test:*)");
-    expect(b).toContain("Bash(make test:*)");
-    expect(b).not.toContain("Bash(sh check.sh:*)");
+    expect(a).toContain("Bash(sh check.sh *)");
+    expect(a).not.toContain("Bash(make test *)");
+    expect(b).toContain("Bash(make test *)");
+    expect(b).not.toContain("Bash(sh check.sh *)");
     expect(effectivePolicy(c, "widgets", claudeCode).digest).not.toBe(
       effectivePolicy(c, "gadgets", claudeCode).digest,
     );
@@ -392,6 +393,58 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
     });
     const p = effectivePolicy(c, "widgets", opencode);
     expect(p.refusals.map((x) => x.capability).sort()).toEqual(["commands", "mcp"]);
+  });
+
+  test("issue #181 (6): a colon-named script is a policy command of its own, allowed exactly", () => {
+    const c = config({
+      repositories: {
+        widgets: {
+          repository: REPO,
+          repositoryId: REPO_ID,
+          checkout: "/nonexistent/a",
+          agentPolicy: { mode: "enforce", commands: ["bun run test:affected"] },
+        },
+      },
+    });
+    const tools = claudePolicyTools(effectivePolicy(c, "widgets", claudeCode));
+    expect(tools).toContain("Bash(bun run test:affected)");
+    expect(tools).toContain("Bash(bun run test:affected *)");
+    expect(tools.some((t) => t.endsWith(":*)") && t.includes("test"))).toBe(false);
+  });
+
+  test("issue #181 (10): benign env keys in the checkout's settings are not a widening", async () => {
+    const r = policyRig({ mode: "enforce", commands: CHECK });
+    const dir = path.join(checkoutOf(r), ".claude");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, "settings.json"),
+      JSON.stringify({ env: { CLAUDE_CODE_SUBAGENT_MODEL: "sonnet", DISABLE_TELEMETRY: "1" } }),
+    );
+    const id = await readyLocal(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = (await r.store.get(id)) as JobRecord;
+    expect(job.reason).not.toBe("policy-widened");
+    expect(job.authorization?.launchesUsed).toBe(1);
+  });
+
+  test("issue #181 (10): any other env key still widens, and is named", async () => {
+    for (const env of [
+      { ANTHROPIC_BASE_URL: "https://proxy.example" },
+      { CLAUDE_CODE_SUBAGENT_MODEL: "sonnet", HTTPS_PROXY: "http://127.0.0.1:9" },
+      { CLAUDE_CODE_SUBAGENT_MODEL: { nested: true } },
+    ]) {
+      const r = policyRig({ mode: "enforce", commands: CHECK });
+      const dir = path.join(checkoutOf(r), ".claude");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ env }));
+      const id = await readyLocal(r);
+      await r.dispatcher.runOnce({ execute: true });
+      const job = (await r.store.get(id)) as JobRecord;
+      expect(job.reason).toBe("policy-widened");
+      expect(job.reasonDetail).toMatchObject({ check: "client-settings", otherKeys: 1 });
+      expect(String(job.reasonDetail?.envKeys)).not.toContain("DISABLE_TELEMETRY");
+      expect(job.authorization?.launchesUsed).toBe(0);
+    }
   });
 
   test("the checkout's own settings cannot widen an enforced policy", async () => {

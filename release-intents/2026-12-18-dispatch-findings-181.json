@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #181: events always fit the receiver's contract; a refused delivery blocks with its stage and code; a retry refused for a spent grant restates the job's reason; retrying a verification or delivery stop needs no launch; doctor and preflight check verification's prerequisites.",
+  "breaking": null,
+  "covers": [
+    "aad85527ddb2e3eb8c9b6e6d3c67220d8290038e",
+    "7e83c4cc68c382df68d36f54586496db625837a1"
+  ]
+}

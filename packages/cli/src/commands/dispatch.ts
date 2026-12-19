@@ -24,6 +24,7 @@ import { createLifecycleServices, type ServiceResult } from "../services.ts";
 import { artifactReader } from "./artifacts.ts";
 import { completionTemplate } from "./delivery.ts";
 import { type CommandResult, observeMerge as observeMergeInLifecycle } from "./lifecycle.ts";
+import { loadSecurity } from "./security.ts";
 
 /**
  * `comforge dispatch`: the optional local dispatcher (`@comforge/dispatch`). It finds work the
@@ -75,6 +76,10 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
     "--hours",
     "--launches",
     "--replace",
+    // Issue #181 (10): `authorize` records the grant when run (it has no dry run); both write
+    // flags are accepted so that the same habit as run, retry and answer is not refused.
+    "--execute",
+    "--write",
   ],
   answer: ["--request-id", "--text", "--grant", "--execute"],
   run: ["--once", "--execute", "--scan"],
@@ -110,6 +115,23 @@ const AGENT_SETTINGS_PATHS = [
   "opencode.jsonc",
   ".mcp.json",
 ];
+
+/**
+ * Issue #181 (7): under `.claude`, the files Claude Code reads as settings, instructions, hooks,
+ * agents, skills, commands, output styles or plugins. Everything else under the client paths
+ * (`.codex`, `.opencode`, `opencode.json*`, `.mcp.json`) is read as a whole, so all of it counts.
+ */
+const CLAUDE_READ = [
+  /^\.claude\/settings(?:\.local)?\.json$/,
+  /^\.claude\/CLAUDE(?:\.local)?\.md$/,
+  /^\.claude\/(?:agents|commands|skills|hooks|output-styles|rules|plugins)\//,
+];
+
+/** Whether a client reads this ignored file as configuration (a path relative to the checkout). */
+export function clientReads(file: string): boolean {
+  if (!file.startsWith(".claude/")) return true;
+  return CLAUDE_READ.some((r) => r.test(file));
+}
 
 async function load(): Promise<typeof DispatchModule> {
   const specifier = PACKAGE;
@@ -202,6 +224,25 @@ const ARTIFACT_STATUS: Readonly<
   integrity: "integrity",
   "unsafe-name": "untrusted",
 };
+
+/** A code the lifecycle refuses with (usage or refused exit): nothing was written for it. */
+const refusalCode = (code: string): boolean => {
+  const exit = (ERROR_CODES as Record<string, number>)[code];
+  return exit === EXIT.refused || exit === EXIT.usage;
+};
+
+/** The fields a completion contract's refusal names (`issues`), as bounded identifiers. */
+function contractFields(detail: unknown): string[] {
+  const issues = (detail as { issues?: unknown } | null | undefined)?.issues;
+  return (
+    (Array.isArray(issues) ? issues : [])
+      // A top-level issue (an unknown or missing key at the root) is named `root`.
+      .map((i) => String(i).split(":")[0]?.trim() ?? "")
+      .map((f) => (f === "(root)" ? "root" : f))
+      .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
+      .slice(0, 10)
+  );
+}
 
 /** A lifecycle service result as the dispatcher's typed port error. */
 function unwrap<T>(d: typeof DispatchModule, r: ServiceResult<T>): T {
@@ -535,21 +576,59 @@ function ports(
         "--",
         ...AGENT_SETTINGS_PATHS,
       ]);
+      // Issue #181 (7): untracked files the repository does not ignore count, all of them; an
+      // ignored one counts only where a client reads it (`.claude/settings.local.json`, the
+      // agents, commands, skills and hooks directories...), so a repository's own tooling state
+      // (`.claude/checkpoint.md`, its ignored caches) does not stop a continuation.
       const untracked = safeGit(record.checkout, [
         "ls-files",
         "--others",
+        "--exclude-standard",
         "--",
         ...AGENT_SETTINGS_PATHS,
       ]);
-      if (tracked.status !== 0 || untracked.status !== 0)
+      const ignored = safeGit(record.checkout, [
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--",
+        ...AGENT_SETTINGS_PATHS,
+      ]);
+      if (tracked.status !== 0 || untracked.status !== 0 || ignored.status !== 0)
         throw new d.LifecycleError("failed", "git-failed", "agent settings could not be compared");
-      return [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean))];
+      return [
+        ...new Set([
+          ...`${tracked.stdout}\n${untracked.stdout}`.split("\n").filter(Boolean),
+          ...ignored.stdout.split("\n").filter(Boolean).filter(clientReads),
+        ]),
+      ];
     },
     // 0.4.0 (issue #175 revision): the validation commands the agent is told to run, from the
     // initiative's trusted configuration, for the launch preflight to check before a launch.
     async validationCommands(initiative) {
       const { trusted } = await loadInitiative(ctx, initiative);
       return trusted.validation.commands.map((c) => ({ name: c.name, run: [...c.run] }));
+    },
+    // Issue #181 (5): verification's own prerequisites, in this CLI, from the trusted base.
+    async verificationPrerequisites() {
+      const out: { id: string; ok: boolean; remediation: string }[] = [];
+      if (trusted().verification.security) {
+        let ok = true;
+        try {
+          await loadSecurity();
+        } catch {
+          ok = false;
+        }
+        out.push({
+          id: "security-engine",
+          ok,
+          remediation: ok
+            ? "verification.security: @comforge/validation with the security engine is installed next to this CLI"
+            : "verification.security needs @comforge/validation with the security engine next to the CLI the dispatcher runs: install it with the CLI (npm install --save-exact @comforge/validation, the version the CLI pins as its peer)",
+        });
+      }
+      return out;
     },
     async completionTemplate() {
       const t = completionTemplate(ctx, { issueType: "implementation", outcome: "completed" })
@@ -634,17 +713,34 @@ function ports(
       // A completion result that fails its contract: the work stands; the result needs redoing.
       // Only a result that does not parse against the contract: the agent can redo its shape. A
       // result refused as inconsistent or unsafe stays a refusal, never relaunched for.
-      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message)) {
-        const issues = Array.isArray(r.error.detail.issues) ? r.error.detail.issues : [];
-        const fields = issues
-          // A top-level issue (an unknown or missing key at the root) is named `root`.
-          .map((i) => String(i).split(":")[0]?.trim() ?? "")
-          .map((f) => (f === "(root)" ? "root" : f))
-          .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
-          .slice(0, 10);
-        throw new d.LifecycleError("refused", "completion-invalid", r.error.message, { fields });
-      }
+      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message))
+        throw new d.LifecycleError("refused", "completion-invalid", r.error.message, {
+          fields: contractFields(r.error.detail),
+        });
       const v = unwrap(d, r);
+      // Issue #181 (2): a delivery that stopped part-way says where and why, never only that it
+      // did. The attempt's own outcome decides: a clean stop (a refusal before the stage's write)
+      // is `incomplete`; a lost answer, or anything that is not a lifecycle error, `uncertain`.
+      if (v.delivery === "incomplete") {
+        const e = (v as { error?: { code?: unknown; message?: unknown; detail?: unknown } }).error;
+        const code =
+          typeof e?.code === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(e.code) ? e.code : "error";
+        const stage = String((v as { failedStage?: unknown }).failedStage ?? "unknown");
+        const contract =
+          code === "usage" &&
+          typeof e?.message === "string" &&
+          /^the completion result/.test(e.message);
+        return {
+          delivery: v.delivery,
+          pullRequest: v.pullRequest ?? null,
+          stopped: {
+            stage: /^[a-z][a-z_-]{0,31}$/.test(stage) ? stage : "unknown",
+            code: contract ? "completion-invalid" : code,
+            outcome: refusalCode(code) ? "refused" : "uncertain",
+            ...(contract ? { fields: contractFields(e?.detail) } : {}),
+          },
+        };
+      }
       return { delivery: v.delivery, pullRequest: v.pullRequest ?? null };
     },
     async remote(initiative) {

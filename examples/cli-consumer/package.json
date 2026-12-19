@@ -9,6 +9,6 @@
     "start:bun": "bun demo.mjs"
   },
   "dependencies": {
-    "@comforge/cli": "0.25.0"
+    "@comforge/cli": "0.26.0"
   }
 }

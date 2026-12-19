@@ -773,11 +773,10 @@ describe("sender: a permanent refusal does not block what follows", () => {
       type: n === 1 ? "discovered" : "transition",
       repositoryId: REPO_ID,
       repository: REPO,
-      ticket: "ACME-101",
+      // Event 2 names a ticket the contract refuses (a detail value no longer can: issue #181).
+      ticket: n === 2 ? "not a ticket" : "ACME-101",
       kind: "initial",
       ...(n === 1 ? {} : { from: "ready" as const, to: "running" as const }),
-      // Event 2 carries a detail value the contract refuses.
-      ...(n === 2 ? { detail: { note: "free text is not an identifier" } } : {}),
     }));
     const target = {
       id: "remote",
@@ -1130,5 +1129,43 @@ describe("receiver: lifecycle events (issue #175, H)", () => {
     const forged = { ...b, id: a.id };
     const out = await send(s.receiver, delivery(forged, SECRET_A, s.clock.now));
     expect(out).toEqual({ status: 422, body: { error: "invalid:id" } });
+  });
+});
+
+describe("issue #181 (8): a consumer learns the head a request was made at", () => {
+  test("the announcing note carries the request's head, and the summary keeps it", async () => {
+    const s = setup();
+    const AT = "4".repeat(40);
+    await send(s.receiver, delivery(journalEvent(1), SECRET_A, s.clock.now));
+    const note = journalEvent(2, {
+      type: "note",
+      from: undefined,
+      to: undefined,
+      attemptId: "att-1",
+      detail: {
+        intervention: `req-${"c".repeat(32)}`,
+        kind: "question",
+        state: "pending",
+        head: AT,
+      },
+    });
+    expect((await send(s.receiver, delivery(note, SECRET_A, s.clock.now))).status).toBe(200);
+    // A later note about the same request (answered) without a head keeps the one it was made at.
+    const later = journalEvent(3, {
+      type: "note",
+      from: undefined,
+      to: undefined,
+      detail: { intervention: `req-${"c".repeat(32)}`, state: "answered" },
+    });
+    await send(s.receiver, delivery(later, SECRET_A, s.clock.now));
+    const job = s.reader.feed(REPO)?.job(JOB)?.job;
+    expect(job?.intervention).toEqual({
+      requestId: `req-${"c".repeat(32)}`,
+      kind: "question",
+      state: "answered",
+      head: AT,
+    });
+    // The job's own head is not the request's: it moves only at verification.
+    expect(job?.head).toBeNull();
   });
 });

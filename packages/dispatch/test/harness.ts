@@ -64,7 +64,9 @@ export type Behaviour =
   | "spawn-error"
   /** 0.4.0 revision (R3): blocked, asking a question / for a permission (a credential in it). */
   | "ask"
-  | "ask-permission";
+  | "ask-permission"
+  /** Revision of #181: commits, then asks (a request made at a head the job never verified). */
+  | "commit-then-ask";
 export type DeliverStep =
   | "complete"
   | "incomplete"
@@ -73,10 +75,16 @@ export type DeliverStep =
   | "throws-after-push"
   | "throws-after-pr"
   | "lost-response"
-  | "incomplete-after-pr";
+  | "incomplete-after-pr"
+  /** Issue #181 (2): the lifecycle refused a stage before its write (a clean stop). */
+  | "stopped-refused"
+  /** Issue #181 (2): the completion result's contract refused it during the delivery. */
+  | "stopped-contract";
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
+  /** Issue #181 (5): what verification needs beyond its commands, as the lifecycle reports it. */
+  verificationPrerequisites?: { id: string; ok: boolean; remediation: string }[];
   /** 0.4.0 revision: the repository's validation commands, as the lifecycle reports them. */
   validation?: { name: string; run: string[] }[];
   spawnErrors?: number;
@@ -351,6 +359,9 @@ export function lifecycle(world: World): LifecyclePort {
     ...(world.validation !== undefined
       ? { validationCommands: async () => world.validation ?? [] }
       : {}),
+    ...(world.verificationPrerequisites !== undefined
+      ? { verificationPrerequisites: async () => world.verificationPrerequisites ?? [] }
+      : {}),
     async head(checkout) {
       return {
         ...(world.heads.get(checkout) ?? { sha: HEAD, clean: true }),
@@ -396,6 +407,23 @@ export function lifecycle(world: World): LifecyclePort {
         throw new LifecycleError("refused", "authorization-required", "no authorization");
       if (step === "throws") throw new LifecycleError("failed", "github-failed", "network");
       if (step === "incomplete") return { delivery: "incomplete", pullRequest: null };
+      if (step === "stopped-refused")
+        return {
+          delivery: "incomplete",
+          pullRequest: null,
+          stopped: { stage: "publish", code: "policy-denied", outcome: "refused" },
+        };
+      if (step === "stopped-contract")
+        return {
+          delivery: "incomplete",
+          pullRequest: null,
+          stopped: {
+            stage: "publish",
+            code: "completion-invalid",
+            outcome: "refused",
+            fields: ["contract", "execution.runner"],
+          },
+        };
       const i = world.initiatives.get(input.initiative);
       const head = (i ? world.heads.get(i.checkout)?.sha : undefined) ?? HEAD;
       // Like the lifecycle: a branch already at the head is not pushed again, an open pull
@@ -583,7 +611,11 @@ export function processes(world: World): ProcessPort {
         const head = world.heads.get(spec.cwd);
         if (
           head &&
-          (b === "commit" || b === "no-outcome" || b === "dirty" || b === "fake-limit-text")
+          (b === "commit" ||
+            b === "no-outcome" ||
+            b === "dirty" ||
+            b === "fake-limit-text" ||
+            b === "commit-then-ask")
         ) {
           world.commits += 1;
           // A 40-hex head for every commit (single digits repeat, as the named HEAD_n do).
@@ -597,9 +629,9 @@ export function processes(world: World): ProcessPort {
           head.clean = b !== "dirty";
         }
         if (b === "blocked") return result({ stdout: done("blocked") });
-        if (b === "ask" || b === "ask-permission") {
+        if (b === "ask" || b === "ask-permission" || b === "commit-then-ask") {
           const request =
-            b === "ask"
+            b === "ask" || b === "commit-then-ask"
               ? {
                   kind: "question",
                   text: `Which colour should the widget be?\u0007 (token ghp_${"x".repeat(36)})`,

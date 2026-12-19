@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Peers @comforge/dispatch 0.6.0 and @comforge/validation 0.7.1, whose lifecycle port, signed request details and fix hints the dispatch and security commands use.",
+  "breaking": null,
+  "covers": ["5c3a53a6f8583abbf42378e02e84c0ab7c2ac3aa"]
+}

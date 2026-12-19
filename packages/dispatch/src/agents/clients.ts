@@ -28,7 +28,10 @@ const fromStderr = (result: ProcessResult) => {
 /**
  * Tools Claude Code may use without asking when the configuration lists none: file tools, and
  * only the Git and Comforge commands a job needs. Not unrestricted `Bash`: a repository adds its
- * own build and test commands (`"Bash(bun test:*)"`) to `agents.clients.claude-code.allowedTools`.
+ * own build and test commands (`"Bash(bun test *)"`) to `agents.clients.claude-code.allowedTools`.
+ * Issue #181 (6): the space-wildcard form. `Bash(bun run test:*)` matches `bun run test` and
+ * `bun run test <args>`, never `bun run test:affected`; a script with a colon in its name needs
+ * its own rule (`Bash(bun run test:affected)`, `Bash(bun run test:affected *)`).
  */
 export const CLAUDE_DEFAULT_TOOLS = [
   "Read",
@@ -55,7 +58,9 @@ export const CLAUDE_DEFAULT_TOOLS = [
 
 /**
  * 0.4.0: Claude Code's allowlist under an enforced repository policy: file tools, the Git and
- * Comforge commands every job needs, the policy's commands as `Bash(<words>:*)` prefixes, and the
+ * Comforge commands every job needs, the policy's commands (each as `Bash(<words>)` and
+ * `Bash(<words> *)`: the command alone, or with arguments; issue #181 (6): the legacy `:*` form
+ * never matches a command whose words contain a colon, `bun run test:affected` for one), and the
  * policy's MCP tools. Nothing from `agents.clients.claude-code.allowedTools`.
  */
 export const CLAUDE_PROTECTED = [
@@ -70,7 +75,7 @@ export const CLAUDE_PROTECTED = [
 export function claudePolicyTools(policy: EffectivePolicy): string[] {
   const rules = [
     ...CLAUDE_DEFAULT_TOOLS,
-    ...policy.commands.allowed.map((c) => `Bash(${c}:*)`),
+    ...policy.commands.allowed.flatMap((c) => [`Bash(${c})`, `Bash(${c} *)`]),
     ...policy.mcp.servers.flatMap((s) =>
       s.tools.length > 0 ? s.tools.map((t) => `mcp__${s.id}__${t}`) : [`mcp__${s.id}`],
     ),

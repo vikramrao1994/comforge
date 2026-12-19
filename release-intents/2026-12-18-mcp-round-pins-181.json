@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.26.0 and peers @comforge/dispatch 0.6.0 (issue #181: typed delivery stops, verification prerequisites, signed request details).",
+  "breaking": null,
+  "covers": ["66b2f83e19bfa919b2b300765ee91708e955796f"]
+}

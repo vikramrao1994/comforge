@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- The agent-permissions fix hint recommends the space-wildcard form (Bash(bun run test *)): the `:*` form never matches a colon-named script such as test:affected.
+
 ## 0.7.0
 
 - diffPolicy classifies a policy change against the trusted base (tightened, relaxed, equivalent, mixed, unknown); a policy-change security rule makes relaxed, mixed, unknown or deleted policies findings; scaffoldArchitecture, scaffoldHygiene and scaffoldSecurity propose editable policies.
